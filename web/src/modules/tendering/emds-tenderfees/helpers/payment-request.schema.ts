@@ -295,7 +295,6 @@ export const DemandDraftSchema = z.object({
     ddCourierDelDate: z.string().optional(),
     ddCourierUrgency: z.coerce.number().optional(),
     ddCourierHours: z.coerce.number().optional(),
-    ddDate: z.string().optional(),
     ddRemarks: z.string().optional(),
 }).superRefine((data, ctx) => {
     if (!data.ddFavouring || (typeof data.ddFavouring === 'string' && data.ddFavouring.trim() === '')) {
@@ -346,13 +345,6 @@ export const DemandDraftSchema = z.object({
             code: 'custom',
             message: 'Pin Code must be 6 digits',
             path: ['ddCourierPincode'],
-        });
-    }
-    if (!data.ddDate || (typeof data.ddDate === 'string' && data.ddDate.trim() === '')) {
-        ctx.addIssue({
-            code: 'custom',
-            message: 'DD Date is required',
-            path: ['ddDate'],
         });
     }
     if (data.ddAmount !== undefined && data.ddAmount < 0) {
