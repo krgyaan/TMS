@@ -430,6 +430,12 @@ export class DemandDraftService {
 
         if (body.action === 'accounts-form') {
             if (body.dd_req === 'Accepted') {
+                const softCopies = Array.isArray(body.dd_soft_copy)
+                    ? body.dd_soft_copy.filter(Boolean)
+                    : (body.dd_soft_copy ? [body.dd_soft_copy] : []);
+                if (softCopies.length === 0) {
+                    throw new BadRequestException('Soft copy of the DD is required');
+                }
                 updateData.status = DD_STATUSES.ACCOUNTS_FORM_ACCEPTED;
                 if (body.courier_address_json) {
                     try {
@@ -476,6 +482,11 @@ export class DemandDraftService {
                 if (body.dd_no) ddDetailsUpdate.ddNo = body.dd_no;
                 if (body.dd_date) ddDetailsUpdate.ddDate = body.dd_date;
                 if (body.req_no) ddDetailsUpdate.reqNo = body.req_no;
+                const softCopies = Array.isArray(body.dd_soft_copy)
+                    ? body.dd_soft_copy.filter(Boolean)
+                    : (body.dd_soft_copy ? [body.dd_soft_copy] : []);
+                ddDetailsUpdate.ddCopyPath = softCopies.length > 0 ? softCopies.join(',') : null;
+                ddDetailsUpdate.ddRemarks = body.remarks || null;
             }
         }
 
@@ -611,6 +622,7 @@ export class DemandDraftService {
                 ddPurpose: instrumentDdDetails.ddPurpose,
                 ddPurposeReason: instrumentDdDetails.ddPurposeReason,
                 ddRemarks: instrumentDdDetails.ddRemarks,
+                ddCopyPath: instrumentDdDetails.ddCopyPath,
                 ddDetailsCreatedAt: instrumentDdDetails.createdAt,
                 ddDetailsUpdatedAt: instrumentDdDetails.updatedAt,
 
@@ -704,6 +716,7 @@ export class DemandDraftService {
                 ddPurpose: instrumentDdDetails.ddPurpose,
                 ddPurposeReason: instrumentDdDetails.ddPurposeReason,
                 ddRemarks: instrumentDdDetails.ddRemarks,
+                ddCopyPath: instrumentDdDetails.ddCopyPath,
                 tenderStatusName: statuses.name,
                 requestedByName: users.name,
                 requestCreatedAt: paymentRequests.createdAt,
@@ -805,6 +818,7 @@ export class DemandDraftService {
             ddPurpose: result.ddPurpose,
             ddPurposeReason: result.ddPurposeReason,
             ddRemarks: result.ddRemarks,
+            ddCopyPath: result.ddCopyPath,
             courierDetails,
             courierAddress: result.courierAddress,
             courierAddressJson: result.courierAddressJson as Record<string, any> | null,

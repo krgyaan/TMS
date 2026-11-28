@@ -39,6 +39,8 @@ export interface DemandDraftDashboardCounts {
 export interface DDActionFormData {
     id: number;
     action: number;
+    status?: string | null;
+    rejectionReason?: string | null;
     ddStatus: string;
     tenderNo: string;
     tenderName: string;
@@ -56,6 +58,7 @@ export interface DDActionFormData {
     ddPurpose: string | null;
     ddPurposeReason: string | null;
     ddRemarks: string | null;
+    ddCopyPath?: string | null;
     courierAddress: string | null;
     courierAddressJson: Record<string, any> | null;
     courierDeadline: number | null;
@@ -128,6 +131,7 @@ export interface AccountsFormHistory {
     ddDate?: string;
     reqNo?: string;
     remarks?: string;
+    softCopy?: string[];
     courierOrg?: string;
     courierName?: string;
     courierPhone?: string;
