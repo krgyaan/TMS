@@ -515,6 +515,16 @@ export class DemandDraftService {
             }
         }
 
+        // Create courier dispatch for accepted DD (mirrors BG/FDR behaviour)
+        if (body.action === 'accounts-form' && body.dd_req === 'Accepted') {
+            try {
+                const courierId = await this.createDdCourierDispatch(instrument, user?.id ?? user?.sub ?? 0);
+                if (courierId) body.req_no = String(courierId);
+            } catch (error) {
+                this.logger.warn(`Failed to create courier for DD instrument ${instrumentId}: ${error}`);
+            }
+        }
+
         // Send email notification for accounts-form (accept/reject)
         if (body.action === 'accounts-form') {
             try {
@@ -566,6 +576,65 @@ export class DemandDraftService {
             action: body.action,
             actionNumber,
         };
+    }
+
+    private async createDdCourierDispatch(
+        instrument: {
+            id: number;
+            reqNo?: string | null;
+            courierAddressJson?: unknown;
+            courierAddress?: string | null;
+        },
+        userId: number,
+    ): Promise<number | null> {
+        if (instrument.reqNo?.trim()) return null;
+
+        let rawJson: any = instrument.courierAddressJson;
+        if (typeof rawJson === 'string') {
+            try {
+                rawJson = JSON.parse(rawJson);
+            } catch {
+                rawJson = null;
+            }
+        }
+        const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson) ? rawJson : {};
+
+        const org = String(json.org ?? '').trim();
+        if (!org) return null;
+
+        const toAddr = [json.line1, json.line2, json.city, json.state]
+            .filter(Boolean)
+            .join(', ') || (instrument.courierAddress ?? '');
+
+        let courierId: number | null = null;
+        await this.db.transaction(async (tx) => {
+            const [row] = await tx.insert(couriers).values({
+                userId: userId || 0,
+                toOrg: org,
+                toName: String(json.name ?? '').trim(),
+                toAddr,
+                toPin: String(json.pincode ?? '').trim(),
+                toMobile: String(json.phone ?? '').trim(),
+                empFrom: Number(json.empFrom) || userId || 0,
+                delDate: json.delDate ? new Date(json.delDate) : new Date(),
+                urgency: Number(json.urgency) || 1,
+                courierDocs: Array.isArray(json.docs) ? json.docs : [],
+                status: 0,
+            }).returning({ id: couriers.id });
+
+            if (!row) return;
+            courierId = row.id;
+
+            await tx.update(paymentInstruments)
+                .set({ reqNo: String(row.id), updatedAt: new Date() })
+                .where(eq(paymentInstruments.id, instrument.id));
+
+            await tx.update(instrumentDdDetails)
+                .set({ reqNo: String(row.id), updatedAt: new Date() })
+                .where(eq(instrumentDdDetails.instrumentId, instrument.id));
+        });
+
+        return courierId;
     }
 
     async getById(id: number) {
@@ -705,6 +774,7 @@ export class DemandDraftService {
                 generatedPdf: paymentInstruments.generatedPdf,
                 cancelPdf: paymentInstruments.cancelPdf,
                 docketSlip: paymentInstruments.docketSlip,
+                instrumentReqNo: paymentInstruments.reqNo,
                 tenderNo: paymentRequests.tenderNo,
                 tenderName: paymentRequests.projectName,
                 tenderId: paymentRequests.tenderId,
@@ -762,8 +832,9 @@ export class DemandDraftService {
         }
 
         let courierDetails: any = null;
-        if (result.reqNo) {
-            const courierId = Number(result.reqNo);
+        const courierRef = result.instrumentReqNo || result.reqNo;
+        if (courierRef) {
+            const courierId = Number(courierRef);
             if (!isNaN(courierId)) {
                 const [courier] = await this.db
                     .select()
