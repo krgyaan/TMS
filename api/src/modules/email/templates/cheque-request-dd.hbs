@@ -1,0 +1,44 @@
+<div>
+    <p>
+        <strong>From:</strong> {{data.teName}} (TE Mob: {{data.teMobile}})<br />
+        <strong>To:</strong> Kainaat (Coordinator)<br />
+        <strong>CC:</strong> {{data.coordinatorEmail}}, {{data.ceoEmail}}, accounts@volksenergie.in, {{data.tlName}}
+    </p>
+
+    <p>Dear Kainaat/Coordinator,</p>
+
+    <p>Please prepare the following cheque.</p>
+    <p>The purpose of the cheque is {{data.purpose}}.</p>
+
+    <p>Please prepare the cheque using the details below:</p>
+    <ul>
+        <li>Party Name: {{data.partyName}}</li>
+        <li>Cheque Date: {{data.chequeDate}}</li>
+        <li>Amount: Rs. {{data.amount}}</li>
+    </ul>
+
+    <p>This Cheque is required within {{data.timeLimit}} Hrs.</p>
+
+    <p>
+        Please make the cheque within the time limit and share the Soft copy of the cheque and the Positive pay
+        confirmation, if applicable, and receiving (Format attached) with {{data.runnerName}} (Accounts Runner)
+        on time using the link below or your dashboard:
+    </p>
+
+    <p><a href="{{data.link}}">Accounts Form (Cheque)</a></p>
+
+    {{#if data.receivingPdfUrl}}
+    <p>
+        Receiving Form: <a href="{{data.receivingPdfUrl}}">Download Receiving Form</a>
+    </p>
+    {{/if}}
+
+    <p>"Ensuring timely operations is the only source of growth"</p>
+
+    <p>
+        Regards,<br />
+        {{data.teName}}<br />
+        Tender Executive,<br />
+        Approved by {{data.tlName}}
+    </p>
+</div>

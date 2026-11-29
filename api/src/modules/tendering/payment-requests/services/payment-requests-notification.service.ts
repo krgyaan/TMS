@@ -1,4 +1,4 @@
-import { couriers, emailLogs, emdResponsibility, projects, tenderInfos, users } from '@/db/schemas';
+import { couriers, emailLogs, emdResponsibility, projects, teams, tenderInfos, users } from '@/db/schemas';
 import { AppLogger } from '@/logger/app-logger.service';
 import { EmailService } from '@/modules/email/email.service';
 import { RecipientResolver } from '@/modules/email/recipient.resolver';
@@ -2392,6 +2392,74 @@ export class PaymentRequestsNotificationService {
         finalChequeDate = this.formatDateDDMMYYYY(new Date().toISOString());
     }
 
+    // Resolve the team / tender executive for the auto-created cheque mail
+    let chequeTeamId = tenderTeamId;
+    let chequeTeUserId = requestedBy;
+    let teUser: { name: string | null; mobile: string | null } | undefined;
+    let chequeTlName = tlUser?.name || 'Team Leader';
+    let coordinatorEmail: string | null = null;
+    const ceoEmail = 'goyal@volksenergie.in';
+
+    if (linkedType) {
+        const [requestRow] = await this.db
+            .select({
+                requestedBy: paymentRequests.requestedBy,
+                projectId: paymentRequests.projectId,
+                team: paymentRequests.team,
+            })
+            .from(paymentRequests)
+            .where(eq(paymentRequests.id, instrument.requestId))
+            .limit(1);
+
+        let teUserId = requestRow?.requestedBy ?? requestedBy;
+
+        if (tenderId > 0) {
+            const [tenderRow] = await this.db
+                .select({ teamMember: tenderInfos.teamMember })
+                .from(tenderInfos)
+                .where(eq(tenderInfos.id, tenderId))
+                .limit(1);
+            teUserId = tenderRow?.teamMember ?? teUserId;
+        } else {
+            let teamId: number | null = requestRow?.team ?? null;
+            if (!teamId && requestRow?.projectId) {
+                const [projectRow] = await this.db
+                    .select({ teamName: projects.teamName })
+                    .from(projects)
+                    .where(eq(projects.id, requestRow.projectId))
+                    .limit(1);
+                if (projectRow?.teamName) {
+                    const [teamRow] = await this.db
+                        .select({ id: teams.id })
+                        .from(teams)
+                        .where(eq(teams.name, projectRow.teamName))
+                        .limit(1);
+                    teamId = teamRow?.id ?? null;
+                }
+            }
+            chequeTeamId = teamId ?? tenderTeamId;
+        }
+
+        const [te] = await this.db
+            .select({ name: users.name, mobile: users.mobile })
+            .from(users)
+            .where(eq(users.id, teUserId))
+            .limit(1);
+        teUser = te;
+        chequeTeUserId = teUserId;
+
+        if (chequeTeamId !== tenderTeamId) {
+            const [tl] = await this.db
+                .select({ name: users.name })
+                .from(users)
+                .where(and(eq(users.team, chequeTeamId), eq(users.roleId, 3)))
+                .limit(1);
+            chequeTlName = tl?.name || chequeTlName;
+        }
+
+        coordinatorEmail = await this.recipientResolver.getTeamCoordinator(chequeTeamId);
+    }
+
     try {
         const pdfPaths = await this.pdfGenerator.generatePdfs(
             'chqCret',
@@ -2418,30 +2486,63 @@ export class PaymentRequestsNotificationService {
     }
 
             try {
-                const result = await this.emailService.sendPaymentEmail({
-                    requestId: instrument.requestId,
-                    tenderId: tenderId || undefined,
-                    eventType: 'CHEQUE_REQUEST',
-                    fromUserId: requestedBy,
-                    subject: `New Cheque - ${finalPurpose}`,
-                    template: 'cheque-request',
-                    data: {
-                        purpose: finalPurpose,
-                        partyName: finalPartyName,
-                        chequeDate: finalChequeDate,
-                        amount: this.formatCurrency(Number(instrument.amount) || 0),
-                        chequeNeeds: instrument.courierDeadline || 24,
-                        link: `${this.getFrontendUrl()}/tendering/emds/${instrument.requestId}`,
-                        tlName: tlUser?.name || 'Team Leader',
-                        receivingPdfUrl,
-                    },
-                    to: [{ type: 'emails', emails: [toEmails] }],
-                    cc: [
-                        { type: 'role', role: 'Admin', teamId: tenderTeamId },
-                        { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                        { type: 'emails', emails: ['accounts@volksenergie.in']},
-                    ],
-                });
+                const emailOptions: any = linkedType
+                    ? {
+                        requestId: instrument.requestId,
+                        tenderId: tenderId || undefined,
+                        eventType: 'CHEQUE_REQUEST',
+                        fromUserId: chequeTeUserId,
+                        subject: `New Cheque - ${finalPurpose}`,
+                        template: 'cheque-request-dd',
+                        data: {
+                            teName: teUser?.name || 'Tender Executive',
+                            teMobile: teUser?.mobile || 'Not available',
+                            coordinatorEmail: coordinatorEmail || 'Coordinator',
+                            ceoEmail,
+                            tlName: chequeTlName,
+                            purpose: finalPurpose,
+                            partyName: finalPartyName,
+                            chequeDate: 'TODAY',
+                            amount: this.formatCurrency(Number(instrument.amount) || 0),
+                            timeLimit: 3,
+                            runnerName: 'Shyam Chand',
+                            link: `${this.getFrontendUrl()}/bi-dashboard/cheque/action/${instrumentId}`,
+                            receivingPdfUrl,
+                        },
+                        to: [{ type: 'emails', emails: ['kainaat@volksenergie.in'] }],
+                        cc: [
+                            { type: 'role', role: 'Coordinator', teamId: chequeTeamId },
+                            { type: 'emails', emails: [ceoEmail] },
+                            { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                            { type: 'role', role: 'Team Leader', teamId: chequeTeamId },
+                        ],
+                    }
+                    : {
+                        requestId: instrument.requestId,
+                        tenderId: tenderId || undefined,
+                        eventType: 'CHEQUE_REQUEST',
+                        fromUserId: requestedBy,
+                        subject: `New Cheque - ${finalPurpose}`,
+                        template: 'cheque-request',
+                        data: {
+                            purpose: finalPurpose,
+                            partyName: finalPartyName,
+                            chequeDate: finalChequeDate,
+                            amount: this.formatCurrency(Number(instrument.amount) || 0),
+                            chequeNeeds: instrument.courierDeadline || 24,
+                            link: `${this.getFrontendUrl()}/tendering/emds/${instrument.requestId}`,
+                            tlName: tlUser?.name || 'Team Leader',
+                            receivingPdfUrl,
+                        },
+                        to: [{ type: 'emails', emails: [toEmails] }],
+                        cc: [
+                            { type: 'role', role: 'Admin', teamId: tenderTeamId },
+                            { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                            { type: 'emails', emails: ['accounts@volksenergie.in']},
+                        ],
+                    };
+
+                const result = await this.emailService.sendPaymentEmail(emailOptions);
                 if (result.success) {
                     this.logger.log(`Cheque email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
                 } else {
