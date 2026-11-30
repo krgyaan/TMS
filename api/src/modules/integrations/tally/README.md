@@ -6,8 +6,9 @@ module instead of building their own Tally calls.
 
 Phase 0 contains connection/company checks and idempotent master operations.
 Phase 1 adds the sync schema, money/date helpers, imprest mappings and a
-read-only voucher snapshot source. Voucher posting, the queue worker and the
-scheduler are still planned below.
+read-only voucher snapshot source. Phase 2 adds synchronous journal-voucher
+posting (idempotent, with lookup/unknown-outcome reconciliation). The queue
+worker and scheduler remain Phase 3.
 
 ## Configuration
 
@@ -54,6 +55,10 @@ src/modules/integrations/tally/
   ledgers/tally-ledgers.controller.ts    admin API under /api/v1/tally
   sources/imprest-voucher.source.ts      read-only accounts-signed voucher source
   sources/voucher-snapshot.builder.ts    posting lines, problems, sha256 fingerprint
+  xml/voucher-xml.builder.ts             journal import XML, lookup request, entity escaping
+  posting/tally-sync-ledger.store.ts     idempotency row + tally_status updates
+  posting/tally-voucher-posting.service.ts  synchronous post + unknown-outcome flow
+  posting/tally-voucher-reconciler.ts    resolves unknown_outcome by lookup
 ```
 
 ## Phase 1 configuration
@@ -175,6 +180,25 @@ posting lines, totals and blocking problem codes. It reads the database only
 and never calls TallyPrime. Exits non-zero when any voucher is not postable;
 `UNMAPPED_CATEGORY` means the category is missing from `categoryLedgers`.
 
+### Voucher posting (Phase 2)
+
+```bash
+cd api
+pnpm tally:post --from=2026-04-01 --to=2026-06-30 --dry-run --xml
+pnpm tally:post --from=2026-04-01 --to=2026-06-30 --yes
+pnpm tally:post --voucher=1470 --yes
+pnpm tally:reconcile --dry-run
+pnpm tally:reconcile
+```
+
+`tally:post` is synchronous and idempotent. It refuses unpostable snapshots
+without calling Tally, records a `tally_sync_ledger` row with the snapshot
+fingerprint, skips unchanged posted vouchers, and blocks a posted voucher whose
+source data changed. Ambiguous network failures are looked up in Tally before
+being recorded as `unknown_outcome`; `tally:reconcile` resolves those rows.
+A voucher is marked `posted` only after Tally confirms it, which also locks
+ledger mapping (`tally_sync_ledger.status = 'posted'`).
+
 ## Safety properties
 
 - Every request goes through one shared limiter (`TALLY_RATE_LIMIT_RPS`,
@@ -247,12 +271,19 @@ Migrations from 0094 onward are authored as SQL plus a `_journal.json` entry:
 `drizzle/meta` snapshots stop at 0093, and `pnpm drizzle:generate` prompts for
 enum conflicts so it cannot run non-interactively.
 
-### Phase 2 - vouchers
+### Phase 2 - vouchers (posting delivered)
 
-- [ ] Journal voucher builder with balance validation and narration
-- [ ] Voucher lookup by number/date/type (duplicate + unknown-outcome checks)
-- [ ] Trial Balance and ledger/group/cost-centre exports for reporting
-- [ ] Outcome-unknown flow: query before any resend
+- [x] Journal voucher builder with balance validation and narration
+- [x] Voucher lookup by number/date/type (duplicate + unknown-outcome checks)
+- [x] Outcome-unknown flow: query before any resend
+- [x] Synchronous idempotent posting CLI backed by `tally_sync_ledger`
+- [x] Unknown-outcome reconciler CLI
+- [x] Combine same-ledger expense lines into one Dr. entry (per-cost-centre allocations kept)
+- [ ] Confirm journal XML shape against the real TallyPrime (voucher type, sign convention, cost-centre block)
+
+### Later - Tally reporting
+
+- [ ] Trial Balance and ledger/group/cost-centre balance exports (deferred)
 
 ### Phase 3 - sync modes and queue
 

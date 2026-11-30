@@ -11,6 +11,9 @@ import { ImprestVoucherSource } from "./sources/imprest-voucher.source";
 import { TallyLedgersController } from "./ledgers/tally-ledgers.controller";
 import { TallyLedgersService } from "./ledgers/tally-ledgers.service";
 import { TallyUserLedgersService } from "./ledgers/tally-user-ledgers.service";
+import { TallySyncLedgerStore } from "./posting/tally-sync-ledger.store";
+import { TallyVoucherPostingService } from "./posting/tally-voucher-posting.service";
+import { TallyVoucherReconciler } from "./posting/tally-voucher-reconciler";
 import type { TallyConfig } from "@/config/tally.config";
 
 /**
@@ -60,7 +63,19 @@ import type { TallyConfig } from "@/config/tally.config";
         ImprestVoucherSource,
         TallyLedgersService,
         TallyUserLedgersService,
+        TallySyncLedgerStore,
+        TallyVoucherPostingService,
+        TallyVoucherReconciler,
     ],
-    exports: [TallyClient, TallyMastersService, TallyStatusService, ImprestVoucherSource, TallyLedgersService, TallyUserLedgersService],
+    exports: [
+        TallyClient,
+        TallyMastersService,
+        TallyStatusService,
+        ImprestVoucherSource,
+        TallyLedgersService,
+        TallyUserLedgersService,
+        TallyVoucherPostingService,
+        TallyVoucherReconciler,
+    ],
 })
 export class TallyModule {}
