@@ -11,6 +11,7 @@ import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.ser
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { users } from "@/db/schemas";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { paymentRequests, purchaseInvoices } from "@/db/schemas/operations";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
@@ -290,6 +291,42 @@ export class PurchaseOrderService {
         return `${prefix}/PO${next.toString().padStart(4, "0")}`;
     }
 
+    private normalizeInventoryItemId(value: unknown): number | null {
+        const id = Number(value);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    }
+
+    /**
+     * Resolve Item Master snapshots (code + HSN) for optional inventory links.
+     * Item code and HSN are never taken from the client, mirroring WO BOQ.
+     */
+    private async resolveInventoryMeta(
+        products: any[],
+    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(
+            products
+                .map(product => this.normalizeInventoryItemId(product?.inventoryItemId))
+                .filter((id): id is number => id !== null),
+        )];
+        if (ids.length === 0) return new Map();
+
+        const rows = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                hsnCode: inventoryItems.hsnCode,
+            })
+            .from(inventoryItems)
+            .where(inArray(inventoryItems.id, ids));
+
+        const meta = new Map(rows.map(row => [row.id, { itemCode: row.itemCode, hsnCode: row.hsnCode }]));
+        const missingIds = ids.filter(id => !meta.has(id));
+        if (missingIds.length > 0) {
+            throw new BadRequestException(`Invalid inventory item id(s): ${missingIds.join(", ")}`);
+        }
+        return meta;
+    }
+
     async createPurchaseOrder(body: any, userId: number) {
         if (body.projectId) {
             const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
@@ -366,6 +403,7 @@ export class PurchaseOrderService {
         await this.syncPartyFromPO(body);
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -373,10 +411,17 @@ export class PurchaseOrderService {
                 const taxableAmount = qty * rate;
                 const gstAmount = (taxableAmount * gstRate) / 100;
                 const totalAmount = taxableAmount + gstAmount;
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(purchaseOrderProducts).values({
                     purchaseOrderId: po.id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: product.qty,
                     unit: (product.unit || "").trim().toUpperCase() || "NOS",
                     rate: product.rate.toString(),
@@ -1061,6 +1106,7 @@ export class PurchaseOrderService {
         await this.db.delete(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id));
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -1068,11 +1114,17 @@ export class PurchaseOrderService {
                 const taxableAmount = qty * rate;
                 const gstAmount = (taxableAmount * gstRate) / 100;
                 const totalAmount = taxableAmount + gstAmount;
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(purchaseOrderProducts).values({
                     purchaseOrderId: id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
-                    hsnSac: product.hsnSac,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: product.qty,
                     rate: product.rate.toString(),
                     taxableAmount: taxableAmount.toString(),

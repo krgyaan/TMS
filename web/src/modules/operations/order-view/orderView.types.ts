@@ -7,6 +7,8 @@ export interface OrderAttachmentGroup {
 
 export interface OrderProductRow {
     id: number;
+    itemCode?: string | null;
+    hsnSac?: string | null;
     description: string;
     qty: number | string;
     unit: string | null;

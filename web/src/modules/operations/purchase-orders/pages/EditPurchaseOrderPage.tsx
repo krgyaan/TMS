@@ -238,6 +238,9 @@ export default function EditPurchaseOrderPage() {
             shipToGst: poData.shipToGst || "",
             shipToPan: poData.shipToPan || "",
             products: (poData.products || []).map((p: any) => ({
+                inventoryItemId: p.inventoryItemId ?? null,
+                itemCode: p.itemCode || "",
+                hsnSac: p.hsnSac || "",
                 description: p.description || "",
                 qty: Number(p.qty) || null,
                 rate: Number(p.rate) || null,

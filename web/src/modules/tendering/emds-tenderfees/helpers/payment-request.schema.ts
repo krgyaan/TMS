@@ -8,7 +8,16 @@ const emdModeMapping: Record<string, string> = {
 const normalizeMode = (val: unknown) =>
     typeof val === 'string' ? (emdModeMapping[val] ?? val) : val;
 
-const DELIVERY_OPTION_VALUES = DELIVERY_OPTIONS.map(option => option.value) as ['TENDER_DUE', '24', '48'];
+// Legacy courier-days field. The edit API can return it as null (it is no
+// longer captured by the BG forms), so normalise null to undefined before the
+// optional number validation -- otherwise z.coerce.number() turns null into 0
+// and the hidden field blocks the whole edit form.
+const optionalCourierDays = z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z.coerce.number().min(1).max(10).optional(),
+);
+
+const DELIVERY_OPTION_VALUES = DELIVERY_OPTIONS.map(option => option.value) as ['TENDER_DUE', '24', '36', '48'];
 const CHEQUE_DELIVERY_OPTION_VALUES = CHEQUE_DELIVERY_OPTIONS.map(option => option.value) as ['3', '6', '12', '24'];
 
 const deliveryEnumField = (values: readonly [string, ...string[]]) =>
@@ -53,6 +62,11 @@ export const PaymentDetailsSchema = z.object({
     ddCourierHours: z.coerce.number().optional(),
     ddDate: z.string().optional(),
     ddRemarks: z.string().optional(),
+    ddPurposeReason: z.string().optional(),
+    ddCourierOrg: z.string().optional(),
+    ddCourierEmpFrom: z.coerce.number().optional(),
+    ddCourierDelDate: z.string().optional(),
+    ddCourierUrgency: z.coerce.number().optional(),
 
     // FDR fields
     fdrFavouring: z.string().optional(),
@@ -94,7 +108,7 @@ export const PaymentDetailsSchema = z.object({
     bgClientCpEmail: z.email().optional().or(z.literal('')),
     bgClientFinanceEmail: z.email().optional().or(z.literal('')),
     bgCourierAddress: z.string().optional(),
-    bgCourierDays: z.coerce.number().min(1).max(10).optional(),
+    bgCourierDays: optionalCourierDays,
     // Courier Dispatch (mirrors BG action form step 2)
     bgCourierOrg: z.string().optional(),
     bgCourierName: z.string().optional(),
@@ -249,6 +263,19 @@ const validateCourierFields = (data: any, ctx: z.RefinementCtx, prefix: string) 
     }
 };
 
+const DD_COURIER_REQUIRED_FIELDS = [
+    ['ddCourierOrg', 'Organization Name'],
+    ['ddCourierName', 'Recipient Name'],
+    ['ddCourierPhone', 'Phone'],
+    ['ddCourierAddressLine1', 'Address Line 1'],
+    ['ddCourierCity', 'City'],
+    ['ddCourierState', 'State'],
+    ['ddCourierPincode', 'Pin Code'],
+    ['ddCourierEmpFrom', 'Courier From'],
+    ['ddCourierDelDate', 'Expected Delivery Date'],
+    ['ddCourierUrgency', 'Dispatch Urgency'],
+] as const;
+
 export const DemandDraftSchema = z.object({
     ddPurpose: z.string().optional(),
     ddAmount: z.coerce.number().optional(),
@@ -263,6 +290,10 @@ export const DemandDraftSchema = z.object({
     ddCourierCity: z.string().optional(),
     ddCourierState: z.string().optional(),
     ddCourierPincode: z.string().optional(),
+    ddCourierOrg: z.string().optional(),
+    ddCourierEmpFrom: z.coerce.number().optional(),
+    ddCourierDelDate: z.string().optional(),
+    ddCourierUrgency: z.coerce.number().optional(),
     ddCourierHours: z.coerce.number().optional(),
     ddDate: z.string().optional(),
     ddRemarks: z.string().optional(),
@@ -284,7 +315,7 @@ export const DemandDraftSchema = z.object({
     if (!data.ddDeliverBy) {
         ctx.addIssue({
             code: 'custom',
-            message: 'Deliver By is required',
+            message: 'DD Needed In is required',
             path: ['ddDeliverBy'],
         });
     }
@@ -295,12 +326,26 @@ export const DemandDraftSchema = z.object({
             path: ['ddPurpose'],
         });
     }
-    validateCourierFields(data, ctx, 'dd');
-    if (!data.ddCourierHours) {
+    for (const [key, label] of DD_COURIER_REQUIRED_FIELDS) {
+        const value = (data as Record<string, any>)[key];
+        const missing =
+            value === undefined ||
+            value === null ||
+            (typeof value === 'string' && value.trim() === '') ||
+            (typeof value === 'number' && isNaN(value));
+        if (missing) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} is required`,
+                path: [key],
+            });
+        }
+    }
+    if (typeof data.ddCourierPincode === 'string' && data.ddCourierPincode.trim() !== '' && !/^\d{6}$/.test(data.ddCourierPincode.trim())) {
         ctx.addIssue({
             code: 'custom',
-            message: 'Courier Hours is required',
-            path: ['ddCourierHours'],
+            message: 'Pin Code must be 6 digits',
+            path: ['ddCourierPincode'],
         });
     }
     if (!data.ddDate || (typeof data.ddDate === 'string' && data.ddDate.trim() === '')) {
@@ -386,7 +431,7 @@ export const BankGuaranteeSchema = z.object({
     bgClientCpEmail: z.email().optional().or(z.literal('')),
     bgClientFinanceEmail: z.email().optional().or(z.literal('')),
     bgCourierAddress: z.string().optional(),
-    bgCourierDays: z.coerce.number().min(1).max(10).optional(),
+    bgCourierDays: optionalCourierDays,
     bgBank: z.string().optional(),
     bgBankAccountName: z.string().optional(),
     bgBankAccountNo: z.string().optional(),
@@ -762,11 +807,115 @@ export const ProjectFdrRequestSchema = BiOtherThanTenderRequestSchema.superRefin
     }
 });
 
+const PROJECT_DD_PURPOSE_VALUES = ['SECURITY_DEPOSIT', 'OTHER_PAYMENT', 'OTHER_SECURITY'] as const;
+const PROJECT_DD_DELIVERY_VALUES = ['TENDER_DUE', '24', '36', '48'] as const;
+
+const ProjectDdDetailsSchema = PaymentDetailsSchema.extend({
+    ddDeliverBy: deliveryEnumField(PROJECT_DD_DELIVERY_VALUES),
+});
+
+const PROJECT_DD_COURIER_REQUIRED_FIELDS = [
+    ['ddCourierOrg', 'Organization Name'],
+    ['ddCourierName', 'Recipient Name'],
+    ['ddCourierPhone', 'Phone'],
+    ['ddCourierAddressLine1', 'Address Line 1'],
+    ['ddCourierCity', 'City'],
+    ['ddCourierState', 'State'],
+    ['ddCourierPincode', 'Pin Code'],
+    ['ddCourierEmpFrom', 'Courier From'],
+    ['ddCourierDelDate', 'Expected Delivery Date'],
+    ['ddCourierUrgency', 'Dispatch Urgency'],
+] as const;
+
+/**
+ * Project-dashboard Demand Draft requests are raised before the DD exists, so
+ * the strict EMD DD rules (DD date / deliver-by) do not apply.
+ */
+export const ProjectDdRequestSchema = z.object({
+    tenderName: z.string().optional(),
+    tenderNo: z.string().optional(),
+    tenderDueDate: z.string().optional(),
+    EMD: z.object({
+        mode: z.preprocess(normalizeMode, z.enum(['DD'])),
+        details: ProjectDdDetailsSchema,
+    }),
+}).superRefine((data, ctx) => {
+    const details: Record<string, any> = data.EMD?.details ?? {};
+
+    const requiredFields: Array<[string, string]> = [
+        ['ddFavouring', 'DD in Favour of'],
+        ['ddPayableAt', 'DD Payable At'],
+        ['ddPurpose', 'Purpose of the DD'],
+        ['ddDeliverBy', 'DD Needed In'],
+    ];
+    for (const [key, label] of requiredFields) {
+        const value = details[key];
+        if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} is required`,
+                path: ['EMD', 'details', key],
+            });
+        }
+    }
+
+    if (details.ddAmount === undefined || details.ddAmount === null || Number(details.ddAmount) <= 0) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Amount is required',
+            path: ['EMD', 'details', 'ddAmount'],
+        });
+    }
+
+    if (details.ddPurpose && !(PROJECT_DD_PURPOSE_VALUES as readonly string[]).includes(String(details.ddPurpose))) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Select a valid purpose',
+            path: ['EMD', 'details', 'ddPurpose'],
+        });
+    }
+
+    const requiresReason = details.ddPurpose === 'OTHER_PAYMENT' || details.ddPurpose === 'OTHER_SECURITY';
+    if (requiresReason && (!details.ddPurposeReason || String(details.ddPurposeReason).trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Reason is required for this purpose',
+            path: ['EMD', 'details', 'ddPurposeReason'],
+        });
+    }
+
+    for (const [key, label] of PROJECT_DD_COURIER_REQUIRED_FIELDS) {
+        const value = details[key];
+        const missing =
+            value === undefined ||
+            value === null ||
+            (typeof value === 'string' && value.trim() === '') ||
+            (typeof value === 'number' && isNaN(value));
+        if (missing) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} is required`,
+                path: ['EMD', 'details', key],
+            });
+        }
+    }
+
+    const pincode = details.ddCourierPincode;
+    if (typeof pincode === 'string' && pincode.trim() !== '' && !/^\d{6}$/.test(pincode.trim())) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Pin Code must be 6 digits',
+            path: ['EMD', 'details', 'ddCourierPincode'],
+        });
+    }
+});
+
 export type PaymentRequestFormValues = z.infer<typeof PaymentRequestSchema>;
 export type OldEntryPaymentRequestFormValues = z.infer<typeof OldEntryPaymentRequestSchema>;
 export type BiOtherThanTenderRequestFormValues = z.infer<typeof BiOtherThanTenderRequestSchema>;
 export type ProjectBgRequestFormValues = z.infer<typeof ProjectBgRequestSchema>;
 export type ProjectFdrRequestFormValues = z.infer<typeof ProjectFdrRequestSchema>;
+export type ProjectDdRequestFormValues = z.infer<typeof ProjectDdRequestSchema>;
 export type PaymentDetailsFormValues = z.infer<typeof PaymentDetailsSchema>;
 export type BankTransferFormValues = z.infer<typeof BankTransferSchema>;
 export type PayOnPortalFormValues = z.infer<typeof PayOnPortalSchema>;

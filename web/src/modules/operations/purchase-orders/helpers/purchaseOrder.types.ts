@@ -43,6 +43,9 @@ export interface CreatePurchaseOrderDTO {
 }
 
 export interface CreateProductDTO {
+    inventoryItemId?: number | null;
+    itemCode?: string;
+    hsnSac?: string;
     description: string;
     qty: number;
     unit?: string;

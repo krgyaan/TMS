@@ -53,7 +53,11 @@ export interface PurchaseOrderView {
 export interface PoProduct {
     id: number;
     purchaseOrderId: number;
+    inventoryItemId?: number | null;
+    itemCode?: string | null;
     description: string;
+    hsnSac?: string | null;
+    unit?: string | null;
     qty: number;
     rate: number;
     taxableAmount: number;

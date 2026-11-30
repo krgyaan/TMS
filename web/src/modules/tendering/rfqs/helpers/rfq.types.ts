@@ -81,6 +81,9 @@ export interface Rfq {
 export interface RfqItem {
     id: number;
     rfqId: number;
+    inventoryItemId: number | null;
+    itemCode: string | null;
+    hsnSac: string | null;
     requirement: string;
     unit: string | null;
     qty: string | null;
@@ -100,6 +103,9 @@ export interface CreateRfqDto {
     docList?: string;
     requestedVendor?: string;
     items: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string | null;
+        hsnSac?: string | null;
         requirement: string;
         unit?: string;
         qty?: number;
@@ -116,6 +122,9 @@ export interface UpdateRfqDto {
     docList?: string;
     requestedVendor?: string;
     items?: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string | null;
+        hsnSac?: string | null;
         requirement: string;
         unit?: string;
         qty?: number;

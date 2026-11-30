@@ -1128,7 +1128,7 @@ export class TqManagementService {
      */
     private async sendTqRepliedEmail(
         tenderId: number,
-        tqRecord: { repliedDatetime: Date | null; repliedDocument?: string | null; proofOfSubmission?: string | null },
+        tqRecord: { repliedDatetime: Date | null; repliedDocument?: string | null; proofOfSubmission?: string | null; tqSubmissionDeadline?: Date | null },
         repliedBy: number
     ) {
         const tender = await this.tenderInfosService.findById(tenderId);
@@ -1160,6 +1160,14 @@ export class TqManagementService {
             minute: '2-digit',
         }) : 'Not specified';
 
+        const tqDueDate = tqRecord.tqSubmissionDeadline ? new Date(tqRecord.tqSubmissionDeadline).toLocaleString('en-IN', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        }) : 'Not specified';
+
         const tqSubmissionDate = tqRecord.repliedDatetime ? new Date(tqRecord.repliedDatetime).toLocaleString('en-IN', {
             year: 'numeric',
             month: 'long',
@@ -1168,10 +1176,10 @@ export class TqManagementService {
             minute: '2-digit',
         }) : 'Not specified';
 
-        // Calculate time before deadline
+        // Calculate time before TQ deadline
         let timeBeforeDeadline = 'N/A';
-        if (tender.dueDate && tqRecord.repliedDatetime) {
-            const diffMs = new Date(tender.dueDate).getTime() - new Date(tqRecord.repliedDatetime).getTime();
+        if (tqRecord.tqSubmissionDeadline && tqRecord.repliedDatetime) {
+            const diffMs = new Date(tqRecord.tqSubmissionDeadline).getTime() - new Date(tqRecord.repliedDatetime).getTime();
             const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
             const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
             timeBeforeDeadline = `${diffHours} hours ${diffMinutes} minutes`;
@@ -1184,6 +1192,7 @@ export class TqManagementService {
             tender_name: tender.tenderName,
             tender_no: tender.tenderNo,
             dueDate,
+            tqDueDate,
             tqSubmissionDate,
             timeBeforeDeadline,
             teName: teUser.name,

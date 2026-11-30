@@ -308,3 +308,39 @@ describe("Item Master create, update, and audit behavior", () => {
         expect(updated()).toMatchObject({ itemCode: "NICD/RGSL/100" });
     });
 });
+
+describe("InventoryItemsService.lookup", () => {
+    const lookupService = (rows: Array<Record<string, unknown>>, captured: { limit?: number } = {}) => {
+        const db = {
+            select: () => ({
+                from: () => ({
+                    where: () => ({
+                        orderBy: () => ({
+                            limit: async (limit: number) => {
+                                captured.limit = limit;
+                                return rows;
+                            },
+                        }),
+                    }),
+                }),
+            }),
+        };
+        return new InventoryItemsService(db as never);
+    };
+
+    it("returns the minimal picker projection", async () => {
+        const rows = [{ id: 7, itemCode: "Cable/Cu", itemName: "Cable", unit: "Mtr", hsnCode: "85444999" }];
+        const result = await lookupService(rows).lookup({ search: "cable" });
+        expect(result.data).toEqual(rows);
+    });
+
+    it("defaults to 50 rows and caps requests at 100", async () => {
+        const defaults = {};
+        await lookupService([], defaults).lookup();
+        expect(defaults).toEqual({ limit: 50 });
+
+        const capped = {};
+        await lookupService([], capped).lookup({ limit: 5000 });
+        expect(capped).toEqual({ limit: 100 });
+    });
+});

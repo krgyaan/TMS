@@ -1,19 +1,24 @@
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { useInventoryItems } from "@/hooks/api/useInventoryItems";
+import { useInventoryItemLookup } from "@/hooks/api/useInventoryItems";
 import { cn } from "@/lib/utils";
-import type { InventoryItem } from "@/types/inventory-item.types";
+import type { InventoryItemLookup } from "@/types/inventory-item.types";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 interface ItemCodeComboboxProps {
     value?: string | null;
-    onSelect: (item: InventoryItem | null) => void;
+    onSelect: (item: InventoryItemLookup | null) => void;
     disabled?: boolean;
+    placeholder?: string;
 }
 
-export function ItemCodeCombobox({ value, onSelect, disabled }: ItemCodeComboboxProps) {
+/**
+ * Shared Item Master picker for line items (WO BOQ, RFQ, PO).
+ * Backed by the read-only /inventory-items/lookup feed.
+ */
+export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Select item code" }: ItemCodeComboboxProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [search, setSearch] = useState("");
@@ -31,9 +36,8 @@ export function ItemCodeCombobox({ value, onSelect, disabled }: ItemCodeCombobox
         }
     }, [open]);
 
-    const { data, isLoading, isError } = useInventoryItems("operations", {
+    const { data, isLoading, isError } = useInventoryItemLookup({
         search,
-        isActive: "true",
         limit: 50,
     });
     const items = data?.data ?? [];
@@ -50,17 +54,17 @@ export function ItemCodeCombobox({ value, onSelect, disabled }: ItemCodeCombobox
                     disabled={disabled}
                 >
                     <span className={cn("truncate text-left", !value && "text-muted-foreground")}>
-                        {value || "Select item code"}
+                        {value || placeholder}
                     </span>
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-(--radix-popper-anchor-width) p-0" align="start">
+            <DropdownMenuContent className="w-(--radix-popper-anchor-width) min-w-[320px] p-0" align="start">
                 <div className="border-b p-2">
                     <Input
                         ref={inputRef}
                         autoFocus
-                        placeholder="Search by item code or name..."
+                        placeholder="Search by item code, name or HSN..."
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         onKeyDown={(event) => event.stopPropagation()}
@@ -85,7 +89,7 @@ export function ItemCodeCombobox({ value, onSelect, disabled }: ItemCodeCombobox
                     )}
                     {isError && (
                         <div className="px-3 py-2 text-xs text-destructive">
-                            Unable to load item master. Check item master access permissions.
+                            Unable to load item master. Please retry.
                         </div>
                     )}
                     {!isLoading && !isError && items.length === 0 && (
