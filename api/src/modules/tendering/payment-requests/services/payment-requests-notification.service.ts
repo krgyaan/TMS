@@ -706,59 +706,9 @@ export class PaymentRequestsNotificationService {
     };
 
     /**
-     * FDR-only test redirect. When FDR_MAIL_TEST_TO is set, every FDR mail is
-     * sent from (and to) the configured test inbox instead of the real
-     * recipients. Mirrors the removed BG_MAIL_TEST_TO behaviour.
-     */
-    private resolveFdrMailOverride = async (
-        fromUserId: number,
-        to: RecipientSource[],
-        cc?: RecipientSource[],
-    ): Promise<{ fromUserId: number; to: RecipientSource[]; cc: RecipientSource[] }> => {
-        const raw = this.configService.get<string>('FDR_MAIL_TEST_TO') || process.env.FDR_MAIL_TEST_TO || '';
-        const emails = raw
-            .split(',')
-            .map((email) => email.trim())
-            .filter((email) => email.length > 0);
-
-        if (emails.length === 0) {
-            return { fromUserId, to, cc: cc ?? [] };
-        }
-
-        let testFromUserId = fromUserId;
-        const configuredSenderId = Number(
-            this.configService.get<string>('FDR_MAIL_TEST_SENDER_ID') || process.env.FDR_MAIL_TEST_SENDER_ID || '',
-        );
-
-        if (Number.isInteger(configuredSenderId) && configuredSenderId > 0) {
-            testFromUserId = configuredSenderId;
-        } else {
-            const [testUser] = await this.db
-                .select({ id: users.id })
-                .from(users)
-                .where(eq(users.email, emails[0]))
-                .limit(1);
-            if (testUser) {
-                testFromUserId = testUser.id;
-            }
-        }
-
-        this.logger.warn(
-            `[FDR TEST MAIL] Redirecting to ${emails.join(', ')} from user ${testFromUserId} (original sender ${fromUserId})`,
-        );
-
-        return {
-            fromUserId: testFromUserId,
-            to: [{ type: 'emails', emails }],
-            cc: [],
-        };
-    };
-
-    
-    /**
      * DD-only test redirect. When DD_MAIL_TEST_TO is set, every DD-process mail
      * is sent from (and to) the configured test inbox instead of the real
-     * recipients. Mirrors the FDR override.
+     * recipients.
      */
     private resolveDdMailOverride = async (
         fromUserId: number,
@@ -1453,16 +1403,11 @@ export class PaymentRequestsNotificationService {
                 { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
                 { type: 'emails', emails: ['accounts@volksenergie.in'] },
             ];
-            const mailTarget = await this.resolveFdrMailOverride(
-                fdrFromUserId,
-                [{ type: 'emails', emails: [toEmails] }],
-                fdrCc,
-            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId,
                 tenderId: tenderId > 0 ? tenderId : undefined,
                 eventType: 'FDR_REQUEST',
-                fromUserId: mailTarget.fromUserId,
+                fromUserId: fdrFromUserId,
                 subject: `Cheque created for FDR`,
                 template: 'fixed-deposit-receipt-request',
                 data: {
@@ -1477,8 +1422,8 @@ export class PaymentRequestsNotificationService {
                     link: `${this.getFrontendUrl()}/bi-dashboard/fdrs/${fdrInstrumentId}`,
                     courierAddress: chequeInstrument.courierAddress || 'Not specified',
                 },
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                to: [{ type: 'emails', emails: [toEmails] }],
+                cc: fdrCc,
             });
 
             if (result.success) {
@@ -1735,24 +1680,19 @@ export class PaymentRequestsNotificationService {
                 { type: 'emails', emails: ['accounts@volksenergie.in'] },
                 { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
             ];
-            const mailTarget = await this.resolveFdrMailOverride(
-                fdrFromUserId,
-                [{ type: 'emails', emails: [reqUser.email] }],
-                fdrCc,
-            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: paymentReq.tenderId || undefined,
                 eventType: 'FDR_REJECTED',
-                fromUserId: mailTarget.fromUserId,
+                fromUserId: fdrFromUserId,
                 subject: `FDR Request Rejected - ${purposeLabel} - ${subjectName}`,
                 template: 'fdr-rejected',
                 data: {
                     tenderExecutive: reqUser.name,
                     rejectionReason,
                 },
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                to: [{ type: 'emails', emails: [reqUser.email] }],
+                cc: fdrCc,
             });
 
             if (result.success) {
@@ -1868,21 +1808,15 @@ export class PaymentRequestsNotificationService {
                 fromUserId = imranUser?.id ?? 33;
             }
 
-            const mailTarget = await this.resolveFdrMailOverride(
-                fromUserId,
-                [{ type: 'emails', emails: bankMailIds }],
-                ccSources,
-            );
-
             await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: request.tenderId || undefined,
                 eventType: 'FDR_BANK_REQUEST',
                 template: 'fdr-bank-request',
                 subject,
-                fromUserId: mailTarget.fromUserId,
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                fromUserId,
+                to: [{ type: 'emails', emails: bankMailIds }],
+                cc: ccSources,
                 data: {
                     purpose: purposeLabel,
                     beneficiaryName: instrument.favouring || '',
@@ -1986,16 +1920,12 @@ export class PaymentRequestsNotificationService {
             const tenderTeamId = await this.resolveRequestTeamId(request);
             const remarks = (body.remarks || '').toString().trim();
 
-            const mailTarget = await this.resolveFdrMailOverride(
-                fromUserId,
-                [{ type: 'emails', emails: [reqUser.email] }],
-                [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
-                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
-                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                ],
-            );
+            const fdrCc: RecipientSource[] = [
+                { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                { type: 'emails', emails: ['goyal@volksenergie.in'] },
+                { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+            ];
 
             await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
@@ -2003,9 +1933,9 @@ export class PaymentRequestsNotificationService {
                 eventType: 'FDR_STAGE2_SAVED',
                 template: 'fdr-created-team',
                 subject,
-                fromUserId: mailTarget.fromUserId,
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                fromUserId,
+                to: [{ type: 'emails', emails: [reqUser.email] }],
+                cc: fdrCc,
                 data: {
                     tenderExecutiveName: reqUser.name || 'Tender Executive',
                     fdrDate: this.formatDateDDMMYYYY(body.fdr_date || fdrDetails?.fdrDate) || 'NA',
@@ -3098,16 +3028,11 @@ export class PaymentRequestsNotificationService {
                     { type: 'emails', emails: ['accounts@volksenergie.in'] },
                     { type: 'role', role: 'Team Leader', teamId: fdrTeamId },
                 ];
-                const mailTarget = await this.resolveFdrMailOverride(
-                    requestedBy,
-                    [{ type: 'emails', emails: [toEmails] }],
-                    fdrCc,
-                );
                 const result = await this.emailService.sendPaymentEmail({
                     requestId: instrument.requestId,
                     tenderId: tenderId || undefined,
                     eventType: 'FDR_REQUEST',
-                    fromUserId: mailTarget.fromUserId,
+                    fromUserId: requestedBy,
                     subject: `Request for FDR - ${purposeLabel} - ${subjectName}`,
                     template: 'fdr-request',
                     data: {
@@ -3128,8 +3053,8 @@ export class PaymentRequestsNotificationService {
                         tlName: tlContact?.name || tlUser?.name || 'Team Leader',
                         attachmentLinks,
                     },
-                    to: mailTarget.to,
-                    cc: mailTarget.cc,
+                    to: [{ type: 'emails', emails: [toEmails] }],
+                    cc: fdrCc,
                 });
                 if (result.success) {
                     this.logger.log(`FDR request email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
