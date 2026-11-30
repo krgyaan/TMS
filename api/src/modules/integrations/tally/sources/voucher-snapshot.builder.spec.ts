@@ -56,7 +56,7 @@ describe("buildVoucherSnapshot", () => {
         expect(snapshot.problems).toEqual([]);
         expect(snapshot.creditLedger).toBe("Ravi Kumar Imprest");
         expect(snapshot.creditGroup).toBe("Employee Payables");
-        expect(snapshot.voucherDate).toBe("20260105");
+        expect(snapshot.voucherDate).toBe("20260111");
         expect(snapshot.storedAmountPaise).toBe(125050);
         expect(snapshot.totalPaise).toBe(125050);
         expect(snapshot.lines).toEqual([
@@ -89,6 +89,19 @@ describe("buildVoucherSnapshot", () => {
         const changed = buildVoucherSnapshot(config, voucher({ lines: [line(), line({ imprestId: 102, amount: "300.50", categoryId: 6 })] }));
 
         expect(changed.fingerprint).not.toBe(original.fingerprint);
+    });
+
+    it("changes the fingerprint when a manual ledger override changes", () => {
+        const original = buildVoucherSnapshot(config, voucher());
+        const overridden = buildVoucherSnapshot(
+            config,
+            voucher({ lines: [line({ categoryLedger: { ledger: "Travelling Expenses", group: "Indirect Expenses", active: true } }), line({ imprestId: 102, amount: "250.50", categoryId: 6 })] })
+        );
+
+        expect(overridden.lines[0]?.ledger).toBe("Travelling Expenses");
+        expect(overridden.fingerprint).not.toBe(original.fingerprint);
+        // The legacy hash ignores the override so pre-upgrade rows still match.
+        expect(overridden.legacyFingerprint).toBe(original.legacyFingerprint);
     });
 
     it("blocks transfer and insurance categories", () => {

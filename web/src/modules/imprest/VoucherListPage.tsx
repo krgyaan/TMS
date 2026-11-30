@@ -135,14 +135,25 @@ const ImprestVoucherList: React.FC = () => {
             },
             {
                 headerName: "",
-                width: 80,
-                maxWidth: 80,
+                width: 120,
+                maxWidth: 120,
                 cellRenderer: (p: { data: ImprestVoucherRow }) => (
-                    <Button variant="default" size="sm" 
-                        onClick={() => navigate(isAccountsSection ? paths.accounts.imprestsVoucherView({userId: Number(p.data.beneficiaryId), from: p.data.validFrom, to: p.data.validTo}) : paths.shared.imprestVoucherView({userId: Number(p.data.beneficiaryId), from: p.data.validFrom, to: p.data.validTo}), { state: { proofs: p.data.proofs } })}
-                    >
-                        <Eye className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="default"
+                            size="sm"
+                            title="View voucher / ledgers"
+                            onClick={() =>
+                                navigate(
+                                    isAccountsSection
+                                        ? paths.accounts.imprestsVoucherLedgerReview(p.data.id)
+                                        : paths.shared.imprestVoucherView({ userId: Number(p.data.beneficiaryId), from: p.data.validFrom, to: p.data.validTo })
+                                )
+                            }
+                        >
+                            <Eye className="h-4 w-4" />
+                        </Button>
+                    </div>
                 ),
             },
         ],

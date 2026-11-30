@@ -15,7 +15,8 @@ import { BadRequestException, ForbiddenException, Inject, Injectable, InternalSe
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
-import { ImprestAdminService, type DbOrTx } from "@/modules/imprest-admin/imprest-admin.service";
+import { ImprestAdminService } from "@/modules/imprest-admin/imprest-admin.service";
+import type { DbOrTx } from "@/modules/imprest-admin/types/imprest-admin.types";
 const TRANSFER_CATEGORY_ID = 22;
 const INSURANCE_CATEGORY_ID = 8;
 const WEEK_LOCK_EXEMPT_PERMISSION = { module: "shared.imprests", action: "week-lock-exempt" } as const;
