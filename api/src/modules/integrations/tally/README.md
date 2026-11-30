@@ -284,7 +284,7 @@ enum conflicts so it cannot run non-interactively.
 - [x] Synchronous idempotent posting CLI backed by `tally_sync_ledger`
 - [x] Unknown-outcome reconciler CLI
 - [x] Combine same-ledger expense lines into one Dr. entry (per-cost-centre allocations kept)
-- [ ] Confirm journal XML shape against the real TallyPrime (voucher type, sign convention, cost-centre block)
+- [x] Confirm journal XML shape against the real TallyPrime (ve/26/v571 created with EXCEPTIONS=0)
 
 ### Later - Tally reporting
 

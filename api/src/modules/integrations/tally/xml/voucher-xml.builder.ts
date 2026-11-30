@@ -2,7 +2,7 @@ import { TallyValidationError } from "../errors/tally.errors";
 import { normalizeMasterName } from "../masters/name.util";
 import { sumPaise, formatTallyAmount } from "../money/paise";
 import type { VoucherPostingLine, VoucherSnapshot } from "../sources/voucher-snapshot.builder";
-import { buildCollectionExportRequest, buildImportDataRequest, escapeXml, type TallyStaticVariables } from "./xml-builder";
+import { buildCollectionExportRequest, escapeXml, type TallyStaticVariables } from "./xml-builder";
 
 export const DEFAULT_VOUCHER_TYPE = "Journal";
 
@@ -19,14 +19,18 @@ const TALLY_ENTITY_LAYERS: ReadonlyArray<readonly [RegExp, string]> = [
     [/&apos;/gi, "'"],
 ];
 
-export function escapeTallyText(value: string | null | undefined): string {
+export function decodeTallyText(value: string | null | undefined): string {
     let decoded = String(value ?? "");
 
     for (const [pattern, replacement] of TALLY_ENTITY_LAYERS) {
         decoded = decoded.replace(pattern, replacement);
     }
 
-    return escapeXml(decoded);
+    return decoded;
+}
+
+export function escapeTallyText(value: string | null | undefined): string {
+    return escapeXml(decodeTallyText(value));
 }
 
 export interface VoucherMessageOptions {
@@ -69,7 +73,7 @@ function aggregateDebitLines(lines: VoucherPostingLine[]): LedgerAggregate[] {
     const byLedger = new Map<string, LedgerAggregate>();
 
     for (const line of lines) {
-        const ledger = line.ledger.trim();
+        const ledger = decodeTallyText(line.ledger.trim());
 
         if (ledger === "") {
             throw new TallyValidationError("A posting line has an empty ledger name");
@@ -85,7 +89,7 @@ function aggregateDebitLines(lines: VoucherPostingLine[]): LedgerAggregate[] {
 
         aggregate.amountPaise += line.amountPaise;
 
-        const costCentre = line.costCentre?.trim();
+        const costCentre = decodeTallyText(line.costCentre?.trim());
 
         if (costCentre) {
             const centreKey = normalizeMasterName(costCentre).toLowerCase() || costCentre;
@@ -122,7 +126,7 @@ export function buildJournalEntries(snapshot: VoucherSnapshot): JournalEntry[] {
     return [
         ...debits,
         {
-            ledger: snapshot.creditLedger,
+            ledger: decodeTallyText(snapshot.creditLedger),
             side: "credit",
             amountPaise: Math.abs(snapshot.totalPaise),
             costCentres: [],
@@ -201,7 +205,7 @@ export function buildVoucherMessage(snapshot: VoucherSnapshot, options: VoucherM
     const narration = options.narration?.trim() || buildNarration(snapshot);
 
     return [
-        `<VOUCHER VCHTYPE="${escapeXml(voucherType)}" ACTION="Create" OBJVIEW="Invoice Voucher View">`,
+        `<VOUCHER VCHTYPE="${escapeXml(voucherType)}" ACTION="Create">`,
         `<DATE>${escapeXml(snapshot.voucherDate)}</DATE>`,
         `<NARRATION>${escapeXml(narration)}</NARRATION>`,
         `<VOUCHERTYPENAME>${escapeXml(voucherType)}</VOUCHERTYPENAME>`,
@@ -211,17 +215,32 @@ export function buildVoucherMessage(snapshot: VoucherSnapshot, options: VoucherM
     ].join("");
 }
 
-/** Import request for journal vouchers (`REPORTNAME=Vouchers`). */
+/**
+ * Import request for journal vouchers.
+ *
+ * Tally accepts voucher imports only with the `DESC` + `DATA` envelope and the
+ * export-style header (`Import` + `TYPE=Data` + `ID=Vouchers`). The masters
+ * style (`IMPORTDATA`/`REQUESTDESC`) returns `DESC not found` for vouchers.
+ */
 export function buildVoucherImportRequest(messages: string[], variables?: TallyStaticVariables): string {
-    return buildImportDataRequest({ reportName: "Vouchers", messages, variables });
+    if (messages.length === 0) {
+        throw new Error("At least one voucher message is required");
+    }
+
+    const company = variables?.company;
+    const staticVariables = `<STATICVARIABLES>${company ? `<SVCURRENTCOMPANY>${escapeXml(company)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES>`;
+    const header = ["<VERSION>1</VERSION>", "<TALLYREQUEST>Import</TALLYREQUEST>", "<TYPE>Data</TYPE>", "<ID>Vouchers</ID>"].join("");
+    const body = ["<DESC>", staticVariables, "</DESC>", "<DATA>", '<TALLYMESSAGE xmlns:UDF="TallyUDF">', messages.join(""), "</TALLYMESSAGE>", "</DATA>"].join("");
+
+    return `<?xml version="1.0" encoding="utf-8"?><ENVELOPE><HEADER>${header}</HEADER><BODY>${body}</BODY></ENVELOPE>`;
 }
 
 /**
- * Export request used to confirm whether a voucher already exists. The
- * collection is scoped to one IST day; `TallyClient.findVoucher` filters the
- * returned rows by voucher number/type.
+ * Export request used to confirm whether a voucher already exists. A TDL
+ * filter on `$VoucherNumber` keeps the response small (one voucher) instead of
+ * exporting the whole day with all nested ledger entries.
  */
-export function buildVoucherLookupRequest(params: { company?: string; fromDate: string; toDate: string }): string {
+export function buildVoucherLookupRequest(params: { company?: string; fromDate: string; toDate: string; voucherNumber: string }): string {
     return buildCollectionExportRequest({
         collectionName: "TMS Voucher Lookup",
         objectType: "Voucher",
@@ -230,6 +249,10 @@ export function buildVoucherLookupRequest(params: { company?: string; fromDate: 
             company: params.company,
             fromDate: params.fromDate,
             toDate: params.toDate,
+        },
+        filter: {
+            name: "TMSVoucherFilter",
+            formula: `$$IsEqual:$VoucherNumber:"${params.voucherNumber}"`,
         },
     });
 }

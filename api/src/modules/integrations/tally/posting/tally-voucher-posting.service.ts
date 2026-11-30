@@ -99,9 +99,7 @@ export class TallyVoucherPostingService {
 
         try {
             const result = await this.client.postVouchers([message]);
-            const found = await this.tryFindVoucher(snapshot);
-            const tallyVoucherNumber = found?.voucherNumber ?? snapshot.voucherCode;
-            const tallyVoucherGuid = found?.guid ?? null;
+            const tallyVoucherNumber = result.voucherNumber ?? snapshot.voucherCode;
 
             await this.store.recordPosted({
                 company,
@@ -110,7 +108,7 @@ export class TallyVoucherPostingService {
                 amountPaise: snapshot.totalPaise,
                 attempts,
                 tallyVoucherNumber,
-                tallyVoucherGuid,
+                tallyVoucherGuid: null,
             });
 
             return {
@@ -119,7 +117,7 @@ export class TallyVoucherPostingService {
                 status: "posted",
                 message: result.alreadyExists ? "Voucher already existed in Tally; recorded as posted" : "Voucher posted to Tally",
                 tallyVoucherNumber,
-                tallyVoucherGuid,
+                tallyVoucherGuid: null,
             };
         } catch (error) {
             const tallyError = error instanceof TallyError ? error : undefined;

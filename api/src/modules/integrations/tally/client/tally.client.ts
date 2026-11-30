@@ -216,7 +216,7 @@ export class TallyClient {
     /** Reads vouchers for one IST day and matches by number (and type). */
     async findVoucher(params: { voucherNumber: string; date: string; voucherType?: string }): Promise<TallyVoucherRecord | null> {
         const { company } = this.requireConfig();
-        const xml = buildVoucherLookupRequest({ company, fromDate: params.date, toDate: params.date });
+        const xml = buildVoucherLookupRequest({ company, fromDate: params.date, toDate: params.date, voucherNumber: params.voucherNumber });
         const response = await this.post("findVoucher", xml);
         const records = parseVoucherList(response.xml);
         const expectedType = params.voucherType?.trim();

@@ -39,7 +39,8 @@ describe("buildVoucherMessage", () => {
     it("builds a Journal voucher with debit, credit and cost centre lines", () => {
         const xml = buildVoucherMessage(snapshot());
 
-        expect(xml).toContain('<VOUCHER VCHTYPE="Journal" ACTION="Create" OBJVIEW="Invoice Voucher View">');
+        expect(xml).toContain('<VOUCHER VCHTYPE="Journal" ACTION="Create">');
+        expect(xml).not.toContain("OBJVIEW");
         expect(xml).toContain("<DATE>20261123</DATE>");
         expect(xml).toContain("<VOUCHERNUMBER>VE/26/V581</VOUCHERNUMBER>");
         expect(xml).toContain("<NARRATION>Imprest voucher VE/26/V581 (2026-11-23 to 2026-11-29)</NARRATION>");
@@ -118,19 +119,23 @@ describe("buildVoucherMessage", () => {
     });
 
     it("decodes one Tally entity layer before escaping", () => {
-        const xml = buildVoucherMessage(
-            snapshot({
-                creditLedger: "Employee &amp; Co",
-                lines: [{ imprestId: 1, ledger: "Food &amp; Meals Exp.", ledgerGroup: "X", costCentre: "A &amp; B", amountPaise: 100 }],
-                totalPaise: 100,
-                storedAmountPaise: 100,
-            })
-        );
+        const encoded = snapshot({
+            creditLedger: "Employee &amp; Co",
+            lines: [{ imprestId: 1, ledger: "Food &amp; Meals Exp.", ledgerGroup: "X", costCentre: "A &amp; B", amountPaise: 100 }],
+            totalPaise: 100,
+            storedAmountPaise: 100,
+        });
+        const xml = buildVoucherMessage(encoded);
 
         expect(xml).toContain("<LEDGERNAME>Food &amp; Meals Exp.</LEDGERNAME>");
         expect(xml).toContain("<NAME>A &amp; B</NAME>");
         expect(xml).toContain("<LEDGERNAME>Employee &amp; Co</LEDGERNAME>");
         expect(xml).not.toContain("&amp;amp;");
+
+        const entries = buildJournalEntries(encoded);
+        expect(entries.find(entry => entry.side === "debit")?.ledger).toBe("Food & Meals Exp.");
+        expect(entries.find(entry => entry.side === "debit")?.costCentres[0]?.name).toBe("A & B");
+        expect(entries.find(entry => entry.side === "credit")?.ledger).toBe("Employee & Co");
     });
 
     it("uses a custom voucher type and narration", () => {
@@ -205,26 +210,32 @@ describe("buildJournalEntries", () => {
 });
 
 describe("buildVoucherImportRequest", () => {
-    it("wraps messages in an Import Data / Vouchers envelope", () => {
+    it("wraps messages in the DESC/DATA voucher import envelope", () => {
         const xml = buildVoucherImportRequest(["<VOUCHER />"], { company: "VEPL 2025-26" });
 
         expect(xml).toContain("<TALLYREQUEST>Import</TALLYREQUEST>");
         expect(xml).toContain("<TYPE>Data</TYPE>");
         expect(xml).toContain("<ID>Vouchers</ID>");
-        expect(xml).toContain("<REPORTNAME>Vouchers</REPORTNAME>");
+        expect(xml).toContain("<DESC>");
+        expect(xml).toContain("<DATA>");
+        expect(xml).not.toContain("<IMPORTDATA>");
+        expect(xml).not.toContain("<REQUESTDESC>");
         expect(xml).toContain("<SVCURRENTCOMPANY>VEPL 2025-26</SVCURRENTCOMPANY>");
         expect(xml).toContain("<VOUCHER />");
     });
 });
 
 describe("buildVoucherLookupRequest", () => {
-    it("requests vouchers for the day and company", () => {
-        const xml = buildVoucherLookupRequest({ company: "VEPL 2025-26", fromDate: "20261123", toDate: "20261123" });
+    it("requests one voucher for the day with a TDL number filter", () => {
+        const xml = buildVoucherLookupRequest({ company: "VEPL 2025-26", fromDate: "20261123", toDate: "20261123", voucherNumber: "VE/26/V571" });
 
         expect(xml).toContain("<TALLYREQUEST>Export</TALLYREQUEST>");
         expect(xml).toContain("<TYPE>Collection</TYPE>");
         expect(xml).toContain("<TYPE>Voucher</TYPE>");
         expect(xml).toContain("<NATIVEMETHOD>VoucherNumber</NATIVEMETHOD>");
+        expect(xml).toContain("<FILTER>TMSVoucherFilter</FILTER>");
+        expect(xml).toContain("$VoucherNumber");
+        expect(xml).toContain("VE/26/V571");
         expect(xml).toContain("<SVFROMDATE>20261123</SVFROMDATE>");
         expect(xml).toContain("<SVTODATE>20261123</SVTODATE>");
         expect(xml).toContain("<SVCURRENTCOMPANY>VEPL 2025-26</SVCURRENTCOMPANY>");

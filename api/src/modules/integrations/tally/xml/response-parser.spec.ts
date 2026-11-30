@@ -3,11 +3,13 @@ import { assertEnvelopeOk, parseCompanyNames, parseImportResult, parseLivenessBa
 
 const envelope = (body: string, status = "1"): string => `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>${status}</STATUS></HEADER><BODY>${body}</BODY></ENVELOPE>`;
 
-const importResult = (options: { created?: number; errors?: number; lineError?: string }): string =>
+const importResult = (options: { created?: number; errors?: number; exceptions?: number; voucherNumber?: string; lineError?: string }): string =>
     envelope(
         `<DATA><IMPORTRESULT><CREATED>${options.created ?? 0}</CREATED><ALTERED>0</ALTERED><IGNORED>0</IGNORED><ERRORS>${
             options.errors ?? 0
-        }</ERRORS><CANCELLED>0</CANCELLED><LINEERROR>${options.lineError ?? ""}</LINEERROR></IMPORTRESULT></DATA>`
+        }</ERRORS><CANCELLED>0</CANCELLED><EXCEPTIONS>${options.exceptions ?? 0}</EXCEPTIONS><VCHNUMBER>${
+            options.voucherNumber ?? ""
+        }</VCHNUMBER><LINEERROR>${options.lineError ?? ""}</LINEERROR></IMPORTRESULT></DATA>`
     );
 
 describe("parseResponse", () => {
@@ -57,8 +59,20 @@ describe("parseImportResult", () => {
 
         expect(result.created).toBe(1);
         expect(result.errors).toBe(0);
+        expect(result.exceptions).toBe(0);
+        expect(result.voucherNumber).toBeNull();
         expect(result.lineErrors).toEqual([]);
         expect(result.alreadyExists).toBe(false);
+    });
+
+    it("reads the Tally voucher number", () => {
+        const result = parseImportResult(importResult({ created: 1, voucherNumber: "VE/26/V571" }));
+
+        expect(result.voucherNumber).toBe("VE/26/V571");
+    });
+
+    it("throws when Tally reports exceptions even with zero errors", () => {
+        expect(() => parseImportResult(importResult({ created: 0, exceptions: 1 }))).toThrow(/exception/);
     });
 
     it("throws TallyLineError with the Tally message", () => {

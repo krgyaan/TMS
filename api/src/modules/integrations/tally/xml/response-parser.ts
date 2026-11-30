@@ -46,6 +46,8 @@ export interface TallyImportResult {
     ignored: number;
     errors: number;
     cancelled: number;
+    exceptions: number;
+    voucherNumber: string | null;
     lineErrors: string[];
     alreadyExists: boolean;
 }
@@ -326,6 +328,8 @@ export function parseImportResult(xml: string, options: ParseImportOptions = {})
         ignored: toInt(record.IGNORED),
         errors: toInt(record.ERRORS),
         cancelled: toInt(record.CANCELLED),
+        exceptions: toInt(record.EXCEPTIONS),
+        voucherNumber: extractText(record.VCHNUMBER) || extractText(record.VOUCHERNUMBER) || null,
         lineErrors,
         alreadyExists: alreadyExistsErrors.length > 0,
     };
@@ -340,6 +344,12 @@ export function parseImportResult(xml: string, options: ParseImportOptions = {})
         const detail = otherErrors.length > 0 ? otherErrors.join("; ") : lineErrors.join("; ");
 
         throw new TallyLineError(`Tally rejected the import with ${result.errors} error(s)${detail ? `: ${detail}` : ""}`, { details: { errors: result.errors, lineErrors } });
+    }
+
+    if (result.exceptions > 0) {
+        throw new TallyLineError(`Tally rejected the import with ${result.exceptions} exception(s)`, {
+            details: { exceptions: result.exceptions, voucherNumber: result.voucherNumber },
+        });
     }
 
     if (parsed.status !== null && parsed.status !== 1) {

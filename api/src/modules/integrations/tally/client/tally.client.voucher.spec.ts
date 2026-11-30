@@ -18,13 +18,15 @@ const baseConfig: TallyConfig = {
 
 const envelope = (body: string, status = "1"): string => `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>${status}</STATUS></HEADER><BODY>${body}</BODY></ENVELOPE>`;
 
-const importResponse = (options: { created?: number; errors?: number; lineError?: string } = {}): TallyHttpResponse => ({
+const importResponse = (options: { created?: number; errors?: number; exceptions?: number; voucherNumber?: string; lineError?: string } = {}): TallyHttpResponse => ({
     statusCode: 200,
     headers: { "content-type": "text/xml" },
     body: envelope(
-        `<DATA><IMPORTRESULT><CREATED>${options.created ?? 1}</CREATED><ALTERED>0</ALTERED><IGNORED>0</IGNORED><ERRORS>${options.errors ?? 0}</ERRORS><CANCELLED>0</CANCELLED></IMPORTRESULT></DATA>${
-            options.lineError ? `<LINEERROR>${options.lineError}</LINEERROR>` : ""
-        }`
+        `<DATA><IMPORTRESULT><CREATED>${options.created ?? 1}</CREATED><ALTERED>0</ALTERED><IGNORED>0</IGNORED><ERRORS>${
+            options.errors ?? 0
+        }</ERRORS><CANCELLED>0</CANCELLED><EXCEPTIONS>${options.exceptions ?? 0}</EXCEPTIONS><VCHNUMBER>${
+            options.voucherNumber ?? ""
+        }</VCHNUMBER></IMPORTRESULT></DATA>${options.lineError ? `<LINEERROR>${options.lineError}</LINEERROR>` : ""}`
     ),
 });
 
@@ -59,12 +61,15 @@ function buildClient(responses: TallyHttpResponse[]) {
 }
 
 describe("TallyClient vouchers", () => {
-    it("posts voucher messages through Import Data / Vouchers", async () => {
-        const { client, calls } = buildClient([importResponse({ created: 1 })]);
+    it("posts voucher messages through the DESC/DATA import envelope", async () => {
+        const { client, calls } = buildClient([importResponse({ created: 1, voucherNumber: "VE/26/V581" })]);
 
-        await expect(client.postVouchers(["<VOUCHER />"])).resolves.toMatchObject({ created: 1, errors: 0 });
+        await expect(client.postVouchers(["<VOUCHER />"])).resolves.toMatchObject({ created: 1, errors: 0, voucherNumber: "VE/26/V581" });
         expect(calls).toHaveLength(1);
-        expect(calls[0].body).toContain("<REPORTNAME>Vouchers</REPORTNAME>");
+        expect(calls[0].body).toContain("<ID>Vouchers</ID>");
+        expect(calls[0].body).toContain("<DESC>");
+        expect(calls[0].body).toContain("<DATA>");
+        expect(calls[0].body).not.toContain("<IMPORTDATA>");
         expect(calls[0].body).toContain("<VOUCHER />");
         expect(calls[0].body).toContain("<SVCURRENTCOMPANY>VEPL 2025-26</SVCURRENTCOMPANY>");
     });
@@ -73,6 +78,12 @@ describe("TallyClient vouchers", () => {
         const { client } = buildClient([importResponse({ created: 0, errors: 1, lineError: "Voucher already exists" })]);
 
         await expect(client.postVouchers(["<VOUCHER />"])).resolves.toMatchObject({ errors: 1, alreadyExists: true });
+    });
+
+    it("rejects an import that reports exceptions", async () => {
+        const { client } = buildClient([importResponse({ created: 0, exceptions: 1 })]);
+
+        await expect(client.postVouchers(["<VOUCHER />"])).rejects.toThrow(/exception/);
     });
 
     it("finds a voucher by number and type for a single day", async () => {
@@ -87,6 +98,8 @@ describe("TallyClient vouchers", () => {
         expect(calls[0].body).toContain("<SVFROMDATE>20261123</SVFROMDATE>");
         expect(calls[0].body).toContain("<SVTODATE>20261123</SVTODATE>");
         expect(calls[0].body).toContain("<TYPE>Voucher</TYPE>");
+        expect(calls[0].body).toContain("<FILTER>TMSVoucherFilter</FILTER>");
+        expect(calls[0].body).toContain("$VoucherNumber");
     });
 
     it("returns null when the voucher is not in the day's list", async () => {

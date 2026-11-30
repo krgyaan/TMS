@@ -41,11 +41,17 @@ function buildEnvelope(header: string, body: string): string {
     return `<?xml version="1.0" encoding="utf-8"?><ENVELOPE><HEADER>${header}</HEADER><BODY>${body}</BODY></ENVELOPE>`;
 }
 
+export interface CollectionFilter {
+    name: string;
+    formula: string;
+}
+
 export interface CollectionExportRequest {
     collectionName: string;
     objectType: string;
     nativeMethods: string[];
     variables?: TallyStaticVariables;
+    filter?: CollectionFilter;
 }
 
 /**
@@ -53,11 +59,13 @@ export interface CollectionExportRequest {
  * inline so the request works even when the collection does not exist in Tally.
  */
 export function buildCollectionExportRequest(request: CollectionExportRequest): string {
-    const { collectionName, objectType, nativeMethods, variables } = request;
+    const { collectionName, objectType, nativeMethods, variables, filter } = request;
 
     const header = ["<VERSION>1</VERSION>", "<TALLYREQUEST>Export</TALLYREQUEST>", "<TYPE>Collection</TYPE>", `<ID>${escapeXml(collectionName)}</ID>`].join("");
 
     const methods = nativeMethods.map(method => `<NATIVEMETHOD>${escapeXml(method)}</NATIVEMETHOD>`).join("");
+    const filterTag = filter ? `<FILTER>${escapeXml(filter.name)}</FILTER>` : "";
+    const systemTag = filter ? `<SYSTEM TYPE="Formulae" NAME="${escapeXml(filter.name)}">${escapeXml(filter.formula)}</SYSTEM>` : "";
 
     const body = [
         "<DESC>",
@@ -66,7 +74,9 @@ export function buildCollectionExportRequest(request: CollectionExportRequest): 
         `<COLLECTION NAME="${escapeXml(collectionName)}">`,
         `<TYPE>${escapeXml(objectType)}</TYPE>`,
         methods,
+        filterTag,
         "</COLLECTION>",
+        systemTag,
         "</TDLMESSAGE></TDL>",
         "</DESC>",
     ].join("");

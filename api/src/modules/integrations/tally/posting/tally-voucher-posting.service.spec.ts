@@ -48,6 +48,8 @@ const importResult = (overrides: Partial<TallyImportResult> = {}): TallyImportRe
     ignored: 0,
     errors: 0,
     cancelled: 0,
+    exceptions: 0,
+    voucherNumber: "VE/26/V581",
     lineErrors: [],
     alreadyExists: false,
     ...overrides,
@@ -123,31 +125,31 @@ describe("TallyVoucherPostingService", () => {
         expect(client.postVouchers).not.toHaveBeenCalled();
     });
 
-    it("posts, records the sync ledger and returns the Tally GUID", async () => {
+    it("posts, records the sync ledger and returns the Tally voucher number", async () => {
         const { service, client, store } = buildService();
 
         client.postVouchers.mockResolvedValue(importResult());
-        client.findVoucher.mockResolvedValue({ date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-1" });
 
         const result = await service.postVoucher(1470);
 
         expect(result.status).toBe("posted");
         expect(result.tallyVoucherNumber).toBe("VE/26/V581");
-        expect(result.tallyVoucherGuid).toBe("guid-1");
+        expect(result.tallyVoucherGuid).toBeNull();
+        expect(client.findVoucher).not.toHaveBeenCalled();
         expect(client.postVouchers).toHaveBeenCalledWith([expect.stringContaining("<VOUCHERNUMBER>VE/26/V581</VOUCHERNUMBER>")]);
-        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ voucherId: 1470, attempts: 1, fingerprint: "test-fingerprint", tallyVoucherGuid: "guid-1" }));
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ voucherId: 1470, attempts: 1, fingerprint: "test-fingerprint", tallyVoucherGuid: null }));
     });
 
     it("records posted when Tally reports the voucher already exists", async () => {
         const { service, client, store } = buildService();
 
         client.postVouchers.mockResolvedValue(importResult({ created: 0, errors: 1, alreadyExists: true, lineErrors: ["Voucher already exists"] }));
-        client.findVoucher.mockResolvedValue(null);
 
         const result = await service.postVoucher(1470);
 
         expect(result.status).toBe("posted");
         expect(result.message).toMatch(/already existed/);
+        expect(client.findVoucher).not.toHaveBeenCalled();
         expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: null }));
     });
 
