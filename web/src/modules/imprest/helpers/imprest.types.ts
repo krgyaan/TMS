@@ -161,6 +161,53 @@ export interface VoucherLedgerSaveEntry {
     note?: string | null;
 }
 
+export type TallyJournalSide = "debit" | "credit";
+
+export interface TallyJournalCostCentre {
+    name: string;
+    amountPaise: number;
+}
+
+export interface TallyJournalEntry {
+    ledger: string;
+    side: TallyJournalSide;
+    amountPaise: number;
+    costCentres: TallyJournalCostCentre[];
+}
+
+export interface TallyJournalPreview {
+    voucher: {
+        id: number;
+        voucherCode: string;
+        voucherDate: string | null;
+        employeeId: number | null;
+        employeeName: string | null;
+        validFrom: string | null;
+        validTo: string | null;
+        creditLedger: string | null;
+    };
+    entries: TallyJournalEntry[];
+    totalDebitPaise: number;
+    totalCreditPaise: number;
+    balanced: boolean;
+    postable: boolean;
+    problems: { code: string; message: string; imprestId?: number }[];
+    tallyEnabled: boolean;
+    syncStatus: "pending" | "posted" | "failed" | "unknown_outcome" | null;
+    tallyVoucherNumber: string | null;
+}
+
+export interface TallyVoucherPostResult {
+    voucherId: number;
+    voucherCode: string;
+    status: "posted" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
+    message: string;
+    problems?: { code: string; message: string; imprestId?: number }[];
+    tallyVoucherNumber?: string | null;
+    tallyVoucherGuid?: string | null;
+    errorCode?: string | null;
+}
+
 export interface LedgerOption {
     id: number;
     name: string;

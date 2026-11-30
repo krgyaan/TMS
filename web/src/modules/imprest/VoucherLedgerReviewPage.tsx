@@ -5,6 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { paths } from "@/app/routes/paths";
 import { useAuth } from "@/contexts/AuthContext";
 import {
     useAccountApproveVoucher,
@@ -19,7 +20,7 @@ import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import type { LedgerOption, VoucherLedgerInfo, VoucherLedgerReviewItem } from "./helpers/imprest.types";
 import { ImprestProofs } from "./components/ImprestProofs";
-import { AlertCircle, ArrowLeft, Check, CheckCircle, ChevronsUpDown, Download, Loader2, Save } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, CheckCircle, ChevronsUpDown, Download, FileText, Loader2, Save } from "lucide-react";
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -206,6 +207,8 @@ const VoucherLedgerReviewPage: React.FC = () => {
 
     const handleAccountSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        const shouldPreview = accApprove;
+
         accountApproveMutation.mutate(
             { id: voucher.id, remark, approve: accApprove },
             {
@@ -213,6 +216,10 @@ const VoucherLedgerReviewPage: React.FC = () => {
                     setAccModalOpen(false);
                     resetApprovalForm();
                     void refetch();
+
+                    if (shouldPreview) {
+                        navigate(paths.accounts.imprestsVoucherJournalPreview(voucher.id));
+                    }
                 },
             }
         );
@@ -428,16 +435,21 @@ const VoucherLedgerReviewPage: React.FC = () => {
                             {voucher.adminSignedBy ? "Approved by CEO" : "CEO approval pending"}
                         </Badge>
                     </div>
-                    {canEdit && (
-                        <div className="flex items-center gap-2">
-                            <Button variant="default" size="sm" onClick={openAccountsModal}>
-                                <CheckCircle className="mr-1 h-4 w-4" /> Approve by Accounts
-                            </Button>
-                            <Button variant="default" size="sm" onClick={openAdminModal}>
-                                <CheckCircle className="mr-1 h-4 w-4" /> Approve by CEO
-                            </Button>
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={() => navigate(paths.accounts.imprestsVoucherJournalPreview(voucher.id))}>
+                            <FileText className="mr-1 h-4 w-4" /> Journal Preview
+                        </Button>
+                        {canEdit && (
+                            <>
+                                <Button variant="default" size="sm" onClick={openAccountsModal}>
+                                    <CheckCircle className="mr-1 h-4 w-4" /> Approve by Accounts
+                                </Button>
+                                <Button variant="default" size="sm" onClick={openAdminModal}>
+                                    <CheckCircle className="mr-1 h-4 w-4" /> Approve by CEO
+                                </Button>
+                            </>
+                        )}
+                    </div>
                 </div>
 
                 <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 p-3 backdrop-blur">

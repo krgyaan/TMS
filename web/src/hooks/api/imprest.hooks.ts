@@ -9,6 +9,7 @@ import type {
     ImprestPaymentHistoryRow,
     ImprestVoucherListResponse,
     LedgerOptionsPage,
+    TallyJournalPreview,
     UpdateImprestPayload,
     VoucherLedgerReview,
     VoucherLedgerSaveEntry,
@@ -55,6 +56,7 @@ export const imprestVoucherLedgerKeys = {
     root: ["imprest-voucher-ledgers"] as const,
     review: (voucherId: number) => [...imprestVoucherLedgerKeys.root, "review", voucherId] as const,
     options: (query: string) => [...imprestVoucherLedgerKeys.root, "options", query] as const,
+    journalPreview: (voucherId: number) => [...imprestVoucherLedgerKeys.root, "journal-preview", voucherId] as const,
 };
 
 export const imprestPaymentHistoryKeys = {
@@ -384,6 +386,41 @@ export const useVoucherLedgerReview = (voucherId?: number) => {
         queryKey: imprestVoucherLedgerKeys.review(voucherId ?? 0),
         queryFn: () => imprestService.getVoucherLedgerReview(voucherId!),
         enabled: typeof voucherId === "number" && voucherId > 0,
+    });
+};
+
+export const useVoucherJournalPreview = (voucherId?: number) => {
+    return useQuery<TallyJournalPreview>({
+        queryKey: imprestVoucherLedgerKeys.journalPreview(voucherId ?? 0),
+        queryFn: () => imprestService.getVoucherJournalPreview(voucherId!),
+        enabled: typeof voucherId === "number" && voucherId > 0,
+        staleTime: 0,
+        refetchOnWindowFocus: false,
+    });
+};
+
+export const usePostVoucherToTally = (voucherId: number) => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => imprestService.postVoucherToTally(voucherId),
+        onSuccess: result => {
+            if (result.status === "posted" || result.status === "skipped") {
+                toast.success(result.status === "posted" ? "Voucher posted to Tally" : "Voucher was already posted");
+            } else if (result.status === "unknown_outcome") {
+                toast.warning(result.message);
+            } else {
+                toast.error(result.message || "Voucher posting failed");
+            }
+
+            qc.invalidateQueries({ queryKey: imprestVoucherLedgerKeys.root });
+            qc.invalidateQueries({ queryKey: imprestVoucherKeys.root });
+            qc.invalidateQueries({ queryKey: imprestKeys.root });
+        },
+        onError: (err: unknown) => {
+            const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+            toast.error(message || "Failed to post voucher to Tally");
+        },
     });
 };
 

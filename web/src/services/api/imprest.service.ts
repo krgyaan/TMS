@@ -8,6 +8,8 @@ import type {
     ImprestVoucherListResponse,
     ImprestVoucherView,
     LedgerOptionsPage,
+    TallyJournalPreview,
+    TallyVoucherPostResult,
     VoucherLedgerReview,
     VoucherLedgerSaveEntry,
 } from '@/modules/imprest/helpers/imprest.types';
@@ -122,6 +124,14 @@ class ImprestService extends BaseApiService {
 
     async downloadVoucherPdf(voucherId: number): Promise<Blob> {
         return this.get<Blob>(`/voucher/${voucherId}/pdf`, { responseType: 'blob' });
+    }
+
+    async getVoucherJournalPreview(voucherId: number): Promise<TallyJournalPreview> {
+        return this.get<TallyJournalPreview>(`/voucher/${voucherId}/journal-preview`);
+    }
+
+    async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
+        return this.post<TallyVoucherPostResult>(`/voucher/${voucherId}/post-tally`);
     }
 
     async saveVoucherLedgers(voucherId: number, entries: VoucherLedgerSaveEntry[]): Promise<VoucherLedgerReview> {
