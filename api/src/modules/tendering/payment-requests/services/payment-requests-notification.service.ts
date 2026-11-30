@@ -2595,7 +2595,7 @@ export class PaymentRequestsNotificationService {
                             tlName: chequeTlName,
                             purpose: finalPurpose,
                             partyName: finalPartyName,
-                            chequeDate: 'TODAY',
+                            chequeDate: finalChequeDate,
                             amount: this.formatCurrency(Number(instrument.amount) || 0),
                             timeLimit: 3,
                             runnerName: 'Shyam Chand',
