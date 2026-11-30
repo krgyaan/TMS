@@ -1,18 +1,14 @@
 <div>
     <p>
-        <strong>From:</strong> Sunil (Account Executive - Sale)<br />
+        <strong>From:</strong> Sunil (Account Executive - Purchase)<br />
         <strong>To:</strong> {{data.teName}}<br />
         <strong>CC:</strong> {{data.coordinatorEmail}}, {{data.ceoEmail}}, accounts@volksenergie.in, {{data.tlName}}
     </p>
 
     <p>Dear {{data.teName}},</p>
 
-    <p>
-        The request for Demand Draft (DD) creation has been
-        <strong>{{#if data.isAccepted}}accepted{{else}}rejected{{/if}}</strong>.
-    </p>
+    <p>The request for Demand Draft (DD) creation has been <strong>accepted</strong>.</p>
 
-    {{#if data.isAccepted}}
     <ul>
         <li>DD Date: {{data.issueDate}}</li>
         <li>DD No.: {{data.chequeNo}}</li>
@@ -32,16 +28,6 @@
 
     {{#if data.remarks}}
     <p>Remarks: {{data.remarks}}</p>
-    {{/if}}
-    {{else}}
-    <ul>
-        <li>Beneficiary Name: {{data.beneficiaryName}}</li>
-        <li>Payable at: {{data.payableAt}}</li>
-        <li>Amount: {{data.amountFormatted}}</li>
-        {{#if data.remarks}}
-        <li>Reason for rejection: {{data.remarks}}</li>
-        {{/if}}
-    </ul>
     {{/if}}
 
     <p>Best of luck for the tender.</p>

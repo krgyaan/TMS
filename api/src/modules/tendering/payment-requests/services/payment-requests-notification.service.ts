@@ -1487,8 +1487,10 @@ export class PaymentRequestsNotificationService {
                 tenderId: paymentReq.tenderId || undefined,
                 eventType: isAccepted ? 'DD_CREATED' : 'DD_REJECTED',
                 fromUserId: sunilUser?.id ?? 42,
-                subject: `Request for DD - ${paymentReq.purpose || 'DD'} - ${subjectName}`.trim(),
-                template: 'dd-created',
+                subject: isAccepted
+                    ? `Request for DD - ${paymentReq.purpose || 'DD'} - ${subjectName}`.trim()
+                    : `Request for DD Rejected - ${paymentReq.purpose || 'DD'}`,
+                template: isAccepted ? 'dd-created' : 'dd-rejected',
                 data: {
                     teName: tenderExecutive?.name || 'Tender Executive',
                     coordinatorEmail: coordinatorEmail || 'Coordinator',
