@@ -9,7 +9,7 @@ import { sumPaise } from "@/modules/integrations/tally/money/paise";
 import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
 import { TallyVoucherPostingService, type TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
 import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
-import { buildJournalEntries } from "@/modules/integrations/tally/xml/voucher-xml.builder";
+import { buildJournalEntries, buildVoucherNarration } from "@/modules/integrations/tally/xml/voucher-xml.builder";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import type {
     DbOrTx,
@@ -1050,6 +1050,9 @@ export class ImprestAdminService {
             postable: snapshot.postable,
             problems: snapshot.problems,
             tallyEnabled: this.isTallyIntegrationEnabled(),
+            optional: this.getTallySettings().voucherOptional,
+            narration: buildVoucherNarration(snapshot),
+            reference: snapshot.voucherCode,
             syncStatus: sync?.status ?? null,
             tallyVoucherNumber: sync?.tallyVoucherNumber ?? null,
         };
@@ -1408,12 +1411,22 @@ export class ImprestAdminService {
         });
 
         const [posted] = await tx
-            .select({ id: tallySyncLedger.id })
+            .select({ id: tallySyncLedger.id, status: tallySyncLedger.status })
             .from(tallySyncLedger)
-            .where(and(eq(tallySyncLedger.entityType, "imprest_voucher"), eq(tallySyncLedger.entityId, String(voucherId)), eq(tallySyncLedger.status, "posted")))
+            .where(
+                and(
+                    eq(tallySyncLedger.entityType, "imprest_voucher"),
+                    eq(tallySyncLedger.entityId, String(voucherId)),
+                    inArray(tallySyncLedger.status, ["posted", "posted_optional"])
+                )
+            )
             .limit(1);
 
-        const lockReason = posted ? "Voucher is already posted to Tally" : null;
+        const lockReason = posted
+            ? posted.status === "posted_optional"
+                ? "Voucher is already created in Tally as optional; regularize it in the Day Book"
+                : "Voucher is already posted to Tally"
+            : null;
 
         return {
             voucher: {
@@ -1447,8 +1460,8 @@ export class ImprestAdminService {
         };
     }
 
-    private getTallySettings(): { enabled: boolean; company: string | null } {
-        return this.config.get<{ enabled: boolean; company: string | null }>("tally") ?? { enabled: false, company: null };
+    private getTallySettings(): { enabled: boolean; company: string | null; voucherOptional: boolean } {
+        return this.config.get<{ enabled: boolean; company: string | null; voucherOptional: boolean }>("tally") ?? { enabled: false, company: null, voucherOptional: true };
     }
 
     private isTallyIntegrationEnabled(): boolean {

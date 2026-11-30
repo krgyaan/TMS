@@ -98,6 +98,9 @@ export interface VoucherJournalPreview {
     postable: boolean;
     problems: VoucherProblem[];
     tallyEnabled: boolean;
+    optional: boolean;
+    narration: string;
+    reference: string;
     syncStatus: TallySyncLedgerStatus | null;
     tallyVoucherNumber: string | null;
 }

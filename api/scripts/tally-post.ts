@@ -153,8 +153,9 @@ async function main(): Promise<void> {
                 total: formatTallyAmount(snapshot.totalPaise),
                 creditLedger: snapshot.creditLedger,
                 postable: snapshot.postable,
+                optional: config.voucherOptional,
                 problems: snapshot.problems,
-                xml: args.xml && snapshot.postable ? buildVoucherMessage(snapshot) : undefined,
+                xml: args.xml && snapshot.postable ? buildVoucherMessage(snapshot, { optional: config.voucherOptional }) : undefined,
             }));
 
             const blocked = vouchers.filter(voucher => !voucher.postable).length;
@@ -202,6 +203,7 @@ async function main(): Promise<void> {
         const summary = {
             count: results.length,
             posted: results.filter(result => result.status === "posted").length,
+            postedOptional: results.filter(result => result.status === "posted_optional").length,
             skipped: results.filter(result => result.status === "skipped").length,
             refused: results.filter(result => result.status === "refused").length,
             blocked: results.filter(result => result.status === "blocked").length,
