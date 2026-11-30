@@ -15,22 +15,9 @@ export const DemandDraftActionFormSchema = BaseActionFormSchema.extend({
     reason_req: z.string().optional(),
     dd_no: z.string().optional(),
     dd_date: z.string().optional(),
+    dd_soft_copy: z.array(z.string()).optional(),
     remarks_dd: z.string().optional(),
 
-    // Courier dispatch fields (creates courier record, stores its ID in req_no)
-    courierOrg: z.string().optional(),
-    courierName: z.string().optional(),
-    courierPhone: z.string().optional(),
-    courierAddrLine1: z.string().optional(),
-    courierAddrLine2: z.string().optional(),
-    courierCity: z.string().optional(),
-    courierState: z.string().optional(),
-    courierPincode: z.string().optional(),
-    empFrom: z.coerce.number().optional(),
-    delDate: z.string().optional(),
-    urgency: z.coerce.number().optional(),
-
-    courier_docs: z.array(z.string()).optional(),
 
     organisation_name: z.string().optional(),
     contacts: z.array(ContactPersonSchema).optional(),
@@ -60,18 +47,9 @@ export const DemandDraftActionFormSchema = BaseActionFormSchema.extend({
         if (data.dd_req === 'Accepted') {
             if (!data.dd_date) ctx.addIssue({ code: 'custom', message: 'DD date is required', path: ['dd_date'] });
             if (!data.dd_no) ctx.addIssue({ code: 'custom', message: 'DD number is required', path: ['dd_no'] });
-            if (!data.courierOrg) ctx.addIssue({ code: 'custom', message: 'Organization name is required', path: ['courierOrg'] });
-            if (!data.courierName) ctx.addIssue({ code: 'custom', message: 'Recipient name is required', path: ['courierName'] });
-            if (!data.courierPhone) ctx.addIssue({ code: 'custom', message: 'Phone is required', path: ['courierPhone'] });
-            if (!data.courierAddrLine1) ctx.addIssue({ code: 'custom', message: 'Address line 1 is required', path: ['courierAddrLine1'] });
-            if (!data.courierPincode) {
-                ctx.addIssue({ code: 'custom', message: 'Pin code is required', path: ['courierPincode'] });
-            } else if (!/^\d{6}$/.test(data.courierPincode)) {
-                ctx.addIssue({ code: 'custom', message: 'Pin code must be 6 digits', path: ['courierPincode'] });
+            if (!data.dd_soft_copy || data.dd_soft_copy.length === 0) {
+                ctx.addIssue({ code: 'custom', message: 'Soft copy of the DD is required', path: ['dd_soft_copy'] });
             }
-            if (!data.empFrom) ctx.addIssue({ code: 'custom', message: 'Courier from employee is required', path: ['empFrom'] });
-            if (!data.delDate) ctx.addIssue({ code: 'custom', message: 'Delivery date is required', path: ['delDate'] });
-            if (!data.urgency) ctx.addIssue({ code: 'custom', message: 'Dispatch urgency is required', path: ['urgency'] });
         }
     }
 

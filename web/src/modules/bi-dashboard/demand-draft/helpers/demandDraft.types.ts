@@ -26,6 +26,11 @@ export interface DemandDraftDashboardRow {
     teamMember: string | null;
     expiry: string | null;
     ddStatus: string | null;
+    timer: {
+        remainingSeconds: number;
+        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        deadline: string | null;
+    } | null;
 }
 
 export interface DemandDraftDashboardCounts {
@@ -39,6 +44,8 @@ export interface DemandDraftDashboardCounts {
 export interface DDActionFormData {
     id: number;
     action: number;
+    status?: string | null;
+    rejectionReason?: string | null;
     ddStatus: string;
     tenderNo: string;
     tenderName: string;
@@ -56,6 +63,7 @@ export interface DDActionFormData {
     ddPurpose: string | null;
     ddPurposeReason: string | null;
     ddRemarks: string | null;
+    ddCopyPath?: string | null;
     courierAddress: string | null;
     courierAddressJson: Record<string, any> | null;
     courierDeadline: number | null;
@@ -128,6 +136,7 @@ export interface AccountsFormHistory {
     ddDate?: string;
     reqNo?: string;
     remarks?: string;
+    softCopy?: string[];
     courierOrg?: string;
     courierName?: string;
     courierPhone?: string;

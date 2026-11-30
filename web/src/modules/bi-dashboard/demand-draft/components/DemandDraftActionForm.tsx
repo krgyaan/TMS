@@ -8,21 +8,18 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/form/FieldWrapper';
 import { Input } from '@/components/ui/input';
-import { SelectField } from '@/components/form/SelectField';
 import { ContactPersonFields } from '@/components/form/ContactPersonFields';
 import { FollowUpFrequencySelect } from '@/components/form/FollowUpFrequencySelect';
 import { ConditionalSection } from '@/components/form/ConditionalSection';
 import DateInput from '@/components/form/DateInput';
 import { DemandDraftActionFormSchema, type DemandDraftActionFormValues } from '../helpers/demandDraftActionForm.schema';
 import { useUpdateDemandDraftAction } from '@/hooks/api/useDemandDrafts';
-import { useCreateCourier } from '@/hooks/api/useCourier';
-import { useUsers } from '@/hooks/api/useUsers';
 import { toast } from 'sonner';
 import { useWatch } from 'react-hook-form';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { FileText, Users, Package, Banknote, CheckCircle2, XCircle, CheckSquare, Info, Truck } from 'lucide-react';
+import { FileText, Users, Package, Banknote, CheckCircle2, XCircle, CheckSquare, Info } from 'lucide-react';
 import { FileUploader } from '@/components/file-upload';
 import { Badge } from '@/components/ui/badge';
 import { ALL_DD_ACTION_OPTIONS, type DDActionFormProps } from '../helpers/demandDraft.types';
@@ -30,8 +27,6 @@ import { ALL_DD_ACTION_OPTIONS, type DDActionFormProps } from '../helpers/demand
 export function DemandDraftActionForm({ instrumentId, action: propAction, tenderId, formHistory, instrumentData, linkedCheque }: DDActionFormProps) {
     const navigate = useNavigate();
     const updateMutation = useUpdateDemandDraftAction();
-    const createCourierMutation = useCreateCourier();
-    const { data: employees = [] } = useUsers();
     const hasAccountsFormData = !!(formHistory?.accountsForm?.ddReq);
     const hasFollowupData = !!(formHistory?.initiateFollowup?.organisationName);
     const hasReturnedCourierData = !!(formHistory?.returnedCourier?.docketNo);
@@ -65,18 +60,8 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
         defaultValues.reason_req = formHistory.accountsForm.reasonReq;
         defaultValues.dd_no = formHistory.accountsForm.ddNo;
         defaultValues.dd_date = formHistory.accountsForm.ddDate;
+        defaultValues.dd_soft_copy = formHistory.accountsForm.softCopy;
         defaultValues.remarks_dd = formHistory.accountsForm.remarks;
-        defaultValues.courierOrg = formHistory.accountsForm.courierOrg;
-        defaultValues.courierName = formHistory.accountsForm.courierName;
-        defaultValues.courierPhone = formHistory.accountsForm.courierPhone;
-        defaultValues.courierAddrLine1 = formHistory.accountsForm.courierAddrLine1;
-        defaultValues.courierAddrLine2 = formHistory.accountsForm.courierAddrLine2;
-        defaultValues.courierCity = formHistory.accountsForm.courierCity;
-        defaultValues.courierState = formHistory.accountsForm.courierState;
-        defaultValues.courierPincode = formHistory.accountsForm.courierPincode;
-        defaultValues.empFrom = formHistory.accountsForm.empFrom ? Number(formHistory.accountsForm.empFrom) : undefined;
-        defaultValues.delDate = formHistory.accountsForm.delDate;
-        defaultValues.urgency = formHistory.accountsForm.urgency ? Number(formHistory.accountsForm.urgency) : undefined;
     }
 
     if (formHistory?.initiateFollowup) {
@@ -130,17 +115,9 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
         if (formHistory?.accountsForm?.remarks) {
             form.setValue('remarks_dd', formHistory.accountsForm.remarks, { shouldValidate: false });
         }
-        if (formHistory?.accountsForm?.courierOrg) form.setValue('courierOrg', formHistory.accountsForm.courierOrg, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierName) form.setValue('courierName', formHistory.accountsForm.courierName, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierPhone) form.setValue('courierPhone', formHistory.accountsForm.courierPhone, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierAddrLine1) form.setValue('courierAddrLine1', formHistory.accountsForm.courierAddrLine1, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierAddrLine2) form.setValue('courierAddrLine2', formHistory.accountsForm.courierAddrLine2, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierCity) form.setValue('courierCity', formHistory.accountsForm.courierCity, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierState) form.setValue('courierState', formHistory.accountsForm.courierState, { shouldValidate: false });
-        if (formHistory?.accountsForm?.courierPincode) form.setValue('courierPincode', formHistory.accountsForm.courierPincode, { shouldValidate: false });
-        if (formHistory?.accountsForm?.empFrom) form.setValue('empFrom', Number(formHistory.accountsForm.empFrom), { shouldValidate: false });
-        if (formHistory?.accountsForm?.delDate) form.setValue('delDate', formHistory.accountsForm.delDate, { shouldValidate: false });
-        if (formHistory?.accountsForm?.urgency) form.setValue('urgency', Number(formHistory.accountsForm.urgency), { shouldValidate: false });
+        if (formHistory?.accountsForm?.softCopy?.length) {
+            form.setValue('dd_soft_copy', formHistory.accountsForm.softCopy, { shouldValidate: false });
+        }
 
         if (formHistory?.initiateFollowup?.organisationName) {
             form.setValue('organisation_name', formHistory.initiateFollowup.organisationName, { shouldValidate: false });
@@ -187,12 +164,6 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
                 try {
                     const result = await infoSheetsService.getTenderContacts(tenderId);
                     if (result?.organisationName) {
-                        if (selectedAction === 'accounts-form') {
-                            const currentOrg = form.getValues('courierOrg');
-                            if (!currentOrg) {
-                                form.setValue('courierOrg', result.organisationName, { shouldValidate: false });
-                            }
-                        }
                         if (selectedAction === 'initiate-followup') {
                             const currentOrg = form.getValues('organisation_name');
                             if (!currentOrg) {
@@ -217,7 +188,7 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
         }
     }, [selectedAction, tenderId, form]);
 
-    const isSubmitting = form.formState.isSubmitting || updateMutation.isPending || createCourierMutation.isPending;
+    const isSubmitting = form.formState.isSubmitting || updateMutation.isPending;
 
     const handleSubmit = async (values: DemandDraftActionFormValues) => {
         try {
@@ -228,36 +199,8 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
             if (values.reason_req) payload.reason_req = values.reason_req;
             if (values.dd_no) payload.dd_no = values.dd_no;
             if (values.dd_date) payload.dd_date = values.dd_date;
+            if (values.dd_soft_copy?.length) payload.dd_soft_copy = values.dd_soft_copy;
             if (values.remarks_dd) payload.remarks = values.remarks_dd;
-
-            // Create courier dispatch if this is a fresh accounts-form accept
-            if (values.action === 'accounts-form' && values.dd_req === 'Accepted' && values.courierOrg && !formHistory?.accountsForm?.reqNo) {
-                const toAddr = [values.courierAddrLine1, values.courierAddrLine2, values.courierCity, values.courierState]
-                    .filter(Boolean).join(', ');
-                const createdCourier = await createCourierMutation.mutateAsync({
-                    data: {
-                        toOrg: values.courierOrg,
-                        toName: values.courierName || '',
-                        toAddr: toAddr || '',
-                        toPin: values.courierPincode || '',
-                        toMobile: values.courierPhone || '',
-                        empFrom: values.empFrom || 0,
-                        delDate: values.delDate || '',
-                        urgency: values.urgency || 1,
-                    },
-                    filenames: values.courier_docs,
-                });
-                payload.req_no = createdCourier.id;
-                payload.courier_address_json = JSON.stringify({
-                    name: values.courierName || null,
-                    phone: values.courierPhone || null,
-                    line1: values.courierAddrLine1 || null,
-                    line2: values.courierAddrLine2 || null,
-                    city: values.courierCity || null,
-                    state: values.courierState || null,
-                    pincode: values.courierPincode || null,
-                });
-            }
 
             if (values.organisation_name) payload.organisation_name = values.organisation_name;
             if (values.contacts) payload.contacts = values.contacts;
@@ -442,68 +385,15 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
                                     </FieldWrapper>
                                 </div>
 
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 pt-2 border-t">
-                                        <Truck className="h-4 w-4 text-primary" />
-                                        <h5 className="font-medium text-sm">Courier Dispatch</h5>
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        <FieldWrapper control={form.control} name="courierOrg" label="Organization Name">
-                                            {(field) => <Input {...field} placeholder="Enter organization name" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierName" label="Recipient Name">
-                                            {(field) => <Input {...field} placeholder="Enter recipient name" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierPhone" label="Phone">
-                                            {(field) => <Input {...field} placeholder="Enter phone number" maxLength={10} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierAddrLine1" label="Address Line 1">
-                                            {(field) => <Input {...field} placeholder="Building, Street" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierAddrLine2" label="Address Line 2">
-                                            {(field) => <Input {...field} placeholder="Area, Locality" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierCity" label="City">
-                                            {(field) => <Input {...field} placeholder="Enter city" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierState" label="State">
-                                            {(field) => <Input {...field} placeholder="Enter state" />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierPincode" label="Pin Code">
-                                            {(field) => <Input {...field} placeholder="Enter 6-digit pin code" maxLength={6} />}
-                                        </FieldWrapper>
-                                        <SelectField
-                                            control={form.control}
-                                            name="empFrom"
-                                            label="Courier From"
-                                            options={employees.map(e => ({ value: String(e.id), label: e.name }))}
-                                            placeholder="Select Employee"
+                                <FieldWrapper control={form.control} name="dd_soft_copy" label="Upload Soft Copy of the DD *">
+                                    {(field) => (
+                                        <FileUploader
+                                            context="dd-prefilled-signed"
+                                            value={field.value || []}
+                                            onChange={field.onChange}
                                         />
-                                        <FieldWrapper control={form.control} name="delDate" label="Delivery Date">
-                                            {(field) => <DateInput value={field.value} onChange={field.onChange} />}
-                                        </FieldWrapper>
-                                        <SelectField
-                                            control={form.control}
-                                            name="urgency"
-                                            label="Dispatch Urgency"
-                                            options={[
-                                                { value: '1', label: 'Same Day (Urgent)' },
-                                                { value: '2', label: 'Next Day' }
-                                            ]}
-                                            placeholder="Select Urgency"
-                                        />
-                                    </div>
-                                    </div>
-
-                                    <FieldWrapper control={form.control} name="courier_docs" label="Soft Copy of the documents">
-                                        {(field) => (
-                                            <FileUploader
-                                                context="courier"
-                                                value={field.value || []}
-                                                onChange={field.onChange}
-                                            />
-                                        )}
-                                    </FieldWrapper>
+                                    )}
+                                </FieldWrapper>
 
                                 <FieldWrapper control={form.control} name="remarks_dd" label="Remarks (if any)">
                                     {(field) => <Textarea {...field} placeholder="Enter remarks" className="min-h-[80px]" />}

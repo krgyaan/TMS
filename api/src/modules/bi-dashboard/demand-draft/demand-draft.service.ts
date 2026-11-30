@@ -30,12 +30,19 @@ export class DemandDraftService {
         this.logger = this.appLogger.withContext(DemandDraftService.name);
     }
 
-    private deriveDdStatus(status: string | null): string {
+    private deriveDdStatus(status: string | null, linkedChequeStatus?: string | null, followupStopped?: boolean): string {
+        if (status === DD_STATUSES.PENDING) {
+            const chequeAccepted = !!linkedChequeStatus
+                && linkedChequeStatus !== CHEQUE_STATUSES.PENDING
+                && linkedChequeStatus !== CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED;
+            return chequeAccepted ? 'DD Request Created' : 'Pending';
+        }
+        if (status === DD_STATUSES.FOLLOWUP_INITIATED) {
+            return followupStopped ? 'Followup Stopped' : 'Followup Initiated';
+        }
         const map: Record<string, string> = {
-            [DD_STATUSES.PENDING]: 'Pending',
             [DD_STATUSES.ACCOUNTS_FORM_ACCEPTED]: 'DD Created',
             [DD_STATUSES.ACCOUNTS_FORM_REJECTED]: 'DD Rejected',
-            [DD_STATUSES.FOLLOWUP_INITIATED]: 'Followup Initiated',
             [DD_STATUSES.RETURN_VIA_COURIER]: 'Returned via courier',
             [DD_STATUSES.RETURN_VIA_BANK_TRANSFER]: 'Returned via Bank Transfer',
             [DD_STATUSES.SETTLED_WITH_PROJECT]: 'Settled with Project Account',
@@ -47,8 +54,76 @@ export class DemandDraftService {
 
     private deriveDdExpiryStatus(ddCreationDate: Date | null): string {
         if (!ddCreationDate) return 'No date';
-        const expiryDate = new Date(ddCreationDate.getTime() + 3 * 30 * 24 * 60 * 60 * 1000);
+        const expiryDate = new Date(ddCreationDate);
+        expiryDate.setMonth(expiryDate.getMonth() + 3);
         return expiryDate < new Date() ? 'Expired' : 'Valid';
+    }
+
+    private resolveDdTenderName(projectName?: string | null, tenderName?: string | null): string {
+        const isRealName = (value?: string | null) => {
+            const trimmed = value?.trim();
+            return trimmed && trimmed.toUpperCase() !== 'NA' ? trimmed : null;
+        };
+        return isRealName(projectName) ?? isRealName(tenderName) ?? 'Accounts/Admin';
+    }
+
+    private buildDdTimer(row: {
+        requestTenderId: number | null;
+        courierDeadline: number | null;
+        ddNeeds?: string | null;
+        ddStatus?: string | null;
+        elapsedSeconds: number | string | null;
+        dueSeconds: number | string | null;
+    }): { remainingSeconds: number; status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED'; deadline: Date | null } | null {
+        const configuredHours = Number(row.courierDeadline);
+        const needsHours = Number.parseInt(String(row.ddNeeds ?? '').replace(/[^0-9]/g, ''), 10);
+        const hasHours = Number.isFinite(configuredHours) && configuredHours > 0;
+        const hasNeedsHours = Number.isFinite(needsHours) && needsHours > 0;
+        const deliveryHours = hasHours ? configuredHours : (hasNeedsHours ? needsHours : null);
+
+        let remainingSeconds: number;
+        if (row.requestTenderId && row.requestTenderId > 0) {
+            const dueSeconds = Number(row.dueSeconds);
+            if (!Number.isFinite(dueSeconds)) return null;
+            const deliverySeconds = deliveryHours ? deliveryHours * 3600 : 0;
+            remainingSeconds = Math.floor(dueSeconds - deliverySeconds);
+        } else {
+            const hours = deliveryHours ?? 24;
+            const elapsedSeconds = Number(row.elapsedSeconds ?? 0);
+            remainingSeconds = Math.floor(hours * 3600 - elapsedSeconds);
+        }
+
+        if (row.ddStatus && row.ddStatus !== DD_STATUSES.PENDING) {
+            return {
+                remainingSeconds,
+                status: row.ddStatus === DD_STATUSES.ACCOUNTS_FORM_ACCEPTED ? 'COMPLETED' : 'STOPPED',
+                deadline: null,
+            };
+        }
+
+        return {
+            remainingSeconds,
+            status: remainingSeconds < 0 ? 'OVERDUE' : 'RUNNING',
+            deadline: new Date(Date.now() + remainingSeconds * 1000),
+        };
+    }
+    private async getStoppedFollowupIds(instrumentIds: number[]): Promise<Set<number>> {
+        const stopped = new Set<number>();
+        if (instrumentIds.length === 0) return stopped;
+
+        const rows = await this.db
+            .select({ emdId: followUps.emdId })
+            .from(followUps)
+            .where(and(
+                inArray(followUps.emdId, instrumentIds),
+                isNull(followUps.deletedAt),
+                sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`,
+            ));
+
+        for (const row of rows) {
+            if (row.emdId != null) stopped.add(Number(row.emdId));
+        }
+        return stopped;
     }
 
     private buildDdDashboardConditions(tab?: string) {
@@ -160,6 +235,7 @@ export class DemandDraftService {
             .select({
                 id: paymentInstruments.id,
                 requestId: paymentRequests.id,
+                requestTenderId: paymentRequests.tenderId,
                 purpose: paymentRequests.purpose,
                 ddCreationDate: instrumentDdDetails.ddDate,
                 ddNo: instrumentDdDetails.ddNo,
@@ -173,6 +249,11 @@ export class DemandDraftService {
                 tenderStatus: statuses.name,
                 teamMember: users.name,
                 ddStatus: paymentInstruments.status,
+                courierDeadline: paymentInstruments.courierDeadline,
+                ddNeeds: instrumentDdDetails.ddNeeds,
+                elapsedSeconds: sql<number>`extract(epoch from (now() - ${paymentInstruments.createdAt}))`,
+                dueSeconds: sql<number>`extract(epoch from (${tenderInfos.dueDate} - now()))`,
+                linkedChequeStatus: sql<string | null>`(select pi.status from instrument_cheque_details icd join payment_instruments pi on pi.id = icd.instrument_id where icd.linked_dd_id = ${paymentInstruments.id} limit 1)`,
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
@@ -201,6 +282,8 @@ export class DemandDraftService {
 
         const total = Number(countResult?.count || 0);
 
+        const stoppedFollowupIds = await this.getStoppedFollowupIds(rows.map((row) => row.id));
+
         const data: DemandDraftDashboardRow[] = rows.map((row) => ({
             id: row.id,
             requestId: row.requestId,
@@ -209,13 +292,16 @@ export class DemandDraftService {
             ddNo: row.ddNo,
             beneficiaryName: row.beneficiaryName,
             ddAmount: row.ddAmount ? Number(row.ddAmount) : null,
-            tenderName: row.tenderName || row.projectName,
+            tenderName: this.resolveDdTenderName(row.projectName, row.tenderName),
             tenderNo: row.tenderNo || row.projectNo,
             bidValidity: row.bidValidity ? new Date(row.bidValidity) : null,
-            tenderStatus: row.tenderStatus,
+            tenderStatus: row.requestTenderId && row.requestTenderId > 0
+                ? (row.tenderStatus || 'Other than Tender')
+                : 'Other than Tender',
             teamMember: row.teamMember?.toString() ?? null,
             expiry: this.deriveDdExpiryStatus(row.ddCreationDate ? new Date(row.ddCreationDate) : null),
-            ddStatus: this.deriveDdStatus(row.ddStatus),
+            ddStatus: this.deriveDdStatus(row.ddStatus, row.linkedChequeStatus, stoppedFollowupIds.has(row.id)),
+            timer: this.buildDdTimer(row),
         }));
 
         return wrapPaginatedResponse(data, total, page, limit);
@@ -240,17 +326,24 @@ export class DemandDraftService {
             .select({
                 id: paymentInstruments.id,
                 requestId: paymentRequests.id,
+                requestTenderId: paymentRequests.tenderId,
                 purpose: paymentRequests.purpose,
                 ddCreationDate: instrumentDdDetails.ddDate,
                 ddNo: instrumentDdDetails.ddNo,
                 beneficiaryName: paymentInstruments.favouring,
                 ddAmount: paymentInstruments.amount,
+                tenderName: tenderInfos.tenderName,
                 projectName: paymentRequests.projectName,
                 projectNo: paymentRequests.tenderNo,
+                tenderNo: tenderInfos.tenderNo,
                 bidValidity: tenderInfos.dueDate,
                 tenderStatus: statuses.name,
                 teamMember: users.name,
                 ddStatus: paymentInstruments.status,
+                courierDeadline: paymentInstruments.courierDeadline,
+                elapsedSeconds: sql<number>`extract(epoch from (now() - ${paymentInstruments.createdAt}))`,
+                dueSeconds: sql<number>`extract(epoch from (${tenderInfos.dueDate} - now()))`,
+                linkedChequeStatus: sql<string | null>`(select pi.status from instrument_cheque_details icd join payment_instruments pi on pi.id = icd.instrument_id where icd.linked_dd_id = ${paymentInstruments.id} limit 1)`,
                 reqNo: instrumentDdDetails.reqNo,
                 ddNeeds: instrumentDdDetails.ddNeeds,
                 ddPurpose: instrumentDdDetails.ddPurpose,
@@ -271,6 +364,8 @@ export class DemandDraftService {
             .where(whereClause)
             .orderBy(desc(paymentInstruments.createdAt));
 
+        const stoppedFollowupIds = await this.getStoppedFollowupIds(rows.map((row) => row.id));
+
         const data = rows.map((row) => ({
             id: row.id,
             requestId: row.requestId,
@@ -279,13 +374,18 @@ export class DemandDraftService {
             ddNo: row.ddNo,
             beneficiaryName: row.beneficiaryName,
             ddAmount: row.ddAmount ? Number(row.ddAmount) : null,
+            tenderName: this.resolveDdTenderName(row.projectName, row.tenderName),
             projectName: row.projectName,
             projectNo: row.projectNo,
+            tenderNo: row.tenderNo || row.projectNo,
             bidValidity: row.bidValidity ? new Date(row.bidValidity) : null,
-            tenderStatus: row.tenderStatus,
+            tenderStatus: row.requestTenderId && row.requestTenderId > 0
+                ? (row.tenderStatus || 'Other than Tender')
+                : 'Other than Tender',
             teamMember: row.teamMember?.toString() ?? null,
             expiry: this.deriveDdExpiryStatus(row.ddCreationDate ? new Date(row.ddCreationDate) : null),
-            ddStatus: this.deriveDdStatus(row.ddStatus),
+            ddStatus: this.deriveDdStatus(row.ddStatus, row.linkedChequeStatus, stoppedFollowupIds.has(row.id)),
+            timer: this.buildDdTimer(row),
             reqNo: row.reqNo,
             ddNeeds: row.ddNeeds,
             ddPurpose: row.ddPurpose,
@@ -430,6 +530,12 @@ export class DemandDraftService {
 
         if (body.action === 'accounts-form') {
             if (body.dd_req === 'Accepted') {
+                const softCopies = Array.isArray(body.dd_soft_copy)
+                    ? body.dd_soft_copy.filter(Boolean)
+                    : (body.dd_soft_copy ? [body.dd_soft_copy] : []);
+                if (softCopies.length === 0) {
+                    throw new BadRequestException('Soft copy of the DD is required');
+                }
                 updateData.status = DD_STATUSES.ACCOUNTS_FORM_ACCEPTED;
                 if (body.courier_address_json) {
                     try {
@@ -476,6 +582,11 @@ export class DemandDraftService {
                 if (body.dd_no) ddDetailsUpdate.ddNo = body.dd_no;
                 if (body.dd_date) ddDetailsUpdate.ddDate = body.dd_date;
                 if (body.req_no) ddDetailsUpdate.reqNo = body.req_no;
+                const softCopies = Array.isArray(body.dd_soft_copy)
+                    ? body.dd_soft_copy.filter(Boolean)
+                    : (body.dd_soft_copy ? [body.dd_soft_copy] : []);
+                ddDetailsUpdate.ddCopyPath = softCopies.length > 0 ? softCopies.join(',') : null;
+                ddDetailsUpdate.ddRemarks = body.remarks || null;
             }
         }
 
@@ -501,6 +612,16 @@ export class DemandDraftService {
                     ...ddDetailsUpdate,
                     createdAt: new Date(),
                 });
+            }
+        }
+
+        // Create courier dispatch for accepted DD (mirrors BG/FDR behaviour)
+        if (body.action === 'accounts-form' && body.dd_req === 'Accepted') {
+            try {
+                const courierId = await this.createDdCourierDispatch(instrument, user?.id ?? user?.sub ?? 0);
+                if (courierId) body.req_no = String(courierId);
+            } catch (error) {
+                this.logger.warn(`Failed to create courier for DD instrument ${instrumentId}: ${error}`);
             }
         }
 
@@ -557,6 +678,65 @@ export class DemandDraftService {
         };
     }
 
+    private async createDdCourierDispatch(
+        instrument: {
+            id: number;
+            reqNo?: string | null;
+            courierAddressJson?: unknown;
+            courierAddress?: string | null;
+        },
+        userId: number,
+    ): Promise<number | null> {
+        if (instrument.reqNo?.trim()) return null;
+
+        let rawJson: any = instrument.courierAddressJson;
+        if (typeof rawJson === 'string') {
+            try {
+                rawJson = JSON.parse(rawJson);
+            } catch {
+                rawJson = null;
+            }
+        }
+        const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson) ? rawJson : {};
+
+        const org = String(json.org ?? '').trim();
+        if (!org) return null;
+
+        const toAddr = [json.line1, json.line2, json.city, json.state]
+            .filter(Boolean)
+            .join(', ') || (instrument.courierAddress ?? '');
+
+        let courierId: number | null = null;
+        await this.db.transaction(async (tx) => {
+            const [row] = await tx.insert(couriers).values({
+                userId: userId || 0,
+                toOrg: org,
+                toName: String(json.name ?? '').trim(),
+                toAddr,
+                toPin: String(json.pincode ?? '').trim(),
+                toMobile: String(json.phone ?? '').trim(),
+                empFrom: Number(json.empFrom) || userId || 0,
+                delDate: json.delDate ? new Date(json.delDate) : new Date(),
+                urgency: Number(json.urgency) || 1,
+                courierDocs: Array.isArray(json.docs) ? json.docs : [],
+                status: 0,
+            }).returning({ id: couriers.id });
+
+            if (!row) return;
+            courierId = row.id;
+
+            await tx.update(paymentInstruments)
+                .set({ reqNo: String(row.id), updatedAt: new Date() })
+                .where(eq(paymentInstruments.id, instrument.id));
+
+            await tx.update(instrumentDdDetails)
+                .set({ reqNo: String(row.id), updatedAt: new Date() })
+                .where(eq(instrumentDdDetails.instrumentId, instrument.id));
+        });
+
+        return courierId;
+    }
+
     async getById(id: number) {
         const [result] = await this.db
             .select({
@@ -611,6 +791,7 @@ export class DemandDraftService {
                 ddPurpose: instrumentDdDetails.ddPurpose,
                 ddPurposeReason: instrumentDdDetails.ddPurposeReason,
                 ddRemarks: instrumentDdDetails.ddRemarks,
+                ddCopyPath: instrumentDdDetails.ddCopyPath,
                 ddDetailsCreatedAt: instrumentDdDetails.createdAt,
                 ddDetailsUpdatedAt: instrumentDdDetails.updatedAt,
 
@@ -693,6 +874,7 @@ export class DemandDraftService {
                 generatedPdf: paymentInstruments.generatedPdf,
                 cancelPdf: paymentInstruments.cancelPdf,
                 docketSlip: paymentInstruments.docketSlip,
+                instrumentReqNo: paymentInstruments.reqNo,
                 tenderNo: paymentRequests.tenderNo,
                 tenderName: paymentRequests.projectName,
                 tenderId: paymentRequests.tenderId,
@@ -704,6 +886,7 @@ export class DemandDraftService {
                 ddPurpose: instrumentDdDetails.ddPurpose,
                 ddPurposeReason: instrumentDdDetails.ddPurposeReason,
                 ddRemarks: instrumentDdDetails.ddRemarks,
+                ddCopyPath: instrumentDdDetails.ddCopyPath,
                 tenderStatusName: statuses.name,
                 requestedByName: users.name,
                 requestCreatedAt: paymentRequests.createdAt,
@@ -749,8 +932,9 @@ export class DemandDraftService {
         }
 
         let courierDetails: any = null;
-        if (result.reqNo) {
-            const courierId = Number(result.reqNo);
+        const courierRef = result.instrumentReqNo || result.reqNo;
+        if (courierRef) {
+            const courierId = Number(courierRef);
             if (!isNaN(courierId)) {
                 const [courier] = await this.db
                     .select()
@@ -805,6 +989,7 @@ export class DemandDraftService {
             ddPurpose: result.ddPurpose,
             ddPurposeReason: result.ddPurposeReason,
             ddRemarks: result.ddRemarks,
+            ddCopyPath: result.ddCopyPath,
             courierDetails,
             courierAddress: result.courierAddress,
             courierAddressJson: result.courierAddressJson as Record<string, any> | null,
