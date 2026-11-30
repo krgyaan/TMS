@@ -1,27 +1,54 @@
 <div>
-    <p>Dear {{data.requestedBy}},</p>
+    <p>
+        <strong>From:</strong> Sunil (Account Executive - Sale)<br />
+        <strong>To:</strong> {{data.teName}}<br />
+        <strong>CC:</strong> {{data.coordinatorEmail}}, {{data.ceoEmail}}, accounts@volksenergie.in, {{data.tlName}}
+    </p>
 
-    <p>The request for Demand Draft (DD) creation has been {{data.status}}</p>
+    <p>Dear {{data.teName}},</p>
+
+    <p>
+        The request for Demand Draft (DD) creation has been
+        <strong>{{#if data.isAccepted}}accepted{{else}}rejected{{/if}}</strong>.
+    </p>
+
+    {{#if data.isAccepted}}
     <ul>
-        {{#if data.issueDate}}<li>DD Date: {{data.issueDate}}</li>{{/if}}
-        {{#if data.chequeNo}}<li>DD No: {{data.chequeNo}}</li>{{/if}}
+        <li>DD Date: {{data.issueDate}}</li>
+        <li>DD No.: {{data.chequeNo}}</li>
         <li>Beneficiary Name: {{data.beneficiaryName}}</li>
-        <li>Payable At: {{data.payableAt}}</li>
+        <li>Payable at: {{data.payableAt}}</li>
         <li>Amount: {{data.amountFormatted}}</li>
+        <li>Soft copy of the DD: attached below</li>
+        <li>
+            Courier Request No.:
+            {{#if data.courierRequestLink}}
+            <a href="{{data.courierRequestLink}}">{{data.courierRequestNo}}</a>
+            {{else}}
+            {{data.courierRequestNo}}
+            {{/if}}
+        </li>
     </ul>
-    {{#if data.ddImage}}
-    <p>Soft copy of the DD: <a href="{{data.ddImage}}">Download DD</a></p>
-    {{/if}}
-    {{#if data.courierRequestNo}}
-    <p>Courier Request No: <a href="{{data.courierRequestLink}}" target="_blank">{{data.courierRequestNo}}</a></p>
-    {{/if}}
+
     {{#if data.remarks}}
     <p>Remarks: {{data.remarks}}</p>
     {{/if}}
+    {{else}}
+    <ul>
+        <li>Beneficiary Name: {{data.beneficiaryName}}</li>
+        <li>Payable at: {{data.payableAt}}</li>
+        <li>Amount: {{data.amountFormatted}}</li>
+        {{#if data.remarks}}
+        <li>Reason for rejection: {{data.remarks}}</li>
+        {{/if}}
+    </ul>
+    {{/if}}
 
     <p>Best of luck for the tender.</p>
+
     <p>
         Regards,<br />
-        Account Team
+        Sunil,<br />
+        Accounts team.
     </p>
 </div>

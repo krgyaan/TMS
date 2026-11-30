@@ -1387,6 +1387,7 @@ export class PaymentRequestsNotificationService {
                 favouring: paymentInstruments.favouring,
                 payableAt: paymentInstruments.payableAt,
                 amount: paymentInstruments.amount,
+                reqNo: paymentInstruments.reqNo,
             })
             .from(paymentInstruments)
             .where(eq(paymentInstruments.id, instrumentId))
@@ -1403,6 +1404,7 @@ export class PaymentRequestsNotificationService {
                 tenderId: paymentRequests.tenderId,
                 purpose: paymentRequests.purpose,
                 tenderNo: paymentRequests.tenderNo,
+                projectName: paymentRequests.projectName,
                 projectId: paymentRequests.projectId,
             })
             .from(paymentRequests)
@@ -1414,63 +1416,103 @@ export class PaymentRequestsNotificationService {
             return;
         }
 
-        const [reqUser] = await this.db
-            .select({ name: users.name, email: users.email })
-            .from(users)
-            .where(eq(users.id, paymentReq.requestedBy))
+        const [ddDetails] = await this.db
+            .select({
+                ddNo: instrumentDdDetails.ddNo,
+                ddDate: instrumentDdDetails.ddDate,
+                ddRemarks: instrumentDdDetails.ddRemarks,
+                ddCopyPath: instrumentDdDetails.ddCopyPath,
+            })
+            .from(instrumentDdDetails)
+            .where(eq(instrumentDdDetails.instrumentId, instrumentId))
             .limit(1);
 
-        if (!reqUser?.email) {
-            this.logger.warn(`Requester email not found for DD instrument ${instrumentId}`);
+        let tenderName: string | null = null;
+        let tenderTeamMember: number | null = null;
+        if (paymentReq.tenderId > 0) {
+            const [tender] = await this.db
+                .select({ tenderName: tenderInfos.tenderName, teamMember: tenderInfos.teamMember })
+                .from(tenderInfos)
+                .where(eq(tenderInfos.id, paymentReq.tenderId))
+                .limit(1);
+            tenderName = tender?.tenderName ?? null;
+            tenderTeamMember = tender?.teamMember ?? null;
+        }
+
+        const tenderExecutiveId = tenderTeamMember ?? paymentReq.requestedBy;
+        const [tenderExecutive] = await this.db
+            .select({ name: users.name, email: users.email })
+            .from(users)
+            .where(eq(users.id, tenderExecutiveId))
+            .limit(1);
+
+        const recipientEmail = tenderExecutive?.email;
+        if (!recipientEmail) {
+            this.logger.warn(`Tender executive email not found for DD instrument ${instrumentId}`);
             return;
         }
 
-        let imageUrl = '';
-        let courierRequestLink = '';
-        if (isAccepted && body.req_no) {
-            const [courier] = await this.db
-                .select({ courierDocs: couriers.courierDocs })
-                .from(couriers)
-                .where(eq(couriers.id, Number(body.req_no)))
-                .limit(1);
-
-            const docs = (courier?.courierDocs ?? []) as string[];
-            if (docs.length > 0) {
-                const baseUrl = (this.configService.get<string>('app.apiUrl') || '').replace('/api/v1', '');
-                imageUrl = `${baseUrl}/uploads/courier/${docs[0]}`;
-            }
-            courierRequestLink = `${this.getFrontendUrl()}/shared/couriers/show/${body.req_no}`;
-        }
+        const [sunilUser] = await this.db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, 'sunilsain459@gmail.com'))
+            .limit(1);
 
         const tenderTeamId = await this.getTenderTeamId(paymentReq.tenderId || 0, paymentReq.requestedBy || 0);
 
+        const [tlUserForTeam] = await this.db
+            .select({ name: users.name })
+            .from(users)
+            .where(and(eq(users.team, tenderTeamId), eq(users.roleId, 3)))
+            .limit(1);
+
+        const coordinatorEmail = await this.recipientResolver.getTeamCoordinator(tenderTeamId);
+        const ceoEmail = 'goyal@volksenergie.in';
+
+        const courierRequestNo = isAccepted ? (body.req_no || instrument.reqNo || '') : '';
+        const courierRequestLink = courierRequestNo
+            ? `${this.getFrontendUrl()}/shared/couriers/show/${courierRequestNo}`
+            : '';
+
+        const ddCopyFiles = String(ddDetails?.ddCopyPath || '')
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        const subjectName = tenderName || paymentReq.projectName || paymentReq.tenderNo || '';
+
         try {
-            // From: DD responsible user — To: Requestor
             const result = await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: paymentReq.tenderId || undefined,
                 eventType: isAccepted ? 'DD_CREATED' : 'DD_REJECTED',
-                fromUserId: await this.getResponsibleUserIdByMode('DD') ?? 33,
-                subject: `Request for DD ${isAccepted ? 'Accepted' : 'Rejected'} - ${paymentReq.purpose || ''}`,
+                fromUserId: sunilUser?.id ?? 42,
+                subject: `Request for DD - ${paymentReq.purpose || 'DD'} - ${subjectName}`.trim(),
                 template: 'dd-created',
                 data: {
-                    requestedBy: reqUser.name,
-                    status: isAccepted ? 'Accepted' : 'Rejected',
-                    issueDate: isAccepted ? (this.formatDateDDMMYYYY(body.dd_date) || '') : '',
-                    chequeNo: isAccepted ? (body.dd_no || '') : '',
-                    beneficiaryName: instrument.favouring || '',
-                    payableAt: instrument.payableAt || '',
-                    amountFormatted: instrument.amount ? this.formatCurrency(Number(instrument.amount)) : '',
-                    ddImage: imageUrl,
-                    courierRequestNo: isAccepted ? (body.req_no || '') : '',
+                    teName: tenderExecutive?.name || 'Tender Executive',
+                    coordinatorEmail: coordinatorEmail || 'Coordinator',
+                    ceoEmail,
+                    tlName: tlUserForTeam?.name || 'Team Leader',
+                    isAccepted,
+                    issueDate: isAccepted ? (this.formatDateDDMMYYYY(ddDetails?.ddDate ?? body.dd_date) || '') : '',
+                    chequeNo: isAccepted ? (ddDetails?.ddNo || body.dd_no || '') : '',
+                    beneficiaryName: instrument.favouring || '—',
+                    payableAt: instrument.payableAt || '—',
+                    amountFormatted: instrument.amount ? this.formatCurrency(Number(instrument.amount)) : '—',
+                    courierRequestNo: courierRequestNo || '—',
                     courierRequestLink,
-                    remarks: isAccepted ? (body.remarks || '') : (body.reason_req || ''),
+                    remarks: isAccepted ? (ddDetails?.ddRemarks || body.remarks || '') : (body.reason_req || ''),
                 },
-                to: [{ type: 'emails', emails: [reqUser.email] }],
+                attachments: isAccepted && ddCopyFiles.length > 0
+                    ? { files: ddCopyFiles }
+                    : undefined,
+                to: [{ type: 'emails', emails: [recipientEmail] }],
                 cc: [
-                    { type: 'role', role: 'Admin', teamId: tenderTeamId },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: [ceoEmail] },
                     { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
                 ],
             });
 
