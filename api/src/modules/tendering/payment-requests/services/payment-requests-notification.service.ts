@@ -705,55 +705,6 @@ export class PaymentRequestsNotificationService {
         return `₹${amount.toLocaleString('en-IN')}`;
     };
 
-    /**
-     * DD-only test redirect. When DD_MAIL_TEST_TO is set, every DD-process mail
-     * is sent from (and to) the configured test inbox instead of the real
-     * recipients.
-     */
-    private resolveDdMailOverride = async (
-        fromUserId: number,
-        to: RecipientSource[],
-        cc?: RecipientSource[],
-    ): Promise<{ fromUserId: number; to: RecipientSource[]; cc: RecipientSource[] }> => {
-        const raw = this.configService.get<string>('DD_MAIL_TEST_TO') || process.env.DD_MAIL_TEST_TO || '';
-        const emails = raw
-            .split(',')
-            .map((email) => email.trim())
-            .filter((email) => email.length > 0);
-
-        if (emails.length === 0) {
-            return { fromUserId, to, cc: cc ?? [] };
-        }
-
-        let testFromUserId = fromUserId;
-        const configuredSenderId = Number(
-            this.configService.get<string>('DD_MAIL_TEST_SENDER_ID') || process.env.DD_MAIL_TEST_SENDER_ID || '',
-        );
-
-        if (Number.isInteger(configuredSenderId) && configuredSenderId > 0) {
-            testFromUserId = configuredSenderId;
-        } else {
-            const [testUser] = await this.db
-                .select({ id: users.id })
-                .from(users)
-                .where(eq(users.email, emails[0]))
-                .limit(1);
-            if (testUser) {
-                testFromUserId = testUser.id;
-            }
-        }
-
-        this.logger.warn(
-            `[DD TEST MAIL] Redirecting to ${emails.join(', ')} from user ${testFromUserId} (original sender ${fromUserId})`,
-        );
-
-        return {
-            fromUserId: testFromUserId,
-            to: [{ type: 'emails', emails }],
-            cc: [],
-        };
-    };
-
     private buildPublicFileUrl = (filePath: string): string => {
         const apiUrl = (this.configService.get<string>('app.apiUrl') || '').replace(/\/+$/, '');
         const normalized = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -1263,21 +1214,11 @@ export class PaymentRequestsNotificationService {
             : 24;
 
         try {
-            const mailTarget = await this.resolveDdMailOverride(
-                kainaatUser?.id ?? 8,
-                [{ type: 'emails', emails: ['sunilsain459@gmail.com'] }],
-                [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
-                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
-                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                ],
-            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId,
                 tenderId: tenderId > 0 ? tenderId : undefined,
                 eventType: 'DD_REQUEST',
-                fromUserId: mailTarget.fromUserId,
+                fromUserId: kainaatUser?.id ?? 8,
                 subject: 'Cheque created - DD',
                 template: 'dd-cheque-accepted',
                 data: {
@@ -1291,8 +1232,13 @@ export class PaymentRequestsNotificationService {
                     link: frontendDdLink,
                 },
                 attachments: attachmentFiles.length > 0 ? { files: attachmentFiles } : undefined,
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                to: [{ type: 'emails', emails: ['sunilsain459@gmail.com'] }],
+                cc: [
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
+                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                ],
             });
 
             if (result.success) {
@@ -1515,21 +1461,11 @@ export class PaymentRequestsNotificationService {
         const subjectName = tenderName || paymentReq.projectName || paymentReq.tenderNo || '';
 
         try {
-            const mailTarget = await this.resolveDdMailOverride(
-                sunilUser?.id ?? 42,
-                [{ type: 'emails', emails: [recipientEmail] }],
-                [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
-                    { type: 'emails', emails: [ceoEmail] },
-                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                ],
-            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: paymentReq.tenderId || undefined,
                 eventType: isAccepted ? 'DD_CREATED' : 'DD_REJECTED',
-                fromUserId: mailTarget.fromUserId,
+                fromUserId: sunilUser?.id ?? 42,
                 subject: isAccepted
                     ? `Request for DD - ${paymentReq.purpose || 'DD'} - ${subjectName}`.trim()
                     : `Request for DD Rejected - ${paymentReq.purpose || 'DD'}`,
@@ -1552,8 +1488,13 @@ export class PaymentRequestsNotificationService {
                 attachments: isAccepted && ddCopyFiles.length > 0
                     ? { files: ddCopyFiles }
                     : undefined,
-                to: mailTarget.to,
-                cc: mailTarget.cc,
+                to: [{ type: 'emails', emails: [recipientEmail] }],
+                cc: [
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: [ceoEmail] },
+                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                ],
             });
 
             if (result.success) {
@@ -2608,18 +2549,7 @@ export class PaymentRequestsNotificationService {
                         ],
                     };
 
-                const result = await this.emailService.sendPaymentEmail(
-                    linkedType === 'DD'
-                        ? {
-                            ...emailOptions,
-                            ...(await this.resolveDdMailOverride(
-                                emailOptions.fromUserId,
-                                emailOptions.to,
-                                emailOptions.cc,
-                            )),
-                        }
-                        : emailOptions,
-                );
+                const result = await this.emailService.sendPaymentEmail(emailOptions);
                 if (result.success) {
                     this.logger.log(`Cheque email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
                 } else {
