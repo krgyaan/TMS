@@ -889,6 +889,12 @@ export class PaymentRequestsNotificationService {
     ): Array<{ path: string; name: string }> =>
         this.stageMailAttachments('bi-dashboard/fdr', instrumentId, items);
 
+    private stageDdMailAttachments = (
+        instrumentId: number,
+        items: Array<{ path: string; name: string }>,
+    ): Array<{ path: string; name: string }> =>
+        this.stageMailAttachments('bi-dashboard/demand-draft', instrumentId, items);
+
     private normalizeMailIds = (value: unknown): string[] => {
         const list = Array.isArray(value)
             ? value
@@ -1279,11 +1285,22 @@ export class PaymentRequestsNotificationService {
             this.logger.error(`Failed to generate DD bank format for instrument ${ddInstrumentId}:`, error);
         }
 
-        const attachmentFiles = [...chequeFiles, ...handoverFile];
-        if (attachmentFiles.length === 0 && chequeInstrument.generatedPdf) {
-            attachmentFiles.push(chequeInstrument.generatedPdf);
+        const attachmentItems: Array<{ path: string; name: string }> = [
+            ...chequeFiles.map((path) => ({ path, name: 'Soft copy of cheque' })),
+            ...handoverFile.map((path) => ({ path, name: 'Receiving of cheque handed over' })),
+        ];
+        if (attachmentItems.length === 0 && chequeInstrument.generatedPdf) {
+            attachmentItems.push({
+                path: String(chequeInstrument.generatedPdf),
+                name: 'Receiving of cheque handed over',
+            });
         }
-        if (ddFormatPath) attachmentFiles.push(ddFormatPath);
+        if (ddFormatPath) {
+            attachmentItems.push({ path: ddFormatPath, name: 'Prefilled Bank Format' });
+        }
+
+        const stagedAttachments = this.stageDdMailAttachments(ddInstrumentId, attachmentItems);
+        const attachmentFiles = stagedAttachments.map((item) => item.path);
 
         const deadlineHours = ddInstrument?.courierDeadline && [24, 36, 48].includes(ddInstrument.courierDeadline)
             ? ddInstrument.courierDeadline
@@ -1305,7 +1322,7 @@ export class PaymentRequestsNotificationService {
                 tenderId: tenderId > 0 ? tenderId : undefined,
                 eventType: 'DD_REQUEST',
                 fromUserId: mailTarget.fromUserId,
-                subject: `Cheque created - ${ddInstrument?.purpose || 'DD'}`,
+                subject: 'Cheque created - DD',
                 template: 'dd-cheque-accepted',
                 data: {
                     chequeNo: chequeDetails.chequeNo || 'N/A',
