@@ -22,9 +22,24 @@ describe("parseVoucherList", () => {
         `);
 
         expect(parseVoucherList(xml)).toEqual([
-            { date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-1" },
-            { date: "20261123", voucherNumber: "VE/26/V582", voucherType: "Payment", guid: "guid-2" },
+            { date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-1", optional: false, reference: null, narration: null },
+            { date: "20261123", voucherNumber: "VE/26/V582", voucherType: "Payment", guid: "guid-2", optional: false, reference: null, narration: null },
         ]);
+    });
+
+    it("reads the reference number and narration", () => {
+        const xml = envelope(
+            "<DATA><COLLECTION><VOUCHER><VOUCHERNUMBER>1</VOUCHERNUMBER><REFERENCE>VE/26/V581</REFERENCE><NARRATION>Being imprest booked from 23-11-2026 to 29-11-2026</NARRATION></VOUCHER></COLLECTION></DATA>"
+        );
+
+        expect(parseVoucherList(xml)[0].reference).toBe("VE/26/V581");
+        expect(parseVoucherList(xml)[0].narration).toBe("Being imprest booked from 23-11-2026 to 29-11-2026");
+    });
+
+    it("reads the optional flag", () => {
+        const xml = envelope("<DATA><COLLECTION><VOUCHER><VOUCHERNUMBER>VE/26/V581</VOUCHERNUMBER><ISOPTIONAL>Yes</ISOPTIONAL></VOUCHER></COLLECTION></DATA>");
+
+        expect(parseVoucherList(xml)[0].optional).toBe(true);
     });
 
     it("returns an empty list when no vouchers are present", () => {

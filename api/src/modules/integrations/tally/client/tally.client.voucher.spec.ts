@@ -14,6 +14,7 @@ const baseConfig: TallyConfig = {
     maxConcurrency: 1,
     maxRetries: 3,
     retryBaseDelayMs: 500,
+    voucherOptional: true,
 };
 
 const envelope = (body: string, status = "1"): string => `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>${status}</STATUS></HEADER><BODY>${body}</BODY></ENVELOPE>`;
@@ -30,14 +31,16 @@ const importResponse = (options: { created?: number; errors?: number; exceptions
     ),
 });
 
-const lookupResponse = (vouchers: Array<{ number: string; type: string; guid: string }>): TallyHttpResponse => ({
+const lookupResponse = (vouchers: Array<{ number: string; type: string; guid: string; optional?: boolean; reference?: string; narration?: string }>): TallyHttpResponse => ({
     statusCode: 200,
     headers: { "content-type": "text/xml" },
     body: envelope(
         `<DATA><COLLECTION>${vouchers
             .map(
                 voucher =>
-                    `<VOUCHER><DATE>20261123</DATE><VOUCHERNUMBER>${voucher.number}</VOUCHERNUMBER><VOUCHERTYPENAME>${voucher.type}</VOUCHERTYPENAME><GUID>${voucher.guid}</GUID></VOUCHER>`
+                    `<VOUCHER><DATE>20261123</DATE><VOUCHERNUMBER>${voucher.number}</VOUCHERNUMBER><VOUCHERTYPENAME>${voucher.type}</VOUCHERTYPENAME><GUID>${voucher.guid}</GUID><ISOPTIONAL>${
+                        voucher.optional ? "Yes" : "No"
+                    }</ISOPTIONAL><REFERENCE>${voucher.reference ?? ""}</REFERENCE><NARRATION>${voucher.narration ?? ""}</NARRATION></VOUCHER>`
             )
             .join("")}</COLLECTION></DATA>`
     ),
@@ -86,31 +89,72 @@ describe("TallyClient vouchers", () => {
         await expect(client.postVouchers(["<VOUCHER />"])).rejects.toThrow(/exception/);
     });
 
-    it("finds a voucher by number and type for a single day", async () => {
-        const { client, calls } = buildClient([lookupResponse([{ number: "VE/26/V581", type: "Journal", guid: "guid-1" }])]);
+    it("finds a voucher by reference and type for a single day", async () => {
+        const { client, calls } = buildClient([
+            lookupResponse([
+                {
+                    number: "1",
+                    type: "Journal",
+                    guid: "guid-1",
+                    reference: "VE/26/V581",
+                    narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+                },
+            ]),
+        ]);
 
-        await expect(client.findVoucher({ voucherNumber: "ve/26/v581", date: "20261123", voucherType: "journal" })).resolves.toEqual({
+        await expect(client.findVoucher({ reference: "ve/26/v581", voucherNumber: "1", date: "20261123", voucherType: "journal" })).resolves.toEqual({
             date: "20261123",
-            voucherNumber: "VE/26/V581",
+            voucherNumber: "1",
             voucherType: "Journal",
             guid: "guid-1",
+            optional: false,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
         });
         expect(calls[0].body).toContain("<SVFROMDATE>20261123</SVFROMDATE>");
         expect(calls[0].body).toContain("<SVTODATE>20261123</SVTODATE>");
         expect(calls[0].body).toContain("<TYPE>Voucher</TYPE>");
         expect(calls[0].body).toContain("<FILTER>TMSVoucherFilter</FILTER>");
-        expect(calls[0].body).toContain("$VoucherNumber");
+        expect(calls[0].body).toContain("$Reference");
+        expect(calls[0].body).toContain("<NATIVEMETHOD>REFERENCE</NATIVEMETHOD>");
+    });
+
+    it("falls back to the voucher number for legacy rows", async () => {
+        const { client, calls } = buildClient([
+            lookupResponse([{ number: "AUTO-1", type: "Journal", guid: "guid-0", reference: "OTHER" }]),
+            lookupResponse([{ number: "VCH-1", type: "Journal", guid: "guid-1" }]),
+        ]);
+
+        await expect(client.findVoucher({ reference: "TMS-1", voucherNumber: "VCH-1", date: "20261123" })).resolves.toEqual({
+            date: "20261123",
+            voucherNumber: "VCH-1",
+            voucherType: "Journal",
+            guid: "guid-1",
+            optional: false,
+            reference: null,
+            narration: null,
+        });
+        expect(calls[0].body).toContain("$Reference");
+        expect(calls[1].body).toContain("$VoucherNumber");
+    });
+
+    it("reports optional vouchers", async () => {
+        const { client } = buildClient([lookupResponse([{ number: "1", type: "Journal", guid: "guid-1", optional: true, reference: "VE/26/V581" }])]);
+
+        const record = await client.findVoucher({ reference: "VE/26/V581", date: "20261123" });
+
+        expect(record?.optional).toBe(true);
     });
 
     it("returns null when the voucher is not in the day's list", async () => {
-        const { client } = buildClient([lookupResponse([{ number: "VE/26/OTHER", type: "Journal", guid: "guid-9" }])]);
+        const { client } = buildClient([lookupResponse([{ number: "VE/26/OTHER", type: "Journal", guid: "guid-9", reference: "OTHER" }])]);
 
-        await expect(client.findVoucher({ voucherNumber: "VE/26/V581", date: "20261123" })).resolves.toBeNull();
+        await expect(client.findVoucher({ reference: "VE/26/V581", date: "20261123" })).resolves.toBeNull();
     });
 
     it("returns null when the type differs", async () => {
-        const { client } = buildClient([lookupResponse([{ number: "VE/26/V581", type: "Payment", guid: "guid-1" }])]);
+        const { client } = buildClient([lookupResponse([{ number: "1", type: "Payment", guid: "guid-1", reference: "VE/26/V581" }])]);
 
-        await expect(client.findVoucher({ voucherNumber: "VE/26/V581", date: "20261123", voucherType: "Journal" })).resolves.toBeNull();
+        await expect(client.findVoucher({ reference: "VE/26/V581", date: "20261123", voucherType: "Journal" })).resolves.toBeNull();
     });
 });

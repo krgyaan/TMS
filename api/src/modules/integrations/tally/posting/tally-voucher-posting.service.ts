@@ -9,7 +9,7 @@ import { TALLY_CONFIG } from "../tally.constants";
 import { buildVoucherMessage, DEFAULT_VOUCHER_TYPE } from "../xml/voucher-xml.builder";
 import { TallySyncLedgerStore } from "./tally-sync-ledger.store";
 
-export type TallyVoucherPostStatus = "posted" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
+export type TallyVoucherPostStatus = "posted" | "posted_optional" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
 
 export interface TallyVoucherPostResult {
     voucherId: number;
@@ -59,14 +59,17 @@ export class TallyVoucherPostingService {
         }
 
         const existing = await this.store.findByVoucher(company, voucherId);
+        const alreadyCreated = existing?.status === "posted" || existing?.status === "posted_optional";
 
-        if (existing?.status === "posted") {
+        if (alreadyCreated && existing) {
+            const label = existing.status === "posted_optional" ? "created as optional" : "posted";
+
             if (existing.sourceFingerprint === snapshot.fingerprint) {
                 return {
                     voucherId,
                     voucherCode: snapshot.voucherCode,
                     status: "skipped",
-                    message: "Voucher was already posted with the same source fingerprint",
+                    message: `Voucher was already ${label} with the same source fingerprint`,
                     tallyVoucherNumber: existing.tallyVoucherNumber,
                     tallyVoucherGuid: existing.tallyVoucherGuid,
                 };
@@ -76,16 +79,17 @@ export class TallyVoucherPostingService {
                 voucherId,
                 voucherCode: snapshot.voucherCode,
                 status: "blocked",
-                message: "Voucher was posted earlier but its source data has changed; manual review required",
+                message: `Voucher was ${label} earlier but its source data has changed; manual review required`,
                 tallyVoucherNumber: existing.tallyVoucherNumber,
                 tallyVoucherGuid: existing.tallyVoucherGuid,
             };
         }
 
+        const optional = this.config.voucherOptional;
         let message: string;
 
         try {
-            message = buildVoucherMessage(snapshot);
+            message = buildVoucherMessage(snapshot, { optional });
         } catch (error) {
             return {
                 voucherId,
@@ -99,7 +103,10 @@ export class TallyVoucherPostingService {
 
         try {
             const result = await this.client.postVouchers([message]);
-            const tallyVoucherNumber = result.voucherNumber ?? snapshot.voucherCode;
+            const existingRecord = result.alreadyExists ? await this.tryFindVoucher(snapshot) : null;
+            const postedStatus = (existingRecord?.optional ?? optional) ? "posted_optional" : "posted";
+            const tallyVoucherNumber = existingRecord?.voucherNumber ?? result.voucherNumber ?? snapshot.voucherCode;
+            const tallyVoucherGuid = existingRecord?.guid ?? null;
 
             await this.store.recordPosted({
                 company,
@@ -108,16 +115,21 @@ export class TallyVoucherPostingService {
                 amountPaise: snapshot.totalPaise,
                 attempts,
                 tallyVoucherNumber,
-                tallyVoucherGuid: null,
+                tallyVoucherGuid,
+                status: postedStatus,
             });
 
             return {
                 voucherId,
                 voucherCode: snapshot.voucherCode,
-                status: "posted",
-                message: result.alreadyExists ? "Voucher already existed in Tally; recorded as posted" : "Voucher posted to Tally",
+                status: postedStatus,
+                message: result.alreadyExists
+                    ? "Voucher already existed in Tally; recorded without re-posting"
+                    : postedStatus === "posted_optional"
+                      ? "Voucher created as optional in Tally; regularize it in the Day Book"
+                      : "Voucher posted to Tally",
                 tallyVoucherNumber,
-                tallyVoucherGuid: null,
+                tallyVoucherGuid,
             };
         } catch (error) {
             const tallyError = error instanceof TallyError ? error : undefined;
@@ -126,6 +138,8 @@ export class TallyVoucherPostingService {
                 const found = await this.tryFindVoucher(snapshot);
 
                 if (found) {
+                    const foundStatus = found.optional ? "posted_optional" : "posted";
+
                     await this.store.recordPosted({
                         company,
                         voucherId,
@@ -134,13 +148,16 @@ export class TallyVoucherPostingService {
                         attempts,
                         tallyVoucherNumber: found.voucherNumber ?? snapshot.voucherCode,
                         tallyVoucherGuid: found.guid,
+                        status: foundStatus,
                     });
 
                     return {
                         voucherId,
                         voucherCode: snapshot.voucherCode,
-                        status: "posted",
-                        message: "Voucher was found in Tally after an ambiguous response; recorded as posted",
+                        status: foundStatus,
+                        message: found.optional
+                            ? "Voucher was found in Tally as optional after an ambiguous response; recorded as optional"
+                            : "Voucher was found in Tally after an ambiguous response; recorded as posted",
                         tallyVoucherNumber: found.voucherNumber ?? snapshot.voucherCode,
                         tallyVoucherGuid: found.guid,
                     };
@@ -208,6 +225,7 @@ export class TallyVoucherPostingService {
 
         try {
             return await this.client.findVoucher({
+                reference: snapshot.voucherCode,
                 voucherNumber: snapshot.voucherCode,
                 date: snapshot.voucherDate,
                 voucherType: DEFAULT_VOUCHER_TYPE,

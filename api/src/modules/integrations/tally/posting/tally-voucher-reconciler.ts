@@ -11,7 +11,7 @@ import { TallySyncLedgerStore } from "./tally-sync-ledger.store";
 export interface TallyReconcileResult {
     voucherId: number;
     voucherCode: string | null;
-    status: "posted" | "failed" | "skipped";
+    status: "posted" | "posted_optional" | "failed" | "skipped";
     message: string;
     tallyVoucherNumber?: string | null;
     tallyVoucherGuid?: string | null;
@@ -70,12 +70,15 @@ export class TallyVoucherReconciler {
             }
 
             const found = await this.client.findVoucher({
+                reference: snapshot.voucherCode,
                 voucherNumber: snapshot.voucherCode,
                 date: snapshot.voucherDate,
                 voucherType: DEFAULT_VOUCHER_TYPE,
             });
 
             if (found) {
+                const foundStatus = found.optional ? "posted_optional" : "posted";
+
                 if (!options.dryRun) {
                     await this.store.recordPosted({
                         company,
@@ -85,14 +88,15 @@ export class TallyVoucherReconciler {
                         attempts: row.attempts,
                         tallyVoucherNumber: found.voucherNumber ?? snapshot.voucherCode,
                         tallyVoucherGuid: found.guid,
+                        status: foundStatus,
                     });
                 }
 
                 results.push({
                     voucherId,
                     voucherCode: snapshot.voucherCode,
-                    status: "posted",
-                    message: "Voucher exists in Tally; marked as posted",
+                    status: foundStatus,
+                    message: found.optional ? "Voucher exists in Tally as optional; marked as optional" : "Voucher exists in Tally; marked as posted",
                     tallyVoucherNumber: found.voucherNumber ?? snapshot.voucherCode,
                     tallyVoucherGuid: found.guid,
                 });

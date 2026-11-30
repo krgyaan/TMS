@@ -38,12 +38,18 @@ export interface VoucherMessageOptions {
     voucherType?: string;
     /** Overrides the generated narration. */
     narration?: string;
+    /** Create an optional voucher (not posted to books until regularized in Tally). */
+    optional?: boolean;
 }
 
-function buildNarration(snapshot: VoucherSnapshot): string {
-    const period = snapshot.validFrom && snapshot.validTo ? ` (${snapshot.validFrom} to ${snapshot.validTo})` : "";
+function formatExpenseDate(value: string | null): string {
+    const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
 
-    return `Imprest voucher ${snapshot.voucherCode}${period}`;
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : (value ?? "");
+}
+
+export function buildVoucherNarration(snapshot: VoucherSnapshot): string {
+    return `Being imprest booked from ${formatExpenseDate(snapshot.validFrom)} to ${formatExpenseDate(snapshot.validTo)}`;
 }
 
 export interface JournalCostCentre {
@@ -202,14 +208,16 @@ export function buildVoucherMessage(snapshot: VoucherSnapshot, options: VoucherM
     }
 
     const voucherType = options.voucherType?.trim() || DEFAULT_VOUCHER_TYPE;
-    const narration = options.narration?.trim() || buildNarration(snapshot);
+    const narration = options.narration?.trim() || buildVoucherNarration(snapshot);
+    const optional = options.optional === true;
 
     return [
         `<VOUCHER VCHTYPE="${escapeXml(voucherType)}" ACTION="Create">`,
         `<DATE>${escapeXml(snapshot.voucherDate)}</DATE>`,
+        `<REFERENCE>${escapeXml(snapshot.voucherCode)}</REFERENCE>`,
         `<NARRATION>${escapeXml(narration)}</NARRATION>`,
         `<VOUCHERTYPENAME>${escapeXml(voucherType)}</VOUCHERTYPENAME>`,
-        `<VOUCHERNUMBER>${escapeXml(snapshot.voucherCode)}</VOUCHERNUMBER>`,
+        optional ? "<ISOPTIONAL>Yes</ISOPTIONAL>" : "",
         ...buildJournalEntries(snapshot).map(entry => (entry.side === "debit" ? buildDebitLine(entry) : buildCreditLine(entry))),
         "</VOUCHER>",
     ].join("");
@@ -237,14 +245,17 @@ export function buildVoucherImportRequest(messages: string[], variables?: TallyS
 
 /**
  * Export request used to confirm whether a voucher already exists. A TDL
- * filter on `$VoucherNumber` keeps the response small (one voucher) instead of
- * exporting the whole day with all nested ledger entries.
+ * filter on `$Reference` (the TMS voucher number) keeps the response small
+ * (one voucher) instead of exporting the whole day with all nested entries.
  */
-export function buildVoucherLookupRequest(params: { company?: string; fromDate: string; toDate: string; voucherNumber: string }): string {
+export function buildVoucherLookupRequest(params: { company?: string; fromDate: string; toDate: string; reference?: string; voucherNumber?: string }): string {
+    const field = params.reference ? "Reference" : "VoucherNumber";
+    const value = params.reference ?? params.voucherNumber ?? "";
+
     return buildCollectionExportRequest({
         collectionName: "TMS Voucher Lookup",
         objectType: "Voucher",
-        nativeMethods: ["Date", "VoucherNumber", "VoucherTypeName", "GUID"],
+        nativeMethods: ["Date", "VoucherNumber", "VoucherTypeName", "GUID", "ISOPTIONAL", "REFERENCE", "NARRATION"],
         variables: {
             company: params.company,
             fromDate: params.fromDate,
@@ -252,7 +263,7 @@ export function buildVoucherLookupRequest(params: { company?: string; fromDate: 
         },
         filter: {
             name: "TMSVoucherFilter",
-            formula: `$$IsEqual:$VoucherNumber:"${params.voucherNumber}"`,
+            formula: `$$IsEqual:$${field}:"${value}"`,
         },
     });
 }

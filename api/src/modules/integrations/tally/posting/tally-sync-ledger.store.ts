@@ -75,14 +75,16 @@ export class TallySyncLedgerStore {
         return row ? { ...row, status: row.status as TallySyncLedgerStatus } : null;
     }
 
-    async recordPosted(params: RecordSyncLedgerParams & { tallyVoucherNumber: string; tallyVoucherGuid: string | null }): Promise<void> {
+    async recordPosted(params: RecordSyncLedgerParams & { tallyVoucherNumber: string; tallyVoucherGuid: string | null; status?: "posted" | "posted_optional" }): Promise<void> {
+        const status = params.status ?? "posted";
+
         await this.db.transaction(async tx => {
             await this.upsert(tx, {
                 company: params.company,
                 entityId: String(params.voucherId),
                 sourceFingerprint: params.fingerprint,
                 amountPaise: params.amountPaise,
-                status: "posted",
+                status,
                 tallyVoucherNumber: params.tallyVoucherNumber,
                 tallyVoucherGuid: params.tallyVoucherGuid,
                 attempts: params.attempts,
@@ -90,7 +92,9 @@ export class TallySyncLedgerStore {
                 postedAt: new Date(),
             });
 
-            await this.markImprestsPosted(tx, params.voucherId);
+            if (status === "posted") {
+                await this.markImprestsPosted(tx, params.voucherId);
+            }
         });
     }
 

@@ -18,6 +18,7 @@ const config: TallyConfig = {
     maxConcurrency: 1,
     maxRetries: 3,
     retryBaseDelayMs: 500,
+    voucherOptional: true,
 };
 
 const logger: TallyLogger = { info: () => {}, warn: () => {}, error: () => {} };
@@ -75,13 +76,41 @@ function buildReconciler(options: { snapshot?: VoucherSnapshot | null; rows?: Ta
 describe("TallyVoucherReconciler", () => {
     it("marks a voucher posted when Tally has it", async () => {
         const { reconciler, client, store } = buildReconciler();
-        client.findVoucher.mockResolvedValue({ date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-1" });
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-1",
+            optional: false,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
 
         const results = await reconciler.reconcileUnknownOutcomes();
 
         expect(results).toEqual([expect.objectContaining({ voucherId: 1470, status: "posted", tallyVoucherGuid: "guid-1" })]);
-        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ voucherId: 1470, fingerprint: "test-fingerprint", tallyVoucherGuid: "guid-1" }));
+        expect(store.recordPosted).toHaveBeenCalledWith(
+            expect.objectContaining({ voucherId: 1470, fingerprint: "test-fingerprint", tallyVoucherGuid: "guid-1", status: "posted" })
+        );
         expect(store.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it("marks a voucher posted_optional when Tally has it as optional", async () => {
+        const { reconciler, client, store } = buildReconciler();
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-1",
+            optional: true,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
+
+        const results = await reconciler.reconcileUnknownOutcomes();
+
+        expect(results[0].status).toBe("posted_optional");
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted_optional" }));
     });
 
     it("marks a voucher failed when Tally does not have it", async () => {
@@ -96,7 +125,15 @@ describe("TallyVoucherReconciler", () => {
 
     it("does not write in dry-run mode", async () => {
         const { reconciler, client, store } = buildReconciler();
-        client.findVoucher.mockResolvedValue({ date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-1" });
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-1",
+            optional: false,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
 
         const results = await reconciler.reconcileUnknownOutcomes({ dryRun: true });
 

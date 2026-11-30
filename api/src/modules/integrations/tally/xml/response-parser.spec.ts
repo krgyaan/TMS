@@ -72,7 +72,10 @@ describe("parseImportResult", () => {
     });
 
     it("throws when Tally reports exceptions even with zero errors", () => {
-        expect(() => parseImportResult(importResult({ created: 0, exceptions: 1 }))).toThrow(/exception/);
+        const xml = importResult({ created: 0, exceptions: 1, lineError: "Cost Centre 'X' does not exist!" });
+
+        expect(() => parseImportResult(xml)).toThrow(/exception/);
+        expect(() => parseImportResult(xml)).toThrow(/Cost Centre/);
     });
 
     it("throws TallyLineError with the Tally message", () => {

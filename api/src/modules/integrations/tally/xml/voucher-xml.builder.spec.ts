@@ -42,8 +42,9 @@ describe("buildVoucherMessage", () => {
         expect(xml).toContain('<VOUCHER VCHTYPE="Journal" ACTION="Create">');
         expect(xml).not.toContain("OBJVIEW");
         expect(xml).toContain("<DATE>20261123</DATE>");
-        expect(xml).toContain("<VOUCHERNUMBER>VE/26/V581</VOUCHERNUMBER>");
-        expect(xml).toContain("<NARRATION>Imprest voucher VE/26/V581 (2026-11-23 to 2026-11-29)</NARRATION>");
+        expect(xml).not.toContain("<VOUCHERNUMBER>");
+        expect(xml).toContain("<REFERENCE>VE/26/V581</REFERENCE>");
+        expect(xml).toContain("<NARRATION>Being imprest booked from 23-11-2026 to 29-11-2026</NARRATION>");
 
         // debit line: negative amount, positive side = Yes
         expect(xml).toContain("<LEDGERNAME>Consumable Stores &amp; Tools</LEDGERNAME>");
@@ -138,6 +139,16 @@ describe("buildVoucherMessage", () => {
         expect(entries.find(entry => entry.side === "credit")?.ledger).toBe("Employee & Co");
     });
 
+    it("creates an optional voucher when requested", () => {
+        const xml = buildVoucherMessage(snapshot(), { optional: true });
+
+        expect(xml).toContain("<ISOPTIONAL>Yes</ISOPTIONAL>");
+    });
+
+    it("does not mark regular vouchers as optional", () => {
+        expect(buildVoucherMessage(snapshot())).not.toContain("<ISOPTIONAL>");
+    });
+
     it("uses a custom voucher type and narration", () => {
         const xml = buildVoucherMessage(snapshot(), { voucherType: "Payment", narration: "Custom narration" });
 
@@ -226,18 +237,26 @@ describe("buildVoucherImportRequest", () => {
 });
 
 describe("buildVoucherLookupRequest", () => {
-    it("requests one voucher for the day with a TDL number filter", () => {
-        const xml = buildVoucherLookupRequest({ company: "VEPL 2025-26", fromDate: "20261123", toDate: "20261123", voucherNumber: "VE/26/V571" });
+    it("requests one voucher for the day with a TDL reference filter", () => {
+        const xml = buildVoucherLookupRequest({ company: "VEPL 2025-26", fromDate: "20261123", toDate: "20261123", reference: "VE/26/V571" });
 
         expect(xml).toContain("<TALLYREQUEST>Export</TALLYREQUEST>");
         expect(xml).toContain("<TYPE>Collection</TYPE>");
         expect(xml).toContain("<TYPE>Voucher</TYPE>");
         expect(xml).toContain("<NATIVEMETHOD>VoucherNumber</NATIVEMETHOD>");
+        expect(xml).toContain("<NATIVEMETHOD>REFERENCE</NATIVEMETHOD>");
         expect(xml).toContain("<FILTER>TMSVoucherFilter</FILTER>");
-        expect(xml).toContain("$VoucherNumber");
+        expect(xml).toContain("$Reference");
         expect(xml).toContain("VE/26/V571");
         expect(xml).toContain("<SVFROMDATE>20261123</SVFROMDATE>");
         expect(xml).toContain("<SVTODATE>20261123</SVTODATE>");
         expect(xml).toContain("<SVCURRENTCOMPANY>VEPL 2025-26</SVCURRENTCOMPANY>");
+    });
+
+    it("can fall back to a voucher-number filter", () => {
+        const xml = buildVoucherLookupRequest({ company: "VEPL 2025-26", fromDate: "20261123", toDate: "20261123", voucherNumber: "VCH-1" });
+
+        expect(xml).toContain("$VoucherNumber");
+        expect(xml).toContain("VCH-1");
     });
 });

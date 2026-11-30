@@ -19,6 +19,7 @@ const config: TallyConfig = {
     maxConcurrency: 1,
     maxRetries: 3,
     retryBaseDelayMs: 500,
+    voucherOptional: true,
 };
 
 const logger: TallyLogger = { info: () => {}, warn: () => {}, error: () => {} };
@@ -115,6 +116,17 @@ describe("TallyVoucherPostingService", () => {
         expect(store.recordPosted).not.toHaveBeenCalled();
     });
 
+    it("skips a voucher already created as optional with the same fingerprint", async () => {
+        const { service, client, store } = buildService({ existing: postedRow({ status: "posted_optional" }) });
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("skipped");
+        expect(result.message).toMatch(/optional/);
+        expect(client.postVouchers).not.toHaveBeenCalled();
+        expect(store.recordPosted).not.toHaveBeenCalled();
+    });
+
     it("blocks a posted voucher whose source data changed", async () => {
         const { service, client } = buildService({ existing: postedRow({ sourceFingerprint: "old-fingerprint" }) });
 
@@ -125,32 +137,48 @@ describe("TallyVoucherPostingService", () => {
         expect(client.postVouchers).not.toHaveBeenCalled();
     });
 
-    it("posts, records the sync ledger and returns the Tally voucher number", async () => {
+    it("posts an optional voucher by default and records posted_optional", async () => {
         const { service, client, store } = buildService();
 
         client.postVouchers.mockResolvedValue(importResult());
 
         const result = await service.postVoucher(1470);
 
-        expect(result.status).toBe("posted");
+        expect(result.status).toBe("posted_optional");
         expect(result.tallyVoucherNumber).toBe("VE/26/V581");
         expect(result.tallyVoucherGuid).toBeNull();
+        expect(result.message).toMatch(/optional/);
         expect(client.findVoucher).not.toHaveBeenCalled();
-        expect(client.postVouchers).toHaveBeenCalledWith([expect.stringContaining("<VOUCHERNUMBER>VE/26/V581</VOUCHERNUMBER>")]);
-        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ voucherId: 1470, attempts: 1, fingerprint: "test-fingerprint", tallyVoucherGuid: null }));
+        expect(client.postVouchers).toHaveBeenCalledWith([expect.stringContaining("<ISOPTIONAL>Yes</ISOPTIONAL>")]);
+        expect(store.recordPosted).toHaveBeenCalledWith(
+            expect.objectContaining({ voucherId: 1470, attempts: 1, fingerprint: "test-fingerprint", tallyVoucherGuid: null, status: "posted_optional" })
+        );
     });
 
-    it("records posted when Tally reports the voucher already exists", async () => {
+    it("posts a regular voucher when optional mode is off", async () => {
+        const { service, client, store } = buildService({ config: { ...config, voucherOptional: false } });
+
+        client.postVouchers.mockResolvedValue(importResult());
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("posted");
+        expect(result.message).toMatch(/posted to Tally/);
+        expect(client.postVouchers).toHaveBeenCalledWith([expect.not.stringContaining("<ISOPTIONAL>")]);
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted" }));
+    });
+
+    it("records posted_optional when Tally reports the voucher already exists", async () => {
         const { service, client, store } = buildService();
 
         client.postVouchers.mockResolvedValue(importResult({ created: 0, errors: 1, alreadyExists: true, lineErrors: ["Voucher already exists"] }));
 
         const result = await service.postVoucher(1470);
 
-        expect(result.status).toBe("posted");
+        expect(result.status).toBe("posted_optional");
         expect(result.message).toMatch(/already existed/);
-        expect(client.findVoucher).not.toHaveBeenCalled();
-        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: null }));
+        expect(client.findVoucher).toHaveBeenCalled();
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: null, status: "posted_optional" }));
     });
 
     it("records unknown_outcome when the response is ambiguous and the lookup misses", async () => {
@@ -170,14 +198,42 @@ describe("TallyVoucherPostingService", () => {
         const { service, client, store } = buildService();
 
         client.postVouchers.mockRejectedValue(new TallyTimeout("timed out"));
-        client.findVoucher.mockResolvedValue({ date: "20261123", voucherNumber: "VE/26/V581", voucherType: "Journal", guid: "guid-found" });
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-found",
+            optional: false,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
 
         const result = await service.postVoucher(1470);
 
         expect(result.status).toBe("posted");
         expect(result.tallyVoucherGuid).toBe("guid-found");
-        expect(store.recordPosted).toHaveBeenCalled();
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted" }));
         expect(store.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it("records posted_optional when the lookup finds an optional voucher", async () => {
+        const { service, client, store } = buildService();
+
+        client.postVouchers.mockRejectedValue(new TallyTimeout("timed out"));
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-found",
+            optional: true,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("posted_optional");
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted_optional" }));
     });
 
     it("records failed on a definite Tally line error without a lookup", async () => {

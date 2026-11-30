@@ -213,27 +213,46 @@ export class TallyClient {
         return parseImportResult(response.xml, { treatAlreadyExistsAsSuccess: true });
     }
 
-    /** Reads vouchers for one IST day and matches by number (and type). */
-    async findVoucher(params: { voucherNumber: string; date: string; voucherType?: string }): Promise<TallyVoucherRecord | null> {
+    /**
+     * Finds a voucher by its TMS reference number (stored in Tally's Reference
+     * field), falling back to the Tally voucher number for pre-reference rows.
+     */
+    async findVoucher(params: { reference: string; voucherNumber?: string; date: string; voucherType?: string }): Promise<TallyVoucherRecord | null> {
         const { company } = this.requireConfig();
-        const xml = buildVoucherLookupRequest({ company, fromDate: params.date, toDate: params.date, voucherNumber: params.voucherNumber });
-        const response = await this.post("findVoucher", xml);
-        const records = parseVoucherList(response.xml);
         const expectedType = params.voucherType?.trim();
 
-        return (
-            records.find(record => {
-                if (!record.voucherNumber || !namesEqual(record.voucherNumber, params.voucherNumber)) {
-                    return false;
-                }
+        const matchesType = (record: TallyVoucherRecord) => !expectedType || !record.voucherType || namesEqual(record.voucherType, expectedType);
 
-                if (expectedType && record.voucherType && !namesEqual(record.voucherType, expectedType)) {
-                    return false;
-                }
+        let byReference: TallyVoucherRecord[] = [];
 
-                return true;
-            }) ?? null
-        );
+        try {
+            byReference = await this.lookupVouchers(company, params.date, { reference: params.reference });
+        } catch (error) {
+            if (!params.voucherNumber) {
+                throw error;
+            }
+        }
+
+        const referenceMatch = byReference.find(record => record.reference !== null && namesEqual(record.reference, params.reference) && matchesType(record));
+
+        if (referenceMatch) {
+            return referenceMatch;
+        }
+
+        if (params.voucherNumber) {
+            const byNumber = await this.lookupVouchers(company, params.date, { voucherNumber: params.voucherNumber });
+
+            return byNumber.find(record => record.voucherNumber !== null && namesEqual(record.voucherNumber, params.voucherNumber) && matchesType(record)) ?? null;
+        }
+
+        return null;
+    }
+
+    private async lookupVouchers(company: string, date: string, filter: { reference: string } | { voucherNumber: string }): Promise<TallyVoucherRecord[]> {
+        const xml = buildVoucherLookupRequest({ company, fromDate: date, toDate: date, ...filter });
+        const response = await this.post("findVoucher", xml);
+
+        return parseVoucherList(response.xml);
     }
 
     private requireConfig(): ResolvedConfig {

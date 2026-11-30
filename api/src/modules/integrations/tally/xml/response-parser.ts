@@ -38,6 +38,9 @@ export interface TallyVoucherRecord {
     voucherNumber: string | null;
     voucherType: string | null;
     guid: string | null;
+    optional: boolean;
+    reference: string | null;
+    narration: string | null;
 }
 
 export interface TallyImportResult {
@@ -347,8 +350,10 @@ export function parseImportResult(xml: string, options: ParseImportOptions = {})
     }
 
     if (result.exceptions > 0) {
-        throw new TallyLineError(`Tally rejected the import with ${result.exceptions} exception(s)`, {
-            details: { exceptions: result.exceptions, voucherNumber: result.voucherNumber },
+        const detail = lineErrors.length > 0 ? `: ${lineErrors.join("; ")}` : "";
+
+        throw new TallyLineError(`Tally rejected the import with ${result.exceptions} exception(s)${detail}`, {
+            details: { exceptions: result.exceptions, voucherNumber: result.voucherNumber, lineErrors },
         });
     }
 
@@ -432,6 +437,9 @@ export function parseVoucherList(xml: string): TallyVoucherRecord[] {
 
         const voucherNumber = extractText(findFirstByTag(record, "VOUCHERNUMBER")) ?? extractText(record["@_VOUCHERNUMBER"]);
         const guid = extractText(findFirstByTag(record, "GUID")) ?? extractText(record["@_GUID"]);
+        const optionalFlag = extractText(findFirstByTag(record, "ISOPTIONAL")) ?? extractText(record["@_ISOPTIONAL"]);
+        const reference = extractText(findFirstByTag(record, "REFERENCE")) ?? extractText(record["@_REFERENCE"]);
+        const narration = extractText(findFirstByTag(record, "NARRATION")) ?? extractText(record["@_NARRATION"]);
 
         if (!voucherNumber && !guid) {
             continue;
@@ -442,6 +450,9 @@ export function parseVoucherList(xml: string): TallyVoucherRecord[] {
             voucherNumber,
             voucherType: extractText(findFirstByTag(record, "VOUCHERTYPENAME")) ?? null,
             guid,
+            optional: /^(yes|true|1)$/i.test((optionalFlag ?? "").trim()),
+            reference: reference || null,
+            narration: narration || null,
         });
     }
 
