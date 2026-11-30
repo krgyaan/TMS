@@ -1,0 +1,38 @@
+<div>
+    <p>Dear Sunil (Accounts team),</p>
+
+    <p>The following cheque has been handed over to {{data.runnerName}}.</p>
+    <ul>
+        <li>Cheque no.: {{data.chequeNo}}</li>
+        <li>Due date: {{data.dueDate}}</li>
+        <li>Amount: {{data.amountFormatted}}</li>
+        <li>Soft copy of Cheque (both sides): Attached</li>
+        <li>Receiving of the cheque handed over: Attached</li>
+    </ul>
+
+    <p>Please print the prefilled Bank Format (attached) to make the following Demand Draft.</p>
+    <p>The DD is required in {{data.timeLimit}} hours.</p>
+
+    <p>Please submit the request to the Bank using the details below:</p>
+    <ul>
+        <li>Beneficiary Name: {{data.beneficiaryName}}</li>
+        <li>Payable at: {{data.payableAt}}</li>
+        <li>Amount: Rs. {{data.amountFormatted}}</li>
+    </ul>
+
+    <p>
+        Please submit the DD in the link below, keeping sufficient margin for the courier delivery time to ensure
+        the DD reaches before the due date and time:
+    </p>
+    <p><a href="{{data.link}}">Accounts Form (DD)</a></p>
+
+    <p>Please attach the covering letter with the DD and courier it. (Pending)</p>
+
+    <p>"Ensuring timely operations is the only source of growth"</p>
+
+    <p>
+        Regards,<br />
+        Kailash,<br />
+        Approved by Management
+    </p>
+</div>

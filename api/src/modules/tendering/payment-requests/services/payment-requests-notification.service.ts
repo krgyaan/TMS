@@ -7,7 +7,7 @@ import { PdfGeneratorService } from '@/modules/pdf/pdf-generator.service';
 import { DocxService } from '@/modules/docx/docx.service';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
-import { instrumentBgDetails, instrumentChequeDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
 import { woBasicDetails, woContacts } from '@db/schemas/operations';
 import { tenderClients } from '@db/schemas/tendering/tender-info-sheet.schema';
 import { otherContacts } from '@db/schemas/shared/other-contacts.schema';
@@ -1150,83 +1150,117 @@ export class PaymentRequestsNotificationService {
             this.logger.warn(`Tender ${tenderId} not found for DD email, sending without label`);
         }
 
-        const toEmails = await this.getResponsibleUserEmailByMode('DD');
-        
         const apiUrl = this.configService.get<string>('app.apiUrl') || '';
+        const frontendDdLink = `${this.getFrontendUrl()}/bi-dashboard/demand-draft/action/${ddInstrumentId}`;
 
-        const softCopyChequeUrl = chequeDetails.chequeImagePath
-            ? `${apiUrl.replace('/api/v1', '')}/uploads/bi-dashboard/${chequeDetails.chequeImagePath}`
-            : '';
-
-        let receivingChequeUrl = '';
-        if (chequeInstrument.generatedPdf) {
-            receivingChequeUrl = `${apiUrl}/payment-requests/instruments/${chequeInstrument.id}/pdf`;
-        } else {
-            try {
-                const chequeDate = this.formatDateDDMMYYYY(chequeInstrument.issueDate) || this.formatDateDDMMYYYY(new Date().toISOString());
-                const pdfPaths = await this.pdfGenerator.generatePdfs(
-                    'chqCret',
-                    {
-                        cheque_date: chequeDate,
-                        cheque_amt: chequeInstrument.amount,
-                        cheque_favour: chequeInstrument.favouring || 'Not specified',
-                    },
-                    chequeInstrument.id,
-                    'DD'
-                );
-                if (pdfPaths.length > 0) {
-                    await this.db
-                        .update(paymentInstruments)
-                        .set({ generatedPdf: pdfPaths[0] })
-                        .where(eq(paymentInstruments.id, chequeInstrument.id));
-                    receivingChequeUrl = `${apiUrl}/payment-requests/instruments/${chequeInstrument.id}/pdf`;
-                }
-            } catch (error) {
-                this.logger.error(`Failed to generate receiving PDF for cheque ${chequeInstrument.id}:`, error);
-            }
-        }
+        const [ddInstrument] = await this.db
+            .select({
+                purpose: paymentInstruments.purpose,
+                courierDeadline: paymentInstruments.courierDeadline,
+                favouring: paymentInstruments.favouring,
+                payableAt: paymentInstruments.payableAt,
+                amount: paymentInstruments.amount,
+            })
+            .from(paymentInstruments)
+            .where(eq(paymentInstruments.id, ddInstrumentId))
+            .limit(1);
 
         const [ddPaymentReq] = await this.db
-            .select({ requestedBy: paymentRequests.requestedBy })
+            .select({ requestedBy: paymentRequests.requestedBy, team: paymentRequests.team, projectId: paymentRequests.projectId })
             .from(paymentRequests)
             .where(eq(paymentRequests.id, requestId))
             .limit(1);
 
         const tenderTeamId = await this.getTenderTeamId(tenderId, ddPaymentReq?.requestedBy || 0);
 
+        const [kainaatUser] = await this.db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, 'kainaat@volksenergie.in'))
+            .limit(1);
+
+        const chequeFiles = String(chequeDetails.chequeImagePath || '')
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .map((p) => `cheque-images/${p.replace(/^cheque-images\//, '')}`);
+
+        const handoverFile = chequeDetails.handover
+            ? [String(chequeDetails.handover)]
+            : [];
+
+        let ddFormatPath: string | null = null;
         try {
-            // From: Cheque responsible user — To: DD responsible user
+            const [ddDetails] = await this.db
+                .select({ ddNo: instrumentDdDetails.ddNo, ddDate: instrumentDdDetails.ddDate })
+                .from(instrumentDdDetails)
+                .where(eq(instrumentDdDetails.instrumentId, ddInstrumentId))
+                .limit(1);
+            const pdfPaths = await this.pdfGenerator.generatePdfs(
+                'ddFormat',
+                {
+                    instrument: {
+                        issueDate: ddDetails?.ddDate ?? null,
+                        favouring: ddInstrument?.favouring ?? null,
+                        payableAt: ddInstrument?.payableAt ?? null,
+                        amount: ddInstrument?.amount ?? null,
+                    },
+                    ddDetails: {
+                        ddNo: ddDetails?.ddNo ?? null,
+                        ddPurpose: ddInstrument?.purpose ?? null,
+                    },
+                    tender: tender ? { tenderNo: tender.tenderNo } : null,
+                },
+                ddInstrumentId,
+                'DD'
+            );
+            ddFormatPath = pdfPaths[0] ?? null;
+        } catch (error) {
+            this.logger.error(`Failed to generate DD bank format for instrument ${ddInstrumentId}:`, error);
+        }
+
+        const attachmentFiles = [...chequeFiles, ...handoverFile];
+        if (attachmentFiles.length === 0 && chequeInstrument.generatedPdf) {
+            attachmentFiles.push(chequeInstrument.generatedPdf);
+        }
+        if (ddFormatPath) attachmentFiles.push(ddFormatPath);
+
+        const deadlineHours = ddInstrument?.courierDeadline && [24, 36, 48].includes(ddInstrument.courierDeadline)
+            ? ddInstrument.courierDeadline
+            : 24;
+
+        try {
             const result = await this.emailService.sendPaymentEmail({
                 requestId,
                 tenderId: tenderId > 0 ? tenderId : undefined,
                 eventType: 'DD_REQUEST',
-                fromUserId: await this.getResponsibleUserIdByMode('CHEQUE') ?? 33,
-                subject: `Cheque created for DD`,
-                template: 'demand-draft-request',
+                fromUserId: kainaatUser?.id ?? 8,
+                subject: `Cheque created - ${ddInstrument?.purpose || 'DD'}`,
+                template: 'dd-cheque-accepted',
                 data: {
                     chequeNo: chequeDetails.chequeNo || 'N/A',
                     dueDate: this.formatDateDDMMYYYY(chequeDetails.dueDate),
                     amountFormatted: this.formatCurrency(Number(chequeInstrument.amount) || 0),
-                    softCopyCheque: softCopyChequeUrl,
-                    receivingCheque: receivingChequeUrl,
-                    timeLimit: chequeInstrument.courierDeadline || 24,
                     beneficiaryName: chequeInstrument.favouring || 'Not specified',
                     payableAt: chequeInstrument.payableAt || 'Not specified',
-                    link: `${this.getFrontendUrl()}/bi-dashboard/demand-drafts/${ddInstrumentId}`,
-                    courierAddress: chequeInstrument.courierAddress || 'Not specified',
+                    timeLimit: deadlineHours,
+                    runnerName: 'Shyam Chand',
+                    link: frontendDdLink,
                 },
-                to: [{ type: 'emails', emails: [toEmails] }],
+                attachments: attachmentFiles.length > 0 ? { files: attachmentFiles } : undefined,
+                to: [{ type: 'emails', emails: ['sunilsain459@gmail.com'] }],
                 cc: [
-                    { type: 'role', role: 'Admin', teamId: tenderTeamId },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
                     { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
                 ],
             });
 
             if (result.success) {
-                this.logger.log(`DD email sent successfully for instrument ${requestId}`);
+                this.logger.log(`DD cheque-accepted email sent for instrument ${ddInstrumentId}`);
             } else {
-                this.logger.warn(`DD email failed for instrument ${requestId}: ${result.error}`);
+                this.logger.warn(`DD cheque-accepted email failed for instrument ${ddInstrumentId}: ${result.error}`);
             }
             return result;
         } catch (error) {
