@@ -50,7 +50,6 @@ export function DemandDraftForm({ amount, prefix = 'emd.details', readOnly = fal
                 label="DD Needed In *"
                 options={DELIVERY_OPTIONS}
                 placeholder="Select"
-                disabled={readOnly}
             />
 
             <div className="col-span-full space-y-3">
