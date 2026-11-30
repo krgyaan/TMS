@@ -267,6 +267,7 @@ export const paths = {
         imprestsVoucher: "/accounts/imprests/voucher",
         imprestsVoucherByUser: (id: number) => `/accounts/imprests/voucher/${id}`,
         imprestsVoucherLedgerReview: (voucherId: number) => `/accounts/imprests/voucher/${voucherId}/ledger-review`,
+        imprestsVoucherJournalPreview: (voucherId: number) => `/accounts/imprests/voucher/${voucherId}/journal-preview`,
         financialDocs: "/accounts/financial-docs",
         loanAdvances: "/accounts/loan-advances",
         loanAdvancesCreate: "/accounts/loan-advances/create",
