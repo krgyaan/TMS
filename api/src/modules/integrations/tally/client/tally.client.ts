@@ -21,12 +21,15 @@ import {
     parseImportResult,
     parseLivenessBanner,
     parseMasterList,
+    parseVoucherList,
     type ParseImportOptions,
     type TallyImportResult,
     type TallyLiveness,
     type TallyMasterRecord,
+    type TallyVoucherRecord,
 } from "../xml/response-parser";
 import { buildCollectionExportRequest, buildImportMastersRequest } from "../xml/xml-builder";
+import { buildVoucherImportRequest, buildVoucherLookupRequest } from "../xml/voucher-xml.builder";
 import { TALLY_CONFIG, TALLY_REQUESTER } from "../tally.constants";
 import type { TallyRequester } from "../transport/tally-http.transport";
 
@@ -195,6 +198,42 @@ export class TallyClient {
         const response = await this.post("importMasters", xml);
 
         return parseImportResult(response.xml, options);
+    }
+
+    /**
+     * Imports one or more journal voucher fragments. "Already exists" is
+     * treated as success: the caller confirms via findVoucher before recording
+     * the posted state, so a duplicate never creates a second voucher.
+     */
+    async postVouchers(messages: string[]): Promise<TallyImportResult> {
+        const { company } = this.requireConfig();
+        const xml = buildVoucherImportRequest(messages, { company });
+        const response = await this.post("postVouchers", xml);
+
+        return parseImportResult(response.xml, { treatAlreadyExistsAsSuccess: true });
+    }
+
+    /** Reads vouchers for one IST day and matches by number (and type). */
+    async findVoucher(params: { voucherNumber: string; date: string; voucherType?: string }): Promise<TallyVoucherRecord | null> {
+        const { company } = this.requireConfig();
+        const xml = buildVoucherLookupRequest({ company, fromDate: params.date, toDate: params.date });
+        const response = await this.post("findVoucher", xml);
+        const records = parseVoucherList(response.xml);
+        const expectedType = params.voucherType?.trim();
+
+        return (
+            records.find(record => {
+                if (!record.voucherNumber || !namesEqual(record.voucherNumber, params.voucherNumber)) {
+                    return false;
+                }
+
+                if (expectedType && record.voucherType && !namesEqual(record.voucherType, expectedType)) {
+                    return false;
+                }
+
+                return true;
+            }) ?? null
+        );
     }
 
     private requireConfig(): ResolvedConfig {
