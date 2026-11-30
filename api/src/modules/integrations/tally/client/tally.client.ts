@@ -215,34 +215,64 @@ export class TallyClient {
 
     /**
      * Finds a voucher by its TMS reference number (stored in Tally's Reference
-     * field), falling back to the Tally voucher number for pre-reference rows.
+     * field), falling back to the Tally voucher number and to the start-of-week
+     * date for rows posted before the end-date policy.
      */
-    async findVoucher(params: { reference: string; voucherNumber?: string; date: string; voucherType?: string }): Promise<TallyVoucherRecord | null> {
+    async findVoucher(params: {
+        reference: string;
+        voucherNumber?: string;
+        date: string;
+        fallbackDate?: string;
+        voucherType?: string;
+        preferOptional?: boolean;
+    }): Promise<TallyVoucherRecord | null> {
         const { company } = this.requireConfig();
         const expectedType = params.voucherType?.trim();
+        const dates = [params.date, params.fallbackDate].filter((value, index, all): value is string => Boolean(value) && all.indexOf(value) === index);
 
         const matchesType = (record: TallyVoucherRecord) => !expectedType || !record.voucherType || namesEqual(record.voucherType, expectedType);
 
-        let byReference: TallyVoucherRecord[] = [];
+        const choose = (records: TallyVoucherRecord[], predicate: (record: TallyVoucherRecord) => boolean): TallyVoucherRecord | null => {
+            const matches = records.filter(predicate);
 
-        try {
-            byReference = await this.lookupVouchers(company, params.date, { reference: params.reference });
-        } catch (error) {
-            if (!params.voucherNumber) {
-                throw error;
+            if (matches.length <= 1 || params.preferOptional === undefined) {
+                return matches[0] ?? null;
+            }
+
+            const preferred = matches.filter(record => record.optional === params.preferOptional);
+
+            return (preferred.length > 0 ? preferred : matches)[0] ?? null;
+        };
+
+        for (const date of dates) {
+            let byReference: TallyVoucherRecord[] = [];
+
+            try {
+                byReference = await this.lookupVouchers(company, date, { reference: params.reference });
+            } catch (error) {
+                if (!params.voucherNumber) {
+                    throw error;
+                }
+
+                continue;
+            }
+
+            const referenceMatch = choose(byReference, record => record.reference !== null && namesEqual(record.reference, params.reference) && matchesType(record));
+
+            if (referenceMatch) {
+                return referenceMatch;
             }
         }
 
-        const referenceMatch = byReference.find(record => record.reference !== null && namesEqual(record.reference, params.reference) && matchesType(record));
-
-        if (referenceMatch) {
-            return referenceMatch;
-        }
-
         if (params.voucherNumber) {
-            const byNumber = await this.lookupVouchers(company, params.date, { voucherNumber: params.voucherNumber });
+            for (const date of dates) {
+                const byNumber = await this.lookupVouchers(company, date, { voucherNumber: params.voucherNumber });
+                const numberMatch = choose(byNumber, record => record.voucherNumber !== null && namesEqual(record.voucherNumber, params.voucherNumber) && matchesType(record));
 
-            return byNumber.find(record => record.voucherNumber !== null && namesEqual(record.voucherNumber, params.voucherNumber) && matchesType(record)) ?? null;
+                if (numberMatch) {
+                    return numberMatch;
+                }
+            }
         }
 
         return null;

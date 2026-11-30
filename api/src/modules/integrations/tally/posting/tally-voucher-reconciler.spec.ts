@@ -113,6 +113,53 @@ describe("TallyVoucherReconciler", () => {
         expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted_optional" }));
     });
 
+    it("flips a regularized optional voucher to posted", async () => {
+        const { reconciler, client, store } = buildReconciler({ rows: [unknownRow({ status: "posted_optional" })] });
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "1",
+            voucherType: "Journal",
+            guid: "guid-1",
+            optional: false,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
+
+        const results = await reconciler.reconcileUnknownOutcomes();
+
+        expect(results[0].status).toBe("posted");
+        expect(results[0].message).toMatch(/regularized/);
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted" }));
+    });
+
+    it("keeps a still-optional voucher as posted_optional and refreshes its number", async () => {
+        const { reconciler, client, store } = buildReconciler({ rows: [unknownRow({ status: "posted_optional" })] });
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "2",
+            voucherType: "Journal",
+            guid: "guid-2",
+            optional: true,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
+
+        const results = await reconciler.reconcileUnknownOutcomes();
+
+        expect(results[0].status).toBe("posted_optional");
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted_optional", tallyVoucherNumber: "2" }));
+    });
+
+    it("leaves an optional voucher unchanged when Tally cannot find it", async () => {
+        const { reconciler, store } = buildReconciler({ rows: [unknownRow({ status: "posted_optional" })] });
+
+        const results = await reconciler.reconcileUnknownOutcomes();
+
+        expect(results[0].status).toBe("skipped");
+        expect(store.recordFailure).not.toHaveBeenCalled();
+        expect(store.recordPosted).not.toHaveBeenCalled();
+    });
+
     it("marks a voucher failed when Tally does not have it", async () => {
         const { reconciler, store } = buildReconciler();
 

@@ -37,7 +37,7 @@ export class TallyVoucherReconciler {
 
     async reconcileUnknownOutcomes(options: ReconcileOptions = {}): Promise<TallyReconcileResult[]> {
         const company = this.requireCompany();
-        const rows = await this.store.listByStatus(company, ["unknown_outcome"]);
+        const rows = await this.store.listByStatus(company, ["unknown_outcome", "posted_optional"]);
         const results: TallyReconcileResult[] = [];
 
         for (const row of rows) {
@@ -51,6 +51,16 @@ export class TallyVoucherReconciler {
             const snapshot = await this.source.getSnapshot(voucherId);
 
             if (!snapshot || !snapshot.voucherDate) {
+                if (row.status === "posted_optional") {
+                    results.push({
+                        voucherId,
+                        voucherCode: null,
+                        status: "skipped",
+                        message: `Optional voucher ${voucherId} could not be loaded; left unchanged`,
+                    });
+                    continue;
+                }
+
                 const message = `Voucher ${voucherId} could not be loaded for reconciliation`;
 
                 if (!options.dryRun) {
@@ -69,11 +79,14 @@ export class TallyVoucherReconciler {
                 continue;
             }
 
+            const fallbackDate = snapshot.validFrom ? snapshot.validFrom.replace(/-/g, "") : undefined;
             const found = await this.client.findVoucher({
                 reference: snapshot.voucherCode,
                 voucherNumber: snapshot.voucherCode,
                 date: snapshot.voucherDate,
+                fallbackDate,
                 voucherType: DEFAULT_VOUCHER_TYPE,
+                preferOptional: row.status === "posted_optional" ? true : undefined,
             });
 
             if (found) {
@@ -92,13 +105,29 @@ export class TallyVoucherReconciler {
                     });
                 }
 
+                const regularized = row.status === "posted_optional" && foundStatus === "posted";
+
                 results.push({
                     voucherId,
                     voucherCode: snapshot.voucherCode,
                     status: foundStatus,
-                    message: found.optional ? "Voucher exists in Tally as optional; marked as optional" : "Voucher exists in Tally; marked as posted",
+                    message: regularized
+                        ? "Optional voucher was regularized in Tally; marked as posted"
+                        : found.optional
+                          ? "Voucher exists in Tally as optional; marked as optional"
+                          : "Voucher exists in Tally; marked as posted",
                     tallyVoucherNumber: found.voucherNumber ?? snapshot.voucherCode,
                     tallyVoucherGuid: found.guid,
+                });
+                continue;
+            }
+
+            if (row.status === "posted_optional") {
+                results.push({
+                    voucherId,
+                    voucherCode: snapshot.voucherCode,
+                    status: "skipped",
+                    message: "Optional voucher was not found in Tally; left unchanged",
                 });
                 continue;
             }
@@ -126,6 +155,7 @@ export class TallyVoucherReconciler {
         this.logger.info("Tally voucher reconciliation completed", {
             scanned: rows.length,
             posted: results.filter(result => result.status === "posted").length,
+            postedOptional: results.filter(result => result.status === "posted_optional").length,
             failed: results.filter(result => result.status === "failed").length,
             dryRun: options.dryRun === true,
         });

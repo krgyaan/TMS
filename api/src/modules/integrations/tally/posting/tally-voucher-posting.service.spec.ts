@@ -155,6 +155,36 @@ describe("TallyVoucherPostingService", () => {
         );
     });
 
+    it("resolves the auto voucher number via lookup when the import response omits it", async () => {
+        const { service, client, store } = buildService();
+
+        client.postVouchers.mockResolvedValue(importResult({ voucherNumber: null }));
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "1",
+            voucherType: "Journal",
+            guid: "guid-auto",
+            optional: true,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("posted_optional");
+        expect(result.tallyVoucherNumber).toBe("1");
+        expect(result.tallyVoucherGuid).toBe("guid-auto");
+        expect(client.findVoucher).toHaveBeenCalledWith({
+            reference: "VE/26/V581",
+            voucherNumber: "VE/26/V581",
+            date: "20261123",
+            fallbackDate: "20261123",
+            voucherType: "Journal",
+            preferOptional: true,
+        });
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "1", tallyVoucherGuid: "guid-auto", status: "posted_optional" }));
+    });
+
     it("posts a regular voucher when optional mode is off", async () => {
         const { service, client, store } = buildService({ config: { ...config, voucherOptional: false } });
 

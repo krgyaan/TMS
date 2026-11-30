@@ -138,11 +138,36 @@ describe("TallyClient vouchers", () => {
         expect(calls[1].body).toContain("$VoucherNumber");
     });
 
+    it("falls back to the start-of-week date for legacy vouchers", async () => {
+        const { client, calls } = buildClient([lookupResponse([]), lookupResponse([{ number: "1", type: "Journal", guid: "guid-1", reference: "VE/26/V581" }])]);
+
+        const record = await client.findVoucher({ reference: "VE/26/V581", date: "20261129", fallbackDate: "20261123" });
+
+        expect(record?.reference).toBe("VE/26/V581");
+        expect(calls).toHaveLength(2);
+        expect(calls[0].body).toContain("<SVFROMDATE>20261129</SVFROMDATE>");
+        expect(calls[1].body).toContain("<SVFROMDATE>20261123</SVFROMDATE>");
+    });
+
     it("reports optional vouchers", async () => {
         const { client } = buildClient([lookupResponse([{ number: "1", type: "Journal", guid: "guid-1", optional: true, reference: "VE/26/V581" }])]);
 
         const record = await client.findVoucher({ reference: "VE/26/V581", date: "20261123" });
 
+        expect(record?.optional).toBe(true);
+    });
+
+    it("prefers the optional record when duplicates share a reference", async () => {
+        const { client } = buildClient([
+            lookupResponse([
+                { number: "", type: "Journal", guid: "guid-regular", reference: "VE/26/V530", narration: "Being imprest booked from 09-11 to 15-11" },
+                { number: "", type: "Journal", guid: "guid-optional", reference: "VE/26/V530", optional: true },
+            ]),
+        ]);
+
+        const record = await client.findVoucher({ reference: "VE/26/V530", date: "20261115", preferOptional: true });
+
+        expect(record?.guid).toBe("guid-optional");
         expect(record?.optional).toBe(true);
     });
 

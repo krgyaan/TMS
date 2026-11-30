@@ -196,7 +196,9 @@ pnpm tally:reconcile
 without calling Tally, records a `tally_sync_ledger` row with the snapshot
 fingerprint, skips unchanged posted vouchers, and blocks a posted voucher whose
 source data changed. Ambiguous network failures are looked up in Tally before
-being recorded as `unknown_outcome`; `tally:reconcile` resolves those rows.
+being recorded as `unknown_outcome`; `tally:reconcile` resolves those rows and
+refreshes `posted_optional` vouchers (flipping them to `posted` once they are
+regularized in Tally, and updating auto voucher numbers/GUIDs).
 A voucher is marked `posted` only after Tally confirms it, which also locks
 ledger mapping (`tally_sync_ledger.status = 'posted'`).
 

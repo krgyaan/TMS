@@ -56,7 +56,7 @@ describe("buildVoucherSnapshot", () => {
         expect(snapshot.problems).toEqual([]);
         expect(snapshot.creditLedger).toBe("Ravi Kumar Imprest");
         expect(snapshot.creditGroup).toBe("Employee Payables");
-        expect(snapshot.voucherDate).toBe("20260105");
+        expect(snapshot.voucherDate).toBe("20260111");
         expect(snapshot.storedAmountPaise).toBe(125050);
         expect(snapshot.totalPaise).toBe(125050);
         expect(snapshot.lines).toEqual([

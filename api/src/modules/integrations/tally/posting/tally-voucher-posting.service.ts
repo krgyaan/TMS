@@ -103,7 +103,7 @@ export class TallyVoucherPostingService {
 
         try {
             const result = await this.client.postVouchers([message]);
-            const existingRecord = result.alreadyExists ? await this.tryFindVoucher(snapshot) : null;
+            const existingRecord = result.alreadyExists || !result.voucherNumber ? await this.tryFindVoucher(snapshot) : null;
             const postedStatus = (existingRecord?.optional ?? optional) ? "posted_optional" : "posted";
             const tallyVoucherNumber = existingRecord?.voucherNumber ?? result.voucherNumber ?? snapshot.voucherCode;
             const tallyVoucherGuid = existingRecord?.guid ?? null;
@@ -223,12 +223,16 @@ export class TallyVoucherPostingService {
             return null;
         }
 
+        const fallbackDate = snapshot.validFrom ? snapshot.validFrom.replace(/-/g, "") : undefined;
+
         try {
             return await this.client.findVoucher({
                 reference: snapshot.voucherCode,
                 voucherNumber: snapshot.voucherCode,
                 date: snapshot.voucherDate,
+                fallbackDate,
                 voucherType: DEFAULT_VOUCHER_TYPE,
+                preferOptional: this.config.voucherOptional,
             });
         } catch (error) {
             this.logger.warn("Voucher lookup failed while reconciling a post", {

@@ -287,7 +287,11 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
         });
     }
 
-    const voucherDate = fromDate ? toTallyDate(fromDate) : null;
+    // Tally voucher date = last day of the expense week.
+    const voucherDate = toDate ? toTallyDate(toDate) : null;
+    // Fingerprints stay on the start date so existing tally_sync_ledger rows
+    // (created before the end-date policy) are not treated as changed.
+    const fingerprintDate = fromDate ? toTallyDate(fromDate) : null;
 
     const fingerprint = createHash("sha256")
         .update(
@@ -297,7 +301,7 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
                 voucherCode: voucher.voucherCode,
                 employeeId: voucher.employeeId,
                 creditLedger,
-                voucherDate,
+                voucherDate: fingerprintDate,
                 storedAmountPaise,
                 lines: orderedLines.map(line => ({
                     imprestId: line.imprestId,
