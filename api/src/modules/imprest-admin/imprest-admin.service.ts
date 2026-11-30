@@ -5,83 +5,21 @@ import { join } from "node:path";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
+import { sumPaise } from "@/modules/integrations/tally/money/paise";
+import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
+import { TallyVoucherPostingService, type TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
+import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
+import { buildJournalEntries } from "@/modules/integrations/tally/xml/voucher-xml.builder";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
-
-/** A Drizzle db handle or an in-flight transaction handle. */
-type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
-export type DbOrTx = DbInstance | Tx;
-
-export interface TallyLedgerInfo {
-    id: number;
-    name: string;
-    parent: string | null;
-    isActive: boolean;
-}
-
-export type VoucherLedgerReviewProof = string | { url: string; type?: string; name?: string };
-
-export interface VoucherLedgerReviewItem {
-    id: number;
-    categoryId: number | null;
-    category: string | null;
-    projectId: number | null;
-    projectName: string | null;
-    projectCode: string | null;
-    projectTeam: string | null;
-    remark: string | null;
-    invoiceProof: VoucherLedgerReviewProof[];
-    amount: number;
-    dateOfExpense: Date | null;
-    context: CategoryLedgerContext;
-    autoLedger: TallyLedgerInfo | null;
-    overrideLedger: TallyLedgerInfo | null;
-    finalLedger: TallyLedgerInfo | null;
-    candidates: TallyLedgerInfo[];
-    ledgerSource: "auto" | "manual";
-    tallyLedgerId: number | null;
-    blocked: boolean;
-    problem: "BLOCKED" | "UNMAPPED" | "INACTIVE" | null;
-    reviewedBy: number | null;
-    reviewedAt: Date | null;
-    ledgerNote: string | null;
-}
-
-export interface VoucherLedgerReview {
-    voucher: {
-        id: number;
-        voucherCode: string;
-        beneficiaryId: number;
-        beneficiaryName: string | null;
-        employeeName: string | null;
-        teamName: string | null;
-        amount: number;
-        validFrom: Date;
-        validTo: Date;
-        accountsSignedBy: string | null;
-        accountsSignedAt: Date | null;
-        accountsRemark: string | null;
-        adminSignedBy: string | null;
-        adminSignedAt: Date | null;
-        adminRemark: string | null;
-    };
-    items: VoucherLedgerReviewItem[];
-    editable: boolean;
-    lockReason: string | null;
-    summary: {
-        total: number;
-        auto: number;
-        manual: number;
-        blocked: number;
-        unmapped: number;
-        inactive: number;
-    };
-}
-
-export interface VoucherLedgerSaveEntry {
-    imprestId: number;
-    ledgerId: number | null;
-    note?: string | null;
-}
+import type {
+    DbOrTx,
+    TallyLedgerInfo,
+    VoucherJournalPreview,
+    VoucherLedgerReview,
+    VoucherLedgerReviewItem,
+    VoucherLedgerReviewProof,
+    VoucherLedgerSaveEntry,
+} from "./types/imprest-admin.types";
 
 /**
  * Voucher accounting.
@@ -100,10 +38,10 @@ import { employeeImprestVoucherItems } from "@/db/schemas/accounts/employee-impr
 import { users } from "@/db/schemas/auth/users.schema";
 import { employeeImprestTransactions } from "@/db/schemas/shared/employee-imprest-transaction.schema";
 import { employeeImprests } from "@/db/schemas/shared/employee-imprest.schema";
-import { CreateEmployeeImprestCreditDto } from "./zod/create-employee-imprest-credit.schema";
-import type { EmployeeImprestSummaryDto } from "./zod/imprest-admin.dto";
+import type { CreateEmployeeImprestCreditDto } from "./dto/create-employee-imprest-credit.schema";
+import type { EmployeeImprestSummaryDto } from "./dto/imprest-admin.dto";
 import { imprestCategories, projects, tallyLedgers, tallySyncLedger, teams, userProfiles } from "@/db/schemas";
-import { deriveCategoryContext, isBusinessDevelopmentTeam, resolveEntryLedger, type CategoryLedgerContext } from "@/modules/integrations/tally/ledgers/category-ledger-resolver";
+import { deriveCategoryContext, isBusinessDevelopmentTeam, resolveEntryLedger } from "@/modules/integrations/tally/ledgers/category-ledger-resolver";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -113,13 +51,13 @@ export class ImprestAdminService {
     constructor(
         @Inject(DRIZZLE)
         private readonly db: DbInstance,
-
         @Inject(WINSTON_MODULE_PROVIDER)
         private readonly logger: Logger,
-
         private readonly config: ConfigService,
-
-        private readonly pdfGenerator: PdfGeneratorService
+        private readonly pdfGenerator: PdfGeneratorService,
+        private readonly voucherSource: ImprestVoucherSource,
+        private readonly tallyPosting: TallyVoucherPostingService,
+        private readonly tallySyncStore: TallySyncLedgerStore
     ) {}
 
     /**
@@ -1075,6 +1013,54 @@ export class ImprestAdminService {
 
     async getVoucherLedgerReview(voucherId: number): Promise<VoucherLedgerReview> {
         return this.loadVoucherLedgerReview(voucherId);
+    }
+
+    /**
+     * Builds the journal exactly as it will be posted (aggregated Dr./Cr.
+     * entries) for the accounts preview page.
+     */
+    async getVoucherJournalPreview(voucherId: number): Promise<VoucherJournalPreview> {
+        const snapshot = await this.voucherSource.getSnapshot(voucherId);
+
+        if (!snapshot) {
+            throw new NotFoundException("Voucher not found");
+        }
+
+        const entries = buildJournalEntries(snapshot);
+        const totalDebitPaise = sumPaise(entries.filter(entry => entry.side === "debit").map(entry => entry.amountPaise));
+        const totalCreditPaise = sumPaise(entries.filter(entry => entry.side === "credit").map(entry => entry.amountPaise));
+        const company = this.getTallySettings().company;
+        const sync = company ? await this.tallySyncStore.findByVoucher(company, voucherId) : null;
+
+        return {
+            voucher: {
+                id: snapshot.voucherId,
+                voucherCode: snapshot.voucherCode,
+                voucherDate: snapshot.voucherDate,
+                employeeId: snapshot.employeeId,
+                employeeName: snapshot.employeeName,
+                validFrom: snapshot.validFrom,
+                validTo: snapshot.validTo,
+                creditLedger: snapshot.creditLedger,
+            },
+            entries,
+            totalDebitPaise,
+            totalCreditPaise,
+            balanced: totalDebitPaise === totalCreditPaise,
+            postable: snapshot.postable,
+            problems: snapshot.problems,
+            tallyEnabled: this.isTallyIntegrationEnabled(),
+            syncStatus: sync?.status ?? null,
+            tallyVoucherNumber: sync?.tallyVoucherNumber ?? null,
+        };
+    }
+
+    async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        return this.tallyPosting.postVoucher(voucherId);
     }
 
     /**

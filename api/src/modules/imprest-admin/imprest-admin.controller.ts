@@ -8,7 +8,7 @@ import { CanDelete, CanRead, CanUpdate, CurrentUser } from "../auth/decorators";
 import { PermissionGuard } from "../auth/guards/permission.guard";
 import { PermissionService } from "../auth/services/permission.service";
 import { ImprestAdminService } from "./imprest-admin.service";
-import { CreateEmployeeImprestCreditSchema } from "./zod/create-employee-imprest-credit.schema";
+import { CreateEmployeeImprestCreditSchema } from "./dto/create-employee-imprest-credit.schema";
 
 const SaveVoucherLedgersSchema = z.object({
     entries: z
@@ -140,6 +140,18 @@ export class ImprestAdminController {
     @CanRead("accounts.imprests")
     async getVoucherLedgerReview(@Param("voucherId", ParseIntPipe) voucherId: number) {
         return this.service.getVoucherLedgerReview(voucherId);
+    }
+
+    @Get("voucher/:voucherId/journal-preview")
+    @CanRead("accounts.imprests")
+    async getVoucherJournalPreview(@Param("voucherId", ParseIntPipe) voucherId: number) {
+        return this.service.getVoucherJournalPreview(voucherId);
+    }
+
+    @Post("voucher/:voucherId/post-tally")
+    @CanUpdate("accounts.imprests")
+    async postVoucherToTally(@Param("voucherId", ParseIntPipe) voucherId: number) {
+        return this.service.postVoucherToTally(voucherId);
     }
 
     @Get("voucher/:voucherId/pdf")
