@@ -1,5 +1,5 @@
 import type { VoucherSnapshot } from "../sources/voucher-snapshot.builder";
-import { buildVoucherImportRequest, buildVoucherLookupRequest, buildVoucherMessage } from "./voucher-xml.builder";
+import { buildJournalEntries, buildVoucherImportRequest, buildVoucherLookupRequest, buildVoucherMessage } from "./voucher-xml.builder";
 
 const snapshot = (overrides: Partial<VoucherSnapshot> = {}): VoucherSnapshot => ({
     voucherId: 1470,
@@ -173,6 +173,34 @@ describe("buildVoucherMessage", () => {
                 })
             )
         ).toThrow(/must be positive/);
+    });
+});
+
+describe("buildJournalEntries", () => {
+    it("returns the same aggregated Dr./Cr. shape used by the XML", () => {
+        const entries = buildJournalEntries(
+            snapshot({
+                lines: [
+                    { imprestId: 1, ledger: "Fuel Expenses", ledgerGroup: "X", costCentre: "AAI", amountPaise: 10000 },
+                    { imprestId: 2, ledger: "fuel expenses", ledgerGroup: "X", costCentre: "HO", amountPaise: 25000 },
+                ],
+                totalPaise: 35000,
+                storedAmountPaise: 35000,
+            })
+        );
+
+        expect(entries).toEqual([
+            {
+                ledger: "Fuel Expenses",
+                side: "debit",
+                amountPaise: 35000,
+                costCentres: [
+                    { name: "AAI", amountPaise: 10000 },
+                    { name: "HO", amountPaise: 25000 },
+                ],
+            },
+            { ledger: "Sarfaraz Imprest", side: "credit", amountPaise: 35000, costCentres: [] },
+        ]);
     });
 });
 

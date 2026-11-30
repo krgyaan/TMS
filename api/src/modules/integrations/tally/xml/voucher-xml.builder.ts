@@ -42,6 +42,18 @@ function buildNarration(snapshot: VoucherSnapshot): string {
     return `Imprest voucher ${snapshot.voucherCode}${period}`;
 }
 
+export interface JournalCostCentre {
+    name: string;
+    amountPaise: number;
+}
+
+export interface JournalEntry {
+    ledger: string;
+    side: "debit" | "credit";
+    amountPaise: number;
+    costCentres: JournalCostCentre[];
+}
+
 interface LedgerAggregate {
     ledger: string;
     amountPaise: number;
@@ -90,9 +102,37 @@ function aggregateDebitLines(lines: VoucherPostingLine[]): LedgerAggregate[] {
     return [...byLedger.values()];
 }
 
-function buildDebitLine(aggregate: LedgerAggregate): string {
-    const amount = -Math.abs(aggregate.amountPaise);
-    const costCentres = [...aggregate.costCentres.values()]
+/**
+ * The single journal shape shared by the JSON preview and the Tally XML.
+ * Debit expense lines are aggregated by ledger; the employee payable is the
+ * credit at the voucher total.
+ */
+export function buildJournalEntries(snapshot: VoucherSnapshot): JournalEntry[] {
+    const debits: JournalEntry[] = aggregateDebitLines(snapshot.lines).map(aggregate => ({
+        ledger: aggregate.ledger,
+        side: "debit",
+        amountPaise: aggregate.amountPaise,
+        costCentres: [...aggregate.costCentres.values()],
+    }));
+
+    if (snapshot.creditLedger === null || snapshot.creditLedger.trim() === "") {
+        return debits;
+    }
+
+    return [
+        ...debits,
+        {
+            ledger: snapshot.creditLedger,
+            side: "credit",
+            amountPaise: Math.abs(snapshot.totalPaise),
+            costCentres: [],
+        },
+    ];
+}
+
+function buildDebitLine(entry: JournalEntry): string {
+    const amount = -Math.abs(entry.amountPaise);
+    const costCentres = entry.costCentres
         .map(
             centre =>
                 `<COSTCENTREALLOCATIONS.LIST><NAME>${escapeTallyText(centre.name)}</NAME><AMOUNT>${formatTallyAmount(-Math.abs(centre.amountPaise))}</AMOUNT></COSTCENTREALLOCATIONS.LIST>`
@@ -101,7 +141,7 @@ function buildDebitLine(aggregate: LedgerAggregate): string {
 
     return [
         "<ALLLEDGERENTRIES.LIST>",
-        `<LEDGERNAME>${escapeTallyText(aggregate.ledger)}</LEDGERNAME>`,
+        `<LEDGERNAME>${escapeTallyText(entry.ledger)}</LEDGERNAME>`,
         "<ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>",
         `<AMOUNT>${formatTallyAmount(amount)}</AMOUNT>`,
         costCentres,
@@ -109,12 +149,12 @@ function buildDebitLine(aggregate: LedgerAggregate): string {
     ].join("");
 }
 
-function buildCreditLine(ledger: string, totalPaise: number): string {
+function buildCreditLine(entry: JournalEntry): string {
     return [
         "<ALLLEDGERENTRIES.LIST>",
-        `<LEDGERNAME>${escapeTallyText(ledger)}</LEDGERNAME>`,
+        `<LEDGERNAME>${escapeTallyText(entry.ledger)}</LEDGERNAME>`,
         "<ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>",
-        `<AMOUNT>${formatTallyAmount(Math.abs(totalPaise))}</AMOUNT>`,
+        `<AMOUNT>${formatTallyAmount(Math.abs(entry.amountPaise))}</AMOUNT>`,
         "</ALLLEDGERENTRIES.LIST>",
     ].join("");
 }
@@ -166,8 +206,7 @@ export function buildVoucherMessage(snapshot: VoucherSnapshot, options: VoucherM
         `<NARRATION>${escapeXml(narration)}</NARRATION>`,
         `<VOUCHERTYPENAME>${escapeXml(voucherType)}</VOUCHERTYPENAME>`,
         `<VOUCHERNUMBER>${escapeXml(snapshot.voucherCode)}</VOUCHERNUMBER>`,
-        ...aggregateDebitLines(snapshot.lines).map(buildDebitLine),
-        buildCreditLine(snapshot.creditLedger, creditTotal),
+        ...buildJournalEntries(snapshot).map(entry => (entry.side === "debit" ? buildDebitLine(entry) : buildCreditLine(entry))),
         "</VOUCHER>",
     ].join("");
 }

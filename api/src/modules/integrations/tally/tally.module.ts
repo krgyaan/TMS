@@ -74,6 +74,7 @@ import type { TallyConfig } from "@/config/tally.config";
         ImprestVoucherSource,
         TallyLedgersService,
         TallyUserLedgersService,
+        TallySyncLedgerStore,
         TallyVoucherPostingService,
         TallyVoucherReconciler,
     ],

@@ -199,6 +199,11 @@ being recorded as `unknown_outcome`; `tally:reconcile` resolves those rows.
 A voucher is marked `posted` only after Tally confirms it, which also locks
 ledger mapping (`tally_sync_ledger.status = 'posted'`).
 
+The accounts UI uses the same flow: after accounts approval it opens
+`GET /imprest/voucher/:id/journal-preview` (aggregated Dr./Cr. entries, the
+exact journal the XML builder will send) and the reviewer confirms with
+`POST /imprest/voucher/:id/post-tally` (permission `accounts.imprests`).
+
 ## Safety properties
 
 - Every request goes through one shared limiter (`TALLY_RATE_LIMIT_RPS`,
