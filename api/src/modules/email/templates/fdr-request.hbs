@@ -6,14 +6,26 @@
         The purpose of the FDR is {{data.purpose}}.{{#if data.isBgPurpose}} (BG in case of FDR for BG){{/if}}
     </p>
 
-    <p>Please prepare the FDR using the details below:</p>
-    <p>
-        <strong>FDR in favor of:</strong> {{data.fdrInFavourOf}}<br>
-        <strong>FDR Amount:</strong> Rs. {{data.amount}}<br>
-        <strong>FDR Expiry Date:</strong> {{data.fdrExpiryDate}}
-    </p>
+    <p><strong>Please prepare the FDR using the details below:</strong></p>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR in favor of</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.fdrInFavourOf}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR Amount</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.amount}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR Expiry Date</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.fdrExpiryDate}}</td>
+        </tr>
+    </table>
 
-    <p>This FDR is required within {{data.timeLimit}} Hrs.{{#if data.isBgPurpose}} (12 hours in case of FDR for BG){{/if}}</p>
+    <p>This FDR is required within <strong>{{data.timeLimit}}</strong> Hrs.{{#if data.isBgPurpose}} (12 hours in case of FDR for BG){{/if}}</p>
 
     <p>
         Please review the pre-filled bank format, if accepted, send a request to the bank using the

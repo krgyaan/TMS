@@ -6,15 +6,47 @@
         created, details mentioned below:
     </p>
 
-    <p>
-        FDR Date: {{data.fdrDate}}<br>
-        FDR No.: {{data.fdrNo}}<br>
-        Beneficiary Name: {{data.beneficiaryName}}<br>
-        Amount: Rs. {{data.amount}}<br>
-        Soft copy of the FDR: attached below<br>
-        Courier Request No.: {{data.courierRequestNo}}{{#if data.remarks}}<br>
-        Remarks: {{data.remarks}}{{/if}}
-    </p>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR Date</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.fdrDate}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR No.</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.fdrNo}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Beneficiary Name</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.beneficiaryName}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Amount</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.amount}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Soft copy of the FDR</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">attached below</td>
+        </tr>
+        {{#if data.courierRequestNo}}
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Courier Request No.</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.courierRequestNo}}</td>
+        </tr>
+        {{/if}}
+        {{#if data.remarks}}
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Remarks</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.remarks}}</td>
+        </tr>
+        {{/if}}
+    </table>
 
     <p>Best of luck for your work.</p>
 

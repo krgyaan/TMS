@@ -6,13 +6,29 @@
         The purpose of the FDR is {{data.purpose}}.
     </p>
 
-    <p>
-        Please prepare the FDR using the details below:<br>
-        FDR in favor of: {{data.beneficiaryName}}<br>
-        FDR Expiry Date: {{data.fdrExpiryDate}}<br>
-        Amount: Rs. {{data.amount}}<br>
-        FDR Forms and request letter: attached.
-    </p>
+    <p><strong>Please prepare the FDR using the details below:</strong></p>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR in favor of</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.beneficiaryName}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR Expiry Date</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.fdrExpiryDate}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Amount</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.amount}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">FDR Forms and request letter</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">attached.</td>
+        </tr>
+    </table>
 
     <p>
         Also, please debit our account no. {{data.debitAccountNo}}, for creating the FDR.
