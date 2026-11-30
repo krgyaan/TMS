@@ -1206,17 +1206,6 @@ export class PaymentRequestsNotificationService {
         tenderId: number,
         requestId: number,
     ) {
-        const [tender] = await this.db
-            .select()
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, tenderId))
-            .limit(1);
-
-        if (!tender) {
-            this.logger.warn(`Tender ${tenderId} not found for DD email, sending without label`);
-        }
-
-        const apiUrl = this.configService.get<string>('app.apiUrl') || '';
         const frontendDdLink = `${this.getFrontendUrl()}/bi-dashboard/demand-draft/action/${ddInstrumentId}`;
 
         const [ddInstrument] = await this.db
@@ -1255,36 +1244,6 @@ export class PaymentRequestsNotificationService {
             ? [String(chequeDetails.handover)]
             : [];
 
-        let ddFormatPath: string | null = null;
-        try {
-            const [ddDetails] = await this.db
-                .select({ ddNo: instrumentDdDetails.ddNo, ddDate: instrumentDdDetails.ddDate })
-                .from(instrumentDdDetails)
-                .where(eq(instrumentDdDetails.instrumentId, ddInstrumentId))
-                .limit(1);
-            const pdfPaths = await this.pdfGenerator.generatePdfs(
-                'ddFormat',
-                {
-                    instrument: {
-                        issueDate: ddDetails?.ddDate ?? null,
-                        favouring: ddInstrument?.favouring ?? null,
-                        payableAt: ddInstrument?.payableAt ?? null,
-                        amount: ddInstrument?.amount ?? null,
-                    },
-                    ddDetails: {
-                        ddNo: ddDetails?.ddNo ?? null,
-                        ddPurpose: ddInstrument?.purpose ?? null,
-                    },
-                    tender: tender ? { tenderNo: tender.tenderNo } : null,
-                },
-                ddInstrumentId,
-                'DD'
-            );
-            ddFormatPath = pdfPaths[0] ?? null;
-        } catch (error) {
-            this.logger.error(`Failed to generate DD bank format for instrument ${ddInstrumentId}:`, error);
-        }
-
         const attachmentItems: Array<{ path: string; name: string }> = [
             ...chequeFiles.map((path) => ({ path, name: 'Soft copy of cheque' })),
             ...handoverFile.map((path) => ({ path, name: 'Receiving of cheque handed over' })),
@@ -1294,9 +1253,6 @@ export class PaymentRequestsNotificationService {
                 path: String(chequeInstrument.generatedPdf),
                 name: 'Receiving of cheque handed over',
             });
-        }
-        if (ddFormatPath) {
-            attachmentItems.push({ path: ddFormatPath, name: 'Prefilled Bank Format' });
         }
 
         const stagedAttachments = this.stageDdMailAttachments(ddInstrumentId, attachmentItems);
