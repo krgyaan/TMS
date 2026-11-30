@@ -64,7 +64,7 @@ const defaultFormValues: PurchaseOrderFormValues = {
     shippingAddress: "",
     shipToGst: "",
     shipToPan: "",
-    products: [{ description: "", qty: null, unit: "", rate: null, gstRate: 0 }],
+    products: [{ description: "", qty: null, unit: "", rate: null, gstRate: 0, inventoryItemId: null, itemCode: "", hsnSac: "" }],
     quotationNo: "",
     quotationDate: "",
     technicalSpecsAttachments: [],

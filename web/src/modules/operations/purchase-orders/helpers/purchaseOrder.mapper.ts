@@ -6,6 +6,38 @@ export function formatDateForInput(date: Date | string): string {
     return d.toISOString().split("T")[0];
 }
 
+// Item Master units ("Nos.", "Sq. Mtr.", "Litre") mapped to the short uppercase
+// units the PO API stores. Unknown units pass through uppercased.
+const PO_UNIT_ALIASES: Record<string, string> = {
+    "NOS.": "NOS",
+    "NO.": "NOS",
+    "NOS": "NOS",
+    "NO": "NOS",
+    "PAIR": "PAIR",
+    "PAIRS": "PAIRS",
+    "LITRE": "LTR",
+    "LITER": "LTR",
+    "LTR": "LTR",
+    "MTR": "MTR",
+    "METER": "MTR",
+    "METRE": "MTR",
+    "SQ. MTR": "SQM",
+    "SQ.MTR": "SQM",
+    "SQM": "SQM",
+    "RMTR": "RMTR",
+    "FT": "FT",
+    "KG": "KG",
+    "KGS": "KG",
+    "CAN": "CAN",
+};
+
+export function toPoUnit(unit?: string | null): string {
+    const raw = unit?.trim();
+    if (!raw) return "";
+    const normalized = raw.replace(/\.+$/, "").replace(/\s+/g, " ").toUpperCase();
+    return PO_UNIT_ALIASES[normalized] ?? normalized;
+}
+
 export function mapFormToCreateDTO(
     values: PurchaseOrderFormValues,
     tenderId: number,
@@ -45,9 +77,12 @@ export function mapFormToCreateDTO(
         products: values.products
             .filter(p => p.description && p.qty !== null && p.rate !== null && p.qty > 0)
             .map(p => ({
+                inventoryItemId: p.inventoryItemId ?? null,
+                itemCode: p.itemCode?.trim() || undefined,
+                hsnSac: p.hsnSac?.trim() || undefined,
                 description: p.description,
                 qty: p.qty!,
-                unit: (p.unit || "NOS").trim(),
+                unit: toPoUnit(p.unit) || "NOS",
                 rate: p.rate!,
                 gstRate: p.gstRate,
             })),
@@ -93,9 +128,12 @@ export function mapFormToUpdateDTO(
         products: values.products
             .filter(p => p.description && p.qty !== null && p.rate !== null && p.qty > 0)
             .map(p => ({
+                inventoryItemId: p.inventoryItemId ?? null,
+                itemCode: p.itemCode?.trim() || undefined,
+                hsnSac: p.hsnSac?.trim() || undefined,
                 description: p.description,
                 qty: p.qty!,
-                unit: (p.unit || "NOS").trim(),
+                unit: toPoUnit(p.unit) || "NOS",
                 rate: p.rate!,
                 gstRate: p.gstRate,
             })),

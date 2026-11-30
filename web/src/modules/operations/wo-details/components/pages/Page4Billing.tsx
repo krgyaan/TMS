@@ -16,7 +16,7 @@ import { SelectField } from "@/components/form/SelectField";
 import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
-import { ItemCodeCombobox } from "@/modules/operations/wo-details/components/ItemCodeCombobox";
+import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { WIZARD_CONFIG, GST_OPTIONS, ORDER_NATURE_OPTIONS, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
 import { Page4FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
@@ -230,7 +230,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                         <ItemCodeCombobox
                                             value={watchedItems?.[index]?.itemCode}
                                             onSelect={(item) => {
-                                                const prefix = `${namePrefix}.${index}`;
+                                                const prefix = `${namePrefix}.${index}` as const;
                                                 if (!item) {
                                                     form.setValue(`${prefix}.inventoryItemId`, null, { shouldDirty: true });
                                                     form.setValue(`${prefix}.itemCode`, "", { shouldDirty: true });

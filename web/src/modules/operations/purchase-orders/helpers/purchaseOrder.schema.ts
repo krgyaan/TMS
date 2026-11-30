@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 const productItemSchema = z.object({
+    inventoryItemId: z.number().int().positive().nullable().optional(),
+    itemCode: z.string().max(80).nullable().optional(),
+    hsnSac: z.string().max(100).nullable().optional(),
     description: z.string().min(1, "Description is required"),
     qty: z
         .number()

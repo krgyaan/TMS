@@ -72,7 +72,9 @@ function ProductRow({ index, product }: { index: number; product: ProductFormIte
     return (
         <tr className="border-b border-dashed last:border-0">
             <td className="py-2 px-2 text-sm text-center">{index + 1}</td>
+            <td className="py-2 px-2 text-xs font-mono text-muted-foreground">{product.itemCode || "—"}</td>
             <td className="py-2 px-2 text-sm">{product.description}</td>
+            <td className="py-2 px-2 text-sm text-muted-foreground">{product.hsnSac || "—"}</td>
             <td className="py-2 px-2 text-sm text-right">
                 {qty} {unit}
             </td>
@@ -218,7 +220,9 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                 <thead>
                                     <tr className="border-b bg-muted/10">
                                         <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Sr. No</th>
+                                        <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Item Code</th>
                                         <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Item Description</th>
+                                        <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">HSN/SAC</th>
                                         <th className="py-2 px-2 text-right text-xs font-medium text-muted-foreground">Quantity</th>
                                         <th className="py-2 px-2 text-right text-xs font-medium text-muted-foreground">Rate (Rs.)</th>
                                         <th className="py-2 px-2 text-right text-xs font-medium text-muted-foreground">Amount</th>
@@ -234,7 +238,7 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                 </tbody>
                                 <tfoot>
                                     <tr className="border-t bg-muted/5 font-medium">
-                                        <td colSpan={5} className="py-2 px-2 text-right text-sm">
+                                        <td colSpan={7} className="py-2 px-2 text-right text-sm">
                                             Total Amount
                                         </td>
                                         <td className="py-2 px-2 text-right text-sm">{formatINR(subtotal)}</td>
