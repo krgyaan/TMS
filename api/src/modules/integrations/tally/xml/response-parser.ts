@@ -33,6 +33,13 @@ export interface TallyMasterRecord {
     guid: string | null;
 }
 
+export interface TallyVoucherRecord {
+    date: string | null;
+    voucherNumber: string | null;
+    voucherType: string | null;
+    guid: string | null;
+}
+
 export interface TallyImportResult {
     created: number;
     altered: number;
@@ -388,6 +395,43 @@ export function parseMasterList(xml: string, kind: MasterKind): TallyMasterRecor
             name,
             parent: extractText(record.PARENT) ?? extractText(record["@_PARENT"]),
             guid: extractText(record.GUID) ?? extractText(record["@_GUID"]),
+        });
+    }
+
+    return records;
+}
+
+export function parseVoucherList(xml: string): TallyVoucherRecord[] {
+    const parsed = parseResponse(xml);
+
+    assertEnvelopeOk(parsed);
+
+    if (parsed.root !== "ENVELOPE") {
+        throw new TallyProtocolError("Expected an ENVELOPE response but received a RESPONSE banner");
+    }
+
+    const nodes = collectByTag(parsed.data ?? parsed.envelope, "VOUCHER");
+    const records: TallyVoucherRecord[] = [];
+
+    for (const node of nodes) {
+        const record = asRecord(node);
+
+        if (!record) {
+            continue;
+        }
+
+        const voucherNumber = extractText(findFirstByTag(record, "VOUCHERNUMBER")) ?? extractText(record["@_VOUCHERNUMBER"]);
+        const guid = extractText(findFirstByTag(record, "GUID")) ?? extractText(record["@_GUID"]);
+
+        if (!voucherNumber && !guid) {
+            continue;
+        }
+
+        records.push({
+            date: extractText(findFirstByTag(record, "DATE")) ?? null,
+            voucherNumber,
+            voucherType: extractText(findFirstByTag(record, "VOUCHERTYPENAME")) ?? null,
+            guid,
         });
     }
 

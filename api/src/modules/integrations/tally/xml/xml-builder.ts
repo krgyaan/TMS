@@ -75,21 +75,23 @@ export function buildCollectionExportRequest(request: CollectionExportRequest): 
 }
 
 /**
- * Builds an `Import / Data` request for masters. `messages` are the already
- * rendered master fragments (GROUP / LEDGER / COSTCENTRE elements).
+ * Builds an `Import / Data` request for any report (masters, vouchers, …).
+ * `messages` are the already rendered TALLYMESSAGE child fragments.
  */
-export function buildImportMastersRequest(messages: string[], variables?: TallyStaticVariables): string {
+export function buildImportDataRequest(request: { reportName: string; messages: string[]; variables?: TallyStaticVariables }): string {
+    const { reportName, messages, variables } = request;
+
     if (messages.length === 0) {
-        throw new Error("At least one master message is required");
+        throw new Error("At least one import message is required");
     }
 
-    const header = ["<VERSION>1</VERSION>", "<TALLYREQUEST>Import</TALLYREQUEST>", "<TYPE>Data</TYPE>", "<ID>All Masters</ID>"].join("");
+    const header = ["<VERSION>1</VERSION>", "<TALLYREQUEST>Import</TALLYREQUEST>", "<TYPE>Data</TYPE>", `<ID>${escapeXml(reportName)}</ID>`].join("");
 
     const body = [
         "<IMPORTDATA>",
         "<REQUESTDESC>",
         renderStaticVariables(variables),
-        "<REPORTNAME>All Masters</REPORTNAME>",
+        `<REPORTNAME>${escapeXml(reportName)}</REPORTNAME>`,
         "</REQUESTDESC>",
         "<REQUESTDATA>",
         '<TALLYMESSAGE xmlns:UDF="TallyUDF">',
@@ -100,4 +102,16 @@ export function buildImportMastersRequest(messages: string[], variables?: TallyS
     ].join("");
 
     return buildEnvelope(header, body);
+}
+
+/**
+ * Builds an `Import / Data` request for masters. `messages` are the already
+ * rendered master fragments (GROUP / LEDGER / COSTCENTRE elements).
+ */
+export function buildImportMastersRequest(messages: string[], variables?: TallyStaticVariables): string {
+    if (messages.length === 0) {
+        throw new Error("At least one master message is required");
+    }
+
+    return buildImportDataRequest({ reportName: "All Masters", messages, variables });
 }
