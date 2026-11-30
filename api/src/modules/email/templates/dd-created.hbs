@@ -1,27 +1,63 @@
-<div>
-    <p>Dear {{data.requestedBy}},</p>
+<div style="font-family:'Century Gothic','Aptos',Calibri,Arial,Helvetica,sans-serif; font-size:11pt; line-height:1.16; color:#000000; max-width:640px;">
+    <p style="margin:0 0 10pt;"><strong>Dear {{data.teName}},</strong></p>
 
-    <p>The request for Demand Draft (DD) creation has been {{data.status}}</p>
-    <ul>
-        {{#if data.issueDate}}<li>DD Date: {{data.issueDate}}</li>{{/if}}
-        {{#if data.chequeNo}}<li>DD No: {{data.chequeNo}}</li>{{/if}}
-        <li>Beneficiary Name: {{data.beneficiaryName}}</li>
-        <li>Payable At: {{data.payableAt}}</li>
-        <li>Amount: {{data.amountFormatted}}</li>
-    </ul>
-    {{#if data.ddImage}}
-    <p>Soft copy of the DD: <a href="{{data.ddImage}}">Download DD</a></p>
-    {{/if}}
-    {{#if data.courierRequestNo}}
-    <p>Courier Request No: <a href="{{data.courierRequestLink}}" target="_blank">{{data.courierRequestNo}}</a></p>
-    {{/if}}
+    <p style="margin:0 0 10pt; text-align:justify;">
+        The request for Demand Draft (DD) creation has been <strong>accepted</strong>.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse; margin-bottom:10pt;">
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">DD Date</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.issueDate}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">DD No.</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.chequeNo}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Beneficiary Name</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.beneficiaryName}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Payable at</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.payableAt}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Amount</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.amountFormatted}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Soft copy of the DD</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">Attached below</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Courier Request No.</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">
+                {{#if data.courierRequestLink}}
+                <a href="{{data.courierRequestLink}}">{{data.courierRequestNo}}</a>
+                {{else}}
+                {{data.courierRequestNo}}
+                {{/if}}
+            </td>
+        </tr>
+    </table>
+
     {{#if data.remarks}}
-    <p>Remarks: {{data.remarks}}</p>
+    <p style="margin:0 0 10pt; text-align:justify;"><strong>Remarks:</strong> {{data.remarks}}</p>
     {{/if}}
 
-    <p>Best of luck for the tender.</p>
-    <p>
-        Regards,<br />
-        Account Team
+    <p style="margin:0 0 10pt;"><strong>Best of luck for the tender.</strong></p>
+
+    <p style="margin:0 0 10pt;">
+        <strong>Regards,</strong><br>
+        Sunil,<br>
+        Accounts team.
     </p>
 </div>

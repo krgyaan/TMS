@@ -176,6 +176,7 @@ export const instrumentDdDetails = pgTable('instrument_dd_details', {
     ddPurpose: varchar('dd_purpose', { length: 255 }), // emd_demand_drafts.dd_purpose
     ddPurposeReason: text('dd_purpose_reason'), // Reason captured for Other Payment / Other Security
     ddRemarks: text('dd_remarks'), // emd_demand_drafts.remarks
+    ddCopyPath: varchar('dd_copy_path', { length: 500 }), // Soft copy of the DD uploaded from the accounts form
 
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),
