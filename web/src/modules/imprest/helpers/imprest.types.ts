@@ -193,14 +193,17 @@ export interface TallyJournalPreview {
     postable: boolean;
     problems: { code: string; message: string; imprestId?: number }[];
     tallyEnabled: boolean;
-    syncStatus: "pending" | "posted" | "failed" | "unknown_outcome" | null;
+    optional: boolean;
+    narration: string;
+    reference: string;
+    syncStatus: "pending" | "posted" | "posted_optional" | "failed" | "unknown_outcome" | null;
     tallyVoucherNumber: string | null;
 }
 
 export interface TallyVoucherPostResult {
     voucherId: number;
     voucherCode: string;
-    status: "posted" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
+    status: "posted" | "posted_optional" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
     message: string;
     problems?: { code: string; message: string; imprestId?: number }[];
     tallyVoucherNumber?: string | null;

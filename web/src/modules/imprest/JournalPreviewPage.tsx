@@ -60,9 +60,10 @@ const JournalPreviewPage: React.FC = () => {
     }
 
     const voucher = data.voucher;
-    const alreadyPosted = data.syncStatus === "posted";
+    const alreadyCreated = data.syncStatus === "posted" || data.syncStatus === "posted_optional";
+    const optionalCreated = data.syncStatus === "posted_optional";
     const outcomeUnknown = data.syncStatus === "unknown_outcome";
-    const postingBlocked = !data.postable || !data.balanced || !data.tallyEnabled || alreadyPosted || outcomeUnknown || !canPost;
+    const postingBlocked = !data.postable || !data.balanced || !data.tallyEnabled || alreadyCreated || outcomeUnknown || !canPost;
     const result = postMutation.data;
 
     return (
@@ -88,26 +89,49 @@ const JournalPreviewPage: React.FC = () => {
                                 {voucher.employeeName ?? "Employee"} · {formatDate(voucher.validFrom)} → {formatDate(voucher.validTo)} · Voucher date{" "}
                                 {tallyDate(voucher.voucherDate)}
                             </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                Reference: <b>{data.reference}</b> · Tally voucher no: <b>Auto</b>
+                            </p>
+                            <p className="text-xs text-muted-foreground">Narration: {data.narration}</p>
                             <div className="mt-2 flex flex-wrap gap-2 text-xs">
                                 <Badge variant="secondary">Journal</Badge>
                                 <Badge variant={data.balanced ? "secondary" : "destructive"}>{data.balanced ? "Balanced" : "Unbalanced"}</Badge>
                                 <Badge variant={data.postable ? "secondary" : "destructive"}>{data.postable ? "Postable" : "Not postable"}</Badge>
                                 <Badge variant={data.tallyEnabled ? "secondary" : "destructive"}>{data.tallyEnabled ? "Tally enabled" : "Tally disabled"}</Badge>
-                                {data.syncStatus && <Badge variant={alreadyPosted ? "success" : outcomeUnknown ? "destructive" : "outline"}>{data.syncStatus}</Badge>}
+                                {data.syncStatus && (
+                                    <Badge variant={optionalCreated ? "outline" : alreadyCreated ? "success" : outcomeUnknown ? "destructive" : "outline"}>
+                                        {optionalCreated ? "Optional — pending Tally approval" : data.syncStatus}
+                                    </Badge>
+                                )}
                             </div>
                         </div>
                     </div>
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                    {alreadyPosted && (
+                    {optionalCreated && (
+                        <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                            <CheckCircle className="h-4 w-4" />
+                            Created as an optional voucher in Tally{data.tallyVoucherNumber ? ` (${data.tallyVoucherNumber})` : ""}. It will not affect the
+                            books until it is regularized/approved in the Tally Day Book.
+                        </div>
+                    )}
+
+                    {alreadyCreated && !optionalCreated && (
                         <div className="flex items-center gap-2 rounded-md border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-800 dark:text-green-200">
                             <CheckCircle className="h-4 w-4" />
                             Already posted to Tally{voucher.voucherCode ? ` as ${data.tallyVoucherNumber ?? voucher.voucherCode}` : ""}.
                         </div>
                     )}
 
-                    {outcomeUnknown && !alreadyPosted && (
+                    {data.optional && !alreadyCreated && (
+                        <div className="flex items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-800 dark:text-blue-200">
+                            <AlertCircle className="h-4 w-4" /> This will be created as an optional voucher in Tally. It will not affect the books until it
+                            is regularized/approved in the Tally Day Book.
+                        </div>
+                    )}
+
+                    {outcomeUnknown && !alreadyCreated && (
                         <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
                             <AlertCircle className="h-4 w-4" /> The previous post has an unknown outcome. Run Tally reconciliation before retrying.
                         </div>
@@ -139,7 +163,9 @@ const JournalPreviewPage: React.FC = () => {
                             className={`rounded-md border p-3 text-sm ${
                                 result.status === "posted" || result.status === "skipped"
                                     ? "border-green-500/30 bg-green-500/10 text-green-800 dark:text-green-200"
-                                    : "border-destructive/30 bg-destructive/5 text-destructive"
+                                    : result.status === "posted_optional"
+                                      ? "border-amber-300 bg-amber-50 text-amber-800"
+                                      : "border-destructive/30 bg-destructive/5 text-destructive"
                             }`}
                         >
                             {result.message}
@@ -195,17 +221,21 @@ const JournalPreviewPage: React.FC = () => {
 
                     <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 p-3 backdrop-blur">
                         <div className="text-sm text-muted-foreground">
-                            {alreadyPosted
-                                ? "This voucher is already posted; ledger mapping is locked."
-                                : outcomeUnknown
-                                  ? "Unknown outcome — reconcile before retrying."
-                                  : data.postable && data.balanced && data.tallyEnabled
-                                    ? "Dr. and Cr. will be sent to Tally as shown above."
-                                    : "Posting is disabled until the checks above pass."}
+                            {optionalCreated
+                                ? "Created as optional — regularize it in the Tally Day Book. Ledger mapping is locked."
+                                : alreadyCreated
+                                  ? "This voucher is already posted; ledger mapping is locked."
+                                  : outcomeUnknown
+                                    ? "Unknown outcome — reconcile before retrying."
+                                    : data.postable && data.balanced && data.tallyEnabled
+                                      ? data.optional
+                                          ? "Dr. and Cr. will be created as an optional voucher (not posted to books)."
+                                          : "Dr. and Cr. will be sent to Tally as shown above."
+                                      : "Posting is disabled until the checks above pass."}
                         </div>
                         <Button onClick={() => postMutation.mutate()} disabled={postingBlocked || postMutation.isPending}>
                             {postMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                            Confirm &amp; Post to Tally
+                            {data.optional ? "Confirm & Post as Optional" : "Confirm & Post to Tally"}
                         </Button>
                     </div>
                 </CardContent>

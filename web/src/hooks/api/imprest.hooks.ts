@@ -407,6 +407,8 @@ export const usePostVoucherToTally = (voucherId: number) => {
         onSuccess: result => {
             if (result.status === "posted" || result.status === "skipped") {
                 toast.success(result.status === "posted" ? "Voucher posted to Tally" : "Voucher was already posted");
+            } else if (result.status === "posted_optional") {
+                toast.success("Created as an optional voucher in Tally; regularize it in the Day Book");
             } else if (result.status === "unknown_outcome") {
                 toast.warning(result.message);
             } else {
