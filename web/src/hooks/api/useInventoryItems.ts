@@ -18,6 +18,19 @@ export const useInventoryItems = (team: ItemMasterTeam, filters: InventoryItemFi
 export const useInventoryItem = (team: ItemMasterTeam, id: number) =>
     useQuery({ queryKey: [...inventoryItemsKey, "detail", team, id], queryFn: () => serviceFor(team).getById(id), enabled: !!id });
 
+/**
+ * Line-item picker feed (WO BOQ, RFQ, PO). Read-only and limited to
+ * id/itemCode/itemName/unit/hsnCode, so it does not require item-master
+ * module access.
+ */
+export const useInventoryItemLookup = (filters: { search?: string; limit?: number } = {}) =>
+    useQuery({
+        queryKey: [...inventoryItemsKey, "lookup", filters],
+        queryFn: () => inventoryItemsService.lookup.lookup(filters),
+        placeholderData: previous => previous,
+        staleTime: 60_000,
+    });
+
 export const useItemConversionOptions = (unit: string, width?: string, enabled = true, category?: string, itemName?: string, type?: string) =>
     useQuery({
         queryKey: [...inventoryItemsKey, "conversion-options", unit, width, category, itemName, type],
@@ -37,7 +50,7 @@ const useItemMutation = (action: (data: InventoryItemPayload) => Promise<Invento
     const client = useQueryClient();
     return useMutation({
         mutationFn: action,
-        onSuccess: item => { void client.invalidateQueries({ queryKey: itemListKey }); toast.success(includeCode ? `${message}: ${item.itemCode}` : message); },
+        onSuccess: item => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success(includeCode ? `${message}: ${item.itemCode}` : message); },
         onError: error => toast.error(handleQueryError(error)),
     });
 };
@@ -47,7 +60,7 @@ export const useUpdateInventoryItem = () => {
     const client = useQueryClient();
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: Partial<InventoryItemPayload> }) => inventoryItemsService.master.update(id, data),
-        onSuccess: () => { void client.invalidateQueries({ queryKey: itemListKey }); toast.success("Item updated successfully"); },
+        onSuccess: () => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success("Item updated successfully"); },
         onError: error => toast.error(handleQueryError(error)),
     });
 };
@@ -55,7 +68,7 @@ export const useDeleteInventoryItem = () => {
     const client = useQueryClient();
     return useMutation({
         mutationFn: (id: number) => inventoryItemsService.master.deleteItem(id),
-        onSuccess: () => { void client.invalidateQueries({ queryKey: itemListKey }); toast.success("Item deleted successfully"); },
+        onSuccess: () => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success("Item deleted successfully"); },
         onError: error => toast.error(handleQueryError(error)),
     });
 };
