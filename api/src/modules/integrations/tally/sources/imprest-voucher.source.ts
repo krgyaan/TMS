@@ -26,6 +26,16 @@ interface ResolvedEmployeeRow extends EmployeeRow {
     isBusinessDevelopment: boolean;
 }
 
+interface VoucherRow {
+    voucherId: number;
+    voucherCode: string;
+    employeeId: number | null;
+    amount: string;
+    validFrom: Date;
+    validTo: Date;
+    accountsSignedAt: Date | null;
+}
+
 const BENEFICIARY_ID = sql<number | null>`CASE WHEN ${employeeImprestVouchers.beneficiaryName} ~ '^[0-9]+$' THEN ${employeeImprestVouchers.beneficiaryName}::int ELSE NULL END`;
 
 function toCategoryLedger(ledger: { name: string; parent: string | null; isActive: boolean } | undefined): LedgerLink | null {
@@ -53,6 +63,35 @@ export class ImprestVoucherSource {
             .where(and(isNotNull(employeeImprestVouchers.accountsSignedAt), gte(employeeImprestVouchers.validFrom, params.from), lte(employeeImprestVouchers.validFrom, params.to)))
             .orderBy(asc(employeeImprestVouchers.validFrom), asc(employeeImprestVouchers.id));
 
+        return this.buildSnapshots(vouchers, params.config);
+    }
+
+    /** Loads a single voucher (including unsigned ones) for the posting flow. */
+    async getSnapshot(voucherId: number): Promise<VoucherSnapshot | null> {
+        const [voucher] = await this.db
+            .select({
+                voucherId: employeeImprestVouchers.id,
+                voucherCode: employeeImprestVouchers.voucherCode,
+                employeeId: BENEFICIARY_ID,
+                amount: sql<string>`${employeeImprestVouchers.amount}::text`,
+                validFrom: employeeImprestVouchers.validFrom,
+                validTo: employeeImprestVouchers.validTo,
+                accountsSignedAt: employeeImprestVouchers.accountsSignedAt,
+            })
+            .from(employeeImprestVouchers)
+            .where(eq(employeeImprestVouchers.id, voucherId))
+            .limit(1);
+
+        if (!voucher) {
+            return null;
+        }
+
+        const [snapshot] = await this.buildSnapshots([voucher]);
+
+        return snapshot ?? null;
+    }
+
+    private async buildSnapshots(vouchers: VoucherRow[], snapshotConfig?: ImprestTallyConfig): Promise<VoucherSnapshot[]> {
         if (vouchers.length === 0) {
             return [];
         }
@@ -174,7 +213,7 @@ export class ImprestVoucherSource {
             linesByVoucher.set(row.voucherId, lines);
         }
 
-        const config = params.config ?? IMPREST_TALLY_CONFIG;
+        const config = snapshotConfig ?? IMPREST_TALLY_CONFIG;
 
         return vouchers.map(voucher => {
             const employee = voucher.employeeId === null ? undefined : employeesById.get(voucher.employeeId);
