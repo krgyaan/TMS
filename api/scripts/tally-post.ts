@@ -71,13 +71,20 @@ function parseArgs(argv: string[]): ParsedArgs {
         }
 
         const [key, inline] = arg.slice(2).split("=", 2);
+        const isFlag = key === "dry-run" || key === "yes" || key === "xml";
+
+        // Flags are bare switches. Accepting "--dry-run=true" here would leave
+        // dryRun false and turn a real post into an accident.
+        if (isFlag && inline !== undefined) {
+            fail(`--${key} does not take a value`);
+        }
 
         if (inline !== undefined) {
             values.set(key, inline);
             continue;
         }
 
-        if (key === "dry-run" || key === "yes" || key === "xml") {
+        if (isFlag) {
             flags.add(key);
             continue;
         }

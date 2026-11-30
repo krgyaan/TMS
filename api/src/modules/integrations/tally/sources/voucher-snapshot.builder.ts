@@ -95,6 +95,8 @@ export interface VoucherSnapshot {
     totalPaise: number;
     storedAmountPaise: number | null;
     fingerprint: string;
+    /** Hash without the resolved posting ledger, kept so pre-upgrade rows still match. */
+    legacyFingerprint: string;
     postable: boolean;
     problems: VoucherProblem[];
 }
@@ -293,27 +295,36 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
     // (created before the end-date policy) are not treated as changed.
     const fingerprintDate = fromDate ? toTallyDate(fromDate) : null;
 
-    const fingerprint = createHash("sha256")
-        .update(
-            JSON.stringify({
-                entityType: "imprest_voucher",
-                entityId: String(voucher.voucherId),
-                voucherCode: voucher.voucherCode,
-                employeeId: voucher.employeeId,
-                creditLedger,
-                voucherDate: fingerprintDate,
-                storedAmountPaise,
-                lines: orderedLines.map(line => ({
-                    imprestId: line.imprestId,
-                    categoryId: line.categoryId,
-                    amount: rawText(line.amount),
-                    projectCode: resolveCostCentre(line.projectCode),
-                    date: lineDates.get(line.imprestId) ?? null,
-                    approvalStatus: line.approvalStatus,
-                })),
-            })
-        )
-        .digest("hex");
+    const postingLedgerByImprest = new Map(postingLines.map(line => [line.imprestId, line.ledger] as const));
+
+    const fingerprintPayload = {
+        entityType: "imprest_voucher",
+        entityId: String(voucher.voucherId),
+        voucherCode: voucher.voucherCode,
+        employeeId: voucher.employeeId,
+        creditLedger,
+        voucherDate: fingerprintDate,
+        storedAmountPaise,
+        lines: orderedLines.map(line => ({
+            imprestId: line.imprestId,
+            categoryId: line.categoryId,
+            amount: rawText(line.amount),
+            projectCode: resolveCostCentre(line.projectCode),
+            date: lineDates.get(line.imprestId) ?? null,
+            approvalStatus: line.approvalStatus,
+            // A manual ledger override changes the journal even when the
+            // category does not, so it belongs in the fingerprint.
+            ledger: postingLedgerByImprest.get(line.imprestId) ?? null,
+        })),
+    };
+
+    const hash = (payload: object) => createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+
+    const fingerprint = hash(fingerprintPayload);
+    const legacyFingerprint = hash({
+        ...fingerprintPayload,
+        lines: fingerprintPayload.lines.map(({ ledger: _ledger, ...line }) => line),
+    });
 
     return {
         voucherId: voucher.voucherId,
@@ -329,6 +340,7 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
         totalPaise,
         storedAmountPaise,
         fingerprint,
+        legacyFingerprint,
         postable: problems.length === 0,
         problems,
     };

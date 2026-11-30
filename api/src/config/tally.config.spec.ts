@@ -62,6 +62,11 @@ describe("parseTallyEnv", () => {
         expect(config.voucherOptional).toBe(false);
     });
 
+    it("falls back to optional mode for blank or unrecognised voucher option values", () => {
+        expect(parseTallyEnv({ ...enabledEnv, TALLY_VOUCHER_OPTIONAL: "  " }).voucherOptional).toBe(true);
+        expect(parseTallyEnv({ ...enabledEnv, TALLY_VOUCHER_OPTIONAL: "flase" }).voucherOptional).toBe(true);
+    });
+
     it("applies numeric overrides", () => {
         const config = parseTallyEnv({
             ...enabledEnv,

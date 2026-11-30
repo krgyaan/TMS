@@ -3,11 +3,14 @@ import { DRIZZLE } from "@/db/database.module";
 import { employeeImprests, employeeImprestVoucherItems, tallySyncLedger } from "@/db/schemas";
 import type { TallySyncLedgerStatus } from "@/db/schemas/integrations/tally-sync.schema";
 import type { DbInstance } from "@db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 
 type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
 
 const ENTITY_TYPE = "imprest_voucher";
+
+/** A row in these states is complete: its Tally identifiers must be preserved. */
+const COMPLETED_STATUSES: TallySyncLedgerStatus[] = ["posted", "posted_optional"];
 
 export interface TallySyncLedgerSnapshot {
     status: TallySyncLedgerStatus;
@@ -99,18 +102,24 @@ export class TallySyncLedgerStore {
     }
 
     async recordFailure(params: RecordSyncLedgerParams & { status: "failed" | "unknown_outcome"; errorCode: string | null }): Promise<void> {
-        await this.upsert(this.db, {
-            company: params.company,
-            entityId: String(params.voucherId),
-            sourceFingerprint: params.fingerprint,
-            amountPaise: params.amountPaise,
-            status: params.status,
-            tallyVoucherNumber: null,
-            tallyVoucherGuid: null,
-            attempts: params.attempts,
-            lastErrorCode: params.errorCode,
-            postedAt: null,
-        });
+        await this.upsert(
+            this.db,
+            {
+                company: params.company,
+                entityId: String(params.voucherId),
+                sourceFingerprint: params.fingerprint,
+                amountPaise: params.amountPaise,
+                status: params.status,
+                tallyVoucherNumber: null,
+                tallyVoucherGuid: null,
+                attempts: params.attempts,
+                lastErrorCode: params.errorCode,
+                postedAt: null,
+            },
+            // A late failure from a concurrent attempt must not clear a row that
+            // has already been confirmed in Tally.
+            COMPLETED_STATUSES
+        );
     }
 
     async listByStatus(company: string, statuses: readonly TallySyncLedgerStatus[]): Promise<TallySyncLedgerRow[]> {
@@ -157,7 +166,7 @@ export class TallySyncLedgerStore {
             );
     }
 
-    private async upsert(executor: DbInstance | Tx, values: SyncLedgerValues): Promise<void> {
+    private async upsert(executor: DbInstance | Tx, values: SyncLedgerValues, skipStatuses?: readonly TallySyncLedgerStatus[]): Promise<void> {
         const now = new Date();
 
         await executor
@@ -190,6 +199,7 @@ export class TallySyncLedgerStore {
                     postedAt: values.postedAt,
                     updatedAt: now,
                 },
+                ...(skipStatuses && skipStatuses.length > 0 ? { setWhere: notInArray(tallySyncLedger.status, [...skipStatuses]) } : {}),
             });
     }
 }

@@ -38,6 +38,7 @@ const snapshot = (overrides: Partial<VoucherSnapshot> = {}): VoucherSnapshot => 
     totalPaise: 97200,
     storedAmountPaise: 97200,
     fingerprint: "test-fingerprint",
+    legacyFingerprint: "test-fingerprint-legacy",
     postable: true,
     problems: [],
     ...overrides,
@@ -114,6 +115,15 @@ describe("TallyVoucherPostingService", () => {
         expect(result.tallyVoucherNumber).toBe("VE/26/V581");
         expect(client.postVouchers).not.toHaveBeenCalled();
         expect(store.recordPosted).not.toHaveBeenCalled();
+    });
+
+    it("skips a posted voucher recorded under the legacy fingerprint", async () => {
+        const { service, client } = buildService({ existing: postedRow({ sourceFingerprint: "test-fingerprint-legacy" }) });
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("skipped");
+        expect(client.postVouchers).not.toHaveBeenCalled();
     });
 
     it("skips a voucher already created as optional with the same fingerprint", async () => {
@@ -198,17 +208,54 @@ describe("TallyVoucherPostingService", () => {
         expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ status: "posted" }));
     });
 
-    it("records posted_optional when Tally reports the voucher already exists", async () => {
+    it("records posted_optional when Tally reports the voucher already exists and the lookup matches", async () => {
         const { service, client, store } = buildService();
 
-        client.postVouchers.mockResolvedValue(importResult({ created: 0, errors: 1, alreadyExists: true, lineErrors: ["Voucher already exists"] }));
+        client.postVouchers.mockResolvedValue(importResult({ created: 0, errors: 1, alreadyExists: true, voucherNumber: null, lineErrors: ["Voucher already exists"] }));
+        client.findVoucher.mockResolvedValue({
+            date: "20261123",
+            voucherNumber: "VE/26/V581",
+            voucherType: "Journal",
+            guid: "guid-dup",
+            optional: true,
+            reference: "VE/26/V581",
+            narration: "Being imprest booked from 23-11-2026 to 29-11-2026",
+        });
 
         const result = await service.postVoucher(1470);
 
         expect(result.status).toBe("posted_optional");
         expect(result.message).toMatch(/already existed/);
         expect(client.findVoucher).toHaveBeenCalled();
-        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: null, status: "posted_optional" }));
+        expect(store.recordPosted).toHaveBeenCalledWith(
+            expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: "guid-dup", status: "posted_optional" })
+        );
+    });
+
+    it("records unknown_outcome when Tally reports an existing voucher but the lookup misses", async () => {
+        const { service, client, store } = buildService();
+
+        client.postVouchers.mockResolvedValue(importResult({ created: 0, errors: 1, alreadyExists: true, voucherNumber: null, lineErrors: ["Voucher already exists"] }));
+        client.findVoucher.mockResolvedValue(null);
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("unknown_outcome");
+        expect(client.findVoucher).toHaveBeenCalled();
+        expect(store.recordPosted).not.toHaveBeenCalled();
+        expect(store.recordFailure).toHaveBeenCalledWith(expect.objectContaining({ status: "unknown_outcome", errorCode: "UNVERIFIED" }));
+    });
+
+    it("blocks a retry while the previous outcome is unknown until reconciliation runs", async () => {
+        const { service, client, store } = buildService({ existing: postedRow({ status: "unknown_outcome", tallyVoucherNumber: null, tallyVoucherGuid: null }) });
+
+        const result = await service.postVoucher(1470);
+
+        expect(result.status).toBe("blocked");
+        expect(result.message).toMatch(/reconciliation/);
+        expect(client.postVouchers).not.toHaveBeenCalled();
+        expect(store.recordPosted).not.toHaveBeenCalled();
+        expect(store.recordFailure).not.toHaveBeenCalled();
     });
 
     it("records unknown_outcome when the response is ambiguous and the lookup misses", async () => {

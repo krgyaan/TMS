@@ -15,7 +15,8 @@ export const ProofViewerDialog: React.FC<{
 }> = ({ open, onOpenChange, proofs, index, setIndex }) => (
     <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-            className="max-w-none w-screen h-screen p-0 overflow-hidden flex flex-col [&>[data-radix-dialog-close]]:hidden [&>div]:m-0 [&>div]:h-full [&>div]:w-full [&>div]:max-h-none [&>div]:overflow-hidden [&>div]:p-0 [&>div]:flex [&>div]:flex-col"
+            showCloseButton={false}
+            className="max-w-none w-screen h-screen p-0 overflow-hidden flex flex-col [&>div]:m-0 [&>div]:h-full [&>div]:w-full [&>div]:max-h-none [&>div]:overflow-hidden [&>div]:p-0 [&>div]:flex [&>div]:flex-col"
             aria-describedby={undefined}
         >
             {/* Accessibility (required by Radix) */}

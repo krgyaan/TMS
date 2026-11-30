@@ -139,9 +139,11 @@ const VoucherLedgerReviewPage: React.FC = () => {
     const [accApprove, setAccApprove] = React.useState(false);
     const [adminApprove, setAdminApprove] = React.useState(false);
 
+    // Reset only when a different voucher is opened. Refetches after approval
+    // must not discard ledger edits that have not been saved yet.
     React.useEffect(() => {
         setDrafts({});
-    }, [data]);
+    }, [voucherId]);
 
     if (!canRead("accounts.imprests")) {
         return (
@@ -181,11 +183,26 @@ const VoucherLedgerReviewPage: React.FC = () => {
 
     const save = () => {
         if (changed.length === 0) return;
-        saveMutation.mutate(
-            changed.map(item => ({ imprestId: item.id, ledgerId: drafts[item.id].ledgerId })),
-            { onSuccess: () => setDrafts({}) }
-        );
+
+        const saved = changed.map(item => ({ imprestId: item.id, ledgerId: drafts[item.id].ledgerId }));
+
+        saveMutation.mutate(saved, {
+            onSuccess: () =>
+                // Clear only the drafts that were saved; edits made while the
+                // request was in flight stay pending.
+                setDrafts(previous => {
+                    const next = { ...previous };
+
+                    for (const entry of saved) {
+                        delete next[entry.imprestId];
+                    }
+
+                    return next;
+                }),
+        });
     };
+
+    const approvalBlocked = changed.length > 0 || saveMutation.isPending;
 
     const resetApprovalForm = () => {
         setRemark("");
@@ -441,10 +458,15 @@ const VoucherLedgerReviewPage: React.FC = () => {
                         </Button>
                         {canEdit && (
                             <>
-                                <Button variant="default" size="sm" onClick={openAccountsModal}>
+                                {approvalBlocked && (
+                                    <span className="text-xs text-amber-600">
+                                        {saveMutation.isPending ? "Saving ledger changes…" : "Save ledger changes before approving."}
+                                    </span>
+                                )}
+                                <Button variant="default" size="sm" onClick={openAccountsModal} disabled={approvalBlocked}>
                                     <CheckCircle className="mr-1 h-4 w-4" /> Approve by Accounts
                                 </Button>
-                                <Button variant="default" size="sm" onClick={openAdminModal}>
+                                <Button variant="default" size="sm" onClick={openAdminModal} disabled={approvalBlocked}>
                                     <CheckCircle className="mr-1 h-4 w-4" /> Approve by CEO
                                 </Button>
                             </>
@@ -474,8 +496,11 @@ const VoucherLedgerReviewPage: React.FC = () => {
 
                     <form onSubmit={handleAccountSubmit} className="space-y-6 pt-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-semibold text-foreground">Remark (Optional)</label>
+                            <label htmlFor="accounts-remark" className="text-sm font-semibold text-foreground">
+                                Remark (Optional)
+                            </label>
                             <Textarea
+                                id="accounts-remark"
                                 placeholder="Add any comments or notes here..."
                                 value={remark}
                                 onChange={e => setRemark(e.target.value)}
@@ -526,8 +551,11 @@ const VoucherLedgerReviewPage: React.FC = () => {
 
                     <form onSubmit={handleAdminSubmit} className="space-y-6 pt-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-semibold text-foreground">Remark (Optional)</label>
+                            <label htmlFor="admin-remark" className="text-sm font-semibold text-foreground">
+                                Remark (Optional)
+                            </label>
                             <Textarea
+                                id="admin-remark"
                                 placeholder="Add any comments or notes here..."
                                 value={remark}
                                 onChange={e => setRemark(e.target.value)}

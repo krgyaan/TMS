@@ -138,6 +138,16 @@ describe("TallyClient vouchers", () => {
         expect(calls[1].body).toContain("$VoucherNumber");
     });
 
+    it("rejects a voucher-number match whose reference names another voucher", async () => {
+        const { client } = buildClient([
+            lookupResponse([]),
+            // Same number, but its reference belongs to a different TMS voucher.
+            lookupResponse([{ number: "VCH-1", type: "Journal", guid: "guid-other", reference: "OTHER" }]),
+        ]);
+
+        await expect(client.findVoucher({ reference: "TMS-1", voucherNumber: "VCH-1", date: "20261123" })).resolves.toBeNull();
+    });
+
     it("falls back to the start-of-week date for legacy vouchers", async () => {
         const { client, calls } = buildClient([lookupResponse([]), lookupResponse([{ number: "1", type: "Journal", guid: "guid-1", reference: "VE/26/V581" }])]);
 

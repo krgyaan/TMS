@@ -37,6 +37,7 @@ const snapshot = (overrides: Partial<VoucherSnapshot> = {}): VoucherSnapshot => 
     totalPaise: 97200,
     storedAmountPaise: 97200,
     fingerprint: "test-fingerprint",
+    legacyFingerprint: "test-fingerprint-legacy",
     postable: true,
     problems: [],
     ...overrides,

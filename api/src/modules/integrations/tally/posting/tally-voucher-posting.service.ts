@@ -64,7 +64,9 @@ export class TallyVoucherPostingService {
         if (alreadyCreated && existing) {
             const label = existing.status === "posted_optional" ? "created as optional" : "posted";
 
-            if (existing.sourceFingerprint === snapshot.fingerprint) {
+            // Rows written before the posting ledger joined the fingerprint only
+            // match the legacy hash, so an unchanged voucher is still skipped.
+            if (existing.sourceFingerprint === snapshot.fingerprint || existing.sourceFingerprint === snapshot.legacyFingerprint) {
                 return {
                     voucherId,
                     voucherCode: snapshot.voucherCode,
@@ -80,6 +82,17 @@ export class TallyVoucherPostingService {
                 voucherCode: snapshot.voucherCode,
                 status: "blocked",
                 message: `Voucher was ${label} earlier but its source data has changed; manual review required`,
+                tallyVoucherNumber: existing.tallyVoucherNumber,
+                tallyVoucherGuid: existing.tallyVoucherGuid,
+            };
+        }
+
+        if (existing?.status === "unknown_outcome") {
+            return {
+                voucherId,
+                voucherCode: snapshot.voucherCode,
+                status: "blocked",
+                message: "A previous post has an unknown outcome; run Tally reconciliation before retrying",
                 tallyVoucherNumber: existing.tallyVoucherNumber,
                 tallyVoucherGuid: existing.tallyVoucherGuid,
             };
@@ -104,6 +117,13 @@ export class TallyVoucherPostingService {
         try {
             const result = await this.client.postVouchers([message]);
             const existingRecord = result.alreadyExists || !result.voucherNumber ? await this.tryFindVoucher(snapshot) : null;
+
+            if (existingRecord == null && (result.alreadyExists || !result.voucherNumber)) {
+                // Tally did not confirm which voucher it holds, so a posted
+                // record (and an invented voucher number) would be a guess.
+                return this.recordUnknownOutcome(snapshot, attempts, "UNVERIFIED");
+            }
+
             const postedStatus = (existingRecord?.optional ?? optional) ? "posted_optional" : "posted";
             const tallyVoucherNumber = existingRecord?.voucherNumber ?? result.voucherNumber ?? snapshot.voucherCode;
             const tallyVoucherGuid = existingRecord?.guid ?? null;
@@ -200,6 +220,26 @@ export class TallyVoucherPostingService {
                 errorCode: tallyError?.code ?? "UNKNOWN",
             };
         }
+    }
+
+    private async recordUnknownOutcome(snapshot: VoucherSnapshot, attempts: number, errorCode: string): Promise<TallyVoucherPostResult> {
+        await this.store.recordFailure({
+            company: this.requireCompany(),
+            voucherId: snapshot.voucherId,
+            fingerprint: snapshot.fingerprint,
+            amountPaise: snapshot.totalPaise,
+            status: "unknown_outcome",
+            errorCode,
+            attempts,
+        });
+
+        return {
+            voucherId: snapshot.voucherId,
+            voucherCode: snapshot.voucherCode,
+            status: "unknown_outcome",
+            message: "Tally reported the import but the voucher could not be found; reconcile before retrying",
+            errorCode,
+        };
     }
 
     private requireCompany(): string {

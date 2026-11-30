@@ -10,23 +10,22 @@ export const DEFAULT_VOUCHER_TYPE = "Journal";
  * Tally master exports arrive XML-escaped (e.g. "Food &amp; Meals"). The ledger
  * sync stores that text as-is, so decode one entity layer before re-escaping to
  * avoid sending "&amp;amp;" back to Tally.
+ *
+ * Decoding happens in a single pass so an entity produced by a replacement
+ * (e.g. "&amp;lt;") is not decoded a second time.
  */
-const TALLY_ENTITY_LAYERS: ReadonlyArray<readonly [RegExp, string]> = [
-    [/&amp;/gi, "&"],
-    [/&lt;/gi, "<"],
-    [/&gt;/gi, ">"],
-    [/&quot;/gi, '"'],
-    [/&apos;/gi, "'"],
-];
+const TALLY_ENTITIES: Readonly<Record<string, string>> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&apos;": "'",
+};
+
+const TALLY_ENTITY_PATTERN = /&(?:amp|lt|gt|quot|apos);/gi;
 
 export function decodeTallyText(value: string | null | undefined): string {
-    let decoded = String(value ?? "");
-
-    for (const [pattern, replacement] of TALLY_ENTITY_LAYERS) {
-        decoded = decoded.replace(pattern, replacement);
-    }
-
-    return decoded;
+    return String(value ?? "").replace(TALLY_ENTITY_PATTERN, entity => TALLY_ENTITIES[entity.toLowerCase()] ?? entity);
 }
 
 export function escapeTallyText(value: string | null | undefined): string {
@@ -145,13 +144,13 @@ function buildDebitLine(entry: JournalEntry): string {
     const costCentres = entry.costCentres
         .map(
             centre =>
-                `<COSTCENTREALLOCATIONS.LIST><NAME>${escapeTallyText(centre.name)}</NAME><AMOUNT>${formatTallyAmount(-Math.abs(centre.amountPaise))}</AMOUNT></COSTCENTREALLOCATIONS.LIST>`
+                `<COSTCENTREALLOCATIONS.LIST><NAME>${escapeXml(centre.name)}</NAME><AMOUNT>${formatTallyAmount(-Math.abs(centre.amountPaise))}</AMOUNT></COSTCENTREALLOCATIONS.LIST>`
         )
         .join("");
 
     return [
         "<ALLLEDGERENTRIES.LIST>",
-        `<LEDGERNAME>${escapeTallyText(entry.ledger)}</LEDGERNAME>`,
+        `<LEDGERNAME>${escapeXml(entry.ledger)}</LEDGERNAME>`,
         "<ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>",
         `<AMOUNT>${formatTallyAmount(amount)}</AMOUNT>`,
         costCentres,
@@ -162,7 +161,7 @@ function buildDebitLine(entry: JournalEntry): string {
 function buildCreditLine(entry: JournalEntry): string {
     return [
         "<ALLLEDGERENTRIES.LIST>",
-        `<LEDGERNAME>${escapeTallyText(entry.ledger)}</LEDGERNAME>`,
+        `<LEDGERNAME>${escapeXml(entry.ledger)}</LEDGERNAME>`,
         "<ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>",
         `<AMOUNT>${formatTallyAmount(Math.abs(entry.amountPaise))}</AMOUNT>`,
         "</ALLLEDGERENTRIES.LIST>",

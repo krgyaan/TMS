@@ -30,6 +30,7 @@ const snapshot = (overrides: Partial<VoucherSnapshot> = {}): VoucherSnapshot => 
     totalPaise: 97200,
     storedAmountPaise: 97200,
     fingerprint: "test-fingerprint",
+    legacyFingerprint: "test-fingerprint-legacy",
     postable: true,
     problems: [],
     ...overrides,
@@ -137,6 +138,18 @@ describe("buildVoucherMessage", () => {
         expect(entries.find(entry => entry.side === "debit")?.ledger).toBe("Food & Meals Exp.");
         expect(entries.find(entry => entry.side === "debit")?.costCentres[0]?.name).toBe("A & B");
         expect(entries.find(entry => entry.side === "credit")?.ledger).toBe("Employee & Co");
+    });
+
+    it("decodes only one entity layer per character", () => {
+        const encoded = snapshot({
+            creditLedger: "Employee &amp;amp; Co",
+            totalPaise: 97200,
+            storedAmountPaise: 97200,
+        });
+        const xml = buildVoucherMessage(encoded);
+
+        // "&amp;amp;" is one literal ampersand plus "amp;", not a nested entity.
+        expect(xml).toContain("<LEDGERNAME>Employee &amp;amp; Co</LEDGERNAME>");
     });
 
     it("creates an optional voucher when requested", () => {

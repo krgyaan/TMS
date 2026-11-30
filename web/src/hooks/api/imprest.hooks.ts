@@ -404,7 +404,7 @@ export const usePostVoucherToTally = (voucherId: number) => {
 
     return useMutation({
         mutationFn: () => imprestService.postVoucherToTally(voucherId),
-        onSuccess: result => {
+        onSuccess: async result => {
             if (result.status === "posted" || result.status === "skipped") {
                 toast.success(result.status === "posted" ? "Voucher posted to Tally" : "Voucher was already posted");
             } else if (result.status === "posted_optional") {
@@ -415,9 +415,13 @@ export const usePostVoucherToTally = (voucherId: number) => {
                 toast.error(result.message || "Voucher posting failed");
             }
 
-            qc.invalidateQueries({ queryKey: imprestVoucherLedgerKeys.root });
-            qc.invalidateQueries({ queryKey: imprestVoucherKeys.root });
-            qc.invalidateQueries({ queryKey: imprestKeys.root });
+            // Keep the mutation pending until the preview reflects the new
+            // sync status, so the post button cannot re-enable on stale data.
+            await Promise.all([
+                qc.invalidateQueries({ queryKey: imprestVoucherLedgerKeys.root }),
+                qc.invalidateQueries({ queryKey: imprestVoucherKeys.root }),
+                qc.invalidateQueries({ queryKey: imprestKeys.root }),
+            ]);
         },
         onError: (err: unknown) => {
             const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;

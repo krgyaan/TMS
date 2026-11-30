@@ -260,7 +260,7 @@ export interface ImprestPaymentHistoryRow {
 }
 
 export type ProofItem = {
-    type: "image" | "pdf";
+    type: "image" | "pdf" | "file";
     url: string;
     name: string;
 };

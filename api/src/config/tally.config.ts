@@ -16,6 +16,33 @@ const boolFromEnv = (fallback = false) =>
         }, z.boolean())
         .default(fallback);
 
+/**
+ * TALLY_VOUCHER_OPTIONAL defaults to true because optional vouchers stay out of
+ * the books. Blank values use that fallback and "false" is honoured, but an
+ * unrecognised value must not silently switch the voucher mode, so it falls
+ * back to the safe default too.
+ */
+const optionalVoucherFromEnv = (fallback = true) =>
+    z
+        .preprocess(value => {
+            if (typeof value === "boolean") return value;
+            if (value === undefined || value === null) return fallback;
+            if (typeof value === "number") return value !== 0;
+
+            if (typeof value === "string") {
+                const normalised = value.trim().toLowerCase();
+
+                if (normalised === "") return fallback;
+                if (["1", "true", "yes", "on"].includes(normalised)) return true;
+                if (["0", "false", "no", "off"].includes(normalised)) return false;
+
+                return fallback;
+            }
+
+            return fallback;
+        }, z.boolean())
+        .default(fallback);
+
 const intFromEnv = (fallback: number, min = 1) =>
     z.preprocess(value => (value === undefined || value === null || value === "" ? fallback : Number(value)), z.number().int().min(min)).default(fallback);
 
@@ -35,7 +62,7 @@ const tallyEnvSchema = z.object({
     TALLY_MAX_CONCURRENCY: intFromEnv(1),
     TALLY_MAX_RETRIES: intFromEnv(3, 0),
     TALLY_RETRY_BASE_DELAY_MS: intFromEnv(500),
-    TALLY_VOUCHER_OPTIONAL: boolFromEnv(true),
+    TALLY_VOUCHER_OPTIONAL: optionalVoucherFromEnv(true),
 });
 
 export type TallyEnv = z.infer<typeof tallyEnvSchema>;

@@ -60,11 +60,15 @@ const JournalPreviewPage: React.FC = () => {
     }
 
     const voucher = data.voucher;
+    const result = postMutation.data;
+    // A terminal post result blocks a second post immediately, even before the
+    // refetched preview reports the new sync status. Unknown outcomes stay
+    // blocked until reconciliation clears them.
+    const postTerminal = result?.status === "posted" || result?.status === "posted_optional" || result?.status === "unknown_outcome" || result?.status === "skipped";
     const alreadyCreated = data.syncStatus === "posted" || data.syncStatus === "posted_optional";
     const optionalCreated = data.syncStatus === "posted_optional";
     const outcomeUnknown = data.syncStatus === "unknown_outcome";
-    const postingBlocked = !data.postable || !data.balanced || !data.tallyEnabled || alreadyCreated || outcomeUnknown || !canPost;
-    const result = postMutation.data;
+    const postingBlocked = !data.postable || !data.balanced || !data.tallyEnabled || alreadyCreated || outcomeUnknown || postTerminal || !canPost;
 
     return (
         <div className="space-y-4">

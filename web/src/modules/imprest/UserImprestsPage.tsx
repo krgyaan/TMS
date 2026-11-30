@@ -455,7 +455,7 @@ const UserImprestsPage: React.FC = () => {
                 <div className="flex justify-between items-center mt-2 text-[11px] text-muted-foreground">
                     <span>{new Date(row.createdAt).toLocaleDateString("en-GB")}</span>
 
-                    {row.invoiceProof.length > 0 && <ImprestProofs proofs={row.invoiceProof} variant="link" />}
+                    <ImprestProofs proofs={row.invoiceProof} variant="link" />
                 </div>
 
                 {/* Status chips */}

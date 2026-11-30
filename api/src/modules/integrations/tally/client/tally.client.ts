@@ -264,10 +264,21 @@ export class TallyClient {
             }
         }
 
-        if (params.voucherNumber) {
+        const { voucherNumber } = params;
+
+        if (voucherNumber) {
             for (const date of dates) {
-                const byNumber = await this.lookupVouchers(company, date, { voucherNumber: params.voucherNumber });
-                const numberMatch = choose(byNumber, record => record.voucherNumber !== null && namesEqual(record.voucherNumber, params.voucherNumber) && matchesType(record));
+                const byNumber = await this.lookupVouchers(company, date, { voucherNumber });
+                // A record whose reference names a different TMS voucher belongs
+                // to that voucher, so only reference-less (legacy) rows may match.
+                const numberMatch = choose(
+                    byNumber,
+                    record =>
+                        record.voucherNumber !== null &&
+                        namesEqual(record.voucherNumber, voucherNumber) &&
+                        (record.reference === null || namesEqual(record.reference, params.reference)) &&
+                        matchesType(record)
+                );
 
                 if (numberMatch) {
                     return numberMatch;

@@ -364,7 +364,7 @@ const ImprestVoucherView: React.FC = () => {
                                     <span className="block">{i.projectName || "-"}</span>
                                     <span className="block">{i.projectCode || "-"}</span>
                                 </td>
-                                <td style={{ width: '60mm' }} className="white-space: nowrap, word-break: keep-all">{i.remark}</td>
+                                <td style={{ width: '60mm' }}>{i.remark}</td>
                                 <td style={{ width: '16mm' }} className="text-right">{formatINR(i.amount)}</td>
                             </tr>
                         ))}
@@ -653,25 +653,11 @@ const ImprestVoucherView: React.FC = () => {
                     text-align: left;
                 }
 
-                /* Column widths (match accounting PDF) */
-                .voucher-items th:nth-child(1),
-                .voucher-items td:nth-child(1) { width: 5%; }
-
-                .voucher-items th:nth-child(2),
-                .voucher-items td:nth-child(2) { width: 16%; }
-
-                .voucher-items th:nth-child(3),
-                .voucher-items td:nth-child(3) { width: 20%; }
-
-                .voucher-items th:nth-child(4),
-                .voucher-items td:nth-child(4) { width: 12%; }
-
-                .voucher-items th:nth-child(5),
-                .voucher-items td:nth-child(5) { width: 29%; }
+                /* Column widths come from the inline millimetre widths on the
+                   cells (header and body), which also drive the PDF layout. */
 
                 .voucher-items th:nth-child(6),
                 .voucher-items td:nth-child(6) {
-                    width: 18%;
                     text-align: right;
                 }
 
@@ -778,16 +764,14 @@ const ImprestVoucherView: React.FC = () => {
 
                 html.pdf-export .voucher-items th:nth-child(3),
                 html.pdf-export .voucher-items td:nth-child(3) {
-                    font-size: 9px;        /* project name + code */
-                    letter-spacing: 0.2px;
-                    min-width: 38mm;
+                    min-width: 38mm;       /* category */
                 }
 
                 html.pdf-export .voucher-items th:nth-child(4),
                 html.pdf-export .voucher-items td:nth-child(4) {
-                    font-size: 9px;        /* date of expense */
+                    font-size: 9px;        /* project name + code */
                     letter-spacing: 0.2px;
-                    min-width: 22mm;
+                    min-width: 38mm;
                 }
 
                 html.pdf-export .voucher-items th:nth-child(5),
@@ -797,7 +781,6 @@ const ImprestVoucherView: React.FC = () => {
 
                 html.pdf-export .voucher-items th:nth-child(6),
                 html.pdf-export .voucher-items td:nth-child(6) {
-                    width: 10mm;
                     text-align: right;
                 }
 
@@ -828,7 +811,7 @@ const ImprestVoucherView: React.FC = () => {
                     display: none !important;
                 }
 
-                .voucher-items td:nth-child(3) span:last-child {
+                .voucher-items td:nth-child(4) span:last-child {
                     font-size: 10px;
                 }
             `}</style>

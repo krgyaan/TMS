@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
+import { toIstDateParts } from "@/modules/integrations/tally/dates/ist-date";
 import { sumPaise } from "@/modules/integrations/tally/money/paise";
 import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
 import { TallyVoucherPostingService, type TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
@@ -847,24 +848,21 @@ export class ImprestAdminService {
     }
 
     async accountApproveVoucher({ user, voucherId, remark, approve }: { user: { id: number; role: string }; voucherId: number; remark?: string; approve: boolean }) {
-        const [voucher] = await this.db.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1);
-
-        if (!voucher) {
-            throw new NotFoundException("Voucher not found");
-        }
-
-        if (approve && voucher.accountsSignedBy) {
-            throw new BadRequestException("Voucher already approved by accounts");
-        }
-
-        if (approve && this.isTallyIntegrationEnabled()) {
-            await this.assertVoucherLedgersResolved(voucherId);
-        }
-
-        const [profile] = await this.db.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
-        console.log("profile", profile);
-
         await this.db.transaction(async tx => {
+            // Hold the voucher row from the ledger check through the signature
+            // commit so a concurrent ledger save cannot slip between them.
+            const voucher = await this.lockVoucherRow(tx, voucherId);
+
+            if (approve && voucher.accountsSignedBy) {
+                throw new BadRequestException("Voucher already approved by accounts");
+            }
+
+            if (approve) {
+                await this.assertVoucherLedgersResolved(voucherId, tx);
+            }
+
+            const [profile] = await tx.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+
             // Amount must reflect the linked imprests before the week gets
             // locked by this signature.
             await this.recomputeVoucherAmount(voucherId, tx);
@@ -889,28 +887,24 @@ export class ImprestAdminService {
     }
 
     async adminApproveVoucher({ user, voucherId, remark, approve }: { user: { id: number; role: string }; voucherId: number; remark?: string; approve: boolean }) {
-        const [voucher] = await this.db.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1);
-
-        if (!voucher) {
-            throw new NotFoundException("Voucher not found");
-        }
-
-        if (approve && voucher.adminSignedBy) {
-            throw new BadRequestException("Voucher already approved by admin");
-        }
-
-        //check for ceo approval w/o accounts approval
-        if (approve && !voucher.accountsSignedBy) {
-            throw new BadRequestException("Admin Approval can only be done once the Account Approval has been submitted");
-        }
-
-        if (approve && this.isTallyIntegrationEnabled()) {
-            await this.assertVoucherLedgersResolved(voucherId);
-        }
-
-        const [profile] = await this.db.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
-
         await this.db.transaction(async tx => {
+            const voucher = await this.lockVoucherRow(tx, voucherId);
+
+            if (approve && voucher.adminSignedBy) {
+                throw new BadRequestException("Voucher already approved by admin");
+            }
+
+            //check for ceo approval w/o accounts approval
+            if (approve && !voucher.accountsSignedBy) {
+                throw new BadRequestException("Admin Approval can only be done once the Account Approval has been submitted");
+            }
+
+            if (approve) {
+                await this.assertVoucherLedgersResolved(voucherId, tx);
+            }
+
+            const [profile] = await tx.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+
             await this.recomputeVoucherAmount(voucherId, tx);
 
             await tx
@@ -1136,53 +1130,57 @@ export class ImprestAdminService {
             return "";
         }
 
-        const day = String(date.getDate()).padStart(2, "0");
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const year = date.getFullYear();
+        // Stored instants are IST-based, so format in IST rather than in the
+        // host timezone (a UTC host would otherwise show the previous day).
+        const { year, month, day } = toIstDateParts(date);
 
-        return `${day}-${month}-${year}`;
+        return `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}-${year}`;
     }
 
     async saveVoucherLedgers(voucherId: number, user: { sub: number }, entries: VoucherLedgerSaveEntry[]): Promise<VoucherLedgerReview> {
-        const review = await this.loadVoucherLedgerReview(voucherId);
-
-        if (!review.editable) {
-            throw new ForbiddenException(review.lockReason ?? "Voucher ledgers are locked");
-        }
-
-        const itemIds = new Set(review.items.map(item => item.id));
-
-        for (const entry of entries) {
-            if (!itemIds.has(entry.imprestId)) {
-                throw new BadRequestException(`Imprest ${entry.imprestId} is not part of voucher ${voucherId}`);
-            }
-        }
-
-        const ledgerIds = [...new Set(entries.map(entry => entry.ledgerId).filter((id): id is number => id !== null))];
-
-        if (ledgerIds.length > 0) {
-            const company = this.requireTallyCompany();
-            const ledgers = await this.db
-                .select({ id: tallyLedgers.id, isActive: tallyLedgers.isActive })
-                .from(tallyLedgers)
-                .where(and(eq(tallyLedgers.company, company), inArray(tallyLedgers.id, ledgerIds)));
-
-            const found = new Map(ledgers.map(ledger => [ledger.id, ledger.isActive] as const));
-
-            for (const ledgerId of ledgerIds) {
-                if (!found.has(ledgerId)) {
-                    throw new BadRequestException(`Tally ledger ${ledgerId} does not exist for this company`);
-                }
-
-                if (!found.get(ledgerId)) {
-                    throw new BadRequestException(`Tally ledger ${ledgerId} is inactive`);
-                }
-            }
-        }
-
-        const reviewedAt = new Date();
-
+        // Serialize with voucher approvals: the lock is held until the new
+        // ledger overrides commit.
         await this.db.transaction(async tx => {
+            await this.lockVoucherRow(tx, voucherId);
+
+            const review = await this.loadVoucherLedgerReview(voucherId, tx);
+
+            if (!review.editable) {
+                throw new ForbiddenException(review.lockReason ?? "Voucher ledgers are locked");
+            }
+
+            const itemIds = new Set(review.items.map(item => item.id));
+
+            for (const entry of entries) {
+                if (!itemIds.has(entry.imprestId)) {
+                    throw new BadRequestException(`Imprest ${entry.imprestId} is not part of voucher ${voucherId}`);
+                }
+            }
+
+            const ledgerIds = [...new Set(entries.map(entry => entry.ledgerId).filter((id): id is number => id !== null))];
+
+            if (ledgerIds.length > 0) {
+                const company = this.requireTallyCompany();
+                const ledgers = await tx
+                    .select({ id: tallyLedgers.id, isActive: tallyLedgers.isActive })
+                    .from(tallyLedgers)
+                    .where(and(eq(tallyLedgers.company, company), inArray(tallyLedgers.id, ledgerIds)));
+
+                const found = new Map(ledgers.map(ledger => [ledger.id, ledger.isActive] as const));
+
+                for (const ledgerId of ledgerIds) {
+                    if (!found.has(ledgerId)) {
+                        throw new BadRequestException(`Tally ledger ${ledgerId} does not exist for this company`);
+                    }
+
+                    if (!found.get(ledgerId)) {
+                        throw new BadRequestException(`Tally ledger ${ledgerId} is inactive`);
+                    }
+                }
+            }
+
+            const reviewedAt = new Date();
+
             for (const entry of entries) {
                 await tx
                     .update(employeeImprests)
@@ -1237,12 +1235,23 @@ export class ImprestAdminService {
         return { data, total: Number(totalRows[0]?.total ?? 0), page, limit };
     }
 
-    private async assertVoucherLedgersResolved(voucherId: number): Promise<void> {
+    /** Locks the voucher row so approvals and ledger saves serialize. */
+    private async lockVoucherRow(tx: DbOrTx, voucherId: number) {
+        const [voucher] = await tx.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1).for("update");
+
+        if (!voucher) {
+            throw new NotFoundException("Voucher not found");
+        }
+
+        return voucher;
+    }
+
+    private async assertVoucherLedgersResolved(voucherId: number, tx: DbOrTx = this.db): Promise<void> {
         if (!this.isTallyIntegrationEnabled()) {
             return;
         }
 
-        const review = await this.loadVoucherLedgerReview(voucherId);
+        const review = await this.loadVoucherLedgerReview(voucherId, tx);
         const problems = review.items.filter(item => item.problem !== null);
 
         if (problems.length > 0) {
@@ -1422,11 +1431,14 @@ export class ImprestAdminService {
             )
             .limit(1);
 
+        const accountsSigned = typeof voucher.accountsSignedBy === "string" && voucher.accountsSignedBy.trim() !== "";
         const lockReason = posted
             ? posted.status === "posted_optional"
                 ? "Voucher is already created in Tally as optional; regularize it in the Day Book"
                 : "Voucher is already posted to Tally"
-            : null;
+            : accountsSigned
+              ? "Voucher is approved by accounts; ledgers can no longer change"
+              : null;
 
         return {
             voucher: {
