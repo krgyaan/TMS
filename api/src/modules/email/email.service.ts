@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as Handlebars from 'handlebars';
 import * as fs from 'fs';
 import * as path from 'path';
-import { eq, and, lt, sql } from 'drizzle-orm';
+import { eq, and, lt, or, isNull, notLike, sql } from 'drizzle-orm';
 import { DRIZZLE } from '@db/database.module';
 import { emailLogs, tenderInfos } from '@/db/schemas';
 import { GmailClient } from './gmail.client';
@@ -258,7 +258,9 @@ export class EmailService {
                 await this.db
                     .update(emailLogs)
                     .set({
-                        status: 'failed',
+                        // Terminal test-only status so the retry cron never
+                        // replays suppressed sandbox mails after go-live.
+                        status: 'test',
                         errorMessage: 'SANDBOX: suppressed (MAIL_MODE=sandbox)',
                         attempts: 0,
                         lastAttemptAt: new Date(),
@@ -315,7 +317,9 @@ export class EmailService {
                 await this.db
                     .update(emailLogs)
                     .set({
-                        status: 'failed',
+                        // Terminal test-only status so the retry cron never
+                        // replays suppressed sandbox mails after go-live.
+                        status: 'test',
                         errorMessage: 'SANDBOX: suppressed (async)',
                         attempts: 0,
                         lastAttemptAt: new Date(),
@@ -517,7 +521,13 @@ export class EmailService {
             .where(
                 and(
                     eq(emailLogs.status, 'failed'),
-                    lt(sql`COALESCE(${emailLogs.attempts}, 0)`, this.maxRetries)
+                    lt(sql`COALESCE(${emailLogs.attempts}, 0)`, this.maxRetries),
+                    // Never replay mails that were suppressed in sandbox
+                    // (legacy rows kept 'failed'; new ones use 'test').
+                    or(
+                        isNull(emailLogs.errorMessage),
+                        notLike(emailLogs.errorMessage, 'SANDBOX:%'),
+                    ),
                 )
             );
 

@@ -114,6 +114,67 @@ export class PaymentRequestsNotificationService {
     }
 
     /**
+     * Resolves the owning team for a payment request. Precedence:
+     * tender team -> explicit request team -> project team -> requester team.
+     *
+     * Project-based requests (raised from the project dashboard) usually leave
+     * payment_requests.team null, so the project's team is the correct source
+     * for their Team Leader / CC recipients.
+     */
+    private async resolveRequestTeamId(request: {
+        tenderId?: number | null;
+        projectId?: number | null;
+        team?: number | null;
+        requestedBy?: number | null;
+    }): Promise<number> {
+        if (request.tenderId && request.tenderId > 0) {
+            const [tender] = await this.db
+                .select({ team: tenderInfos.team })
+                .from(tenderInfos)
+                .where(eq(tenderInfos.id, request.tenderId))
+                .limit(1);
+            if (tender?.team) {
+                return tender.team;
+            }
+        }
+
+        if (request.team) {
+            return request.team;
+        }
+
+        if (request.projectId) {
+            const [project] = await this.db
+                .select({ teamName: projects.teamName })
+                .from(projects)
+                .where(eq(projects.id, request.projectId))
+                .limit(1);
+            if (project?.teamName) {
+                const [team] = await this.db
+                    .select({ id: teams.id })
+                    .from(teams)
+                    .where(eq(teams.name, project.teamName))
+                    .limit(1);
+                if (team?.id) {
+                    return team.id;
+                }
+            }
+        }
+
+        if (request.requestedBy) {
+            const [user] = await this.db
+                .select({ team: users.team })
+                .from(users)
+                .where(eq(users.id, request.requestedBy))
+                .limit(1);
+            if (user?.team) {
+                return user.team;
+            }
+        }
+
+        return request.tenderId && request.tenderId > 0 ? 1 : 2;
+    }
+
+    /**
      * Get responsible user by mode
      */
     private getFrontendUrl(): string {
@@ -694,6 +755,55 @@ export class PaymentRequestsNotificationService {
     };
 
     
+    /**
+     * DD-only test redirect. When DD_MAIL_TEST_TO is set, every DD-process mail
+     * is sent from (and to) the configured test inbox instead of the real
+     * recipients. Mirrors the FDR override.
+     */
+    private resolveDdMailOverride = async (
+        fromUserId: number,
+        to: RecipientSource[],
+        cc?: RecipientSource[],
+    ): Promise<{ fromUserId: number; to: RecipientSource[]; cc: RecipientSource[] }> => {
+        const raw = this.configService.get<string>('DD_MAIL_TEST_TO') || process.env.DD_MAIL_TEST_TO || '';
+        const emails = raw
+            .split(',')
+            .map((email) => email.trim())
+            .filter((email) => email.length > 0);
+
+        if (emails.length === 0) {
+            return { fromUserId, to, cc: cc ?? [] };
+        }
+
+        let testFromUserId = fromUserId;
+        const configuredSenderId = Number(
+            this.configService.get<string>('DD_MAIL_TEST_SENDER_ID') || process.env.DD_MAIL_TEST_SENDER_ID || '',
+        );
+
+        if (Number.isInteger(configuredSenderId) && configuredSenderId > 0) {
+            testFromUserId = configuredSenderId;
+        } else {
+            const [testUser] = await this.db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.email, emails[0]))
+                .limit(1);
+            if (testUser) {
+                testFromUserId = testUser.id;
+            }
+        }
+
+        this.logger.warn(
+            `[DD TEST MAIL] Redirecting to ${emails.join(', ')} from user ${testFromUserId} (original sender ${fromUserId})`,
+        );
+
+        return {
+            fromUserId: testFromUserId,
+            to: [{ type: 'emails', emails }],
+            cc: [],
+        };
+    };
+
     private buildPublicFileUrl = (filePath: string): string => {
         const apiUrl = (this.configService.get<string>('app.apiUrl') || '').replace(/\/+$/, '');
         const normalized = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -1230,11 +1340,21 @@ export class PaymentRequestsNotificationService {
             : 24;
 
         try {
+            const mailTarget = await this.resolveDdMailOverride(
+                kainaatUser?.id ?? 8,
+                [{ type: 'emails', emails: ['sunilsain459@gmail.com'] }],
+                [
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
+                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                ],
+            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId,
                 tenderId: tenderId > 0 ? tenderId : undefined,
                 eventType: 'DD_REQUEST',
-                fromUserId: kainaatUser?.id ?? 8,
+                fromUserId: mailTarget.fromUserId,
                 subject: `Cheque created - ${ddInstrument?.purpose || 'DD'}`,
                 template: 'dd-cheque-accepted',
                 data: {
@@ -1248,13 +1368,8 @@ export class PaymentRequestsNotificationService {
                     link: frontendDdLink,
                 },
                 attachments: attachmentFiles.length > 0 ? { files: attachmentFiles } : undefined,
-                to: [{ type: 'emails', emails: ['sunilsain459@gmail.com'] }],
-                cc: [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
-                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
-                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                ],
+                to: mailTarget.to,
+                cc: mailTarget.cc,
             });
 
             if (result.success) {
@@ -1482,11 +1597,21 @@ export class PaymentRequestsNotificationService {
         const subjectName = tenderName || paymentReq.projectName || paymentReq.tenderNo || '';
 
         try {
+            const mailTarget = await this.resolveDdMailOverride(
+                sunilUser?.id ?? 42,
+                [{ type: 'emails', emails: [recipientEmail] }],
+                [
+                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'emails', emails: [ceoEmail] },
+                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                ],
+            );
             const result = await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: paymentReq.tenderId || undefined,
                 eventType: isAccepted ? 'DD_CREATED' : 'DD_REJECTED',
-                fromUserId: sunilUser?.id ?? 42,
+                fromUserId: mailTarget.fromUserId,
                 subject: isAccepted
                     ? `Request for DD - ${paymentReq.purpose || 'DD'} - ${subjectName}`.trim()
                     : `Request for DD Rejected - ${paymentReq.purpose || 'DD'}`,
@@ -1509,13 +1634,8 @@ export class PaymentRequestsNotificationService {
                 attachments: isAccepted && ddCopyFiles.length > 0
                     ? { files: ddCopyFiles }
                     : undefined,
-                to: [{ type: 'emails', emails: [recipientEmail] }],
-                cc: [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
-                    { type: 'emails', emails: [ceoEmail] },
-                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                ],
+                to: mailTarget.to,
+                cc: mailTarget.cc,
             });
 
             if (result.success) {
@@ -1528,15 +1648,15 @@ export class PaymentRequestsNotificationService {
         }
     }
 
+    /**
+     * Sends the FDR rejection mail to the tender executive. Acceptance no
+     * longer mails the tender executive (only the bank request goes out), so
+     * this method is rejection-only.
+     */
     async sendFdrCreatedMail(instrumentId: number, body: any, user: any) {
-        const isAccepted = body.fdr_req === 'Accepted';
-
         const [instrument] = await this.db
             .select({
                 requestId: paymentInstruments.requestId,
-                favouring: paymentInstruments.favouring,
-                payableAt: paymentInstruments.payableAt,
-                amount: paymentInstruments.amount,
                 rejectionReason: paymentInstruments.rejectionReason,
             })
             .from(paymentInstruments)
@@ -1544,7 +1664,7 @@ export class PaymentRequestsNotificationService {
             .limit(1);
 
         if (!instrument) {
-            this.logger.warn(`Instrument ${instrumentId} not found for FDR created email`);
+            this.logger.warn(`Instrument ${instrumentId} not found for FDR rejected email`);
             return;
         }
 
@@ -1556,6 +1676,7 @@ export class PaymentRequestsNotificationService {
                 tenderNo: paymentRequests.tenderNo,
                 projectId: paymentRequests.projectId,
                 projectName: paymentRequests.projectName,
+                team: paymentRequests.team,
             })
             .from(paymentRequests)
             .where(eq(paymentRequests.id, instrument.requestId))
@@ -1577,22 +1698,7 @@ export class PaymentRequestsNotificationService {
             return;
         }
 
-        let imageUrl = '';
-        if (isAccepted && body.req_no) {
-            const [courier] = await this.db
-                .select({ courierDocs: couriers.courierDocs })
-                .from(couriers)
-                .where(eq(couriers.id, Number(body.req_no)))
-                .limit(1);
-
-            const docs = (courier?.courierDocs ?? []) as string[];
-            if (docs.length > 0) {
-                const baseUrl = (this.configService.get<string>('app.apiUrl') || '').replace('/api/v1', '');
-                imageUrl = `${baseUrl}/uploads/courier/${docs[0]}`;
-            }
-        }
-
-        const tenderTeamId = await this.getTenderTeamId(paymentReq.tenderId || 0, paymentReq.requestedBy || 0);
+        const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
         // Purpose + Tender/WO name for the rejection mail.
         const [fdrDetails] = await this.db
@@ -1623,11 +1729,7 @@ export class PaymentRequestsNotificationService {
         try {
             // From: FDR responsible user — To: Requestor
             const fdrFromUserId = await this.getResponsibleUserIdByMode('FDR') ?? 33;
-            const fdrCc: RecipientSource[] = isAccepted ? [
-                { type: 'role', role: 'Admin', teamId: tenderTeamId },
-                { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
-                { type: 'emails', emails: ['accounts@volksenergie.in'] },
-            ] : [
+            const fdrCc: RecipientSource[] = [
                 { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
                 { type: 'emails', emails: ['goyal@volksenergie.in'] },
                 { type: 'emails', emails: ['accounts@volksenergie.in'] },
@@ -1641,25 +1743,11 @@ export class PaymentRequestsNotificationService {
             const result = await this.emailService.sendPaymentEmail({
                 requestId: instrument.requestId,
                 tenderId: paymentReq.tenderId || undefined,
-                eventType: isAccepted ? 'FDR_CREATED' : 'FDR_REJECTED',
+                eventType: 'FDR_REJECTED',
                 fromUserId: mailTarget.fromUserId,
-                subject: isAccepted
-                    ? `Request for FDR Accepted - ${purposeLabel}`
-                    : `FDR Request Rejected - ${purposeLabel} - ${subjectName}`,
-                template: isAccepted ? 'fdr-create' : 'fdr-rejected',
-                data: isAccepted ? {
-                    requestedBy: reqUser.name,
-                    status: 'Accepted',
-                    issueDate: this.formatDateDDMMYYYY(body.fdr_date) || '',
-                    fdrNo: body.fdr_no || '',
-                    beneficiaryName: instrument.favouring || '',
-                    payableAt: instrument.payableAt || '',
-                    amountFormatted: instrument.amount ? this.formatCurrency(Number(instrument.amount)) : '',
-                    fdrImage: imageUrl,
-                    courierRequestNo: body.req_no || '',
-                    courierLink: '',
-                    remarks: body.remarks || '',
-                } : {
+                subject: `FDR Request Rejected - ${purposeLabel} - ${subjectName}`,
+                template: 'fdr-rejected',
+                data: {
                     tenderExecutive: reqUser.name,
                     rejectionReason,
                 },
@@ -1668,12 +1756,12 @@ export class PaymentRequestsNotificationService {
             });
 
             if (result.success) {
-                this.logger.log(`FDR created email sent for instrument ${instrumentId}`);
+                this.logger.log(`FDR rejected email sent for instrument ${instrumentId}`);
             } else {
-                this.logger.warn(`FDR created email failed for instrument ${instrumentId}: ${result.error}`);
+                this.logger.warn(`FDR rejected email failed for instrument ${instrumentId}: ${result.error}`);
             }
         } catch (error) {
-            this.logger.error(`Failed to send FDR created email for instrument ${instrumentId}:`, error);
+            this.logger.error(`Failed to send FDR rejected email for instrument ${instrumentId}:`, error);
         }
     }
 
@@ -1720,7 +1808,7 @@ export class PaymentRequestsNotificationService {
             }
 
             const bankMailIdsCc = this.normalizeMailIds(fdrDetails?.bankMailIdsCc);
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
 
             const ccSources: RecipientSource[] = [
                 { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
@@ -1895,7 +1983,7 @@ export class PaymentRequestsNotificationService {
             const fromUserId =
                 kailashUser?.id ?? (await this.getResponsibleUserIdByMode('FDR')) ?? 33;
 
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
             const remarks = (body.remarks || '').toString().trim();
 
             const mailTarget = await this.resolveFdrMailOverride(
@@ -2159,10 +2247,7 @@ export class PaymentRequestsNotificationService {
         }
 
         const { instrument, request: paymentReq, bgDetails } = result;
-        const tenderTeamId = await this.getTenderTeamId(
-            paymentReq.tenderId || 0,
-            paymentReq.requestedBy || 0,
-        );
+        const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
         const [tlUser] = await this.db
             .select({ name: users.name, mobile: users.mobile, email: users.email })
@@ -2620,7 +2705,18 @@ export class PaymentRequestsNotificationService {
                         ],
                     };
 
-                const result = await this.emailService.sendPaymentEmail(emailOptions);
+                const result = await this.emailService.sendPaymentEmail(
+                    linkedType === 'DD'
+                        ? {
+                            ...emailOptions,
+                            ...(await this.resolveDdMailOverride(
+                                emailOptions.fromUserId,
+                                emailOptions.to,
+                                emailOptions.cc,
+                            )),
+                        }
+                        : emailOptions,
+                );
                 if (result.success) {
                     this.logger.log(`Cheque email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
                 } else {
@@ -2646,10 +2742,14 @@ export class PaymentRequestsNotificationService {
                     projectName: paymentRequests.projectName,
                     tenderNo: paymentRequests.tenderNo,
                     dueDate: paymentRequests.dueDate,
+                    team: paymentRequests.team,
                 })
                 .from(paymentRequests)
                 .where(eq(paymentRequests.id, instrument.requestId))
                 .limit(1);
+
+            // Team that owns this request (project team for project-based FDRs).
+            const fdrTeamId = await this.resolveRequestTeamId(paymentReq ?? {});
 
             let requesterName = 'Tender Executive';
             if (paymentReq?.requestedBy) {
@@ -2662,15 +2762,17 @@ export class PaymentRequestsNotificationService {
             }
 
             const courierAddr = instrument.courierAddressJson as Record<string, any> | null;
+            // Courier block in the mail shows only the postal address — no
+            // recipient name / organisation / phone.
             const courierAddress = courierAddr
                 ? [
-                    courierAddr.org,
-                    courierAddr.name,
-                    courierAddr.phone,
-                    [courierAddr.line1, courierAddr.line2].filter(Boolean).join(', '),
+                    courierAddr.line1,
+                    courierAddr.line2,
                     courierAddr.city,
                     [courierAddr.state, courierAddr.pincode].filter(Boolean).join(' - '),
-                ].filter(Boolean).join('\n')
+                ]
+                    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+                    .join('\n')
                 : (instrument.courierAddress ?? 'Not specified');
 
             // Tender / WO name: tender first, then the project name, else NA.
@@ -2733,7 +2835,7 @@ export class PaymentRequestsNotificationService {
                 .from(users)
                 .where(
                     and(
-                        eq(users.team, tenderTeamId),
+                        eq(users.team, fdrTeamId),
                         eq(users.roleId, 3)
                     )
                 )
@@ -2991,10 +3093,10 @@ export class PaymentRequestsNotificationService {
 
             try {
                 const fdrCc: RecipientSource[] = [
-                    { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
+                    { type: 'role', role: 'Coordinator', teamId: fdrTeamId },
                     { type: 'emails', emails: ['goyal@volksenergie.in'] },
                     { type: 'emails', emails: ['accounts@volksenergie.in'] },
-                    { type: 'role', role: 'Team Leader', teamId: tenderTeamId },
+                    { type: 'role', role: 'Team Leader', teamId: fdrTeamId },
                 ];
                 const mailTarget = await this.resolveFdrMailOverride(
                     requestedBy,
@@ -3023,7 +3125,7 @@ export class PaymentRequestsNotificationService {
                         stage2Link: `${this.getFrontendUrl()}/bi-dashboard/fdr/action/${instrumentId}?section=accounts-form-2`,
                         courierAddress,
                         senderName: requesterName,
-                        tlName: tlUser?.name || 'Team Leader',
+                        tlName: tlContact?.name || tlUser?.name || 'Team Leader',
                         attachmentLinks,
                     },
                     to: mailTarget.to,
@@ -3058,6 +3160,7 @@ export class PaymentRequestsNotificationService {
                         tenderNo: paymentRequests.tenderNo,
                         projectName: paymentRequests.projectName,
                         senderName: users.name,
+                        team: paymentRequests.team,
                     })
                     .from(paymentRequests)
                     .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
@@ -3074,23 +3177,8 @@ export class PaymentRequestsNotificationService {
                     ? `${this.formatDateDDMMYYYY(bgDueDate)} 18:00`
                     : 'the due date';
 
-                // Get tender team ID
-                let tenderTeamId = 1;
-                if (paymentReq.tenderId > 0) {
-                    const tenderData = await this.db
-                        .select({ team: tenderInfos.team })
-                        .from(tenderInfos)
-                        .where(eq(tenderInfos.id, paymentReq.tenderId))
-                        .limit(1);
-                    tenderTeamId = tenderData[0]?.team || 1;
-                } else {
-                    const requesterData = await this.db
-                        .select({ team: users.team })
-                        .from(users)
-                        .where(eq(users.id, paymentReq.requestedBy))
-                        .limit(1);
-                    tenderTeamId = requesterData[0]?.team || 1;
-                }
+                // Team that owns this request (project team for project-based BGs).
+                const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
                 const bgPurposeText = formatBgPurpose(bgDetails?.bgPurpose, 'Financial security');
 
@@ -3898,7 +3986,7 @@ export class PaymentRequestsNotificationService {
                 'aditya@volksenergie.in', 'arathi@volksenergie.in', 'priyanka@volksenergie.in', 'ahkamul@volksenergie.in',
             ];
 
-            const tenderTeamId = await this.getTenderTeamId(bg.request.tenderId || 0, bg.request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(bg.request);
 
             const ccSources: any[] = [
                 { type: 'emails', emails: ccEmails },
@@ -3962,6 +4050,7 @@ export class PaymentRequestsNotificationService {
                 purpose: paymentRequests.purpose,
                 tenderNo: paymentRequests.tenderNo,
                 projectId: paymentRequests.projectId,
+                team: paymentRequests.team,
             })
             .from(paymentRequests)
             .where(eq(paymentRequests.id, instrument.requestId))
@@ -3984,16 +4073,7 @@ export class PaymentRequestsNotificationService {
             return;
         }
 
-        // Get tender team ID
-        let tenderTeamId = 1;
-        if (paymentReq.tenderId > 0) {
-            const tenderData = await this.db
-                .select({ team: tenderInfos.team })
-                .from(tenderInfos)
-                .where(eq(tenderInfos.id, paymentReq.tenderId))
-                .limit(1);
-            tenderTeamId = tenderData[0]?.team || 1;
-        }
+        const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
         // Get TL user
         const [tlUser] = await this.db
@@ -4075,6 +4155,7 @@ export class PaymentRequestsNotificationService {
                 purpose: paymentRequests.purpose,
                 tenderNo: paymentRequests.tenderNo,
                 projectId: paymentRequests.projectId,
+                team: paymentRequests.team,
             })
             .from(paymentRequests)
             .where(eq(paymentRequests.id, instrument.requestId))
@@ -4096,15 +4177,7 @@ export class PaymentRequestsNotificationService {
             return;
         }
 
-        let tenderTeamId = 1;
-        if (paymentReq.tenderId > 0) {
-            const tenderData = await this.db
-                .select({ team: tenderInfos.team })
-                .from(tenderInfos)
-                .where(eq(tenderInfos.id, paymentReq.tenderId))
-                .limit(1);
-            tenderTeamId = tenderData[0]?.team || 1;
-        }
+        const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
         const [bgDetails] = await this.db
             .select()
@@ -4208,7 +4281,7 @@ export class PaymentRequestsNotificationService {
 
             const toEmails: RecipientSource[] = [{ type: 'emails', emails: bankMailIds }];
 
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
 
             const ccSources: RecipientSource[] = [
                 { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
@@ -4360,7 +4433,7 @@ export class PaymentRequestsNotificationService {
             const toEmails: RecipientSource[] = [{ type: 'emails', emails: bankMailIds }];
 
             // Resolve tender team for role-based CC recipients
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
 
             const ccSources: RecipientSource[] = [
                 { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
@@ -4532,7 +4605,7 @@ export class PaymentRequestsNotificationService {
             const toEmails: RecipientSource[] = [{ type: 'emails', emails: bankMailIds }];
 
             // Resolve tender team for role-based CC recipients
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy || 0);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
 
             const ccSources: RecipientSource[] = [
                 { type: 'role', role: 'Coordinator', teamId: tenderTeamId },
@@ -4733,7 +4806,7 @@ export class PaymentRequestsNotificationService {
 
             const toEmails: RecipientSource[] = [{ type: 'emails', emails: clientEmails }];
 
-            const tenderTeamId = await this.getTenderTeamId(request.tenderId || 0, request.requestedBy);
+            const tenderTeamId = await this.resolveRequestTeamId(request);
 
             const [teUser] = await this.db
                 .select({ email: users.email })
@@ -4849,6 +4922,7 @@ export class PaymentRequestsNotificationService {
                 purpose: paymentRequests.purpose,
                 tenderNo: paymentRequests.tenderNo,
                 projectId: paymentRequests.projectId,
+                team: paymentRequests.team,
             })
             .from(paymentRequests)
             .where(eq(paymentRequests.id, instrument.requestId))
@@ -4871,16 +4945,7 @@ export class PaymentRequestsNotificationService {
             return;
         }
 
-        // Get tender team ID
-        let tenderTeamId = 1;
-        if (paymentReq.tenderId > 0) {
-            const tenderData = await this.db
-                .select({ team: tenderInfos.team })
-                .from(tenderInfos)
-                .where(eq(tenderInfos.id, paymentReq.tenderId))
-                .limit(1);
-            tenderTeamId = tenderData[0]?.team || 1;
-        }
+        const tenderTeamId = await this.resolveRequestTeamId(paymentReq);
 
         // Status mapping from BG_STATUSES
         const statusMap: Record<string, string> = {
