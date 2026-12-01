@@ -501,3 +501,34 @@ export interface SaveClosurePayload {
     finalStatus: ClosureFinalStatus;
     closingRemarks: string;
 }
+
+// ---------------------------------------------------------------------------
+// Lightweight Flattened UI DTOs (pure interface shapes — zero class bloat)
+// ---------------------------------------------------------------------------
+
+export interface VacancySeatSummary {
+    filledSeats: number;
+    totalSeats: number;
+    openSeats: number;
+}
+
+export interface VacancyListItemDto extends Vacancy {
+    filledSeats: number;
+    totalSeats: number;
+    openSeats: number;
+    seatsLabel: string;
+    daysOpen: number;
+    salaryRangeLabel: string;
+    candidatesCount: number;
+    assignedHrLabel: string;
+}
+
+export interface CandidateListItemDto extends Candidate {
+    vacancyCode: string;
+    overallScore: number | null;
+    relevanceScoreLabel: string;
+    closureDateLabel: string;
+    closedByLabel: string;
+    closingRemarksLabel: string;
+}
+

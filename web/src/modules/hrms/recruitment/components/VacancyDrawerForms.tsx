@@ -30,6 +30,7 @@ import {
 } from "../constants";
 import type {
     Candidate,
+    CandidateStageBucket,
     JDStatus,
     ProgressKey,
     ProgressStepStatus,
@@ -41,12 +42,21 @@ import type {
 } from "../types";
 import type { useRecruitmentMutations } from "../useRecruitment";
 import {
+    buildOpenPositionsSet,
     getVacancySeatSummary,
     isPositionUniqueAmongOpenRoles,
     todayIsoDate,
 } from "../utils";
 import { SideDrawerForm } from "./SideDrawerForm";
 import { StatusPill } from "./StatusPill";
+
+const ON_HOLD_STAGE_BUCKETS = new Set<CandidateStageBucket>([
+    "HR Shortlisted",
+    "With Team Leader",
+    "With Director",
+    "Selected",
+    "Offered",
+]);
 
 export type VacancyDrawerState =
     | { type: "closed" }
@@ -273,6 +283,11 @@ export function VacancyDrawerForms({
     const editingVacancy =
         drawer.type === "edit-vacancy" ? drawer.vacancy : undefined;
 
+    const openPositionsSet = useMemo(
+        () => buildOpenPositionsSet(vacancies, editingVacancy?.id),
+        [vacancies, editingVacancy?.id]
+    );
+
     const changeStatusSeatInfo = useMemo(() => {
         if (drawer.type !== "change-status") {
             return { filledSeats: 0, totalSeats: 0, openSeats: 0 };
@@ -288,11 +303,7 @@ export function VacancyDrawerForms({
             c =>
                 c.vacancyId === vacId &&
                 !c.isClosed &&
-                (c.stageBucket === "HR Shortlisted" ||
-                    c.stageBucket === "With Team Leader" ||
-                    c.stageBucket === "With Director" ||
-                    c.stageBucket === "Selected" ||
-                    c.stageBucket === "Offered")
+                ON_HOLD_STAGE_BUCKETS.has(c.stageBucket)
         );
     }, [drawer, candidates]);
 
@@ -309,13 +320,7 @@ export function VacancyDrawerForms({
         setFormError(null);
 
         const trimmedPos = values.position.trim();
-        if (
-            !isPositionUniqueAmongOpenRoles(
-                trimmedPos,
-                vacancies,
-                editingVacancy?.id
-            )
-        ) {
+        if (!isPositionUniqueAmongOpenRoles(trimmedPos, openPositionsSet)) {
             setFormError(
                 `An open vacancy for "${trimmedPos}" already exists. Position must be unique among open roles.`
             );

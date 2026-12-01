@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/api/useAuth";
@@ -24,6 +24,12 @@ import type {
 
 export const RECRUITMENT_QUERY_KEY = ["hrms", "recruitment"] as const;
 
+const SAMPLE_EMPLOYEE_NAMES = SAMPLE_EMPLOYEES.map(e => e.name);
+const SAMPLE_HR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "HR").map(e => e.name);
+const SAMPLE_DIRECTOR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "Director").map(
+    e => e.name
+);
+
 function getErrorMessage(err: unknown, fallback: string): string {
     if (err instanceof Error && err.message) return err.message;
     return fallback;
@@ -39,56 +45,39 @@ export function useRecruitmentSnapshot() {
 
 /**
  * Read-only reuse of Employee list (Section 3 Step 0 & Section 9),
- * merged with sample fallback records so dropdowns always have rich valid choices.
- * Note: Location is now a manual text input (no Location master dropdown dependency).
+ * merged with sample fallback records in a single O(n) pass using native Sets.
  */
 export function useRecruitmentMasterOptions() {
     const { data: liveUsers = [] } = useUsers();
 
-    const employeeOptions = useMemo(() => {
-        const names = new Set<string>();
-        for (const emp of SAMPLE_EMPLOYEES) {
-            names.add(emp.name);
-        }
-        for (const u of liveUsers) {
-            if (u.name && u.name.trim() && u.name.trim() !== "-") {
-                names.add(u.name.trim());
-            }
-        }
-        return Array.from(names);
-    }, [liveUsers]);
+    return useMemo(() => {
+        const names = new Set<string>(SAMPLE_EMPLOYEE_NAMES);
+        const hrs = new Set<string>(SAMPLE_HR_NAMES);
+        const dirs = new Set<string>(SAMPLE_DIRECTOR_NAMES);
 
-    const hrOptions = useMemo(() => {
-        const hrs = new Set<string>(
-            SAMPLE_EMPLOYEES.filter(e => e.role === "HR").map(e => e.name)
-        );
         for (const u of liveUsers) {
+            const rawName = u.name?.trim();
+            if (!rawName || rawName === "-") continue;
+
+            names.add(rawName);
+
             const team = (u.team?.name || "").toLowerCase();
-            if (team.includes("hr") && u.name) {
-                hrs.add(u.name.trim());
+            if (team.includes("hr")) {
+                hrs.add(rawName);
             }
-        }
-        return Array.from(hrs);
-    }, [liveUsers]);
 
-    const directorOptions = useMemo(() => {
-        const dirs = new Set<string>(
-            SAMPLE_EMPLOYEES.filter(e => e.role === "Director").map(e => e.name)
-        );
-        for (const u of liveUsers) {
             const role = (u.role?.name || "").toLowerCase();
-            if ((role.includes("director") || role === "super user") && u.name) {
-                dirs.add(u.name.trim());
+            if (role.includes("director") || role === "super user") {
+                dirs.add(rawName);
             }
         }
-        return Array.from(dirs);
-    }, [liveUsers]);
 
-    return {
-        employeeOptions,
-        hrOptions,
-        directorOptions,
-    };
+        return {
+            employeeOptions: Array.from(names),
+            hrOptions: Array.from(hrs),
+            directorOptions: Array.from(dirs),
+        };
+    }, [liveUsers]);
 }
 
 export function useRecruitmentMutations() {
@@ -99,7 +88,10 @@ export function useRecruitmentMutations() {
             ? currentUser.name
             : "Priya Nair (HR)";
 
-    const invalidate = () => qc.invalidateQueries({ queryKey: RECRUITMENT_QUERY_KEY });
+    const invalidate = useCallback(
+        () => qc.invalidateQueries({ queryKey: RECRUITMENT_QUERY_KEY }),
+        [qc]
+    );
 
     const createVacancy = useMutation({
         mutationFn: (payload: CreateVacancyPayload) =>

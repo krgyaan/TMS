@@ -1,5 +1,12 @@
-import { useMemo, useState, type CSSProperties } from "react";
-import type { ColDef } from "ag-grid-community";
+import {
+    memo,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type CSSProperties,
+} from "react";
+import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { AlertCircle, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -9,17 +16,17 @@ import { Input } from "@/components/ui/input";
 import { QuickFilter } from "@/components/ui/quick-filter";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
-import type { Candidate, Vacancy } from "../types";
-import {
-    calculateDaysOpen,
-    formatDdMmYyyy,
-    formatSalaryRangeDisplay,
-    getVacancySeatSummary,
-} from "../utils";
+import type { Candidate, Vacancy, VacancyListItemDto } from "../types";
+import { formatDdMmYyyy, mapToVacancyListDtos } from "../utils";
 import { StatusPill } from "./StatusPill";
 import type { VacancyDrawerState } from "./VacancyDrawerForms";
 
-export type VacancyChipFilter = "All" | "Active" | "On Hold" | "Filled" | "JD Pending";
+export type VacancyChipFilter =
+    | "All"
+    | "Active"
+    | "On Hold"
+    | "Filled"
+    | "JD Pending";
 
 interface VacanciesTabProps {
     vacancies: Vacancy[];
@@ -34,15 +41,19 @@ interface VacanciesTabProps {
     onFilteredRowsChange?: (rows: Vacancy[]) => void;
 }
 
+const GRID_STYLE: CSSProperties = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
+const ROW_STYLE = { cursor: "pointer" } as const;
+const DEFAULT_COL_DEF: ColDef<VacancyListItemDto> = {
+    filter: false,
+    sortable: true,
+    resizable: true,
+    cellStyle: { display: "flex", alignItems: "center" },
+};
+
 /**
- * Vacancies Tab (Section 5, aligned with TenderListPage reference components & Requirement 4: no extra Filters section):
- * - Columns: Vacancy Code, Position, Function, Start Date, Days Open, Seats (filled / total),
- *   Reporting To, Salary Range, Candidates (count in pipeline), Status, JD Status, Assigned HR
- * - QuickFilter chips with live counts: All, Active, On Hold, Filled, JD Pending
- * - Search box + DataTable with column sorting & filtering
- * - Row actions: View Vacancy, Edit Vacancy, Change Status, Assign HR, Add Candidate (role pre-selected), Update Progress
+ * Vacancies Tab (Section 5) — O(V + C) flattened DTO pipeline & virtualized grid options.
  */
-export function VacanciesTab({
+export const VacanciesTab = memo(function VacanciesTab({
     vacancies,
     candidates,
     loading,
@@ -56,45 +67,44 @@ export function VacanciesTab({
 }: VacanciesTabProps) {
     const [chip, setChip] = useState<VacancyChipFilter>("All");
 
-    const candidateCountByVacancy = useMemo(() => {
-        const map = new Map<string, number>();
-        for (const c of candidates) {
-            map.set(c.vacancyId, (map.get(c.vacancyId) || 0) + 1);
-        }
-        return map;
-    }, [candidates]);
-
-    const seatSummaryByVacancy = useMemo(() => {
-        const map = new Map<string, { filledSeats: number; totalSeats: number; openSeats: number }>();
-        for (const v of vacancies) {
-            map.set(v.id, getVacancySeatSummary(v, candidates));
-        }
-        return map;
-    }, [vacancies, candidates]);
-
-    const chipCounts = useMemo(
-        () => ({
-            All: vacancies.length,
-            Active: vacancies.filter(v => v.status === "Active").length,
-            "On Hold": vacancies.filter(v => v.status === "On Hold").length,
-            Filled: vacancies.filter(v => v.status === "Filled").length,
-            "JD Pending": vacancies.filter(v => v.jdStatus !== "Finalized").length,
-        }),
-        [vacancies]
+    const vacancyDtos = useMemo(
+        () => mapToVacancyListDtos(vacancies, candidates),
+        [vacancies, candidates]
     );
 
-    const allSeatsFilledActiveVacancies = useMemo(
-        () =>
-            vacancies.filter(v => {
-                const seatInfo = seatSummaryByVacancy.get(v.id);
-                return seatInfo && seatInfo.openSeats === 0 && v.status !== "Filled";
-            }),
-        [vacancies, seatSummaryByVacancy]
-    );
+    const { chipCounts, allSeatsFilledActiveVacancies } = useMemo(() => {
+        let active = 0;
+        let onHold = 0;
+        let filled = 0;
+        let jdPending = 0;
+        const readyToMarkFilled: VacancyListItemDto[] = [];
+
+        for (const v of vacancyDtos) {
+            if (v.status === "Active") active += 1;
+            else if (v.status === "On Hold") onHold += 1;
+            else if (v.status === "Filled") filled += 1;
+
+            if (v.jdStatus !== "Finalized") jdPending += 1;
+            if (v.openSeats === 0 && v.status !== "Filled") {
+                readyToMarkFilled.push(v);
+            }
+        }
+
+        return {
+            chipCounts: {
+                All: vacancyDtos.length,
+                Active: active,
+                "On Hold": onHold,
+                Filled: filled,
+                "JD Pending": jdPending,
+            },
+            allSeatsFilledActiveVacancies: readyToMarkFilled,
+        };
+    }, [vacancyDtos]);
 
     const filteredVacancies = useMemo(() => {
         const q = search.trim().toLowerCase();
-        const result = vacancies.filter(v => {
+        return vacancyDtos.filter(v => {
             if (chip === "Active" && v.status !== "Active") return false;
             if (chip === "On Hold" && v.status !== "On Hold") return false;
             if (chip === "Filled" && v.status !== "Filled") return false;
@@ -107,16 +117,18 @@ export function VacanciesTab({
                 v.functionName.toLowerCase().includes(q) ||
                 (v.location || "").toLowerCase().includes(q) ||
                 v.reportingTo.toLowerCase().includes(q) ||
-                (v.assignedHr || "").toLowerCase().includes(q) ||
+                v.assignedHrLabel.toLowerCase().includes(q) ||
                 v.status.toLowerCase().includes(q) ||
                 v.jdStatus.toLowerCase().includes(q)
             );
         });
-        onFilteredRowsChange?.(result);
-        return result;
-    }, [vacancies, chip, search, onFilteredRowsChange]);
+    }, [vacancyDtos, chip, search]);
 
-    const rowActions = useMemo<ActionItem<Vacancy>[]>(
+    useEffect(() => {
+        onFilteredRowsChange?.(filteredVacancies);
+    }, [filteredVacancies, onFilteredRowsChange]);
+
+    const rowActions = useMemo<ActionItem<VacancyListItemDto>[]>(
         () => [
             {
                 label: "View Vacancy",
@@ -140,19 +152,22 @@ export function VacanciesTab({
             {
                 label: "Add Candidate",
                 visible: row =>
-                    canManage && row.status === "Active" && row.jdStatus === "Finalized",
+                    canManage &&
+                    row.status === "Active" &&
+                    row.jdStatus === "Finalized",
                 onClick: row => onAddCandidateForVacancy(row.id),
             },
             {
                 label: "Update Progress",
                 visible: () => canManage,
-                onClick: row => onOpenDrawer({ type: "update-progress", vacancy: row }),
+                onClick: row =>
+                    onOpenDrawer({ type: "update-progress", vacancy: row }),
             },
         ],
         [canManage, onSelectVacancy, onOpenDrawer, onAddCandidateForVacancy]
     );
 
-    const columns = useMemo<ColDef<Vacancy>[]>(
+    const columns = useMemo<ColDef<VacancyListItemDto>[]>(
         () => [
             {
                 field: "vacancyCode",
@@ -166,12 +181,17 @@ export function VacanciesTab({
                 headerName: "Position",
                 flex: 1.5,
                 minWidth: 180,
-                cellRenderer: (p: { data?: Vacancy }) =>
+                cellRenderer: (p: { data?: VacancyListItemDto }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">{p.data.position}</span>
+                            <span className="truncate font-medium">
+                                {p.data.position}
+                            </span>
                             {p.data.isSample && (
-                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                                <Badge
+                                    variant="outline"
+                                    className="h-4 px-1 text-[10px]"
+                                >
                                     SAMPLE
                                 </Badge>
                             )}
@@ -196,28 +216,18 @@ export function VacanciesTab({
                 valueFormatter: p => formatDdMmYyyy(p.value),
             },
             {
-                colId: "daysOpen",
+                field: "daysOpen",
                 headerName: "Days Open",
                 width: 100,
                 minWidth: 92,
-                valueGetter: p =>
-                    p.data ? calculateDaysOpen(p.data.startDate, p.data.status) : 0,
                 valueFormatter: p => `${p.value ?? 0}d`,
             },
             {
-                colId: "seats",
+                field: "seatsLabel",
                 headerName: "Seats",
                 width: 95,
                 minWidth: 88,
-                valueGetter: p => {
-                    if (!p.data) return "0 / 0";
-                    const seatInfo = seatSummaryByVacancy.get(p.data.id) ?? {
-                        filledSeats: 0,
-                        totalSeats: p.data.totalVacancies,
-                    };
-                    return `${seatInfo.filledSeats} / ${seatInfo.totalSeats}`;
-                },
-                cellStyle: { fontWeight: 600 } as ColDef<Vacancy>["cellStyle"],
+                cellStyle: { fontWeight: 600 } as ColDef<VacancyListItemDto>["cellStyle"],
             },
             {
                 field: "reportingTo",
@@ -226,27 +236,16 @@ export function VacanciesTab({
                 minWidth: 150,
             },
             {
-                colId: "salaryRange",
+                field: "salaryRangeLabel",
                 headerName: "Salary Range",
                 width: 140,
                 minWidth: 125,
-                valueGetter: p =>
-                    p.data
-                        ? formatSalaryRangeDisplay(
-                              p.data.salaryMin,
-                              p.data.salaryMax,
-                              p.data.salaryPeriod,
-                              p.data.isSample
-                          )
-                        : "—",
             },
             {
-                colId: "candidatesCount",
+                field: "candidatesCount",
                 headerName: "Candidates",
                 width: 105,
                 minWidth: 95,
-                valueGetter: p =>
-                    p.data ? candidateCountByVacancy.get(p.data.id) || 0 : 0,
                 cellRenderer: (p: { value?: number }) => (
                     <Badge variant="secondary" className="tabular-nums">
                         {p.value ?? 0}
@@ -258,21 +257,24 @@ export function VacanciesTab({
                 headerName: "Status",
                 width: 105,
                 minWidth: 95,
-                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
+                cellRenderer: (p: { value?: string }) => (
+                    <StatusPill status={p.value} />
+                ),
             },
             {
                 field: "jdStatus",
                 headerName: "JD Status",
                 width: 115,
                 minWidth: 105,
-                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
+                cellRenderer: (p: { value?: string }) => (
+                    <StatusPill status={p.value} />
+                ),
             },
             {
-                field: "assignedHr",
+                field: "assignedHrLabel",
                 headerName: "Assigned HR",
                 width: 140,
                 minWidth: 125,
-                valueFormatter: p => p.value || "Unassigned",
             },
             {
                 headerName: "Actions",
@@ -286,10 +288,10 @@ export function VacanciesTab({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                } as ColDef<Vacancy>["cellStyle"],
+                } as ColDef<VacancyListItemDto>["cellStyle"],
             },
         ],
-        [candidateCountByVacancy, seatSummaryByVacancy, rowActions]
+        [rowActions]
     );
 
     const quickFilterOptions = useMemo(
@@ -298,16 +300,56 @@ export function VacanciesTab({
             { value: "Active", label: `Active (${chipCounts.Active})` },
             { value: "On Hold", label: `On Hold (${chipCounts["On Hold"]})` },
             { value: "Filled", label: `Filled (${chipCounts.Filled})` },
-            { value: "JD Pending", label: `JD Pending (${chipCounts["JD Pending"]})` },
+            {
+                value: "JD Pending",
+                label: `JD Pending (${chipCounts["JD Pending"]})`,
+            },
         ],
         [chipCounts]
     );
 
-    const gridStyle = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
+    const handleChipChange = useCallback(
+        (val: string) => setChip(val as VacancyChipFilter),
+        []
+    );
+
+    const handleSearchInputChange = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) =>
+            onSearchChange(e.target.value),
+        [onSearchChange]
+    );
+
+    const handleRowClicked = useCallback(
+        (event: RowClickedEvent<VacancyListItemDto>) => {
+            const target = event.event?.target as HTMLElement | null;
+            if (
+                target?.closest("button") ||
+                target?.closest("[role='menuitem']")
+            ) {
+                return;
+            }
+            if (event.data) {
+                onSelectVacancy(event.data.id);
+            }
+        },
+        [onSelectVacancy]
+    );
+
+    const gridOptions = useMemo<Partial<GridOptions<VacancyListItemDto>>>(
+        () => ({
+            getRowId: params => params.data.id,
+            rowHeight: 44,
+            headerHeight: 40,
+            rowBuffer: 10,
+            onRowClicked: handleRowClicked,
+            rowStyle: ROW_STYLE,
+            defaultColDef: DEFAULT_COL_DEF,
+        }),
+        [handleRowClicked]
+    );
 
     return (
         <div className="rec-vacancies-tab space-y-3">
-            {/* Section 8 Rule: A vacancy with all seats filled prompts HR to open Change Status and mark it Filled */}
             {canManage &&
                 allSeatsFilledActiveVacancies.map(v => (
                     <Alert key={v.id}>
@@ -318,7 +360,8 @@ export function VacanciesTab({
                                 <strong>
                                     {v.vacancyCode} ({v.position})
                                 </strong>{" "}
-                                are filled. Prompt: open Change Status to mark it Filled.
+                                are filled. Prompt: open Change Status to mark it
+                                Filled.
                             </span>
                             <Button
                                 size="sm"
@@ -336,12 +379,11 @@ export function VacanciesTab({
                     </Alert>
                 ))}
 
-            {/* QuickFilter Chips + Search Bar (TenderListPage reference pattern; Filters section removed) */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <QuickFilter
                     options={quickFilterOptions}
                     value={chip}
-                    onChange={val => setChip(val as VacancyChipFilter)}
+                    onChange={handleChipChange}
                 />
 
                 <div className="relative w-full sm:w-72">
@@ -351,43 +393,20 @@ export function VacanciesTab({
                         placeholder="Search Vacancy..."
                         aria-label="Search Vacancy"
                         value={search}
-                        onChange={e => onSearchChange(e.target.value)}
+                        onChange={handleSearchInputChange}
                     />
                 </div>
             </div>
 
-            {/* Vacancies Table (clicking a row opens Vacancy View Page) */}
-            <div style={gridStyle}>
+            <div style={GRID_STYLE}>
                 <DataTable
                     data={filteredVacancies}
                     columnDefs={columns}
                     loading={loading}
                     pageSize={25}
-                    gridOptions={{
-                        rowHeight: 44,
-                        headerHeight: 40,
-                        onRowClicked: event => {
-                            const target = event.event?.target as HTMLElement | null;
-                            if (
-                                target?.closest("button") ||
-                                target?.closest("[role='menuitem']")
-                            ) {
-                                return;
-                            }
-                            if (event.data) {
-                                onSelectVacancy(event.data.id);
-                            }
-                        },
-                        rowStyle: { cursor: "pointer" },
-                        defaultColDef: {
-                            filter: false,
-                            sortable: true,
-                            resizable: true,
-                            cellStyle: { display: "flex", alignItems: "center" },
-                        },
-                    }}
+                    gridOptions={gridOptions}
                 />
             </div>
         </div>
     );
-}
+});

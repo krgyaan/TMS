@@ -17,9 +17,12 @@ import {
 import { notify, onCandidateJoined } from "./stubs";
 import type {
     Candidate,
+    CandidateStageBucket,
     ChangeVacancyStatusPayload,
     CreateCandidateProfilePayload,
     CreateVacancyPayload,
+    Interview,
+    InterviewRound,
     Referral,
     SaveCallLogPayload,
     SaveClosurePayload,
@@ -49,6 +52,13 @@ import {
 } from "./utils";
 
 const STORAGE_KEY = "recruitment:store:v2";
+
+const ON_HOLD_NOTIFY_BUCKETS = new Set<CandidateStageBucket>([
+    "HR Shortlisted",
+    "With Team Leader",
+    "With Director",
+    "Selected",
+]);
 
 export interface RecruitmentStoreSnapshot {
     vacancies: Vacancy[];
@@ -170,9 +180,13 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
 
     private syncCandidateDerivedStatus(candidate: Candidate): void {
         const latestCall = candidate.callLogs[candidate.callLogs.length - 1];
-        const hrInt = candidate.interviews.find(i => i.round === "HR");
-        const techInt = candidate.interviews.find(i => i.round === "Technical");
-        const dirInt = candidate.interviews.find(i => i.round === "Director");
+        const interviewsByRound = new Map<InterviewRound, Interview>();
+        for (const int of candidate.interviews) {
+            interviewsByRound.set(int.round, int);
+        }
+        const hrInt = interviewsByRound.get("HR");
+        const techInt = interviewsByRound.get("Technical");
+        const dirInt = interviewsByRound.get("Director");
 
         const derived = deriveCandidateState({
             screeningDecision: candidate.screening?.decision ?? null,
@@ -398,24 +412,25 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         );
 
         if (payload.newStatus === "On Hold") {
-            const shortlisted = this.state.candidates.filter(
-                c =>
+            const shortlisted: Array<{ code: string; name: string; contactNo: string }> = [];
+            for (const c of this.state.candidates) {
+                if (
                     c.vacancyId === vacancy.id &&
                     !c.isClosed &&
-                    (c.stageBucket === "HR Shortlisted" ||
-                        c.stageBucket === "With Team Leader" ||
-                        c.stageBucket === "With Director" ||
-                        c.stageBucket === "Selected")
-            );
+                    ON_HOLD_NOTIFY_BUCKETS.has(c.stageBucket)
+                ) {
+                    shortlisted.push({
+                        code: c.candidateCode,
+                        name: c.candidateName,
+                        contactNo: c.contactNo,
+                    });
+                }
+            }
             notify("VACANCY_ON_HOLD", {
                 vacancyCode: vacancy.vacancyCode,
                 position: vacancy.position,
                 reason: payload.reason.trim(),
-                shortlistedCandidates: shortlisted.map(c => ({
-                    code: c.candidateCode,
-                    name: c.candidateName,
-                    contactNo: c.contactNo,
-                })),
+                shortlistedCandidates: shortlisted,
             });
         }
 
@@ -1404,11 +1419,38 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
 
 /**
  * Optional HTTP Repository Adapter targeting /recruitment endpoints (Rule 6 & Section 9).
- * Isolated so it can be swapped in with a single line change when backend endpoints are deployed.
+ * Uses parallel Promise.all batching and bulk include query params to prevent REST N+1 queries.
  */
 export class HttpRecruitmentRepository extends BaseApiService {
     constructor() {
         super("/recruitment");
+    }
+
+    async getSnapshot(): Promise<RecruitmentStoreSnapshot> {
+        const [vacancies, candidates, referrals, whatsappTemplates, reference] =
+            await Promise.all([
+                this.get<Vacancy[]>("/vacancies"),
+                this.get<Candidate[]>("/candidates", {
+                    params: { include: "screening,calls,interviews,offer,joining,closure" },
+                }),
+                this.get<Referral[]>("/referrals"),
+                this.get<WhatsAppTemplate[]>("/whatsapp-templates"),
+                this.get<{
+                    customFunctions?: string[];
+                    targetCompanies?: TargetCompanyReference[];
+                    searchLogs?: SearchLogReference[];
+                }>("/reference"),
+            ]);
+
+        return {
+            vacancies,
+            candidates,
+            referrals,
+            whatsappTemplates,
+            customFunctions: reference.customFunctions ?? [...DEFAULT_VACANCY_FUNCTIONS],
+            targetCompanies: reference.targetCompanies ?? [],
+            searchLogs: reference.searchLogs ?? [],
+        };
     }
 }
 

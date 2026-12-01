@@ -3,14 +3,19 @@ import type {
     CallOutcome,
     Candidate,
     CandidateCurrentStatus,
+    CandidateListItemDto,
     CandidateStageBucket,
     ClosureFinalStatus,
     DirectorDecision,
     HrRecommendation,
+    Interview,
+    InterviewRound,
     JoiningOutcomeStatus,
     ScreeningDecision,
     TechnicalRecommendation,
     Vacancy,
+    VacancyListItemDto,
+    VacancySeatSummary,
 } from "./types";
 
 /**
@@ -123,21 +128,134 @@ export function calculateDaysOpen(startDateIso: string, status?: string): number
 
 /**
  * Calculates filled and open seat counts for a vacancy based on joined candidates (or status === 'Filled').
+ * Accepts either a precomputed joinedCount number (O(1)) or the candidates array (O(n)).
  */
 export function getVacancySeatSummary(
     vacancy: Pick<Vacancy, "id" | "totalVacancies" | "status">,
-    candidates: Array<Pick<Candidate, "vacancyId" | "currentStatus">>
-): { filledSeats: number; totalSeats: number; openSeats: number } {
+    candidatesOrJoinedCount: Array<Pick<Candidate, "vacancyId" | "currentStatus">> | number
+): VacancySeatSummary {
     const totalSeats = Math.max(1, vacancy.totalVacancies || 1);
-    const joinedForVacancy = candidates.filter(
-        c => c.vacancyId === vacancy.id && c.currentStatus === "Joined"
-    ).length;
+    let joinedForVacancy = 0;
+    if (typeof candidatesOrJoinedCount === "number") {
+        joinedForVacancy = candidatesOrJoinedCount;
+    } else {
+        for (const c of candidatesOrJoinedCount) {
+            if (c.vacancyId === vacancy.id && c.currentStatus === "Joined") {
+                joinedForVacancy += 1;
+            }
+        }
+    }
     const filledSeats =
         vacancy.status === "Filled"
             ? Math.max(totalSeats, joinedForVacancy)
             : Math.min(totalSeats, joinedForVacancy);
     const openSeats = Math.max(0, totalSeats - filledSeats);
     return { filledSeats, totalSeats, openSeats };
+}
+
+/**
+ * Builds an O(1) lookup Map of VacancySeatSummary across all vacancies in O(V + C) time.
+ */
+export function buildVacancySeatSummaryMap(
+    vacancies: Array<Pick<Vacancy, "id" | "totalVacancies" | "status">>,
+    candidates: Array<Pick<Candidate, "vacancyId" | "currentStatus">>
+): Map<string, VacancySeatSummary> {
+    const joinedCountByVacancyId = new Map<string, number>();
+    for (const c of candidates) {
+        if (c.currentStatus === "Joined") {
+            joinedCountByVacancyId.set(
+                c.vacancyId,
+                (joinedCountByVacancyId.get(c.vacancyId) || 0) + 1
+            );
+        }
+    }
+    const summaryMap = new Map<string, VacancySeatSummary>();
+    for (const v of vacancies) {
+        summaryMap.set(
+            v.id,
+            getVacancySeatSummary(v, joinedCountByVacancyId.get(v.id) || 0)
+        );
+    }
+    return summaryMap;
+}
+
+/**
+ * Builds an O(1) entity lookup Map keyed by `id` in a single O(n) pass.
+ */
+export function buildEntityByIdMap<T extends { id: string }>(items: T[]): Map<string, T> {
+    const map = new Map<string, T>();
+    for (const item of items) {
+        map.set(item.id, item);
+    }
+    return map;
+}
+
+/**
+ * Pure DTO mapper flattening Vacancy + Candidate seat/pipeline counts in O(V + C) time.
+ */
+export function mapToVacancyListDtos(
+    vacancies: Vacancy[],
+    candidates: Array<Pick<Candidate, "vacancyId" | "currentStatus">>
+): VacancyListItemDto[] {
+    const totalCountByVacancy = new Map<string, number>();
+    const joinedCountByVacancy = new Map<string, number>();
+
+    for (const c of candidates) {
+        totalCountByVacancy.set(
+            c.vacancyId,
+            (totalCountByVacancy.get(c.vacancyId) || 0) + 1
+        );
+        if (c.currentStatus === "Joined") {
+            joinedCountByVacancy.set(
+                c.vacancyId,
+                (joinedCountByVacancy.get(c.vacancyId) || 0) + 1
+            );
+        }
+    }
+
+    return vacancies.map(v => {
+        const seat = getVacancySeatSummary(v, joinedCountByVacancy.get(v.id) || 0);
+        return {
+            ...v,
+            filledSeats: seat.filledSeats,
+            totalSeats: seat.totalSeats,
+            openSeats: seat.openSeats,
+            seatsLabel: `${seat.filledSeats} / ${seat.totalSeats}`,
+            daysOpen: calculateDaysOpen(v.startDate, v.status),
+            salaryRangeLabel: formatSalaryRangeDisplay(
+                v.salaryMin,
+                v.salaryMax,
+                v.salaryPeriod,
+                v.isSample
+            ),
+            candidatesCount: totalCountByVacancy.get(v.id) || 0,
+            assignedHrLabel: v.assignedHr || "Unassigned",
+        };
+    });
+}
+
+/**
+ * Pure DTO mapper flattening Candidate + Vacancy code & closure fields in O(C) time via O(1) Map lookup.
+ */
+export function mapToCandidateListDtos(
+    candidates: Candidate[],
+    vacanciesById: Map<string, Vacancy>
+): CandidateListItemDto[] {
+    return candidates.map(c => {
+        const overallScore = c.screening ? c.screening.overallScore : null;
+        return {
+            ...c,
+            vacancyCode: vacanciesById.get(c.vacancyId)?.vacancyCode || "",
+            overallScore,
+            relevanceScoreLabel:
+                overallScore !== null ? `${overallScore.toFixed(1)} / 5` : "Pending",
+            closureDateLabel: formatDdMmYyyy(
+                c.closure?.closureDate || c.joining?.joiningDate || c.updatedAt
+            ),
+            closedByLabel: c.closure?.closedBy || c.assignedHr || "HR",
+            closingRemarksLabel: c.closure?.closingRemarks || "—",
+        };
+    });
 }
 
 /**
@@ -222,21 +340,45 @@ export function getEligibleVacanciesForCandidateRole(vacancies: Vacancy[]): Vaca
 }
 
 /**
+ * Precomputes a Set of normalized open role titles for O(1) uniqueness checks.
+ */
+export function buildOpenPositionsSet(
+    vacancies: Vacancy[],
+    excludeVacancyId?: string
+): Set<string> {
+    const openPositions = new Set<string>();
+    for (const v of vacancies) {
+        if (v.id !== excludeVacancyId && v.status !== "Filled") {
+            const norm = v.position.trim().toLowerCase();
+            if (norm) openPositions.add(norm);
+        }
+    }
+    return openPositions;
+}
+
+/**
  * Checks if a vacancy position title is unique among open (Active / On Hold) roles (Section 5)
  */
 export function isPositionUniqueAmongOpenRoles(
     position: string,
-    vacancies: Vacancy[],
+    vacanciesOrOpenSet: Vacancy[] | Set<string>,
     excludeVacancyId?: string
 ): boolean {
     const target = position.trim().toLowerCase();
     if (!target) return false;
-    return !vacancies.some(
-        v =>
+    if (vacanciesOrOpenSet instanceof Set) {
+        return !vacanciesOrOpenSet.has(target);
+    }
+    for (const v of vacanciesOrOpenSet) {
+        if (
             v.id !== excludeVacancyId &&
             v.status !== "Filled" &&
             v.position.trim().toLowerCase() === target
-    );
+        ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -530,11 +672,42 @@ export function deriveCandidateState(params: {
     };
 }
 
+export interface DuplicateCandidateIndex {
+    byEmail: Map<string, Candidate>;
+    byPhone: Map<string, Candidate>;
+}
+
 /**
- * Duplicate Check on Email or Contact No. (Section 6 Step 1)
+ * Builds O(1) Email and 10-digit Phone lookup Maps in a single O(n) pass.
+ */
+export function buildDuplicateCandidateIndex(
+    candidates: Candidate[],
+    excludeCandidateId?: string
+): DuplicateCandidateIndex {
+    const byEmail = new Map<string, Candidate>();
+    const byPhone = new Map<string, Candidate>();
+
+    for (const c of candidates) {
+        if (excludeCandidateId && c.id === excludeCandidateId) continue;
+        const cleanEmail = c.email.trim().toLowerCase();
+        if (cleanEmail && !byEmail.has(cleanEmail)) {
+            byEmail.set(cleanEmail, c);
+        }
+        const cleanPhone = c.contactNo.replace(/\D/g, "").slice(-10);
+        if (cleanPhone.length >= 10 && !byPhone.has(cleanPhone)) {
+            byPhone.set(cleanPhone, c);
+        }
+    }
+
+    return { byEmail, byPhone };
+}
+
+/**
+ * Duplicate Check on Email or Contact No. (Section 6 Step 1).
+ * Supports O(1) lookup when passed a prebuilt DuplicateCandidateIndex, or O(n) single pass.
  */
 export function findDuplicateCandidate(
-    candidates: Candidate[],
+    candidatesOrIndex: Candidate[] | DuplicateCandidateIndex,
     email: string,
     contactNo: string,
     excludeCandidateId?: string
@@ -542,14 +715,24 @@ export function findDuplicateCandidate(
     const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = contactNo.replace(/\D/g, "").slice(-10);
 
-    for (const c of candidates) {
+    if (!Array.isArray(candidatesOrIndex)) {
+        if (cleanEmail) {
+            const byEmail = candidatesOrIndex.byEmail.get(cleanEmail);
+            if (byEmail) return byEmail;
+        }
+        if (cleanPhone.length >= 10) {
+            const byPhone = candidatesOrIndex.byPhone.get(cleanPhone);
+            if (byPhone) return byPhone;
+        }
+        return null;
+    }
+
+    for (const c of candidatesOrIndex) {
         if (excludeCandidateId && c.id === excludeCandidateId) continue;
-        const existingEmail = c.email.trim().toLowerCase();
-        const existingPhone = c.contactNo.replace(/\D/g, "").slice(-10);
-        if (cleanEmail && existingEmail && cleanEmail === existingEmail) {
+        if (cleanEmail && c.email.trim().toLowerCase() === cleanEmail) {
             return c;
         }
-        if (cleanPhone && cleanPhone.length >= 10 && existingPhone === cleanPhone) {
+        if (cleanPhone.length >= 10 && c.contactNo.replace(/\D/g, "").slice(-10) === cleanPhone) {
             return c;
         }
     }
@@ -564,9 +747,13 @@ export function checkStepGateStatus(
     targetStep: 4 | 5 | 6 | 7 | 8 | 9 | 10
 ): { allowed: boolean; reasonIfGated: string } {
     const latestCall = candidate.callLogs[candidate.callLogs.length - 1];
-    const hrInterview = candidate.interviews.find(i => i.round === "HR");
-    const techInterview = candidate.interviews.find(i => i.round === "Technical");
-    const dirInterview = candidate.interviews.find(i => i.round === "Director");
+    const interviewsByRound = new Map<InterviewRound, Interview>();
+    for (const int of candidate.interviews) {
+        interviewsByRound.set(int.round, int);
+    }
+    const hrInterview = interviewsByRound.get("HR");
+    const techInterview = interviewsByRound.get("Technical");
+    const dirInterview = interviewsByRound.get("Director");
 
     switch (targetStep) {
         case 4: {

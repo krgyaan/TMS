@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import {
     AlertCircle,
     ArrowLeft,
@@ -43,7 +43,7 @@ interface VacancyViewPageProps {
  * HR Shortlisted, With Team Leader, With Director, Selected, Offered, Joined, Closed;
  * each count links to the Candidates tab with that filter), Search Strings, Activity Log.
  */
-export function VacancyViewPage({
+export const VacancyViewPage = memo(function VacancyViewPage({
     vacancy,
     candidates,
     canManage,
@@ -53,36 +53,50 @@ export function VacancyViewPage({
     onNavigateToCandidatesWithFilter,
     onAddNote,
 }: VacancyViewPageProps) {
-    const vacancyCandidates = useMemo(
-        () => candidates.filter(c => c.vacancyId === vacancy.id),
-        [candidates, vacancy.id]
-    );
-
-    const stageCounts = useMemo(() => {
+    const { totalVacancyCandidates, stageCounts, seatSummary } = useMemo(() => {
         const counts: Record<string, number> = {};
         for (const bucket of VACANCY_STAGE_BUCKETS) {
-            if (bucket === "Closed") {
-                counts[bucket] = vacancyCandidates.filter(
-                    c => c.isClosed && c.stageBucket !== "Joined"
-                ).length;
-            } else if (bucket === "Called") {
-                counts[bucket] = vacancyCandidates.filter(
-                    c => c.stageBucket === "Called" || c.stageBucket === "Interested"
-                ).length;
-            } else {
-                counts[bucket] = vacancyCandidates.filter(c => c.stageBucket === bucket).length;
+            counts[bucket] = 0;
+        }
+
+        let total = 0;
+        let joinedCount = 0;
+
+        for (const c of candidates) {
+            if (c.vacancyId !== vacancy.id) continue;
+            total += 1;
+            if (c.currentStatus === "Joined") {
+                joinedCount += 1;
+            }
+
+            if (c.isClosed && c.stageBucket !== "Joined") {
+                counts.Closed = (counts.Closed || 0) + 1;
+            }
+            if (c.stageBucket === "Called" || c.stageBucket === "Interested") {
+                counts.Called = (counts.Called || 0) + 1;
+            } else if (c.stageBucket in counts && c.stageBucket !== "Closed") {
+                counts[c.stageBucket] = (counts[c.stageBucket] || 0) + 1;
             }
         }
-        return counts;
-    }, [vacancyCandidates]);
 
-    const seatSummary = useMemo(
-        () => getVacancySeatSummary(vacancy, candidates),
-        [vacancy, candidates]
+        return {
+            totalVacancyCandidates: total,
+            stageCounts: counts,
+            seatSummary: getVacancySeatSummary(vacancy, joinedCount),
+        };
+    }, [candidates, vacancy]);
+
+    const daysOpen = useMemo(
+        () => calculateDaysOpen(vacancy.startDate, vacancy.status),
+        [vacancy.startDate, vacancy.status]
     );
-    const daysOpen = calculateDaysOpen(vacancy.startDate, vacancy.status);
     const canAddCandidate =
         canManage && vacancy.status === "Active" && vacancy.jdStatus === "Finalized";
+
+    const handleCopyBoolean = useCallback(() => {
+        navigator.clipboard?.writeText(vacancy.searchStrings.booleanQuery);
+        toast.success("Boolean string copied to clipboard");
+    }, [vacancy.searchStrings.booleanQuery]);
 
     return (
         <div className="rec-vacancy-view space-y-4">
@@ -261,7 +275,7 @@ export function VacancyViewPage({
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-sm font-semibold">
-                            2. Candidates by Stage ({vacancyCandidates.length} Total)
+                            2. Candidates by Stage ({totalVacancyCandidates} Total)
                         </CardTitle>
                         <span className="text-xs text-muted-foreground">
                             Click any stage card to open Candidates filtered by that stage
@@ -347,12 +361,7 @@ export function VacancyViewPage({
                                 variant="outline"
                                 size="sm"
                                 className="h-7 text-xs"
-                                onClick={() => {
-                                    navigator.clipboard?.writeText(
-                                        vacancy.searchStrings.booleanQuery
-                                    );
-                                    toast.success("Boolean string copied to clipboard");
-                                }}
+                                onClick={handleCopyBoolean}
                             >
                                 <Copy className="mr-1.5 h-3.5 w-3.5" />
                                 Copy Boolean
@@ -431,4 +440,4 @@ export function VacancyViewPage({
             </Card>
         </div>
     );
-}
+});

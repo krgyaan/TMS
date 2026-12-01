@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { StarRatingInput } from "@/components/StarRatingInput";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -13,10 +14,12 @@ interface RatingInputProps {
     className?: string;
 }
 
+const RATING_SCORES = [1, 2, 3, 4, 5] as const;
+
 /**
- * Accessible 1–5 rating input wrapping the shared StarRatingInput with keyboard-friendly numeric buttons (Section 3 & 4).
+ * Accessible 1–5 rating input wrapping the shared StarRatingInput with keyboard-friendly numeric buttons.
  */
-export function RatingInput({
+export const RatingInput = memo(function RatingInput({
     id,
     label,
     value,
@@ -26,6 +29,15 @@ export function RatingInput({
     helperText,
     className,
 }: RatingInputProps) {
+    const handleStarChange = useCallback(
+        (v: number | null) => {
+            if (!readonly && onChange && v !== null) {
+                onChange(v);
+            }
+        },
+        [readonly, onChange]
+    );
+
     return (
         <div className={cn("rec-rating-input space-y-1.5", className)}>
             {label && (
@@ -41,17 +53,17 @@ export function RatingInput({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-2">
                 <StarRatingInput
                     value={value}
-                    onChange={v => {
-                        if (!readonly && onChange && v !== null) {
-                            onChange(v);
-                        }
-                    }}
+                    onChange={handleStarChange}
                     max={5}
                     size="md"
                     readonly={readonly}
                 />
-                <div className="flex items-center gap-1" role="radiogroup" aria-label={label || "Rating 1 to 5"}>
-                    {[1, 2, 3, 4, 5].map(score => {
+                <div
+                    className="flex items-center gap-1"
+                    role="radiogroup"
+                    aria-label={label || "Rating 1 to 5"}
+                >
+                    {RATING_SCORES.map(score => {
                         const isSelected = value === score;
                         return (
                             <button
@@ -76,7 +88,9 @@ export function RatingInput({
                     })}
                 </div>
             </div>
-            {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
+            {helperText && (
+                <p className="text-xs text-muted-foreground">{helperText}</p>
+            )}
         </div>
     );
-}
+});

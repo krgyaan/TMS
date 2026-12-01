@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -6,58 +7,63 @@ interface StatusPillProps {
     className?: string;
 }
 
+const SECONDARY_STATUS_SET = new Set([
+    "active",
+    "finalized",
+    "done",
+    "joined",
+    "selected",
+    "selected for director interview",
+    "shortlisted",
+    "pruning cleared",
+    "interested",
+    "offer released",
+    "accepted",
+    "paid",
+    "approved",
+    "completed",
+]);
+
+const DESTRUCTIVE_STATUS_SET = new Set([
+    "rejected",
+    "pruning rejected",
+    "not interested",
+    "perpetually not reachable",
+    "did not join",
+    "offer declined",
+    "cancelled",
+    "no show",
+    "not started",
+]);
+
+const DEFAULT_STATUS_SET = new Set(["filled", "position closed"]);
+
 /**
- * Semantic status pill reusing the existing Badge component and semantic tokens (Section 4).
+ * Semantic status pill reusing the existing Badge component and O(1) Set lookups.
  */
-export function StatusPill({ status, className }: StatusPillProps) {
+export const StatusPill = memo(function StatusPill({
+    status,
+    className,
+}: StatusPillProps) {
     if (!status) return <span className="text-muted-foreground">—</span>;
 
     const normalized = status.trim().toLowerCase();
 
     let variant: "default" | "secondary" | "destructive" | "outline" = "outline";
-
-    if (
-        normalized === "active" ||
-        normalized === "finalized" ||
-        normalized === "done" ||
-        normalized === "joined" ||
-        normalized === "selected" ||
-        normalized === "selected for director interview" ||
-        normalized === "shortlisted" ||
-        normalized === "pruning cleared" ||
-        normalized === "interested" ||
-        normalized === "offer released" ||
-        normalized === "accepted" ||
-        normalized === "paid" ||
-        normalized === "approved" ||
-        normalized === "completed"
-    ) {
+    if (SECONDARY_STATUS_SET.has(normalized)) {
         variant = "secondary";
-    } else if (
-        normalized === "rejected" ||
-        normalized === "pruning rejected" ||
-        normalized === "not interested" ||
-        normalized === "perpetually not reachable" ||
-        normalized === "did not join" ||
-        normalized === "offer declined" ||
-        normalized === "cancelled" ||
-        normalized === "no show" ||
-        normalized === "not started"
-    ) {
+    } else if (DESTRUCTIVE_STATUS_SET.has(normalized)) {
         variant = "destructive";
-    } else if (
-        normalized === "filled" ||
-        normalized === "position closed"
-    ) {
+    } else if (DEFAULT_STATUS_SET.has(normalized)) {
         variant = "default";
-    } else {
-        // On Hold, In Progress, Call Back, Semi Interested, Not Reachable, Scheduled, Rescheduled, Pending, Deferred Joining
-        variant = "outline";
     }
 
     return (
-        <Badge variant={variant} className={cn("rec-status-pill whitespace-nowrap", className)}>
+        <Badge
+            variant={variant}
+            className={cn("rec-status-pill whitespace-nowrap", className)}
+        >
             {status}
         </Badge>
     );
-}
+});

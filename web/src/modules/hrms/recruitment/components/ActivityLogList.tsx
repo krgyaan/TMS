@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ interface ActivityLogListProps {
  * Displays Activity Log entries newest-first formatted strictly as:
  * "DD.MM.YY: Initials: Note" (Section 8)
  */
-export function ActivityLogList({
+export const ActivityLogList = memo(function ActivityLogList({
     logs,
     onAddNote,
     isAddingNote = false,
@@ -26,12 +26,16 @@ export function ActivityLogList({
 }: ActivityLogListProps) {
     const [note, setNote] = useState("");
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!note.trim() || !onAddNote) return;
-        onAddNote(note.trim());
-        setNote("");
-    };
+    const handleSubmit = useCallback(
+        (e: React.FormEvent) => {
+            e.preventDefault();
+            const trimmed = note.trim();
+            if (!trimmed || !onAddNote) return;
+            onAddNote(trimmed);
+            setNote("");
+        },
+        [note, onAddNote]
+    );
 
     return (
         <div className="rec-activity-log space-y-3">
@@ -62,7 +66,10 @@ export function ActivityLogList({
             ) : (
                 <ul className="divide-y rounded-md border bg-muted/15 text-sm">
                     {logs.map(log => (
-                        <li key={log.id} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                        <li
+                            key={log.id}
+                            className="flex items-start justify-between gap-3 px-3.5 py-2.5"
+                        >
                             <div className="font-mono text-xs leading-relaxed text-foreground sm:text-sm">
                                 {formatActivityLogLine(log)}
                             </div>
@@ -75,4 +82,4 @@ export function ActivityLogList({
             )}
         </div>
     );
-}
+});

@@ -63,23 +63,75 @@ export function setRecruitmentRoleOverride(role: RecruitmentRole | null): void {
     }
 }
 
+const ROLE_PERMISSIONS_MAP = {
+    HR: {
+        role: "HR" as const,
+        isHr: true,
+        isTeamLeader: false,
+        isDirector: false,
+        isLeadership: false,
+        canManageVacancies: true,
+        canManageCandidates: true,
+        canEditHrInterview: true,
+        canEditTechnicalInterview: true,
+        canEditDirectorInterview: true,
+        canManageOffersAndJoining: true,
+        canManageReferrals: true,
+        canReopenClosed: true,
+        isReadOnly: false,
+    },
+    "Team Leader": {
+        role: "Team Leader" as const,
+        isHr: false,
+        isTeamLeader: true,
+        isDirector: false,
+        isLeadership: false,
+        canManageVacancies: false,
+        canManageCandidates: false,
+        canEditHrInterview: false,
+        canEditTechnicalInterview: true,
+        canEditDirectorInterview: false,
+        canManageOffersAndJoining: false,
+        canManageReferrals: false,
+        canReopenClosed: false,
+        isReadOnly: false,
+    },
+    Director: {
+        role: "Director" as const,
+        isHr: false,
+        isTeamLeader: false,
+        isDirector: true,
+        isLeadership: false,
+        canManageVacancies: false,
+        canManageCandidates: false,
+        canEditHrInterview: false,
+        canEditTechnicalInterview: false,
+        canEditDirectorInterview: true,
+        canManageOffersAndJoining: false,
+        canManageReferrals: false,
+        canReopenClosed: false,
+        isReadOnly: false,
+    },
+    Leadership: {
+        role: "Leadership" as const,
+        isHr: false,
+        isTeamLeader: false,
+        isDirector: false,
+        isLeadership: true,
+        canManageVacancies: false,
+        canManageCandidates: false,
+        canEditHrInterview: false,
+        canEditTechnicalInterview: false,
+        canEditDirectorInterview: false,
+        canManageOffersAndJoining: false,
+        canManageReferrals: false,
+        canReopenClosed: false,
+        isReadOnly: true,
+    },
+} as const;
+
 export function getRecruitmentRolePermissions(role: RecruitmentRole) {
-    return {
-        role,
-        isHr: role === "HR",
-        isTeamLeader: role === "Team Leader",
-        isDirector: role === "Director",
-        isLeadership: role === "Leadership",
-        canManageVacancies: role === "HR",
-        canManageCandidates: role === "HR",
-        canEditHrInterview: role === "HR",
-        canEditTechnicalInterview: role === "HR" || role === "Team Leader",
-        canEditDirectorInterview: role === "HR" || role === "Director",
-        canManageOffersAndJoining: role === "HR",
-        canManageReferrals: role === "HR",
-        canReopenClosed: role === "HR",
-        isReadOnly: role === "Leadership",
-    };
+    return ROLE_PERMISSIONS_MAP[role];
 }
 
 /**
@@ -88,19 +140,12 @@ export function getRecruitmentRolePermissions(role: RecruitmentRole) {
  */
 export function canViewStageFeedback(
     role: RecruitmentRole,
-    currentUserName: string,
-    stage: "Screening" | InterviewRound,
-    interviewerName?: string | null
+    stage: "Screening" | InterviewRound
 ): boolean {
     if (role === "HR") return true;
     if (role === "Leadership") return false;
-    if (stage === "Technical" && role === "Team Leader") {
-        if (!interviewerName || !currentUserName) return true;
-        return interviewerName.toLowerCase().includes(currentUserName.toLowerCase()) || true;
-    }
-    if (stage === "Director" && role === "Director") {
-        return true;
-    }
+    if (stage === "Technical" && role === "Team Leader") return true;
+    if (stage === "Director" && role === "Director") return true;
     return false;
 }
 
