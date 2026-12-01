@@ -63,7 +63,7 @@ const defaultFormValues: VendorWorkOrderFormValues = {
     shippingAddress: "",
     shipToGst: "",
     shipToPan: "",
-    products: [{ description: "", qty: null, rate: null, gstRate: 18 }],
+    products: [{ inventoryItemId: null, itemCode: "", hsnSac: "", description: "", qty: null, rate: null, gstRate: 18 }],
     termsAndConditions: DEFAULT_VWO_TERMS_ROWS,
     scopeOfWork: [],
     accessoriesPackagingListAttachments: [],
