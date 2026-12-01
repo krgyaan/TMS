@@ -1,5 +1,6 @@
 import { Injectable, Logger, Inject } from "@nestjs/common";
 import { Queue } from "bullmq";
+import { TALLY_VOUCHER_QUEUE } from "@/modules/integrations/tally/posting/tally-queue.constants";
 import { QueueStatsDto, QueueCountsDto, QueueRatesDto, QueueStatsResponseDto } from "./dtos/queue-stats-response.dto";
 import { JobDetailDto, JobListResponseDto, JobState } from "./dtos/job-detail.dto";
 
@@ -19,6 +20,7 @@ export class QueueMonitoringService {
         { name: "generic-mail-queue", displayName: "Generic Mail", provider: "GENERIC_QUEUE" },
         { name: "lead-followup-mail-queue", displayName: "Lead Follow-up Mail", provider: "LEAD_FOLLOWUP_QUEUE" },
         { name: "pdf-extraction-queue", displayName: "PDF Extraction", provider: "PDF_EXTRACTION_QUEUE" },
+        { name: "tally-voucher-queue", displayName: "Tally Voucher", provider: TALLY_VOUCHER_QUEUE },
     ];
 
     constructor(
@@ -27,7 +29,8 @@ export class QueueMonitoringService {
         @Inject("VIDEO_PROCESSING_QUEUE") private videoProcessingQueue: Queue,
         @Inject("GENERIC_QUEUE") private genericQueue: Queue,
         @Inject("LEAD_FOLLOWUP_QUEUE") private leadFollowupQueue: Queue,
-        @Inject("PDF_EXTRACTION_QUEUE") private pdfExtractionQueue: Queue
+        @Inject("PDF_EXTRACTION_QUEUE") private pdfExtractionQueue: Queue,
+        @Inject(TALLY_VOUCHER_QUEUE) private tallyVoucherQueue: Queue | null
     ) {}
 
     /**
@@ -41,6 +44,9 @@ export class QueueMonitoringService {
         map.set("generic-mail-queue", this.genericQueue);
         map.set("lead-followup-mail-queue", this.leadFollowupQueue);
         map.set("pdf-extraction-queue", this.pdfExtractionQueue);
+        if (this.tallyVoucherQueue) {
+            map.set("tally-voucher-queue", this.tallyVoucherQueue);
+        }
         return map;
     }
 

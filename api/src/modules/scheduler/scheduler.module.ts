@@ -6,6 +6,8 @@ import { FixedExpensesModule } from "@/modules/accounts/fixed-expenses/fixed-exp
 import { LoggerModule } from "@/logger/logger.module";
 import { PaymentRequestsModule } from "@/modules/tendering/payment-requests/payment-requests.module";
 import { FollowupSchedulerModule } from "@/modules/follow-up/follow-up-scheduler.module";
+import { TallyServiceModule } from "@/modules/integrations/tally/tally-service.module";
+import { TallySyncScheduler } from "@/modules/integrations/tally/posting/tally-sync.scheduler";
 import { EmailModule } from "@/modules/email/email.module";
 import { EmailRetryCron } from "@/modules/email/cron/email-retry.cron";
 import { AccountChecklistScheduler } from "./account-checklist.scheduler";
@@ -22,6 +24,7 @@ import { FixedExpenseHistoryRolloverScheduler } from "./fixed-expense-history-ro
         LoggerModule,
         PaymentRequestsModule,
         EmailModule,
+        TallyServiceModule,
     ],
     providers: [
         // FollowupScheduler,
@@ -30,6 +33,7 @@ import { FixedExpenseHistoryRolloverScheduler } from "./fixed-expense-history-ro
         EmailRetryCron,
         FixedExpenseMakerRequestScheduler,
         FixedExpenseHistoryRolloverScheduler,
+        TallySyncScheduler,
     ],
 })
 export class SchedulerModule {}
