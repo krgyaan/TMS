@@ -65,8 +65,8 @@ export function formatFollowupDate(value: Date | string | null | undefined): str
 }
 
 /**
- * Builds the WhatsApp summary posted to the DCFDR group when a CRM follow-up
- * is created or updated from the Happy Calling page.
+ * Builds the WhatsApp summary posted to the VEHAPPY_CALLING group when a CRM
+ * follow-up is created or updated from the Happy Calling page.
  *
  * Pure function — no Nest dependencies — so the formatting can be unit-tested
  * without mocking OpenWA or the database.
@@ -108,7 +108,7 @@ export class LeadFollowupWhatsappNotifier {
     ) {}
 
     /**
-     * Posts a summary of the saved follow-up to GROUPS.DCFDR.
+     * Posts a summary of the saved follow-up to GROUPS.VEHAPPY_CALLING.
      *
      * Never throws: a WhatsApp failure must not block or roll back the
      * follow-up save.
@@ -139,7 +139,7 @@ export class LeadFollowupWhatsappNotifier {
                 return;
             }
 
-            await this.openwa.sendText(GROUPS.DCFDR, text);
+            await this.openwa.sendText(GROUPS.VEHAPPY_CALLING, text);
         } catch (error) {
             this.logger.error(
                 `Failed to send follow-up WhatsApp notification (followup ${followup.id}, ${source} ${sourceId}): ${error instanceof Error ? error.message : String(error)}`

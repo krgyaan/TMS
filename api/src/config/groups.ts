@@ -16,6 +16,7 @@ export const GROUPS = {
   DCBG: '120363413705645735@g.us',
   ACFDR: '120363413355536328@g.us',
   DCFDR: '120363432113417559@g.us',
+  VEHAPPY_CALLING: '120363431618235448@g.us',
 } as const;
 
 export type GroupKey = keyof typeof GROUPS;

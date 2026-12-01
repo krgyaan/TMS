@@ -146,14 +146,14 @@ describe("LeadFollowupWhatsappNotifier.notifyFollowupSaved", () => {
         service = module.get(LeadFollowupWhatsappNotifier);
     });
 
-    it("sends the formatted summary to the DCFDR group", async () => {
+    it("sends the formatted summary to the VEHAPPY_CALLING group", async () => {
         select.mockReturnValueOnce(selectChain([leadDisplay])).mockReturnValueOnce(selectChain([{ name: "Jane Smith" }]));
 
         await service.notifyFollowupSaved(baseParams);
 
         expect(sendText).toHaveBeenCalledTimes(1);
         const [group, text] = sendText.mock.calls[0] as [string, string];
-        expect(group).toBe(GROUPS.DCFDR);
+        expect(group).toBe(GROUPS.VEHAPPY_CALLING);
         expect(text).toContain("*CRM Follow-up Created*");
         expect(text).toContain("Company: Acme Pvt Ltd");
         expect(text).toContain("Details: Discussed pricing");
