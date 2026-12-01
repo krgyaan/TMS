@@ -7,6 +7,7 @@ import { AccountChecklistWorkerModule } from "./modules/accounts/account-checkli
 import { VideoProcessingWorkerModule } from "./modules/hrms/training/worker/video-processing-worker.module";
 import { GenericMailWorkerModule } from "./modules/scheduler/generic-mail-worker.module";
 import { LeadFollowupWorkerModule } from "./modules/crm/leadfollowup/lead-followup-worker.module";
+import { TallyWorkerModule } from "./modules/integrations/tally/posting/tally-worker.module";
 
 async function bootstrap() {
     const workers = [
@@ -15,6 +16,7 @@ async function bootstrap() {
         { name: "VideoProcessing", module: VideoProcessingWorkerModule },
         { name: "GenericMail", module: GenericMailWorkerModule },
         { name: "LeadFollowup", module: LeadFollowupWorkerModule },
+        { name: "Tally", module: TallyWorkerModule },
     ];
 
     const started: string[] = [];

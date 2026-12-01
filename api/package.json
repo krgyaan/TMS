@@ -36,6 +36,7 @@
         "type-check:watch": "tsc --noEmit --watch",
         "tally:check": "tsx scripts/tally-check.ts",
         "tally:preview": "tsx -r tsconfig-paths/register scripts/tally-preview.ts",
+        "tally:preflight": "tsx -r tsconfig-paths/register scripts/tally-preflight.ts",
         "tally:sync-ledgers": "tsx -r tsconfig-paths/register scripts/tally-sync-ledgers.ts",
         "tally:link-employee-ledgers": "tsx -r tsconfig-paths/register scripts/tally-link-employee-ledgers.ts",
         "tally:check-categories": "tsx -r tsconfig-paths/register scripts/tally-check-categories.ts",

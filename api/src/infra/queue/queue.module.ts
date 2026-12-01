@@ -2,6 +2,7 @@ import { Module, Global } from "@nestjs/common";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { ConfigService } from "@nestjs/config";
+import { TALLY_VOUCHER_QUEUE, TALLY_VOUCHER_QUEUE_NAME } from "@/modules/integrations/tally/posting/tally-queue.constants";
 
 @Global()
 @Module({
@@ -99,7 +100,35 @@ import { ConfigService } from "@nestjs/config";
                 return new Queue("pdf-extraction-queue", { connection });
             },
         },
+        {
+            provide: TALLY_VOUCHER_QUEUE,
+            inject: ["REDIS_CONNECTION"],
+            useFactory: (connection: IORedis | null) => {
+                if (!connection) {
+                    return null;
+                }
+
+                return new Queue(TALLY_VOUCHER_QUEUE_NAME, {
+                    connection,
+                    defaultJobOptions: {
+                        attempts: 3,
+                        backoff: { type: "exponential", delay: 30_000 },
+                        removeOnComplete: { count: 1000, age: 7 * 24 * 3600 },
+                        removeOnFail: { count: 5000, age: 30 * 24 * 3600 },
+                    },
+                });
+            },
+        },
     ],
-    exports: ["FOLLOWUP_QUEUE", "CHECKLIST_QUEUE", "VIDEO_PROCESSING_QUEUE", "GENERIC_QUEUE", "LEAD_FOLLOWUP_QUEUE", "PDF_EXTRACTION_QUEUE", "REDIS_CONNECTION"],
+    exports: [
+        "FOLLOWUP_QUEUE",
+        "CHECKLIST_QUEUE",
+        "VIDEO_PROCESSING_QUEUE",
+        "GENERIC_QUEUE",
+        "LEAD_FOLLOWUP_QUEUE",
+        "PDF_EXTRACTION_QUEUE",
+        TALLY_VOUCHER_QUEUE,
+        "REDIS_CONNECTION",
+    ],
 })
-export class QueueModule { }
+export class QueueModule {}
