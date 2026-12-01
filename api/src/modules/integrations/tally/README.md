@@ -7,8 +7,9 @@ module instead of building their own Tally calls.
 Phase 0 contains connection/company checks and idempotent master operations.
 Phase 1 adds the sync schema, money/date helpers, imprest mappings and a
 read-only voucher snapshot source. Phase 2 adds synchronous journal-voucher
-posting (idempotent, with lookup/unknown-outcome reconciliation). The queue
-worker and scheduler remain Phase 3.
+posting (idempotent, with lookup/unknown-outcome reconciliation). Phase 3 adds
+the ledger preflight checkpoint, the BullMQ posting queue/worker, and the
+reconcile/ledger-sync scheduler.
 
 ## Configuration
 
@@ -30,6 +31,7 @@ fast and names any missing variable.
 | `TALLY_MAX_RETRIES` | `3` | Reserved for read retries in later phases. |
 | `TALLY_RETRY_BASE_DELAY_MS` | `500` | Reserved for exponential backoff in later phases. |
 | `TALLY_VOUCHER_OPTIONAL` | `true` | Create imprest journals as optional vouchers (not posted to books until regularized in Tally). |
+| `TALLY_VOUCHER_QUEUE_ENABLED` | `false` | Enqueue voucher posting through BullMQ (`tally-voucher-queue`); requires the worker process. |
 
 Placeholders live in `api/.env.example`. `api/.env` stays git-ignored.
 
@@ -37,6 +39,8 @@ Placeholders live in `api/.env.example`. `api/.env` stays git-ignored.
 
 ```
 src/modules/integrations/tally/
+  tally.module.ts                 HTTP controller + re-exports the service context
+  tally-service.module.ts         service-only context for workers/schedulers (no controllers)
   client/tally.client.ts          health, ping, company list/check, import/export
   masters/tally-masters.service.ts exists/get/list/ensure for group, ledger, cost centre
   masters/name.util.ts            single place for name normalisation/comparison
@@ -57,8 +61,13 @@ src/modules/integrations/tally/
   sources/imprest-voucher.source.ts      read-only accounts-signed voucher source
   sources/voucher-snapshot.builder.ts    posting lines, problems, sha256 fingerprint
   xml/voucher-xml.builder.ts             journal import XML, lookup request, entity escaping
+  preflight/preflight.plan.ts            pure ledger checkpoint (existence + active)
+  preflight/tally-voucher-preflight.service.ts  DB-backed preflight for one voucher
   posting/tally-sync-ledger.store.ts     idempotency row + tally_status updates
-  posting/tally-voucher-posting.service.ts  synchronous post + unknown-outcome flow
+  posting/tally-voucher-posting.service.ts  post + unknown-outcome flow
+  posting/tally-voucher-queue.service.ts BullMQ producer (preflight + dedupe)
+  posting/tally-voucher.worker.ts        BullMQ worker: post/reconcile/sync-ledgers
+  posting/tally-sync.scheduler.ts        cron that enqueues reconcile + ledger sync
   posting/tally-voucher-reconciler.ts    resolves unknown_outcome by lookup
 ```
 
@@ -181,6 +190,30 @@ posting lines, totals and blocking problem codes. It reads the database only
 and never calls TallyPrime. Exits non-zero when any voucher is not postable;
 `UNMAPPED_CATEGORY` means the category is missing from `categoryLedgers`.
 
+### Ledger preflight checkpoint
+
+```bash
+cd api
+pnpm tally:preflight --from=2026-04-01 --to=2026-06-30
+pnpm tally:preflight --voucher=1404
+```
+
+Read-only checkpoint the API runs before posting. It keeps the snapshot problems
+and adds:
+
+| Code | Meaning |
+|---|---|
+| `MISSING_TALLY_LEDGER` | A final Dr./Cr. ledger is absent from `tally_ledgers`. |
+| `INACTIVE_TALLY_LEDGER` | The ledger exists but is marked inactive by the last sync. |
+
+Cost centres are intentionally not checked against a stored master: a missing
+Tally cost centre is still reported by the import as a `LINEERROR`. Run
+`pnpm tally:sync-ledgers` after creating/fixing a ledger in TallyPrime.
+
+The preview page shows the ledger check result and disables Confirm until it
+passes. `POST /imprest/voucher/:id/post-tally` rejects a failing voucher with
+the problem codes.
+
 ### Voucher posting (Phase 2)
 
 ```bash
@@ -211,6 +244,26 @@ The accounts UI uses the same flow: after accounts approval it opens
 `GET /imprest/voucher/:id/journal-preview` (aggregated Dr./Cr. entries, the
 exact journal the XML builder will send) and the reviewer confirms with
 `POST /imprest/voucher/:id/post-tally` (permission `accounts.imprests`).
+
+### Queue and scheduler (Phase 3)
+
+Set `TALLY_VOUCHER_QUEUE_ENABLED=true` to enqueue `post-tally` instead of
+posting synchronously. The API runs preflight, claims the `tally_sync_ledger`
+row as `queued`, and adds a BullMQ job to `tally-voucher-queue`; the worker
+process (`pnpm start:worker`) re-runs preflight, marks `processing`, calls the
+same posting service, and writes the terminal `posted` / `posted_optional` /
+`failed` / `unknown_outcome` state. The preview page polls while the voucher is
+`queued`/`processing`.
+
+- Worker concurrency is 1 because TallyPrime is serial.
+- A retried attempt is never resent blindly: if the previous attempt left the row
+  `processing`, the worker records `unknown_outcome` and the reconciler looks the
+  voucher up before any resend. Tally business outcomes are not retried blindly.
+- The scheduler runs whenever Tally is enabled (it requires the worker
+  process): reconcile every 10 minutes (`unknown_outcome` and
+  `posted_optional`) and ledger sync daily at 02:00. Postgres advisory locks
+  and stable per-slot job ids make both safe with multiple API replicas.
+- `tally_sync_jobs` remains unused; BullMQ is the queue of record.
 
 ## Safety properties
 
@@ -299,14 +352,17 @@ enum conflicts so it cannot run non-interactively.
 
 - [ ] Trial Balance and ledger/group/cost-centre balance exports (deferred)
 
-### Phase 3 - sync modes and queue
+### Phase 3 - preflight, queue and scheduler (delivered)
 
-- [ ] Postgres queue with `FOR UPDATE SKIP LOCKED`, FIFO per company
-- [ ] Dependency ordering (masters before the voucher that needs them)
-- [ ] Bounded retries with exponential backoff + jitter, dead-letter review
-- [ ] `sync`, `flush`, `status`; `TALLY_SYNC_MODE` and per-call override
-- [ ] Scheduled drain with a re-entrancy lock
-- [ ] Authed flush endpoint and CLI
+- [x] Ledger preflight service + API/UI checkpoint + `pnpm tally:preflight`
+- [x] BullMQ `tally-voucher-queue` producer behind `TALLY_VOUCHER_QUEUE_ENABLED`
+- [x] Worker: `post-voucher`, `reconcile-vouchers`, `sync-ledgers` (concurrency 1)
+- [x] `queued` / `processing` sync statuses; double-click dedupe via conditional upsert
+- [x] Scheduler: reconcile every 10 minutes, ledger sync daily 02:00
+- [x] Advisory locks + stable job ids for multi-replica safety
+- [x] Queue monitoring and `worker:tally` heartbeat
+- [ ] Add the queue to deployment health checks/alerts
+- [ ] Bulk-post the cleaned backlog (current backlog is not queue-ready)
 
 ### Open items to confirm against the real TallyPrime
 
