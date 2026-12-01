@@ -20,6 +20,7 @@ const config: TallyConfig = {
     maxRetries: 3,
     retryBaseDelayMs: 500,
     voucherOptional: true,
+    voucherQueueEnabled: false,
 };
 
 const logger: TallyLogger = { info: () => {}, warn: () => {}, error: () => {} };
@@ -227,9 +228,7 @@ describe("TallyVoucherPostingService", () => {
         expect(result.status).toBe("posted_optional");
         expect(result.message).toMatch(/already existed/);
         expect(client.findVoucher).toHaveBeenCalled();
-        expect(store.recordPosted).toHaveBeenCalledWith(
-            expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: "guid-dup", status: "posted_optional" })
-        );
+        expect(store.recordPosted).toHaveBeenCalledWith(expect.objectContaining({ tallyVoucherNumber: "VE/26/V581", tallyVoucherGuid: "guid-dup", status: "posted_optional" }));
     });
 
     it("records unknown_outcome when Tally reports an existing voucher but the lookup misses", async () => {
