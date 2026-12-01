@@ -36,6 +36,8 @@ interface PaymentSectionProps {
     isEditMode?: boolean;
     defaultMode?: string;
     tenderId?: number;
+    required?: boolean;
+    hideModeSelection?: boolean;
 }
 
 const OLD_ENTRY_MODES = ['DD', 'FDR', 'BG', 'CHEQUE'];
@@ -51,6 +53,8 @@ export function PaymentSection({
     isEditMode = false,
     defaultMode,
     tenderId = 0,
+    required = true,
+    hideModeSelection = false,
 }: PaymentSectionProps) {
     console.log("PaymentSection Props:", { purpose, allowedModes, amount, type, courierData, defaultPurpose, isEditMode, defaultMode });
     const { control, watch, setValue } = useFormContext();
@@ -125,6 +129,18 @@ export function PaymentSection({
         }
     }, [selectedMode, courierData, setValue, purpose, isEditMode, watch]);
 
+    if (hideModeSelection) {
+        return (
+            <div className="border rounded-lg p-6 bg-muted/20">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold">
+                        {purpose === 'EMD' ? 'EMD' : purpose === 'TENDER_FEES' ? 'Tender Fee' : 'Processing Fee'} {amount > 0 ? `of ${formatINR(amount)}` : ''}
+                    </h3>
+                </div>
+            </div>
+        );
+    }
+
     if (filteredModes.length === 0 && type == 'TMS') {
         return (
             <div className="border rounded-lg p-6 bg-muted/20">
@@ -148,7 +164,12 @@ export function PaymentSection({
                 </h3>
             </div>
 
-            <FieldWrapper control={control} name={`${purpose}.mode`} label="Select Payment Mode">
+            <FieldWrapper
+                control={control}
+                name={`${purpose}.mode`}
+                label={required ? 'Select Payment Mode *' : 'Select Payment Mode (optional)'}
+                description={required ? undefined : 'Leave blank if the EMD is provided as a Surety Bond.'}
+            >
                 {() => (
                     <RadioGroup
                         value={selectedMode || ''}
