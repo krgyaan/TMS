@@ -43,6 +43,9 @@ export function mapVwoFormToCreateDTO(
         products: values.products
             .filter(p => p.description && p.qty !== null && p.rate !== null && p.qty > 0)
             .map(p => ({
+                inventoryItemId: p.inventoryItemId ?? null,
+                itemCode: p.itemCode?.trim() || undefined,
+                hsnSac: p.hsnSac?.trim() || undefined,
                 description: p.description,
                 qty: p.qty!,
                 rate: p.rate!,
@@ -86,6 +89,9 @@ export function mapVwoFormToUpdateDTO(
         products: values.products
             .filter(p => p.description && p.qty !== null && p.rate !== null && p.qty > 0)
             .map(p => ({
+                inventoryItemId: p.inventoryItemId ?? null,
+                itemCode: p.itemCode?.trim() || undefined,
+                hsnSac: p.hsnSac?.trim() || undefined,
                 description: p.description,
                 qty: p.qty!,
                 rate: p.rate!,

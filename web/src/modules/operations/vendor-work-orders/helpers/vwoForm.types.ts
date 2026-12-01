@@ -84,6 +84,9 @@ export interface CreateVendorWorkOrderDTO {
     shipToGst?: string;
     shipToPan?: string;
     products: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string;
+        hsnSac?: string;
         description: string;
         qty: number;
         rate: number;
@@ -124,6 +127,9 @@ export interface UpdateVendorWorkOrderDTO {
     shipToGst?: string;
     shipToPan?: string;
     products: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string;
+        hsnSac?: string;
         description: string;
         qty: number;
         rate: number;

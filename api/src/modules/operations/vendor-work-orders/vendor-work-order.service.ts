@@ -14,6 +14,7 @@ import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.servi
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
@@ -69,6 +70,41 @@ export class VendorWorkOrderService {
         }
 
         return `${prefix}/WO${next.toString().padStart(4, "0")}`;
+    }
+
+    private normalizeInventoryItemId(value: unknown): number | null {
+        const id = Number(value);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    }
+
+    /**
+     * Item code and HSN are snapshotted from Item Master for linked items, mirroring the PO flow.
+     */
+    private async resolveInventoryMeta(
+        products: any[],
+    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(
+            products
+                .map(product => this.normalizeInventoryItemId(product?.inventoryItemId))
+                .filter((id): id is number => id !== null),
+        )];
+        if (ids.length === 0) return new Map();
+
+        const rows = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                hsnCode: inventoryItems.hsnCode,
+            })
+            .from(inventoryItems)
+            .where(inArray(inventoryItems.id, ids));
+
+        const meta = new Map(rows.map(row => [row.id, { itemCode: row.itemCode, hsnCode: row.hsnCode }]));
+        const missingIds = ids.filter(id => !meta.has(id));
+        if (missingIds.length > 0) {
+            throw new BadRequestException(`Invalid inventory item id(s): ${missingIds.join(", ")}`);
+        }
+        return meta;
     }
 
     async create(body: any, userId: number) {
@@ -141,6 +177,7 @@ export class VendorWorkOrderService {
         await this.syncParty(body);
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -148,10 +185,17 @@ export class VendorWorkOrderService {
                 const taxableAmount = Number((qty * rate).toFixed(2));
                 const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
                 const totalAmount = Number((taxableAmount + gstAmount).toFixed(2));
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(vendorWorkOrderItems).values({
                     vendorWorkOrderId: wo.id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: qty.toFixed(2),
                     rate: rate.toFixed(2),
                     taxableAmount: taxableAmount.toFixed(2),
@@ -284,6 +328,7 @@ export class VendorWorkOrderService {
         await this.db.delete(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -291,10 +336,17 @@ export class VendorWorkOrderService {
                 const taxableAmount = Number((qty * rate).toFixed(2));
                 const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
                 const totalAmount = Number((taxableAmount + gstAmount).toFixed(2));
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(vendorWorkOrderItems).values({
                     vendorWorkOrderId: id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: qty.toFixed(2),
                     rate: rate.toFixed(2),
                     taxableAmount: taxableAmount.toFixed(2),
