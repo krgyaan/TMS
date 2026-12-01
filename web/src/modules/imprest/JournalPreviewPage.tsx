@@ -68,7 +68,12 @@ const JournalPreviewPage: React.FC = () => {
     const alreadyCreated = data.syncStatus === "posted" || data.syncStatus === "posted_optional";
     const optionalCreated = data.syncStatus === "posted_optional";
     const outcomeUnknown = data.syncStatus === "unknown_outcome";
-    const postingBlocked = !data.postable || !data.balanced || !data.tallyEnabled || alreadyCreated || outcomeUnknown || postTerminal || !canPost;
+    const syncFailed = data.syncStatus === "failed";
+    const ledgerIssues = data.preflight.ledgers.filter(ledger => ledger.status !== "ok");
+    const postQueued = result?.status === "queued" && !alreadyCreated && !syncFailed && !outcomeUnknown;
+    const queued = data.syncStatus === "queued" || data.syncStatus === "processing" || postQueued;
+    const postingBlocked =
+        !data.postable || !data.balanced || !data.tallyEnabled || alreadyCreated || outcomeUnknown || queued || postTerminal || !canPost;
 
     return (
         <div className="space-y-4">
@@ -101,10 +106,19 @@ const JournalPreviewPage: React.FC = () => {
                                 <Badge variant="secondary">Journal</Badge>
                                 <Badge variant={data.balanced ? "secondary" : "destructive"}>{data.balanced ? "Balanced" : "Unbalanced"}</Badge>
                                 <Badge variant={data.postable ? "secondary" : "destructive"}>{data.postable ? "Postable" : "Not postable"}</Badge>
+                                <Badge variant={ledgerIssues.length > 0 ? "destructive" : "secondary"}>
+                                    {ledgerIssues.length > 0 ? `Ledger check: ${ledgerIssues.length} issue(s)` : "Ledger check passed"}
+                                </Badge>
                                 <Badge variant={data.tallyEnabled ? "secondary" : "destructive"}>{data.tallyEnabled ? "Tally enabled" : "Tally disabled"}</Badge>
                                 {data.syncStatus && (
                                     <Badge variant={optionalCreated ? "outline" : alreadyCreated ? "success" : outcomeUnknown ? "destructive" : "outline"}>
-                                        {optionalCreated ? "Optional — pending Tally approval" : data.syncStatus}
+                                        {optionalCreated
+                                            ? "Optional — pending Tally approval"
+                                            : data.syncStatus === "queued"
+                                              ? "Queued for Tally"
+                                              : data.syncStatus === "processing"
+                                                ? "Posting to Tally…"
+                                                : data.syncStatus}
                                     </Badge>
                                 )}
                             </div>
@@ -135,9 +149,24 @@ const JournalPreviewPage: React.FC = () => {
                         </div>
                     )}
 
+                    {queued && !alreadyCreated && (
+                        <div className="flex items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-800 dark:text-blue-200">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            {data.syncStatus === "processing"
+                                ? "The worker is posting this voucher to Tally. This page refreshes automatically."
+                                : "Queued for Tally posting. The worker will pick it up shortly; this page refreshes automatically."}
+                        </div>
+                    )}
+
                     {outcomeUnknown && !alreadyCreated && (
                         <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
                             <AlertCircle className="h-4 w-4" /> The previous post has an unknown outcome. Run Tally reconciliation before retrying.
+                        </div>
+                    )}
+
+                    {syncFailed && !queued && (
+                        <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                            <AlertCircle className="h-4 w-4" /> The last Tally attempt failed. Review the error and confirm again to retry.
                         </div>
                     )}
 
@@ -162,14 +191,16 @@ const JournalPreviewPage: React.FC = () => {
                         </div>
                     )}
 
-                    {result && (
+                    {result && (result.status !== "queued" || queued) && (
                         <div
                             className={`rounded-md border p-3 text-sm ${
                                 result.status === "posted" || result.status === "skipped"
                                     ? "border-green-500/30 bg-green-500/10 text-green-800 dark:text-green-200"
                                     : result.status === "posted_optional"
                                       ? "border-amber-300 bg-amber-50 text-amber-800"
-                                      : "border-destructive/30 bg-destructive/5 text-destructive"
+                                      : result.status === "queued"
+                                        ? "border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-200"
+                                        : "border-destructive/30 bg-destructive/5 text-destructive"
                             }`}
                         >
                             {result.message}
@@ -225,21 +256,37 @@ const JournalPreviewPage: React.FC = () => {
 
                     <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 p-3 backdrop-blur">
                         <div className="text-sm text-muted-foreground">
-                            {optionalCreated
-                                ? "Created as optional — regularize it in the Tally Day Book. Ledger mapping is locked."
-                                : alreadyCreated
-                                  ? "This voucher is already posted; ledger mapping is locked."
-                                  : outcomeUnknown
-                                    ? "Unknown outcome — reconcile before retrying."
-                                    : data.postable && data.balanced && data.tallyEnabled
-                                      ? data.optional
-                                          ? "Dr. and Cr. will be created as an optional voucher (not posted to books)."
-                                          : "Dr. and Cr. will be sent to Tally as shown above."
-                                      : "Posting is disabled until the checks above pass."}
+                            {queued
+                                ? "Queued for Tally posting — this page will update automatically."
+                                : optionalCreated
+                                  ? "Created as optional — regularize it in the Tally Day Book. Ledger mapping is locked."
+                                  : alreadyCreated
+                                    ? "This voucher is already posted; ledger mapping is locked."
+                                    : outcomeUnknown
+                                      ? "Unknown outcome — reconcile before retrying."
+                                      : data.postable && data.balanced && data.tallyEnabled
+                                        ? data.queueEnabled
+                                            ? "The voucher will be queued and posted by the worker."
+                                            : data.optional
+                                              ? "Dr. and Cr. will be created as an optional voucher (not posted to books)."
+                                              : "Dr. and Cr. will be sent to Tally as shown above."
+                                        : "Posting is disabled until the checks above pass."}
                         </div>
                         <Button onClick={() => postMutation.mutate()} disabled={postingBlocked || postMutation.isPending}>
-                            {postMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                            {data.optional ? "Confirm & Post as Optional" : "Confirm & Post to Tally"}
+                            {postMutation.isPending || queued ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <Send className="mr-2 h-4 w-4" />
+                            )}
+                            {queued
+                                ? "Queued for posting"
+                                : data.queueEnabled
+                                  ? data.optional
+                                      ? "Confirm & Queue as Optional"
+                                      : "Confirm & Queue for Tally"
+                                  : data.optional
+                                    ? "Confirm & Post as Optional"
+                                    : "Confirm & Post to Tally"}
                         </Button>
                     </div>
                 </CardContent>

@@ -193,18 +193,24 @@ export interface TallyJournalPreview {
     postable: boolean;
     problems: { code: string; message: string; imprestId?: number }[];
     tallyEnabled: boolean;
+    queueEnabled: boolean;
     optional: boolean;
     narration: string;
     reference: string;
-    syncStatus: "pending" | "posted" | "posted_optional" | "failed" | "unknown_outcome" | null;
+    syncStatus: "pending" | "queued" | "processing" | "posted" | "posted_optional" | "failed" | "unknown_outcome" | null;
     tallyVoucherNumber: string | null;
+    preflight: {
+        ready: boolean;
+        ledgers: { name: string; status: "ok" | "missing" | "inactive" }[];
+    };
 }
 
 export interface TallyVoucherPostResult {
     voucherId: number;
     voucherCode: string;
-    status: "posted" | "posted_optional" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
+    status: "queued" | "posted" | "posted_optional" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
     message: string;
+    jobId?: string | null;
     problems?: { code: string; message: string; imprestId?: number }[];
     tallyVoucherNumber?: string | null;
     tallyVoucherGuid?: string | null;

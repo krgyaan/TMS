@@ -396,6 +396,12 @@ export const useVoucherJournalPreview = (voucherId?: number) => {
         enabled: typeof voucherId === "number" && voucherId > 0,
         staleTime: 0,
         refetchOnWindowFocus: false,
+        // While the worker is posting, poll until a terminal sync status appears.
+        refetchInterval: query => {
+            const status = query.state.data?.syncStatus;
+
+            return status === "queued" || status === "processing" ? 3000 : false;
+        },
     });
 };
 
@@ -405,7 +411,9 @@ export const usePostVoucherToTally = (voucherId: number) => {
     return useMutation({
         mutationFn: () => imprestService.postVoucherToTally(voucherId),
         onSuccess: async result => {
-            if (result.status === "posted" || result.status === "skipped") {
+            if (result.status === "queued") {
+                toast.success(result.message || "Voucher queued for Tally posting");
+            } else if (result.status === "posted" || result.status === "skipped") {
                 toast.success(result.status === "posted" ? "Voucher posted to Tally" : "Voucher was already posted");
             } else if (result.status === "posted_optional") {
                 toast.success("Created as an optional voucher in Tally; regularize it in the Day Book");
