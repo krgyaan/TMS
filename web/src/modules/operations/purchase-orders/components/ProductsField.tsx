@@ -8,11 +8,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { AlertCircle, Calculator, Copy, Plus, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { AlertCircle, Calculator, Copy, Plus, Trash2, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form";
 import { calculateTotals, formatCurrency, toPoUnit } from "../helpers/purchaseOrder.mapper";
 import type { PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
+import { ProductsCsvImportDialog } from "../../products-csv/ProductsCsvImportDialog";
+import { PO_PRODUCTS_CSV, isBlankProductRow, type ProductsCsvRow } from "../../products-csv/productsCsv";
 
 interface ProductsFieldProps {
     control: Control<PurchaseOrderFormValues>;
@@ -36,6 +38,7 @@ export function ProductsField({ control }: ProductsFieldProps) {
         name: "products",
     });
 
+    const [isCsvOpen, setIsCsvOpen] = useState(false);
     const products = useWatch({ control, name: "products" }) || [];
 
     const calculations = useMemo(() => calculateTotals(products), [products]);
@@ -48,6 +51,12 @@ export function ProductsField({ control }: ProductsFieldProps) {
         const source = products[index];
         if (!source) return;
         append({ ...source });
+    };
+
+    const importProducts = (rows: ProductsCsvRow[]) => {
+        const blankIndexes = products.flatMap((product, index) => (isBlankProductRow(product) ? [index] : []));
+        if (blankIndexes.length > 0) remove(blankIndexes);
+        append(rows);
     };
 
     return (
@@ -65,10 +74,16 @@ export function ProductsField({ control }: ProductsFieldProps) {
                         Add products or services to this purchase order
                     </p>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={addProduct}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Product
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setIsCsvOpen(true)}>
+                        <Upload className="mr-2 h-4 w-4" />
+                        Import CSV
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={addProduct}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Product
+                    </Button>
+                </div>
             </div>
 
             <div className="rounded-md border overflow-x-auto">
@@ -287,6 +302,12 @@ export function ProductsField({ control }: ProductsFieldProps) {
                     </TableFooter>
                 </Table>
             </div>
+            <ProductsCsvImportDialog
+                open={isCsvOpen}
+                onOpenChange={setIsCsvOpen}
+                config={PO_PRODUCTS_CSV}
+                onImport={importProducts}
+            />
         </div>
     );
 }
