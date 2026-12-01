@@ -124,6 +124,22 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                 console.error(error);
             }
         } else {
+            const emdAmount = Number(data?.emd) || 0;
+            const emdIsSb = parseAllowedModes(data?.emdMode).some(
+                (m) => m === 'SB' || m === 'SURETY_BOND',
+            );
+
+            // EMD is only skippable when the tender's EMD is a Surety Bond.
+            // For every other EMD mode the payment request must be raised.
+            if (emdAmount > 0 && !emdIsSb && !values.EMD?.mode) {
+                form.setError('EMD.mode', {
+                    type: 'manual',
+                    message: 'EMD payment mode is required',
+                });
+                toast.error('Please select an EMD payment mode');
+                return;
+            }
+
             const payload: any = {};
 
             if (values.EMD?.mode) {
@@ -219,7 +235,15 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
     }
 
     const ALL_MODES = ['DD', 'FDR', 'BG', 'CHEQUE', 'BANK_TRANSFER', 'PORTAL'];
-    const allowedEmdModes = isEditMode ? ALL_MODES : parseAllowedModes(data?.emdMode);
+    // Surety Bond ("SB") is a non-payable EMD route: it must never appear as a
+    // selectable payment mode, and it makes the EMD section optional/skippable.
+    const emdIsSb =
+        !isEditMode &&
+        parseAllowedModes(data?.emdMode).some((m) => m === 'SB' || m === 'SURETY_BOND');
+    const allowedEmdModes = isEditMode
+        ? ALL_MODES
+        : parseAllowedModes(data?.emdMode).filter((m) => m !== 'SB' && m !== 'SURETY_BOND');
+    const emdSbOnly = hasEmd && emdIsSb && allowedEmdModes.length === 0;
     const allowedTenderFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.tenderFeeMode);
     const allowedProcessingFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.processingFeeMode);
 
@@ -276,6 +300,8 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                                 amount={emdAmount}
                                 type="TMS"
                                 tenderId={Number(tenderId) || 0}
+                                required={!emdIsSb}
+                                hideModeSelection={emdSbOnly}
                                 courierAddress={data?.courierAddress || undefined}
                                 courierData={data ? {
                                     courierName: data.courierName,
