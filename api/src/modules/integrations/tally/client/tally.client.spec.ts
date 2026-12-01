@@ -16,6 +16,7 @@ const baseConfig: TallyConfig = {
     maxRetries: 3,
     retryBaseDelayMs: 500,
     voucherOptional: true,
+    voucherQueueEnabled: false,
 };
 
 const xmlResponse = (body: string, statusCode = 200): TallyHttpResponse => ({
