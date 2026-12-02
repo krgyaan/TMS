@@ -4,7 +4,13 @@ import { openwaConfig } from "@/config/openwa.config";
 import { DRIZZLE } from "@db/database.module";
 import { OpenwaService } from "@/openwa/openwa.service";
 import type { LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
-import { buildFollowupWhatsappMessage, LeadFollowupWhatsappNotifier, type NotifyFollowupSavedParams } from "./lead-followup-whatsapp.notifier";
+import {
+    buildDailyDigestMessage,
+    buildFollowupWhatsappMessage,
+    LeadFollowupWhatsappNotifier,
+    type DailyDigestRow,
+    type NotifyFollowupSavedParams,
+} from "./lead-followup-whatsapp.notifier";
 
 function selectChain(result: unknown[]) {
     const limit = jest.fn().mockResolvedValue(result);
@@ -200,5 +206,184 @@ describe("LeadFollowupWhatsappNotifier.notifyFollowupSaved", () => {
         sendText.mockRejectedValue(new Error("boom"));
 
         await expect(service.notifyFollowupSaved(baseParams)).resolves.toBeUndefined();
+    });
+});
+
+function digestChain(result: unknown[]) {
+    const orderBy = jest.fn().mockResolvedValue(result);
+    const where = jest.fn().mockReturnValue({ orderBy });
+    const leftJoinUsers = jest.fn().mockReturnValue({ where });
+    const leftJoinHappy = jest.fn().mockReturnValue({ leftJoin: leftJoinUsers });
+    const leftJoinLeads = jest.fn().mockReturnValue({ leftJoin: leftJoinHappy });
+    const from = jest.fn().mockReturnValue({ leftJoin: leftJoinLeads });
+    return { from };
+}
+
+describe("buildDailyDigestMessage", () => {
+    const date = new Date("2026-12-01T20:00:00+05:30");
+
+    const rows: DailyDigestRow[] = [
+        {
+            id: 1,
+            source: "lead",
+            type: "call",
+            company: "Acme Pvt Ltd",
+            contact: "John Doe",
+            details: "Discussed\npricing",
+            nextFollowupDate: new Date("2026-12-05T10:00:00+05:30"),
+            actorName: "Jane Smith",
+        },
+        {
+            id: 2,
+            source: "happy_calling",
+            type: "mail",
+            company: "Globex",
+            contact: "Mary",
+            details: "Sent revised quotation",
+            actorName: "Rahul",
+        },
+    ];
+
+    it("uses the single follow-up field format for every entry", () => {
+        const text = buildDailyDigestMessage({ date, rows });
+
+        expect(text).toContain("*Happy Calling Follow-ups – 01 Dec 2026*");
+        expect(text).not.toContain("Total:");
+        expect(text).not.toContain("(Lead)");
+        expect(text).not.toContain("(Happy Calling)");
+        expect(text).not.toContain("Updated:");
+        expect(text).not.toMatch(/^\d+\./m);
+        expect(text).toContain("Type: Call\nCompany: Acme Pvt Ltd\nContact: John Doe");
+        expect(text).toContain("Details: Discussed\npricing");
+        expect(text).toContain("Next Follow-up: 05 Dec 2026");
+        expect(text).toContain("By: Jane Smith");
+        expect(text).toContain("Type: Mail\nOrganization: Globex\nContact: Mary");
+        expect(text).toContain("Details: Sent revised quotation");
+        expect(text).toContain("By: Rahul");
+    });
+
+    it("places one divider between entries and none at the edges", () => {
+        const text = buildDailyDigestMessage({ date, rows });
+        const dividers = text.split("\n").filter(line => line === "━━━━━━━━━━━━━━━━━━━━");
+
+        expect(dividers).toHaveLength(1);
+        expect(text.startsWith("━━")).toBe(false);
+        expect(text.endsWith("━━━━━━━━━━━━━━━━━━━━")).toBe(false);
+    });
+
+    it("omits empty fields", () => {
+        const text = buildDailyDigestMessage({
+            date,
+            rows: [{ id: 3, source: "happy_calling", type: "visit" }],
+        });
+
+        expect(text).toContain("Type: Visit");
+        expect(text).not.toContain("Organization:");
+        expect(text).not.toContain("Contact:");
+        expect(text).not.toContain("Details:");
+        expect(text).not.toContain("Next Follow-up:");
+        expect(text).not.toContain("By:");
+    });
+
+    it("caps the list and reports the remainder", () => {
+        const many = Array.from({ length: 52 }, (_, i) => ({
+            id: i + 1,
+            source: "lead" as const,
+            type: "call",
+            company: `Company ${i + 1}`,
+        }));
+
+        const text = buildDailyDigestMessage({ date, rows: many });
+
+        expect(text).toContain("Company: Company 50");
+        expect(text).not.toContain("Company: Company 51");
+        expect(text).toContain("…and 2 more follow-ups");
+    });
+
+    it("returns an empty string when there are no rows", () => {
+        expect(buildDailyDigestMessage({ date, rows: [] })).toBe("");
+    });
+});
+
+describe("LeadFollowupWhatsappNotifier.sendDailyDigest", () => {
+    let service: LeadFollowupWhatsappNotifier;
+    let sendText: jest.Mock;
+    let select: jest.Mock;
+    let dryRun: boolean;
+    const now = new Date("2026-12-01T20:00:00+05:30");
+
+    const digestDbRow = {
+        id: 1,
+        sourceType: "lead",
+        type: "call",
+        details: "Discussed pricing",
+        nextFollowupDate: new Date("2026-12-05T10:00:00+05:30"),
+        updatedAt: new Date("2026-12-01T16:15:00+05:30"),
+        leadCompany: "Acme Pvt Ltd",
+        happyCompany: null,
+        leadContact: "John Doe",
+        happyContact: null,
+        actorName: "Jane Smith",
+    };
+
+    beforeEach(async () => {
+        sendText = jest.fn().mockResolvedValue({ messageId: "m1" });
+        select = jest.fn();
+        dryRun = false;
+
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                LeadFollowupWhatsappNotifier,
+                { provide: OpenwaService, useValue: { sendText } },
+                { provide: DRIZZLE, useValue: { select } },
+                {
+                    provide: openwaConfig.KEY,
+                    useFactory: () => ({
+                        get OPENWA_DRY_RUN() {
+                            return dryRun;
+                        },
+                    }),
+                },
+            ],
+        }).compile();
+
+        service = module.get(LeadFollowupWhatsappNotifier);
+    });
+
+    it("sends one digest to the VEHAPPY_CALLING group", async () => {
+        select.mockReturnValueOnce(digestChain([digestDbRow]));
+
+        await service.sendDailyDigest(now);
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [group, text] = sendText.mock.calls[0] as [string, string];
+        expect(group).toBe(GROUPS.VEHAPPY_CALLING);
+        expect(text).toContain("*Happy Calling Follow-ups – 01 Dec 2026*");
+        expect(text).toContain("Type: Call\nCompany: Acme Pvt Ltd\nContact: John Doe");
+        expect(text).not.toContain("Total:");
+    });
+
+    it("does not send when there are no follow-ups today", async () => {
+        select.mockReturnValueOnce(digestChain([]));
+
+        await service.sendDailyDigest(now);
+
+        expect(sendText).not.toHaveBeenCalled();
+    });
+
+    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+        dryRun = true;
+        select.mockReturnValueOnce(digestChain([digestDbRow]));
+
+        await service.sendDailyDigest(now);
+
+        expect(sendText).not.toHaveBeenCalled();
+    });
+
+    it("swallows send errors", async () => {
+        select.mockReturnValueOnce(digestChain([digestDbRow]));
+        sendText.mockRejectedValue(new Error("boom"));
+
+        await expect(service.sendDailyDigest(now)).resolves.toBeUndefined();
     });
 });

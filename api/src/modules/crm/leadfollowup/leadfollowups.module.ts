@@ -12,6 +12,6 @@ import { LeadFollowupWhatsappNotifier } from "./lead-followup-whatsapp.notifier"
     imports: [LeadFollowupsServiceModule, AuthModule, OpenwaModule, ConfigModule.forFeature(openwaConfig)],
     controllers: [FollowupsController, HappyCallingFollowupsController, EnquiryFollowupsController],
     providers: [LeadFollowupWhatsappNotifier],
-    exports: [LeadFollowupsServiceModule],
+    exports: [LeadFollowupsServiceModule, LeadFollowupWhatsappNotifier],
 })
 export class LeadFollowupsModule {}
