@@ -18,6 +18,9 @@ const UploadBodySchema = z.object({
     context: ContextSchema,
 });
 
+// Hard ceiling per upload request; each context still enforces its own maxFiles.
+const MAX_FILES_PER_UPLOAD = 35;
+
 @Controller('files')
 export class FileUploadController {
     constructor(private readonly service: FileUploadService) { }
@@ -50,7 +53,7 @@ export class FileUploadController {
     @Post('upload')
     @HttpCode(HttpStatus.CREATED)
     @UseInterceptors(
-        FilesInterceptor('files', 10, {
+        FilesInterceptor('files', MAX_FILES_PER_UPLOAD, {
             limits: { fileSize: 25 * 1024 * 1024 }, // 25MB max
         }),
     )
