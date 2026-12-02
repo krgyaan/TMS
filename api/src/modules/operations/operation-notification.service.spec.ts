@@ -108,12 +108,12 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
         expect(text).toContain("- Value (preGST): N/A");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsCreated(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -183,12 +183,12 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
         expect(text).not.toContain("click here to view full details");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsUpdated(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -257,12 +257,12 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
         expect(text).toContain("- Notes: N/A");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsRevised(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 

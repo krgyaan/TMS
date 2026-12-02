@@ -1,8 +1,6 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
+import { Injectable, Logger } from '@nestjs/common';
 import { OpenwaService } from '../../openwa/openwa.service';
 import { GROUPS, TEAM_TENDER_GROUPS } from '../../config/groups';
-import { openwaConfig } from '../../config/openwa.config';
 import { WhatsappJidResolver } from '../notifications/helpers/whatsapp-jid.resolver';
 import { PublicLinkService } from '../public-notifications/public-link.service';
 
@@ -31,7 +29,6 @@ export class TenderNotificationService {
   constructor(
     private readonly openwa: OpenwaService,
     private readonly jidResolver: WhatsappJidResolver,
-    @Inject(openwaConfig.KEY) private readonly config: ConfigType<typeof openwaConfig>,
     private readonly publicLink: PublicLinkService,
   ) {}
 
@@ -55,11 +52,6 @@ export class TenderNotificationService {
 
     const groupText = this.formatAllocationMessage(data, detailsUrl);
     const dmText = this.formatAllocationDirectMessage(data, detailsUrl);
-
-    if (this.config.OPENWA_DRY_RUN) {
-      this.logger.log(`[DRY_RUN] Tender allocation WhatsApp notification:\n${groupText}`);
-      return;
-    }
 
     try {
       const jid = await this.jidResolver.toJid(data.teamMemberId);
