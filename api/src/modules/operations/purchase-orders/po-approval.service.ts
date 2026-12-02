@@ -396,6 +396,8 @@ export class PoApprovalService {
                     sellerName: po.sellerName,
                     grandTotal: round2(grandTotal).toFixed(2),
                     projectName: po.projectName,
+                    tdsPercentage: po.tdsPercentage ?? null,
+                    amountAfterTds: po.amountAfterTds ?? null,
                     tlStatus: 1,
                     tlComment: comment,
                     actedBy: user.id,
