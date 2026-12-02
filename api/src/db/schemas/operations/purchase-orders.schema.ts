@@ -61,6 +61,10 @@ export const purchaseOrders = pgTable(
         closedAt: timestamp("closed_at", { withTimezone: true }),
         closedBy: bigint("closed_by", { mode: "number" }),
         closureNote: text("closure_note"),
+        // Vendor copy recipients, chosen by the TL at approval (never the create/edit form).
+        vendorSendEmails: jsonb("vendor_send_emails").$type<string[]>().notNull().default([]),
+        vendorSendNumbers: jsonb("vendor_send_numbers").$type<string[]>().notNull().default([]),
+        vendorCopySentAt: timestamp("vendor_copy_sent_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         generatedPdfVersions: jsonb("generated_pdf_versions").notNull().default({}),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
