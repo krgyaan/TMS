@@ -1,15 +1,17 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { ConfigType } from "@nestjs/config";
+import { ConfigService, type ConfigType } from "@nestjs/config";
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { openwaConfig } from "@/config/openwa.config";
 import { GROUPS } from "@/config/groups";
 import { OpenwaService } from "@/openwa/openwa.service";
+import { UrlShortenerService } from "@/modules/url-shortener/url-shortener.service";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@/db";
 import { leads } from "@db/schemas/crm/leads.schema";
 import { happyCalling } from "@db/schemas/crm/happy-calling.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { leadFollowups, type LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
+import type { LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
 import { getIstDayBounds } from "@/utils/ist-date";
 
 export type FollowupNotificationSource = "lead" | "happy_calling";
@@ -133,6 +135,46 @@ export function buildFollowupWhatsappMessage(input: FollowupMessageInput): strin
     return [`*${title}*`, "", ...buildFollowupFieldLines(input)].join("\n");
 }
 
+export interface EnquiryMessageInput {
+    organizationName?: string | null;
+    enqName?: string | null;
+    enquiryNumber?: string | null;
+    approxValue?: number | string | null;
+    viewUrl?: string | null;
+}
+
+export function formatIndianCurrency(value: number | string | null | undefined): string | null {
+    if (value === null || value === undefined || value === "") return null;
+    const amount = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(amount)) return null;
+    return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * Builds the WhatsApp summary posted to VEACDCBD when an enquiry is created.
+ *
+ * Pure function — no Nest dependencies — so the formatting can be unit-tested
+ * without mocking OpenWA or the database.
+ */
+export function buildEnquiryWhatsappMessage(input: EnquiryMessageInput): string {
+    const organization = clean(input.organizationName) ?? "—";
+    const lines: string[] = [`Congrats!! We got new Enquiry From ${organization}`];
+
+    const enqName = clean(input.enqName);
+    if (enqName) lines.push(`Enquiry Name : ${enqName}`);
+
+    const enquiryNumber = clean(input.enquiryNumber);
+    if (enquiryNumber) lines.push(`Enquiry No. : ${enquiryNumber}`);
+
+    const approxValue = formatIndianCurrency(input.approxValue);
+    if (approxValue) lines.push(`Value : ${approxValue}`);
+
+    const viewUrl = clean(input.viewUrl);
+    if (viewUrl) lines.push(`View Details: ${viewUrl}`);
+
+    return lines.join("\n");
+}
+
 @Injectable()
 export class LeadFollowupWhatsappNotifier {
     private readonly logger = new Logger(LeadFollowupWhatsappNotifier.name);
@@ -140,7 +182,9 @@ export class LeadFollowupWhatsappNotifier {
     constructor(
         private readonly openwa: OpenwaService,
         @Inject(openwaConfig.KEY) private readonly config: ConfigType<typeof openwaConfig>,
-        @Inject(DRIZZLE) private readonly db: DbInstance
+        @Inject(DRIZZLE) private readonly db: DbInstance,
+        private readonly configService: ConfigService,
+        private readonly urlShortener: UrlShortenerService
     ) {}
 
     /**
@@ -241,6 +285,48 @@ export class LeadFollowupWhatsappNotifier {
             await this.openwa.sendText(GROUPS.VEHAPPY_CALLING, text);
         } catch (error) {
             this.logger.error(`Failed to send Happy Calling daily digest: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+
+    /**
+     * Posts a "New Enquiry Received" message to GROUPS.VEACDCBD.
+     *
+     * Never throws: a WhatsApp failure must not block or roll back the
+     * enquiry creation.
+     */
+    async notifyEnquiryCreated(params: { enquiry: LeadEnquiry }): Promise<void> {
+        const { enquiry } = params;
+
+        try {
+            const baseUrl = (this.configService.get<string>("app.publicAppUrl") || "http://localhost:5173").replace(/\/+$/, "");
+            const fullUrl = `${baseUrl}/crm/enquiries/${enquiry.id}`;
+            const viewUrl = await this.buildEnquiryShortUrl(fullUrl);
+
+            const text = buildEnquiryWhatsappMessage({
+                organizationName: enquiry.organizationName,
+                enqName: enquiry.enqName,
+                enquiryNumber: enquiry.enquiryNumber,
+                approxValue: enquiry.approxValue,
+                viewUrl,
+            });
+
+            if (this.config.OPENWA_DRY_RUN) {
+                this.logger.log(`[DRY_RUN] Enquiry WhatsApp notification (enquiry ${enquiry.id}):\n${text}`);
+                return;
+            }
+
+            await this.openwa.sendText(GROUPS.VEACDCBD, text);
+        } catch (error) {
+            this.logger.error(`Failed to send enquiry WhatsApp notification (enquiry ${enquiry.id}): ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+
+    private async buildEnquiryShortUrl(fullUrl: string): Promise<string> {
+        try {
+            return await this.urlShortener.shorten(fullUrl, { purpose: "crm-enquiry-view" });
+        } catch (error) {
+            this.logger.warn(`Failed to shorten enquiry link — sending the full URL instead: ${error instanceof Error ? error.message : String(error)}`);
+            return fullUrl;
         }
     }
 

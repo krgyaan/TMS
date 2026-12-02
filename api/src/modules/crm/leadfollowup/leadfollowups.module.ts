@@ -7,9 +7,10 @@ import { FollowupsController, EnquiryFollowupsController } from "./leadfollowups
 import { HappyCallingFollowupsController } from "./happy-calling.leadfollowups.controller";
 import { LeadFollowupsServiceModule } from "./leadfollowups-service.module";
 import { LeadFollowupWhatsappNotifier } from "./lead-followup-whatsapp.notifier";
+import { UrlShortenerModule } from "@/modules/url-shortener/url-shortener.module";
 
 @Module({
-    imports: [LeadFollowupsServiceModule, AuthModule, OpenwaModule, ConfigModule.forFeature(openwaConfig)],
+    imports: [LeadFollowupsServiceModule, AuthModule, OpenwaModule, ConfigModule.forFeature(openwaConfig), UrlShortenerModule],
     controllers: [FollowupsController, HappyCallingFollowupsController, EnquiryFollowupsController],
     providers: [LeadFollowupWhatsappNotifier],
     exports: [LeadFollowupsServiceModule, LeadFollowupWhatsappNotifier],

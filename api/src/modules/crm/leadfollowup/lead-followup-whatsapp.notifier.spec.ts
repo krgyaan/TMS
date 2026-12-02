@@ -1,11 +1,15 @@
+import { ConfigService } from "@nestjs/config";
 import { Test, TestingModule } from "@nestjs/testing";
 import { GROUPS } from "@/config/groups";
 import { openwaConfig } from "@/config/openwa.config";
 import { DRIZZLE } from "@db/database.module";
 import { OpenwaService } from "@/openwa/openwa.service";
+import { UrlShortenerService } from "@/modules/url-shortener/url-shortener.service";
 import type { LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
+import type { LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
 import {
     buildDailyDigestMessage,
+    buildEnquiryWhatsappMessage,
     buildFollowupWhatsappMessage,
     LeadFollowupWhatsappNotifier,
     type DailyDigestRow,
@@ -138,6 +142,8 @@ describe("LeadFollowupWhatsappNotifier.notifyFollowupSaved", () => {
                 LeadFollowupWhatsappNotifier,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: { select } },
+                { provide: ConfigService, useValue: { get: () => "https://tms.example.com" } },
+                { provide: UrlShortenerService, useValue: { shorten: jest.fn((url: string) => Promise.resolve(url)) } },
                 {
                     provide: openwaConfig.KEY,
                     useFactory: () => ({
@@ -336,6 +342,8 @@ describe("LeadFollowupWhatsappNotifier.sendDailyDigest", () => {
                 LeadFollowupWhatsappNotifier,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: { select } },
+                { provide: ConfigService, useValue: { get: () => "https://tms.example.com" } },
+                { provide: UrlShortenerService, useValue: { shorten: jest.fn((url: string) => Promise.resolve(url)) } },
                 {
                     provide: openwaConfig.KEY,
                     useFactory: () => ({
@@ -385,5 +393,150 @@ describe("LeadFollowupWhatsappNotifier.sendDailyDigest", () => {
         sendText.mockRejectedValue(new Error("boom"));
 
         await expect(service.sendDailyDigest(now)).resolves.toBeUndefined();
+    });
+});
+
+function makeEnquiry(overrides: Partial<LeadEnquiry> = {}): LeadEnquiry {
+    return {
+        id: 21,
+        leadId: 1,
+        happyCallingId: null,
+        tenderId: 5,
+        team: "1",
+        enqName: "BLR Transformer Oil",
+        organisationId: 3,
+        itemId: 4,
+        locationCode: "9",
+        approxValue: 150000,
+        dueDate: new Date("2026-12-05T10:00:00+05:30"),
+        siteVisitRequired: false,
+        createdBy: 7,
+        updatedBy: null,
+        orgAbbName: "ACME",
+        enquiryFile: null,
+        enquiryPhotos: null,
+        organizationName: "Acme Pvt Ltd",
+        enquiryNumber: "ENQ-2026-0001",
+        rejectionReason: null,
+        status: "New",
+        enquiryType: "Domestic",
+        costingDocument: null,
+        notes: null,
+        createdAt: new Date("2026-12-02T10:00:00+05:30"),
+        updatedAt: new Date("2026-12-02T10:00:00+05:30"),
+        ...overrides,
+    };
+}
+
+describe("buildEnquiryWhatsappMessage", () => {
+    const base = {
+        organizationName: "Acme Pvt Ltd",
+        enqName: "BLR Transformer Oil",
+        enquiryNumber: "ENQ-2026-0001",
+        approxValue: 150000,
+        viewUrl: "https://tms.example.com/n/AbC123xyz789",
+    };
+
+    it("formats an enquiry with all fields", () => {
+        const text = buildEnquiryWhatsappMessage(base);
+
+        expect(text).toBe(
+            [
+                "Congrats!! We got new Enquiry From Acme Pvt Ltd",
+                "Enquiry Name : BLR Transformer Oil",
+                "Enquiry No. : ENQ-2026-0001",
+                "Value : ₹1,50,000",
+                "View Details: https://tms.example.com/n/AbC123xyz789",
+            ].join("\n")
+        );
+    });
+
+    it("omits empty fields instead of printing placeholders", () => {
+        const text = buildEnquiryWhatsappMessage({ enqName: "BLR Transformer Oil" });
+
+        expect(text).toBe("Congrats!! We got new Enquiry From —\nEnquiry Name : BLR Transformer Oil");
+        expect(text).not.toContain("undefined");
+        expect(text).not.toContain("null");
+    });
+
+    it("formats the value in Indian notation", () => {
+        expect(buildEnquiryWhatsappMessage({ approxValue: 1250000 })).toContain("Value : ₹12,50,000");
+        expect(buildEnquiryWhatsappMessage({ approxValue: 0 })).toContain("Value : ₹0");
+    });
+});
+
+describe("LeadFollowupWhatsappNotifier.notifyEnquiryCreated", () => {
+    let service: LeadFollowupWhatsappNotifier;
+    let sendText: jest.Mock;
+    let shorten: jest.Mock;
+    let dryRun: boolean;
+
+    beforeEach(async () => {
+        sendText = jest.fn().mockResolvedValue({ messageId: "m1" });
+        shorten = jest.fn().mockResolvedValue("https://tms.example.com/n/AbC123xyz789");
+        dryRun = false;
+
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                LeadFollowupWhatsappNotifier,
+                { provide: OpenwaService, useValue: { sendText } },
+                { provide: DRIZZLE, useValue: { select: jest.fn() } },
+                { provide: ConfigService, useValue: { get: () => "https://tms.example.com/" } },
+                { provide: UrlShortenerService, useValue: { shorten } },
+                {
+                    provide: openwaConfig.KEY,
+                    useFactory: () => ({
+                        get OPENWA_DRY_RUN() {
+                            return dryRun;
+                        },
+                    }),
+                },
+            ],
+        }).compile();
+
+        service = module.get(LeadFollowupWhatsappNotifier);
+    });
+
+    it("sends the new-enquiry message with a short view link", async () => {
+        await service.notifyEnquiryCreated({ enquiry: makeEnquiry() });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [group, text] = sendText.mock.calls[0] as [string, string];
+        expect(group).toBe(GROUPS.VEACDCBD);
+        expect(text).toBe(
+            [
+                "Congrats!! We got new Enquiry From Acme Pvt Ltd",
+                "Enquiry Name : BLR Transformer Oil",
+                "Enquiry No. : ENQ-2026-0001",
+                "Value : ₹1,50,000",
+                "View Details: https://tms.example.com/n/AbC123xyz789",
+            ].join("\n")
+        );
+        expect(shorten).toHaveBeenCalledWith("https://tms.example.com/crm/enquiries/21", {
+            purpose: "crm-enquiry-view",
+        });
+    });
+
+    it("falls back to the full URL when shortening fails", async () => {
+        shorten.mockRejectedValue(new Error("shortener down"));
+
+        await service.notifyEnquiryCreated({ enquiry: makeEnquiry() });
+
+        const [, text] = sendText.mock.calls[0] as [string, string];
+        expect(text).toContain("View Details: https://tms.example.com/crm/enquiries/21");
+    });
+
+    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+        dryRun = true;
+
+        await service.notifyEnquiryCreated({ enquiry: makeEnquiry() });
+
+        expect(sendText).not.toHaveBeenCalled();
+    });
+
+    it("swallows send errors", async () => {
+        sendText.mockRejectedValue(new Error("boom"));
+
+        await expect(service.notifyEnquiryCreated({ enquiry: makeEnquiry() })).resolves.toBeUndefined();
     });
 });
