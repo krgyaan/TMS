@@ -11,7 +11,6 @@ import { FieldWrapper } from '@/components/form/FieldWrapper';
 import { NumberInput } from '@/components/form/NumberInput';
 import { SelectField } from '@/components/form/SelectField';
 import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { DateTimeInput } from '@/components/form/DateTimeInput';
 import { FileUploader } from '@/components/file-upload';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -24,10 +23,8 @@ import type { TenderInfoWithNames } from '@/modules/tendering/tenders/helpers/te
 import {
     yesNoOptions,
     commercialEvaluationOptions,
-    mafRequiredOptions,
     pbgFormOptions,
     pbgDurationOptions,
-    physicalDocTypeOptions,
 } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
 import { useDnbStatusOptions } from '@/hooks/useSelectOptions';
 import type { TenderInfoSheetFormValues, TenderInfoSheetResponse, SaveTenderInfoSheetDto } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
@@ -43,12 +40,6 @@ interface EnquiryInfoSheetFormProps {
     isTenderLoading?: boolean;
     isInfoSheetLoading?: boolean;
 }
-
-// SD "in form of" options — enquiry adds an NA option (unlike tender)
-const enquirySdFormOptions = [
-    { value: 'NA', label: 'NA' },
-    ...pbgFormOptions,
-];
 
 const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSheetFormValues => {
     const defaults = {
@@ -74,7 +65,7 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
 
         bidValidityDays: undefined,
         commercialEvaluation: undefined,
-        mafRequired: undefined,
+        mafRequired: 'NO' as const,
         reverseAuctionApplicable: undefined,
 
         paymentTermsSupply: undefined,
@@ -89,7 +80,7 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         pbgPercentage: undefined,
         pbgDurationMonths: undefined,
 
-        sdRequired: undefined,
+        sdRequired: 'NO' as 'YES' | 'NO',
         sdForm: undefined as string[] | undefined,
         securityDepositPercentage: undefined,
         sdDurationMonths: undefined,
@@ -133,7 +124,7 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
 
         clientDetailsPresent: 'YES' as 'YES' | 'NO',
         customerInContact: 'YES' as 'YES' | 'NO',
-        courierDetailsPresent: 'YES' as 'YES' | 'NO',
+        courierDetailsPresent: 'NO' as 'YES' | 'NO',
 
         clients: [
             {
@@ -205,6 +196,14 @@ export function EnquiryInfoSheetForm({
         form.reset(initialFormValues);
     }, [form, initialFormValues]);
 
+    // Courier fields are hidden on the enquiry form, but the schema requires a
+    // presence answer — keep a safe value for older rows that saved null.
+    useEffect(() => {
+        if (!form.getValues('courierDetailsPresent')) {
+            form.setValue('courierDetailsPresent', 'NO', { shouldValidate: false });
+        }
+    }, [form, initialFormValues]);
+
     const { fields: clientFields, append: appendClient, remove: removeClient } = useFieldArray({
         control: form.control,
         name: 'clients',
@@ -213,9 +212,7 @@ export function EnquiryInfoSheetForm({
     // Watch for conditional fields
     const teRecommendation = form.watch('teRecommendation');
     const pbgRequired = form.watch('pbgRequired');
-    const sdRequired = form.watch('sdRequired');
     const ldRequired = form.watch('ldRequired');
-    const physicalDocsRequired = form.watch('physicalDocsRequired');
     const deliveryTimeInstallationInclusive = form.watch('deliveryTimeInstallationInclusive');
 
     const isRecommended = teRecommendation !== 'NO';
@@ -428,20 +425,6 @@ export function EnquiryInfoSheetForm({
                                         />
                                     </div>
 
-                                    {/* MAF */}
-                                    <div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="mafRequired"
-                                            label="MAF Required"
-                                            options={mafRequiredOptions.map((option) => ({
-                                                value: String(option.value),
-                                                label: option.label,
-                                            }))}
-                                            placeholder="Select option"
-                                        />
-                                    </div>
-
                                     {/* Delivery Time Supply */}
                                     <div>
                                         <FieldWrapper
@@ -616,77 +599,6 @@ export function EnquiryInfoSheetForm({
                                         </>
                                     )}
 
-                                    {/* SD */}
-                                    <div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="sdRequired"
-                                            label="SD Required"
-                                            options={yesNoOptions}
-                                            placeholder="Select option"
-                                        />
-                                    </div>
-                                    {sdRequired === 'YES' && (
-                                        <>
-                                            <div>
-                                                <MultiSelectField
-                                                    control={form.control}
-                                                    name="sdForm"
-                                                    label="SD (in form of)"
-                                                    options={enquirySdFormOptions.map((option) => ({
-                                                        value: String(option.value),
-                                                        label: option.label,
-                                                    }))}
-                                                    placeholder="Select forms"
-                                                />
-                                            </div>
-                                            <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="securityDepositPercentage"
-                                                    label="SD %age"
-                                                >
-                                                    {(field) => (
-                                                        <NumberInput
-                                                            step={0.01}
-                                                            min={0}
-                                                            max={100}
-                                                            placeholder="Enter percentage (0-100)"
-                                                            value={
-                                                                typeof field.value === 'number'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
-                                                            onChange={field.onChange}
-                                                        />
-                                                    )}
-                                                </FieldWrapper>
-                                            </div>
-                                            <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="sdDurationMonths"
-                                                    label="SD Duration (Months)"
-                                                >
-                                                    {(field) => (
-                                                        <NumberInput
-                                                            step={1}
-                                                            placeholder="Enter months"
-                                                            value={
-                                                                typeof field.value === 'number'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
-                                                            onChange={(value) => {
-                                                                field.onChange(value === 0 ? null : value);
-                                                            }}
-                                                        />
-                                                    )}
-                                                </FieldWrapper>
-                                            </div>
-                                        </>
-                                    )}
-
                                     {/* LD */}
                                     <div>
                                         <SelectField
@@ -746,48 +658,6 @@ export function EnquiryInfoSheetForm({
                                         </>
                                     )}
 
-                                    {/* Physical Docs */}
-                                    <div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="physicalDocsRequired"
-                                            label="Physical Docs Submission Required"
-                                            options={yesNoOptions}
-                                            placeholder="Select option"
-                                        />
-                                    </div>
-                                    {physicalDocsRequired === 'YES' && (
-                                        <>
-                                            <div>
-                                                <SelectField
-                                                    control={form.control}
-                                                    name="physicalDocType"
-                                                    label="Physical Document Type"
-                                                    options={physicalDocTypeOptions}
-                                                    placeholder="Select type"
-                                                />
-                                            </div>
-                                            <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="physicalDocsDeadline"
-                                                    label="Physical Docs Submission Deadline"
-                                                >
-                                                    {(field) => (
-                                                        <DateTimeInput
-                                                            value={
-                                                                typeof field.value === 'string'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
-                                                            onChange={field.onChange}
-                                                            className="bg-background"
-                                                        />
-                                                    )}
-                                                </FieldWrapper>
-                                            </div>
-                                        </>
-                                    )}
                                 </div>
                             )}
 
@@ -893,70 +763,22 @@ export function EnquiryInfoSheetForm({
                                 ))}
                             </div>
 
-                            {/* Courier Delivery Address */}
+                            {/* TE Final Remark */}
                             <div className="space-y-4 mt-6">
-                                <h3 className="text-lg font-semibold border-b pb-2">
-                                    Courier Delivery Address
-                                </h3>
-
-                                <div className="w-1/5">
-                                    <SelectField
-                                        control={form.control}
-                                        name="courierDetailsPresent"
-                                        label="Courier Details Present"
-                                        options={yesNoOptions}
-                                        placeholder="Select option"
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <FieldWrapper control={form.control} name="courierName" label="Name">
-                                            {(field) => <Input placeholder="Contact person name" {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierPhone" label="Phone No">
-                                            {(field) => <Input placeholder="Contact phone number" {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <FieldWrapper control={form.control} name="courierAddressLine1" label="Address Line 1">
-                                            {(field) => <Input placeholder="Building, Street, etc." {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierAddressLine2" label="Address Line 2">
-                                            {(field) => <Input placeholder="Area, Landmark, etc." {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:col-span-2">
-                                        <FieldWrapper control={form.control} name="courierCity" label="City">
-                                            {(field) => <Input placeholder="City" {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierState" label="State">
-                                            {(field) => <Input placeholder="State" {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="courierPincode" label="Pin Code">
-                                            {(field) => <Input placeholder="Pin Code" {...field} value={field.value || ''} />}
-                                        </FieldWrapper>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-6 mt-2">
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="teRemark"
-                                        label="TE Final Remark"
-                                    >
-                                        {(field) => (
-                                            <textarea
-                                                className="border-input placeholder:text-muted-foreground h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                                placeholder="Enter final remarks..."
-                                                maxLength={1000}
-                                                {...field}
-                                            />
-                                        )}
-                                    </FieldWrapper>
-                                </div>
+                                <FieldWrapper
+                                    control={form.control}
+                                    name="teRemark"
+                                    label="TE Final Remark"
+                                >
+                                    {(field) => (
+                                        <textarea
+                                            className="border-input placeholder:text-muted-foreground h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                            placeholder="Enter final remarks..."
+                                            maxLength={1000}
+                                            {...field}
+                                        />
+                                    )}
+                                </FieldWrapper>
                             </div>
                         </div>
 
