@@ -1,0 +1,48 @@
+<div>
+    <p>Dear {{data.greetingName}},</p>
+    <p>
+        We have released payment against {{data.docLabel}} No. <b>{{data.docNo}}</b> for {{data.projectName}}. The payment details are below.
+    </p>
+
+    <table style="border: 1px solid black; border-collapse: collapse;">
+        <tbody>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>Payment request</b></td>
+                <td style="border: 1px solid black; padding: 5px;">{{data.paymentRequestNo}}</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>Payment date</b></td>
+                <td style="border: 1px solid black; padding: 5px;">{{data.paymentDate}}</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>UTR</b></td>
+                <td style="border: 1px solid black; padding: 5px;">{{data.utr}}</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>Payment amount</b></td>
+                <td style="border: 1px solid black; padding: 5px;">₹{{data.grossAmount}}</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>TDS deducted</b></td>
+                <td style="border: 1px solid black; padding: 5px;">₹{{data.tdsDeducted}}</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid black; padding: 5px;"><b>Net paid</b></td>
+                <td style="border: 1px solid black; padding: 5px;"><b>₹{{data.netPaid}}</b></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <br />
+    <p>Kindly confirm receipt.</p>
+    <br />
+    <div>
+        <b>Regards,</b>
+        <br />
+        {{data.oeName}}
+        <br />
+        {{data.oePhone}} | {{data.oeEmail}}
+        <br />
+        {{data.companyName}}
+    </div>
+</div>

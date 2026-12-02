@@ -1,0 +1,67 @@
+<div>
+    <p>Dear {{data.greetingName}},</p>
+    <p>
+        Please find attached {{data.docLabel}} No. <b>{{data.docNo}}</b> dated {{data.docDate}} for {{data.projectName}}.
+    </p>
+
+    {{#if data.items}}
+        <table style="border: 1px solid black; border-collapse: collapse;">
+            <thead style="background-color: #ddd;">
+                <tr>
+                    <th style="border: 1px solid black; padding: 5px;">Description</th>
+                    <th style="border: 1px solid black; padding: 5px;">Qty</th>
+                    <th style="border: 1px solid black; padding: 5px;">Unit</th>
+                    <th style="border: 1px solid black; padding: 5px;">Rate</th>
+                    <th style="border: 1px solid black; padding: 5px;">GST %</th>
+                    <th style="border: 1px solid black; padding: 5px;">Amount</th>
+                    <th style="border: 1px solid black; padding: 5px;">GST</th>
+                    <th style="border: 1px solid black; padding: 5px;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each data.items}}
+                    <tr>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.description}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.qty}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.unit}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.rate}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.gstRate}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.amount}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.gstAmount}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.total}}</td>
+                    </tr>
+                {{/each}}
+                {{#each data.charges}}
+                    <tr>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.label}}</td>
+                        <td style="border: 1px solid black; padding: 5px;"></td>
+                        <td style="border: 1px solid black; padding: 5px;"></td>
+                        <td style="border: 1px solid black; padding: 5px;"></td>
+                        <td style="border: 1px solid black; padding: 5px;"></td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.amount}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.gstAmount}}</td>
+                        <td style="border: 1px solid black; padding: 5px;">{{this.total}}</td>
+                    </tr>
+                {{/each}}
+            </tbody>
+        </table>
+    {{/if}}
+
+    <p><b>Grand Total (incl. GST): ₹{{data.grandTotal}}</b></p>
+
+    {{#if data.shipToName}}
+        <p>Ship To: {{data.shipToName}}{{#if data.shippingAddress}}, {{data.shippingAddress}}{{/if}}</p>
+    {{/if}}
+
+    <p>Kindly acknowledge receipt and confirm the delivery schedule by reply. Complete terms and conditions are in the attached PDF.</p>
+    <br />
+    <div>
+        <b>Regards,</b>
+        <br />
+        {{data.oeName}}
+        <br />
+        {{data.oePhone}} | {{data.oeEmail}}
+        <br />
+        {{data.companyName}}
+    </div>
+</div>

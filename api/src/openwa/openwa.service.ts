@@ -7,6 +7,26 @@ import {
   OpenWAServiceUnavailableError
 } from '@rmyndharis/openwa';
 import { openwaConfig } from '../config/openwa.config';
+import { DRIZZLE } from '../db/database.module';
+import type { DbInstance } from '../db';
+import { whatsappLogs, type NewWhatsappLog } from '../db/schemas/integrations/whatsapp-logs.schema';
+
+export interface WhatsappSendContext {
+  eventType?: string;
+  referenceType?: string;
+  referenceId?: number | null;
+  sentBy?: number | null;
+  recipientPhone?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+interface DeliveryEntry {
+  chatId: string;
+  messageType: 'text' | 'document' | 'image';
+  body: string;
+  attachmentName?: string;
+  ctx?: WhatsappSendContext;
+}
 
 @Injectable()
 export class OpenwaService implements OnModuleInit {
@@ -19,6 +39,7 @@ export class OpenwaService implements OnModuleInit {
   constructor(
     @Inject(openwaConfig.KEY)
     private readonly config: ConfigType<typeof openwaConfig>,
+    @Inject(DRIZZLE) private readonly db: DbInstance,
   ) {
     this.sessionId = this.config.OPENWA_SESSION_ID;
     this.client = new OpenWAClient({
@@ -49,13 +70,14 @@ export class OpenwaService implements OnModuleInit {
 
   // ---- Public API ----
 
-  /** Send a text message (individual or group) */
+  /** Send a text message (individual or group). Every attempt is written to whatsapp_logs. */
   async sendText(
     chatId: string,
     text: string,
     mentions?: string[],
+    ctx?: WhatsappSendContext,
   ): Promise<{ messageId: string }> {
-    return this.withRetry(() =>
+    return this.deliver({ chatId, messageType: 'text', body: text, ctx }, () =>
       this.client.messages.sendText(this.sessionId, { chatId, text, mentions }),
     );
   }
@@ -71,9 +93,17 @@ export class OpenwaService implements OnModuleInit {
       caption?: string;
       mentions?: string[];
     },
+    ctx?: WhatsappSendContext,
   ): Promise<{ messageId: string }> {
-    return this.withRetry(() =>
-      this.client.messages.sendDocument(this.sessionId, { chatId, ...options }),
+    return this.deliver(
+      {
+        chatId,
+        messageType: 'document',
+        body: options.caption ?? '',
+        attachmentName: options.filename,
+        ctx,
+      },
+      () => this.client.messages.sendDocument(this.sessionId, { chatId, ...options }),
     );
   }
 
@@ -87,9 +117,11 @@ export class OpenwaService implements OnModuleInit {
       caption?: string;
       mentions?: string[];
     },
+    ctx?: WhatsappSendContext,
   ): Promise<{ messageId: string }> {
-    return this.withRetry(() =>
-      this.client.messages.sendImage(this.sessionId, { chatId, ...options }),
+    return this.deliver(
+      { chatId, messageType: 'image', body: options.caption ?? '', ctx },
+      () => this.client.messages.sendImage(this.sessionId, { chatId, ...options }),
     );
   }
 
@@ -99,6 +131,70 @@ export class OpenwaService implements OnModuleInit {
   }
 
   // ---- Internal ----
+
+  /**
+   * Single delivery path for every WhatsApp message. In dry-run mode the API is
+   * not called and the message is recorded as `skipped_dry_run`.
+   */
+  private async deliver(
+    entry: DeliveryEntry,
+    send: () => Promise<{ messageId: string }>,
+  ): Promise<{ messageId: string }> {
+    const base: Omit<NewWhatsappLog, 'status' | 'attempts'> = {
+      chatId: entry.chatId,
+      isGroup: entry.chatId.endsWith('@g.us'),
+      recipientPhone: entry.ctx?.recipientPhone ?? null,
+      messageType: entry.messageType,
+      body: entry.body,
+      attachmentName: entry.attachmentName ?? null,
+      eventType: entry.ctx?.eventType ?? null,
+      referenceType: entry.ctx?.referenceType ?? null,
+      referenceId: entry.ctx?.referenceId ?? null,
+      sentBy: entry.ctx?.sentBy ?? null,
+      metadata: entry.ctx?.metadata ?? {},
+    };
+
+    if (this.config.OPENWA_DRY_RUN) {
+      this.logger.log(`[DRY_RUN] WhatsApp ${entry.messageType} to ${entry.chatId}:\n${entry.body}`);
+      await this.record({ ...base, status: 'skipped_dry_run', attempts: 0 });
+      return { messageId: 'dry-run' };
+    }
+
+    let attempts = 0;
+    try {
+      const result = await this.withRetry(() => {
+        attempts += 1;
+        return send();
+      });
+      await this.record({
+        ...base,
+        status: 'sent',
+        attempts,
+        providerMessageId: result.messageId,
+        sentAt: new Date(),
+      });
+      return result;
+    } catch (error) {
+      await this.record({
+        ...base,
+        status: 'failed',
+        attempts,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  /** A log write must never block or fail the send itself. */
+  private async record(row: NewWhatsappLog): Promise<void> {
+    try {
+      await this.db.insert(whatsappLogs).values(row);
+    } catch (error) {
+      this.logger.error(
+        `Failed to write WhatsApp log for ${row.chatId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   /** Retry helper for transient errors (503, 429) */
   private async withRetry<T>(
