@@ -3,6 +3,7 @@ import { Cron } from "@nestjs/schedule";
 import { Queue } from "bullmq";
 import { getIstDateKey } from "@/utils/ist-date";
 import { LeadFollowupsService } from "./leadfollowups.service";
+import { LeadFollowupWhatsappNotifier } from "./lead-followup-whatsapp.notifier";
 
 @Injectable()
 export class LeadFollowupScheduler {
@@ -12,6 +13,7 @@ export class LeadFollowupScheduler {
         @Inject("LEAD_FOLLOWUP_QUEUE")
         private readonly queue: Queue,
         private readonly leadFollowupsService: LeadFollowupsService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
     ) {}
 
     // Daily at 9:00 AM Mon-Sat
@@ -37,6 +39,19 @@ export class LeadFollowupScheduler {
             }
         } catch (error: any) {
             this.logger.error("Lead followup scheduler error", { error: error.message });
+        }
+    }
+
+    @Cron("0 20 * * *", { timeZone: "Asia/Kolkata" })
+    async handleDailyDigest() {
+        this.logger.log("Lead followup scheduler: sending daily Happy Calling digest");
+
+        try {
+            await this.notifier.sendDailyDigest();
+        } catch (error) {
+            this.logger.error("Lead followup daily digest error", {
+                error: error instanceof Error ? error.message : String(error),
+            });
         }
     }
 }
