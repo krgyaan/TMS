@@ -16,6 +16,7 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
@@ -1145,7 +1146,15 @@ export class VendorWorkOrderService {
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
 
-        await this.db.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
+        await this.db.transaction(async tx => {
+            await tx.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
+
+            // Delete associated GST 2B reconciliation record
+            await tx
+                .delete(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${piId}: ${err}`));
+        });
         this.logger.info(`Purchase invoice deleted: ${piId} for VWO #${vwoId}`);
         return { success: true };
     }

@@ -344,6 +344,64 @@ gstAmount: gstAmount.toFixed(2),
                 .where(eq(purchaseInvoices.id, id))
                 .returning();
 
+            // Update or create GST 2B reconciliation record
+            // Convert gstAmount to string matching create-method pattern: gstAmount.toFixed(2)
+            const gstAmountNumeric = Number(row.gstAmount ?? 0);
+            const formattedGstAmount = gstAmountNumeric.toFixed(2);
+            const poId = row.purchaseOrderId;
+            const vwoId = row.vendorWorkOrderId;
+
+            // Always check for existing gst2b_reco record
+            const existingGst2b = await tx
+                .select()
+                .from(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, row.id))
+                .limit(1)
+                .then(rows => rows[0]);
+
+            if (gstAmountNumeric > 0) {
+                if (existingGst2b) {
+                    // Update existing record if poId/vwoId or gstAmount/invoiceDate changed
+                    const poChanged = existingGst2b.poId !== poId;
+                    const vwoChanged = existingGst2b.vwoId !== vwoId;
+                    const gstChanged = existingGst2b.gstAmount !== row.gstAmount;
+                    // Use existing invoiceDate from the invoice record for comparison
+                    const dateChanged = existingGst2b.invoiceDate !== (existing.invoiceDate ?? row.invoiceDate);
+
+                    if (poChanged || vwoChanged || gstChanged || dateChanged) {
+                        await tx
+                            .update(gst2bReco)
+                            .set({
+                                poId: poId as number,
+                                vwoId: vwoId as number,
+                                gstAmount: formattedGstAmount,
+                                invoiceUploadedAt: new Date(), // set to new timestamp on update
+                            })
+                            .where(eq(gst2bReco.id, existingGst2b.id));
+                    }
+                } else {
+                    // Create new GST 2B reconciliation record
+                    await tx
+                        .insert(gst2bReco)
+                        .values({
+                            projectId: row.projectId,
+                            poId,
+                            vwoId,
+                            invoiceId: row.id,
+                            invoiceDate: String(row.invoiceDate),
+                            invoiceUploadedAt: new Date(),
+                            gstAmount: formattedGstAmount,
+                        })
+                        .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${row.id}: ${err}`));
+                }
+            } else if (existingGst2b) {
+                // If gstAmount is now 0 but a gst2b_reco exists, delete it
+                await tx
+                    .delete(gst2bReco)
+                    .where(eq(gst2bReco.invoiceId, row.id))
+                    .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${row.id}: ${err}`));
+            }
+
             if (purchaseOrderId) {
                 await tryMaterializePoInventory(tx, Number(purchaseOrderId), userId ?? existing.uploadedBy ?? null);
             }
