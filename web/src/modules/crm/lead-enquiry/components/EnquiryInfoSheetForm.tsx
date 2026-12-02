@@ -27,6 +27,8 @@ import {
     pbgDurationOptions,
 } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
 import { useDnbStatusOptions } from '@/hooks/useSelectOptions';
+import { useLeadEnquiry } from '@/hooks/api/useLeadEnquiry';
+import type { EnquiryContact } from '@/modules/crm/lead-enquiry/helpers/lead-enquiry.type';
 import type { TenderInfoSheetFormValues, TenderInfoSheetResponse, SaveTenderInfoSheetDto } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
 import { TenderView } from '@/modules/tendering/tenders/components/TenderView';
 import { TenderInformationFormSchema } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.schema';
@@ -40,6 +42,19 @@ interface EnquiryInfoSheetFormProps {
     isTenderLoading?: boolean;
     isInfoSheetLoading?: boolean;
 }
+
+const mapEnquiryContactsToClients = (contacts?: EnquiryContact[] | null): TenderInfoSheetFormValues['clients'] => {
+    if (!contacts?.length) return [];
+
+    return contacts
+        .filter((contact) => contact.name?.trim())
+        .map((contact) => ({
+            clientName: contact.name.trim(),
+            clientDesignation: contact.designation ?? '',
+            clientMobile: contact.phone ?? '',
+            clientEmail: contact.email ?? '',
+        }));
+};
 
 const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSheetFormValues => {
     const defaults = {
@@ -179,13 +194,22 @@ export function EnquiryInfoSheetForm({
     const navigate = useNavigate();
     const { data: infoSheet } = useInfoSheet(tenderId);
     const rejectionReasonOptions = useDnbStatusOptions();
+    const enquiryId = tender?.enquiryId ?? null;
+    const { data: enquiry, isLoading: isEnquiryLoading } = useLeadEnquiry(enquiryId);
 
     const initialFormValues = useMemo(() => {
-        if (mode === 'create') {
-            return buildEnquiryDefaults(tender);
-        }
-        return mapResponseToForm(initialData ?? null, tender);
-    }, [initialData, tender, mode]);
+        const base = mode === 'create'
+            ? buildEnquiryDefaults(tender)
+            : mapResponseToForm(initialData ?? null, tender);
+
+        // Prefill Client Details from the contacts captured on the enquiry when
+        // the info sheet has no saved clients of its own.
+        const hasSavedClient = base.clients.some((client) => client.clientName?.trim());
+        if (hasSavedClient) return base;
+
+        const enquiryClients = mapEnquiryContactsToClients(enquiry?.contacts);
+        return enquiryClients.length > 0 ? { ...base, clients: enquiryClients } : base;
+    }, [initialData, tender, mode, enquiry]);
 
     const form = useForm<TenderInfoSheetFormValues>({
         resolver: zodResolver(TenderInformationFormSchema) as any,
@@ -234,7 +258,7 @@ export function EnquiryInfoSheetForm({
         }
     }, [deliveryTimeInstallationInclusive, form]);
 
-    const isLoading = isTenderLoading || (mode === 'edit' && isInfoSheetLoading);
+    const isLoading = isTenderLoading || (mode === 'edit' && isInfoSheetLoading) || (mode === 'create' && enquiryId != null && isEnquiryLoading);
     const createInfoSheet = useCreateInfoSheet();
     const updateInfoSheet = useUpdateInfoSheet();
     const isSubmitting = createInfoSheet.isPending || updateInfoSheet.isPending;
