@@ -1010,8 +1010,8 @@ export class ImprestAdminService {
     }
 
     /**
-     * Builds the journal exactly as it will be posted (aggregated Dr./Cr.
-     * entries) for the accounts preview page.
+     * Builds the journal exactly as it will be posted (one Dr. entry per
+     * imprest line) for the accounts preview page.
      */
     async getVoucherJournalPreview(voucherId: number): Promise<VoucherJournalPreview> {
         const snapshot = await this.voucherSource.getSnapshot(voucherId);
