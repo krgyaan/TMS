@@ -5,6 +5,7 @@ import { officeInventoryApi } from "./officeInventory.service";
 import type {
     OfficeInventoryItemPayload,
     OfficeInventoryPurchasePayload,
+    OfficeInventoryBulkPurchasePayload,
     OfficeInventoryConsumptionPayload,
     OfficeEquipmentPayload,
     OfficeEquipmentLogPayload,
@@ -220,6 +221,25 @@ export function useOfficeInventoryMutations() {
             ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log purchase")),
+    });
+
+    const createPurchasesBulk = useMutation({
+        mutationFn: (payload: OfficeInventoryBulkPurchasePayload) =>
+            officeInventoryApi.createPurchasesBulk(payload),
+        onSuccess: (_data, variables) => {
+            const count = variables.lines.length;
+            toast.success(
+                count === 1 ? "Purchase logged" : `${count} purchase entries logged`
+            );
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
+        },
+        onError: e => toast.error(getErrorMessage(e, "Failed to log purchases")),
     });
 
     const updatePurchase = useMutation({
@@ -495,6 +515,7 @@ export function useOfficeInventoryMutations() {
             updateItem,
             deleteItem,
             createPurchase,
+            createPurchasesBulk,
             updatePurchase,
             deletePurchase,
             createConsumption,
@@ -522,6 +543,7 @@ export function useOfficeInventoryMutations() {
             updateItem.isPending,
             deleteItem.isPending,
             createPurchase.isPending,
+            createPurchasesBulk.isPending,
             updatePurchase.isPending,
             deletePurchase.isPending,
             createConsumption.isPending,

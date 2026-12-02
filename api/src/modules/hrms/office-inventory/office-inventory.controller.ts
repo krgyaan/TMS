@@ -15,6 +15,7 @@ import {
     CreateItemSchema,
     UpdateItemSchema,
     CreatePurchaseSchema,
+    BulkCreatePurchaseSchema,
     UpdatePurchaseSchema,
     CreateConsumptionSchema,
     UpdateConsumptionSchema,
@@ -69,6 +70,11 @@ export class OfficeInventoryController {
     @Post("purchases")
     createPurchase(@CurrentUser("id") userId: number, @Body() body: unknown) {
         return this.service.createPurchase(userId, CreatePurchaseSchema.parse(body));
+    }
+
+    @Post("purchases/bulk")
+    createPurchasesBulk(@CurrentUser("id") userId: number, @Body() body: unknown) {
+        return this.service.createPurchasesBulk(userId, BulkCreatePurchaseSchema.parse(body));
     }
 
     @Patch("purchases/:id")

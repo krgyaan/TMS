@@ -1,3 +1,4 @@
+import { BulkCreatePurchaseSchema } from "./dto/office-inventory.dto";
 import {
     addDaysIso,
     computeEquipmentQty,
@@ -108,5 +109,41 @@ describe("OfficeInventory helpers (exact Excel formulas)", () => {
         const bounds = getCurrentWeekBounds(new Date(2026, 6, 15));
         expect(bounds.weekStart).toBe("2026-07-13");
         expect(bounds.weekEnd).toBe("2026-07-19");
+    });
+
+    it("validates BulkCreatePurchaseSchema with shared supplier and multiple item lines", () => {
+        const parsed = BulkCreatePurchaseSchema.parse({
+            purchaseDate: "2026-12-02T10:00:00.000Z",
+            supplier: "  Apex Stationery Mart  ",
+            notes: "  INV-902  ",
+            lines: [
+                { itemId: "10", qtyPurchased: "5", rate: "120" },
+                { itemId: 12, qtyPurchased: 2, rate: 45.5, notes: "  Blue pens  " },
+            ],
+        });
+
+        expect(parsed.purchaseDate).toBe("2026-12-02");
+        expect(parsed.supplier).toBe("Apex Stationery Mart");
+        expect(parsed.notes).toBe("INV-902");
+        expect(parsed.lines).toHaveLength(2);
+        expect(parsed.lines[0]).toEqual({
+            itemId: 10,
+            qtyPurchased: 5,
+            rate: 120,
+            notes: undefined,
+        });
+        expect(parsed.lines[1]).toEqual({
+            itemId: 12,
+            qtyPurchased: 2,
+            rate: 45.5,
+            notes: "Blue pens",
+        });
+
+        expect(() =>
+            BulkCreatePurchaseSchema.parse({
+                purchaseDate: "2026-12-02",
+                lines: [],
+            })
+        ).toThrow();
     });
 });

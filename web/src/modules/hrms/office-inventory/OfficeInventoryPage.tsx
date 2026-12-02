@@ -269,7 +269,7 @@ export default function OfficeInventoryPage() {
     // Only fetch queries needed for the active tab or open modal
     const needItems =
         activeTab === "item-master" || modal.type === "purchase" || modal.type === "consumption";
-    const needPurchases = activeTab === "purchases";
+    const needPurchases = activeTab === "purchases" || modal.type === "purchase";
     const needConsumptions = activeTab === "consumptions";
     const needEquipment = activeTab === "equipment" || modal.type === "equipment-log";
     const needEqLogs = activeTab === "equipment-logs";
@@ -1411,6 +1411,7 @@ export default function OfficeInventoryPage() {
                     modal={modal}
                     onClose={handleCloseModal}
                     items={items}
+                    purchases={purchases}
                     equipment={equipment}
                     appliances={appliances}
                     mutations={mutations}

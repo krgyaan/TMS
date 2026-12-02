@@ -25,6 +25,7 @@ import type {
     OfficeInventoryItemPayload,
     OfficeInventoryPurchase,
     OfficeInventoryPurchasePayload,
+    OfficeInventoryBulkPurchasePayload,
     OfficeInventoryConsumption,
     OfficeInventoryConsumptionPayload,
     OfficeEquipment,
@@ -80,6 +81,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
     createPurchase(data: OfficeInventoryPurchasePayload) {
         return this.post("/purchases", data);
+    }
+    createPurchasesBulk(data: OfficeInventoryBulkPurchasePayload) {
+        return this.post("/purchases/bulk", data);
     }
     updatePurchase(id: number, data: Partial<OfficeInventoryPurchasePayload>) {
         return this.patch(`/purchases/${id}`, data);

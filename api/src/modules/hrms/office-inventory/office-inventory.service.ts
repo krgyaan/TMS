@@ -5,7 +5,7 @@ import {
     Injectable,
     NotFoundException,
 } from "@nestjs/common";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import {
@@ -22,6 +22,7 @@ import type {
     CreateItemDto,
     UpdateItemDto,
     CreatePurchaseDto,
+    BulkCreatePurchaseDto,
     UpdatePurchaseDto,
     CreateConsumptionDto,
     UpdateConsumptionDto,
@@ -322,6 +323,36 @@ export class OfficeInventoryService {
             .returning();
 
         return created;
+    }
+
+    async createPurchasesBulk(userId: number, dto: BulkCreatePurchaseDto) {
+        const uniqueItemIds = Array.from(new Set(dto.lines.map(line => line.itemId)));
+        const existingItems = await this.db
+            .select({ id: officeInventoryItems.id })
+            .from(officeInventoryItems)
+            .where(inArray(officeInventoryItems.id, uniqueItemIds));
+
+        if (existingItems.length !== uniqueItemIds.length) {
+            const foundSet = new Set(existingItems.map(item => item.id));
+            const missingIds = uniqueItemIds.filter(id => !foundSet.has(id));
+            throw new NotFoundException(`Item(s) not found: #${missingIds.join(", #")}`);
+        }
+
+        const sharedSupplier = dto.supplier ?? null;
+        const sharedNotes = dto.notes ?? null;
+
+        const values = dto.lines.map(line => ({
+            purchaseDate: dto.purchaseDate,
+            itemId: line.itemId,
+            qtyPurchased: String(line.qtyPurchased),
+            rate: String(line.rate),
+            amount: String(round2(line.qtyPurchased * line.rate)),
+            supplier: sharedSupplier,
+            notes: line.notes ?? sharedNotes,
+            createdBy: userId,
+        }));
+
+        return this.db.insert(officeInventoryPurchases).values(values).returning();
     }
 
     async updatePurchase(id: number, dto: UpdatePurchaseDto) {

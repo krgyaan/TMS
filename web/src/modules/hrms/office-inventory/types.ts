@@ -121,6 +121,20 @@ export interface OfficeInventoryPurchasePayload {
     notes?: string | null;
 }
 
+export interface OfficeInventoryBulkPurchaseLinePayload {
+    itemId: number;
+    qtyPurchased: number;
+    rate: number;
+    notes?: string | null;
+}
+
+export interface OfficeInventoryBulkPurchasePayload {
+    purchaseDate: string;
+    supplier?: string | null;
+    notes?: string | null;
+    lines: OfficeInventoryBulkPurchaseLinePayload[];
+}
+
 export interface OfficeInventoryConsumption {
     id: number;
     consumptionDate: string;
