@@ -1,4 +1,25 @@
 import { BaseApiService } from "@/services/api/base.service";
+import {
+    mapApplianceCleaningDto,
+    mapApplianceDto,
+    mapApplianceServiceDto,
+    mapConsumptionDto,
+    mapEquipmentDto,
+    mapEquipmentLogDto,
+    mapItemDto,
+    mapPeriodReportDto,
+    mapPurchaseDto,
+    mapWeeklyTasksDto,
+    type RawOfficeApplianceCleaningDto,
+    type RawOfficeApplianceDto,
+    type RawOfficeApplianceServiceDto,
+    type RawOfficeInventoryConsumptionDto,
+    type RawOfficeEquipmentDto,
+    type RawOfficeEquipmentLogDto,
+    type RawOfficeInventoryItemDto,
+    type RawOfficeInventoryPurchaseDto,
+    type RawPeriodReportDto,
+} from "./helpers/officeInventory.mappers";
 import type {
     OfficeInventoryItem,
     OfficeInventoryItemPayload,
@@ -20,14 +41,24 @@ import type {
     WeeklyTasksDashboard,
 } from "./types";
 
+function mapArray<TRaw, TOut>(rows: TRaw[], mapper: (raw: TRaw) => TOut): TOut[] {
+    if (!Array.isArray(rows) || rows.length === 0) return [];
+    const out = new Array<TOut>(rows.length);
+    for (let i = 0; i < rows.length; i++) {
+        out[i] = mapper(rows[i]);
+    }
+    return out;
+}
+
 class OfficeInventoryApiService extends BaseApiService {
     constructor() {
         super("/hrms/office-inventory");
     }
 
     // Items
-    listItems(): Promise<OfficeInventoryItem[]> {
-        return this.get<OfficeInventoryItem[]>("/items");
+    async listItems(): Promise<OfficeInventoryItem[]> {
+        const raw = await this.get<RawOfficeInventoryItemDto[]>("/items");
+        return mapArray(raw, mapItemDto);
     }
     getNextItemCode(category: string): Promise<{ code: string }> {
         return this.get<{ code: string }>("/items/next-code", { params: { category } });
@@ -43,8 +74,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Purchases
-    listPurchases(): Promise<OfficeInventoryPurchase[]> {
-        return this.get<OfficeInventoryPurchase[]>("/purchases");
+    async listPurchases(): Promise<OfficeInventoryPurchase[]> {
+        const raw = await this.get<RawOfficeInventoryPurchaseDto[]>("/purchases");
+        return mapArray(raw, mapPurchaseDto);
     }
     createPurchase(data: OfficeInventoryPurchasePayload) {
         return this.post("/purchases", data);
@@ -57,8 +89,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Consumptions
-    listConsumptions(): Promise<OfficeInventoryConsumption[]> {
-        return this.get<OfficeInventoryConsumption[]>("/consumptions");
+    async listConsumptions(): Promise<OfficeInventoryConsumption[]> {
+        const raw = await this.get<RawOfficeInventoryConsumptionDto[]>("/consumptions");
+        return mapArray(raw, mapConsumptionDto);
     }
     createConsumption(data: OfficeInventoryConsumptionPayload) {
         return this.post("/consumptions", data);
@@ -71,8 +104,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Equipment
-    listEquipment(): Promise<OfficeEquipment[]> {
-        return this.get<OfficeEquipment[]>("/equipment");
+    async listEquipment(): Promise<OfficeEquipment[]> {
+        const raw = await this.get<RawOfficeEquipmentDto[]>("/equipment");
+        return mapArray(raw, mapEquipmentDto);
     }
     getNextEquipmentCode(category: string): Promise<{ code: string }> {
         return this.get<{ code: string }>("/equipment/next-code", { params: { category } });
@@ -88,8 +122,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Equipment Logs
-    listEquipmentLogs(): Promise<OfficeEquipmentLog[]> {
-        return this.get<OfficeEquipmentLog[]>("/equipment-logs");
+    async listEquipmentLogs(): Promise<OfficeEquipmentLog[]> {
+        const raw = await this.get<RawOfficeEquipmentLogDto[]>("/equipment-logs");
+        return mapArray(raw, mapEquipmentLogDto);
     }
     createEquipmentLog(data: OfficeEquipmentLogPayload) {
         return this.post("/equipment-logs", data);
@@ -102,8 +137,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Appliances
-    listAppliances(): Promise<OfficeAppliance[]> {
-        return this.get<OfficeAppliance[]>("/appliances");
+    async listAppliances(): Promise<OfficeAppliance[]> {
+        const raw = await this.get<RawOfficeApplianceDto[]>("/appliances");
+        return mapArray(raw, mapApplianceDto);
     }
     getNextApplianceCode(): Promise<{ code: string }> {
         return this.get<{ code: string }>("/appliances/next-code");
@@ -119,8 +155,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Appliance Services
-    listApplianceServices(): Promise<OfficeApplianceService[]> {
-        return this.get<OfficeApplianceService[]>("/appliance-services");
+    async listApplianceServices(): Promise<OfficeApplianceService[]> {
+        const raw = await this.get<RawOfficeApplianceServiceDto[]>("/appliance-services");
+        return mapArray(raw, mapApplianceServiceDto);
     }
     createApplianceService(data: OfficeApplianceServicePayload) {
         return this.post("/appliance-services", data);
@@ -133,8 +170,9 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Appliance Cleanings
-    listApplianceCleanings(): Promise<OfficeApplianceCleaning[]> {
-        return this.get<OfficeApplianceCleaning[]>("/appliance-cleanings");
+    async listApplianceCleanings(): Promise<OfficeApplianceCleaning[]> {
+        const raw = await this.get<RawOfficeApplianceCleaningDto[]>("/appliance-cleanings");
+        return mapArray(raw, mapApplianceCleaningDto);
     }
     createApplianceCleaning(data: OfficeApplianceCleaningPayload) {
         return this.post("/appliance-cleanings", data);
@@ -147,14 +185,21 @@ class OfficeInventoryApiService extends BaseApiService {
     }
 
     // Reports & Weekly Tasks
-    getWeeklyReport(startDate?: string, category?: string): Promise<PeriodReport> {
-        return this.get<PeriodReport>("/reports/weekly", { params: { startDate, category } });
+    async getWeeklyReport(startDate?: string, category?: string): Promise<PeriodReport> {
+        const raw = await this.get<RawPeriodReportDto>("/reports/weekly", {
+            params: { startDate, category },
+        });
+        return mapPeriodReportDto(raw);
     }
-    getMonthlyReport(startDate?: string, category?: string): Promise<PeriodReport> {
-        return this.get<PeriodReport>("/reports/monthly", { params: { startDate, category } });
+    async getMonthlyReport(startDate?: string, category?: string): Promise<PeriodReport> {
+        const raw = await this.get<RawPeriodReportDto>("/reports/monthly", {
+            params: { startDate, category },
+        });
+        return mapPeriodReportDto(raw);
     }
-    getWeeklyTasks(): Promise<WeeklyTasksDashboard> {
-        return this.get<WeeklyTasksDashboard>("/reports/weekly-tasks");
+    async getWeeklyTasks(): Promise<WeeklyTasksDashboard> {
+        const raw = await this.get<WeeklyTasksDashboard>("/reports/weekly-tasks");
+        return mapWeeklyTasksDto(raw);
     }
 }
 

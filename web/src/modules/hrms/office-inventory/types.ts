@@ -67,6 +67,8 @@ export const APPLIANCE_CLEANING_TYPES: ApplianceCleaningType[] = [
     "Sanitization",
 ];
 
+export type CategoryFilter = "All" | ItemCategory | "LOW";
+
 export interface OfficeInventoryItem {
     id: number;
     category: ItemCategory;
@@ -81,6 +83,7 @@ export interface OfficeInventoryItem {
     status: "LOW STOCK" | "OK";
     createdAt: string;
     updatedAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeInventoryItemPayload {
@@ -106,6 +109,7 @@ export interface OfficeInventoryPurchase {
     supplier: string | null;
     notes: string | null;
     createdAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeInventoryPurchasePayload {
@@ -129,6 +133,7 @@ export interface OfficeInventoryConsumption {
     issuedTo: string | null;
     notes: string | null;
     createdAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeInventoryConsumptionPayload {
@@ -155,6 +160,7 @@ export interface OfficeEquipment {
     remarks: string | null;
     createdAt: string;
     updatedAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeEquipmentPayload {
@@ -182,6 +188,7 @@ export interface OfficeEquipmentLog {
     reasonNotes: string | null;
     approvedBy: string | null;
     createdAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeEquipmentLogPayload {
@@ -218,6 +225,7 @@ export interface OfficeAppliance {
     isCleaningOverdue: boolean;
     createdAt: string;
     updatedAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeAppliancePayload {
@@ -247,6 +255,7 @@ export interface OfficeApplianceService {
     nextServiceDue: string | null;
     notes: string | null;
     createdAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeApplianceServicePayload {
@@ -270,6 +279,7 @@ export interface OfficeApplianceCleaning {
     cost: number;
     notes: string | null;
     createdAt: string;
+    readonly _search?: string;
 }
 
 export interface OfficeApplianceCleaningPayload {

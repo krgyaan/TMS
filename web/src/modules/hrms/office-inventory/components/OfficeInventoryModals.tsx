@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Dialog,
     DialogContent,
@@ -48,6 +48,7 @@ import {
     type OfficeInventoryPurchase,
 } from "../types";
 import { formatINR } from "@/hooks/useINRFormatter";
+import { indexById } from "../helpers/officeInventory.mappers";
 import { officeInventoryApi } from "../officeInventory.service";
 import { formatQty, todayIso } from "../utils";
 
@@ -72,7 +73,7 @@ interface ModalsProps {
     mutations: ReturnType<typeof import("../useOfficeInventory").useOfficeInventoryMutations>;
 }
 
-export function OfficeInventoryModals({
+export const OfficeInventoryModals = memo(function OfficeInventoryModals({
     modal,
     onClose,
     items,
@@ -89,7 +90,7 @@ export function OfficeInventoryModals({
     const [itemOpening, setItemOpening] = useState("0");
 
     // --- Purchase form ---
-    const [pDate, setPDate] = useState(todayIso());
+    const [pDate, setPDate] = useState(todayIso);
     const [pItemId, setPItemId] = useState("");
     const [pQty, setPQty] = useState("");
     const [pRate, setPRate] = useState("");
@@ -97,7 +98,7 @@ export function OfficeInventoryModals({
     const [pNotes, setPNotes] = useState("");
 
     // --- Consumption form ---
-    const [cDate, setCDate] = useState(todayIso());
+    const [cDate, setCDate] = useState(todayIso);
     const [cItemId, setCItemId] = useState("");
     const [cQty, setCQty] = useState("");
     const [cIssuedTo, setCIssuedTo] = useState("");
@@ -115,7 +116,7 @@ export function OfficeInventoryModals({
     const [eqRemarks, setEqRemarks] = useState("");
 
     // --- Equipment Log form ---
-    const [elDate, setElDate] = useState(todayIso());
+    const [elDate, setElDate] = useState(todayIso);
     const [elEqId, setElEqId] = useState("");
     const [elType, setElType] = useState<EquipmentMovementType>("New Purchase");
     const [elQty, setElQty] = useState("");
@@ -138,7 +139,7 @@ export function OfficeInventoryModals({
     const [apNotes, setApNotes] = useState("");
 
     // --- Service Visit form ---
-    const [svDate, setSvDate] = useState(todayIso());
+    const [svDate, setSvDate] = useState(todayIso);
     const [svAppId, setSvAppId] = useState("");
     const [svType, setSvType] = useState<ApplianceVisitType>("Routine Service");
     const [svVendor, setSvVendor] = useState("");
@@ -147,14 +148,27 @@ export function OfficeInventoryModals({
     const [svNotes, setSvNotes] = useState("");
 
     // --- Cleaning Log form ---
-    const [clDate, setClDate] = useState(todayIso());
+    const [clDate, setClDate] = useState(todayIso);
     const [clAppId, setClAppId] = useState("");
     const [clType, setClType] = useState<ApplianceCleaningType>("Routine Cleaning");
     const [clDoneBy, setClDoneBy] = useState("");
     const [clCost, setClCost] = useState("0");
     const [clNotes, setClNotes] = useState("");
 
+    // Latest collection refs + race-safe async code request sequence
+    const listsRef = useRef({ items, equipment, appliances });
+    listsRef.current = { items, equipment, appliances };
+    const codeReqSeqRef = useRef(0);
+
+    // Initialize form state ONLY when `modal` changes (prevents background refetches from wiping user edits or re-firing next-code requests)
     useEffect(() => {
+        const reqId = ++codeReqSeqRef.current;
+        const {
+            items: curItems,
+            equipment: curEquipment,
+            appliances: curAppliances,
+        } = listsRef.current;
+
         if (modal.type === "item") {
             const e = modal.editing;
             if (e) {
@@ -173,7 +187,9 @@ export function OfficeInventoryModals({
                 setItemOpening("0");
                 officeInventoryApi
                     .getNextItemCode("Housekeeping")
-                    .then(r => setItemCode(r.code))
+                    .then(r => {
+                        if (codeReqSeqRef.current === reqId) setItemCode(r.code);
+                    })
                     .catch(() => {});
             }
         } else if (modal.type === "purchase") {
@@ -184,8 +200,8 @@ export function OfficeInventoryModals({
                     ? String(e.itemId)
                     : modal.presetItemId
                       ? String(modal.presetItemId)
-                      : items[0]
-                        ? String(items[0].id)
+                      : curItems[0]
+                        ? String(curItems[0].id)
                         : ""
             );
             setPQty(e ? String(e.qtyPurchased) : "");
@@ -200,8 +216,8 @@ export function OfficeInventoryModals({
                     ? String(e.itemId)
                     : modal.presetItemId
                       ? String(modal.presetItemId)
-                      : items[0]
-                        ? String(items[0].id)
+                      : curItems[0]
+                        ? String(curItems[0].id)
                         : ""
             );
             setCQty(e ? String(e.qtyIssued) : "");
@@ -231,13 +247,17 @@ export function OfficeInventoryModals({
                 setEqRemarks("");
                 officeInventoryApi
                     .getNextEquipmentCode("Housekeeping")
-                    .then(r => setEqCode(r.code))
+                    .then(r => {
+                        if (codeReqSeqRef.current === reqId) setEqCode(r.code);
+                    })
                     .catch(() => {});
             }
         } else if (modal.type === "equipment-log") {
             const e = modal.editing;
             setElDate(e?.logDate?.slice(0, 10) || todayIso());
-            setElEqId(e ? String(e.equipmentId) : equipment[0] ? String(equipment[0].id) : "");
+            setElEqId(
+                e ? String(e.equipmentId) : curEquipment[0] ? String(curEquipment[0].id) : ""
+            );
             setElType(e?.movementType || "New Purchase");
             setElQty(e ? String(e.qty) : "");
             setElCost(e?.cost !== null && e?.cost !== undefined ? String(e.cost) : "");
@@ -273,13 +293,17 @@ export function OfficeInventoryModals({
                 setApNotes("");
                 officeInventoryApi
                     .getNextApplianceCode()
-                    .then(r => setApCode(r.code))
+                    .then(r => {
+                        if (codeReqSeqRef.current === reqId) setApCode(r.code);
+                    })
                     .catch(() => {});
             }
         } else if (modal.type === "appliance-service") {
             const e = modal.editing;
             setSvDate(e?.serviceDate?.slice(0, 10) || todayIso());
-            setSvAppId(e ? String(e.applianceId) : appliances[0] ? String(appliances[0].id) : "");
+            setSvAppId(
+                e ? String(e.applianceId) : curAppliances[0] ? String(curAppliances[0].id) : ""
+            );
             setSvType(e?.visitType || "Routine Service");
             setSvVendor(e?.vendorTechnician || "");
             setSvExpense(e ? String(e.expense) : "0");
@@ -288,41 +312,146 @@ export function OfficeInventoryModals({
         } else if (modal.type === "appliance-cleaning") {
             const e = modal.editing;
             setClDate(e?.cleaningDate?.slice(0, 10) || todayIso());
-            setClAppId(e ? String(e.applianceId) : appliances[0] ? String(appliances[0].id) : "");
+            setClAppId(
+                e ? String(e.applianceId) : curAppliances[0] ? String(curAppliances[0].id) : ""
+            );
             setClType(e?.cleaningType || "Routine Cleaning");
             setClDoneBy(e?.doneBy || "");
             setClCost(e ? String(e.cost) : "0");
             setClNotes(e?.notes || "");
         }
-    }, [modal, items, equipment, appliances]);
+    }, [modal]);
 
-    const handleItemCategoryChange = (next: ItemCategory) => {
-        setItemCategory(next);
-        if (modal.type === "item" && !modal.editing) {
-            officeInventoryApi
-                .getNextItemCode(next)
-                .then(r => setItemCode(r.code))
-                .catch(() => {});
+    // Populate empty default select IDs once async reference lists finish loading, without touching any other fields
+    useEffect(() => {
+        if (modal.type === "purchase" && !modal.editing && !pItemId && items.length > 0) {
+            setPItemId(String(modal.presetItemId ?? items[0].id));
+        } else if (
+            modal.type === "consumption" &&
+            !modal.editing &&
+            !cItemId &&
+            items.length > 0
+        ) {
+            setCItemId(String(modal.presetItemId ?? items[0].id));
+        } else if (
+            modal.type === "equipment-log" &&
+            !modal.editing &&
+            !elEqId &&
+            equipment.length > 0
+        ) {
+            setElEqId(String(equipment[0].id));
+        } else if (
+            modal.type === "appliance-service" &&
+            !modal.editing &&
+            !svAppId &&
+            appliances.length > 0
+        ) {
+            setSvAppId(String(appliances[0].id));
+        } else if (
+            modal.type === "appliance-cleaning" &&
+            !modal.editing &&
+            !clAppId &&
+            appliances.length > 0
+        ) {
+            setClAppId(String(appliances[0].id));
         }
-    };
+    }, [modal, items, equipment, appliances, pItemId, cItemId, elEqId, svAppId, clAppId]);
 
-    const handleEqCategoryChange = (next: EquipmentCategory) => {
-        setEqCategory(next);
-        if (modal.type === "equipment" && !modal.editing) {
-            officeInventoryApi
-                .getNextEquipmentCode(next)
-                .then(r => setEqCode(r.code))
-                .catch(() => {});
-        }
-    };
+    const handleDialogOpenChange = useCallback(
+        (open: boolean) => {
+            if (!open) onClose();
+        },
+        [onClose]
+    );
 
-    const selectedConsumeItem = items.find(i => String(i.id) === cItemId);
+    const handleItemCategoryChange = useCallback(
+        (next: string) => {
+            const category = next as ItemCategory;
+            setItemCategory(category);
+            if (modal.type === "item" && !modal.editing) {
+                const reqId = ++codeReqSeqRef.current;
+                officeInventoryApi
+                    .getNextItemCode(category)
+                    .then(r => {
+                        if (codeReqSeqRef.current === reqId) setItemCode(r.code);
+                    })
+                    .catch(() => {});
+            }
+        },
+        [modal]
+    );
+
+    const handleEqCategoryChange = useCallback(
+        (next: string) => {
+            const category = next as EquipmentCategory;
+            setEqCategory(category);
+            if (modal.type === "equipment" && !modal.editing) {
+                const reqId = ++codeReqSeqRef.current;
+                officeInventoryApi
+                    .getNextEquipmentCode(category)
+                    .then(r => {
+                        if (codeReqSeqRef.current === reqId) setEqCode(r.code);
+                    })
+                    .catch(() => {});
+            }
+        },
+        [modal]
+    );
+
+    // O(1) Map lookup instead of per-render Array.find()
+    const itemsById = useMemo(() => indexById(items), [items]);
+    const selectedConsumeItem = cItemId ? itemsById.get(Number(cItemId)) : undefined;
     const purchaseAmountPreview = (Number(pQty) || 0) * (Number(pRate) || 0);
+
+    // Memoized SelectItem option lists so typing in form fields doesn't re-render hundreds of option nodes
+    const itemSelectOptions = useMemo(
+        () =>
+            items.map(i => (
+                <SelectItem key={i.id} value={String(i.id)}>
+                    {i.itemCode} — {i.itemName}
+                </SelectItem>
+            )),
+        [items]
+    );
+
+    const consumeItemSelectOptions = useMemo(
+        () =>
+            items.map(i => (
+                <SelectItem key={i.id} value={String(i.id)}>
+                    {i.itemCode} — {i.itemName} (Stock: {formatQty(i.currentStock)})
+                </SelectItem>
+            )),
+        [items]
+    );
+
+    const equipmentSelectOptions = useMemo(
+        () =>
+            equipment.map(eq => (
+                <SelectItem key={eq.id} value={String(eq.id)}>
+                    {eq.equipmentCode} — {eq.itemName}
+                </SelectItem>
+            )),
+        [equipment]
+    );
+
+    const applianceSelectOptions = useMemo(
+        () =>
+            appliances.map(a => (
+                <SelectItem key={a.id} value={String(a.id)}>
+                    {a.applianceCode} — {a.applianceName}
+                </SelectItem>
+            )),
+        [appliances]
+    );
+
+    if (modal.type === "closed") {
+        return null;
+    }
 
     return (
         <>
             {/* 1. ITEM ADD / EDIT */}
-            <Dialog open={modal.type === "item"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "item"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
@@ -363,7 +492,7 @@ export function OfficeInventoryModals({
                                 <Label>Category *</Label>
                                 <Select
                                     value={itemCategory}
-                                    onValueChange={v => handleItemCategoryChange(v as ItemCategory)}
+                                    onValueChange={handleItemCategoryChange}
                                 >
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
@@ -452,7 +581,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 1b. ITEM DETAIL VIEW */}
-            <Dialog open={modal.type === "item-detail"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "item-detail"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-md">
                     {modal.type === "item-detail" && (
                         <>
@@ -527,7 +656,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 2. PURCHASE ADD / EDIT */}
-            <Dialog open={modal.type === "purchase"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "purchase"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
@@ -576,13 +705,7 @@ export function OfficeInventoryModals({
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select item..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {items.map(i => (
-                                            <SelectItem key={i.id} value={String(i.id)}>
-                                                {i.itemCode} — {i.itemName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                    <SelectContent>{itemSelectOptions}</SelectContent>
                                 </Select>
                             </div>
                         </div>
@@ -655,7 +778,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 3. CONSUMPTION ADD / EDIT */}
-            <Dialog open={modal.type === "consumption"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "consumption"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
@@ -703,14 +826,7 @@ export function OfficeInventoryModals({
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select item..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {items.map(i => (
-                                            <SelectItem key={i.id} value={String(i.id)}>
-                                                {i.itemCode} — {i.itemName} (Stock:{" "}
-                                                {formatQty(i.currentStock)})
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                    <SelectContent>{consumeItemSelectOptions}</SelectContent>
                                 </Select>
                             </div>
                         </div>
@@ -773,7 +889,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 4. EQUIPMENT ADD / EDIT */}
-            <Dialog open={modal.type === "equipment"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "equipment"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
@@ -811,12 +927,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Category *</Label>
-                                <Select
-                                    value={eqCategory}
-                                    onValueChange={v =>
-                                        handleEqCategoryChange(v as EquipmentCategory)
-                                    }
-                                >
+                                <Select value={eqCategory} onValueChange={handleEqCategoryChange}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -938,7 +1049,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 5. EQUIPMENT MOVEMENT LOG ADD / EDIT */}
-            <Dialog open={modal.type === "equipment-log"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "equipment-log"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
@@ -988,13 +1099,7 @@ export function OfficeInventoryModals({
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select equipment..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {equipment.map(eq => (
-                                            <SelectItem key={eq.id} value={String(eq.id)}>
-                                                {eq.equipmentCode} — {eq.itemName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                    <SelectContent>{equipmentSelectOptions}</SelectContent>
                                 </Select>
                             </div>
                         </div>
@@ -1080,7 +1185,7 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 6. APPLIANCE ADD / EDIT */}
-            <Dialog open={modal.type === "appliance"} onOpenChange={open => !open && onClose()}>
+            <Dialog open={modal.type === "appliance"} onOpenChange={handleDialogOpenChange}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                     <DialogHeader>
                         <DialogTitle>
@@ -1285,7 +1390,7 @@ export function OfficeInventoryModals({
             {/* 7. APPLIANCE SERVICE VISIT ADD / EDIT */}
             <Dialog
                 open={modal.type === "appliance-service"}
-                onOpenChange={open => !open && onClose()}
+                onOpenChange={handleDialogOpenChange}
             >
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
@@ -1336,13 +1441,7 @@ export function OfficeInventoryModals({
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select appliance..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {appliances.map(a => (
-                                            <SelectItem key={a.id} value={String(a.id)}>
-                                                {a.applianceCode} — {a.applianceName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                    <SelectContent>{applianceSelectOptions}</SelectContent>
                                 </Select>
                             </div>
                         </div>
@@ -1426,7 +1525,7 @@ export function OfficeInventoryModals({
             {/* 8. APPLIANCE CLEANING LOG ADD / EDIT */}
             <Dialog
                 open={modal.type === "appliance-cleaning"}
-                onOpenChange={open => !open && onClose()}
+                onOpenChange={handleDialogOpenChange}
             >
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
@@ -1476,13 +1575,7 @@ export function OfficeInventoryModals({
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select appliance..." />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {appliances.map(a => (
-                                            <SelectItem key={a.id} value={String(a.id)}>
-                                                {a.applianceCode} — {a.applianceName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                    <SelectContent>{applianceSelectOptions}</SelectContent>
                                 </Select>
                             </div>
                         </div>
@@ -1554,4 +1647,4 @@ export function OfficeInventoryModals({
             </Dialog>
         </>
     );
-}
+});
