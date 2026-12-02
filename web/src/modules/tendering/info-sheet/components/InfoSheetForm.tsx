@@ -367,6 +367,14 @@ export function TenderInformationForm({
         }
     }, [deliveryTimeInstallationInclusive, form]);
 
+    // Courier details only apply when physical docs are required. The schema
+    // still requires an answer, so keep a safe value when the section is hidden.
+    useEffect(() => {
+        if (physicalDocsRequired !== 'YES' && !form.getValues('courierDetailsPresent')) {
+            form.setValue('courierDetailsPresent', 'NO', { shouldValidate: false });
+        }
+    }, [physicalDocsRequired, form]);
+
     // Clear rejection fields when switching to YES
     useEffect(() => {
         if (isRecommended) {
@@ -2206,6 +2214,8 @@ export function TenderInformationForm({
                                     </div>
 
                                     <div className="space-y-4 mt-6">
+                                        {physicalDocsRequired === 'YES' && (
+                                            <>
                                         <h3 className="text-lg font-semibold border-b pb-2">Courier Delivery Address</h3>
 
                                         <div className='w-1/5'>
@@ -2271,6 +2281,8 @@ export function TenderInformationForm({
                                                 </FieldWrapper>
                                             </div>
                                         </div>
+                                            </>
+                                        )}
 
                                         <div className="grid grid-cols-1 gap-6 mt-2">
                                             <FieldWrapper
