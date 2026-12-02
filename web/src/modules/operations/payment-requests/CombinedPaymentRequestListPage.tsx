@@ -22,11 +22,12 @@ import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { useTeamFilter } from "@/hooks/useTeamFilter";
 import { referenceName } from "@/lib/id-utils";
 import { PaymentRequestDetailDialog } from "@/modules/operations/payment-requests/components/PaymentRequestDetailDialog";
+import { VendorPaymentDetailsDialog } from "@/modules/operations/vendor-dispatch/components/VendorPaymentDetailsDialog";
 import type { PaymentRequestRow } from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 import { computeRowTdsDisplay } from "@/modules/operations/payment-requests/helpers/tds-calculator";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Ban, Banknote, CheckCircle2, Copy, Eye, RotateCcw, Search, Upload } from "lucide-react";
+import { Ban, Banknote, CheckCircle2, Copy, Eye, RotateCcw, Search, Send, Upload } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
@@ -51,6 +52,11 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [makerDoneRow, setMakerDoneRow] = useState<PaymentRequestRow | null>(null);
     const [makerDoneAmount, setMakerDoneAmount] = useState("");
     const [paymentDoneRow, setPaymentDoneRow] = useState<PaymentRequestRow | null>(null);
+    const [paymentDetailsId, setPaymentDetailsId] = useState<number | null>(null);
+    const paymentDetailsRow = useMemo(
+        () => (paymentDetailsId == null ? null : ((data as PaymentRequestRow[] | undefined) ?? []).find(row => row.id === paymentDetailsId) ?? null),
+        [data, paymentDetailsId]
+    );
     const [utrNumber, setUtrNumber] = useState("");
     const [rejectRow, setRejectRow] = useState<PaymentRequestRow | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");
@@ -200,6 +206,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         if (!paymentDoneRow || !utrNumber.trim()) return;
         try {
             await updateStatusMutation.mutateAsync({ id: paymentDoneRow.id, data: { status: "payment_done", utrNumber: utrNumber.trim() } });
+            if (paymentDoneRow.purchaseOrderId != null || paymentDoneRow.vendorWorkOrderId != null) {
+                setPaymentDetailsId(paymentDoneRow.id);
+            }
             setPaymentDoneRow(null);
             setUtrNumber("");
         } catch {}
@@ -237,6 +246,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         { label: "View Details", icon: <Eye className="h-4 w-4" />, onClick: handleView },
         { label: "Maker Done", icon: <CheckCircle2 className="h-4 w-4" />, onClick: handleMakerDone, visible: (row) => row.status === "pending" },
         { label: "Payment Done", icon: <Banknote className="h-4 w-4" />, onClick: handlePaymentDone, visible: (row) => row.status === "maker_done" },
+        {
+            label: "Send Payment Details",
+            icon: <Send className="h-4 w-4" />,
+            onClick: (row) => setPaymentDetailsId(row.id),
+            visible: (row) => row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
+        },
         {
             label: "Upload Invoice",
             icon: <Upload className="h-4 w-4" />,
@@ -499,6 +514,8 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <VendorPaymentDetailsDialog payment={paymentDetailsRow} onClose={() => setPaymentDetailsId(null)} />
 
             {/* Reject Dialog */}
             <Dialog open={rejectRow !== null} onOpenChange={(open) => { if (!open) { setRejectRow(null); setRejectionReason(""); } }}>

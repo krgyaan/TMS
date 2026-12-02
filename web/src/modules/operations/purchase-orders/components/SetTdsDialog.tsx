@@ -12,6 +12,7 @@ import { Form } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { VendorCopyPreview } from "@/modules/operations/vendor-dispatch/components/VendorCopyPreview";
 
 const TDS_RATES = [
     { value: "NA", label: "N/A - No TDS" },
@@ -153,6 +154,8 @@ export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose })
                                 </div>
                             </>
                         )}
+
+                        {!isReject && <VendorCopyPreview docType="po" id={po.id} />}
 
                         <div>
                             <Label htmlFor="remark">Remark (optional)</Label>

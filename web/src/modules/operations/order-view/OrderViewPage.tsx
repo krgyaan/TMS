@@ -10,6 +10,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { PaymentRequestDetailDialog } from "@/modules/operations/payment-requests/components/PaymentRequestDetailDialog";
+import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
+import { VendorSendPicker } from "@/modules/operations/vendor-dispatch/components/VendorSendPicker";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { round2 } from "@/utils/money";
 import { AlertCircle, ArrowLeft, Calculator, CheckCircle2, ExternalLink, Eye, FileText, Loader2, ShieldCheck, XCircle } from "lucide-react";
@@ -157,7 +160,7 @@ interface OrderViewPageProps {
     notFoundMessage: string;
     loadErrorMessage: string;
     pdfUrl: (id: number, label: string) => string;
-    onSubmitTlApproval?: (payload: { tlStatus: 1 | 2; tlComment?: string }) => Promise<void>;
+    onSubmitTlApproval?: (payload: { tlStatus: 1 | 2; tlComment?: string; vendorSend?: VendorSendPayload }) => Promise<void>;
     isSubmittingTlApproval?: boolean;
 }
 
@@ -180,6 +183,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
     const [viewingPrId, setViewingPrId] = useState<number | null>(null);
     const [tlCommentInput, setTlCommentInput] = useState<string>("");
     const [tlActionError, setTlActionError] = useState<string | null>(null);
+    const [vendorSend, setVendorSend] = useState<VendorSendPayload>({ sendCopy: false, emails: [], numbers: [] });
 
     useEffect(() => {
         setTlCommentInput(data?.tlComment ?? "");
@@ -207,11 +211,16 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
             );
             return;
         }
+        if (tlStatus === 1 && vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+            setTlActionError("Select or add at least one email or WhatsApp number, or choose No.");
+            return;
+        }
         setTlActionError(null);
         try {
             await onSubmitTlApproval({
                 tlStatus,
                 tlComment: trimmedComment || undefined,
+                ...(tlStatus === 1 ? { vendorSend } : {}),
             });
         } catch (err: any) {
             const msg = err?.response?.data?.message || err?.message || "Failed to save TL approval decision.";
@@ -346,6 +355,13 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     disabled={isSubmittingTlApproval}
                                 />
                             </div>
+                            <VendorSendPicker
+                                value={vendorSend}
+                                onChange={setVendorSend}
+                                emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
+                                numberOptions={[data.vendorContactPersonPhone]}
+                                disabled={isSubmittingTlApproval}
+                            />
                             {tlActionError && (
                                 <Alert variant="destructive" className="py-2">
                                     <AlertCircle className="h-4 w-4" />
@@ -378,6 +394,15 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                             </div>
                         </CardContent>
                     </Card>
+                )}
+
+                {data.approved === true && (
+                    <VendorCopyPanel
+                        docType={type === "vwo" ? "vwo" : "po"}
+                        id={data.id}
+                        emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
+                        numberOptions={[data.vendorContactPersonPhone]}
+                    />
                 )}
 
                 {/* Details */}

@@ -1,20 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-    AlertCircle,
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    CheckCircle2,
-    Download,
-    Edit3,
-    ExternalLink,
-    Eye,
-    FileText,
-    Loader2,
-    ShieldCheck,
-    XCircle,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Edit3, ExternalLink, Eye, FileText, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
+import { VendorSendPicker } from "@/modules/operations/vendor-dispatch/components/VendorSendPicker";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import { usePurchaseOrderDetails, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
 import { useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
@@ -111,6 +99,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: po.poDate,
                 raisedByName: po.raisedByName,
                 sellerName: po.sellerName,
+                sellerEmail: po.sellerEmail,
+                vendorContactPersonEmail: po.vendorContactPersonEmail,
+                vendorContactPersonPhone: po.vendorContactPersonPhone,
                 sellerAddress: po.sellerAddress,
                 sellerGstNo: po.sellerGstNo,
                 shipToName: po.shipToName,
@@ -139,6 +130,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: vwo.woDate,
                 raisedByName: vwo.raisedByName,
                 sellerName: vwo.sellerName,
+                sellerEmail: vwo.sellerEmail,
+                vendorContactPersonEmail: vwo.vendorContactPersonEmail,
+                vendorContactPersonPhone: vwo.vendorContactPersonPhone,
                 sellerAddress: vwo.sellerAddress,
                 sellerGstNo: vwo.sellerGstNo,
                 shipToName: vwo.shipToName,
@@ -160,22 +154,22 @@ const OrderTlApprovalPage: React.FC = () => {
     }, [normalizedType, poQuery.data, vwoQuery.data]);
 
     // Extract current field values from the loaded PO/WO for the "Edit" (Old vs New) form
-    const currentFieldValues = useMemo<Record<string, string>>(() => {
+    const currentFieldValues = useMemo((): Record<string, string> => {
         if (!orderSummary) return {};
         const itemsSummary =
             orderSummary.products
-                .map((p: any, idx: number) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
+                .map((p, idx) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
                 .join("; ") || "No line items";
         const pricingSummary = `Taxable: ${formatINR(orderSummary.total?.total ?? 0)} | Grand Total: ${formatINR(orderSummary.total?.totalWithGst ?? 0)}`;
         const gstSummary = `Total GST: ${formatINR(orderSummary.total?.totalGst ?? 0)}`;
         const termsSummary =
             (orderSummary.termsAndConditions ?? [])
-                .map((t: any) => `${t.field || "Term"}: ${t.value || ""}`)
+                .map(t => `${t.field || "Term"}: ${t.value || ""}`)
                 .filter(Boolean)
                 .join("; ") || "Standard terms";
         const chargesSummary =
             (orderSummary.extraCharges ?? [])
-                .map((c: any) => `${c.label}: ₹${c.totalAmount}`)
+                .map(c => `${c.label}: ₹${c.totalAmount}`)
                 .join("; ") || "None";
 
         return {
@@ -236,10 +230,12 @@ const OrderTlApprovalPage: React.FC = () => {
     const [editNewValueByKey, setEditNewValueByKey] = useState<Record<string, string>>({});
     const [editRemarkByKey, setEditRemarkByKey] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
+    const [vendorSend, setVendorSend] = useState<VendorSendPayload>({ sendCopy: false, emails: [], numbers: [] });
 
     useEffect(() => {
         if (!orderSummary) return;
         setFormError(null);
+        setVendorSend({ sendCopy: false, emails: [], numbers: [] });
         const fb = orderSummary.tlFeedback;
         if (fb?.action === "reject") {
             setActiveMode("reject");
@@ -287,9 +283,14 @@ const OrderTlApprovalPage: React.FC = () => {
         let payload: SubmitTlApprovalPayload;
 
         if (activeMode === "approve") {
+            if (vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+                setFormError("Select or add at least one email or WhatsApp number, or choose No.");
+                return;
+            }
             payload = {
                 tlStatus: 1,
                 tlComment: generalComment.trim() || undefined,
+                vendorSend,
             };
         } else if (activeMode === "reject") {
             if (selectedRejectKeys.length === 0) {
@@ -656,6 +657,16 @@ const OrderTlApprovalPage: React.FC = () => {
                                             />
                                         </div>
                                     </div>
+                                )}
+
+                                {activeMode === "approve" && (
+                                    <VendorSendPicker
+                                        value={vendorSend}
+                                        onChange={setVendorSend}
+                                        emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                        numberOptions={[orderSummary.vendorContactPersonPhone]}
+                                        disabled={isSubmitting}
+                                    />
                                 )}
 
                                 {/* 2. REJECT MODE (Multi-Select Fields + Per-Field Remarks) */}

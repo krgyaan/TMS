@@ -1,5 +1,6 @@
 import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const purchaseOrderKeys = {
@@ -169,6 +170,7 @@ export const useSubmitPoTlApproval = () => {
                 tlComment?: string;
                 rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
                 editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+                vendorSend?: VendorSendPayload;
             };
         }) => purchaseOrderApi.submitTlApproval(id, data),
         onSuccess: (_data, { id }) => {

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import type { CreateVendorWorkOrderDTO, SetVwoApprovalDTO, UpdateVendorWorkOrderDTO } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
 
 export const vwoKeys = {
@@ -46,6 +47,7 @@ export function useSubmitVwoTlApproval() {
                 tlComment?: string;
                 rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
                 editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+                vendorSend?: VendorSendPayload;
             };
         }) => vendorWorkOrderApi.submitTlApproval(id, data),
         onSuccess: (_data, variables) => {
