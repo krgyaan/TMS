@@ -1,6 +1,6 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useState, type ChangeEvent, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { ColDef } from "ag-grid-community";
+import type { ColDef, GetRowIdParams, GridOptions } from "ag-grid-community";
 import { Download, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -33,9 +33,15 @@ import {
     useOfficeItems,
     useOfficePurchases,
 } from "./useOfficeInventory";
+import {
+    computeItemCategoryCounts,
+    filterInventoryItems,
+    filterRowsByQuery,
+} from "./helpers/officeInventory.mappers";
 import { ReportsTab } from "./components/ReportsTab";
 import { OfficeInventoryModals, type ModalState } from "./components/OfficeInventoryModals";
 import type {
+    CategoryFilter,
     OfficeAppliance,
     OfficeApplianceCleaning,
     OfficeApplianceService,
@@ -58,9 +64,7 @@ type InventoryTab =
     | "appliance-cleanings"
     | "reports";
 
-type CategoryFilter = "All" | "Housekeeping" | "Pantry" | "Stationery" | "LOW";
-
-const TABS_CONFIG: Array<{ key: InventoryTab; label: string }> = [
+const TABS_CONFIG: ReadonlyArray<{ key: InventoryTab; label: string }> = [
     { key: "item-master", label: "Item Master" },
     { key: "purchases", label: "Purchases" },
     { key: "consumptions", label: "Consumption" },
@@ -71,6 +75,152 @@ const TABS_CONFIG: Array<{ key: InventoryTab; label: string }> = [
     { key: "appliance-cleanings", label: "Cleaning Log" },
     { key: "reports", label: "Tasks & Reports" },
 ];
+
+// O(1) Set lookup for persisted tab validation instead of per-render Array.some()
+const VALID_TAB_SET = new Set<string>(TABS_CONFIG.map(t => t.key));
+
+const CLOSED_MODAL: ModalState = { type: "closed" };
+
+// Hoisted static styles & AG Grid virtualization config (getRowId = keyExtractor, rowHeight = getItemLayout, rowBuffer = windowSize)
+const GRID_STYLE: CSSProperties = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
+
+const getEntityRowId = <T extends { id: number }>(params: GetRowIdParams<T>): string =>
+    String(params.data.id);
+
+const BASE_GRID_OPTIONS: Partial<GridOptions> = {
+    rowHeight: 44,
+    headerHeight: 40,
+    rowBuffer: 10,
+    getRowId: getEntityRowId,
+    defaultColDef: {
+        filter: false,
+        sortable: true,
+        resizable: true,
+        cellStyle: { display: "flex", alignItems: "center" },
+    },
+};
+
+const APPLIANCE_GRID_OPTIONS: Partial<GridOptions> = {
+    ...BASE_GRID_OPTIONS,
+    rowHeight: 52,
+};
+
+// Hoisted static cell & header renderers to avoid component remounts inside virtualized cells
+function ActionsHeader() {
+    return <div className="w-full text-center">Actions</div>;
+}
+
+function StockStatusCell(p: { value?: string }) {
+    if (!p.value) return "—";
+    return (
+        <Badge variant={p.value === "LOW STOCK" ? "destructive" : "secondary"}>{p.value}</Badge>
+    );
+}
+
+function OutlineBadgeCell(p: { value?: string }) {
+    return p.value ? <Badge variant="outline">{p.value}</Badge> : "—";
+}
+
+function EquipmentNameCell(p: { data?: OfficeEquipment }) {
+    if (!p.data) return "—";
+    return (
+        <div className="truncate">
+            <span className="font-medium">{p.data.itemName}</span>{" "}
+            <span className="text-xs text-muted-foreground">({p.data.unit})</span>
+        </div>
+    );
+}
+
+function ConditionBadgeCell(p: { value?: string }) {
+    if (!p.value) return "—";
+    const variant =
+        p.value === "Good" ? "secondary" : p.value === "Needs Repair" ? "outline" : "destructive";
+    return <Badge variant={variant}>{p.value}</Badge>;
+}
+
+function MovementBadgeCell(p: { value?: string }) {
+    if (!p.value) return "—";
+    return (
+        <Badge variant={p.value === "New Purchase" ? "secondary" : "destructive"}>{p.value}</Badge>
+    );
+}
+
+function ApplianceInfoCell(p: { data?: OfficeAppliance }) {
+    if (!p.data) return "—";
+    return (
+        <div className="leading-tight">
+            <div className="font-medium">{p.data.applianceName}</div>
+            <div className="text-xs text-muted-foreground">
+                {[p.data.brandModel, p.data.location].filter(Boolean).join(" · ") || "—"}
+            </div>
+        </div>
+    );
+}
+
+function ApplianceStatusCell(p: { value?: string }) {
+    if (!p.value) return "—";
+    const variant =
+        p.value === "In Service"
+            ? "secondary"
+            : p.value === "Under Repair"
+              ? "outline"
+              : "destructive";
+    return <Badge variant={variant}>{p.value}</Badge>;
+}
+
+function ApplianceServicesCell(p: { data?: OfficeAppliance }) {
+    if (!p.data) return "—";
+    return (
+        <div className="leading-tight">
+            <div className="font-medium">
+                {p.data.serviceVisitsCount} visit{p.data.serviceVisitsCount === 1 ? "" : "s"}
+            </div>
+            <div className="text-xs text-muted-foreground">
+                {formatINR(p.data.totalMaintenanceExpense)}
+            </div>
+        </div>
+    );
+}
+
+function ApplianceCleaningsCell(p: { data?: OfficeAppliance }) {
+    if (!p.data) return "—";
+    return (
+        <div className="leading-tight">
+            <div className="font-medium">{p.data.cleaningsCount} done</div>
+            <div className="text-xs text-muted-foreground">
+                {p.data.lastCleanedDate ? formatDate(p.data.lastCleanedDate) : "Never"}
+            </div>
+        </div>
+    );
+}
+
+function NextCleaningDueCell(p: { data?: OfficeAppliance }) {
+    if (!p.data?.nextCleaningDue) return "—";
+    return (
+        <Badge variant={p.data.isCleaningOverdue ? "destructive" : "outline"}>
+            {formatDate(p.data.nextCleaningDue)}
+            {p.data.isCleaningOverdue ? " (Overdue)" : ""}
+        </Badge>
+    );
+}
+
+function createActionCol<T>(actions: ActionItem<T>[]): ColDef<T> {
+    return {
+        headerName: "Actions",
+        filter: false,
+        sortable: false,
+        width: 72,
+        minWidth: 68,
+        maxWidth: 76,
+        headerComponent: ActionsHeader,
+        cellRenderer: createActionColumnRenderer(actions),
+        cellStyle: {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+        } as ColDef<T>["cellStyle"],
+    };
+}
 
 export default function OfficeInventoryPage() {
     const {
@@ -86,33 +236,40 @@ export default function OfficeInventoryPage() {
 
     const [searchParams, setSearchParams] = useSearchParams();
     const activeTab = (
-        TABS_CONFIG.some(t => t.key === persistedTab) ? persistedTab : "item-master"
+        VALID_TAB_SET.has(persistedTab) ? persistedTab : "item-master"
     ) as InventoryTab;
 
     const rawReportSub = searchParams.get("report");
     const reportSubTab: "tasks" | "weekly" | "monthly" =
         rawReportSub === "weekly" || rawReportSub === "monthly" ? rawReportSub : "tasks";
 
-    const setReportSubTab = (next: "tasks" | "weekly" | "monthly") => {
-        setSearchParams(
-            prev => {
-                const copy = new URLSearchParams(prev);
-                copy.set("report", next);
-                return copy;
-            },
-            { replace: true }
-        );
-    };
+    const setReportSubTab = useCallback(
+        (next: "tasks" | "weekly" | "monthly") => {
+            setSearchParams(
+                prev => {
+                    const copy = new URLSearchParams(prev);
+                    copy.set("report", next);
+                    return copy;
+                },
+                { replace: true }
+            );
+        },
+        [setSearchParams]
+    );
 
     const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("All");
-    const [modal, setModal] = useState<ModalState>({ type: "closed" });
+    const [modal, setModal] = useState<ModalState>(CLOSED_MODAL);
+
+    const handleCloseModal = useCallback(() => setModal(CLOSED_MODAL), []);
+    const handleSearchInput = useCallback(
+        (e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value),
+        [setSearch]
+    );
 
     // Only fetch queries needed for the active tab or open modal
     const needItems =
-        activeTab === "item-master" ||
-        modal.type === "purchase" ||
-        modal.type === "consumption";
-    const needPurchases = activeTab === "purchases";
+        activeTab === "item-master" || modal.type === "purchase" || modal.type === "consumption";
+    const needPurchases = activeTab === "purchases" || modal.type === "purchase";
     const needConsumptions = activeTab === "consumptions";
     const needEquipment = activeTab === "equipment" || modal.type === "equipment-log";
     const needEqLogs = activeTab === "equipment-logs";
@@ -123,161 +280,127 @@ export default function OfficeInventoryPage() {
     const needServices = activeTab === "appliance-services";
     const needCleanings = activeTab === "appliance-cleanings";
 
-    const { data: items = [], isLoading: itemsLoading, error: itemsError } =
-        useOfficeItems(needItems);
-    const { data: purchases = [], isLoading: purchasesLoading, error: purchasesError } =
-        useOfficePurchases(needPurchases);
-    const { data: consumptions = [], isLoading: consumptionsLoading, error: consumptionsError } =
-        useOfficeConsumptions(needConsumptions);
-    const { data: equipment = [], isLoading: equipmentLoading, error: equipmentError } =
-        useOfficeEquipment(needEquipment);
-    const { data: equipmentLogs = [], isLoading: eqLogsLoading, error: eqLogsError } =
-        useOfficeEquipmentLogs(needEqLogs);
-    const { data: appliances = [], isLoading: appliancesLoading, error: appliancesError } =
-        useOfficeAppliances(needAppliances);
-    const { data: applianceServices = [], isLoading: servicesLoading, error: servicesError } =
-        useOfficeApplianceServices(needServices);
-    const { data: applianceCleanings = [], isLoading: cleaningsLoading, error: cleaningsError } =
-        useOfficeApplianceCleanings(needCleanings);
+    const {
+        data: items = [],
+        isLoading: itemsLoading,
+        error: itemsError,
+    } = useOfficeItems(needItems);
+    const {
+        data: purchases = [],
+        isLoading: purchasesLoading,
+        error: purchasesError,
+    } = useOfficePurchases(needPurchases);
+    const {
+        data: consumptions = [],
+        isLoading: consumptionsLoading,
+        error: consumptionsError,
+    } = useOfficeConsumptions(needConsumptions);
+    const {
+        data: equipment = [],
+        isLoading: equipmentLoading,
+        error: equipmentError,
+    } = useOfficeEquipment(needEquipment);
+    const {
+        data: equipmentLogs = [],
+        isLoading: eqLogsLoading,
+        error: eqLogsError,
+    } = useOfficeEquipmentLogs(needEqLogs);
+    const {
+        data: appliances = [],
+        isLoading: appliancesLoading,
+        error: appliancesError,
+    } = useOfficeAppliances(needAppliances);
+    const {
+        data: applianceServices = [],
+        isLoading: servicesLoading,
+        error: servicesError,
+    } = useOfficeApplianceServices(needServices);
+    const {
+        data: applianceCleanings = [],
+        isLoading: cleaningsLoading,
+        error: cleaningsError,
+    } = useOfficeApplianceCleanings(needCleanings);
 
     const mutations = useOfficeInventoryMutations();
 
+    // Extract referentially stable `.mutate` functions so columnDefs never rebuild during mutations
+    const deleteItemMutate = mutations.deleteItem.mutate;
+    const deletePurchaseMutate = mutations.deletePurchase.mutate;
+    const deleteConsumptionMutate = mutations.deleteConsumption.mutate;
+    const deleteEquipmentMutate = mutations.deleteEquipment.mutate;
+    const deleteEquipmentLogMutate = mutations.deleteEquipmentLog.mutate;
+    const deleteApplianceMutate = mutations.deleteAppliance.mutate;
+    const deleteApplianceServiceMutate = mutations.deleteApplianceService.mutate;
+    const deleteApplianceCleaningMutate = mutations.deleteApplianceCleaning.mutate;
+
     const q = debouncedSearch.trim().toLowerCase();
 
-    // Filtered datasets per tab
-    const itemCounts = useMemo(
-        () => ({
-            All: items.length,
-            Housekeeping: items.filter(i => i.category === "Housekeeping").length,
-            Pantry: items.filter(i => i.category === "Pantry").length,
-            Stationery: items.filter(i => i.category === "Stationery").length,
-            LOW: items.filter(i => i.status === "LOW STOCK").length,
-        }),
-        [items]
+    // Single-pass O(n) badge counts (replaces 4 separate .filter() scans)
+    const itemCounts = useMemo(() => computeItemCategoryCounts(items), [items]);
+
+    const categoryFilters = useMemo<ReadonlyArray<{ key: CategoryFilter; label: string }>>(
+        () => [
+            { key: "All", label: `All (${itemCounts.All})` },
+            { key: "Housekeeping", label: `Housekeeping (${itemCounts.Housekeeping})` },
+            { key: "Pantry", label: `Pantry (${itemCounts.Pantry})` },
+            { key: "Stationery", label: `Stationery (${itemCounts.Stationery})` },
+            { key: "LOW", label: `Low Stock (${itemCounts.LOW})` },
+        ],
+        [itemCounts]
     );
 
+    // Active-tab-gated O(n) filtering over pre-indexed `_search` strings
     const filteredItems = useMemo(
         () =>
-            items.filter(item => {
-                if (categoryFilter === "LOW" && item.status !== "LOW STOCK") return false;
-                if (
-                    categoryFilter !== "All" &&
-                    categoryFilter !== "LOW" &&
-                    item.category !== categoryFilter
-                ) {
-                    return false;
-                }
-                if (!q) return true;
-                return (
-                    item.itemCode.toLowerCase().includes(q) ||
-                    item.itemName.toLowerCase().includes(q) ||
-                    item.category.toLowerCase().includes(q) ||
-                    item.unit.toLowerCase().includes(q) ||
-                    item.status.toLowerCase().includes(q)
-                );
-            }),
-        [items, categoryFilter, q]
+            activeTab === "item-master"
+                ? filterInventoryItems(items, categoryFilter, q)
+                : items,
+        [activeTab, items, categoryFilter, q]
     );
 
     const filteredPurchases = useMemo(
-        () =>
-            purchases.filter(
-                p =>
-                    !q ||
-                    p.itemCode.toLowerCase().includes(q) ||
-                    p.itemName.toLowerCase().includes(q) ||
-                    p.category.toLowerCase().includes(q) ||
-                    (p.supplier || "").toLowerCase().includes(q) ||
-                    (p.notes || "").toLowerCase().includes(q)
-            ),
-        [purchases, q]
+        () => (activeTab === "purchases" ? filterRowsByQuery(purchases, q) : purchases),
+        [activeTab, purchases, q]
     );
 
     const filteredConsumptions = useMemo(
-        () =>
-            consumptions.filter(
-                c =>
-                    !q ||
-                    c.itemCode.toLowerCase().includes(q) ||
-                    c.itemName.toLowerCase().includes(q) ||
-                    c.category.toLowerCase().includes(q) ||
-                    (c.issuedTo || "").toLowerCase().includes(q) ||
-                    (c.notes || "").toLowerCase().includes(q)
-            ),
-        [consumptions, q]
+        () => (activeTab === "consumptions" ? filterRowsByQuery(consumptions, q) : consumptions),
+        [activeTab, consumptions, q]
     );
 
     const filteredEquipment = useMemo(
-        () =>
-            equipment.filter(
-                e =>
-                    !q ||
-                    e.equipmentCode.toLowerCase().includes(q) ||
-                    e.itemName.toLowerCase().includes(q) ||
-                    e.category.toLowerCase().includes(q) ||
-                    (e.location || "").toLowerCase().includes(q) ||
-                    e.condition.toLowerCase().includes(q)
-            ),
-        [equipment, q]
+        () => (activeTab === "equipment" ? filterRowsByQuery(equipment, q) : equipment),
+        [activeTab, equipment, q]
     );
 
     const filteredEqLogs = useMemo(
         () =>
-            equipmentLogs.filter(
-                l =>
-                    !q ||
-                    l.equipmentCode.toLowerCase().includes(q) ||
-                    l.itemName.toLowerCase().includes(q) ||
-                    l.movementType.toLowerCase().includes(q) ||
-                    (l.approvedBy || "").toLowerCase().includes(q) ||
-                    (l.reasonNotes || "").toLowerCase().includes(q)
-            ),
-        [equipmentLogs, q]
+            activeTab === "equipment-logs" ? filterRowsByQuery(equipmentLogs, q) : equipmentLogs,
+        [activeTab, equipmentLogs, q]
     );
 
     const filteredAppliances = useMemo(
-        () =>
-            appliances.filter(
-                a =>
-                    !q ||
-                    a.applianceCode.toLowerCase().includes(q) ||
-                    a.applianceName.toLowerCase().includes(q) ||
-                    (a.brandModel || "").toLowerCase().includes(q) ||
-                    (a.location || "").toLowerCase().includes(q) ||
-                    a.status.toLowerCase().includes(q)
-            ),
-        [appliances, q]
+        () => (activeTab === "appliances" ? filterRowsByQuery(appliances, q) : appliances),
+        [activeTab, appliances, q]
     );
 
     const filteredServices = useMemo(
         () =>
-            applianceServices.filter(
-                s =>
-                    !q ||
-                    s.applianceCode.toLowerCase().includes(q) ||
-                    s.applianceName.toLowerCase().includes(q) ||
-                    s.visitType.toLowerCase().includes(q) ||
-                    (s.vendorTechnician || "").toLowerCase().includes(q) ||
-                    (s.notes || "").toLowerCase().includes(q)
-            ),
-        [applianceServices, q]
+            activeTab === "appliance-services"
+                ? filterRowsByQuery(applianceServices, q)
+                : applianceServices,
+        [activeTab, applianceServices, q]
     );
 
     const filteredCleanings = useMemo(
         () =>
-            applianceCleanings.filter(
-                c =>
-                    !q ||
-                    c.applianceCode.toLowerCase().includes(q) ||
-                    c.applianceName.toLowerCase().includes(q) ||
-                    c.cleaningType.toLowerCase().includes(q) ||
-                    (c.doneBy || "").toLowerCase().includes(q) ||
-                    (c.notes || "").toLowerCase().includes(q)
-            ),
-        [applianceCleanings, q]
+            activeTab === "appliance-cleanings"
+                ? filterRowsByQuery(applianceCleanings, q)
+                : applianceCleanings,
+        [activeTab, applianceCleanings, q]
     );
 
-    // Column definitions using shared dateOnlyCol, currencyCol, formatDate, formatINR
+    // Stable row action menus
     const itemActions = useMemo<ActionItem<OfficeInventoryItem>[]>(
         () => [
             { label: "Edit Item", onClick: item => setModal({ type: "item", editing: item }) },
@@ -286,12 +409,12 @@ export default function OfficeInventoryPage() {
                 className: "text-destructive",
                 onClick: item => {
                     if (window.confirm(`Delete item "${item.itemName}" (${item.itemCode})?`)) {
-                        mutations.deleteItem.mutate(item.id);
+                        deleteItemMutate(item.id);
                     }
                 },
             },
         ],
-        [mutations.deleteItem]
+        [deleteItemMutate]
     );
 
     const purchaseActions = useMemo<ActionItem<OfficeInventoryPurchase>[]>(
@@ -306,12 +429,12 @@ export default function OfficeInventoryPage() {
                             `Delete purchase entry for ${row.itemCode} (${row.qtyPurchased} ${row.unit})?`
                         )
                     ) {
-                        mutations.deletePurchase.mutate(row.id);
+                        deletePurchaseMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deletePurchase]
+        [deletePurchaseMutate]
     );
 
     const consumptionActions = useMemo<ActionItem<OfficeInventoryConsumption>[]>(
@@ -326,12 +449,12 @@ export default function OfficeInventoryPage() {
                             `Delete consumption entry for ${row.itemCode} (${row.qtyIssued} ${row.unit})?`
                         )
                     ) {
-                        mutations.deleteConsumption.mutate(row.id);
+                        deleteConsumptionMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteConsumption]
+        [deleteConsumptionMutate]
     );
 
     const equipmentActions = useMemo<ActionItem<OfficeEquipment>[]>(
@@ -346,12 +469,12 @@ export default function OfficeInventoryPage() {
                             `Delete equipment "${row.itemName}" (${row.equipmentCode})?`
                         )
                     ) {
-                        mutations.deleteEquipment.mutate(row.id);
+                        deleteEquipmentMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteEquipment]
+        [deleteEquipmentMutate]
     );
 
     const eqLogActions = useMemo<ActionItem<OfficeEquipmentLog>[]>(
@@ -362,12 +485,12 @@ export default function OfficeInventoryPage() {
                 className: "text-destructive",
                 onClick: row => {
                     if (window.confirm(`Delete equipment movement for ${row.equipmentCode}?`)) {
-                        mutations.deleteEquipmentLog.mutate(row.id);
+                        deleteEquipmentLogMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteEquipmentLog]
+        [deleteEquipmentLogMutate]
     );
 
     const applianceActions = useMemo<ActionItem<OfficeAppliance>[]>(
@@ -382,12 +505,12 @@ export default function OfficeInventoryPage() {
                             `Delete appliance "${row.applianceName}" (${row.applianceCode})?`
                         )
                     ) {
-                        mutations.deleteAppliance.mutate(row.id);
+                        deleteApplianceMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteAppliance]
+        [deleteApplianceMutate]
     );
 
     const serviceActions = useMemo<ActionItem<OfficeApplianceService>[]>(
@@ -401,12 +524,12 @@ export default function OfficeInventoryPage() {
                 className: "text-destructive",
                 onClick: row => {
                     if (window.confirm(`Delete service visit for ${row.applianceCode}?`)) {
-                        mutations.deleteApplianceService.mutate(row.id);
+                        deleteApplianceServiceMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteApplianceService]
+        [deleteApplianceServiceMutate]
     );
 
     const cleaningActions = useMemo<ActionItem<OfficeApplianceCleaning>[]>(
@@ -420,33 +543,23 @@ export default function OfficeInventoryPage() {
                 className: "text-destructive",
                 onClick: row => {
                     if (window.confirm(`Delete cleaning log for ${row.applianceCode}?`)) {
-                        mutations.deleteApplianceCleaning.mutate(row.id);
+                        deleteApplianceCleaningMutate(row.id);
                     }
                 },
             },
         ],
-        [mutations.deleteApplianceCleaning]
+        [deleteApplianceCleaningMutate]
     );
-
-    const actionCol = <T,>(actions: ActionItem<T>[]): ColDef<T> => ({
-        headerName: "Actions",
-        filter: false,
-        sortable: false,
-        width: 72,
-        minWidth: 68,
-        maxWidth: 76,
-        headerComponent: () => <div className="w-full text-center">Actions</div>,
-        cellRenderer: createActionColumnRenderer(actions),
-        cellStyle: {
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-        } as ColDef<T>["cellStyle"],
-    });
 
     const itemCols = useMemo<ColDef<OfficeInventoryItem>[]>(
         () => [
-            { field: "itemCode", headerName: "Code", width: 95, minWidth: 85, cellClass: "font-mono text-xs" },
+            {
+                field: "itemCode",
+                headerName: "Code",
+                width: 95,
+                minWidth: 85,
+                cellClass: "font-mono text-xs",
+            },
             {
                 field: "itemName",
                 headerName: "Item Name",
@@ -454,54 +567,75 @@ export default function OfficeInventoryPage() {
                 minWidth: 150,
                 cellStyle: { fontWeight: 500 } as ColDef<OfficeInventoryItem>["cellStyle"],
             },
-            { field: "minStockLevel", headerName: "Min Stock", width: 90, minWidth: 80, valueFormatter: p => formatQty(p.value) },
-            { field: "openingStock", headerName: "Opening", width: 85, minWidth: 75, valueFormatter: p => formatQty(p.value) },
-            { field: "totalPurchased", headerName: "Purchased", width: 92, minWidth: 82, valueFormatter: p => formatQty(p.value) },
-            { field: "totalConsumed", headerName: "Consumed", width: 92, minWidth: 82, valueFormatter: p => formatQty(p.value) },
+            {
+                field: "minStockLevel",
+                headerName: "Min Stock",
+                width: 90,
+                minWidth: 80,
+                valueFormatter: p => formatQty(p.value),
+            },
+            {
+                field: "openingStock",
+                headerName: "Opening",
+                width: 85,
+                minWidth: 75,
+                valueFormatter: p => formatQty(p.value),
+            },
+            {
+                field: "totalPurchased",
+                headerName: "Purchased",
+                width: 92,
+                minWidth: 82,
+                valueFormatter: p => formatQty(p.value),
+            },
+            {
+                field: "totalConsumed",
+                headerName: "Consumed",
+                width: 92,
+                minWidth: 82,
+                valueFormatter: p => formatQty(p.value),
+            },
             {
                 field: "currentStock",
                 headerName: "Current Stock",
                 width: 105,
                 minWidth: 95,
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeInventoryItem>["cellStyle"],
-                valueGetter: p => (p.data ? `${formatQty(p.data.currentStock)} ${p.data.unit}` : ""),
+                valueGetter: p =>
+                    p.data ? `${formatQty(p.data.currentStock)} ${p.data.unit}` : "",
             },
             {
                 field: "status",
                 headerName: "Status",
                 width: 95,
                 minWidth: 85,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? (
-                        <Badge variant={p.value === "LOW STOCK" ? "destructive" : "secondary"}>
-                            {p.value}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: StockStatusCell,
             },
-            actionCol(itemActions),
+            createActionCol(itemActions),
         ],
         [itemActions]
     );
 
     const purchaseCols = useMemo<ColDef<OfficeInventoryPurchase>[]>(
         () => [
-            dateOnlyCol<OfficeInventoryPurchase>("purchaseDate", { headerName: "Date", width: 115 }),
+            dateOnlyCol<OfficeInventoryPurchase>("purchaseDate", {
+                headerName: "Date",
+                width: 115,
+            }),
             { field: "itemCode", headerName: "Code", width: 95, cellClass: "font-mono text-xs" },
             { field: "itemName", headerName: "Item Name", flex: 1.3, minWidth: 150 },
             {
                 field: "category",
                 headerName: "Category",
                 width: 115,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: OutlineBadgeCell,
             },
             {
                 field: "qtyPurchased",
                 headerName: "Qty",
                 width: 95,
-                valueGetter: p => (p.data ? `${formatQty(p.data.qtyPurchased)} ${p.data.unit}` : ""),
+                valueGetter: p =>
+                    p.data ? `${formatQty(p.data.qtyPurchased)} ${p.data.unit}` : "",
             },
             currencyCol<OfficeInventoryPurchase>("rate", { headerName: "Rate", width: 105 }),
             currencyCol<OfficeInventoryPurchase>("amount", {
@@ -509,24 +643,38 @@ export default function OfficeInventoryPage() {
                 width: 115,
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeInventoryPurchase>["cellStyle"],
             }),
-            { field: "supplier", headerName: "Supplier", flex: 1, minWidth: 120, valueFormatter: p => p.value || "—" },
-            { field: "notes", headerName: "Notes", flex: 1, minWidth: 110, valueFormatter: p => p.value || "—" },
-            actionCol(purchaseActions),
+            {
+                field: "supplier",
+                headerName: "Supplier",
+                flex: 1,
+                minWidth: 120,
+                valueFormatter: p => p.value || "—",
+            },
+            {
+                field: "notes",
+                headerName: "Notes",
+                flex: 1,
+                minWidth: 110,
+                valueFormatter: p => p.value || "—",
+            },
+            createActionCol(purchaseActions),
         ],
         [purchaseActions]
     );
 
     const consumptionCols = useMemo<ColDef<OfficeInventoryConsumption>[]>(
         () => [
-            dateOnlyCol<OfficeInventoryConsumption>("consumptionDate", { headerName: "Date", width: 115 }),
+            dateOnlyCol<OfficeInventoryConsumption>("consumptionDate", {
+                headerName: "Date",
+                width: 115,
+            }),
             { field: "itemCode", headerName: "Code", width: 95, cellClass: "font-mono text-xs" },
             { field: "itemName", headerName: "Item Name", flex: 1.3, minWidth: 150 },
             {
                 field: "category",
                 headerName: "Category",
                 width: 120,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: OutlineBadgeCell,
             },
             {
                 field: "qtyIssued",
@@ -535,43 +683,76 @@ export default function OfficeInventoryPage() {
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeInventoryConsumption>["cellStyle"],
                 valueGetter: p => (p.data ? `${formatQty(p.data.qtyIssued)} ${p.data.unit}` : ""),
             },
-            { field: "issuedTo", headerName: "Issued To / Dept.", flex: 1, minWidth: 130, valueFormatter: p => p.value || "—" },
-            { field: "notes", headerName: "Notes", flex: 1.2, minWidth: 130, valueFormatter: p => p.value || "—" },
-            actionCol(consumptionActions),
+            {
+                field: "issuedTo",
+                headerName: "Issued To / Dept.",
+                flex: 1,
+                minWidth: 130,
+                valueFormatter: p => p.value || "—",
+            },
+            {
+                field: "notes",
+                headerName: "Notes",
+                flex: 1.2,
+                minWidth: 130,
+                valueFormatter: p => p.value || "—",
+            },
+            createActionCol(consumptionActions),
         ],
         [consumptionActions]
     );
 
     const equipmentCols = useMemo<ColDef<OfficeEquipment>[]>(
         () => [
-            { field: "equipmentCode", headerName: "Code", width: 96, minWidth: 88, cellClass: "font-mono text-xs" },
+            {
+                field: "equipmentCode",
+                headerName: "Code",
+                width: 96,
+                minWidth: 88,
+                cellClass: "font-mono text-xs",
+            },
             {
                 field: "category",
                 headerName: "Category",
                 width: 105,
                 minWidth: 95,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: OutlineBadgeCell,
             },
             {
                 field: "itemName",
                 headerName: "Equipment",
                 flex: 1.4,
                 minWidth: 140,
-                cellRenderer: (p: { data?: OfficeEquipment }) =>
-                    p.data ? (
-                        <div className="truncate">
-                            <span className="font-medium">{p.data.itemName}</span>{" "}
-                            <span className="text-xs text-muted-foreground">({p.data.unit})</span>
-                        </div>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: EquipmentNameCell,
             },
-            { field: "location", headerName: "Location", flex: 0.9, minWidth: 95, valueFormatter: p => p.value || "—" },
-            { field: "openingQty", headerName: "Open", width: 68, minWidth: 62, valueFormatter: p => formatQty(p.value) },
-            { field: "qtyAdded", headerName: "Added", width: 72, minWidth: 64, valueFormatter: p => `+${formatQty(p.value)}` },
-            { field: "qtyDiscarded", headerName: "Disc.", width: 68, minWidth: 62, valueFormatter: p => `-${formatQty(p.value)}` },
+            {
+                field: "location",
+                headerName: "Location",
+                flex: 0.9,
+                minWidth: 95,
+                valueFormatter: p => p.value || "—",
+            },
+            {
+                field: "openingQty",
+                headerName: "Open",
+                width: 68,
+                minWidth: 62,
+                valueFormatter: p => formatQty(p.value),
+            },
+            {
+                field: "qtyAdded",
+                headerName: "Added",
+                width: 72,
+                minWidth: 64,
+                valueFormatter: p => `+${formatQty(p.value)}`,
+            },
+            {
+                field: "qtyDiscarded",
+                headerName: "Disc.",
+                width: 68,
+                minWidth: 62,
+                valueFormatter: p => `-${formatQty(p.value)}`,
+            },
             {
                 field: "currentQty",
                 headerName: "Curr. Qty",
@@ -580,24 +761,19 @@ export default function OfficeInventoryPage() {
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeEquipment>["cellStyle"],
                 valueFormatter: p => formatQty(p.value),
             },
-            currencyCol<OfficeEquipment>("unitCost", { headerName: "Unit Cost", width: 95, minWidth: 85 }),
+            currencyCol<OfficeEquipment>("unitCost", {
+                headerName: "Unit Cost",
+                width: 95,
+                minWidth: 85,
+            }),
             {
                 field: "condition",
                 headerName: "Condition",
                 width: 105,
                 minWidth: 92,
-                cellRenderer: (p: { value?: string }) => {
-                    if (!p.value) return "—";
-                    const variant =
-                        p.value === "Good"
-                            ? "secondary"
-                            : p.value === "Needs Repair"
-                              ? "outline"
-                              : "destructive";
-                    return <Badge variant={variant}>{p.value}</Badge>;
-                },
+                cellRenderer: ConditionBadgeCell,
             },
-            actionCol(equipmentActions),
+            createActionCol(equipmentActions),
         ],
         [equipmentActions]
     );
@@ -605,20 +781,18 @@ export default function OfficeInventoryPage() {
     const eqLogCols = useMemo<ColDef<OfficeEquipmentLog>[]>(
         () => [
             dateOnlyCol<OfficeEquipmentLog>("logDate", { headerName: "Date", width: 115 }),
-            { field: "equipmentCode", headerName: "Code", width: 105, cellClass: "font-mono text-xs" },
+            {
+                field: "equipmentCode",
+                headerName: "Code",
+                width: 105,
+                cellClass: "font-mono text-xs",
+            },
             { field: "itemName", headerName: "Equipment", flex: 1.3, minWidth: 140 },
             {
                 field: "movementType",
                 headerName: "Movement Type",
                 width: 170,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? (
-                        <Badge variant={p.value === "New Purchase" ? "secondary" : "destructive"}>
-                            {p.value}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: MovementBadgeCell,
             },
             {
                 field: "qty",
@@ -628,47 +802,44 @@ export default function OfficeInventoryPage() {
                 valueFormatter: p => formatQty(p.value),
             },
             currencyCol<OfficeEquipmentLog>("cost", { headerName: "Cost", width: 105 }),
-            { field: "reasonNotes", headerName: "Reason / Notes", flex: 1.2, minWidth: 140, valueFormatter: p => p.value || "—" },
-            { field: "approvedBy", headerName: "Approved By", width: 120, valueFormatter: p => p.value || "—" },
-            actionCol(eqLogActions),
+            {
+                field: "reasonNotes",
+                headerName: "Reason / Notes",
+                flex: 1.2,
+                minWidth: 140,
+                valueFormatter: p => p.value || "—",
+            },
+            {
+                field: "approvedBy",
+                headerName: "Approved By",
+                width: 120,
+                valueFormatter: p => p.value || "—",
+            },
+            createActionCol(eqLogActions),
         ],
         [eqLogActions]
     );
 
     const applianceCols = useMemo<ColDef<OfficeAppliance>[]>(
         () => [
-            { field: "applianceCode", headerName: "Code", width: 92, cellClass: "font-mono text-xs" },
+            {
+                field: "applianceCode",
+                headerName: "Code",
+                width: 92,
+                cellClass: "font-mono text-xs",
+            },
             {
                 field: "applianceName",
                 headerName: "Appliance",
                 flex: 1.5,
                 minWidth: 180,
-                cellRenderer: (p: { data?: OfficeAppliance }) =>
-                    p.data ? (
-                        <div className="leading-tight">
-                            <div className="font-medium">{p.data.applianceName}</div>
-                            <div className="text-xs text-muted-foreground">
-                                {[p.data.brandModel, p.data.location].filter(Boolean).join(" · ") || "—"}
-                            </div>
-                        </div>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: ApplianceInfoCell,
             },
             {
                 field: "status",
                 headerName: "Status",
                 width: 110,
-                cellRenderer: (p: { value?: string }) => {
-                    if (!p.value) return "—";
-                    const variant =
-                        p.value === "In Service"
-                            ? "secondary"
-                            : p.value === "Under Repair"
-                              ? "outline"
-                              : "destructive";
-                    return <Badge variant={variant}>{p.value}</Badge>;
-                },
+                cellRenderer: ApplianceStatusCell,
             },
             { field: "serviceFrequency", headerName: "Service Freq", width: 105 },
             { field: "cleaningFrequency", headerName: "Clean Freq", width: 105 },
@@ -676,97 +847,110 @@ export default function OfficeInventoryPage() {
                 field: "serviceVisitsCount",
                 headerName: "Services / Expense",
                 width: 140,
-                cellRenderer: (p: { data?: OfficeAppliance }) =>
-                    p.data ? (
-                        <div className="leading-tight">
-                            <div className="font-medium">
-                                {p.data.serviceVisitsCount} visit{p.data.serviceVisitsCount === 1 ? "" : "s"}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                                {formatINR(p.data.totalMaintenanceExpense)}
-                            </div>
-                        </div>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: ApplianceServicesCell,
             },
-            dateOnlyCol<OfficeAppliance>("lastServiceDate", { headerName: "Last Service", width: 115 }),
+            dateOnlyCol<OfficeAppliance>("lastServiceDate", {
+                headerName: "Last Service",
+                width: 115,
+            }),
             {
                 field: "cleaningsCount",
                 headerName: "Cleanings / Last",
                 width: 130,
-                cellRenderer: (p: { data?: OfficeAppliance }) =>
-                    p.data ? (
-                        <div className="leading-tight">
-                            <div className="font-medium">{p.data.cleaningsCount} done</div>
-                            <div className="text-xs text-muted-foreground">
-                                {p.data.lastCleanedDate ? formatDate(p.data.lastCleanedDate) : "Never"}
-                            </div>
-                        </div>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: ApplianceCleaningsCell,
             },
             {
                 field: "nextCleaningDue",
                 headerName: "Next Cleaning Due",
                 width: 165,
-                cellRenderer: (p: { data?: OfficeAppliance }) => {
-                    if (!p.data?.nextCleaningDue) return "—";
-                    return (
-                        <Badge variant={p.data.isCleaningOverdue ? "destructive" : "outline"}>
-                            {formatDate(p.data.nextCleaningDue)}
-                            {p.data.isCleaningOverdue ? " (Overdue)" : ""}
-                        </Badge>
-                    );
-                },
+                cellRenderer: NextCleaningDueCell,
             },
-            actionCol(applianceActions),
+            createActionCol(applianceActions),
         ],
         [applianceActions]
     );
 
     const serviceCols = useMemo<ColDef<OfficeApplianceService>[]>(
         () => [
-            dateOnlyCol<OfficeApplianceService>("serviceDate", { headerName: "Date", width: 115 }),
-            { field: "applianceCode", headerName: "Code", width: 95, cellClass: "font-mono text-xs" },
+            dateOnlyCol<OfficeApplianceService>("serviceDate", {
+                headerName: "Date",
+                width: 115,
+            }),
+            {
+                field: "applianceCode",
+                headerName: "Code",
+                width: 95,
+                cellClass: "font-mono text-xs",
+            },
             { field: "applianceName", headerName: "Appliance", flex: 1.2, minWidth: 150 },
             {
                 field: "visitType",
                 headerName: "Visit Type",
                 width: 135,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: OutlineBadgeCell,
             },
-            { field: "vendorTechnician", headerName: "Vendor / Technician", flex: 1, minWidth: 140, valueFormatter: p => p.value || "—" },
+            {
+                field: "vendorTechnician",
+                headerName: "Vendor / Technician",
+                flex: 1,
+                minWidth: 140,
+                valueFormatter: p => p.value || "—",
+            },
             currencyCol<OfficeApplianceService>("expense", {
                 headerName: "Expense",
                 width: 115,
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeApplianceService>["cellStyle"],
             }),
-            dateOnlyCol<OfficeApplianceService>("nextServiceDue", { headerName: "Next Service Due", width: 130 }),
-            { field: "notes", headerName: "Notes", flex: 1, minWidth: 130, valueFormatter: p => p.value || "—" },
-            actionCol(serviceActions),
+            dateOnlyCol<OfficeApplianceService>("nextServiceDue", {
+                headerName: "Next Service Due",
+                width: 130,
+            }),
+            {
+                field: "notes",
+                headerName: "Notes",
+                flex: 1,
+                minWidth: 130,
+                valueFormatter: p => p.value || "—",
+            },
+            createActionCol(serviceActions),
         ],
         [serviceActions]
     );
 
     const cleaningCols = useMemo<ColDef<OfficeApplianceCleaning>[]>(
         () => [
-            dateOnlyCol<OfficeApplianceCleaning>("cleaningDate", { headerName: "Date", width: 115 }),
-            { field: "applianceCode", headerName: "Code", width: 95, cellClass: "font-mono text-xs" },
+            dateOnlyCol<OfficeApplianceCleaning>("cleaningDate", {
+                headerName: "Date",
+                width: 115,
+            }),
+            {
+                field: "applianceCode",
+                headerName: "Code",
+                width: 95,
+                cellClass: "font-mono text-xs",
+            },
             { field: "applianceName", headerName: "Appliance", flex: 1.2, minWidth: 150 },
             {
                 field: "cleaningType",
                 headerName: "Cleaning Type",
                 width: 145,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: OutlineBadgeCell,
             },
-            { field: "doneBy", headerName: "Done By", width: 135, valueFormatter: p => p.value || "—" },
+            {
+                field: "doneBy",
+                headerName: "Done By",
+                width: 135,
+                valueFormatter: p => p.value || "—",
+            },
             currencyCol<OfficeApplianceCleaning>("cost", { headerName: "Cost", width: 105 }),
-            { field: "notes", headerName: "Notes", flex: 1.2, minWidth: 140, valueFormatter: p => p.value || "—" },
-            actionCol(cleaningActions),
+            {
+                field: "notes",
+                headerName: "Notes",
+                flex: 1.2,
+                minWidth: 140,
+                valueFormatter: p => p.value || "—",
+            },
+            createActionCol(cleaningActions),
         ],
         [cleaningActions]
     );
@@ -808,77 +992,215 @@ export default function OfficeInventoryPage() {
         (activeTab === "appliance-cleanings" && cleaningsError) ||
         null;
 
-    const handleExportCsv = () => {
+    const handleExportCsv = useCallback(() => {
         if (activeTab === "item-master") {
             downloadCsv(
                 "office-inventory-item-master.csv",
-                ["Category", "Item Code", "Item Name", "Unit", "Min Stock", "Opening", "Purchased", "Consumed", "Current Stock", "Status"],
-                filteredItems.map(i => [i.category, i.itemCode, i.itemName, i.unit, i.minStockLevel, i.openingStock, i.totalPurchased, i.totalConsumed, i.currentStock, i.status])
+                [
+                    "Category",
+                    "Item Code",
+                    "Item Name",
+                    "Unit",
+                    "Min Stock",
+                    "Opening",
+                    "Purchased",
+                    "Consumed",
+                    "Current Stock",
+                    "Status",
+                ],
+                filteredItems.map(i => [
+                    i.category,
+                    i.itemCode,
+                    i.itemName,
+                    i.unit,
+                    i.minStockLevel,
+                    i.openingStock,
+                    i.totalPurchased,
+                    i.totalConsumed,
+                    i.currentStock,
+                    i.status,
+                ])
             );
         } else if (activeTab === "purchases") {
             downloadCsv(
                 "office-inventory-purchases.csv",
-                ["Date", "Item Code", "Item Name", "Category", "Qty", "Rate", "Amount", "Supplier", "Notes"],
-                filteredPurchases.map(p => [p.purchaseDate, p.itemCode, p.itemName, p.category, p.qtyPurchased, p.rate, p.amount, p.supplier, p.notes])
+                [
+                    "Date",
+                    "Item Code",
+                    "Item Name",
+                    "Category",
+                    "Qty",
+                    "Rate",
+                    "Amount",
+                    "Supplier",
+                    "Notes",
+                ],
+                filteredPurchases.map(p => [
+                    p.purchaseDate,
+                    p.itemCode,
+                    p.itemName,
+                    p.category,
+                    p.qtyPurchased,
+                    p.rate,
+                    p.amount,
+                    p.supplier,
+                    p.notes,
+                ])
             );
         } else if (activeTab === "consumptions") {
             downloadCsv(
                 "office-inventory-consumption.csv",
                 ["Date", "Item Code", "Item Name", "Category", "Qty Issued", "Issued To", "Notes"],
-                filteredConsumptions.map(c => [c.consumptionDate, c.itemCode, c.itemName, c.category, c.qtyIssued, c.issuedTo, c.notes])
+                filteredConsumptions.map(c => [
+                    c.consumptionDate,
+                    c.itemCode,
+                    c.itemName,
+                    c.category,
+                    c.qtyIssued,
+                    c.issuedTo,
+                    c.notes,
+                ])
             );
         } else if (activeTab === "equipment") {
             downloadCsv(
                 "office-equipment-register.csv",
-                ["Category", "Code", "Name", "Unit", "Location", "Opening", "Added", "Discarded", "Current Qty", "Unit Cost", "Condition", "Remarks"],
-                filteredEquipment.map(e => [e.category, e.equipmentCode, e.itemName, e.unit, e.location, e.openingQty, e.qtyAdded, e.qtyDiscarded, e.currentQty, e.unitCost, e.condition, e.remarks])
+                [
+                    "Category",
+                    "Code",
+                    "Name",
+                    "Unit",
+                    "Location",
+                    "Opening",
+                    "Added",
+                    "Discarded",
+                    "Current Qty",
+                    "Unit Cost",
+                    "Condition",
+                    "Remarks",
+                ],
+                filteredEquipment.map(e => [
+                    e.category,
+                    e.equipmentCode,
+                    e.itemName,
+                    e.unit,
+                    e.location,
+                    e.openingQty,
+                    e.qtyAdded,
+                    e.qtyDiscarded,
+                    e.currentQty,
+                    e.unitCost,
+                    e.condition,
+                    e.remarks,
+                ])
             );
         } else if (activeTab === "equipment-logs") {
             downloadCsv(
                 "office-equipment-log.csv",
-                ["Date", "Code", "Name", "Movement Type", "Qty", "Cost", "Reason", "Approved By"],
-                filteredEqLogs.map(l => [l.logDate, l.equipmentCode, l.itemName, l.movementType, l.qty, l.cost, l.reasonNotes, l.approvedBy])
+                [
+                    "Date",
+                    "Code",
+                    "Name",
+                    "Movement Type",
+                    "Qty",
+                    "Cost",
+                    "Reason",
+                    "Approved By",
+                ],
+                filteredEqLogs.map(l => [
+                    l.logDate,
+                    l.equipmentCode,
+                    l.itemName,
+                    l.movementType,
+                    l.qty,
+                    l.cost,
+                    l.reasonNotes,
+                    l.approvedBy,
+                ])
             );
         } else if (activeTab === "appliances") {
             downloadCsv(
                 "office-pantry-appliances.csv",
-                ["Code", "Name", "Brand/Model", "Location", "Status", "Service Freq", "Clean Freq", "Service Visits", "Total Expense", "Last Service", "Cleanings", "Last Cleaned", "Next Cleaning Due"],
-                filteredAppliances.map(a => [a.applianceCode, a.applianceName, a.brandModel, a.location, a.status, a.serviceFrequency, a.cleaningFrequency, a.serviceVisitsCount, a.totalMaintenanceExpense, a.lastServiceDate, a.cleaningsCount, a.lastCleanedDate, a.nextCleaningDue])
+                [
+                    "Code",
+                    "Name",
+                    "Brand/Model",
+                    "Location",
+                    "Status",
+                    "Service Freq",
+                    "Clean Freq",
+                    "Service Visits",
+                    "Total Expense",
+                    "Last Service",
+                    "Cleanings",
+                    "Last Cleaned",
+                    "Next Cleaning Due",
+                ],
+                filteredAppliances.map(a => [
+                    a.applianceCode,
+                    a.applianceName,
+                    a.brandModel,
+                    a.location,
+                    a.status,
+                    a.serviceFrequency,
+                    a.cleaningFrequency,
+                    a.serviceVisitsCount,
+                    a.totalMaintenanceExpense,
+                    a.lastServiceDate,
+                    a.cleaningsCount,
+                    a.lastCleanedDate,
+                    a.nextCleaningDue,
+                ])
             );
         } else if (activeTab === "appliance-services") {
             downloadCsv(
                 "office-appliance-services.csv",
-                ["Date", "Code", "Appliance", "Visit Type", "Vendor", "Expense", "Next Service Due", "Notes"],
-                filteredServices.map(s => [s.serviceDate, s.applianceCode, s.applianceName, s.visitType, s.vendorTechnician, s.expense, s.nextServiceDue, s.notes])
+                [
+                    "Date",
+                    "Code",
+                    "Appliance",
+                    "Visit Type",
+                    "Vendor",
+                    "Expense",
+                    "Next Service Due",
+                    "Notes",
+                ],
+                filteredServices.map(s => [
+                    s.serviceDate,
+                    s.applianceCode,
+                    s.applianceName,
+                    s.visitType,
+                    s.vendorTechnician,
+                    s.expense,
+                    s.nextServiceDue,
+                    s.notes,
+                ])
             );
         } else if (activeTab === "appliance-cleanings") {
             downloadCsv(
                 "office-appliance-cleanings.csv",
                 ["Date", "Code", "Appliance", "Cleaning Type", "Done By", "Cost", "Notes"],
-                filteredCleanings.map(c => [c.cleaningDate, c.applianceCode, c.applianceName, c.cleaningType, c.doneBy, c.cost, c.notes])
+                filteredCleanings.map(c => [
+                    c.cleaningDate,
+                    c.applianceCode,
+                    c.applianceName,
+                    c.cleaningType,
+                    c.doneBy,
+                    c.cost,
+                    c.notes,
+                ])
             );
         }
-    };
-
-    const gridStyle = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
-    const baseGridOptions = {
-        rowHeight: 44,
-        headerHeight: 40,
-        defaultColDef: {
-            filter: false,
-            sortable: true,
-            resizable: true,
-            cellStyle: { display: "flex", alignItems: "center" },
-        },
-    };
-
-    const categoryFilters: Array<{ key: CategoryFilter; label: string }> = [
-        { key: "All", label: `All (${itemCounts.All})` },
-        { key: "Housekeeping", label: `Housekeeping (${itemCounts.Housekeeping})` },
-        { key: "Pantry", label: `Pantry (${itemCounts.Pantry})` },
-        { key: "Stationery", label: `Stationery (${itemCounts.Stationery})` },
-        { key: "LOW", label: `Low Stock (${itemCounts.LOW})` },
-    ];
+    }, [
+        activeTab,
+        filteredItems,
+        filteredPurchases,
+        filteredConsumptions,
+        filteredEquipment,
+        filteredEqLogs,
+        filteredAppliances,
+        filteredServices,
+        filteredCleanings,
+    ]);
 
     return (
         <Card>
@@ -916,11 +1238,7 @@ export default function OfficeInventoryPage() {
                     </Alert>
                 )}
 
-                <Tabs
-                    value={activeTab}
-                    onValueChange={v => setPersistedTab(v)}
-                    className="w-full"
-                >
+                <Tabs value={activeTab} onValueChange={setPersistedTab} className="w-full">
                     <TabsList className="w-full justify-start overflow-x-auto">
                         {TABS_CONFIG.map(tab => (
                             <TabsTrigger
@@ -964,7 +1282,7 @@ export default function OfficeInventoryPage() {
                                     className="pl-9"
                                     placeholder="Search..."
                                     value={search}
-                                    onChange={e => setSearch(e.target.value)}
+                                    onChange={handleSearchInput}
                                 />
                             </div>
                         </div>
@@ -972,13 +1290,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="item-master" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "item-master" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredItems}
                                     columnDefs={itemCols}
                                     loading={itemsLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -986,13 +1304,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="purchases" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "purchases" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredPurchases}
                                     columnDefs={purchaseCols}
                                     loading={purchasesLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1000,13 +1318,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="consumptions" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "consumptions" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredConsumptions}
                                     columnDefs={consumptionCols}
                                     loading={consumptionsLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1014,13 +1332,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="equipment" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "equipment" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredEquipment}
                                     columnDefs={equipmentCols}
                                     loading={equipmentLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1028,13 +1346,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="equipment-logs" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "equipment-logs" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredEqLogs}
                                     columnDefs={eqLogCols}
                                     loading={eqLogsLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1042,13 +1360,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="appliances" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "appliances" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredAppliances}
                                     columnDefs={applianceCols}
                                     loading={appliancesLoading}
                                     pageSize={25}
-                                    gridOptions={{ ...baseGridOptions, rowHeight: 52 }}
+                                    gridOptions={APPLIANCE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1056,13 +1374,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="appliance-services" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "appliance-services" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredServices}
                                     columnDefs={serviceCols}
                                     loading={servicesLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1070,13 +1388,13 @@ export default function OfficeInventoryPage() {
 
                     <TabsContent value="appliance-cleanings" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "appliance-cleanings" && (
-                            <div style={gridStyle}>
+                            <div style={GRID_STYLE}>
                                 <DataTable
                                     data={filteredCleanings}
                                     columnDefs={cleaningCols}
                                     loading={cleaningsLoading}
                                     pageSize={25}
-                                    gridOptions={baseGridOptions}
+                                    gridOptions={BASE_GRID_OPTIONS}
                                 />
                             </div>
                         )}
@@ -1091,8 +1409,9 @@ export default function OfficeInventoryPage() {
 
                 <OfficeInventoryModals
                     modal={modal}
-                    onClose={() => setModal({ type: "closed" })}
+                    onClose={handleCloseModal}
                     items={items}
+                    purchases={purchases}
                     equipment={equipment}
                     appliances={appliances}
                     mutations={mutations}

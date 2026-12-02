@@ -88,6 +88,23 @@ export const CreatePurchaseSchema = z.object({
 });
 export const UpdatePurchaseSchema = CreatePurchaseSchema.partial();
 
+export const BulkPurchaseLineSchema = z.object({
+    itemId: z.coerce.number().int().positive(),
+    qtyPurchased: positiveNumber,
+    rate: nonNegativeNumber.default(0),
+    notes: optionalString,
+});
+
+export const BulkCreatePurchaseSchema = z.object({
+    purchaseDate: requiredDateString,
+    supplier: optionalString,
+    notes: optionalString,
+    lines: z
+        .array(BulkPurchaseLineSchema)
+        .min(1, "At least one purchase item is required")
+        .max(100, "Cannot log more than 100 items at once"),
+});
+
 // 3. Consumption Log
 export const CreateConsumptionSchema = z.object({
     consumptionDate: requiredDateString,
@@ -186,6 +203,7 @@ export const UpdateApplianceCleaningSchema = CreateApplianceCleaningSchema.parti
 export type CreateItemDto = z.infer<typeof CreateItemSchema>;
 export type UpdateItemDto = z.infer<typeof UpdateItemSchema>;
 export type CreatePurchaseDto = z.infer<typeof CreatePurchaseSchema>;
+export type BulkCreatePurchaseDto = z.infer<typeof BulkCreatePurchaseSchema>;
 export type UpdatePurchaseDto = z.infer<typeof UpdatePurchaseSchema>;
 export type CreateConsumptionDto = z.infer<typeof CreateConsumptionSchema>;
 export type UpdateConsumptionDto = z.infer<typeof UpdateConsumptionSchema>;

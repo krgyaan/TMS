@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { officeInventoryApi } from "./officeInventory.service";
 import type {
     OfficeInventoryItemPayload,
     OfficeInventoryPurchasePayload,
+    OfficeInventoryBulkPurchasePayload,
     OfficeInventoryConsumptionPayload,
     OfficeEquipmentPayload,
     OfficeEquipmentLogPayload,
@@ -14,9 +16,33 @@ import type {
 
 export const OI_KEY = ["hrms", "office-inventory"] as const;
 
+export const OI_KEYS = {
+    all: OI_KEY,
+    items: [...OI_KEY, "items"] as const,
+    purchases: [...OI_KEY, "purchases"] as const,
+    consumptions: [...OI_KEY, "consumptions"] as const,
+    equipment: [...OI_KEY, "equipment"] as const,
+    equipmentLogs: [...OI_KEY, "equipment-logs"] as const,
+    appliances: [...OI_KEY, "appliances"] as const,
+    applianceServices: [...OI_KEY, "appliance-services"] as const,
+    applianceCleanings: [...OI_KEY, "appliance-cleanings"] as const,
+    weeklyReports: [...OI_KEY, "weekly-report"] as const,
+    weeklyReport: (startDate: string, category: string) =>
+        [...OI_KEY, "weekly-report", startDate, category] as const,
+    monthlyReports: [...OI_KEY, "monthly-report"] as const,
+    monthlyReport: (startDate: string, category: string) =>
+        [...OI_KEY, "monthly-report", startDate, category] as const,
+    weeklyTasks: [...OI_KEY, "weekly-tasks"] as const,
+} as const;
+
+const STALE_TIME_MS = 30_000;
+
 function getErrorMessage(err: unknown, fallback: string): string {
     if (err && typeof err === "object") {
-        const anyErr = err as { response?: { data?: { message?: string | string[] } }; message?: string };
+        const anyErr = err as {
+            response?: { data?: { message?: string | string[] } };
+            message?: string;
+        };
         const msg = anyErr.response?.data?.message;
         if (Array.isArray(msg)) return msg.join(", ");
         if (typeof msg === "string" && msg) return msg;
@@ -27,112 +53,125 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 export function useOfficeItems(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "items"],
+        queryKey: OI_KEYS.items,
         queryFn: () => officeInventoryApi.listItems(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficePurchases(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "purchases"],
+        queryKey: OI_KEYS.purchases,
         queryFn: () => officeInventoryApi.listPurchases(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeConsumptions(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "consumptions"],
+        queryKey: OI_KEYS.consumptions,
         queryFn: () => officeInventoryApi.listConsumptions(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeEquipment(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "equipment"],
+        queryKey: OI_KEYS.equipment,
         queryFn: () => officeInventoryApi.listEquipment(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeEquipmentLogs(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "equipment-logs"],
+        queryKey: OI_KEYS.equipmentLogs,
         queryFn: () => officeInventoryApi.listEquipmentLogs(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeAppliances(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "appliances"],
+        queryKey: OI_KEYS.appliances,
         queryFn: () => officeInventoryApi.listAppliances(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeApplianceServices(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "appliance-services"],
+        queryKey: OI_KEYS.applianceServices,
         queryFn: () => officeInventoryApi.listApplianceServices(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeApplianceCleanings(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "appliance-cleanings"],
+        queryKey: OI_KEYS.applianceCleanings,
         queryFn: () => officeInventoryApi.listApplianceCleanings(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useWeeklyReport(startDate: string, category: string, enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "weekly-report", startDate, category],
+        queryKey: OI_KEYS.weeklyReport(startDate, category),
         queryFn: () => officeInventoryApi.getWeeklyReport(startDate, category),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
+        placeholderData: keepPreviousData,
     });
 }
 
 export function useMonthlyReport(startDate: string, category: string, enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "monthly-report", startDate, category],
+        queryKey: OI_KEYS.monthlyReport(startDate, category),
         queryFn: () => officeInventoryApi.getMonthlyReport(startDate, category),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
+        placeholderData: keepPreviousData,
     });
 }
 
 export function useWeeklyTasks(enabled = true) {
     return useQuery({
-        queryKey: [...OI_KEY, "weekly-tasks"],
+        queryKey: OI_KEYS.weeklyTasks,
         queryFn: () => officeInventoryApi.getWeeklyTasks(),
         enabled,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
     });
 }
 
 export function useOfficeInventoryMutations() {
     const qc = useQueryClient();
-    const invalidateAll = () => qc.invalidateQueries({ queryKey: OI_KEY });
+
+    const invalidateKeys = useCallback(
+        (keys: ReadonlyArray<readonly string[]>) =>
+            Promise.all(keys.map(queryKey => qc.invalidateQueries({ queryKey }))),
+        [qc]
+    );
 
     const createItem = useMutation({
-        mutationFn: (payload: OfficeInventoryItemPayload) => officeInventoryApi.createItem(payload),
+        mutationFn: (payload: OfficeInventoryItemPayload) =>
+            officeInventoryApi.createItem(payload),
         onSuccess: () => {
             toast.success("Item added to Item Master");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to add item")),
     });
@@ -142,7 +181,14 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.updateItem(id, data),
         onSuccess: () => {
             toast.success("Item updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.consumptions,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update item")),
     });
@@ -151,7 +197,12 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteItem(id),
         onSuccess: () => {
             toast.success("Item deleted");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete item")),
     });
@@ -161,9 +212,34 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.createPurchase(payload),
         onSuccess: () => {
             toast.success("Purchase logged");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log purchase")),
+    });
+
+    const createPurchasesBulk = useMutation({
+        mutationFn: (payload: OfficeInventoryBulkPurchasePayload) =>
+            officeInventoryApi.createPurchasesBulk(payload),
+        onSuccess: (_data, variables) => {
+            const count = variables.lines.length;
+            toast.success(
+                count === 1 ? "Purchase logged" : `${count} purchase entries logged`
+            );
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
+        },
+        onError: e => toast.error(getErrorMessage(e, "Failed to log purchases")),
     });
 
     const updatePurchase = useMutation({
@@ -171,7 +247,13 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.updatePurchase(id, data),
         onSuccess: () => {
             toast.success("Purchase updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update purchase")),
     });
@@ -180,7 +262,13 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deletePurchase(id),
         onSuccess: () => {
             toast.success("Purchase deleted");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.purchases,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete purchase")),
     });
@@ -190,7 +278,13 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.createConsumption(payload),
         onSuccess: () => {
             toast.success("Consumption logged");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.consumptions,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log consumption")),
     });
@@ -205,7 +299,13 @@ export function useOfficeInventoryMutations() {
         }) => officeInventoryApi.updateConsumption(id, data),
         onSuccess: () => {
             toast.success("Consumption updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.consumptions,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update consumption")),
     });
@@ -214,16 +314,23 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteConsumption(id),
         onSuccess: () => {
             toast.success("Consumption deleted");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.items,
+                OI_KEYS.consumptions,
+                OI_KEYS.weeklyReports,
+                OI_KEYS.monthlyReports,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete consumption")),
     });
 
     const createEquipment = useMutation({
-        mutationFn: (payload: OfficeEquipmentPayload) => officeInventoryApi.createEquipment(payload),
+        mutationFn: (payload: OfficeEquipmentPayload) =>
+            officeInventoryApi.createEquipment(payload),
         onSuccess: () => {
             toast.success("Equipment added");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to add equipment")),
     });
@@ -233,7 +340,7 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.updateEquipment(id, data),
         onSuccess: () => {
             toast.success("Equipment updated");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment, OI_KEYS.equipmentLogs]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update equipment")),
     });
@@ -242,7 +349,7 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteEquipment(id),
         onSuccess: () => {
             toast.success("Equipment deleted");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete equipment")),
     });
@@ -252,7 +359,7 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.createEquipmentLog(payload),
         onSuccess: () => {
             toast.success("Equipment movement logged");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment, OI_KEYS.equipmentLogs, OI_KEYS.weeklyTasks]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log equipment movement")),
     });
@@ -262,7 +369,7 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.updateEquipmentLog(id, data),
         onSuccess: () => {
             toast.success("Equipment movement updated");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment, OI_KEYS.equipmentLogs, OI_KEYS.weeklyTasks]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update equipment movement")),
     });
@@ -271,16 +378,17 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteEquipmentLog(id),
         onSuccess: () => {
             toast.success("Equipment movement deleted");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.equipment, OI_KEYS.equipmentLogs, OI_KEYS.weeklyTasks]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete equipment movement")),
     });
 
     const createAppliance = useMutation({
-        mutationFn: (payload: OfficeAppliancePayload) => officeInventoryApi.createAppliance(payload),
+        mutationFn: (payload: OfficeAppliancePayload) =>
+            officeInventoryApi.createAppliance(payload),
         onSuccess: () => {
             toast.success("Appliance added");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.appliances, OI_KEYS.weeklyTasks]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to add appliance")),
     });
@@ -290,7 +398,12 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.updateAppliance(id, data),
         onSuccess: () => {
             toast.success("Appliance updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceServices,
+                OI_KEYS.applianceCleanings,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update appliance")),
     });
@@ -299,7 +412,7 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteAppliance(id),
         onSuccess: () => {
             toast.success("Appliance deleted");
-            invalidateAll();
+            void invalidateKeys([OI_KEYS.appliances, OI_KEYS.weeklyTasks]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete appliance")),
     });
@@ -309,7 +422,11 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.createApplianceService(payload),
         onSuccess: () => {
             toast.success("Service visit logged");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceServices,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log service visit")),
     });
@@ -324,7 +441,11 @@ export function useOfficeInventoryMutations() {
         }) => officeInventoryApi.updateApplianceService(id, data),
         onSuccess: () => {
             toast.success("Service visit updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceServices,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update service visit")),
     });
@@ -333,7 +454,11 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteApplianceService(id),
         onSuccess: () => {
             toast.success("Service visit deleted");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceServices,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete service visit")),
     });
@@ -343,7 +468,11 @@ export function useOfficeInventoryMutations() {
             officeInventoryApi.createApplianceCleaning(payload),
         onSuccess: () => {
             toast.success("Cleaning logged");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceCleanings,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to log cleaning")),
     });
@@ -358,7 +487,11 @@ export function useOfficeInventoryMutations() {
         }) => officeInventoryApi.updateApplianceCleaning(id, data),
         onSuccess: () => {
             toast.success("Cleaning log updated");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceCleanings,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to update cleaning log")),
     });
@@ -367,35 +500,70 @@ export function useOfficeInventoryMutations() {
         mutationFn: (id: number) => officeInventoryApi.deleteApplianceCleaning(id),
         onSuccess: () => {
             toast.success("Cleaning log deleted");
-            invalidateAll();
+            void invalidateKeys([
+                OI_KEYS.appliances,
+                OI_KEYS.applianceCleanings,
+                OI_KEYS.weeklyTasks,
+            ]);
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to delete cleaning log")),
     });
 
-    return {
-        createItem,
-        updateItem,
-        deleteItem,
-        createPurchase,
-        updatePurchase,
-        deletePurchase,
-        createConsumption,
-        updateConsumption,
-        deleteConsumption,
-        createEquipment,
-        updateEquipment,
-        deleteEquipment,
-        createEquipmentLog,
-        updateEquipmentLog,
-        deleteEquipmentLog,
-        createAppliance,
-        updateAppliance,
-        deleteAppliance,
-        createApplianceService,
-        updateApplianceService,
-        deleteApplianceService,
-        createApplianceCleaning,
-        updateApplianceCleaning,
-        deleteApplianceCleaning,
-    };
+    return useMemo(
+        () => ({
+            createItem,
+            updateItem,
+            deleteItem,
+            createPurchase,
+            createPurchasesBulk,
+            updatePurchase,
+            deletePurchase,
+            createConsumption,
+            updateConsumption,
+            deleteConsumption,
+            createEquipment,
+            updateEquipment,
+            deleteEquipment,
+            createEquipmentLog,
+            updateEquipmentLog,
+            deleteEquipmentLog,
+            createAppliance,
+            updateAppliance,
+            deleteAppliance,
+            createApplianceService,
+            updateApplianceService,
+            deleteApplianceService,
+            createApplianceCleaning,
+            updateApplianceCleaning,
+            deleteApplianceCleaning,
+        }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- mutate/mutateAsync are referentially stable in React Query v5; re-memoize only when pending states change
+        [
+            createItem.isPending,
+            updateItem.isPending,
+            deleteItem.isPending,
+            createPurchase.isPending,
+            createPurchasesBulk.isPending,
+            updatePurchase.isPending,
+            deletePurchase.isPending,
+            createConsumption.isPending,
+            updateConsumption.isPending,
+            deleteConsumption.isPending,
+            createEquipment.isPending,
+            updateEquipment.isPending,
+            deleteEquipment.isPending,
+            createEquipmentLog.isPending,
+            updateEquipmentLog.isPending,
+            deleteEquipmentLog.isPending,
+            createAppliance.isPending,
+            updateAppliance.isPending,
+            deleteAppliance.isPending,
+            createApplianceService.isPending,
+            updateApplianceService.isPending,
+            deleteApplianceService.isPending,
+            createApplianceCleaning.isPending,
+            updateApplianceCleaning.isPending,
+            deleteApplianceCleaning.isPending,
+        ]
+    );
 }

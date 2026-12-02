@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import type { ColDef } from "ag-grid-community";
+import { memo, useCallback, useState, type ChangeEvent } from "react";
+import type { ColDef, GetRowIdParams, GridOptions } from "ag-grid-community";
 import { Download } from "lucide-react";
 import DataTable from "@/components/ui/data-table";
 import { currencyCol, dateOnlyCol } from "@/components/data-grid/columns";
@@ -28,78 +28,203 @@ import {
     formatQty,
 } from "../utils";
 
-function PeriodReportGrid({
+const EMPTY_REPORT_ROWS: PeriodReportRow[] = [];
+
+const getEntityRowId = <T extends { id: number }>(params: GetRowIdParams<T>): string =>
+    String(params.data.id);
+
+const REPORT_GRID_OPTIONS: Partial<GridOptions> = {
+    rowHeight: 44,
+    headerHeight: 40,
+    rowBuffer: 10,
+    getRowId: getEntityRowId,
+    defaultColDef: {
+        filter: false,
+        sortable: true,
+        resizable: true,
+        cellStyle: { display: "flex", alignItems: "center" },
+    },
+};
+
+const TASK_SUBGRID_OPTIONS: Partial<GridOptions> = {
+    rowHeight: 42,
+    headerHeight: 38,
+    rowBuffer: 10,
+    getRowId: getEntityRowId,
+};
+
+function CategoryBadgeCell(p: { value?: string }) {
+    return p.value ? <Badge variant="outline">{p.value}</Badge> : "—";
+}
+
+function StockStatusBadgeCell(p: { value?: string }) {
+    if (!p.value) return "—";
+    return (
+        <Badge variant={p.value === "LOW STOCK" ? "destructive" : "secondary"}>{p.value}</Badge>
+    );
+}
+
+function CleaningDueBadgeCell(p: { data?: { dueDate: string; isOverdue: boolean } }) {
+    if (!p.data) return "—";
+    return (
+        <Badge variant={p.data.isOverdue ? "destructive" : "outline"}>
+            {formatDate(p.data.dueDate)}
+        </Badge>
+    );
+}
+
+function ServiceDueBadgeCell(p: { data?: { nextServiceDue: string; isOverdue: boolean } }) {
+    if (!p.data) return "—";
+    return (
+        <Badge variant={p.data.isOverdue ? "destructive" : "outline"}>
+            {formatDate(p.data.nextServiceDue)}
+        </Badge>
+    );
+}
+
+const PERIOD_REPORT_COLS: ColDef<PeriodReportRow>[] = [
+    {
+        field: "itemCode",
+        headerName: "Item Code",
+        width: 110,
+        cellClass: "font-mono text-xs",
+    },
+    { field: "itemName", headerName: "Item Name", flex: 1.4, minWidth: 160 },
+    {
+        field: "category",
+        headerName: "Category",
+        width: 125,
+        cellRenderer: CategoryBadgeCell,
+    },
+    { field: "unit", headerName: "Unit", width: 85 },
+    {
+        field: "qtyPurchased",
+        headerName: "Qty Purchased",
+        width: 120,
+        valueFormatter: p => formatQty(p.value),
+    },
+    currencyCol<PeriodReportRow>("purchaseAmount", {
+        headerName: "Purchase Amount",
+        width: 150,
+    }),
+    {
+        field: "qtyConsumed",
+        headerName: "Qty Consumed",
+        width: 120,
+        valueFormatter: p => formatQty(p.value),
+    },
+    {
+        field: "currentStock",
+        headerName: "Current Stock",
+        width: 120,
+        cellStyle: { fontWeight: 600 } as ColDef<PeriodReportRow>["cellStyle"],
+        valueFormatter: p => formatQty(p.value),
+    },
+    {
+        field: "minStockLevel",
+        headerName: "Min Level",
+        width: 100,
+        valueFormatter: p => formatQty(p.value),
+    },
+    {
+        field: "status",
+        headerName: "Status",
+        width: 120,
+        cellRenderer: StockStatusBadgeCell,
+    },
+];
+
+const LOW_STOCK_COLS: ColDef[] = [
+    { field: "itemCode", headerName: "Code", width: 100, cellClass: "font-mono text-xs" },
+    { field: "itemName", headerName: "Item", flex: 1.4, minWidth: 140 },
+    { field: "category", headerName: "Category", width: 120 },
+    {
+        field: "currentStock",
+        headerName: "Current",
+        width: 105,
+        valueGetter: p => (p.data ? `${formatQty(p.data.currentStock)} ${p.data.unit}` : ""),
+    },
+    {
+        field: "minStockLevel",
+        headerName: "Min Level",
+        width: 95,
+        valueFormatter: p => formatQty(p.value),
+    },
+];
+
+const CLEANING_DUE_COLS: ColDef[] = [
+    {
+        field: "applianceCode",
+        headerName: "Code",
+        width: 95,
+        cellClass: "font-mono text-xs",
+    },
+    { field: "applianceName", headerName: "Appliance", flex: 1.3, minWidth: 140 },
+    { field: "cleaningFrequency", headerName: "Freq", width: 105 },
+    dateOnlyCol("lastCleanedDate", { headerName: "Last Cleaned", width: 120 }),
+    {
+        field: "dueDate",
+        headerName: "Due Date",
+        width: 140,
+        cellRenderer: CleaningDueBadgeCell,
+    },
+];
+
+const SERVICE_DUE_COLS: ColDef[] = [
+    {
+        field: "applianceCode",
+        headerName: "Code",
+        width: 100,
+        cellClass: "font-mono text-xs",
+    },
+    { field: "applianceName", headerName: "Appliance", flex: 1.4, minWidth: 150 },
+    { field: "serviceFrequency", headerName: "Service Freq", width: 125 },
+    {
+        field: "nextServiceDue",
+        headerName: "Next Service Due",
+        width: 145,
+        cellRenderer: ServiceDueBadgeCell,
+    },
+];
+
+function exportReportCsv(report: PeriodReport | undefined, prefix: string) {
+    if (!report) return;
+    downloadCsv(
+        `${prefix}-${report.startDate}-to-${report.endDate}.csv`,
+        [
+            "Item Code",
+            "Item Name",
+            "Category",
+            "Unit",
+            "Qty Purchased",
+            "Purchase Amount (INR)",
+            "Qty Consumed",
+            "Current Stock",
+            "Min Level",
+            "Status",
+        ],
+        report.rows.map(r => [
+            r.itemCode,
+            r.itemName,
+            r.category,
+            r.unit,
+            r.qtyPurchased,
+            r.purchaseAmount,
+            r.qtyConsumed,
+            r.currentStock,
+            r.minStockLevel,
+            r.status,
+        ])
+    );
+}
+
+const PeriodReportGrid = memo(function PeriodReportGrid({
     report,
     loading,
 }: {
     report: PeriodReport | undefined;
     loading: boolean;
 }) {
-    const columns = useMemo<ColDef<PeriodReportRow>[]>(
-        () => [
-            {
-                field: "itemCode",
-                headerName: "Item Code",
-                width: 110,
-                cellClass: "font-mono text-xs",
-            },
-            { field: "itemName", headerName: "Item Name", flex: 1.4, minWidth: 160 },
-            {
-                field: "category",
-                headerName: "Category",
-                width: 125,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
-            },
-            { field: "unit", headerName: "Unit", width: 85 },
-            {
-                field: "qtyPurchased",
-                headerName: "Qty Purchased",
-                width: 120,
-                valueFormatter: p => formatQty(p.value),
-            },
-            currencyCol<PeriodReportRow>("purchaseAmount", {
-                headerName: "Purchase Amount",
-                width: 150,
-            }),
-            {
-                field: "qtyConsumed",
-                headerName: "Qty Consumed",
-                width: 120,
-                valueFormatter: p => formatQty(p.value),
-            },
-            {
-                field: "currentStock",
-                headerName: "Current Stock",
-                width: 120,
-                cellStyle: { fontWeight: 600 } as ColDef<PeriodReportRow>["cellStyle"],
-                valueFormatter: p => formatQty(p.value),
-            },
-            {
-                field: "minStockLevel",
-                headerName: "Min Level",
-                width: 100,
-                valueFormatter: p => formatQty(p.value),
-            },
-            {
-                field: "status",
-                headerName: "Status",
-                width: 120,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? (
-                        <Badge
-                            variant={p.value === "LOW STOCK" ? "destructive" : "secondary"}
-                        >
-                            {p.value}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
-            },
-        ],
-        []
-    );
-
     return (
         <div className="space-y-3">
             {report && (
@@ -132,26 +257,17 @@ function PeriodReportGrid({
             )}
 
             <DataTable
-                data={report?.rows || []}
-                columnDefs={columns}
+                data={report?.rows ?? EMPTY_REPORT_ROWS}
+                columnDefs={PERIOD_REPORT_COLS}
                 loading={loading}
                 pageSize={25}
-                gridOptions={{
-                    rowHeight: 44,
-                    headerHeight: 40,
-                    defaultColDef: {
-                        filter: false,
-                        sortable: true,
-                        resizable: true,
-                        cellStyle: { display: "flex", alignItems: "center" },
-                    },
-                }}
+                gridOptions={REPORT_GRID_OPTIONS}
             />
         </div>
     );
-}
+});
 
-export function ReportsTab({
+export const ReportsTab = memo(function ReportsTab({
     subTab,
     onSubTabChange,
 }: {
@@ -175,120 +291,32 @@ export function ReportsTab({
         subTab === "monthly"
     );
 
-    const exportReportCsv = (report: PeriodReport | undefined, prefix: string) => {
-        if (!report) return;
-        downloadCsv(
-            `${prefix}-${report.startDate}-to-${report.endDate}.csv`,
-            [
-                "Item Code",
-                "Item Name",
-                "Category",
-                "Unit",
-                "Qty Purchased",
-                "Purchase Amount (INR)",
-                "Qty Consumed",
-                "Current Stock",
-                "Min Level",
-                "Status",
-            ],
-            report.rows.map(r => [
-                r.itemCode,
-                r.itemName,
-                r.category,
-                r.unit,
-                r.qtyPurchased,
-                r.purchaseAmount,
-                r.qtyConsumed,
-                r.currentStock,
-                r.minStockLevel,
-                r.status,
-            ])
-        );
-    };
+    const handleSubTabChange = useCallback(
+        (v: string) => onSubTabChange(v as "tasks" | "weekly" | "monthly"),
+        [onSubTabChange]
+    );
 
-    const lowStockCols = useMemo<ColDef[]>(
-        () => [
-            { field: "itemCode", headerName: "Code", width: 100, cellClass: "font-mono text-xs" },
-            { field: "itemName", headerName: "Item", flex: 1.4, minWidth: 140 },
-            { field: "category", headerName: "Category", width: 120 },
-            {
-                field: "currentStock",
-                headerName: "Current",
-                width: 105,
-                valueGetter: p =>
-                    p.data ? `${formatQty(p.data.currentStock)} ${p.data.unit}` : "",
-            },
-            {
-                field: "minStockLevel",
-                headerName: "Min Level",
-                width: 95,
-                valueFormatter: p => formatQty(p.value),
-            },
-        ],
+    const handleWeekStartChange = useCallback(
+        (e: ChangeEvent<HTMLInputElement>) => setWeekStart(e.target.value),
         []
     );
 
-    const cleaningDueCols = useMemo<ColDef[]>(
-        () => [
-            {
-                field: "applianceCode",
-                headerName: "Code",
-                width: 95,
-                cellClass: "font-mono text-xs",
-            },
-            { field: "applianceName", headerName: "Appliance", flex: 1.3, minWidth: 140 },
-            { field: "cleaningFrequency", headerName: "Freq", width: 105 },
-            dateOnlyCol("lastCleanedDate", { headerName: "Last Cleaned", width: 120 }),
-            {
-                field: "dueDate",
-                headerName: "Due Date",
-                width: 140,
-                cellRenderer: (p: { data?: { dueDate: string; isOverdue: boolean } }) =>
-                    p.data ? (
-                        <Badge variant={p.data.isOverdue ? "destructive" : "outline"}>
-                            {formatDate(p.data.dueDate)}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
-            },
-        ],
-        []
+    const handleMonthInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+        setMonthStart(e.target.value ? `${e.target.value}-01` : currentMonthStartIso());
+    }, []);
+
+    const handleExportWeekly = useCallback(
+        () => exportReportCsv(weekly, "weekly-report"),
+        [weekly]
     );
 
-    const serviceDueCols = useMemo<ColDef[]>(
-        () => [
-            {
-                field: "applianceCode",
-                headerName: "Code",
-                width: 100,
-                cellClass: "font-mono text-xs",
-            },
-            { field: "applianceName", headerName: "Appliance", flex: 1.4, minWidth: 150 },
-            { field: "serviceFrequency", headerName: "Service Freq", width: 125 },
-            {
-                field: "nextServiceDue",
-                headerName: "Next Service Due",
-                width: 145,
-                cellRenderer: (p: { data?: { nextServiceDue: string; isOverdue: boolean } }) =>
-                    p.data ? (
-                        <Badge variant={p.data.isOverdue ? "destructive" : "outline"}>
-                            {formatDate(p.data.nextServiceDue)}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
-            },
-        ],
-        []
+    const handleExportMonthly = useCallback(
+        () => exportReportCsv(monthly, "monthly-report"),
+        [monthly]
     );
 
     return (
-        <Tabs
-            value={subTab}
-            onValueChange={v => onSubTabChange(v as "tasks" | "weekly" | "monthly")}
-            className="space-y-4"
-        >
+        <Tabs value={subTab} onValueChange={handleSubTabChange} className="space-y-4">
             <TabsList>
                 <TabsTrigger value="tasks">Weekly Tasks Dashboard</TabsTrigger>
                 <TabsTrigger value="weekly">Weekly Consumption Report</TabsTrigger>
@@ -397,9 +425,9 @@ export function ReportsTab({
                                 <CardContent>
                                     <DataTable
                                         data={tasks.dueThisWeek.lowStockItems}
-                                        columnDefs={lowStockCols}
+                                        columnDefs={LOW_STOCK_COLS}
                                         pageSize={10}
-                                        gridOptions={{ rowHeight: 42, headerHeight: 38 }}
+                                        gridOptions={TASK_SUBGRID_OPTIONS}
                                     />
                                 </CardContent>
                             </Card>
@@ -413,9 +441,9 @@ export function ReportsTab({
                                 <CardContent>
                                     <DataTable
                                         data={tasks.dueThisWeek.cleaningsDue}
-                                        columnDefs={cleaningDueCols}
+                                        columnDefs={CLEANING_DUE_COLS}
                                         pageSize={10}
-                                        gridOptions={{ rowHeight: 42, headerHeight: 38 }}
+                                        gridOptions={TASK_SUBGRID_OPTIONS}
                                     />
                                 </CardContent>
                             </Card>
@@ -430,9 +458,9 @@ export function ReportsTab({
                             <CardContent>
                                 <DataTable
                                     data={tasks.dueThisWeek.servicesDue}
-                                    columnDefs={serviceDueCols}
+                                    columnDefs={SERVICE_DUE_COLS}
                                     pageSize={10}
-                                    gridOptions={{ rowHeight: 42, headerHeight: 38 }}
+                                    gridOptions={TASK_SUBGRID_OPTIONS}
                                 />
                             </CardContent>
                         </Card>
@@ -448,7 +476,7 @@ export function ReportsTab({
                             <Input
                                 type="date"
                                 value={weekStart}
-                                onChange={e => setWeekStart(e.target.value)}
+                                onChange={handleWeekStartChange}
                                 className="w-44"
                             />
                         </div>
@@ -479,7 +507,7 @@ export function ReportsTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => exportReportCsv(weekly, "weekly-report")}
+                        onClick={handleExportWeekly}
                     >
                         <Download className="mr-2 h-4 w-4" />
                         Export Weekly CSV
@@ -496,13 +524,7 @@ export function ReportsTab({
                             <Input
                                 type="month"
                                 value={monthStart.slice(0, 7)}
-                                onChange={e =>
-                                    setMonthStart(
-                                        e.target.value
-                                            ? `${e.target.value}-01`
-                                            : currentMonthStartIso()
-                                    )
-                                }
+                                onChange={handleMonthInputChange}
                                 className="w-44"
                             />
                         </div>
@@ -535,7 +557,7 @@ export function ReportsTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => exportReportCsv(monthly, "monthly-report")}
+                        onClick={handleExportMonthly}
                     >
                         <Download className="mr-2 h-4 w-4" />
                         Export Monthly CSV
@@ -545,4 +567,4 @@ export function ReportsTab({
             </TabsContent>
         </Tabs>
     );
-}
+});
