@@ -281,7 +281,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                             };
                         });
                     })
-                    .catch(() => {});
+                    .catch(() => { });
             }
         }
     };
@@ -508,8 +508,8 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                             isSpreadsheet
                                 ? "bg-emerald-500/10 text-emerald-600"
                                 : isPdf
-                                  ? "bg-red-500/10 text-red-600"
-                                  : "bg-muted text-muted-foreground"
+                                    ? "bg-red-500/10 text-red-600"
+                                    : "bg-muted text-muted-foreground"
                         )}
                     >
                         {isSpreadsheet ? (

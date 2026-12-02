@@ -26,46 +26,46 @@ export type ApplianceCleaningType =
     | "Descaling"
     | "Sanitization";
 
-export const ITEM_CATEGORIES: ItemCategory[] = ["Housekeeping", "Pantry", "Stationery"];
-export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = ["Housekeeping", "Pantry"];
-export const EQUIPMENT_CONDITIONS: EquipmentCondition[] = [
+export const ITEM_CATEGORIES = ["Housekeeping", "Pantry", "Stationery"] as const;
+export const EQUIPMENT_CATEGORIES = ["Housekeeping", "Pantry"] as const;
+export const EQUIPMENT_CONDITIONS = [
     "Good",
     "Needs Repair",
     "Needs Replacement",
-];
-export const EQUIPMENT_MOVEMENT_TYPES: EquipmentMovementType[] = [
+] as const;
+export const EQUIPMENT_MOVEMENT_TYPES = [
     "New Purchase",
     "Discard - End of Life",
     "Discard - Damaged/Lost",
-];
-export const APPLIANCE_SERVICE_FREQUENCIES: ApplianceServiceFrequency[] = [
+] as const;
+export const APPLIANCE_SERVICE_FREQUENCIES = [
     "Monthly",
     "Quarterly",
     "Half-Yearly",
     "Yearly",
     "As Needed",
-];
-export const APPLIANCE_CLEANING_FREQUENCIES: ApplianceCleaningFrequency[] = [
+] as const;
+export const APPLIANCE_CLEANING_FREQUENCIES = [
     "Daily",
     "Weekly",
     "Fortnightly",
     "Monthly",
     "Quarterly",
     "As Needed",
-];
-export const APPLIANCE_STATUSES: ApplianceStatus[] = ["In Service", "Under Repair", "Discarded"];
-export const APPLIANCE_VISIT_TYPES: ApplianceVisitType[] = [
+] as const;
+export const APPLIANCE_STATUSES = ["In Service", "Under Repair", "Discarded"] as const;
+export const APPLIANCE_VISIT_TYPES = [
     "Routine Service",
     "AMC",
     "Repair",
     "Filter Change",
-];
-export const APPLIANCE_CLEANING_TYPES: ApplianceCleaningType[] = [
+] as const;
+export const APPLIANCE_CLEANING_TYPES = [
     "Routine Cleaning",
     "Deep Cleaning",
     "Descaling",
     "Sanitization",
-];
+] as const;
 
 export type CategoryFilter = "All" | ItemCategory | "LOW";
 
