@@ -365,8 +365,8 @@ gstAmount: gstAmount.toFixed(2),
                     const poChanged = existingGst2b.poId !== poId;
                     const vwoChanged = existingGst2b.vwoId !== vwoId;
                     const gstChanged = existingGst2b.gstAmount !== row.gstAmount;
-                    // Use existing invoiceDate from the invoice record for comparison
-                    const dateChanged = existingGst2b.invoiceDate !== (existing.invoiceDate ?? row.invoiceDate);
+                    // Check if invoiceDate actually changed from original
+                    const dateChanged = existing.invoiceDate !== row.invoiceDate;
 
                     if (poChanged || vwoChanged || gstChanged || dateChanged) {
                         await tx
