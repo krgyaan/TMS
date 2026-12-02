@@ -23,6 +23,8 @@ import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
 } from "@/modules/operations/operation-notification.service";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -31,7 +33,8 @@ export class PoApprovalService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly notifications: OperationNotificationService,
-        private readonly cashFlowService?: CashFlowService
+        private readonly cashFlowService?: CashFlowService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     private getTotalProductValues(products: any[]) {
@@ -152,6 +155,10 @@ export class PoApprovalService {
                     approvedBy: userId ?? 0,
                 })
                 .catch(err => this.logger.warn(`WhatsApp PO approval notification failed: ${err}`));
+
+            this.vendorDispatch
+                ?.sendCopy("po", id, userId)
+                .catch(err => this.logger.warn(`Vendor PO copy dispatch failed for PO #${id}: ${err}`));
 
             this.logger.info(`TDS approved for PO #${id}: ${tdsPercentage}%, TDS Amount: ${tdsAmt}, After TDS: ${amountAfterTds}`);
 
@@ -362,6 +369,7 @@ export class PoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
+        const vendorRecipients = tlStatus === 1 ? parseVendorSendInput(body?.vendorSend) : { emails: [], numbers: [] };
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -379,6 +387,8 @@ export class PoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: vendorRecipients.emails,
+                    vendorSendNumbers: vendorRecipients.numbers,
                     // If previously rejected by TL, clear poApproved=false so it moves to pending Accounts
                     ...(po.poApproved === false &&
                     (po.tlStatus === 2 || po.tlStatus === 3)
@@ -424,6 +434,8 @@ export class PoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: [],
+                    vendorSendNumbers: [],
                     ...(po.poApproved === false && po.tlStatus === 2
                         ? { poApproved: null, poApprovalRemark: null }
                         : {}),
@@ -470,6 +482,8 @@ export class PoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: [],
+                    vendorSendNumbers: [],
                     poApproved: false,
                     poApprovalRemark: comment,
                     updatedAt: now,

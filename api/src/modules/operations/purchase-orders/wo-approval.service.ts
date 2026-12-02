@@ -22,6 +22,8 @@ import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
 } from "@/modules/operations/operation-notification.service";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -30,7 +32,8 @@ export class WoApprovalService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly notifications: OperationNotificationService,
-        private readonly cashFlowService?: CashFlowService
+        private readonly cashFlowService?: CashFlowService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     async setVwoApproval(
@@ -129,6 +132,10 @@ export class WoApprovalService {
                     approvedBy: userId ?? 0,
                 })
                 .catch(err => this.logger.warn(`WhatsApp VWO approval notification failed: ${err}`));
+
+            this.vendorDispatch
+                ?.sendCopy("vwo", id, userId)
+                .catch(err => this.logger.warn(`Vendor VWO copy dispatch failed for VWO #${id}: ${err}`));
 
             if (wo.projectId && this.cashFlowService) {
                 await this.cashFlowService
@@ -330,6 +337,7 @@ export class WoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
+        const vendorRecipients = tlStatus === 1 ? parseVendorSendInput(body?.vendorSend) : { emails: [], numbers: [] };
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -347,6 +355,8 @@ export class WoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: vendorRecipients.emails,
+                    vendorSendNumbers: vendorRecipients.numbers,
                     ...(wo.woApproved === false &&
                     (wo.tlStatus === 2 || wo.tlStatus === 3)
                         ? { woApproved: null, woApprovalRemark: null }
@@ -391,6 +401,8 @@ export class WoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: [],
+                    vendorSendNumbers: [],
                     ...(wo.woApproved === false && wo.tlStatus === 2
                         ? { woApproved: null, woApprovalRemark: null }
                         : {}),
@@ -437,6 +449,8 @@ export class WoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: [],
+                    vendorSendNumbers: [],
                     woApproved: false,
                     woApprovalRemark: comment,
                     updatedAt: now,

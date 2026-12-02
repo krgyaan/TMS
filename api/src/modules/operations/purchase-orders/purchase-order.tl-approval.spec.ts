@@ -3,6 +3,11 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { PoApprovalService } from "./po-approval.service";
 
+// Stubbed to keep the Gmail client (and its ESM-only `uuid` dependency) out of this unit test.
+jest.mock("@/modules/operations/vendor-dispatch/vendor-dispatch.service", () => ({
+    VendorDispatchService: class VendorDispatchService {},
+}));
+
 function createMockSelectChain(rows: any[]) {
     const chain: any = {
         from: jest.fn(() => chain),
