@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { ConfigService, type ConfigType } from "@nestjs/config";
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { openwaConfig } from "@/config/openwa.config";
 import { GROUPS } from "@/config/groups";
 import { OpenwaService } from "@/openwa/openwa.service";
@@ -11,16 +11,17 @@ import { leads } from "@db/schemas/crm/leads.schema";
 import { happyCalling } from "@db/schemas/crm/happy-calling.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { leadFollowups, type LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
-import type { LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
+import { leadEnquiries, type LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
+import { leadContacts } from "@db/schemas/crm/lead-contacts.schema";
 import { getIstDayBounds } from "@/utils/ist-date";
 
-export type FollowupNotificationSource = "lead" | "happy_calling";
+export type FollowupNotificationSource = "lead" | "happy_calling" | "enquiry";
 export type FollowupNotificationAction = "created" | "updated";
 
 export interface NotifyFollowupSavedParams {
     followup: LeadFollowup;
     source: FollowupNotificationSource;
-    /** leads.id for `lead`, happy_calling.id for `happy_calling`. */
+    /** leads.id for `lead`, happy_calling.id for `happy_calling`, lead_enquiries.id for `enquiry`. */
     sourceId: number;
     userId: number;
     action: FollowupNotificationAction;
@@ -135,6 +136,54 @@ export function buildFollowupWhatsappMessage(input: FollowupMessageInput): strin
     return [`*${title}*`, "", ...buildFollowupFieldLines(input)].join("\n");
 }
 
+const ENQUIRY_FOLLOWUP_HEADINGS: Record<string, string> = {
+    "Budgetary Quotation": "Budgetary Quotation Follow-up Created",
+    "RFQ Received": "RFQ Quotation Follow-up Created",
+};
+
+export interface EnquiryFollowupMessageInput {
+    enquiryType?: string | null;
+    enqName?: string | null;
+    enquiryNumber?: string | null;
+    /** Contact name only — no phone/email */
+    contactName?: string | null;
+    details?: string | null;
+    nextFollowupDate?: Date | string | null;
+    actorName?: string | null;
+}
+
+/**
+ * Builds the WhatsApp summary posted to VEACDCBD when a quotation follow-up is
+ * created against an enquiry. The heading depends on the enquiry type.
+ *
+ * Pure function — no Nest dependencies — so the formatting can be unit-tested
+ * without mocking OpenWA or the database.
+ */
+export function buildEnquiryFollowupWhatsappMessage(input: EnquiryFollowupMessageInput): string {
+    const title = ENQUIRY_FOLLOWUP_HEADINGS[clean(input.enquiryType) ?? ""] ?? "Quotation Follow-up Created";
+    const lines: string[] = [];
+
+    const enqName = clean(input.enqName);
+    if (enqName) lines.push(`Enquiry Name: ${enqName}`);
+
+    const enquiryNumber = clean(input.enquiryNumber);
+    if (enquiryNumber) lines.push(`Enquiry No.: ${enquiryNumber}`);
+
+    const contactName = clean(input.contactName);
+    if (contactName) lines.push(`Contact: ${contactName}`);
+
+    const details = clean(input.details);
+    if (details) lines.push(`Details: ${details}`);
+
+    const nextDate = formatFollowupDate(input.nextFollowupDate);
+    if (nextDate) lines.push(`Next Follow-up: ${nextDate}`);
+
+    const actor = clean(input.actorName);
+    if (actor) lines.push(`By: ${actor}`);
+
+    return [`*${title}*`, "", ...lines].join("\n");
+}
+
 export interface EnquiryMessageInput {
     organizationName?: string | null;
     enqName?: string | null;
@@ -196,8 +245,12 @@ export class LeadFollowupWhatsappNotifier {
     async notifyFollowupSaved(params: NotifyFollowupSavedParams): Promise<void> {
         const { followup, source, sourceId, userId, action } = params;
 
-        // Only the Happy Calling flow (lead rows + happy calling rows) is in scope.
-        if (source !== "lead" && source !== "happy_calling") return;
+        // Quotation follow-ups are create-only and post to a different group.
+        if (source === "enquiry") {
+            if (action !== "created") return;
+            await this.notifyEnquiryFollowupCreated(followup, sourceId, userId);
+            return;
+        }
 
         try {
             const display = await this.loadDisplay(source, sourceId);
@@ -289,6 +342,40 @@ export class LeadFollowupWhatsappNotifier {
     }
 
     /**
+     * Posts a quotation follow-up summary to GROUPS.VEACDCBD.
+     *
+     * Never throws: a WhatsApp failure must not block or roll back the
+     * follow-up save.
+     */
+    private async notifyEnquiryFollowupCreated(followup: LeadFollowup, enquiryId: number, userId: number): Promise<void> {
+        try {
+            const display = await this.loadEnquiryDisplay(enquiryId);
+            const actorName = await this.loadActorName(userId);
+
+            const text = buildEnquiryFollowupWhatsappMessage({
+                enquiryType: display?.enquiryType,
+                enqName: display?.enqName,
+                enquiryNumber: display?.enquiryNumber,
+                contactName: display?.contactName,
+                details: followup.body,
+                nextFollowupDate: followup.nextFollowupDate,
+                actorName,
+            });
+
+            if (this.config.OPENWA_DRY_RUN) {
+                this.logger.log(`[DRY_RUN] Quotation follow-up WhatsApp notification (followup ${followup.id}, enquiry ${enquiryId}):\n${text}`);
+                return;
+            }
+
+            await this.openwa.sendText(GROUPS.VEACDCBD, text);
+        } catch (error) {
+            this.logger.error(
+                `Failed to send quotation follow-up WhatsApp notification (followup ${followup.id}, enquiry ${enquiryId}): ${error instanceof Error ? error.message : String(error)}`
+            );
+        }
+    }
+
+    /**
      * Posts a "New Enquiry Received" message to GROUPS.VEACDCBD.
      *
      * Never throws: a WhatsApp failure must not block or roll back the
@@ -358,6 +445,34 @@ export class LeadFollowupWhatsappNotifier {
             .where(eq(happyCalling.id, sourceId))
             .limit(1);
         return row ?? null;
+    }
+
+    private async loadEnquiryDisplay(enquiryId: number): Promise<{
+        enqName: string | null;
+        enquiryNumber: string | null;
+        enquiryType: string | null;
+        contactName: string | null;
+    } | null> {
+        const [enquiry] = await this.db
+            .select({
+                enqName: leadEnquiries.enqName,
+                enquiryNumber: leadEnquiries.enquiryNumber,
+                enquiryType: leadEnquiries.enquiryType,
+            })
+            .from(leadEnquiries)
+            .where(eq(leadEnquiries.id, enquiryId))
+            .limit(1);
+
+        if (!enquiry) return null;
+
+        const [contact] = await this.db
+            .select({ name: leadContacts.name })
+            .from(leadContacts)
+            .where(eq(leadContacts.enquiryId, enquiryId))
+            .orderBy(desc(leadContacts.isPrimary), asc(leadContacts.id))
+            .limit(1);
+
+        return { ...enquiry, contactName: contact?.name ?? null };
     }
 
     private async loadActorName(userId: number): Promise<string | null> {

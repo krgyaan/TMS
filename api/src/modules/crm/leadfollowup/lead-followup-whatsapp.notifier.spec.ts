@@ -9,6 +9,7 @@ import type { LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
 import type { LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
 import {
     buildDailyDigestMessage,
+    buildEnquiryFollowupWhatsappMessage,
     buildEnquiryWhatsappMessage,
     buildFollowupWhatsappMessage,
     LeadFollowupWhatsappNotifier,
@@ -18,7 +19,8 @@ import {
 
 function selectChain(result: unknown[]) {
     const limit = jest.fn().mockResolvedValue(result);
-    const where = jest.fn().mockReturnValue({ limit });
+    const orderBy = jest.fn().mockReturnValue({ limit });
+    const where = jest.fn().mockReturnValue({ limit, orderBy });
     const from = jest.fn().mockReturnValue({ where });
     return { from };
 }
@@ -110,6 +112,65 @@ describe("buildFollowupWhatsappMessage", () => {
     it("renders WhatsApp as a readable type label", () => {
         const text = buildFollowupWhatsappMessage({ ...base, type: "whatsapp" });
         expect(text).toContain("Type: WhatsApp");
+    });
+});
+
+describe("buildEnquiryFollowupWhatsappMessage", () => {
+    const base = {
+        enquiryType: "Budgetary Quotation",
+        enqName: "BLR Transformer Oil",
+        enquiryNumber: "ENQ-2026-0001",
+        contactName: "John Doe",
+        details: "Sent revised quotation",
+        nextFollowupDate: new Date("2026-12-05T10:00:00+05:30"),
+        actorName: "Jane Smith",
+    };
+
+    it("formats a budgetary quotation follow-up", () => {
+        const text = buildEnquiryFollowupWhatsappMessage(base);
+
+        expect(text).toBe(
+            [
+                "*Budgetary Quotation Follow-up Created*",
+                "",
+                "Enquiry Name: BLR Transformer Oil",
+                "Enquiry No.: ENQ-2026-0001",
+                "Contact: John Doe",
+                "Details: Sent revised quotation",
+                "Next Follow-up: 05 Dec 2026",
+                "By: Jane Smith",
+            ].join("\n")
+        );
+    });
+
+    it("uses the RFQ heading for RFQ enquiries", () => {
+        const text = buildEnquiryFollowupWhatsappMessage({ ...base, enquiryType: "RFQ Received" });
+
+        expect(text).toContain("*RFQ Quotation Follow-up Created*");
+        expect(text).not.toContain("Type:");
+        expect(text).not.toContain("Organization:");
+    });
+
+    it("falls back to the generic heading for unknown enquiry types", () => {
+        const text = buildEnquiryFollowupWhatsappMessage({ ...base, enquiryType: null });
+
+        expect(text).toContain("*Quotation Follow-up Created*");
+    });
+
+    it("omits empty fields instead of printing placeholders", () => {
+        const text = buildEnquiryFollowupWhatsappMessage({
+            enquiryType: "RFQ Received",
+            enqName: "BLR Transformer Oil",
+            enquiryNumber: null,
+            contactName: "  ",
+            details: null,
+            nextFollowupDate: null,
+            actorName: null,
+        });
+
+        expect(text).toBe("*RFQ Quotation Follow-up Created*\n\nEnquiry Name: BLR Transformer Oil");
+        expect(text).not.toContain("undefined");
+        expect(text).not.toContain("null");
     });
 });
 
@@ -212,6 +273,100 @@ describe("LeadFollowupWhatsappNotifier.notifyFollowupSaved", () => {
         sendText.mockRejectedValue(new Error("boom"));
 
         await expect(service.notifyFollowupSaved(baseParams)).resolves.toBeUndefined();
+    });
+
+    it("posts quotation follow-ups to VEACDCBD with the enquiry fields", async () => {
+        select
+            .mockReturnValueOnce(selectChain([{ enqName: "BLR Transformer Oil", enquiryNumber: "ENQ-2026-0001", enquiryType: "RFQ Received" }]))
+            .mockReturnValueOnce(selectChain([{ name: "John Doe" }]))
+            .mockReturnValueOnce(selectChain([{ name: "Jane Smith" }]));
+
+        await service.notifyFollowupSaved({
+            ...baseParams,
+            followup: makeFollowup({ sourceType: "enquiry", enquiryId: 21, leadId: null }),
+            source: "enquiry",
+            sourceId: 21,
+            action: "created",
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [group, text] = sendText.mock.calls[0] as [string, string];
+        expect(group).toBe(GROUPS.VEACDCBD);
+        expect(text).toContain("*RFQ Quotation Follow-up Created*");
+        expect(text).toContain("Enquiry Name: BLR Transformer Oil");
+        expect(text).toContain("Enquiry No.: ENQ-2026-0001");
+        expect(text).toContain("Contact: John Doe");
+        expect(text).toContain("Details: Discussed pricing");
+        expect(text).toContain("Next Follow-up: 05 Dec 2026");
+        expect(text).toContain("By: Jane Smith");
+        expect(text).not.toContain("Type:");
+    });
+
+    it("uses the budgetary heading for budgetary enquiries", async () => {
+        select
+            .mockReturnValueOnce(selectChain([{ enqName: "BLR Transformer Oil", enquiryNumber: "ENQ-2026-0001", enquiryType: "Budgetary Quotation" }]))
+            .mockReturnValueOnce(selectChain([{ name: "John Doe" }]))
+            .mockReturnValueOnce(selectChain([{ name: "Jane Smith" }]));
+
+        await service.notifyFollowupSaved({
+            ...baseParams,
+            followup: makeFollowup({ sourceType: "enquiry", enquiryId: 21, leadId: null }),
+            source: "enquiry",
+            sourceId: 21,
+            action: "created",
+        });
+
+        const [, text] = sendText.mock.calls[0] as [string, string];
+        expect(text).toContain("*Budgetary Quotation Follow-up Created*");
+    });
+
+    it("omits the contact line when the enquiry has no contacts", async () => {
+        select
+            .mockReturnValueOnce(selectChain([{ enqName: "BLR Transformer Oil", enquiryNumber: "ENQ-2026-0001", enquiryType: "RFQ Received" }]))
+            .mockReturnValueOnce(selectChain([]))
+            .mockReturnValueOnce(selectChain([{ name: "Jane Smith" }]));
+
+        await service.notifyFollowupSaved({
+            ...baseParams,
+            followup: makeFollowup({ sourceType: "enquiry", enquiryId: 21, leadId: null }),
+            source: "enquiry",
+            sourceId: 21,
+            action: "created",
+        });
+
+        const [, text] = sendText.mock.calls[0] as [string, string];
+        expect(text).not.toContain("Contact:");
+    });
+
+    it("does not send quotation follow-ups on update", async () => {
+        await service.notifyFollowupSaved({
+            ...baseParams,
+            followup: makeFollowup({ sourceType: "enquiry", enquiryId: 21, leadId: null }),
+            source: "enquiry",
+            sourceId: 21,
+            action: "updated",
+        });
+
+        expect(sendText).not.toHaveBeenCalled();
+        expect(select).not.toHaveBeenCalled();
+    });
+
+    it("swallows quotation follow-up send errors", async () => {
+        select
+            .mockReturnValueOnce(selectChain([{ enqName: "BLR Transformer Oil", enquiryNumber: "ENQ-2026-0001", enquiryType: "RFQ Received" }]))
+            .mockReturnValueOnce(selectChain([{ name: "John Doe" }]))
+            .mockReturnValueOnce(selectChain([{ name: "Jane Smith" }]));
+        sendText.mockRejectedValue(new Error("boom"));
+
+        await expect(
+            service.notifyFollowupSaved({
+                ...baseParams,
+                followup: makeFollowup({ sourceType: "enquiry", enquiryId: 21, leadId: null }),
+                source: "enquiry",
+                sourceId: 21,
+                action: "created",
+            })
+        ).resolves.toBeUndefined();
     });
 });
 

@@ -117,7 +117,10 @@ export class FollowupsController {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('enquiry/followups')
 export class EnquiryFollowupsController {
-    constructor(private readonly followupsService: LeadFollowupsService) {}
+    constructor(
+        private readonly followupsService: LeadFollowupsService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
+    ) {}
 
     @Get(':enquiryId')
     @CanRead('crm.enquiries')
@@ -144,7 +147,17 @@ export class EnquiryFollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.create('enquiry', enquiryId, body, user.sub);
+        const saved = await this.followupsService.create('enquiry', enquiryId, body, user.sub);
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'enquiry',
+            sourceId: enquiryId,
+            userId: user.sub,
+            action: 'created',
+        });
+
+        return saved;
     }
 
     @Patch(':enquiryId/:id')
