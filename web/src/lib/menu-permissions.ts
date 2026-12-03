@@ -112,7 +112,7 @@ function getPermissionModule(title: string, parentMenuTitle?: string): string | 
         'Loan & Advances': 'accounts.loan-advances',
         'Projects': 'accounts.projects',
         'Accounts Checklists': 'accounts.checklists',
-        'TDS Checklists': 'accounts.tds-checklists',
+        'TDS Returns': 'accounts.tds-returns',
         'GST Checklists': 'accounts.gst-checklists',
         'Fixed Expenses': 'accounts.fixed-expenses',
         'Vendor Master': 'accounts.vendor-master',

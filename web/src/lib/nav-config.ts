@@ -96,7 +96,7 @@ export const navMain: NavGroup[] = [
             { title: "Loan & Advances", url: paths.accounts.loanAdvances, permission: "accounts.loan-advances" },
             { title: "Insurance", url: paths.accounts.insurance, permission: "accounts.insurance" },
             { title: "Accounts Checklists", url: paths.accounts.taskChecklists, permission: "accounts.checklists" },
-            { title: "TDS Checklists", url: paths.accounts.tdsChecklists, permission: "accounts.tds-checklists" },
+            { title: "TDS Returns", url: paths.accounts.tdsReturns, permission: "accounts.tds-returns" },
             { title: "GST Checklists", url: paths.accounts.gstChecklists, permission: "accounts.gst-checklists" },
             { title: "Fixed Expenses", url: paths.accounts.fixedExpenses, permission: "accounts.fixed-expenses" },
             { title: "Delegation Dashboard", url: paths.accounts.delegation, permission: "accounts.delegation" },
