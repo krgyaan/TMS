@@ -889,7 +889,7 @@ export class OperationNotificationService {
         '',
         `Amount: ₹${data.grandTotal}`,
         '',
-        `After TCS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
+        `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
         `Party: ${data.sellerName || 'N/A'}`,
       ];
       if (poUrl) {
@@ -1056,9 +1056,8 @@ export class OperationNotificationService {
           '',
           `Amount: ₹${data.grandTotal}`,
         ];
-        if (data.tdsPercentage != null && data.amountAfterTds != null) {
-          lines.push(`After TCS (${data.tdsPercentage}%): ₹${data.amountAfterTds}`);
-        }
+        // TDS is only entered when the Accounts team approves, so it must never
+        // appear in the TL-approval handoff message.
         lines.push(`Party: ${data.sellerName || 'N/A'}`);
         if (poUrl) {
           lines.push('', `View in TMS: ${poUrl}`);
