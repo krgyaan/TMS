@@ -22,7 +22,7 @@ const Accounts_Insurance_Create = lazy(() => import("@/modules/insurance/pages/I
 const Accounts_Insurance_Edit = lazy(() => import("@/modules/insurance/pages/InsuranceEditPage"));
 const Accounts_Insurance_View = lazy(() => import("@/modules/insurance/pages/InsuranceViewPage"));
 const Accounts_GSTChecklists = lazy(() => import("@/modules/accounts/gst-checklists/GstChecklistListPage"));
-const Accounts_TDSChecklists = lazy(() => import("@/modules/accounts/tds-checklists/TdsChecklistListPage"));
+const Accounts_TDSReturns = lazy(() => import("@/modules/accounts/tds-returns/TdsReturnListPage"));
 const Accounts_FixedExpenses = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseListPage"));
 const Accounts_FixedExpenses_Create = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseCreatePage"));
 const Accounts_FixedExpenses_Edit = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseEditPage"));
@@ -81,7 +81,8 @@ export default function AccountsRoutes() {
             <Route path="insurance/:id" element={<RouteWrapper><Accounts_Insurance_View /></RouteWrapper>} />
             <Route path="account-checklists" element={<RouteWrapper><TaskChecklistDashboard /></RouteWrapper>} />
             <Route path="gst-checklists" element={<RouteWrapper><Accounts_GSTChecklists /></RouteWrapper>} />
-            <Route path="tds-checklists" element={<RouteWrapper><Accounts_TDSChecklists /></RouteWrapper>} />
+            <Route path="tds-returns" element={<RouteWrapper><Accounts_TDSReturns /></RouteWrapper>} />
+            <Route path="tds-checklists" element={<Navigate to="/accounts/tds-returns" replace />} />
             <Route path="fixed-expenses" element={<RouteWrapper><Accounts_FixedExpenses /></RouteWrapper>} />
             <Route path="fixed-expenses/create" element={<RouteWrapper><Accounts_FixedExpenses_Create /></RouteWrapper>} />
             <Route path="fixed-expenses/:id/edit" element={<RouteWrapper><Accounts_FixedExpenses_Edit /></RouteWrapper>} />

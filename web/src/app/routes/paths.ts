@@ -290,7 +290,7 @@ export const paths = {
         fixedExpenseEdit: (id: number) => `/accounts/fixed-expenses/${id}/edit`,
         fixedExpenseView: (id: number) => `/accounts/fixed-expenses/${id}`,
         projects: "/projects",
-        tdsChecklists: "/accounts/tds-checklists",
+        tdsReturns: "/accounts/tds-returns",
 
         taskChecklists: "/accounts/task-checklists",
         taskChecklistsCreate: "/accounts/task-checklists/create",
