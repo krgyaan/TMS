@@ -35,7 +35,7 @@ export class WoApprovalService {
 
     async setVwoApproval(
         id: number,
-        { approve, tdsPercentage, remark }: { approve: boolean; tdsPercentage?: number; remark?: string },
+        { approve, tdsPercentage, tdsSection, remark }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string },
         userId?: number
     ) {
         const wo = await this.db
@@ -72,6 +72,7 @@ export class WoApprovalService {
                 .update(vendorWorkOrders)
                 .set({
                     tdsPercentage: tdsPercentage.toString(),
+                    tdsSection: tdsSection?.toString(),
                     tdsAmount: round2(tdsAmt).toFixed(2),
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     woApproved: true,
@@ -154,6 +155,7 @@ export class WoApprovalService {
                 .update(vendorWorkOrders)
                 .set({
                     woApproved: false,
+                    tdsSection: null,
                     woApprovalRemark: remark || null,
                     updatedAt: sql`now()`,
                 })

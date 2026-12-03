@@ -55,7 +55,7 @@ export class PoApprovalService {
 
     async setTdsPercentage(
         id: number,
-        { approve, tdsPercentage, remark }: { approve: boolean; tdsPercentage?: number; remark?: string },
+        { approve, tdsPercentage, tdsSection, remark }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string },
         userId?: number
     ) {
         const po = await this.db
@@ -92,6 +92,7 @@ export class PoApprovalService {
                 .update(purchaseOrders)
                 .set({
                     tdsPercentage: tdsPercentage.toString(),
+                    tdsSection: tdsSection?.toString(),
                     tdsAmount: round2(tdsAmt).toFixed(2),
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     poApproved: true,
@@ -179,6 +180,7 @@ export class PoApprovalService {
                 .update(purchaseOrders)
                 .set({
                     poApproved: false,
+                    tdsSection: null,
                     poApprovalRemark: remark || null,
                     updatedAt: new Date(),
                 })

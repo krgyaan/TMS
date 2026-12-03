@@ -313,6 +313,7 @@ export class VendorWorkOrderService {
                     }),
                     ...(wasRejected && {
                         woApproved: null,
+                        tdsSection: null,
                         tdsPercentage: null,
                         tdsAmount: null,
                         amountAfterTds: null,
@@ -560,6 +561,7 @@ export class VendorWorkOrderService {
                 creatorTeamId: sql<number | null>`COALESCE(${users.primaryTeamId}, ${users.team}, ${vendorWorkOrders.team})`,
                 createdAt: vendorWorkOrders.createdAt,
                 tdsPercentage: vendorWorkOrders.tdsPercentage,
+                tdsSection: vendorWorkOrders.tdsSection,
                 tdsAmount: vendorWorkOrders.tdsAmount,
                 amountAfterTds: vendorWorkOrders.amountAfterTds,
                 tlStatus: vendorWorkOrders.tlStatus,
@@ -639,6 +641,7 @@ export class VendorWorkOrderService {
                 woRaisedBy: vendorWorkOrders.woRaisedBy,
                 team: vendorWorkOrders.team,
                 tdsPercentage: vendorWorkOrders.tdsPercentage,
+                tdsSection: vendorWorkOrders.tdsSection,
                 tdsAmount: vendorWorkOrders.tdsAmount,
                 amountAfterTds: vendorWorkOrders.amountAfterTds,
                 tlStatus: vendorWorkOrders.tlStatus,
@@ -949,6 +952,7 @@ export class VendorWorkOrderService {
             amountAfterTds: wo.amountAfterTds,
             tdsAmount: wo.tdsAmount,
             tdsPercentage: wo.tdsPercentage,
+            tdsSection: wo.tdsSection,
             grandTotal: round2(grandTotal + extraChargesGrandTotal),
             totalGst: round2(totalGst + extraChargesGst),
             extraCharges,
@@ -1134,6 +1138,54 @@ export class VendorWorkOrderService {
             })
             .where(eq(purchaseInvoices.id, piId))
             .returning();
+        // Update associated GST 2B reconciliation record
+        const gstAmount = Number(pi.gstAmount ?? 0);
+        let existingGst2b: any = null;
+        if (gstAmount > 0) {
+            existingGst2b = await this.db
+                .select()
+                .from(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .limit(1)
+                .then(rows => rows[0]);
+        }
+
+
+        const recoInvoiceDate = data.invoiceDate ?? pi.invoiceDate;
+
+        if (gstAmount > 0) {
+            if (existingGst2b) {
+                await this.db
+                    .update(gst2bReco)
+                    .set({
+                        vwoId,
+                        gstAmount: gstAmount.toFixed(2),
+                        invoiceDate: recoInvoiceDate ?? existingGst2b.invoiceDate,
+                        invoiceUploadedAt: existingGst2b?.invoiceUploadedAt,
+                    })
+                    .where(eq(gst2bReco.id, existingGst2b?.id))
+                    .catch(err => this.logger.warn(`GST 2B reconciliation update failed for invoice #${piId}: ${err}`));
+            } else if (recoInvoiceDate) {
+                await this.db
+                    .insert(gst2bReco)
+                    .values({
+                        projectId: pi.projectId,
+                        poId: null,
+                        vwoId,
+                        invoiceId: piId,
+                        invoiceDate: recoInvoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    })
+                    .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${piId}: ${err}`));
+            }
+        } else if (existingGst2b) {
+            await this.db
+                .delete(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${piId}: ${err}`));
+        }
+
         this.logger.info(`Purchase invoice updated: ${piId} for VWO #${vwoId}`);
         return updated;
     }

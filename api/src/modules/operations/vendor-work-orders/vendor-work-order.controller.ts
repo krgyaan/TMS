@@ -93,7 +93,13 @@ export class VendorWorkOrderController {
     @Put(":id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
+    setApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string }, @CurrentUser() user: ValidatedUser) {
+        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+    }
+    @Put("vwo/:id/approval")
+    @HttpCode(HttpStatus.OK)
+    @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
+    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string }, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 

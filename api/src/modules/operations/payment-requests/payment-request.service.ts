@@ -24,6 +24,7 @@ import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.servi
 import { insurancePayloadSchema, insurancePolicySchema, type InsurancePayload } from "@/modules/insurance/zod/insurance-policy.schema";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { computeTdsDeducted } from "./helpers/tds-calculator";
+import { getIstDateKey } from "@/utils/ist-date";
 import { syncLinkedInstruments } from "./helpers/payment-instrument-sync.helper";
 
 export { computeTdsDeducted };
@@ -376,8 +377,10 @@ export class PaymentRequestService {
                     .from(paymentRequests)
                     .where(and(usedFilter, eq(paymentRequests.status, "payment_done"), ne(paymentRequests.id, existing.id)));
 
-                const actualTds = computeTdsDeducted(Number(existing.amount ?? 0), Number(tdsPercentage ?? 0), Number(tdsAmount), Number(used));
-
+                // Use the amount confirmed in this request when one was supplied;
+                // `existing.amount` would be the pre-update value.
+                const effectiveAmount = hasAmount ? (parsedAmount as number) : Number(existing.amount ?? 0);
+                const actualTds = computeTdsDeducted(effectiveAmount, Number(tdsPercentage ?? 0), Number(tdsAmount), Number(used));
                 // Always persist the capped value (including 0) whenever the
                 // document has a TDS budget, so the UI can distinguish "cap
                 // exhausted / no TDS due" from "never computed".
@@ -457,7 +460,7 @@ export class PaymentRequestService {
             if (tdsReturn) {
                 await tx
                     .insert(tdsReturns)
-                    .values({ ...tdsReturn, tdsReturnDate: new Date().toISOString().slice(0, 10) })
+                    .values({ ...tdsReturn, tdsReturnDate: getIstDateKey() })
                     .onConflictDoNothing();
             }
 
