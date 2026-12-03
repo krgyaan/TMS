@@ -1,0 +1,111 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { handleQueryError } from "@/lib/react-query";
+import { hoItemsService } from "@/services/api/ho-items.service";
+import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/master-projects.service";
+import { projectsMasterKeys } from "@/hooks/api/useProjects";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    CreateHoItemPayload,
+    HoItemListParams,
+    HoItemRow,
+    HoWarehouse,
+    UpdateHoItemPayload,
+} from "@/modules/shared/item-entry/helpers/itemEntry.types";
+
+export const hoItemsKeys = {
+    all: ["shared", "ho-items"] as const,
+    lists: () => [...hoItemsKeys.all, "list"] as const,
+    list: (filters?: HoItemListParams) => [...hoItemsKeys.lists(), { filters }] as const,
+    detail: (id: number) => [...hoItemsKeys.all, "detail", id] as const,
+};
+
+export const useHoItems = (
+    params: {
+        page: number;
+        limit: number;
+        search?: string;
+        warehouse?: HoWarehouse;
+    } = { page: 1, limit: 50 },
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
+) => {
+    const queryParams: HoItemListParams = {
+        page: params.page,
+        limit: params.limit,
+        ...(params.search ? { search: params.search } : {}),
+        ...(params.warehouse ? { warehouse: params.warehouse } : {}),
+        ...(sort?.sortBy ? { sortBy: sort.sortBy } : {}),
+        ...(sort?.sortOrder ? { sortOrder: sort.sortOrder } : {}),
+    };
+
+    return useQuery<PaginatedResult<HoItemRow>>({
+        queryKey: hoItemsKeys.list(queryParams),
+        queryFn: () => hoItemsService.getAll(queryParams),
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
+                return previousData;
+            }
+            return undefined;
+        },
+    });
+};
+
+export const useCreateHoItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: CreateHoItemPayload) => hoItemsService.create(payload),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+            toast.success("Item added successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useUpdateHoItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) =>
+            hoItemsService.update(id, data),
+        onSuccess: updated => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
+            toast.success("Item updated successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useDeleteHoItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (id: number) => hoItemsService.remove(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+            toast.success("Item deleted successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+/**
+ * Reuses the shared `projects-master` cache key, gated by `enabled` so projects
+ * are only fetched when the modal needs the Project dropdown.
+ */
+export const useHoProjectOptions = (enabled: boolean) => {
+    return useQuery<ProjectMaster[]>({
+        queryKey: projectsMasterKeys.lists(),
+        queryFn: fetchAllProjectsMaster,
+        enabled,
+        staleTime: 5 * 60 * 1000,
+    });
+};
