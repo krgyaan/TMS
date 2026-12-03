@@ -1097,20 +1097,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*PO Rejected by Team Leader*`,
+          '',
           `PO No: ${data.poNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (poUrl) {
-          lines.push(`View in TMS: ${poUrl}`);
+          lines.push('', `View in TMS: ${poUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1133,13 +1137,16 @@ export class OperationNotificationService {
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
         `*PO Rejected* @${userName}`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (poUrl) {
-        lines.push(`View in TMS: ${poUrl}`);
+        lines.push('', `View in TMS: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1288,20 +1295,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*WO Rejected by Team Leader*`,
+          '',
           `WO No: ${data.woNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (vwoUrl) {
-          lines.push(`View in TMS: ${vwoUrl}`);
+          lines.push('', `View in TMS: ${vwoUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1324,13 +1335,16 @@ export class OperationNotificationService {
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
         `*WO Rejected* @${userName}`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (vwoUrl) {
-        lines.push(`View in TMS: ${vwoUrl}`);
+        lines.push('', `View in TMS: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');
