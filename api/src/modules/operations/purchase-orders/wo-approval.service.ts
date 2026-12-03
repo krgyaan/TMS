@@ -365,6 +365,8 @@ export class WoApprovalService {
                     sellerName: wo.sellerName,
                     grandTotal: round2(grandTotal).toFixed(2),
                     projectName: wo.projectName,
+                    tdsPercentage: wo.tdsPercentage ?? null,
+                    amountAfterTds: wo.amountAfterTds ?? null,
                     tlStatus: 1,
                     tlComment: comment,
                     actedBy: user.id,

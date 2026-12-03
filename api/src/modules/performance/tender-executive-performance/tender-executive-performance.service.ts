@@ -13,7 +13,7 @@ import { bidSubmissions } from "@/db/schemas/tendering/bid-submissions.schema";
 import { TenderListQuery } from "./zod/tender.dto";
 import { TenderOutcomeStatus } from "./zod/stage-performance.type";
 import { fa } from "zod/v4/locales";
-import { paymentInstruments, paymentRequests, reverseAuctions, tenderCostingSheets, tenderInformation, tenderQueries, users } from "@/db/schemas";
+import { paymentInstruments, paymentRequests, reverseAuctions, tenderCostingSheets, tenderInformation, tenderQueries, users, leadEnquiries } from "@/db/schemas";
 import type { TenderKpiBucket } from "./zod/tender-buckets.type";
 import { TenderMeta } from "./zod/tender.types";
 import { StageBacklogQueryDto } from "./zod/stage-backlog-query.dto";
@@ -300,6 +300,7 @@ export class TenderExecutiveService {
         SELECT
             ti.id,
             st.tender_category AS "tenderCategory",
+            EXISTS (SELECT 1 FROM lead_enquiries le WHERE le.tender_id = ti.id) AS "isEnquiry",
             (ti.tl_status = 1) AS "tlApproved",
             (ti.tl_approval_timestamp IS NULL OR ti.tl_approval_timestamp <= ${toUtc}) AS "approvedByEnd",
             ti.rfq_required AS "rfqRequired",
@@ -352,6 +353,7 @@ export class TenderExecutiveService {
     for (const row of artifactRows) {
         const facts: TenderFacts = {
             tenderCategory: factString(row.tenderCategory),
+            isEnquiry: Boolean(row.isEnquiry),
             tlApproved: Boolean(row.tlApproved),
             approvedByEnd: Boolean(row.approvedByEnd),
             missedBeforeStart: Boolean(row.missedBeforeStart),
@@ -414,7 +416,7 @@ export class TenderExecutiveService {
                 continue;
             }
 
-            if (stage.stageKey === "document_checklist" && (!facts?.tlApproved || infoFilledAt === null)) {
+            if (stage.stageKey === "document_checklist" && (facts?.isEnquiry || !facts?.tlApproved || infoFilledAt === null)) {
                 continue;
             }
 
@@ -1151,6 +1153,12 @@ export class TenderExecutiveService {
 
     if (!tenderIds.length) return [];
 
+    const enquiryTenderRows = await this.db
+        .select({ tenderId: leadEnquiries.tenderId })
+        .from(leadEnquiries)
+        .where(inArray(leadEnquiries.tenderId, tenderIds));
+    const enquiryTenderIds = new Set(enquiryTenderRows.map(row => Number(row.tenderId)));
+
     let timerMap = new Map<string, any>();
 
     const timerNames = activeStages.filter(s => s.type === "timer" && s.timerName).map(s => s.timerName!);
@@ -1208,6 +1216,11 @@ export class TenderExecutiveService {
         for (const stage of activeStages) {
             const bucket = mapStatusToKpi(Number(tender.status));
             const hasBid = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(bucket);
+
+            // Enquiry tenders are exempt from the document-checklist stage.
+            if (stage.stageKey === "document_checklist" && enquiryTenderIds.has(Number(tender.id))) {
+                continue;
+            }
 
             if (GATED_STAGES.has(stage.stageKey) && infoFilledAt === null) {
                 continue;
