@@ -10,7 +10,6 @@ import { LeadSiteVisitView } from "@/modules/crm/lead-enquiry/components/LeadSit
 import { TenderDetailsSection } from "@/modules/tendering/tenders/components/TenderView";
 import { PhysicalDocsSection } from "@/modules/tendering/physical-docs/components/PhysicalDocsView";
 import { RfqSection } from "@/modules/tendering/rfqs/components/RfqView";
-import { DocumentChecklistSection } from "@/modules/tendering/checklists/components/DocumentChecklistView";
 import { CostingSheetSection } from "@/modules/tendering/costing-sheets/components/CostingSheetView";
 import { BidSubmissionSection } from "@/modules/tendering/bid-submissions/components/BidSubmissionView";
 import { TqTenderSection } from "@/modules/tendering/tq-management/components/TqView";
@@ -97,8 +96,6 @@ export function EnquiryTenderFlow({
                     return <PhysicalDocsSection tenderId={tenderId} />;
                 case "rfq":
                     return <RfqSection tenderId={tenderId} />;
-                case "checklist":
-                    return <DocumentChecklistSection tenderId={tenderId} />;
                 case "costing":
                     return <CostingSheetSection tenderId={tenderId} />;
                 case "bid":
