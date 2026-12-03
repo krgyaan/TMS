@@ -494,7 +494,10 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         expect(sendText).toHaveBeenCalledTimes(1);
         const [, textWithTds, mentionsWithTds] = sendText.mock.calls[0];
         expect(mentionsWithTds).toEqual(["917042977096@c.us"]);
-        expect(textWithTds).toContain("After TCS (1%): ₹44460.00");
+        // TDS is only set when Accounts approves, so the TL handoff must ignore
+        // any values passed in rather than rendering a TDS/TCS line.
+        expect(textWithTds).not.toContain("After TDS");
+        expect(textWithTds).not.toContain("After TCS");
     });
 
     it("notifyPoTlDecision (Reject & Edit Requested) notifies only GROUPS.POVWO with field feedback", async () => {
@@ -680,7 +683,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
                 "",
                 "Amount: ₹125000.00",
                 "",
-                "After TCS (2%): ₹122500.00",
+                "After TDS (2%): ₹122500.00",
                 "Party: Acme Traders",
                 "",
                 "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
