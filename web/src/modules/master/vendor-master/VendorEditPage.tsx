@@ -18,14 +18,13 @@ import { PersonSection } from "./components/PersonSection";
 import { VendorOrgFields } from "./components/VendorOrgFields";
 import { vendorOrgToFormValues } from "./helpers/vendorForm.mappers";
 import { VendorFormSchema, type VendorFormValues } from "./helpers/vendorForm.schema";
-import { vendorAreaBase } from "./vendorAreaPath";
-
-const PERMISSION_MODULE = "master.vendors";
+import { vendorAreaBase, vendorPermissionModule } from "./vendorAreaPath";
 
 const EditVendorPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const basePath = vendorAreaBase(location.pathname);
+    const permissionModule = vendorPermissionModule(location.pathname);
     const { id } = useParams<{ id: string }>();
     const orgId = id ? parseInt(id) : null;
     const { canUpdate } = useAuth();
@@ -136,10 +135,10 @@ const EditVendorPage = () => {
                         </CardHeader>
                         <CardContent>
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <GstSection orgId={orgId!} />
-                                <AccountSection orgId={orgId!} />
-                                <PersonSection orgId={orgId!} />
-                                <FileSection orgId={orgId!} />
+                                <GstSection orgId={orgId!} permissionModule={permissionModule} />
+                                <AccountSection orgId={orgId!} permissionModule={permissionModule} />
+                                <PersonSection orgId={orgId!} permissionModule={permissionModule} />
+                                <FileSection orgId={orgId!} permissionModule={permissionModule} />
                             </div>
                             <Tabs defaultValue="gsts" className="w-full hidden">
                                 <TabsList className="grid w-full grid-cols-4">
@@ -150,19 +149,19 @@ const EditVendorPage = () => {
                                 </TabsList>
 
                                 <TabsContent value="gsts" className="mt-4">
-                                    <GstSection orgId={orgId!} />
+                                    <GstSection orgId={orgId!} permissionModule={permissionModule} />
                                 </TabsContent>
 
                                 <TabsContent value="accounts" className="mt-4">
-                                    <AccountSection orgId={orgId!} />
+                                    <AccountSection orgId={orgId!} permissionModule={permissionModule} />
                                 </TabsContent>
 
                                 <TabsContent value="persons" className="mt-4">
-                                    <PersonSection orgId={orgId!} />
+                                    <PersonSection orgId={orgId!} permissionModule={permissionModule} />
                                 </TabsContent>
 
                                 <TabsContent value="files" className="mt-4">
-                                    <FileSection orgId={orgId!} />
+                                    <FileSection orgId={orgId!} permissionModule={permissionModule} />
                                 </TabsContent>
                             </Tabs>
                         </CardContent>
@@ -173,7 +172,7 @@ const EditVendorPage = () => {
                         <Button type="button" variant="outline" onClick={() => navigate(basePath)} disabled={updateVendor.isPending}>
                             Cancel
                         </Button>
-                        {canUpdate(PERMISSION_MODULE) && (
+                        {canUpdate(permissionModule) && (
                             <Button type="submit" disabled={updateVendor.isPending}>
                                 {updateVendor.isPending ? "Updating..." : "Update Organization"}
                             </Button>

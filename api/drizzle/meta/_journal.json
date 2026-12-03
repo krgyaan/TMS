@@ -904,6 +904,13 @@
       "when": 1798500000000,
       "tag": "0199_backfill_insurance_for_supply_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1814000000000,
+      "tag": "0201_accounts_vendor_master_and_inventory_permissions",
+      "breakpoints": true
     }
   ]
 }
