@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUpdateVendorOrganizationWithRelations, useVendorOrganizationWithRelations, useVendorOrganizations } from "@/hooks/api/useVendorOrganizations";
 import { useAuth } from "@/contexts/AuthContext";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +10,7 @@ import { AlertCircle } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { AccountSection } from "./components/AccountSection";
 import { FileSection } from "./components/FileSection";
 import { GstSection } from "./components/GstSection";
@@ -117,7 +117,12 @@ const EditVendorPage = () => {
             </div>
 
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+                <form
+                    onSubmit={form.handleSubmit(handleSubmit, () =>
+                        toast.error("Please fix the highlighted fields before saving.")
+                    )}
+                    className="space-y-6"
+                >
                     {/* Organization Details */}
                     <Card>
                         <CardHeader>
@@ -128,7 +133,7 @@ const EditVendorPage = () => {
                         </CardContent>
                     </Card>
 
-                    {/* Related Entities Tabs */}
+                    {/* Related Entities */}
                     <Card>
                         <CardHeader>
                             <CardTitle>Related Entities</CardTitle>
@@ -140,30 +145,6 @@ const EditVendorPage = () => {
                                 <PersonSection orgId={orgId!} permissionModule={permissionModule} />
                                 <FileSection orgId={orgId!} permissionModule={permissionModule} />
                             </div>
-                            <Tabs defaultValue="gsts" className="w-full hidden">
-                                <TabsList className="grid w-full grid-cols-4">
-                                    <TabsTrigger value="gsts">GST Numbers</TabsTrigger>
-                                    <TabsTrigger value="accounts">Bank Accounts</TabsTrigger>
-                                    <TabsTrigger value="persons">Persons</TabsTrigger>
-                                    <TabsTrigger value="files">Files</TabsTrigger>
-                                </TabsList>
-
-                                <TabsContent value="gsts" className="mt-4">
-                                    <GstSection orgId={orgId!} permissionModule={permissionModule} />
-                                </TabsContent>
-
-                                <TabsContent value="accounts" className="mt-4">
-                                    <AccountSection orgId={orgId!} permissionModule={permissionModule} />
-                                </TabsContent>
-
-                                <TabsContent value="persons" className="mt-4">
-                                    <PersonSection orgId={orgId!} permissionModule={permissionModule} />
-                                </TabsContent>
-
-                                <TabsContent value="files" className="mt-4">
-                                    <FileSection orgId={orgId!} permissionModule={permissionModule} />
-                                </TabsContent>
-                            </Tabs>
                         </CardContent>
                     </Card>
 
