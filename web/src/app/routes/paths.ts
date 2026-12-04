@@ -482,6 +482,7 @@ export const paths = {
 
         makerRequests: "/shared/maker-requests",
         makerRequestCreate: "/shared/maker-requests/create",
+        itemEntry: "/shared/item-entry",
     },
 
     // ==================== DOCUMENT DASHBOARD ====================
