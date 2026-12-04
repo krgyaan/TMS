@@ -159,6 +159,7 @@ export interface SubmitTlApprovalDTO {
 export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
 }
 

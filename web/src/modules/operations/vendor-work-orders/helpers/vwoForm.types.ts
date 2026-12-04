@@ -53,6 +53,7 @@ export interface VendorWorkOrderRow {
 export interface SetVwoApprovalDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
 }
 
