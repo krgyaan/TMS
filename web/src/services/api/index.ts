@@ -68,6 +68,7 @@ export { healthService } from "./health.service";
 export { queueMonitoringService } from "./queue-monitoring.service";
 export { inventoryApi } from "./inventory.api";
 export { inventoryItemsService } from "./inventory-items.service";
+export { hoItemsService } from "./ho-items.service";
 export { customerPerformanceService } from "./customer-performance.service";
 export { businessPerformanceService } from "./business-performance.service";
 export { locationPerformanceService } from "./location-performance.service";
