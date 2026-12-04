@@ -256,7 +256,7 @@ const ItemEntryPage = () => {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Item Entry & Management</CardTitle>
+                    <CardTitle>HO Warehouse</CardTitle>
                     <CardDescription>Manage HO and Project warehouse item entries</CardDescription>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -279,7 +279,7 @@ const ItemEntryPage = () => {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        Item Entry & Management
+                        HO Warehouse
                         <Badge variant="secondary">
                             {totalRows} {totalRows === 1 ? "item" : "items"}
                         </Badge>
