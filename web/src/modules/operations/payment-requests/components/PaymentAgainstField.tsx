@@ -9,10 +9,11 @@ import React from "react";
 import type { Control } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import { paymentAgainstOptions } from "../helpers/paymentRequest.schema";
+import { PAYMENT_AGAINST_LABELS } from "../constants";
 import { PoDetailsCard } from "./PoDetailsCard";
 import { VwoDetailsCard } from "./VwoDetailsCard";
 
-const PAYMENT_AGAINST_OPTIONS = paymentAgainstOptions.map(o => ({ id: o.value, name: o.label }));
+const BASE_PAYMENT_AGAINST_OPTIONS: Array<{ id: string; name: string }> = paymentAgainstOptions.map(o => ({ id: o.value, name: o.label }));
 
 interface PaymentAgainstFieldProps {
     control: Control<any>;
@@ -20,9 +21,43 @@ interface PaymentAgainstFieldProps {
     preSelectedPoId?: number;
     preSelectedVwoId?: number;
     onRemainingChange?: (remaining: number) => void;
+    /** Existing category on an edit form; shown even when it is not a PO/Work Order category. */
+    currentPaymentAgainst?: string | null;
+    /**
+     * On an edit form the request itself is already counted in the document's
+     * `totalPaymentRequested`, so its own amount has to be added back before
+     * checking the remaining balance.
+     */
+    existingRequestPoId?: number | null;
+    existingRequestVwoId?: number | null;
+    existingRequestAmount?: number | null;
+    /** Rejected requests are excluded from the document's requested total already. */
+    existingRequestStatus?: string | null;
 }
 
-export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({ control, projectId, preSelectedPoId, preSelectedVwoId, onRemainingChange }) => {
+export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({
+    control,
+    projectId,
+    preSelectedPoId,
+    preSelectedVwoId,
+    onRemainingChange,
+    currentPaymentAgainst,
+    existingRequestPoId,
+    existingRequestVwoId,
+    existingRequestAmount,
+    existingRequestStatus,
+}) => {
+    const paymentAgainstSelectOptions = React.useMemo(() => {
+        const options = [...BASE_PAYMENT_AGAINST_OPTIONS];
+        if (currentPaymentAgainst && !options.some(o => o.id === currentPaymentAgainst)) {
+            options.push({
+                id: currentPaymentAgainst,
+                name: PAYMENT_AGAINST_LABELS[currentPaymentAgainst] ?? currentPaymentAgainst,
+            });
+        }
+        return options;
+    }, [currentPaymentAgainst]);
+
     const { watch, setValue, setError, clearErrors } = useFormContext();
     const paymentAgainst = watch("paymentAgainst");
     const selectedPoId = watch("selectedPoId");
@@ -70,15 +105,28 @@ export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({ contro
         return vwoData.find((vwo: VendorWorkOrderRow) => String(vwo.id) === String(selectedVwoId));
     }, [selectedVwoId, vwoData]);
 
+    /** The request is already part of `totalPaymentRequested` unless it is rejected. */
+    const ownAmountCountedInTotal = existingRequestStatus !== "rejected";
+
     const remainingPo = React.useMemo(() => {
         if (!selectedPo) return 0;
-        return Number(selectedPo.grandTotal || 0) - Number(selectedPo.totalPaymentRequested || 0);
-    }, [selectedPo]);
+        const base = Number(selectedPo.grandTotal || 0) - Number(selectedPo.totalPaymentRequested || 0);
+        const ownAmount =
+            ownAmountCountedInTotal && existingRequestPoId != null && String(existingRequestPoId) === String(selectedPo.id)
+                ? Number(existingRequestAmount || 0)
+                : 0;
+        return base + ownAmount;
+    }, [selectedPo, existingRequestPoId, existingRequestAmount, ownAmountCountedInTotal]);
 
     const remainingVwo = React.useMemo(() => {
         if (!selectedVwo) return 0;
-        return Number(selectedVwo.grandTotal || 0) - Number(selectedVwo.totalPaymentRequested || 0);
-    }, [selectedVwo]);
+        const base = Number(selectedVwo.grandTotal || 0) - Number(selectedVwo.totalPaymentRequested || 0);
+        const ownAmount =
+            ownAmountCountedInTotal && existingRequestVwoId != null && String(existingRequestVwoId) === String(selectedVwo.id)
+                ? Number(existingRequestAmount || 0)
+                : 0;
+        return base + ownAmount;
+    }, [selectedVwo, existingRequestVwoId, existingRequestAmount, ownAmountCountedInTotal]);
 
     const remaining = paymentAgainst === "vwo" ? remainingVwo : remainingPo;
 
@@ -128,7 +176,7 @@ export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({ contro
                 control={control}
                 name="paymentAgainst"
                 label="Payment Against"
-                options={PAYMENT_AGAINST_OPTIONS}
+                options={paymentAgainstSelectOptions}
                 placeholder="Select payment type..."
                 disabled={isPreSelected}
             />
