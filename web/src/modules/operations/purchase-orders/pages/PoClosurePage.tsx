@@ -11,7 +11,7 @@ import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { FileUploader } from "@/components/file-upload";
 import { AlertCircle, CheckCircle2, Loader2, Plus, Save, Trash2, Edit } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { CanUpdate, CanDelete } from "@/components/PermissionGuard";
 import { useAuth } from "@/contexts/AuthContext";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money";
@@ -124,6 +124,7 @@ const emptyInvoiceRow = (): InvoiceRow => ({
 const PoClosurePage: React.FC = () => {
     const { poId } = useParams<{ poId: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const id = Number(poId);
 
     const [po, setPo] = useState<PoClosureData | null>(null);
@@ -305,8 +306,17 @@ const PoClosurePage: React.FC = () => {
         <Card>
             <CardHeader className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold">PO Closure — {po.poNumber}</h1>
-                <Button variant="outline" onClick={() => navigate(paths.accounts.purchaseOrders)}>
-                    Back to POs
+                <Button
+                    variant="outline"
+                    onClick={() => {
+                        if (location.key === "default") {
+                            navigate(paths.accounts.purchaseOrders);
+                            return;
+                        }
+                        navigate(-1);
+                    }}
+                >
+                    Back
                 </Button>
             </CardHeader>
 
