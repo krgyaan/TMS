@@ -63,7 +63,7 @@ export const SetVwoApprovalDialog: React.FC<SetVwoApprovalDialogProps> = ({ vwo,
 
     const isTlApproved = vwo.tlStatus === 1;
     // Allow save if rejecting, or if TL approved and a valid section is selected
-    const canSave = isReject || (isTlApproved && findSectionEntry(selectedSection)?.section !== null && tdsPercentage >= 0);
+    const canSave = isReject || (isTlApproved && findSectionEntry(selectedSection) !== undefined && tdsPercentage >= 0);
     const selectedEntry = findSectionEntry(selectedSection) ?? matchingEntry;
     const selectedLabel = selectedEntry?.label ?? "";
 
@@ -152,16 +152,16 @@ export const SetVwoApprovalDialog: React.FC<SetVwoApprovalDialogProps> = ({ vwo,
                         </div>
                     </div>
                 </Form>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button onClick={handleSave} disabled={!canSave || isPending}>
+                        {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        {isReject ? "Reject & Save" : "Approve & Save"}
+                    </Button>
+                </DialogFooter>
             </DialogContent>
-            <DialogFooter>
-                <Button variant="outline" onClick={onClose}>
-                    Cancel
-                </Button>
-                <Button onClick={handleSave} disabled={!canSave || isPending}>
-                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                    {isReject ? "Reject & Save" : "Approve & Save"}
-                </Button>
-            </DialogFooter>
         </Dialog>
     );
 };
