@@ -235,7 +235,7 @@ function ItemModalForm({
                         name="unit"
                         label="Unit *"
                     >
-                        {field => <Input placeholder="Bottle / Packet" {...field} />}
+                        {field => <Input placeholder="Piece / Bottle / Can" {...field} />}
                     </FieldWrapper>
                     <FieldWrapper<ItemFormValues, "minStockLevel">
                         control={form.control}
