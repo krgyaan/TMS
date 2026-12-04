@@ -1,0 +1,400 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
+import type { CustomCellRendererProps } from "ag-grid-react";
+import { AlertCircle, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import DataTable from "@/components/ui/data-table";
+import { ConfirmDeleteModal } from "@/components/ui/ConfirmDeleteModal";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { useAuth } from "@/contexts/AuthContext";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
+import { ItemEntryModal } from "./components/ItemEntryModal";
+import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
+
+const PERMISSION_MODULE = "shared.item-entry";
+
+type WarehouseFilterTab = "all" | HoWarehouse;
+
+const ItemEntryPage = () => {
+    const { canCreate, canUpdate, canDelete } = useAuth();
+    const deleteMutation = useDeleteHoItem();
+
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
+    const [warehouseTab, setWarehouseTab] = useState<WarehouseFilterTab>("all");
+    const [sortModel, setSortModel] = useState<{ colId: string; sort: "asc" | "desc" }[]>([]);
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebouncedSearch(search, 300);
+
+    useEffect(() => {
+        setPagination(prev => ({ ...prev, pageIndex: 0 }));
+    }, [debouncedSearch, warehouseTab]);
+
+    const handleSortChanged = useCallback((event: SortChangedEvent<HoItemRow>) => {
+        const next = event.api
+            .getColumnState()
+            .filter(col => Boolean(col.sort))
+            .map(col => ({ colId: col.colId, sort: col.sort as "asc" | "desc" }));
+        setSortModel(next);
+        setPagination(prev => ({ ...prev, pageIndex: 0 }));
+    }, []);
+
+    const handlePageSizeChange = useCallback((newPageSize: number) => {
+        setPagination({ pageIndex: 0, pageSize: newPageSize });
+    }, []);
+
+    const {
+        data: apiResponse,
+        isLoading,
+        isFetching,
+        error,
+        refetch,
+    } = useHoItems(
+        {
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch || undefined,
+            warehouse: warehouseTab === "all" ? undefined : warehouseTab,
+        },
+        {
+            sortBy: sortModel[0]?.colId,
+            sortOrder: sortModel[0]?.sort,
+        },
+    );
+
+    const rows = apiResponse?.data ?? [];
+    const totalRows = apiResponse?.meta?.total ?? 0;
+
+    const [modalState, setModalState] = useState<{ open: boolean; item: HoItemRow | null }>({
+        open: false,
+        item: null,
+    });
+
+    const [deleteState, setDeleteState] = useState<{ open: boolean; item: HoItemRow | null }>({
+        open: false,
+        item: null,
+    });
+
+    const rowActions = useMemo<ActionItem<HoItemRow>[]>(
+        () => [
+            {
+                label: "Edit",
+                icon: <Pencil className="h-4 w-4" />,
+                visible: () => canUpdate(PERMISSION_MODULE),
+                onClick: row => setModalState({ open: true, item: row }),
+            },
+            {
+                label: "Out",
+                icon: <ArrowUpRight className="h-4 w-4" />,
+                onClick: () => {
+                    toast.info("Out module coming soon");
+                },
+            },
+            {
+                label: "Delete",
+                icon: <Trash2 className="h-4 w-4 text-red-500" />,
+                className: "text-red-600",
+                visible: () => canDelete(PERMISSION_MODULE),
+                onClick: row => setDeleteState({ open: true, item: row }),
+            },
+        ],
+        [canUpdate, canDelete],
+    );
+
+    const columnDefs = useMemo<ColDef<HoItemRow>[]>(
+        () => [
+            {
+                field: "itemCode",
+                colId: "itemCode",
+                headerName: "Item Code",
+                width: 150,
+                minWidth: 130,
+                sortable: true,
+                filter: true,
+                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
+                    <span className="font-mono text-xs font-semibold">
+                        {params.data?.itemCode ?? "—"}
+                    </span>
+                ),
+            },
+            {
+                field: "itemDescription",
+                colId: "itemDescription",
+                headerName: "Item Description",
+                flex: 1.8,
+                minWidth: 220,
+                sortable: true,
+                filter: true,
+                wrapText: true,
+                autoHeight: true,
+                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
+                    <div className="py-1.5 leading-snug break-words whitespace-normal">
+                        {params.data?.itemDescription ?? "—"}
+                    </div>
+                ),
+            },
+            {
+                field: "warehouse",
+                colId: "warehouse",
+                headerName: "Warehouse",
+                width: 130,
+                minWidth: 115,
+                sortable: true,
+                filter: true,
+                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
+                    const wh = params.data?.warehouse;
+                    if (!wh) return <span className="text-muted-foreground">—</span>;
+                    return (
+                        <Badge variant={wh === "HO" ? "secondary" : "outline"}>
+                            {wh}
+                        </Badge>
+                    );
+                },
+            },
+            {
+                colId: "projectName",
+                headerName: "Project (Name / Code)",
+                flex: 1.6,
+                minWidth: 220,
+                sortable: true,
+                filter: true,
+                valueGetter: params => {
+                    const row = params.data;
+                    if (!row || row.warehouse !== "Project") return "";
+                    return [row.projectName, row.projectCode].filter(Boolean).join(" / ");
+                },
+                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
+                    const row = params.data;
+                    if (!row || row.warehouse !== "Project" || (!row.projectName && !row.projectCode)) {
+                        return <span className="text-muted-foreground">—</span>;
+                    }
+                    const fullLabel = [row.projectName, row.projectCode].filter(Boolean).join(" — ");
+                    return (
+                        <TooltipProvider delayDuration={150}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <div className="min-w-0 py-1 leading-tight truncate">
+                                        <span className="font-medium">{row.projectName ?? "—"}</span>
+                                        {row.projectCode && (
+                                            <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                                                ({row.projectCode})
+                                            </span>
+                                        )}
+                                    </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-sm break-words text-xs">
+                                    {fullLabel}
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    );
+                },
+            },
+            {
+                field: "qty",
+                colId: "qty",
+                headerName: "Quantity",
+                width: 120,
+                minWidth: 105,
+                sortable: true,
+                filter: false,
+                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) => {
+                    const val = params.value;
+                    if (val === null || val === undefined) return "—";
+                    return Number(val).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+                },
+            },
+            {
+                field: "price",
+                colId: "price",
+                headerName: "Price",
+                width: 140,
+                minWidth: 120,
+                sortable: true,
+                filter: false,
+                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
+                    formatINR(Number(params.value ?? 0)),
+            },
+            {
+                headerName: "Actions",
+                filter: false,
+                sortable: false,
+                pinned: "right",
+                width: 90,
+                minWidth: 85,
+                cellRenderer: createActionColumnRenderer(rowActions),
+            },
+        ],
+        [rowActions],
+    );
+
+    if (isLoading && !apiResponse) {
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-64" />
+                    <Skeleton className="h-4 w-80 mt-2" />
+                </CardHeader>
+                <CardContent className="p-6">
+                    <Skeleton className="h-[440px] w-full" />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    if (error && !apiResponse) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>HO Warehouse</CardTitle>
+                    <CardDescription>Manage HO and Project warehouse item entries</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6">
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription className="flex items-center justify-between gap-4">
+                            <span>Failed to load item entries: {error.message}</span>
+                            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                                Retry
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        HO Warehouse
+                        <Badge variant="secondary">
+                            {totalRows} {totalRows === 1 ? "item" : "items"}
+                        </Badge>
+                    </CardTitle>
+                    <CardDescription>
+                        Add and manage stock items across HO and Project warehouses
+                    </CardDescription>
+                    {canCreate(PERMISSION_MODULE) && (
+                        <CardAction>
+                            <Button onClick={() => setModalState({ open: true, item: null })}>
+                                <Plus className="mr-2 h-4 w-4" />
+                                Add Item
+                            </Button>
+                        </CardAction>
+                    )}
+                </CardHeader>
+
+                <CardContent className="px-0">
+                    {error && (
+                        <div className="px-6 pb-3">
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>
+                                    Unable to refresh items: {error.message}
+                                </AlertDescription>
+                            </Alert>
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 px-6 pb-4">
+                        <Tabs
+                            value={warehouseTab}
+                            onValueChange={val => setWarehouseTab(val as WarehouseFilterTab)}
+                        >
+                            <TabsList>
+                                <TabsTrigger value="all">All Warehouses</TabsTrigger>
+                                <TabsTrigger value="HO">HO</TabsTrigger>
+                                <TabsTrigger value="Project">Project</TabsTrigger>
+                            </TabsList>
+                        </Tabs>
+
+                        <div className="relative flex-1 min-w-[240px] max-w-sm">
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                type="text"
+                                placeholder="Search code, description, project..."
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                    </div>
+
+                    {rows.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6 text-center">
+                            <FileX2 className="h-12 w-12 mb-4" />
+                            <p className="text-lg font-medium">No item entries found</p>
+                            <p className="text-sm mt-1">
+                                {debouncedSearch || warehouseTab !== "all"
+                                    ? "Try adjusting your search or warehouse filter."
+                                    : "Click '+ Add Item' to create the first item entry."}
+                            </p>
+                        </div>
+                    ) : (
+                        <DataTable<HoItemRow>
+                            data={rows}
+                            columnDefs={columnDefs}
+                            loading={isFetching}
+                            manualPagination
+                            rowCount={totalRows}
+                            paginationState={pagination}
+                            onPaginationChange={setPagination}
+                            onPageSizeChange={handlePageSizeChange}
+                            showTotalCount
+                            showLengthChange
+                            gridOptions={{
+                                defaultColDef: {
+                                    editable: false,
+                                    filter: true,
+                                    sortable: true,
+                                    resizable: true,
+                                },
+                                onSortChanged: handleSortChanged,
+                                overlayNoRowsTemplate:
+                                    '<span style="padding: 10px; text-align: center;">No items found</span>',
+                            }}
+                        />
+                    )}
+                </CardContent>
+            </Card>
+
+            <ItemEntryModal
+                open={modalState.open}
+                onOpenChange={open => setModalState(prev => ({ ...prev, open }))}
+                item={modalState.item}
+            />
+
+            <ConfirmDeleteModal
+                open={deleteState.open}
+                onOpenChange={open => setDeleteState(prev => ({ ...prev, open }))}
+                title="Delete Item Entry"
+                description="This will permanently remove this item entry and its movement history."
+                itemName={
+                    deleteState.item
+                        ? `${deleteState.item.itemCode} — ${deleteState.item.itemDescription}`
+                        : undefined
+                }
+                onConfirm={async () => {
+                    if (deleteState.item) {
+                        await deleteMutation.mutateAsync(deleteState.item.id);
+                    }
+                }}
+            />
+        </>
+    );
+};
+
+export default ItemEntryPage;
