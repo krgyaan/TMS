@@ -58,27 +58,23 @@ export const PersonFormSchema = z.object({
     address: z.string().optional(),
 });
 
-// Persons are saved through PersonFormDialog, never inside the organization
-// payload, so the array held on the org form is a display cache only. Loosen
-// email/mobile here (same inferred shape) so a legacy person row missing either
-// can no longer block saving the organization around it.
-const CachedPersonFormSchema = PersonFormSchema.extend({
-    email: z.string(),
-    mobile: z.string(),
-});
-
 export const FileFormSchema = z.object({
     id: z.number().optional(),
     name: z.string().min(1, "File name is required"),
     filePath: z.string().min(1, "Upload a file first"),
 });
 
+// The relation arrays on the organization form are display caches: GSTs,
+// accounts, persons and files are edited through their own dialogs and saved by
+// their own mutations, never sent with the organization payload. Keep their
+// inferred types but skip validating the cached rows, otherwise a single
+// incomplete legacy row silently blocks saving the organization around it.
 export const VendorFormSchema = z.object({
     organization: OrgFormSchema,
-    gsts: z.array(GstFormSchema),
-    accounts: z.array(AccountFormSchema),
-    persons: z.array(CachedPersonFormSchema),
-    files: z.array(FileFormSchema),
+    gsts: z.array(z.custom<GstFormValues>()),
+    accounts: z.array(z.custom<AccountFormValues>()),
+    persons: z.array(z.custom<PersonFormValues>()),
+    files: z.array(z.custom<FileFormValues>()),
 });
 
 export type OrgFormValues = z.infer<typeof OrgFormSchema>;
