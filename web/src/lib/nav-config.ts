@@ -107,7 +107,7 @@ export const navMain: NavGroup[] = [
             { title: "Inventory", url: paths.accounts.inventory, permission: "accounts.inventory" },
             { title: "Item Master", url: paths.accounts.itemMaster, permission: "accounts.item-master" },
             { title: "Vendor Master", url: paths.accounts.vendorMaster, permission: "accounts.vendor-master" },
-            // { title: "Parties & Beneficiaries", url: paths.accounts.parties, permission: "master.vendors" },
+            { title: "Parties & Beneficiaries", url: paths.accounts.parties, permission: "master.vendors" },
         ],
     },
     {
