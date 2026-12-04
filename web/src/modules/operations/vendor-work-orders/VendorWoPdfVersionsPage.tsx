@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Download, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,6 +41,7 @@ const formatVersionDate = (label: string): string => {
 const VendorWoPdfVersionsPage: React.FC = () => {
     const { projectId, woId } = useParams<{ projectId: string; woId: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const queryClient = useQueryClient();
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [previewLabel, setPreviewLabel] = useState<string | null>(null);
@@ -109,6 +110,14 @@ const VendorWoPdfVersionsPage: React.FC = () => {
 
     const woNumber = vwoData?.woNumber ?? `WO #${woId}`;
 
+    const handleBack = () => {
+        if (location.key === "default") {
+            navigate(paths.operations.projectDashboard(Number(projectId)));
+            return;
+        }
+        navigate(-1);
+    };
+
     return (
         <Card>
             <CardHeader className="flex items-center justify-between">
@@ -135,9 +144,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                     <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() =>
-                            navigate(paths.operations.projectDashboard(Number(projectId)))
-                        }
+                        onClick={handleBack}
                     >
                         <ArrowLeft className="mr-1 h-4 w-4" />
                         Back
