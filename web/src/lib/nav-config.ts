@@ -189,7 +189,7 @@ export const navMain: NavGroup[] = [
             { title: "Couriers", url: paths.shared.couriers, permission: "shared.couriers" },
             { title: "Imprests", url: paths.shared.imprest, permission: "shared.imprests" },
             { title: "Maker Requests", url: paths.shared.makerRequests, permission: "shared.imprests" },
-            { title: "Item Entry", url: paths.shared.itemEntry, permission: "shared.item-entry" },
+            { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
         ],
     },
 ];

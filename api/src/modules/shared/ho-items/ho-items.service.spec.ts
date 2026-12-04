@@ -112,7 +112,6 @@ describe("HoItemsService & DTOs", () => {
                                         itemDescription: values.itemDescription,
                                         warehouse: values.warehouse,
                                         projectId: values.projectId ?? null,
-                                        qty: values.qty,
                                         price: values.price,
                                         createdBy: values.createdBy ?? null,
                                         updatedBy: values.updatedBy ?? null,
@@ -147,7 +146,6 @@ describe("HoItemsService & DTOs", () => {
                                         itemDescription: values.itemDescription,
                                         warehouse: values.warehouse,
                                         projectId: values.projectId ?? null,
-                                        qty: values.qty,
                                         price: values.price,
                                         createdBy: 7,
                                         updatedBy: values.updatedBy ?? null,
@@ -194,6 +192,7 @@ describe("HoItemsService & DTOs", () => {
 
             expect(insertedHoItems).toHaveLength(1);
             expect(insertedHoItems[0]?.projectId).toBeNull();
+            expect(insertedHoItems[0]).not.toHaveProperty("qty");
 
             expect(insertedLedgerEntries).toHaveLength(1);
             expect(insertedLedgerEntries[0]).toMatchObject({

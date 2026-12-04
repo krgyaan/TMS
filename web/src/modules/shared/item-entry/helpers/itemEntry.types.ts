@@ -35,4 +35,4 @@ export interface CreateHoItemPayload {
     price: number;
 }
 
-export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;
+export type UpdateHoItemPayload = Omit<Partial<CreateHoItemPayload>, "qty">;

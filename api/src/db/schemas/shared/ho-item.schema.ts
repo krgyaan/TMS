@@ -11,7 +11,6 @@ export const hoItem = pgTable(
         itemDescription: varchar("item_description", { length: 500 }).notNull(),
         warehouse: varchar("warehouse", { length: 20 }).notNull(),
         projectId: bigint("project_id", { mode: "number" }).references(() => projects.id, { onDelete: "restrict" }),
-        qty: numeric("qty", { precision: 20, scale: 2 }).notNull(),
         price: numeric("price", { precision: 20, scale: 2 }).notNull(),
         createdBy: bigint("created_by", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
         updatedBy: bigint("updated_by", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
@@ -27,7 +26,6 @@ export const hoItem = pgTable(
             "chk_ho_item_warehouse_project",
             sql`(${table.warehouse} = 'HO' AND ${table.projectId} IS NULL) OR (${table.warehouse} = 'Project' AND ${table.projectId} IS NOT NULL)`
         ),
-        check("chk_ho_item_qty_nonneg", sql`${table.qty} >= 0`),
         check("chk_ho_item_price_nonneg", sql`${table.price} >= 0`),
     ]
 );

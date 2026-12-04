@@ -21,8 +21,8 @@ import { NumberInput } from "@/components/form/NumberInput";
 import { handleQueryError } from "@/lib/react-query";
 import { cn } from "@/lib/utils";
 import { useCreateHoItem, useHoProjectOptions, useUpdateHoItem } from "@/hooks/api/useHoItems";
-import { HO_WAREHOUSE_OPTIONS, hoItemFormSchema, type HoItemFormValues } from "../helpers/itemEntry.schema";
-import type { CreateHoItemPayload, HoItemRow } from "../helpers/itemEntry.types";
+import { buildHoItemFormSchema, HO_WAREHOUSE_OPTIONS, type HoItemFormValues } from "../helpers/itemEntry.schema";
+import type { CreateHoItemPayload, HoItemRow, UpdateHoItemPayload } from "../helpers/itemEntry.types";
 import { AlertCircle, Loader2, Pencil, Plus } from "lucide-react";
 
 interface ItemEntryModalProps {
@@ -46,8 +46,10 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
     const createMutation = useCreateHoItem();
     const updateMutation = useUpdateHoItem();
 
+    const formSchema = useMemo(() => buildHoItemFormSchema(isEdit), [isEdit]);
+
     const form = useForm<HoItemFormValues>({
-        resolver: zodResolver(hoItemFormSchema),
+        resolver: zodResolver(formSchema),
         defaultValues: DEFAULT_VALUES,
     });
 
@@ -113,23 +115,32 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
     const mutationError = createMutation.error ?? updateMutation.error;
 
     const handleSubmit = async (values: HoItemFormValues) => {
-        if (values.qty === null || values.price === null) {
+        if (values.price === null) {
             return;
         }
 
-        const payload: CreateHoItemPayload = {
-            itemCode: values.itemCode.trim(),
-            itemDescription: values.itemDescription.trim(),
-            warehouse: values.warehouse,
-            projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
-            qty: values.qty,
-            price: values.price,
-        };
-
         try {
             if (isEdit && item) {
+                const payload: UpdateHoItemPayload = {
+                    itemCode: values.itemCode.trim(),
+                    itemDescription: values.itemDescription.trim(),
+                    warehouse: values.warehouse,
+                    projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
+                    price: values.price,
+                };
                 await updateMutation.mutateAsync({ id: item.id, data: payload });
             } else {
+                if (values.qty === null) {
+                    return;
+                }
+                const payload: CreateHoItemPayload = {
+                    itemCode: values.itemCode.trim(),
+                    itemDescription: values.itemDescription.trim(),
+                    warehouse: values.warehouse,
+                    projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
+                    qty: values.qty,
+                    price: values.price,
+                };
                 await createMutation.mutateAsync(payload);
             }
             onOpenChange(false);
@@ -160,7 +171,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                             </DialogTitle>
                             <DialogDescription className="text-sm">
                                 {isEdit
-                                    ? "Update item details, warehouse assignment, quantity, or price."
+                                    ? "Update item details, warehouse assignment, or price."
                                     : "Enter item details and assign stock to HO or a specific project."}
                             </DialogDescription>
                         </div>
@@ -281,28 +292,30 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                                 </div>
                             )}
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="qty"
-                                    label={
-                                        <span>
-                                            Quantity (Qty) <span className="text-destructive">*</span>
-                                        </span>
-                                    }
-                                >
-                                    {field => (
-                                        <NumberInput
-                                            placeholder="0.00"
-                                            min="0.01"
-                                            step="0.01"
-                                            disabled={saving}
-                                            value={field.value}
-                                            onChange={value => field.onChange(value)}
-                                            onBlur={field.onBlur}
-                                        />
-                                    )}
-                                </FieldWrapper>
+                            <div className={cn("grid grid-cols-1 gap-4", !isEdit && "sm:grid-cols-2")}>
+                                {!isEdit && (
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="qty"
+                                        label={
+                                            <span>
+                                                Quantity (Qty) <span className="text-destructive">*</span>
+                                            </span>
+                                        }
+                                    >
+                                        {field => (
+                                            <NumberInput
+                                                placeholder="0.00"
+                                                min="0.01"
+                                                step="0.01"
+                                                disabled={saving}
+                                                value={field.value}
+                                                onChange={value => field.onChange(value)}
+                                                onBlur={field.onBlur}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
 
                                 <FieldWrapper
                                     control={form.control}

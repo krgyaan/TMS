@@ -48,6 +48,18 @@ type RawJoinedRow = {
     updatedAt: Date;
 };
 
+const netQtySql = sql<string>`COALESCE((
+    SELECT SUM(
+        CASE
+            WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty}
+            WHEN ${hoInOut.movementType} = 'OUT' THEN -${hoInOut.qty}
+            ELSE 0
+        END
+    )
+    FROM ${hoInOut}
+    WHERE ${hoInOut.hoItemId} = ${hoItem.id}
+), 0)`;
+
 @Injectable()
 export class HoItemsService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
@@ -133,7 +145,7 @@ export class HoItemsService {
                       : filters.sortBy === "projectName"
                         ? projects.projectName
                         : filters.sortBy === "qty"
-                          ? hoItem.qty
+                          ? netQtySql
                           : filters.sortBy === "price"
                             ? hoItem.price
                             : filters.sortBy === "updatedAt"
@@ -155,7 +167,7 @@ export class HoItemsService {
                     projectId: hoItem.projectId,
                     projectName: projects.projectName,
                     projectCode: projects.projectCode,
-                    qty: hoItem.qty,
+                    qty: netQtySql,
                     price: hoItem.price,
                     createdBy: hoItem.createdBy,
                     updatedBy: hoItem.updatedBy,
@@ -193,7 +205,7 @@ export class HoItemsService {
                 projectId: hoItem.projectId,
                 projectName: projects.projectName,
                 projectCode: projects.projectCode,
-                qty: hoItem.qty,
+                qty: netQtySql,
                 price: hoItem.price,
                 createdBy: hoItem.createdBy,
                 updatedBy: hoItem.updatedBy,
@@ -235,7 +247,6 @@ export class HoItemsService {
                     itemDescription: dto.itemDescription.trim(),
                     warehouse: dto.warehouse,
                     projectId: normalizedProjectId,
-                    qty: formattedQty,
                     price: formattedPrice,
                     createdBy: userId,
                     updatedBy: userId,
@@ -256,6 +267,7 @@ export class HoItemsService {
 
         return this.mapRow({
             ...created,
+            qty: formattedQty,
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
@@ -277,7 +289,6 @@ export class HoItemsService {
             nextProjectId = projectMeta.id;
         }
 
-        const nextQty = dto.qty !== undefined ? dto.qty.toFixed(2) : existing.qty.toFixed(2);
         const nextPrice = dto.price !== undefined ? dto.price.toFixed(2) : existing.price.toFixed(2);
 
         const [updated] = await this.db
@@ -287,7 +298,6 @@ export class HoItemsService {
                 itemDescription: dto.itemDescription !== undefined ? dto.itemDescription.trim() : existing.itemDescription,
                 warehouse: nextWarehouse,
                 projectId: nextProjectId,
-                qty: nextQty,
                 price: nextPrice,
                 updatedBy: userId,
                 updatedAt: new Date(),
@@ -301,6 +311,7 @@ export class HoItemsService {
 
         return this.mapRow({
             ...updated,
+            qty: existing.qty.toFixed(2),
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });

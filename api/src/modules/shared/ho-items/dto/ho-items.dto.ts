@@ -61,7 +61,6 @@ export const UpdateHoItemSchema = z
             .positive("Project ID must be positive")
             .nullable()
             .optional(),
-        qty: z.number({ invalid_type_error: "Quantity must be a number" }).finite("Quantity must be a valid number").positive("Quantity must be greater than 0").optional(),
         price: z.number({ invalid_type_error: "Price must be a number" }).finite("Price must be a valid number").min(0, "Price cannot be negative").optional(),
     })
     .superRefine((values, ctx) => {

@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS "ho_item" (
 	"item_description" varchar(500) NOT NULL,
 	"warehouse" varchar(20) NOT NULL,
 	"project_id" bigint REFERENCES "projects"("id") ON DELETE RESTRICT,
-	"qty" numeric(20, 2) NOT NULL,
 	"price" numeric(20, 2) NOT NULL,
 	"created_by" bigint REFERENCES "users"("id") ON DELETE SET NULL,
 	"updated_by" bigint REFERENCES "users"("id") ON DELETE SET NULL,
@@ -18,7 +17,6 @@ CREATE TABLE IF NOT EXISTS "ho_item" (
 		("warehouse" = 'HO' AND "project_id" IS NULL)
 		OR ("warehouse" = 'Project' AND "project_id" IS NOT NULL)
 	),
-	CONSTRAINT "chk_ho_item_qty_nonneg" CHECK ("qty" >= 0),
 	CONSTRAINT "chk_ho_item_price_nonneg" CHECK ("price" >= 0)
 );
 --> statement-breakpoint
