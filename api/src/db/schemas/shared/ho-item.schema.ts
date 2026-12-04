@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigserial, bigint, check, index, numeric, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { projects } from "@db/schemas/master/projects.schema";
 
@@ -7,7 +8,9 @@ export const hoItem = pgTable(
     "ho_item",
     {
         id: bigserial("id", { mode: "number" }).primaryKey(),
-        itemCode: varchar("item_code", { length: 100 }).notNull(),
+        itemCode: bigint("item_code", { mode: "number" })
+            .notNull()
+            .references(() => inventoryItems.id, { onDelete: "restrict" }),
         itemDescription: varchar("item_description", { length: 500 }).notNull(),
         warehouse: varchar("warehouse", { length: 20 }).notNull(),
         projectId: bigint("project_id", { mode: "number" }).references(() => projects.id, { onDelete: "restrict" }),

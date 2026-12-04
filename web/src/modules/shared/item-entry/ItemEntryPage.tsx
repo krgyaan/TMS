@@ -114,17 +114,29 @@ const ItemEntryPage = () => {
     const columnDefs = useMemo<ColDef<HoItemRow>[]>(
         () => [
             {
-                field: "itemCode",
+                field: "itemCodeLabel",
                 colId: "itemCode",
                 headerName: "Item Code",
-                width: 150,
-                minWidth: 130,
+                width: 170,
+                minWidth: 140,
                 sortable: true,
                 filter: true,
+                valueGetter: params => params.data?.itemCodeLabel ?? "",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
-                    <span className="font-mono text-xs font-semibold">
-                        {params.data?.itemCode ?? "—"}
-                    </span>
+                    <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="font-mono text-xs font-semibold truncate block">
+                                    {params.data?.itemCodeLabel ?? "—"}
+                                </span>
+                            </TooltipTrigger>
+                            {params.data?.itemName && (
+                                <TooltipContent side="top" className="text-xs">
+                                    {params.data.itemName}
+                                </TooltipContent>
+                            )}
+                        </Tooltip>
+                    </TooltipProvider>
                 ),
             },
             {
@@ -384,7 +396,7 @@ const ItemEntryPage = () => {
                 description="This will permanently remove this item entry and its movement history."
                 itemName={
                     deleteState.item
-                        ? `${deleteState.item.itemCode} — ${deleteState.item.itemDescription}`
+                        ? `${deleteState.item.itemCodeLabel} — ${deleteState.item.itemDescription}`
                         : undefined
                 }
                 onConfirm={async () => {

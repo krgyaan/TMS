@@ -9,9 +9,9 @@ describe("HoItemsService & DTOs", () => {
     const now = new Date("2026-12-03T12:00:00.000Z");
 
     describe("CreateHoItemSchema validation", () => {
-        it("accepts HO entry without projectId", () => {
+        it("accepts HO entry with integer inventory_items id and without projectId", () => {
             const parsed = parseHoSchema(CreateHoItemSchema, {
-                itemCode: "ITM-001",
+                itemCode: 15,
                 itemDescription: "Copper Cable 4Sqmm",
                 warehouse: "HO",
                 projectId: null,
@@ -19,15 +19,38 @@ describe("HoItemsService & DTOs", () => {
                 price: 150.5,
             });
 
+            expect(parsed.itemCode).toBe(15);
             expect(parsed.warehouse).toBe("HO");
             expect(parsed.qty).toBe(25);
             expect(parsed.price).toBe(150.5);
         });
 
+        it("rejects non-numeric or non-positive itemCode", () => {
+            expect(() =>
+                parseHoSchema(CreateHoItemSchema, {
+                    itemCode: "ITM-001",
+                    itemDescription: "Copper Cable 4Sqmm",
+                    warehouse: "HO",
+                    qty: 10,
+                    price: 100,
+                })
+            ).toThrow(BadRequestException);
+
+            expect(() =>
+                parseHoSchema(CreateHoItemSchema, {
+                    itemCode: 0,
+                    itemDescription: "Copper Cable 4Sqmm",
+                    warehouse: "HO",
+                    qty: 10,
+                    price: 100,
+                })
+            ).toThrow(BadRequestException);
+        });
+
         it("rejects Project warehouse without projectId", () => {
             expect(() =>
                 parseHoSchema(CreateHoItemSchema, {
-                    itemCode: "ITM-002",
+                    itemCode: 15,
                     itemDescription: "Solar Inverter",
                     warehouse: "Project",
                     projectId: null,
@@ -40,7 +63,7 @@ describe("HoItemsService & DTOs", () => {
         it("rejects non-positive qty and negative price", () => {
             expect(() =>
                 parseHoSchema(CreateHoItemSchema, {
-                    itemCode: "ITM-003",
+                    itemCode: 15,
                     itemDescription: "Junction Box",
                     warehouse: "HO",
                     qty: 0,
@@ -50,7 +73,7 @@ describe("HoItemsService & DTOs", () => {
 
             expect(() =>
                 parseHoSchema(CreateHoItemSchema, {
-                    itemCode: "ITM-003",
+                    itemCode: 15,
                     itemDescription: "Junction Box",
                     warehouse: "HO",
                     qty: 2,
@@ -112,6 +135,7 @@ describe("HoItemsService & DTOs", () => {
                                         itemDescription: values.itemDescription,
                                         warehouse: values.warehouse,
                                         projectId: values.projectId ?? null,
+                                        qty: values.qty,
                                         price: values.price,
                                         createdBy: values.createdBy ?? null,
                                         updatedBy: values.updatedBy ?? null,
@@ -146,6 +170,7 @@ describe("HoItemsService & DTOs", () => {
                                         itemDescription: values.itemDescription,
                                         warehouse: values.warehouse,
                                         projectId: values.projectId ?? null,
+                                        qty: values.qty,
                                         price: values.price,
                                         createdBy: 7,
                                         updatedBy: values.updatedBy ?? null,
@@ -171,10 +196,18 @@ describe("HoItemsService & DTOs", () => {
             service = moduleRef.get<HoItemsService>(HoItemsService);
         });
 
-        it("creates an HO item and inserts an initial IN ledger row in one transaction", async () => {
+        it("creates an HO item referencing inventory_items.id and inserts an initial IN ledger row in one transaction", async () => {
+            selectQueue.push([
+                {
+                    id: 15,
+                    itemCode: "AC-CAB-001",
+                    itemName: "DC Solar Cable",
+                },
+            ]);
+
             const created = await service.create(
                 {
-                    itemCode: "CAB-10",
+                    itemCode: 15,
                     itemDescription: "DC Solar Cable",
                     warehouse: "HO",
                     projectId: 99,
@@ -185,14 +218,16 @@ describe("HoItemsService & DTOs", () => {
             );
 
             expect(created.id).toBe(101);
+            expect(created.itemCode).toBe(15);
+            expect(created.itemCodeLabel).toBe("AC-CAB-001");
             expect(created.warehouse).toBe("HO");
             expect(created.projectId).toBeNull();
             expect(created.qty).toBe(12.5);
             expect(created.price).toBe(85);
 
             expect(insertedHoItems).toHaveLength(1);
+            expect(insertedHoItems[0]?.itemCode).toBe(15);
             expect(insertedHoItems[0]?.projectId).toBeNull();
-            expect(insertedHoItems[0]).not.toHaveProperty("qty");
 
             expect(insertedLedgerEntries).toHaveLength(1);
             expect(insertedLedgerEntries[0]).toMatchObject({
@@ -204,18 +239,45 @@ describe("HoItemsService & DTOs", () => {
             });
         });
 
+        it("rejects creation if referenced inventory_items id does not exist", async () => {
+            selectQueue.push([]);
+
+            await expect(
+                service.create(
+                    {
+                        itemCode: 9999,
+                        itemDescription: "Unknown Item",
+                        warehouse: "HO",
+                        projectId: null,
+                        qty: 1,
+                        price: 10,
+                    },
+                    7
+                )
+            ).rejects.toThrow(BadRequestException);
+        });
+
         it("validates project existence when creating a Project warehouse item", async () => {
-            selectQueue.push([
-                {
-                    id: 42,
-                    projectName: "NTPC Solar Park",
-                    projectCode: "AC/2627/NTPC/0042",
-                },
-            ]);
+            selectQueue.push(
+                [
+                    {
+                        id: 22,
+                        itemCode: "DC-MOD-550",
+                        itemName: "550Wp Mono PERC Module",
+                    },
+                ],
+                [
+                    {
+                        id: 42,
+                        projectName: "NTPC Solar Park",
+                        projectCode: "AC/2627/NTPC/0042",
+                    },
+                ]
+            );
 
             const created = await service.create(
                 {
-                    itemCode: "MOD-550",
+                    itemCode: 22,
                     itemDescription: "550Wp Mono PERC Module",
                     warehouse: "Project",
                     projectId: 42,
@@ -225,6 +287,8 @@ describe("HoItemsService & DTOs", () => {
                 9
             );
 
+            expect(created.itemCode).toBe(22);
+            expect(created.itemCodeLabel).toBe("DC-MOD-550");
             expect(created.projectId).toBe(42);
             expect(created.projectName).toBe("NTPC Solar Park");
             expect(created.projectCode).toBe("AC/2627/NTPC/0042");
@@ -234,7 +298,9 @@ describe("HoItemsService & DTOs", () => {
             selectQueue.push([
                 {
                     id: 101,
-                    itemCode: "MOD-550",
+                    itemCode: 22,
+                    itemCodeLabel: "DC-MOD-550",
+                    itemName: "550Wp Mono PERC Module",
                     itemDescription: "550Wp Mono PERC Module",
                     warehouse: "Project",
                     projectId: 42,

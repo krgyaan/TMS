@@ -2,7 +2,9 @@ export type HoWarehouse = "HO" | "Project";
 
 export interface HoItemRow {
     id: number;
-    itemCode: string;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
     itemDescription: string;
     warehouse: HoWarehouse;
     projectId: number | null;
@@ -27,7 +29,7 @@ export interface HoItemListParams {
 }
 
 export interface CreateHoItemPayload {
-    itemCode: string;
+    itemCode: number;
     itemDescription: string;
     warehouse: HoWarehouse;
     projectId: number | null;
@@ -35,4 +37,4 @@ export interface CreateHoItemPayload {
     price: number;
 }
 
-export type UpdateHoItemPayload = Omit<Partial<CreateHoItemPayload>, "qty">;
+export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;

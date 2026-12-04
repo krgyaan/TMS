@@ -9,7 +9,10 @@ export type HoMovementType = (typeof HO_MOVEMENT_TYPES)[number];
 
 export const CreateHoItemSchema = z
     .object({
-        itemCode: z.string({ required_error: "Item code is required" }).trim().min(1, "Item code is required").max(100, "Item code must be at most 100 characters"),
+        itemCode: z
+            .number({ required_error: "Item code is required", invalid_type_error: "Item code must be a valid item ID" })
+            .int("Item code must be an integer")
+            .positive("Item code must be positive"),
         itemDescription: z
             .string({ required_error: "Item description is required" })
             .trim()
@@ -48,7 +51,7 @@ export type CreateHoItemDto = z.infer<typeof CreateHoItemSchema>;
 
 export const UpdateHoItemSchema = z
     .object({
-        itemCode: z.string().trim().min(1, "Item code is required").max(100, "Item code must be at most 100 characters").optional(),
+        itemCode: z.number({ invalid_type_error: "Item code must be a valid item ID" }).int("Item code must be an integer").positive("Item code must be positive").optional(),
         itemDescription: z.string().trim().min(1, "Item description is required").max(500, "Item description must be at most 500 characters").optional(),
         warehouse: z
             .enum(HO_WAREHOUSE_VALUES, {
