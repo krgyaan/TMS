@@ -1,14 +1,17 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
+import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
 import type { CreateHoItemDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
 
 export interface HoItemRow {
     id: number;
-    itemCode: string;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
     itemDescription: string;
     warehouse: HoWarehouse;
     projectId: number | null;
@@ -34,7 +37,9 @@ export interface PaginatedHoItemsResult {
 
 type RawJoinedRow = {
     id: number;
-    itemCode: string;
+    itemCode: number;
+    itemCodeLabel: string | null;
+    itemName: string | null;
     itemDescription: string;
     warehouse: string;
     projectId: number | null;
@@ -48,26 +53,24 @@ type RawJoinedRow = {
     updatedAt: Date;
 };
 
-const netQtySql = sql<string>`COALESCE((
-    SELECT SUM(
-        CASE
-            WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty}
-            WHEN ${hoInOut.movementType} = 'OUT' THEN -${hoInOut.qty}
-            ELSE 0
-        END
-    )
-    FROM ${hoInOut}
-    WHERE ${hoInOut.hoItemId} = ${hoItem.id}
-), 0)`;
-
 @Injectable()
 export class HoItemsService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
+    private get qtySubquery() {
+        return sql<string>`COALESCE((
+            SELECT SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END)
+            FROM ${hoInOut}
+            WHERE ${hoInOut.hoItemId} = ${hoItem.id}
+        ), 0)`;
+    }
+
     private mapRow(row: RawJoinedRow): HoItemRow {
         return {
             id: Number(row.id),
-            itemCode: row.itemCode,
+            itemCode: Number(row.itemCode),
+            itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+            itemName: row.itemName ?? null,
             itemDescription: row.itemDescription,
             warehouse: row.warehouse === "Project" ? "Project" : "HO",
             projectId: row.projectId !== null ? Number(row.projectId) : null,
@@ -80,6 +83,24 @@ export class HoItemsService {
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
         };
+    }
+
+    private async assertInventoryItemExists(itemId: number): Promise<{ id: number; itemCode: string; itemName: string }> {
+        const [item] = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+            })
+            .from(inventoryItems)
+            .where(and(eq(inventoryItems.id, itemId), isNull(inventoryItems.deletedAt)))
+            .limit(1);
+
+        if (!item) {
+            throw new BadRequestException(`Item Master entry with ID ${itemId} does not exist`);
+        }
+
+        return item;
     }
 
     private async assertProjectExists(projectId: number): Promise<{ id: number; projectName: string | null; projectCode: string | null }> {
@@ -119,7 +140,8 @@ export class HoItemsService {
         if (search) {
             const pattern = `%${search}%`;
             const searchClause = or(
-                ilike(hoItem.itemCode, pattern),
+                ilike(inventoryItems.itemCode, pattern),
+                ilike(inventoryItems.itemName, pattern),
                 ilike(hoItem.itemDescription, pattern),
                 ilike(hoItem.warehouse, pattern),
                 ilike(projects.projectName, pattern),
@@ -132,12 +154,13 @@ export class HoItemsService {
 
         const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
         const orderFn = filters.sortOrder === "asc" ? asc : desc;
+        const qtyExpr = this.qtySubquery;
 
         const orderColumn =
             filters.sortBy === "id"
                 ? hoItem.id
                 : filters.sortBy === "itemCode"
-                  ? hoItem.itemCode
+                  ? inventoryItems.itemCode
                   : filters.sortBy === "itemDescription"
                     ? hoItem.itemDescription
                     : filters.sortBy === "warehouse"
@@ -145,7 +168,7 @@ export class HoItemsService {
                       : filters.sortBy === "projectName"
                         ? projects.projectName
                         : filters.sortBy === "qty"
-                          ? netQtySql
+                          ? qtyExpr
                           : filters.sortBy === "price"
                             ? hoItem.price
                             : filters.sortBy === "updatedAt"
@@ -156,18 +179,21 @@ export class HoItemsService {
             this.db
                 .select({ total: sql<number>`count(*)::int` })
                 .from(hoItem)
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
                 .leftJoin(projects, eq(projects.id, hoItem.projectId))
                 .where(whereClause),
             this.db
                 .select({
                     id: hoItem.id,
                     itemCode: hoItem.itemCode,
+                    itemCodeLabel: inventoryItems.itemCode,
+                    itemName: inventoryItems.itemName,
                     itemDescription: hoItem.itemDescription,
                     warehouse: hoItem.warehouse,
                     projectId: hoItem.projectId,
                     projectName: projects.projectName,
                     projectCode: projects.projectCode,
-                    qty: netQtySql,
+                    qty: qtyExpr,
                     price: hoItem.price,
                     createdBy: hoItem.createdBy,
                     updatedBy: hoItem.updatedBy,
@@ -175,6 +201,7 @@ export class HoItemsService {
                     updatedAt: hoItem.updatedAt,
                 })
                 .from(hoItem)
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
                 .leftJoin(projects, eq(projects.id, hoItem.projectId))
                 .where(whereClause)
                 .orderBy(orderFn(orderColumn), desc(hoItem.id))
@@ -200,12 +227,14 @@ export class HoItemsService {
             .select({
                 id: hoItem.id,
                 itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
                 itemDescription: hoItem.itemDescription,
                 warehouse: hoItem.warehouse,
                 projectId: hoItem.projectId,
                 projectName: projects.projectName,
                 projectCode: projects.projectCode,
-                qty: netQtySql,
+                qty: this.qtySubquery,
                 price: hoItem.price,
                 createdBy: hoItem.createdBy,
                 updatedBy: hoItem.updatedBy,
@@ -213,6 +242,7 @@ export class HoItemsService {
                 updatedAt: hoItem.updatedAt,
             })
             .from(hoItem)
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
             .leftJoin(projects, eq(projects.id, hoItem.projectId))
             .where(eq(hoItem.id, id))
             .limit(1);
@@ -225,6 +255,8 @@ export class HoItemsService {
     }
 
     async create(dto: CreateHoItemDto, userId: number | null = null): Promise<HoItemRow> {
+        const itemMeta = await this.assertInventoryItemExists(dto.itemCode);
+
         let projectMeta: { id: number; projectName: string | null; projectCode: string | null } | null = null;
         let normalizedProjectId: number | null = null;
 
@@ -243,7 +275,7 @@ export class HoItemsService {
             const [insertedItem] = await tx
                 .insert(hoItem)
                 .values({
-                    itemCode: dto.itemCode.trim(),
+                    itemCode: itemMeta.id,
                     itemDescription: dto.itemDescription.trim(),
                     warehouse: dto.warehouse,
                     projectId: normalizedProjectId,
@@ -268,6 +300,8 @@ export class HoItemsService {
         return this.mapRow({
             ...created,
             qty: formattedQty,
+            itemCodeLabel: itemMeta.itemCode,
+            itemName: itemMeta.itemName,
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
@@ -275,6 +309,16 @@ export class HoItemsService {
 
     async update(id: number, dto: UpdateHoItemDto, userId: number | null = null): Promise<HoItemRow> {
         const existing = await this.findById(id);
+
+        let itemMeta: { id: number; itemCode: string; itemName: string | null } = {
+            id: existing.itemCode,
+            itemCode: existing.itemCodeLabel,
+            itemName: existing.itemName,
+        };
+
+        if (dto.itemCode !== undefined && dto.itemCode !== existing.itemCode) {
+            itemMeta = await this.assertInventoryItemExists(dto.itemCode);
+        }
 
         const nextWarehouse: HoWarehouse = dto.warehouse ?? existing.warehouse;
         let nextProjectId: number | null = null;
@@ -294,7 +338,7 @@ export class HoItemsService {
         const [updated] = await this.db
             .update(hoItem)
             .set({
-                itemCode: dto.itemCode !== undefined ? dto.itemCode.trim() : existing.itemCode,
+                itemCode: itemMeta.id,
                 itemDescription: dto.itemDescription !== undefined ? dto.itemDescription.trim() : existing.itemDescription,
                 warehouse: nextWarehouse,
                 projectId: nextProjectId,
@@ -312,6 +356,8 @@ export class HoItemsService {
         return this.mapRow({
             ...updated,
             qty: existing.qty.toFixed(2),
+            itemCodeLabel: itemMeta.itemCode,
+            itemName: itemMeta.itemName,
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });

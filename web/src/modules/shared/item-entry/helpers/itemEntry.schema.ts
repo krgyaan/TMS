@@ -8,11 +8,7 @@ export const HO_WAREHOUSE_OPTIONS = [
 export const buildHoItemFormSchema = (isEdit: boolean) =>
     z
         .object({
-            itemCode: z
-                .string()
-                .trim()
-                .min(1, "Item Code is required")
-                .max(100, "Item Code must be at most 100 characters"),
+            itemCode: z.number().int().positive().nullable(),
             itemDescription: z
                 .string()
                 .trim()
@@ -26,6 +22,14 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
             price: z.number().nullable(),
         })
         .superRefine((values, ctx) => {
+            if (values.itemCode === null || !Number.isInteger(values.itemCode) || values.itemCode <= 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["itemCode"],
+                    message: "Item Code is required",
+                });
+            }
+
             if (values.warehouse === "Project" && (!values.projectId || values.projectId <= 0)) {
                 ctx.addIssue({
                     code: "custom",
@@ -66,5 +70,4 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
         });
 
 export const hoItemFormSchema = buildHoItemFormSchema(false);
-
 export type HoItemFormValues = z.infer<typeof hoItemFormSchema>;

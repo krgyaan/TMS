@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS "ho_item" (
 	"id" bigserial PRIMARY KEY NOT NULL,
-	"item_code" varchar(100) NOT NULL,
+	"item_code" bigint NOT NULL REFERENCES "inventory_items"("id") ON DELETE RESTRICT,
 	"item_description" varchar(500) NOT NULL,
 	"warehouse" varchar(20) NOT NULL,
 	"project_id" bigint REFERENCES "projects"("id") ON DELETE RESTRICT,
