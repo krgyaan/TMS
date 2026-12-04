@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -18,10 +18,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField, type SelectOption } from "@/components/form/SelectField";
 import { NumberInput } from "@/components/form/NumberInput";
+import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { handleQueryError } from "@/lib/react-query";
 import { cn } from "@/lib/utils";
 import { useCreateHoItem, useHoProjectOptions, useUpdateHoItem } from "@/hooks/api/useHoItems";
-import { buildHoItemFormSchema, HO_WAREHOUSE_OPTIONS, type HoItemFormValues } from "../helpers/itemEntry.schema";
+import { HO_WAREHOUSE_OPTIONS, buildHoItemFormSchema, type HoItemFormValues } from "../helpers/itemEntry.schema";
 import type { CreateHoItemPayload, HoItemRow, UpdateHoItemPayload } from "../helpers/itemEntry.types";
 import { AlertCircle, Loader2, Pencil, Plus } from "lucide-react";
 
@@ -33,7 +34,7 @@ interface ItemEntryModalProps {
 }
 
 const DEFAULT_VALUES: HoItemFormValues = {
-    itemCode: "",
+    itemCode: null,
     itemDescription: "",
     warehouse: "HO",
     projectId: null,
@@ -45,6 +46,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
     const isEdit = item !== null;
     const createMutation = useCreateHoItem();
     const updateMutation = useUpdateHoItem();
+    const [selectedItemCodeLabel, setSelectedItemCodeLabel] = useState("");
 
     const formSchema = useMemo(() => buildHoItemFormSchema(isEdit), [isEdit]);
 
@@ -93,8 +95,10 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                 qty: item.qty,
                 price: item.price,
             });
+            setSelectedItemCodeLabel(item.itemCodeLabel);
         } else {
             form.reset(DEFAULT_VALUES);
+            setSelectedItemCodeLabel("");
         }
 
         createMutation.reset();
@@ -115,14 +119,14 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
     const mutationError = createMutation.error ?? updateMutation.error;
 
     const handleSubmit = async (values: HoItemFormValues) => {
-        if (values.price === null) {
+        if (values.itemCode === null || values.price === null) {
             return;
         }
 
         try {
             if (isEdit && item) {
                 const payload: UpdateHoItemPayload = {
-                    itemCode: values.itemCode.trim(),
+                    itemCode: values.itemCode,
                     itemDescription: values.itemDescription.trim(),
                     warehouse: values.warehouse,
                     projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
@@ -134,7 +138,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                     return;
                 }
                 const payload: CreateHoItemPayload = {
-                    itemCode: values.itemCode.trim(),
+                    itemCode: values.itemCode,
                     itemDescription: values.itemDescription.trim(),
                     warehouse: values.warehouse,
                     projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
@@ -209,13 +213,25 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                                 }
                             >
                                 {field => (
-                                    <Input
-                                        placeholder="Enter item code (e.g. ITM-001)"
-                                        maxLength={100}
+                                    <ItemCodeCombobox
+                                        value={selectedItemCodeLabel}
                                         disabled={saving}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                        onBlur={field.onBlur}
+                                        placeholder="Select item code from Item Master"
+                                        onSelect={selected => {
+                                            if (!selected) {
+                                                field.onChange(null);
+                                                setSelectedItemCodeLabel("");
+                                                return;
+                                            }
+                                            field.onChange(selected.id);
+                                            setSelectedItemCodeLabel(selected.itemCode);
+                                            if (!form.getValues("itemDescription").trim()) {
+                                                form.setValue("itemDescription", selected.itemName, {
+                                                    shouldDirty: true,
+                                                    shouldValidate: true,
+                                                });
+                                            }
+                                        }}
                                     />
                                 )}
                             </FieldWrapper>
