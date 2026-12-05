@@ -60,6 +60,7 @@ export const EmdTenderFeeShow = ({ paymentRequests, text }: EmdTenderFeeShowProp
                     <InstrumentBiView
                         instrumentId={inst.id}
                         instrumentType={inst.instrumentType}
+                        requestId={requestId}
                         details={inst.details}
                     />
                     <div className="flex justify-end">
