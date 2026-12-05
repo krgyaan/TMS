@@ -1,0 +1,72 @@
+export type SuretyBondDashboardTab = 'all' | 'online' | 'offline' | 'expiring';
+
+export type SuretyBondDashboardFilters = {
+    tab?: SuretyBondDashboardTab;
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+};
+
+export interface SuretyBondDashboardRow {
+    id: number;
+    requestId: number;
+    purpose: string | null;
+    tenderNo: string | null;
+    tenderName: string | null;
+    tenderStatus: string | null;
+    requestedBy: string | null;
+    amount: number | null;
+    bondType: 'OFFLINE' | 'ONLINE' | null;
+    paymentLink: string | null;
+    bondStartDate: Date | null;
+    bondEndDate: Date | null;
+    totalCharges: number | null;
+    expiry: string;
+    status: string | null;
+    createdAt: Date | null;
+}
+
+export interface SuretyBondDashboardCounts {
+    all: number;
+    online: number;
+    offline: number;
+    expiring: number;
+}
+
+export interface SuretyBondViewData {
+    requestId: number;
+    instrumentId: number;
+    instrumentType: string | null;
+    tenderId: number | null;
+    requestType: string | null;
+    tenderNo: string | null;
+    tenderName: string | null;
+    requestDueDate: Date | null;
+    requestPurpose: string | null;
+    requestStatus: string | null;
+    requestCreatedAt: Date | null;
+    requestedByName: string | null;
+    tenderStatusName: string | null;
+    amount: number | null;
+    issueDate: Date | null;
+    expiryDate: Date | null;
+    status: string | null;
+    bondType: 'OFFLINE' | 'ONLINE' | null;
+    paymentLink: string | null;
+    applicationNo: string | null;
+    bondNo: string | null;
+    totalCharges: number | null;
+    stampCharges: number | null;
+    premiumCharges: number | null;
+    processingCharges: number | null;
+    bondDate: string | null;
+    bondStartDate: string | null;
+    bondEndDate: string | null;
+    nbiDocument: string[];
+    indemnityAgreement: string[];
+    suretyAuthorizationLetter: string[];
+    suretyProposal: string[];
+    suretyBond: string[];
+}

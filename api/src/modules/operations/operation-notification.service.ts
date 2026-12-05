@@ -1136,7 +1136,7 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
-        `*PO Rejected* @${userName}`,
+        `*PO Rejected by ${userName}*`,
         '',
         `PO No: ${data.poNumber}`,
         '',
@@ -1169,17 +1169,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*PO Updated — TL Approval Required* @${userName}`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (poUrl) {
-        lines.push(`Review PDF & Approve: ${poUrl}`);
+        lines.push('', `Review PDF & Approve: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1334,7 +1336,7 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
-        `*WO Rejected* @${userName}`,
+        `*WO Rejected by ${userName}*`,
         '',
         `WO No: ${data.woNumber}`,
         '',
@@ -1367,17 +1369,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*WO Updated — TL Approval Required* @${userName}`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (vwoUrl) {
-        lines.push(`Review PDF & Approve: ${vwoUrl}`);
+        lines.push('', `Review PDF & Approve: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');

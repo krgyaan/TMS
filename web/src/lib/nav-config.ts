@@ -85,6 +85,7 @@ export const navMain: NavGroup[] = [
             { title: "Cheque", url: paths.bi.cheque, permission: "bi.cheque" },
             { title: "FDR", url: paths.bi.fdr, permission: "bi.fdr" },
             { title: "Tender Fee", url: paths.bi.tenderFee, permission: "bi.tender-fee" },
+            { title: "Surety Bond", url: paths.bi.suretyBond, permission: "bi.surety-bond" },
         ],
     },
     {

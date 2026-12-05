@@ -703,7 +703,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Incorrect TDS category");
     });
 
@@ -748,7 +748,65 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Missing GSTIN");
+    });
+
+    it("notifyPoUpdated and notifyVwoUpdated use approval-style spacing and include amounts", async () => {
+        await service.notifyPoUpdated({
+            purchaseOrderId: 42,
+            poNumber: "PO/2026/0042",
+            sellerName: "Acme Traders",
+            projectName: "Solar Plant",
+            grandTotal: "125000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [poGroup, poText] = sendText.mock.calls[0];
+        expect(poGroup).toBe(GROUPS.POVWO);
+        expect(poText).toBe(
+            [
+                "*PO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Vendor: Acme Traders",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹125000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
+
+        sendText.mockClear();
+
+        await service.notifyVwoUpdated({
+            vendorWorkOrderId: 99,
+            woNumber: "VE/Solar_Plant/2627/WO0099",
+            sellerName: "Acme Contractors",
+            projectName: "Solar Plant",
+            grandTotal: "250000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [woGroup, woText] = sendText.mock.calls[0];
+        expect(woGroup).toBe(GROUPS.POVWO);
+        expect(woText).toBe(
+            [
+                "*WO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Vendor: Acme Contractors",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹250000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
     });
 });

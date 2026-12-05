@@ -8,6 +8,7 @@ import {
     instrumentChequeDetails,
     instrumentTransferDetails,
 } from './payment-requests.schema';
+import { instrumentSuretyBondDetails } from './instrument-surety-bond-details.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 
 export const paymentRequestRelations = relations(paymentRequests, ({ one, many }) => ({
@@ -28,6 +29,7 @@ export const paymentInstrumentRelations = relations(paymentInstruments, ({ one }
     bgDetails: one(instrumentBgDetails),
     chequeDetails: one(instrumentChequeDetails),
     transferDetails: one(instrumentTransferDetails),
+    suretyBondDetails: one(instrumentSuretyBondDetails),
 }));
 
 export const instrumentDdDetailsRelations = relations(instrumentDdDetails, ({ one }) => ({
@@ -61,6 +63,13 @@ export const instrumentChequeDetailsRelations = relations(instrumentChequeDetail
 export const instrumentTransferDetailsRelations = relations(instrumentTransferDetails, ({ one }) => ({
     instrument: one(paymentInstruments, {
         fields: [instrumentTransferDetails.instrumentId],
+        references: [paymentInstruments.id],
+    }),
+}));
+
+export const instrumentSuretyBondDetailsRelations = relations(instrumentSuretyBondDetails, ({ one }) => ({
+    instrument: one(paymentInstruments, {
+        fields: [instrumentSuretyBondDetails.instrumentId],
         references: [paymentInstruments.id],
     }),
 }));
