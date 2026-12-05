@@ -46,8 +46,8 @@ export const instrumentSuretyBondDetails = pgTable(
 
         // Validity
         bondDate: date('bond_date'),
-        bondStartDate: date('bond_start_date').notNull(),
-        bondEndDate: date('bond_end_date').notNull(),
+        bondStartDate: date('bond_start_date'),
+        bondEndDate: date('bond_end_date'),
         bondValidity: date('bond_validity'),
 
         // Documents (multi-file paths)

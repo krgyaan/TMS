@@ -34,6 +34,14 @@ const optionalString = z
         return trimmed.length ? trimmed : undefined;
     });
 
+const nullableOptionalString = z
+    .union([z.string(), z.null(), z.undefined()])
+    .transform(v => {
+        if (typeof v !== "string") return undefined;
+        const trimmed = v.trim();
+        return trimmed.length ? trimmed : undefined;
+    });
+
 const optionalNumber = (
     schema: z.ZodNumber = z.coerce.number()
 ) =>
@@ -293,16 +301,16 @@ const suretyBondDetails = z.object({
     bondType: z.enum(['OFFLINE', 'ONLINE'], {
         message: 'Bond Type must be OFFLINE or ONLINE',
     }),
-    paymentLink: z.string().max(500, 'Payment Link is too long').optional(),
+    paymentLink: z.string().max(500, 'Payment Link is too long').nullable().optional(),
 
     totalCharges: requiredAmount('Total Charges'),
     stampCharges: z.coerce.number().min(0, 'Stamp Charges cannot be negative').optional(),
     premiumCharges: z.coerce.number().min(0, 'Premium Charges cannot be negative').optional(),
     processingCharges: z.coerce.number().min(0, 'Processing Charges cannot be negative').optional(),
 
-    bondDate: optionalString,
-    bondStartDate: requiredString('Bond Start Date'),
-    bondEndDate: requiredString('Bond End Date'),
+    bondDate: nullableOptionalString,
+    bondStartDate: nullableOptionalString,
+    bondEndDate: nullableOptionalString,
     bondValidity: requiredString('Bond Validity'),
 
     nbiDocument: z.array(z.string()).optional(),
