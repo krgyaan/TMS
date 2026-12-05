@@ -16,6 +16,7 @@ import { usePayOnPortalActionFormData } from "@/hooks/api/usePayOnPortals";
 interface InstrumentBiViewProps {
     instrumentId: number;
     instrumentType: string;
+    details?: Record<string, any> | null;
 }
 
 const DDView = ({ instrumentId }: { instrumentId: number }) => {
@@ -60,7 +61,47 @@ const PortalView = ({ instrumentId }: { instrumentId: number }) => {
     return <BiPayOnPortalView data={data} />;
 };
 
-export const InstrumentBiView = ({ instrumentId, instrumentType }: InstrumentBiViewProps) => {
+const SB_DOCUMENT_FIELDS: Array<[string, string]> = [
+    ['nbiDocument', 'NBI Document'],
+    ['indemnityAgreement', 'Indemnity Agreement'],
+    ['suretyAuthorizationLetter', 'Surety Authorization Letter'],
+    ['suretyProposal', 'Surety Proposal'],
+    ['suretyBond', 'Surety Bond'],
+];
+
+const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
+
+const SuretyBondView = ({ details }: { details?: Record<string, any> | null }) => (
+    <Card>
+        <CardContent className="pt-4">
+            <div className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2 lg:grid-cols-3">
+                <div><span className="text-muted-foreground">Application No.: </span>{details?.applicationNo || '—'}</div>
+                <div><span className="text-muted-foreground">Bond No.: </span>{details?.bondNo || '—'}</div>
+                <div><span className="text-muted-foreground">Bond Type: </span>{details?.bondType || '—'}</div>
+                <div><span className="text-muted-foreground">Bond Date: </span>{details?.bondDate || '—'}</div>
+                <div><span className="text-muted-foreground">Bond Start Date: </span>{details?.bondStartDate || '—'}</div>
+                <div><span className="text-muted-foreground">Bond End Date: </span>{details?.bondEndDate || '—'}</div>
+                <div><span className="text-muted-foreground">Total Charges: </span>{details?.totalCharges ?? '—'}</div>
+                <div><span className="text-muted-foreground">Stamp Charges: </span>{details?.stampCharges ?? '—'}</div>
+                <div><span className="text-muted-foreground">Premium Charges: </span>{details?.premiumCharges ?? '—'}</div>
+                <div><span className="text-muted-foreground">Processing Charges: </span>{details?.processingCharges ?? '—'}</div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2 text-sm md:grid-cols-2 lg:grid-cols-3">
+                {SB_DOCUMENT_FIELDS.map(([key, label]) => {
+                    const files: string[] = Array.isArray(details?.[key]) ? details[key] : [];
+                    return (
+                        <div key={key}>
+                            <span className="text-muted-foreground">{label}: </span>
+                            {files.length === 0 ? '—' : files.map(fileName).join(', ')}
+                        </div>
+                    );
+                })}
+            </div>
+        </CardContent>
+    </Card>
+);
+
+export const InstrumentBiView = ({ instrumentId, instrumentType, details }: InstrumentBiViewProps) => {
     switch (instrumentType) {
         case 'DD':
             return <DDView instrumentId={instrumentId} />;
@@ -74,6 +115,8 @@ export const InstrumentBiView = ({ instrumentId, instrumentType }: InstrumentBiV
             return <BTView instrumentId={instrumentId} />;
         case 'Portal Payment':
             return <PortalView instrumentId={instrumentId} />;
+        case 'Surety Bond':
+            return <SuretyBondView details={details} />;
         default:
             return (
                 <Card>
