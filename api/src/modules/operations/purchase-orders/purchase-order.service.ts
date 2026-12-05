@@ -1146,12 +1146,21 @@ export class PurchaseOrderService {
 
         this.logger.info(`Purchase Order updated: ${updatedPO.poNumber}`);
 
+        const [savedItems, savedCharges] = await Promise.all([
+            this.db.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id)),
+            this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id)),
+        ]);
+        const grandTotal =
+            savedItems.reduce((sum, item) => sum + Number(item.totalAmount ?? 0), 0) +
+            savedCharges.reduce((sum, charge) => sum + Number(charge.totalAmount ?? 0), 0);
+
         this.notifications
             .notifyPoUpdated({
                 purchaseOrderId: id,
                 poNumber: updatedPO.poNumber ?? `#${id}`,
                 sellerName: normalizeVendorName(body.sellerName),
                 projectName: updatedPO.projectName ?? body.projectName ?? null,
+                grandTotal: grandTotal.toFixed(2),
                 teamId: updatedPO.team ?? null,
                 updatedBy: userId ?? 0,
             })

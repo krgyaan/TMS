@@ -1169,17 +1169,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*PO Updated — TL Approval Required* @${userName}`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (poUrl) {
-        lines.push(`Review PDF & Approve: ${poUrl}`);
+        lines.push('', `Review PDF & Approve: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1367,17 +1369,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*WO Updated — TL Approval Required* @${userName}`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (vwoUrl) {
-        lines.push(`Review PDF & Approve: ${vwoUrl}`);
+        lines.push('', `Review PDF & Approve: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');
