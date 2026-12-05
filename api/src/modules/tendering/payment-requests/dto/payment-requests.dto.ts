@@ -271,12 +271,62 @@ const portalDetails = z.object({
 });
 
 // ============================================================================
+// Surety Bond
+// ============================================================================
+
+const requiredString = (label: string, max?: number) => {
+    let schema = z.string().trim().min(1, `${label} is required`);
+    if (max) schema = schema.max(max);
+    return schema;
+};
+
+const requiredAmount = (label: string) =>
+    z.coerce.number({ message: `${label} is required` }).min(0, `${label} cannot be negative`);
+
+const suretyBondDetails = z.object({
+    // Auto-filled by the form; falls back to EMD in the command service.
+    sbPurpose: optionalString,
+    sbAmount: requiredAmount('Amount'),
+
+    applicationNo: optionalString,
+    bondNo: optionalString,
+    bondType: z.enum(['OFFLINE', 'ONLINE'], {
+        message: 'Bond Type must be OFFLINE or ONLINE',
+    }),
+    paymentLink: z.string().max(500, 'Payment Link is too long').optional(),
+
+    totalCharges: requiredAmount('Total Charges'),
+    stampCharges: z.coerce.number().min(0, 'Stamp Charges cannot be negative').optional(),
+    premiumCharges: z.coerce.number().min(0, 'Premium Charges cannot be negative').optional(),
+    processingCharges: z.coerce.number().min(0, 'Processing Charges cannot be negative').optional(),
+
+    bondDate: optionalString,
+    bondStartDate: requiredString('Bond Start Date'),
+    bondEndDate: requiredString('Bond End Date'),
+
+    nbiDocument: z.array(z.string()).optional(),
+    indemnityAgreement: z.array(z.string()).optional(),
+    suretyAuthorizationLetter: z.array(z.string()).optional(),
+    suretyProposal: z.array(z.string()).optional(),
+    suretyBond: z.array(z.string()).optional(),
+}).superRefine((data, ctx) => {
+    if (data.bondType === 'ONLINE' && (!data.paymentLink || data.paymentLink.trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Payment Link is required for online bonds',
+            path: ['paymentLink'],
+        });
+    }
+});
+
+// ============================================================================
 // Payment Section Schemas
 // ============================================================================
 
 const emdModeMapping: Record<string, string> = {
     BT: 'BANK_TRANSFER',
     POP: 'PORTAL',
+    SB: 'SURETY_BOND',
 };
 
 const normalizeMode = (data: unknown) => {
@@ -295,6 +345,7 @@ const emdSection = z.preprocess(normalizeMode, z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("CHEQUE"), details: chequeDetails }),
     z.object({ mode: z.literal("BANK_TRANSFER"), details: bankTransferDetails }),
     z.object({ mode: z.literal("PORTAL"), details: portalDetails }),
+    z.object({ mode: z.literal("SURETY_BOND"), details: suretyBondDetails }),
 ])).optional();
 
 const tenderFeeSection = z.preprocess(normalizeMode, z.discriminatedUnion("mode", [

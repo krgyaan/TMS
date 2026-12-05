@@ -247,6 +247,8 @@ export function extractAmountFromDetails(mode: string, details: any): number {
         'CHEQUE': 'chequeAmount',
         'BANK_TRANSFER': 'btAmount',
         'PORTAL': 'portalAmount',
+        'SURETY_BOND': 'sbAmount',
+        'SB': 'sbAmount',
     };
     
     const amountKey = amountMap[mode];
