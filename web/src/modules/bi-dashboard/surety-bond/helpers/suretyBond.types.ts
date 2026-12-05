@@ -7,7 +7,6 @@ export type SuretyBondDashboardFilters = {
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
     search?: string;
-    team?: number;
 };
 
 export interface SuretyBondDashboardRow {

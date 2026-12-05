@@ -22,7 +22,6 @@ class SuretyBondsService extends BaseApiService {
             if (params.sortBy) search.set('sortBy', params.sortBy);
             if (params.sortOrder) search.set('sortOrder', params.sortOrder);
             if (params.search) search.set('search', params.search);
-            if (params.team) search.set('teamId', String(params.team));
         }
 
         const queryString = search.toString();
@@ -39,10 +38,9 @@ class SuretyBondsService extends BaseApiService {
         return this.get<SuretyBondViewData>(`/requests/${id}`);
     }
 
-    async getExportData(params?: { tab?: string; teamId?: number }): Promise<{ data: any[] }> {
+    async getExportData(params?: { tab?: string }): Promise<{ data: any[] }> {
         const search = new URLSearchParams();
         if (params?.tab) search.set('tab', params.tab);
-        if (params?.teamId) search.set('teamId', String(params.teamId));
         const queryString = search.toString();
         return this.get(`/dashboard/export${queryString ? `?${queryString}` : ''}`);
     }

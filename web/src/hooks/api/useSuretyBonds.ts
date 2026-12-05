@@ -24,7 +24,6 @@ export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => 
         search: filters?.search,
         sortBy: filters?.sortBy,
         sortOrder: filters?.sortOrder,
-        team: filters?.team,
     };
 
     return useQuery<PaginatedResult<SuretyBondDashboardRow>>({

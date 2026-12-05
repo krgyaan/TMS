@@ -45,11 +45,8 @@ export class SuretyBondService {
         return conditions;
     }
 
-    private applyCommonFilters(conditions: any[], options?: { search?: string; teamId?: number }) {
+    private applyCommonFilters(conditions: any[], options?: { search?: string }) {
         const searchTerm = options?.search?.trim();
-        if (options?.teamId) {
-            conditions.push(sql`COALESCE(${tenderInfos.team}, ${users.team}) = ${options.teamId}`);
-        }
 
         if (searchTerm) {
             const searchStr = `%${searchTerm}%`;
@@ -120,7 +117,6 @@ export class SuretyBondService {
             sortBy?: string;
             sortOrder?: 'asc' | 'desc';
             search?: string;
-            teamId?: number;
         },
     ): Promise<PaginatedResult<SuretyBondDashboardRow>> {
         const page = options?.page || 1;
@@ -172,7 +168,7 @@ export class SuretyBondService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id));
 
-        if (options?.search?.trim() || options?.teamId) {
+        if (options?.search?.trim()) {
             countQueryBuilder = countQueryBuilder
                 .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
                 .leftJoin(users, eq(users.id, paymentRequests.requestedBy));
@@ -184,12 +180,9 @@ export class SuretyBondService {
         return wrapPaginatedResponse(rows.map((row) => this.mapRow(row)), total, page, limit);
     }
 
-    async getExportData(
-        tab?: string,
-        options?: { teamId?: number },
-    ): Promise<{ data: any[] }> {
+    async getExportData(tab?: string): Promise<{ data: any[] }> {
         const conditions = this.buildConditions(tab);
-        this.applyCommonFilters(conditions, options);
+        this.applyCommonFilters(conditions);
 
         const rows = await this.db
             .select(this.rowSelect())

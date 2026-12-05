@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import DataTable from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
-import { QuickFilter } from '@/components/ui/quick-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSuretyBondDashboard, useSuretyBondDashboardCounts } from '@/hooks/api/useSuretyBonds';
@@ -18,7 +17,7 @@ import { formatINR } from '@/hooks/useINRFormatter';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import type { ColDef } from 'ag-grid-community';
 import { AlertCircle, CalendarClock, Eye, FileX2, Link as LinkIcon, Search, Shield, Wifi, WifiOff } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SuretyBondDashboardRow, SuretyBondDashboardTab } from './helpers/suretyBond.types';
 
@@ -51,12 +50,6 @@ const SuretyBondListPage = () => {
         defaultTab: 'all' as SuretyBondDashboardTab,
     });
     const navigate = useNavigate();
-    const [teamFilter, setTeamFilter] = useState<string>('All');
-    const teamId = teamFilter === 'All' ? undefined : teamFilter === 'AC' ? 1 : 2;
-
-    useEffect(() => {
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
-    }, [teamFilter]);
 
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
@@ -111,7 +104,6 @@ const SuretyBondListPage = () => {
         sortBy: sortModel[0]?.colId,
         sortOrder: sortModel[0]?.sort,
         search: debouncedSearch || undefined,
-        team: teamId,
     });
 
     const { data: counts } = useSuretyBondDashboardCounts();
@@ -344,15 +336,6 @@ const SuretyBondListPage = () => {
                     </TabsList>
 
                     <div className="flex items-center gap-4 px-6 pb-4">
-                        <QuickFilter
-                            options={[
-                                { label: 'AC Team', value: 'AC' },
-                                { label: 'DC Team', value: 'DC' },
-                                { label: 'All Team', value: 'All' },
-                            ]}
-                            value={teamFilter}
-                            onChange={(value) => setTeamFilter(value)}
-                        />
                         <div className="flex-1 flex justify-end">
                             <div className="relative">
                                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
