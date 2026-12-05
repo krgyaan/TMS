@@ -22,6 +22,7 @@ export interface SuretyBondDashboardRow {
     paymentLink: string | null;
     bondStartDate: Date | null;
     bondEndDate: Date | null;
+    bondValidity: Date | null;
     totalCharges: number | null;
     expiry: string;
     status: string | null;
@@ -64,6 +65,7 @@ export interface SuretyBondViewData {
     bondDate: string | null;
     bondStartDate: string | null;
     bondEndDate: string | null;
+    bondValidity: string | null;
     nbiDocument: string[];
     indemnityAgreement: string[];
     suretyAuthorizationLetter: string[];

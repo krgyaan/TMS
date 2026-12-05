@@ -203,6 +203,10 @@ export function SuretyBondView({ data, className = '' }: SuretyBondViewProps) {
                             label2="Bond End Date"
                             value2={data.bondEndDate ? formatDate(data.bondEndDate) : '—'}
                         />
+                        <DataRow
+                            label1="Bond Validity"
+                            value1={data.bondValidity ? formatDate(data.bondValidity) : '—'}
+                        />
 
                         <SectionHeader title="Charges" icon={Receipt} />
                         <DataRow
