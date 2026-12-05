@@ -57,6 +57,7 @@ const SuretyBondListPage = () => {
         if (data.paymentLink) out['Payment Link'] = data.paymentLink;
         if (data.bondStartDate) out['Bond Start Date'] = new Date(data.bondStartDate).toLocaleDateString('en-GB');
         if (data.bondEndDate) out['Bond End Date'] = new Date(data.bondEndDate).toLocaleDateString('en-GB');
+        if (data.bondValidity) out['Bond Validity'] = new Date(data.bondValidity).toLocaleDateString('en-GB');
         if (data.totalCharges) out['Total Charges'] = data.totalCharges;
         return out;
     };
@@ -76,6 +77,7 @@ const SuretyBondListPage = () => {
             'Amount': r.amount || '',
             'Bond Start Date': r.bondStartDate ? new Date(r.bondStartDate).toLocaleDateString('en-GB') : '',
             'Bond End Date': r.bondEndDate ? new Date(r.bondEndDate).toLocaleDateString('en-GB') : '',
+            'Bond Validity': r.bondValidity ? new Date(r.bondValidity).toLocaleDateString('en-GB') : '',
             'Payment Link': r.paymentLink || '',
             'Requested By': r.requestedBy || '',
             'Status': r.status || '',
@@ -88,6 +90,7 @@ const SuretyBondListPage = () => {
                 'Amount': r.amount || '',
                 'Bond Start Date': r.bondStartDate ? new Date(r.bondStartDate).toLocaleDateString('en-GB') : '',
                 'Bond End Date': r.bondEndDate ? new Date(r.bondEndDate).toLocaleDateString('en-GB') : '',
+                'Bond Validity': r.bondValidity ? new Date(r.bondValidity).toLocaleDateString('en-GB') : '',
                 'Payment Link': r.paymentLink || '',
                 'Requested By': r.requestedBy || '',
                 'Status': r.status || '',
@@ -181,6 +184,14 @@ const SuretyBondListPage = () => {
                 headerName: 'Bond End Date',
                 width: 140,
                 colId: 'bondEndDate',
+                sortable: true,
+                valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
+            },
+            {
+                field: 'bondValidity',
+                headerName: 'Bond Validity',
+                width: 140,
+                colId: 'bondValidity',
                 sortable: true,
                 valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
             },

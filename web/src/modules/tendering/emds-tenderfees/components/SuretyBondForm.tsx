@@ -35,10 +35,7 @@ export function SuretyBondForm({ amount, prefix = 'EMD.details', readOnly = fals
                     options={BOND_TYPE_OPTIONS}
                     placeholder="Select bond type"
                 />
-                <FieldWrapper control={control} name={`${prefix}.bondStartDate`} label="Bond Start Date *">
-                    {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
-                </FieldWrapper>
-                <FieldWrapper control={control} name={`${prefix}.bondEndDate`} label="Bond End Date *">
+                <FieldWrapper control={control} name={`${prefix}.bondValidity`} label="Bond Validity *">
                     {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
                 </FieldWrapper>
             </div>
