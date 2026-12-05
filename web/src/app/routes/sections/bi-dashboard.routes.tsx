@@ -50,8 +50,8 @@ export default function BIDashboardRoutes() {
             <Route path="bank-guarantee/old-entry" element={<RouteWrapper><BI_BankGuaranteeOldEntry /></RouteWrapper>} />
             <Route path="bank-transfer" element={<RouteWrapper><BI_BankTransfer /></RouteWrapper>} />
             <Route path="pay-on-portal" element={<RouteWrapper><BI_PayOnPortal /></RouteWrapper>} />
-            <Route path="surety-bond" element={<RouteWrapper><BI_SuretyBond /></RouteWrapper>} />
-            <Route path="surety-bond/details/:id" element={<RouteWrapper><BI_SuretyBondDetails /></RouteWrapper>} />
+            <Route path="surety-bond" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBond /></RouteWrapper>} />
+            <Route path="surety-bond/details/:id" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBondDetails /></RouteWrapper>} />
             <Route path="tender-fee" element={<RouteWrapper><BI_TenderFee /></RouteWrapper>} />
             <Route path="tender-fee/action/:type/:id" element={<RouteWrapper><BI_TenderFeeAction /></RouteWrapper>} />
             <Route path="tender-fee/details/:type/:id" element={<RouteWrapper><BI_TenderFeeDetails /></RouteWrapper>} />
