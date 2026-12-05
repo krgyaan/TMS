@@ -57,7 +57,11 @@ export const EmdTenderFeeShow = ({ paymentRequests, text }: EmdTenderFeeShowProp
         requests.flatMap(r => (r.instruments ?? []).map(inst => ({ requestId: r.id, instrument: inst })))
             .map(({ requestId, instrument: inst }) => (
                 <div key={inst.id} className="space-y-2">
-                    <InstrumentBiView instrumentId={inst.id} instrumentType={inst.instrumentType} />
+                    <InstrumentBiView
+                        instrumentId={inst.id}
+                        instrumentType={inst.instrumentType}
+                        details={inst.details}
+                    />
                     <div className="flex justify-end">
                         <Button
                             type="button"

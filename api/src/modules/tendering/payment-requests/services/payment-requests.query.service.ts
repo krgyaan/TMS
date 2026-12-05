@@ -794,9 +794,29 @@ export class PaymentRequestsQueryService {
                 [details] = await this.db.select({
                     courierNo: instrumentBgDetails.courierNo,
                 }).from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                [details] = await this.db.select({
+                    applicationNo: instrumentSuretyBondDetails.applicationNo,
+                    bondNo: instrumentSuretyBondDetails.bondNo,
+                    bondType: instrumentSuretyBondDetails.bondType,
+                    paymentLink: instrumentSuretyBondDetails.paymentLink,
+                    totalCharges: instrumentSuretyBondDetails.totalCharges,
+                    stampCharges: instrumentSuretyBondDetails.stampCharges,
+                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                    processingCharges: instrumentSuretyBondDetails.processingCharges,
+                    bondDate: instrumentSuretyBondDetails.bondDate,
+                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                    suretyBond: instrumentSuretyBondDetails.suretyBond,
+                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
             }
             return {
                 ...base,
+                details: details ?? null,
                 reqNo: base.reqNo || details?.reqNo || null,
                 courierNo: details?.courierNo || null,
             };

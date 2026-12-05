@@ -106,6 +106,7 @@ function getPermissionModule(title: string, parentMenuTitle?: string): string | 
         'Bank Guarantee': 'bi.bank-guarantee',
         'Bank Transfer': 'bi.bank-transfer',
         'Pay on Portal': 'bi.pay-on-portal',
+        'Surety Bond': 'bi.surety-bond',
 
         // Accounts sub-items
         'Financial Docs': 'accounts.financial-docs',

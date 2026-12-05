@@ -20,6 +20,7 @@ import { ChequeModule } from "@/modules/bi-dashboard/cheque/cheque.module";
 import { DemandDraftModule } from "@/modules/bi-dashboard/demand-draft/demand-draft.module";
 import { FdrModule } from "@/modules/bi-dashboard/fdr/fdr.module";
 import { PayOnPortalModule } from "@/modules/bi-dashboard/pay-on-portal/pay-on-portal.module";
+import { SuretyBondModule } from "@/modules/bi-dashboard/surety-bond/surety-bond.module";
 import { TenderFeeModule } from "@/modules/bi-dashboard/tender-fee/tender-fee.module";
 import { CourierModule } from "@/modules/courier/courier.module";
 import { EmailModule } from "@/modules/email/email.module";
@@ -250,6 +251,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FdrModule,
         BankTransferModule,
         ChequeModule,
+        SuretyBondModule,
         TenderFeeModule,
         TimersModule,
         TimerDashboardModule,
