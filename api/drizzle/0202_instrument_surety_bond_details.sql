@@ -14,6 +14,7 @@ CREATE TABLE "instrument_surety_bond_details" (
     "application_no" varchar(100),
     "bond_no" varchar(100),
     "bond_type" "surety_bond_type" NOT NULL,
+    "payment_link" varchar(500),
 
     "total_charges" numeric(15, 2) NOT NULL,
     "stamp_charges" numeric(15, 2),

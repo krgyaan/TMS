@@ -293,6 +293,7 @@ const suretyBondDetails = z.object({
     bondType: z.enum(['OFFLINE', 'ONLINE'], {
         message: 'Bond Type must be OFFLINE or ONLINE',
     }),
+    paymentLink: z.string().max(500, 'Payment Link is too long').optional(),
 
     totalCharges: requiredAmount('Total Charges'),
     stampCharges: z.coerce.number().min(0, 'Stamp Charges cannot be negative').optional(),
@@ -308,6 +309,14 @@ const suretyBondDetails = z.object({
     suretyAuthorizationLetter: z.array(z.string()).optional(),
     suretyProposal: z.array(z.string()).optional(),
     suretyBond: z.array(z.string()).optional(),
+}).superRefine((data, ctx) => {
+    if (data.bondType === 'ONLINE' && (!data.paymentLink || data.paymentLink.trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Payment Link is required for online bonds',
+            path: ['paymentLink'],
+        });
+    }
 });
 
 // ============================================================================

@@ -36,6 +36,7 @@ export const instrumentSuretyBondDetails = pgTable(
         applicationNo: varchar('application_no', { length: 100 }),
         bondNo: varchar('bond_no', { length: 100 }),
         bondType: suretyBondTypeEnum('bond_type').notNull(),
+        paymentLink: varchar('payment_link', { length: 500 }),
 
         // Charges
         totalCharges: decimal('total_charges', { precision: 15, scale: 2 }).notNull(),

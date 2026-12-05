@@ -78,6 +78,21 @@ const SuretyBondView = ({ details }: { details?: Record<string, any> | null }) =
                 <div><span className="text-muted-foreground">Application No.: </span>{details?.applicationNo || '—'}</div>
                 <div><span className="text-muted-foreground">Bond No.: </span>{details?.bondNo || '—'}</div>
                 <div><span className="text-muted-foreground">Bond Type: </span>{details?.bondType || '—'}</div>
+                {details?.bondType === 'ONLINE' && (
+                    <div>
+                        <span className="text-muted-foreground">Payment Link: </span>
+                        {details?.paymentLink ? (
+                            <a
+                                href={details.paymentLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline break-all"
+                            >
+                                {details.paymentLink}
+                            </a>
+                        ) : '—'}
+                    </div>
+                )}
                 <div><span className="text-muted-foreground">Bond Date: </span>{details?.bondDate || '—'}</div>
                 <div><span className="text-muted-foreground">Bond Start Date: </span>{details?.bondStartDate || '—'}</div>
                 <div><span className="text-muted-foreground">Bond End Date: </span>{details?.bondEndDate || '—'}</div>

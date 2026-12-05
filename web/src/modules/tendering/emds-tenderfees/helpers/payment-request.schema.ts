@@ -162,6 +162,7 @@ export const PaymentDetailsSchema = z.object({
     applicationNo: z.string().optional(),
     bondNo: z.string().optional(),
     bondType: z.enum(['OFFLINE', 'ONLINE']).optional(),
+    paymentLink: z.string().optional(),
     totalCharges: z.coerce.number().optional(),
     stampCharges: z.coerce.number().optional(),
     premiumCharges: z.coerce.number().optional(),
@@ -687,6 +688,7 @@ export const SuretyBondSchema = z.object({
     applicationNo: z.string().optional(),
     bondNo: z.string().optional(),
     bondType: z.enum(['OFFLINE', 'ONLINE']).optional(),
+    paymentLink: z.string().optional(),
     totalCharges: z.coerce.number().optional(),
     stampCharges: z.coerce.number().optional(),
     premiumCharges: z.coerce.number().optional(),
@@ -744,6 +746,14 @@ export const SuretyBondSchema = z.object({
                 path: [key],
             });
         }
+    }
+
+    if (data.bondType === 'ONLINE' && (!data.paymentLink || data.paymentLink.trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Payment Link is required for online bonds',
+            path: ['paymentLink'],
+        });
     }
 });
 
