@@ -1136,7 +1136,7 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
-        `*PO Rejected* @${userName}`,
+        `*PO Rejected by ${userName}*`,
         '',
         `PO No: ${data.poNumber}`,
         '',
@@ -1334,7 +1334,7 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
-        `*WO Rejected* @${userName}`,
+        `*WO Rejected by ${userName}*`,
         '',
         `WO No: ${data.woNumber}`,
         '',

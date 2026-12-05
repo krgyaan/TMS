@@ -703,7 +703,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Incorrect TDS category");
     });
 
@@ -748,7 +748,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Missing GSTIN");
     });
 });
