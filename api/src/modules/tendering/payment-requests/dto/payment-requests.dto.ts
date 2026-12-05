@@ -288,26 +288,26 @@ const suretyBondDetails = z.object({
     sbPurpose: optionalString,
     sbAmount: requiredAmount('Amount'),
 
-    applicationNo: requiredString('Application No.', 100),
-    bondNo: requiredString('Bond No.', 100),
+    applicationNo: optionalString,
+    bondNo: optionalString,
     bondType: z.enum(['OFFLINE', 'ONLINE'], {
         message: 'Bond Type must be OFFLINE or ONLINE',
     }),
 
     totalCharges: requiredAmount('Total Charges'),
-    stampCharges: requiredAmount('Stamp Charges'),
-    premiumCharges: requiredAmount('Premium Charges'),
-    processingCharges: requiredAmount('Processing Charges'),
+    stampCharges: z.coerce.number().min(0, 'Stamp Charges cannot be negative').optional(),
+    premiumCharges: z.coerce.number().min(0, 'Premium Charges cannot be negative').optional(),
+    processingCharges: z.coerce.number().min(0, 'Processing Charges cannot be negative').optional(),
 
-    bondDate: requiredString('Bond Date'),
+    bondDate: optionalString,
     bondStartDate: requiredString('Bond Start Date'),
     bondEndDate: requiredString('Bond End Date'),
 
-    nbiDocument: z.array(z.string()).min(1, 'NBI Document is required'),
-    indemnityAgreement: z.array(z.string()).min(1, 'Indemnity Agreement is required'),
-    suretyAuthorizationLetter: z.array(z.string()).min(1, 'Surety Authorization Letter is required'),
-    suretyProposal: z.array(z.string()).min(1, 'Surety Proposal is required'),
-    suretyBond: z.array(z.string()).min(1, 'Surety Bond upload is required'),
+    nbiDocument: z.array(z.string()).optional(),
+    indemnityAgreement: z.array(z.string()).optional(),
+    suretyAuthorizationLetter: z.array(z.string()).optional(),
+    suretyProposal: z.array(z.string()).optional(),
+    suretyBond: z.array(z.string()).optional(),
 });
 
 // ============================================================================

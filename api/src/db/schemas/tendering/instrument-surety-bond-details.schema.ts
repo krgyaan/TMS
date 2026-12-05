@@ -33,27 +33,27 @@ export const instrumentSuretyBondDetails = pgTable(
         instrumentId: integer('instrument_id').notNull(),
 
         // Identification
-        applicationNo: varchar('application_no', { length: 100 }).notNull(),
-        bondNo: varchar('bond_no', { length: 100 }).notNull(),
+        applicationNo: varchar('application_no', { length: 100 }),
+        bondNo: varchar('bond_no', { length: 100 }),
         bondType: suretyBondTypeEnum('bond_type').notNull(),
 
         // Charges
         totalCharges: decimal('total_charges', { precision: 15, scale: 2 }).notNull(),
-        stampCharges: decimal('stamp_charges', { precision: 15, scale: 2 }).notNull(),
-        premiumCharges: decimal('premium_charges', { precision: 15, scale: 2 }).notNull(),
-        processingCharges: decimal('processing_charges', { precision: 15, scale: 2 }).notNull(),
+        stampCharges: decimal('stamp_charges', { precision: 15, scale: 2 }),
+        premiumCharges: decimal('premium_charges', { precision: 15, scale: 2 }),
+        processingCharges: decimal('processing_charges', { precision: 15, scale: 2 }),
 
         // Validity
-        bondDate: date('bond_date').notNull(),
+        bondDate: date('bond_date'),
         bondStartDate: date('bond_start_date').notNull(),
         bondEndDate: date('bond_end_date').notNull(),
 
         // Documents (multi-file paths)
-        nbiDocument: jsonb('nbi_document').$type<string[]>().notNull(),
-        indemnityAgreement: jsonb('indemnity_agreement').$type<string[]>().notNull(),
-        suretyAuthorizationLetter: jsonb('surety_authorization_letter').$type<string[]>().notNull(),
-        suretyProposal: jsonb('surety_proposal').$type<string[]>().notNull(),
-        suretyBond: jsonb('surety_bond').$type<string[]>().notNull(),
+        nbiDocument: jsonb('nbi_document').$type<string[]>(),
+        indemnityAgreement: jsonb('indemnity_agreement').$type<string[]>(),
+        suretyAuthorizationLetter: jsonb('surety_authorization_letter').$type<string[]>(),
+        suretyProposal: jsonb('surety_proposal').$type<string[]>(),
+        suretyBond: jsonb('surety_bond').$type<string[]>(),
 
         createdAt: timestamp('created_at').defaultNow(),
         updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),

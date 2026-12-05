@@ -665,10 +665,7 @@ export const ChequeSchema = z.object({
 });
 
 const SB_REQUIRED_STRING_FIELDS = [
-    ['applicationNo', 'Application No.'],
-    ['bondNo', 'Bond No.'],
     ['bondType', 'Bond Type'],
-    ['bondDate', 'Bond Date'],
     ['bondStartDate', 'Bond Start Date'],
     ['bondEndDate', 'Bond End Date'],
 ] as const;
@@ -676,17 +673,12 @@ const SB_REQUIRED_STRING_FIELDS = [
 const SB_REQUIRED_AMOUNT_FIELDS = [
     ['sbAmount', 'Amount'],
     ['totalCharges', 'Total Charges'],
+] as const;
+
+const SB_OPTIONAL_AMOUNT_FIELDS = [
     ['stampCharges', 'Stamp Charges'],
     ['premiumCharges', 'Premium Charges'],
     ['processingCharges', 'Processing Charges'],
-] as const;
-
-const SB_REQUIRED_DOCUMENT_FIELDS = [
-    ['nbiDocument', 'NBI Document'],
-    ['indemnityAgreement', 'Indemnity Agreement'],
-    ['suretyAuthorizationLetter', 'Surety Authorization Letter'],
-    ['suretyProposal', 'Surety Proposal'],
-    ['suretyBond', 'Surety Bond'],
 ] as const;
 
 export const SuretyBondSchema = z.object({
@@ -736,12 +728,19 @@ export const SuretyBondSchema = z.object({
         }
     }
 
-    for (const [key, label] of SB_REQUIRED_DOCUMENT_FIELDS) {
+    for (const [key, label] of SB_OPTIONAL_AMOUNT_FIELDS) {
         const value = (data as Record<string, any>)[key];
-        if (!Array.isArray(value) || value.length === 0) {
+        if (value === undefined || value === null || value === '') continue;
+        if (Number.isNaN(Number(value))) {
             ctx.addIssue({
                 code: 'custom',
-                message: `${label} is required`,
+                message: `${label} must be a number`,
+                path: [key],
+            });
+        } else if (Number(value) < 0) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} cannot be negative`,
                 path: [key],
             });
         }
