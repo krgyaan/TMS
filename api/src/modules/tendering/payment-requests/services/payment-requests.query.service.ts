@@ -10,6 +10,7 @@ import { DRIZZLE } from '@db/database.module';
 import { users } from '@db/schemas/auth/users.schema';
 import { bidSubmissions } from '@db/schemas/tendering/bid-submissions.schema';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { Inject, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, or, sql } from 'drizzle-orm';
@@ -992,6 +993,24 @@ export class PaymentRequestsQueryService {
                     isNetbanking: instrumentTransferDetails.isNetbanking,
                     isDebit: instrumentTransferDetails.isDebit,
                 }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                [details] = await this.db.select({
+                    applicationNo: instrumentSuretyBondDetails.applicationNo,
+                    bondNo: instrumentSuretyBondDetails.bondNo,
+                    bondType: instrumentSuretyBondDetails.bondType,
+                    totalCharges: instrumentSuretyBondDetails.totalCharges,
+                    stampCharges: instrumentSuretyBondDetails.stampCharges,
+                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                    processingCharges: instrumentSuretyBondDetails.processingCharges,
+                    bondDate: instrumentSuretyBondDetails.bondDate,
+                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                    suretyBond: instrumentSuretyBondDetails.suretyBond,
+                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
             }
             return this.mapInstrumentResponse(instrument, details);
         }));
@@ -1119,6 +1138,24 @@ export class PaymentRequestsQueryService {
                     isNetbanking: instrumentTransferDetails.isNetbanking,
                     isDebit: instrumentTransferDetails.isDebit,
                 }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                [details] = await this.db.select({
+                    applicationNo: instrumentSuretyBondDetails.applicationNo,
+                    bondNo: instrumentSuretyBondDetails.bondNo,
+                    bondType: instrumentSuretyBondDetails.bondType,
+                    totalCharges: instrumentSuretyBondDetails.totalCharges,
+                    stampCharges: instrumentSuretyBondDetails.stampCharges,
+                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                    processingCharges: instrumentSuretyBondDetails.processingCharges,
+                    bondDate: instrumentSuretyBondDetails.bondDate,
+                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                    suretyBond: instrumentSuretyBondDetails.suretyBond,
+                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
             }
             return this.mapInstrumentResponse(instrument, details);
         }));
@@ -1259,6 +1296,24 @@ export class PaymentRequestsQueryService {
                     isNetbanking: instrumentTransferDetails.isNetbanking,
                     isDebit: instrumentTransferDetails.isDebit,
                 }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                [details] = await this.db.select({
+                    applicationNo: instrumentSuretyBondDetails.applicationNo,
+                    bondNo: instrumentSuretyBondDetails.bondNo,
+                    bondType: instrumentSuretyBondDetails.bondType,
+                    totalCharges: instrumentSuretyBondDetails.totalCharges,
+                    stampCharges: instrumentSuretyBondDetails.stampCharges,
+                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                    processingCharges: instrumentSuretyBondDetails.processingCharges,
+                    bondDate: instrumentSuretyBondDetails.bondDate,
+                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                    suretyBond: instrumentSuretyBondDetails.suretyBond,
+                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
             }
             return this.mapInstrumentResponse(instrument, details);
         }));
@@ -1537,6 +1592,28 @@ export class PaymentRequestsQueryService {
                         chequeReason: details.chequeReason,
                     } : null,
                 };
+            case 'Surety Bond':
+                return {
+                    ...base,
+                    instrumentType: 'Surety Bond' as const,
+                    details: details ? {
+                        applicationNo: details.applicationNo,
+                        bondNo: details.bondNo,
+                        bondType: details.bondType,
+                        totalCharges: details.totalCharges,
+                        stampCharges: details.stampCharges,
+                        premiumCharges: details.premiumCharges,
+                        processingCharges: details.processingCharges,
+                        bondDate: details.bondDate,
+                        bondStartDate: details.bondStartDate,
+                        bondEndDate: details.bondEndDate,
+                        nbiDocument: details.nbiDocument,
+                        indemnityAgreement: details.indemnityAgreement,
+                        suretyAuthorizationLetter: details.suretyAuthorizationLetter,
+                        suretyProposal: details.suretyProposal,
+                        suretyBond: details.suretyBond,
+                    } : null,
+                };
             case 'Bank Transfer':
                 return {
                     ...base,
@@ -1615,6 +1692,9 @@ export class PaymentRequestsQueryService {
                 break;
             case 'Cheque':
                 Object.assign(response, this.mapChequeDetails(details, request.amountRequired, instrument));
+                break;
+            case 'Surety Bond':
+                Object.assign(response, this.mapSuretyBondDetails(details, request.amountRequired, instrument));
                 break;
         }
 
@@ -1739,6 +1819,29 @@ export class PaymentRequestsQueryService {
             chequeNeededIn: details?.chequeNeeds || '',
             chequePurpose: details?.chequeReason || '',
             chequeAccount: details?.bankName || instrument?.bankName || '',
+        };
+    }
+
+    private mapSuretyBondDetails(details: any, amount: string, instrument?: any) {
+        const toNumber = (value: any) => (value === null || value === undefined ? null : Number(value));
+        return {
+            sbPurpose: instrument?.purpose || 'EMD',
+            sbAmount: Number(amount),
+            applicationNo: details?.applicationNo || '',
+            bondNo: details?.bondNo || '',
+            bondType: details?.bondType || '',
+            totalCharges: toNumber(details?.totalCharges),
+            stampCharges: toNumber(details?.stampCharges),
+            premiumCharges: toNumber(details?.premiumCharges),
+            processingCharges: toNumber(details?.processingCharges),
+            bondDate: details?.bondDate || null,
+            bondStartDate: details?.bondStartDate || instrument?.issueDate || null,
+            bondEndDate: details?.bondEndDate || instrument?.expiryDate || null,
+            nbiDocument: details?.nbiDocument ?? [],
+            indemnityAgreement: details?.indemnityAgreement ?? [],
+            suretyAuthorizationLetter: details?.suretyAuthorizationLetter ?? [],
+            suretyProposal: details?.suretyProposal ?? [],
+            suretyBond: details?.suretyBond ?? [],
         };
     }
 

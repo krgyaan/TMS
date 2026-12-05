@@ -271,12 +271,53 @@ const portalDetails = z.object({
 });
 
 // ============================================================================
+// Surety Bond
+// ============================================================================
+
+const requiredString = (label: string, max?: number) => {
+    let schema = z.string().trim().min(1, `${label} is required`);
+    if (max) schema = schema.max(max);
+    return schema;
+};
+
+const requiredAmount = (label: string) =>
+    z.coerce.number({ message: `${label} is required` }).min(0, `${label} cannot be negative`);
+
+const suretyBondDetails = z.object({
+    // Auto-filled by the form; falls back to EMD in the command service.
+    sbPurpose: optionalString,
+    sbAmount: requiredAmount('Amount'),
+
+    applicationNo: requiredString('Application No.', 100),
+    bondNo: requiredString('Bond No.', 100),
+    bondType: z.enum(['OFFLINE', 'ONLINE'], {
+        message: 'Bond Type must be OFFLINE or ONLINE',
+    }),
+
+    totalCharges: requiredAmount('Total Charges'),
+    stampCharges: requiredAmount('Stamp Charges'),
+    premiumCharges: requiredAmount('Premium Charges'),
+    processingCharges: requiredAmount('Processing Charges'),
+
+    bondDate: requiredString('Bond Date'),
+    bondStartDate: requiredString('Bond Start Date'),
+    bondEndDate: requiredString('Bond End Date'),
+
+    nbiDocument: z.array(z.string()).min(1, 'NBI Document is required'),
+    indemnityAgreement: z.array(z.string()).min(1, 'Indemnity Agreement is required'),
+    suretyAuthorizationLetter: z.array(z.string()).min(1, 'Surety Authorization Letter is required'),
+    suretyProposal: z.array(z.string()).min(1, 'Surety Proposal is required'),
+    suretyBond: z.array(z.string()).min(1, 'Surety Bond upload is required'),
+});
+
+// ============================================================================
 // Payment Section Schemas
 // ============================================================================
 
 const emdModeMapping: Record<string, string> = {
     BT: 'BANK_TRANSFER',
     POP: 'PORTAL',
+    SB: 'SURETY_BOND',
 };
 
 const normalizeMode = (data: unknown) => {
@@ -295,6 +336,7 @@ const emdSection = z.preprocess(normalizeMode, z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("CHEQUE"), details: chequeDetails }),
     z.object({ mode: z.literal("BANK_TRANSFER"), details: bankTransferDetails }),
     z.object({ mode: z.literal("PORTAL"), details: portalDetails }),
+    z.object({ mode: z.literal("SURETY_BOND"), details: suretyBondDetails }),
 ])).optional();
 
 const tenderFeeSection = z.preprocess(normalizeMode, z.discriminatedUnion("mode", [

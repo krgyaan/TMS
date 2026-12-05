@@ -7,6 +7,7 @@ import { TimersService } from '@/modules/timers/timers.service';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentStatusHistory, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { PaymentRequestService } from '@/modules/operations/payment-requests/payment-request.service';
@@ -422,6 +423,7 @@ export class PaymentRequestsCommandService {
             
             if (requestData?.details) {
                 const amount = requestData.details.amountRequired || 
+                              requestData.details.sbAmount ||
                               requestData.details.btAmount || 
                               requestData.details.portalAmount || 
                               requestData.details.ddAmount || 
@@ -599,6 +601,7 @@ export class PaymentRequestsCommandService {
         };
 
         const shorthand = mode === 'BANK_TRANSFER' ? 'bt' : mode === 'PORTAL' ? 'portal' : mode.toLowerCase();
+        const isSuretyBond = mode === 'SURETY_BOND';
 
         // Build structured courier address JSONB for DD/FDR/Cheque
         const courierAddressJson = (mode === 'DD' || mode === 'CHEQUE') ? {
@@ -646,12 +649,12 @@ export class PaymentRequestsCommandService {
             .values({
                 requestId: requestId,
                 instrumentType: instrumentTypeMap[mode] || mode,
-                purpose: details[`${shorthand}Purpose`] || null,
+                purpose: isSuretyBond ? (details.sbPurpose || 'EMD') : (details[`${shorthand}Purpose`] || null),
                 amount: amount.toString(),
                 favouring: (details[`${shorthand}Favouring`] || details.btAccountName || details.portalName) || null,
                 payableAt: (details[`${shorthand}PayableAt`] || details.bgAddress) || null,
-                issueDate: (details[`${shorthand}Date`] || details.bgDate) || null,
-                expiryDate: (details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null,
+                issueDate: isSuretyBond ? (details.bondStartDate || null) : ((details[`${shorthand}Date`] || details.bgDate) || null),
+                expiryDate: isSuretyBond ? (details.bondEndDate || null) : ((details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null),
                 courierAddress: (details[`${shorthand}CourierAddress`] || details.bgCourierAddress || structuredCourierAddress || details.ddCourierAddress || details.fdrCourierAddress) || null,
                 courierAddressJson,
                 courierDeadline: (details[`${shorthand}CourierHours`] || details.bgCourierDays || details.ddCourierHours || details.fdrCourierHours) || null,
@@ -753,6 +756,27 @@ export class PaymentRequestsCommandService {
                     isNetbanking: details.portalNetBanking || null,
                     isDebit: details.portalDebitCard || null,
                     paymentMethod: 'Portal Payment'
+                }).execute();
+                break;
+
+            case 'SURETY_BOND':
+                await tx.insert(instrumentSuretyBondDetails).values({
+                    instrumentId,
+                    applicationNo: details.applicationNo,
+                    bondNo: details.bondNo,
+                    bondType: details.bondType,
+                    totalCharges: String(details.totalCharges),
+                    stampCharges: String(details.stampCharges),
+                    premiumCharges: String(details.premiumCharges),
+                    processingCharges: String(details.processingCharges),
+                    bondDate: details.bondDate,
+                    bondStartDate: details.bondStartDate,
+                    bondEndDate: details.bondEndDate,
+                    nbiDocument: details.nbiDocument ?? [],
+                    indemnityAgreement: details.indemnityAgreement ?? [],
+                    suretyAuthorizationLetter: details.suretyAuthorizationLetter ?? [],
+                    suretyProposal: details.suretyProposal ?? [],
+                    suretyBond: details.suretyBond ?? [],
                 }).execute();
                 break;
         }
@@ -948,12 +972,12 @@ export class PaymentRequestsCommandService {
 
         // Update main instrument
         const instrumentUpdate: Record<string, any> = {
-            purpose: (details[`${shorthand}Purpose`] || details.btPurpose || details.portalPurpose || details.ddPurpose || details.fdrPurpose || details.bgPurpose || details.chequePurpose) || null,
-            amount: (details[`${shorthand}Amount`] || details.amountRequired || details.btAmount || details.portalAmount || details.ddAmount || details.fdrAmount || details.bgAmount || details.chequeAmount)?.toString() || null,
+            purpose: (details[`${shorthand}Purpose`] || details.sbPurpose || details.btPurpose || details.portalPurpose || details.ddPurpose || details.fdrPurpose || details.bgPurpose || details.chequePurpose) || null,
+            amount: (details[`${shorthand}Amount`] || details.sbAmount || details.amountRequired || details.btAmount || details.portalAmount || details.ddAmount || details.fdrAmount || details.bgAmount || details.chequeAmount)?.toString() || null,
             favouring: (details[`${shorthand}Favouring`] || details.btAccountName || details.portalName || details.bgFavouring || details.ddFavouring || details.fdrFavouring || details.chequeFavouring) || null,
             payableAt: (details[`${shorthand}PayableAt`] || details.bgAddress || details.ddPayableAt || details.fdrPayableAt || details.btPayableAt || details.portalPayableAt || details.chequePayableAt) || null,
-            issueDate: (details[`${shorthand}Date`] || details.bgDate || details.ddDate || details.fdrDate || details.btDate || details.portalDate || details.chequeDate) || null,
-            expiryDate: (details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null,
+            issueDate: (details[`${shorthand}Date`] || details.bondStartDate || details.bgDate || details.ddDate || details.fdrDate || details.btDate || details.portalDate || details.chequeDate) || null,
+            expiryDate: (details[`${shorthand}ExpiryDate`] || details.bondEndDate || details.bgExpiryDate || details.fdrExpiryDate) || null,
             courierAddress: (
                 details[`${shorthand}CourierAddress`] ||
                 details.bgCourierAddress ||
@@ -1112,6 +1136,27 @@ export class PaymentRequestsCommandService {
                     isDebit: details.portalDebitCard || null,
                     reason: details.portalPurpose || null,
                 }).where(eq(instrumentTransferDetails.instrumentId, instrumentId));
+                break;
+
+            case 'SURETY_BOND':
+                await tx.update(instrumentSuretyBondDetails).set({
+                    applicationNo: details.applicationNo,
+                    bondNo: details.bondNo,
+                    bondType: details.bondType,
+                    totalCharges: String(details.totalCharges),
+                    stampCharges: String(details.stampCharges),
+                    premiumCharges: String(details.premiumCharges),
+                    processingCharges: String(details.processingCharges),
+                    bondDate: details.bondDate,
+                    bondStartDate: details.bondStartDate,
+                    bondEndDate: details.bondEndDate,
+                    nbiDocument: details.nbiDocument ?? [],
+                    indemnityAgreement: details.indemnityAgreement ?? [],
+                    suretyAuthorizationLetter: details.suretyAuthorizationLetter ?? [],
+                    suretyProposal: details.suretyProposal ?? [],
+                    suretyBond: details.suretyBond ?? [],
+                    updatedAt: new Date(),
+                }).where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId));
                 break;
         }
     }
