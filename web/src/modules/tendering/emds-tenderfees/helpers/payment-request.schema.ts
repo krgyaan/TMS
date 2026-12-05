@@ -170,6 +170,7 @@ export const PaymentDetailsSchema = z.object({
     bondDate: z.string().optional(),
     bondStartDate: z.string().optional(),
     bondEndDate: z.string().optional(),
+    bondValidity: z.string().optional(),
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),
     suretyAuthorizationLetter: z.array(z.string()).optional(),
@@ -669,6 +670,7 @@ const SB_REQUIRED_STRING_FIELDS = [
     ['bondType', 'Bond Type'],
     ['bondStartDate', 'Bond Start Date'],
     ['bondEndDate', 'Bond End Date'],
+    ['bondValidity', 'Bond Validity'],
 ] as const;
 
 const SB_REQUIRED_AMOUNT_FIELDS = [
@@ -696,6 +698,7 @@ export const SuretyBondSchema = z.object({
     bondDate: z.string().optional(),
     bondStartDate: z.string().optional(),
     bondEndDate: z.string().optional(),
+    bondValidity: z.string().optional(),
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),
     suretyAuthorizationLetter: z.array(z.string()).optional(),

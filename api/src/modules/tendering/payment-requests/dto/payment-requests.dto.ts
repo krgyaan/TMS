@@ -303,6 +303,7 @@ const suretyBondDetails = z.object({
     bondDate: optionalString,
     bondStartDate: requiredString('Bond Start Date'),
     bondEndDate: requiredString('Bond End Date'),
+    bondValidity: requiredString('Bond Validity'),
 
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),

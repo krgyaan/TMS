@@ -84,6 +84,7 @@ export class SuretyBondService {
             paymentLink: instrumentSuretyBondDetails.paymentLink,
             bondStartDate: instrumentSuretyBondDetails.bondStartDate,
             bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+            bondValidity: instrumentSuretyBondDetails.bondValidity,
             totalCharges: instrumentSuretyBondDetails.totalCharges,
         };
     }
@@ -102,6 +103,7 @@ export class SuretyBondService {
             paymentLink: row.paymentLink || null,
             bondStartDate: row.bondStartDate ? new Date(row.bondStartDate) : null,
             bondEndDate: row.bondEndDate ? new Date(row.bondEndDate) : null,
+            bondValidity: row.bondValidity ? new Date(row.bondValidity) : null,
             totalCharges: row.totalCharges != null ? Number(row.totalCharges) : null,
             expiry: this.deriveExpiry(row.bondEndDate),
             status: row.status || null,
@@ -142,6 +144,9 @@ export class SuretyBondService {
                     break;
                 case 'bondEndDate':
                     orderClause = direction(instrumentSuretyBondDetails.bondEndDate);
+                    break;
+                case 'bondValidity':
+                    orderClause = direction(instrumentSuretyBondDetails.bondValidity);
                     break;
                 default:
                     orderClause = direction(paymentInstruments.createdAt);
@@ -258,6 +263,7 @@ export class SuretyBondService {
                 bondDate: instrumentSuretyBondDetails.bondDate,
                 bondStartDate: instrumentSuretyBondDetails.bondStartDate,
                 bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                bondValidity: instrumentSuretyBondDetails.bondValidity,
                 nbiDocument: instrumentSuretyBondDetails.nbiDocument,
                 indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
                 suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
@@ -314,6 +320,7 @@ export class SuretyBondService {
             bondDate: result.bondDate || null,
             bondStartDate: result.bondStartDate || null,
             bondEndDate: result.bondEndDate || null,
+            bondValidity: result.bondValidity || null,
             nbiDocument: result.nbiDocument ?? [],
             indemnityAgreement: result.indemnityAgreement ?? [],
             suretyAuthorizationLetter: result.suretyAuthorizationLetter ?? [],
