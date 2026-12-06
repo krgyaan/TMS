@@ -126,6 +126,7 @@ import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
 import { PaymentRequestModule } from "./modules/operations/payment-requests/payment-request.module";
 import { ProjectDashboardModule } from "./modules/operations/projects/project-dashboard.module";
+import { ProjectRfqsModule } from "./modules/operations/project-rfqs/project-rfq.module";
 import { PurchaseInvoiceModule } from "./modules/operations/purchase-invoices/purchase-invoice.module";
 import { PurchaseOrderModule } from "./modules/operations/purchase-orders/purchase-order.module";
 import { InventoryModule } from "./modules/operations/inventory/inventory.module";
@@ -264,6 +265,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         WoQueriesModule,
         KickOffMeetingModule,
         ProjectDashboardModule,
+        ProjectRfqsModule,
         FollowupSchedulerModule,
         LeadFollowupSchedulerModule,
         PqrModule,
