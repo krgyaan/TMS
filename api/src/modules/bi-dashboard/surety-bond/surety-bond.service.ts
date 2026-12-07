@@ -345,7 +345,7 @@ export class SuretyBondService {
                     issueDate: bondStartDate,
                     expiryDate: bondEndDate,
                     action: 2,
-                    status: 'Payment Done',
+                    status: 'BOND_CREATED',
                     isActive: true,
                 })
                 .returning();
@@ -467,7 +467,11 @@ export class SuretyBondService {
             throw new BadRequestException('Accounts action is not available for old entries');
         }
 
-        if (row.instrument.status === 'ACCOUNTS_FORM_ACCEPTED' || row.instrument.status === 'ACCOUNTS_FORM_REJECTED') {
+        if (
+            row.instrument.status === 'ACCOUNTS_FORM_ACCEPTED' ||
+            row.instrument.status === 'ACCOUNTS_FORM_REJECTED' ||
+            row.instrument.status === 'BOND_CREATED'
+        ) {
             throw new BadRequestException('Accounts form has already been processed');
         }
 

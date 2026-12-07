@@ -248,6 +248,8 @@ export interface SuretyBondDocumentsData {
     instrumentId: number;
     requestId: number;
     amount: number | null;
+    status: string;
+    action: number | null;
     issueDate: string | null;
     expiryDate: string | null;
     applicationNo: string | null;

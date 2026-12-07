@@ -32,8 +32,7 @@ const STATUS_LABELS: Record<string, string> = {
     PENDING: 'Pending',
     ACCOUNTS_FORM_ACCEPTED: 'Accepted',
     ACCOUNTS_FORM_REJECTED: 'Rejected',
-    PAYMENT_DONE: 'Payment Done',
-    'Payment Done': 'Payment Done',
+    BOND_CREATED: 'Bond Created',
     CANCELLED: 'Cancelled',
 };
 

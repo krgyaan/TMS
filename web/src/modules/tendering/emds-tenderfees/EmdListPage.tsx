@@ -520,7 +520,10 @@ const EmdsAndTenderFeesPage = () => {
                         label: 'Upload Documents',
                         icon: <Upload className="w-4 h-4" />,
                         onClick: (r) => navigate(paths.tendering.emdsSuretyBondDocuments(r.instrumentId!)),
-                        visible: (r) => r.instrumentType === 'Surety Bond' && !!r.instrumentId,
+                        visible: (r) =>
+                            r.instrumentType === 'Surety Bond' &&
+                            !!r.instrumentId &&
+                            (r.instrumentStatus === 'ACCOUNTS_FORM_ACCEPTED' || r.instrumentStatus === 'BOND_CREATED'),
                     });
                 }
                 const ActionRenderer = createActionColumnRenderer(actions);

@@ -983,6 +983,8 @@ export class PaymentRequestsCommandService {
                 instrumentId: paymentInstruments.id,
                 requestId: paymentInstruments.requestId,
                 amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                action: paymentInstruments.action,
                 issueDate: paymentInstruments.issueDate,
                 expiryDate: paymentInstruments.expiryDate,
                 applicationNo: instrumentSuretyBondDetails.applicationNo,
@@ -1026,13 +1028,21 @@ export class PaymentRequestsCommandService {
 
     async updateSuretyBondDocuments(instrumentId: number, body: Record<string, any>) {
         const [instrument] = await this.db
-            .select({ id: paymentInstruments.id, instrumentType: paymentInstruments.instrumentType })
+            .select({
+                id: paymentInstruments.id,
+                instrumentType: paymentInstruments.instrumentType,
+                status: paymentInstruments.status,
+            })
             .from(paymentInstruments)
             .where(eq(paymentInstruments.id, instrumentId))
             .limit(1);
 
         if (!instrument || instrument.instrumentType !== 'Surety Bond') {
             throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        if (instrument.status !== 'ACCOUNTS_FORM_ACCEPTED' && instrument.status !== 'BOND_CREATED') {
+            throw new BadRequestException('Accounts form must be accepted before uploading documents');
         }
 
         const toText = (value: unknown): string | null => {
@@ -1116,6 +1126,8 @@ export class PaymentRequestsCommandService {
                 .set({
                     issueDate: bondStartDate,
                     expiryDate: bondEndDate,
+                    status: 'BOND_CREATED',
+                    action: 2,
                     updatedAt: new Date(),
                 })
                 .where(eq(paymentInstruments.id, instrumentId));

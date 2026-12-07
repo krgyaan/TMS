@@ -102,6 +102,7 @@ export default function SuretyBondActionPage() {
         data?.decision ||
             data?.status === 'ACCOUNTS_FORM_ACCEPTED' ||
             data?.status === 'ACCOUNTS_FORM_REJECTED' ||
+            data?.status === 'BOND_CREATED' ||
             data?.requestType === 'Old Entries',
     );
 

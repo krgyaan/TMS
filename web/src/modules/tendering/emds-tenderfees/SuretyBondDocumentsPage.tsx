@@ -170,6 +170,34 @@ export default function SuretyBondDocumentsPage() {
         );
     }
 
+    const canEdit = data.status === 'ACCOUNTS_FORM_ACCEPTED' || data.status === 'BOND_CREATED';
+
+    if (!canEdit) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Surety Bond Documents</CardTitle>
+                    <CardDescription className="text-sm text-muted-foreground">
+                        Accounts form must be accepted before uploading documents.
+                    </CardDescription>
+                    <CardAction>
+                        <Button variant="outline" onClick={() => navigate(-1)}>
+                            <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                        </Button>
+                    </CardAction>
+                </CardHeader>
+                <CardContent>
+                    <Alert>
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>
+                            This Surety Bond has not been accepted by accounts yet. Please complete the Accounts Form action first.
+                        </AlertDescription>
+                    </Alert>
+                </CardContent>
+            </Card>
+        );
+    }
+
     return (
         <Card>
             <CardHeader>
