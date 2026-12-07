@@ -332,7 +332,12 @@ export class PaymentRequestsCommandService {
      * - Update tender status to 5 if tender_id exists
      */
     private async handleBackgroundOperations(
-        results: Array<{ request: any; instrument: any; isAutoCreatedCheque?: boolean }>,
+        results: Array<{
+            request: any;
+            instrument: any;
+            isAutoCreatedCheque?: boolean;
+            isAutoCreatedMakerRequest?: boolean;
+        }>,
         tenderId: number,
         tender: any,
         userId: number | undefined,
@@ -341,12 +346,22 @@ export class PaymentRequestsCommandService {
     ): Promise<void> {
         try {
             // Send email notifications for each instrument
-            for (const { request, instrument, isAutoCreatedCheque } of results) {
+            const processedSuretyBondIds = new Set<number>();
+            for (const { request, instrument, isAutoCreatedCheque, isAutoCreatedMakerRequest } of results) {
                 try {
                     const mode = instrument.instrumentType;
 
                     if (!isAutoCreatedCheque && mode === 'DD') {
                         continue;
+                    }
+
+                    // The maker-request entry reuses the same Surety Bond instrument,
+                    // so skip it to avoid sending the request email twice.
+                    if (mode === 'Surety Bond') {
+                        if (isAutoCreatedMakerRequest || processedSuretyBondIds.has(instrument.id)) {
+                            continue;
+                        }
+                        processedSuretyBondIds.add(instrument.id);
                     }
 
                     if (mode === 'BG') {
