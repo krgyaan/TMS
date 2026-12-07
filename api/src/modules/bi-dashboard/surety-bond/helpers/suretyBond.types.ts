@@ -1,7 +1,10 @@
-export type SuretyBondDashboardTab = 'all' | 'online' | 'offline' | 'expiring';
+export type SuretyBondDashboardTab = 'pending' | 'created' | 'rejected' | 'expired' | 'refunded';
+
+export type SuretyBondTeamTab = 'all' | 'AC' | 'DC';
 
 export type SuretyBondDashboardFilters = {
     tab?: SuretyBondDashboardTab;
+    teamId?: number;
     page?: number;
     limit?: number;
     sortBy?: string;
@@ -43,8 +46,9 @@ export interface SuretyBondDashboardRow {
 }
 
 export interface SuretyBondDashboardCounts {
-    all: number;
-    online: number;
-    offline: number;
-    expiring: number;
+    pending: number;
+    created: number;
+    rejected: number;
+    expired: number;
+    refunded: number;
 }

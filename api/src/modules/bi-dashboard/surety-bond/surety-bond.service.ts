@@ -35,19 +35,30 @@ export class SuretyBondService {
         return end.getTime() < Date.now() ? 'Expired' : 'Valid';
     }
 
-    private buildConditions(tab?: string) {
+    private buildConditions(tab?: string, teamId?: number) {
         const conditions: any[] = [
             eq(paymentInstruments.instrumentType, 'Surety Bond'),
             eq(paymentInstruments.isActive, true),
             sql`${paymentRequests.purpose} NOT IN ('Tender Fee', 'Processing Fee')`,
         ];
 
-        if (tab === 'online') {
-            conditions.push(eq(instrumentSuretyBondDetails.bondType, 'ONLINE'));
-        } else if (tab === 'offline') {
-            conditions.push(eq(instrumentSuretyBondDetails.bondType, 'OFFLINE'));
-        } else if (tab === 'expiring') {
-            conditions.push(sql`${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} <= (now() + interval '30 days')`);
+        if (tab === 'pending') {
+            conditions.push(sql`${paymentInstruments.status} IN ('PENDING', 'ACCOUNTS_FORM_ACCEPTED')`);
+        } else if (tab === 'created') {
+            conditions.push(eq(paymentInstruments.status, 'BOND_CREATED'));
+        } else if (tab === 'rejected') {
+            conditions.push(eq(paymentInstruments.status, 'ACCOUNTS_FORM_REJECTED'));
+        } else if (tab === 'expired') {
+            conditions.push(
+                sql`${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} < CURRENT_DATE`,
+            );
+        } else if (tab === 'refunded') {
+            // Placeholder: no Surety Bond refund source is defined yet.
+            conditions.push(sql`false`);
+        }
+
+        if (teamId) {
+            conditions.push(sql`COALESCE(${tenderInfos.team}, ${users.team}) = ${teamId}`);
         }
 
         return conditions;
@@ -176,13 +187,14 @@ export class SuretyBondService {
             sortBy?: string;
             sortOrder?: 'asc' | 'desc';
             search?: string;
+            teamId?: number;
         },
     ): Promise<PaginatedResult<SuretyBondDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
         const offset = (page - 1) * limit;
 
-        const conditions = this.buildConditions(tab);
+        const conditions = this.buildConditions(tab, options?.teamId);
         this.applyCommonFilters(conditions, options);
         const whereClause = and(...conditions);
 
@@ -247,7 +259,7 @@ export class SuretyBondService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id));
 
-        if (options?.search?.trim()) {
+        if (options?.search?.trim() || options?.teamId) {
             countQueryBuilder = countQueryBuilder
                 .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
                 .leftJoin(users, eq(users.id, paymentRequests.requestedBy));
@@ -259,8 +271,8 @@ export class SuretyBondService {
         return wrapPaginatedResponse(rows.map((row) => this.mapRow(row)), total, page, limit);
     }
 
-    async getExportData(tab?: string): Promise<{ data: any[] }> {
-        const conditions = this.buildConditions(tab);
+    async getExportData(tab?: string, options?: { teamId?: number }): Promise<{ data: any[] }> {
+        const conditions = this.buildConditions(tab, options?.teamId);
         this.applyCommonFilters(conditions);
 
         const rows = await this.db
@@ -279,30 +291,29 @@ export class SuretyBondService {
         return { data: rows.map((row) => this.mapRow(row)) };
     }
 
-    async getDashboardCounts(): Promise<SuretyBondDashboardCounts> {
-        const baseWhere = and(
-            eq(paymentInstruments.instrumentType, 'Surety Bond'),
-            eq(paymentInstruments.isActive, true),
-            sql`${paymentRequests.purpose} NOT IN ('Tender Fee', 'Processing Fee')`,
-        );
+    async getDashboardCounts(teamId?: number): Promise<SuretyBondDashboardCounts> {
+        const baseWhere = and(...this.buildConditions(undefined, teamId));
 
         const [counts] = await this.db
             .select({
-                all: sql<number>`count(distinct ${paymentInstruments.id})`,
-                online: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondType} = 'ONLINE')`,
-                offline: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondType} = 'OFFLINE')`,
-                expiring: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} <= (now() + interval '30 days'))`,
+                pending: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${paymentInstruments.status} IN ('PENDING', 'ACCOUNTS_FORM_ACCEPTED'))`,
+                created: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${paymentInstruments.status} = 'BOND_CREATED')`,
+                rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${paymentInstruments.status} = 'ACCOUNTS_FORM_REJECTED')`,
+                expired: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} < CURRENT_DATE)`,
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .where(baseWhere);
 
         return {
-            all: Number(counts?.all ?? 0),
-            online: Number(counts?.online ?? 0),
-            offline: Number(counts?.offline ?? 0),
-            expiring: Number(counts?.expiring ?? 0),
+            pending: Number(counts?.pending ?? 0),
+            created: Number(counts?.created ?? 0),
+            rejected: Number(counts?.rejected ?? 0),
+            expired: Number(counts?.expired ?? 0),
+            refunded: 0,
         };
     }
 

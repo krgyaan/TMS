@@ -26,6 +26,7 @@ export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => 
         search: filters?.search,
         sortBy: filters?.sortBy,
         sortOrder: filters?.sortOrder,
+        teamId: filters?.teamId,
     };
 
     return useQuery<PaginatedResult<SuretyBondDashboardRow>>({
@@ -35,10 +36,10 @@ export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => 
     });
 };
 
-export const useSuretyBondDashboardCounts = () =>
+export const useSuretyBondDashboardCounts = (teamId?: number) =>
     useQuery<SuretyBondDashboardCounts>({
-        queryKey: suretyBondsKey.counts(),
-        queryFn: async () => suretyBondsService.getCounts(),
+        queryKey: [...suretyBondsKey.counts(), teamId ?? 'all'],
+        queryFn: async () => suretyBondsService.getCounts(teamId),
     });
 
 export const useSuretyBondDetails = (id: number) =>

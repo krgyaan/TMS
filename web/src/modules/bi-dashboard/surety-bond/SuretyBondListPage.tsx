@@ -18,16 +18,23 @@ import { formatDate } from '@/hooks/useFormatedDate';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
 import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CalendarClock, Edit, Eye, FileX2, History, Link as LinkIcon, Search, Shield, Wifi, WifiOff } from 'lucide-react';
-import { useMemo } from 'react';
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, Edit, Eye, FileX2, History, Link as LinkIcon, RotateCcw, Search, Shield, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { SuretyBondDashboardRow, SuretyBondDashboardTab } from './helpers/suretyBond.types';
+import type { SuretyBondDashboardRow, SuretyBondDashboardTab, SuretyBondTeamTab } from './helpers/suretyBond.types';
 
 const TABS_CONFIG: Array<{ key: SuretyBondDashboardTab; name: string; icon: React.ReactNode; description: string }> = [
-    { key: 'all', name: 'All', icon: <Shield className="h-4 w-4" />, description: 'All surety bonds' },
-    { key: 'online', name: 'Online', icon: <Wifi className="h-4 w-4" />, description: 'Online surety bonds' },
-    { key: 'offline', name: 'Offline', icon: <WifiOff className="h-4 w-4" />, description: 'Offline surety bonds' },
-    { key: 'expiring', name: 'Expiring', icon: <CalendarClock className="h-4 w-4" />, description: 'Bonds expiring within 30 days' },
+    { key: 'pending', name: 'Pending', icon: <Clock className="h-4 w-4" />, description: 'Pending surety bonds' },
+    { key: 'created', name: 'Created', icon: <CheckCircle2 className="h-4 w-4" />, description: 'Created surety bonds' },
+    { key: 'rejected', name: 'Rejected', icon: <XCircle className="h-4 w-4" />, description: 'Rejected surety bonds' },
+    { key: 'expired', name: 'Expired', icon: <CalendarClock className="h-4 w-4" />, description: 'Surety bonds past their end date' },
+    { key: 'refunded', name: 'Refunded', icon: <RotateCcw className="h-4 w-4" />, description: 'Refunded surety bonds' },
+];
+
+const TEAM_TABS_CONFIG: Array<{ key: SuretyBondTeamTab; name: string }> = [
+    { key: 'all', name: 'All' },
+    { key: 'AC', name: 'AC' },
+    { key: 'DC', name: 'DC' },
 ];
 
 const STATUS_LABELS: Record<string, string> = {
@@ -86,9 +93,15 @@ const SuretyBondListPage = () => {
         handlePageSizeChange,
     } = usePersistentTableState({
         storageKey: 'surety-bonds',
-        defaultTab: 'all' as SuretyBondDashboardTab,
+        defaultTab: 'pending' as SuretyBondDashboardTab,
     });
     const navigate = useNavigate();
+    const [teamTab, setTeamTab] = useState<SuretyBondTeamTab>('all');
+    const teamId = teamTab === 'all' ? undefined : teamTab === 'AC' ? 1 : 2;
+
+    useEffect(() => {
+        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    }, [teamTab, setPagination]);
 
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
@@ -116,10 +129,10 @@ const SuretyBondListPage = () => {
     });
 
     const { exportTab, setExportTab, exporting, handleExport, exportOptions } = useBiExport({
-        getAllFn: (params) => suretyBondsService.getAll(params),
-        getExportDataFn: (params) => suretyBondsService.getExportData(params),
-        tabsConfig: TABS_CONFIG.filter((tab) => tab.key !== 'all'),
-        pendingTabKey: 'all',
+        getAllFn: (params) => suretyBondsService.getAll({ ...params, teamId }),
+        getExportDataFn: (params) => suretyBondsService.getExportData({ ...params, teamId }),
+        tabsConfig: TABS_CONFIG,
+        pendingTabKey: 'pending',
         tabsWithForm: [],
         filenamePrefix: 'surety-bonds',
         flattenFormData,
@@ -138,9 +151,10 @@ const SuretyBondListPage = () => {
         sortBy: sortModel[0]?.colId,
         sortOrder: sortModel[0]?.sort,
         search: debouncedSearch || undefined,
+        teamId,
     });
 
-    const { data: counts } = useSuretyBondDashboardCounts();
+    const { data: counts } = useSuretyBondDashboardCounts(teamId);
 
     const rows = apiResponse?.data || [];
     const totalRows = apiResponse?.meta?.total || 0;
@@ -417,7 +431,13 @@ const SuretyBondListPage = () => {
                 </div>
             </CardHeader>
             <CardContent className="px-0">
-                <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as SuretyBondDashboardTab)}>
+                <Tabs
+                    value={activeTab}
+                    onValueChange={(value) => {
+                        setActiveTab(value as SuretyBondDashboardTab);
+                        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                    }}
+                >
                     <TabsList className="m-auto mb-4">
                         {tabsWithData.map((tab) => (
                             <TabsTrigger
@@ -434,18 +454,25 @@ const SuretyBondListPage = () => {
                         ))}
                     </TabsList>
 
-                    <div className="flex items-center gap-4 px-6 pb-4">
-                        <div className="flex-1 flex justify-end">
-                            <div className="relative">
-                                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="pl-8 w-64"
-                                />
-                            </div>
+                    <div className="flex flex-wrap items-center justify-between gap-4 px-6 pb-4">
+                        <Tabs value={teamTab} onValueChange={(value) => setTeamTab(value as SuretyBondTeamTab)}>
+                            <TabsList className="h-9">
+                                {TEAM_TABS_CONFIG.map((team) => (
+                                    <TabsTrigger key={team.key} value={team.key} className="text-xs px-3">
+                                        {team.name}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </Tabs>
+                        <div className="relative">
+                            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                type="text"
+                                placeholder="Search..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="pl-8 w-64"
+                            />
                         </div>
                     </div>
 

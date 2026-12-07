@@ -13,6 +13,7 @@ export class SuretyBondController {
         @Query('sortBy') sortBy?: string,
         @Query('sortOrder') sortOrder?: 'asc' | 'desc',
         @Query('search') search?: string,
+        @Query('teamId') teamId?: string,
     ) {
         return this.suretyBondService.getDashboardData(tab, {
             page: page ? parseInt(page, 10) : undefined,
@@ -20,17 +21,20 @@ export class SuretyBondController {
             sortBy,
             sortOrder,
             search,
+            teamId: teamId ? parseInt(teamId, 10) : undefined,
         });
     }
 
     @Get('dashboard/export')
-    getExportData(@Query('tab') tab?: string) {
-        return this.suretyBondService.getExportData(tab);
+    getExportData(@Query('tab') tab?: string, @Query('teamId') teamId?: string) {
+        return this.suretyBondService.getExportData(tab, {
+            teamId: teamId ? parseInt(teamId, 10) : undefined,
+        });
     }
 
     @Get('dashboard/counts')
-    getDashboardCounts() {
-        return this.suretyBondService.getDashboardCounts();
+    getDashboardCounts(@Query('teamId') teamId?: string) {
+        return this.suretyBondService.getDashboardCounts(teamId ? parseInt(teamId, 10) : undefined);
     }
 
     @Post('old-entry')
