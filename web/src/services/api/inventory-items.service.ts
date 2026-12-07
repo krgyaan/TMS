@@ -1,5 +1,5 @@
 import { BaseApiService } from "./base.service";
-import type { InventoryItem, InventoryItemPayload, InventoryItemsResponse, ItemCodePreview, ItemConversionOption } from "@/types/inventory-item.types";
+import type { InventoryItem, InventoryItemLookupResponse, InventoryItemPayload, InventoryItemsResponse, ItemCodePreview, ItemConversionOption } from "@/types/inventory-item.types";
 
 export type ItemMasterApi = "accounts" | "operations" | "master";
 
@@ -24,8 +24,17 @@ class SettingsInventoryItemsService extends InventoryItemsReadService {
     deleteItem(id: number): Promise<void> { return this.delete<void>(`/${id}`); }
 }
 
+class InventoryLookupService extends BaseApiService {
+    constructor() { super("/inventory-items"); }
+
+    lookup(params?: { search?: string; limit?: number }): Promise<InventoryItemLookupResponse> {
+        return this.get<InventoryItemLookupResponse>("/lookup", { params });
+    }
+}
+
 export const inventoryItemsService = {
     accounts: new InventoryItemsReadService("accounts"),
     operations: new InventoryItemsReadService("operations"),
     master: new SettingsInventoryItemsService("master"),
+    lookup: new InventoryLookupService(),
 };

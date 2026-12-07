@@ -1,4 +1,4 @@
-import type { PaginatedResponse } from '@/types/api.types';
+import type { PaginatedResult } from '@/types/api.types';
 import { BaseApiService } from './base.service';
 
 export interface ChecklistListParams {
@@ -9,35 +9,38 @@ export interface ChecklistListParams {
     sortOrder?: 'asc' | 'desc';
     year?: number;
     month?: number;
+    tdsSection?: string;
 }
 
-export interface TdsChecklistRow {
+export interface TdsReturnRow {
     id: number;
     projectName: string | null;
     poNumber: string | null;
+    tdsSection: string | null;
+    tdsPercentage: string | null;
     partyName: string | null;
-    sellerName: string | null;
     amount: string | null;
     tdsAmount: string;
     tdsReturnDate: string;
     invoiceDate: string | null;
 }
 
-export interface TdsChecklistSummary {
+export interface TdsReturnSummary {
     totalAmount: number;
     totalTdsAmount: number;
+    sectionWise: Array<{ section: string; percentage: number; count: number; totalAmount: number; totalTdsAmount: number }>;
 }
 
-export type TdsChecklistListResponse = PaginatedResponse<TdsChecklistRow> & {
-    summary: TdsChecklistSummary;
+export type TdsReturnListResponse = PaginatedResult<TdsReturnRow> & {
+    summary: TdsReturnSummary;
 };
 
-class TdsChecklistApiService extends BaseApiService {
+class TdsReturnApiService extends BaseApiService {
     constructor() {
-        super('/accounts/tds-checklists');
+        super('/accounts/tds-returns');
     }
 
-    async getAll(params: ChecklistListParams = {}): Promise<TdsChecklistListResponse> {
+    async getAll(params: ChecklistListParams = {}): Promise<TdsReturnListResponse> {
         const search = new URLSearchParams();
 
         if (params.page) {
@@ -61,10 +64,13 @@ class TdsChecklistApiService extends BaseApiService {
         if (params.month) {
             search.set('month', String(params.month));
         }
+        if (params.tdsSection) {
+            search.set('tdsSection', params.tdsSection);
+        }
 
         const queryString = search.toString();
-        return this.get<TdsChecklistListResponse>(queryString ? `?${queryString}` : '');
+        return this.get<TdsReturnListResponse>(queryString ? `?${queryString}` : '');
     }
 }
 
-export const tdsChecklistApi = new TdsChecklistApiService();
+export const tdsReturnApi = new TdsReturnApiService();

@@ -155,6 +155,7 @@ export default function DemandDraftActionPage() {
                             ddDate: actionFormData.ddDate ? new Date(actionFormData.ddDate).toISOString() : undefined,
                             reqNo: actionFormData.reqNo ?? undefined,
                             remarks: actionFormData.ddRemarks ?? undefined,
+                            softCopy: actionFormData.ddCopyPath ? actionFormData.ddCopyPath.split(',').filter(Boolean) : undefined,
                             courierOrg: actionFormData.courierDetails?.toOrg ?? actionFormData.courierAddressJson?.org ?? undefined,
                             courierName: actionFormData.courierAddressJson?.name ?? undefined,
                             courierPhone: actionFormData.courierAddressJson?.phone ?? undefined,

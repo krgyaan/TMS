@@ -255,7 +255,10 @@ export function TenderApprovalForm({ tenderId, relationships, isLoading: isParen
     );
 
     const emdModeOptions = useMemo(() => {
-        const options = infoSheet?.emdMode?.map(mode => ({ value: mode, label: mode })) ?? [];
+        const options = infoSheet?.emdMode?.map(mode => ({
+            value: mode,
+            label: mode === 'SB' ? 'Surety Bond' : mode,
+        })) ?? [];
         const hasExempt = options.some(o => o.value === 'exempt');
         if (!hasExempt) {
             options.push({ value: 'exempt', label: 'Exempt' });
@@ -588,9 +591,10 @@ export function TenderApprovalForm({ tenderId, relationships, isLoading: isParen
                                             <div className="flex flex-wrap gap-1">
                                                 {infoSheet.technicalWorkOrders?.map((order) => {
                                                     const filePath = order.poDocument?.[0];
+                                                    if (!filePath) return null;
                                                     return (
                                                         <Badge key={order.id} variant="outline" className="text-xs hover:bg-primary/10">
-                                                            <a href={fileUploadService.getFileUrl(filePath!)} target="_blank" rel="noopener noreferrer">
+                                                            <a href={fileUploadService.getFileUrl(filePath)} target="_blank" rel="noopener noreferrer">
                                                                 {order.projectName}
                                                             </a>
                                                         </Badge>
@@ -625,9 +629,10 @@ export function TenderApprovalForm({ tenderId, relationships, isLoading: isParen
                                             <div className="flex flex-wrap gap-1">
                                                 {infoSheet.commercialDocuments?.map((doc) => {
                                                     const filePath = doc.documentPath?.[0];
+                                                    if (!filePath) return null;
                                                     return (
                                                         <Badge key={doc.id} variant="outline" className="text-xs hover:bg-primary/10">
-                                                            <a href={fileUploadService.getFileUrl(filePath!)} target="_blank" rel="noopener noreferrer">
+                                                            <a href={fileUploadService.getFileUrl(filePath)} target="_blank" rel="noopener noreferrer">
                                                                 {doc.documentName}
                                                             </a>
                                                         </Badge>

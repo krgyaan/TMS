@@ -9,12 +9,14 @@ import {
     textField,
     jsonbField,
     bigintField,
+    optionalBigintField,
 } from '@/utils/zod-schema-generator';
 
 /**
  * RFQ Item Schema - Based on rfqItems table
  */
 export const RfqItemSchema = z.object({
+    inventoryItemId: optionalBigintField(1),
     requirement: textField().min(1, 'Requirement is required'),
     unit: optionalTextField(64),
     qty: optionalNumber(z.coerce.number().nonnegative()),

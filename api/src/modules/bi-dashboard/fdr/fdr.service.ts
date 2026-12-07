@@ -783,24 +783,25 @@ export class FdrService {
             }
         }
 
-        // Send email notification for accounts-form (accept/reject)
-        if (body.action === "accounts-form") {
+        // Send email notification for accounts-form rejection. Acceptance no
+        // longer mails the tender executive — only the bank request goes out.
+        if (body.action === "accounts-form" && body.fdr_req !== "Accepted") {
             try {
                 await this.notificationService.sendFdrCreatedMail(instrumentId, body, user);
             } catch (error) {
-                this.logger.error(`Failed to send FDR created email for instrument ${instrumentId}:`, error);
+                this.logger.error(`Failed to send FDR rejected email for instrument ${instrumentId}:`, error);
             }
+        }
 
-            if (body.fdr_req === "Accepted") {
-                this.notificationService
-                    .sendFdrBankRequestEmail(instrumentId)
-                    .catch((error) =>
-                        this.logger.error(
-                            `FDR bank request email failed for instrument ${instrumentId}:`,
-                            error,
-                        ),
-                    );
-            }
+        if (body.action === "accounts-form" && body.fdr_req === "Accepted") {
+            this.notificationService
+                .sendFdrBankRequestEmail(instrumentId)
+                .catch((error) =>
+                    this.logger.error(
+                        `FDR bank request email failed for instrument ${instrumentId}:`,
+                        error,
+                    ),
+                );
         }
 
         // Create the courier dispatch from the address captured at request time

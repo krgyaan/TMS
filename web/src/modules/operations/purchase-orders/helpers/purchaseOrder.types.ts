@@ -43,6 +43,9 @@ export interface CreatePurchaseOrderDTO {
 }
 
 export interface CreateProductDTO {
+    inventoryItemId?: number | null;
+    itemCode?: string;
+    hsnSac?: string;
     description: string;
     qty: number;
     unit?: string;
@@ -128,6 +131,7 @@ export interface PurchaseOrderRow {
     extraChargesGst?: number;
     extraChargesTotal?: number;
     tdsPercentage?: number | string;
+    tdsSection?: string;
     tdsAmount?: number | string;
     amountAfterTds?: number | string;
     poApproved?: boolean;
@@ -155,6 +159,7 @@ export interface SubmitTlApprovalDTO {
 export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
 }
 

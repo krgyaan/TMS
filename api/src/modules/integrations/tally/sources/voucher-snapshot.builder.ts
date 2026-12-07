@@ -25,6 +25,7 @@ export type VoucherProblemCode =
     | "BLOCKED_CATEGORY"
     | "UNMAPPED_CATEGORY"
     | "INACTIVE_CATEGORY_LEDGER"
+    | "MISSING_TRANSFER_LEDGER"
     | "MISSING_AMOUNT"
     | "INVALID_AMOUNT"
     | "NON_POSITIVE_AMOUNT"
@@ -53,6 +54,7 @@ export interface VoucherLineInput {
     categoryId: number | null;
     categoryName?: string | null;
     categoryBlocked?: boolean;
+    categoryOverride?: boolean;
     categoryLedger?: LedgerLink | null;
     projectCode: string | null;
     dateOfExpense: Date | string | null;
@@ -94,6 +96,8 @@ export interface VoucherSnapshot {
     totalPaise: number;
     storedAmountPaise: number | null;
     fingerprint: string;
+    /** Hash without the resolved posting ledger, kept so pre-upgrade rows still match. */
+    legacyFingerprint: string;
     postable: boolean;
     problems: VoucherProblem[];
 }
@@ -187,7 +191,7 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
         if (line.categoryId === null) {
             categoryUsable = false;
             problems.push({ code: "MISSING_CATEGORY", message: `${label} has no category`, imprestId: line.imprestId });
-        } else if (line.categoryBlocked === true || isBlockedCategory(config, line.categoryId)) {
+        } else if (!line.categoryOverride && (line.categoryBlocked === true || isBlockedCategory(config, line.categoryId))) {
             categoryUsable = false;
             problems.push({
                 code: "BLOCKED_CATEGORY",
@@ -246,9 +250,11 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
             problems.push({ code: "NON_POSITIVE_AMOUNT", message: `${label} amount must be positive`, imprestId: line.imprestId });
         }
 
-        const costCentre = resolveCostCentre(line.projectCode);
+        // Cost-centre: transfer category (22) is exempt; all other lines need a project code.
+        const isTransfer = line.categoryId !== null && line.categoryId === 22;
+        const costCentre = isTransfer ? "" : resolveCostCentre(line.projectCode);
 
-        if (costCentre === null) {
+        if (!isTransfer && costCentre === null) {
             problems.push({ code: "MISSING_COST_CENTRE", message: `${label} has no project code`, imprestId: line.imprestId });
         }
 
@@ -266,12 +272,17 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
             });
         }
 
-        if (category && categoryUsable && costCentre && amountPaise !== null && amountPaise > 0) {
+        // For transfer categories, cost-centre is optional; for all other lines it must be present.
+        const lineHasCostCentre = isTransfer || costCentre !== null;
+        // For transfer categories the cost-centre is empty; for all other lines it is required.
+        const lineCostCentre = isTransfer ? "" : costCentre;
+
+        if (category && categoryUsable && lineCostCentre !== null && amountPaise !== null && amountPaise > 0) {
             postingLines.push({
                 imprestId: line.imprestId,
                 ledger: category.ledger,
                 ledgerGroup: category.group,
-                costCentre,
+                costCentre: lineCostCentre,
                 amountPaise,
             });
         }
@@ -286,29 +297,42 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
         });
     }
 
-    const voucherDate = fromDate ? toTallyDate(fromDate) : null;
+    // Tally voucher date = last day of the expense week.
+    const voucherDate = toDate ? toTallyDate(toDate) : null;
+    // Fingerprints stay on the start date so existing tally_sync_ledger rows
+    // (created before the end-date policy) are not treated as changed.
+    const fingerprintDate = fromDate ? toTallyDate(fromDate) : null;
 
-    const fingerprint = createHash("sha256")
-        .update(
-            JSON.stringify({
-                entityType: "imprest_voucher",
-                entityId: String(voucher.voucherId),
-                voucherCode: voucher.voucherCode,
-                employeeId: voucher.employeeId,
-                creditLedger,
-                voucherDate,
-                storedAmountPaise,
-                lines: orderedLines.map(line => ({
-                    imprestId: line.imprestId,
-                    categoryId: line.categoryId,
-                    amount: rawText(line.amount),
-                    projectCode: resolveCostCentre(line.projectCode),
-                    date: lineDates.get(line.imprestId) ?? null,
-                    approvalStatus: line.approvalStatus,
-                })),
-            })
-        )
-        .digest("hex");
+    const postingLedgerByImprest = new Map(postingLines.map(line => [line.imprestId, line.ledger] as const));
+
+    const fingerprintPayload = {
+        entityType: "imprest_voucher",
+        entityId: String(voucher.voucherId),
+        voucherCode: voucher.voucherCode,
+        employeeId: voucher.employeeId,
+        creditLedger,
+        voucherDate: fingerprintDate,
+        storedAmountPaise,
+        lines: orderedLines.map(line => ({
+            imprestId: line.imprestId,
+            categoryId: line.categoryId,
+            amount: rawText(line.amount),
+            projectCode: resolveCostCentre(line.projectCode),
+            date: lineDates.get(line.imprestId) ?? null,
+            approvalStatus: line.approvalStatus,
+            // A manual ledger override changes the journal even when the
+            // category does not, so it belongs in the fingerprint.
+            ledger: postingLedgerByImprest.get(line.imprestId) ?? null,
+        })),
+    };
+
+    const hash = (payload: object) => createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+
+    const fingerprint = hash(fingerprintPayload);
+    const legacyFingerprint = hash({
+        ...fingerprintPayload,
+        lines: fingerprintPayload.lines.map(({ ledger: _ledger, ...line }) => line),
+    });
 
     return {
         voucherId: voucher.voucherId,
@@ -324,6 +348,7 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
         totalPaise,
         storedAmountPaise,
         fingerprint,
+        legacyFingerprint,
         postable: problems.length === 0,
         problems,
     };

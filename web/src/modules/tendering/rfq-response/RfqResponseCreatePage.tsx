@@ -205,15 +205,19 @@ export default function RfqResponseCreatePage() {
                                     <table className="w-full text-xs text-left border-collapse">
                                         <thead>
                                             <tr className="bg-muted border-b border-muted text-[10px] uppercase font-semibold text-muted-foreground">
-                                                <th className="p-2.5 pl-3">Item Description</th>
-                                                <th className="p-2.5 w-20">Unit</th>
-                                                <th className="p-2.5 w-20 text-right pr-3">Qty</th>
+                                                <th className="p-2.5 pl-3 w-24">Item Code</th>
+                                                <th className="p-2.5">Item Description</th>
+                                                <th className="p-2.5 w-20">HSN/SAC</th>
+                                                <th className="p-2.5 w-16">Unit</th>
+                                                <th className="p-2.5 w-16 text-right pr-3">Qty</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {rfqData.items.map((item: any, idx: number) => (
                                                 <tr key={item.id || idx} className="border-b border-muted last:border-0 hover:bg-muted/30 transition-colors text-foreground">
-                                                    <td className="p-2.5 pl-3 font-medium">{item.requirement}</td>
+                                                    <td className="p-2.5 pl-3 font-mono text-[10px] text-muted-foreground">{item.itemCode || '-'}</td>
+                                                    <td className="p-2.5 font-medium">{item.requirement}</td>
+                                                    <td className="p-2.5 text-muted-foreground">{item.hsnSac || '-'}</td>
                                                     <td className="p-2.5 text-muted-foreground">{item.unit || '-'}</td>
                                                     <td className="p-2.5 text-right pr-3 font-semibold text-foreground">{item.qty || '0'}</td>
                                                 </tr>

@@ -35,6 +35,7 @@ import { useRfqResponses } from '@/hooks/api/useRfqResponses';
 import type { Rfq, RfqDashboardRow } from '../helpers/rfq.types';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/hooks/useFormatedDate';
+import { ItemCodeCombobox } from '@/components/inventory/ItemCodeCombobox';
 
 const RfqFormSchema = z.object({
     dueDate: z.coerce.date({ message: "Due date is required" }),
@@ -47,6 +48,9 @@ const RfqFormSchema = z.object({
 
     docList: z.string().optional(),
     items: z.array(z.object({
+        inventoryItemId: z.number().int().positive().nullable().optional(),
+        itemCode: z.string().max(80).nullable().optional(),
+        hsnSac: z.string().max(100).nullable().optional(),
         requirement: z.string().min(1, "Requirement is required"),
         unit: z.string().min(1, "Unit is required"),
         qty: z.number().min(0.01, "Quantity must be greater than 0"),
@@ -107,7 +111,7 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
         resolver: zodResolver(RfqFormSchema) as Resolver<FormValues>,
         defaultValues: {
             dueDate: tenderData?.dueDate ? new Date(tenderData.dueDate) : undefined,
-            items: [{ requirement: '', unit: '', qty: undefined }],
+            items: [{ requirement: '', unit: '', qty: undefined, inventoryItemId: null, itemCode: '', hsnSac: '' }],
             vendorRows: [],
             docList: '',
             scopeOfWorkPaths: [],
@@ -211,6 +215,9 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
                 dueDate: dueDateValue,
                 docList: targetData.docList || '',
                 items: targetData.items.map(i => ({
+                    inventoryItemId: i.inventoryItemId ?? null,
+                    itemCode: i.itemCode ?? '',
+                    hsnSac: i.hsnSac ?? '',
                     requirement: i.requirement,
                     unit: i.unit || '',
                     qty: Number(i.qty)
@@ -267,7 +274,9 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
             requestedOrganization: uniqueOrgIds,
             requestedVendor: uniquePersonIds,
             items: values.items.map(i => ({
-                ...i,
+                inventoryItemId: i.inventoryItemId ?? null,
+                requirement: i.requirement,
+                unit: i.unit,
                 qty: Number(i.qty) // ensure number
             })),
             documents: documents.length > 0 ? documents : undefined,
@@ -355,15 +364,19 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
                                                         <table className="w-full text-[11px] text-left border-collapse">
                                                             <thead>
                                                                 <tr className="bg-muted border-b border-muted text-[10px] uppercase font-semibold text-muted-foreground">
-                                                                    <th className="p-2 pl-3">Item Description</th>
-                                                                    <th className="p-2 w-20">Unit</th>
-                                                                    <th className="p-2 w-20 text-right pr-3">Qty</th>
+                                                                    <th className="p-2 pl-3 w-24">Item Code</th>
+                                                                    <th className="p-2">Item Description</th>
+                                                                    <th className="p-2 w-20">HSN/SAC</th>
+                                                                    <th className="p-2 w-16">Unit</th>
+                                                                    <th className="p-2 w-16 text-right pr-3">Qty</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
                                                                 {rfq.items.map((item, idx) => (
                                                                     <tr key={item.id || idx} className="border-b border-muted last:border-0 hover:bg-muted/30 transition-colors text-foreground">
-                                                                        <td className="p-2 pl-3 font-medium">{item.requirement}</td>
+                                                                        <td className="p-2 pl-3 font-mono text-[10px] text-muted-foreground">{item.itemCode || '-'}</td>
+                                                                        <td className="p-2 font-medium">{item.requirement}</td>
+                                                                        <td className="p-2 text-muted-foreground">{item.hsnSac || '-'}</td>
                                                                         <td className="p-2 text-muted-foreground">{item.unit || '-'}</td>
                                                                         <td className="p-2 text-right pr-3 font-semibold text-foreground">{item.qty || '0'}</td>
                                                                     </tr>
@@ -557,7 +570,7 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <h3 className="text-lg font-semibold">Requirements</h3>
-                                <Button type="button" variant="secondary" size="sm" onClick={() => appendItem({ requirement: '', unit: '', qty: 0 })}>
+                                <Button type="button" variant="secondary" size="sm" onClick={() => appendItem({ requirement: '', unit: '', qty: 0, inventoryItemId: null, itemCode: '', hsnSac: '' })}>
                                     <Plus className="h-4 w-4 mr-2" /> Add Item
                                 </Button>
                             </div>
@@ -565,23 +578,49 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
 
                             <div className="space-y-3">
                                 {itemFields.map((field, index) => (
-                                    <div key={field.id} className="flex items-center gap-4 p-3 border rounded-md bg-muted/5 group">
-                                        <div className="flex-1">
+                                    <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 items-end gap-3 p-3 border rounded-md bg-muted/5 group">
+                                        <div className="md:col-span-3">
+                                            <div className="mb-1 flex min-h-4 items-center justify-between gap-2">
+                                                <span className="text-xs font-medium text-muted-foreground">{index === 0 ? "Item Code" : ""}</span>
+                                                {form.watch(`items.${index}.hsnSac`) && (
+                                                    <span className="text-[10px] text-muted-foreground">HSN/SAC: {form.watch(`items.${index}.hsnSac`)}</span>
+                                                )}
+                                            </div>
+                                            <ItemCodeCombobox
+                                                value={form.watch(`items.${index}.itemCode`)}
+                                                onSelect={(item) => {
+                                                    if (!item) {
+                                                        form.setValue(`items.${index}.inventoryItemId`, null, { shouldDirty: true });
+                                                        form.setValue(`items.${index}.itemCode`, "", { shouldDirty: true });
+                                                        form.setValue(`items.${index}.hsnSac`, "", { shouldDirty: true });
+                                                        return;
+                                                    }
+                                                    form.setValue(`items.${index}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                    form.setValue(`items.${index}.itemCode`, item.itemCode, { shouldDirty: true });
+                                                    form.setValue(`items.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                    if (!form.getValues(`items.${index}.requirement`)?.trim()) {
+                                                        form.setValue(`items.${index}.requirement`, item.itemName, { shouldDirty: true });
+                                                    }
+                                                    form.setValue(`items.${index}.unit`, item.unit, { shouldDirty: true });
+                                                }}
+                                            />
+                                        </div>
+                                        <div className="md:col-span-4">
                                             <FieldWrapper control={form.control} name={`items.${index}.requirement`} label={index === 0 ? "Requirement" : undefined}>
                                                 {(f) => <Input {...f} placeholder="Item description..." />}
                                             </FieldWrapper>
                                         </div>
-                                        <div className="w-48">
+                                        <div className="md:col-span-2">
                                             <FieldWrapper control={form.control} name={`items.${index}.unit`} label={index === 0 ? "Unit" : undefined}>
                                                 {(f) => <input {...f} className="w-full h-[38px] px-2 text-sm border rounded bg-background" placeholder="Nos/Kg" />}
                                             </FieldWrapper>
                                         </div>
-                                        <div className="w-48">
+                                        <div className="md:col-span-2">
                                             <FieldWrapper control={form.control} name={`items.${index}.qty`} label={index === 0 ? "Quantity" : undefined}>
                                                 {(f) => <NumberInput {...f} placeholder="0.00" />}
                                             </FieldWrapper>
                                         </div>
-                                        <div className={index === 0 ? "pt-7" : ""}>
+                                        <div className="md:col-span-1 flex justify-end">
                                             <Button type="button" variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => removeItem(index)}>
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>

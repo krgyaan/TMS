@@ -1,4 +1,5 @@
-import { pgTable, bigserial, bigint, varchar, text, timestamp, integer, numeric, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, text, timestamp, integer, numeric, jsonb, index } from "drizzle-orm/pg-core";
+import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 
 // RFQs
 export const rfqs = pgTable("rfqs", {
@@ -16,12 +17,19 @@ export const rfqs = pgTable("rfqs", {
 export const rfqItems = pgTable("rfq_items", {
     id: bigserial("id", { mode: "number" }).primaryKey(),
     rfqId: bigint("rfq_id", { mode: "number" }).notNull(),
+    // Optional Item Master link; itemCode/hsnSac are snapshotted server-side.
+    inventoryItemId: bigint("inventory_item_id", { mode: "number" })
+        .references(() => inventoryItems.id, { onDelete: "set null" }),
+    itemCode: varchar("item_code", { length: 80 }),
+    hsnSac: varchar("hsn_sac", { length: 100 }),
     requirement: text("requirement").notNull(),
     unit: varchar("unit", { length: 64 }),
     qty: numeric("qty"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+}, table => ({
+    inventoryItemIdx: index("idx_rfq_items_inventory_item").on(table.inventoryItemId),
+}));
 
 // Unified RFQ Documents
 export const rfqDocuments = pgTable("rfq_documents", {

@@ -62,6 +62,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     "demand-draft": "Demand Draft",
     "bank-transfer": "Bank Transfer",
     "pay-on-portal": "Pay on Portal",
+    "surety-bond": "Surety Bond",
     "reverse-auction": "Reverse Auction",
     "bid-submissions": "Bid Submissions",
     "costing-sheets": "Costing Sheets",

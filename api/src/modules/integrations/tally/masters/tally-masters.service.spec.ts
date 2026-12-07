@@ -10,6 +10,8 @@ const created: TallyImportResult = {
     ignored: 0,
     errors: 0,
     cancelled: 0,
+    exceptions: 0,
+    voucherNumber: null,
     lineErrors: [],
     alreadyExists: false,
 };

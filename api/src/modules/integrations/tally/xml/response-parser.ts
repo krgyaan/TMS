@@ -33,12 +33,24 @@ export interface TallyMasterRecord {
     guid: string | null;
 }
 
+export interface TallyVoucherRecord {
+    date: string | null;
+    voucherNumber: string | null;
+    voucherType: string | null;
+    guid: string | null;
+    optional: boolean;
+    reference: string | null;
+    narration: string | null;
+}
+
 export interface TallyImportResult {
     created: number;
     altered: number;
     ignored: number;
     errors: number;
     cancelled: number;
+    exceptions: number;
+    voucherNumber: string | null;
     lineErrors: string[];
     alreadyExists: boolean;
 }
@@ -319,6 +331,8 @@ export function parseImportResult(xml: string, options: ParseImportOptions = {})
         ignored: toInt(record.IGNORED),
         errors: toInt(record.ERRORS),
         cancelled: toInt(record.CANCELLED),
+        exceptions: toInt(record.EXCEPTIONS),
+        voucherNumber: extractText(record.VCHNUMBER) || extractText(record.VOUCHERNUMBER) || null,
         lineErrors,
         alreadyExists: alreadyExistsErrors.length > 0,
     };
@@ -333,6 +347,14 @@ export function parseImportResult(xml: string, options: ParseImportOptions = {})
         const detail = otherErrors.length > 0 ? otherErrors.join("; ") : lineErrors.join("; ");
 
         throw new TallyLineError(`Tally rejected the import with ${result.errors} error(s)${detail ? `: ${detail}` : ""}`, { details: { errors: result.errors, lineErrors } });
+    }
+
+    if (result.exceptions > 0) {
+        const detail = lineErrors.length > 0 ? `: ${lineErrors.join("; ")}` : "";
+
+        throw new TallyLineError(`Tally rejected the import with ${result.exceptions} exception(s)${detail}`, {
+            details: { exceptions: result.exceptions, voucherNumber: result.voucherNumber, lineErrors },
+        });
     }
 
     if (parsed.status !== null && parsed.status !== 1) {
@@ -388,6 +410,49 @@ export function parseMasterList(xml: string, kind: MasterKind): TallyMasterRecor
             name,
             parent: extractText(record.PARENT) ?? extractText(record["@_PARENT"]),
             guid: extractText(record.GUID) ?? extractText(record["@_GUID"]),
+        });
+    }
+
+    return records;
+}
+
+export function parseVoucherList(xml: string): TallyVoucherRecord[] {
+    const parsed = parseResponse(xml);
+
+    assertEnvelopeOk(parsed);
+
+    if (parsed.root !== "ENVELOPE") {
+        throw new TallyProtocolError("Expected an ENVELOPE response but received a RESPONSE banner");
+    }
+
+    const nodes = collectByTag(parsed.data ?? parsed.envelope, "VOUCHER");
+    const records: TallyVoucherRecord[] = [];
+
+    for (const node of nodes) {
+        const record = asRecord(node);
+
+        if (!record) {
+            continue;
+        }
+
+        const voucherNumber = extractText(findFirstByTag(record, "VOUCHERNUMBER")) ?? extractText(record["@_VOUCHERNUMBER"]);
+        const guid = extractText(findFirstByTag(record, "GUID")) ?? extractText(record["@_GUID"]);
+        const optionalFlag = extractText(findFirstByTag(record, "ISOPTIONAL")) ?? extractText(record["@_ISOPTIONAL"]);
+        const reference = extractText(findFirstByTag(record, "REFERENCE")) ?? extractText(record["@_REFERENCE"]);
+        const narration = extractText(findFirstByTag(record, "NARRATION")) ?? extractText(record["@_NARRATION"]);
+
+        if (!voucherNumber && !guid) {
+            continue;
+        }
+
+        records.push({
+            date: extractText(findFirstByTag(record, "DATE")) ?? null,
+            voucherNumber,
+            voucherType: extractText(findFirstByTag(record, "VOUCHERTYPENAME")) ?? null,
+            guid,
+            optional: /^(yes|true|1)$/i.test((optionalFlag ?? "").trim()),
+            reference: reference || null,
+            narration: narration || null,
         });
     }
 

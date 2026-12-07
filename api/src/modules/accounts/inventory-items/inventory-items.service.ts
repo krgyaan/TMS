@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, getTableColumns, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import { inventoryItems, type InventoryItem } from "@db/schemas/accounts/inventory-items.schema";
@@ -73,6 +73,40 @@ export class InventoryItemsService {
         ]);
         const total = Number(count[0]?.count || 0);
         return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    }
+
+    /**
+     * Minimal, read-only feed for line-item pickers (WO BOQ, RFQ, PO).
+     * Only active, non-deleted items; fields are limited to what a picker
+     * displays so this can be exposed without item-master module access.
+     */
+    async lookup(options: { search?: string; limit?: number } = {}) {
+        const limit = Math.min(100, Math.max(1, options.limit && Number.isFinite(options.limit) ? Math.floor(options.limit) : 50));
+        const search = options.search?.trim();
+        const where = and(
+            isNull(inventoryItems.deletedAt),
+            eq(inventoryItems.isActive, true),
+            search ? or(
+                ilike(inventoryItems.itemCode, `%${search}%`),
+                ilike(inventoryItems.itemName, `%${search}%`),
+                ilike(inventoryItems.hsnCode, `%${search}%`),
+            ) : undefined,
+        );
+
+        const data = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                unit: inventoryItems.unit,
+                hsnCode: inventoryItems.hsnCode,
+            })
+            .from(inventoryItems)
+            .where(where)
+            .orderBy(asc(inventoryItems.itemCode))
+            .limit(limit);
+
+        return { data };
     }
 
     async findById(id: number, db: Pick<DbInstance, "select"> = this.db): Promise<ItemMasterResponse> {

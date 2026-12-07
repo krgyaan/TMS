@@ -176,6 +176,7 @@ export const instrumentDdDetails = pgTable('instrument_dd_details', {
     ddPurpose: varchar('dd_purpose', { length: 255 }), // emd_demand_drafts.dd_purpose
     ddPurposeReason: text('dd_purpose_reason'), // Reason captured for Other Payment / Other Security
     ddRemarks: text('dd_remarks'), // emd_demand_drafts.remarks
+    ddCopyPath: varchar('dd_copy_path', { length: 500 }), // Soft copy of the DD uploaded from the accounts form
 
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),
@@ -313,7 +314,6 @@ export const instrumentBgDetails = pgTable('instrument_bg_details', {
     fdrPer: decimal('fdr_per', { precision: 15, scale: 2 }), // emd_bgs.fdr_per
     fdrCopy: varchar('fdr_copy', { length: 255 }), // emd_bgs.fdr_copy
     fdrNo: varchar('fdr_no', { length: 255 }), // emd_bgs.fdr_no
-    fdrDate: date('fdr_date'), // FDR creation date captured in Accounts Form (BG) 1
     fdrValidity: date('fdr_validity'), // emd_bgs.fdr_validity
     fdrRoi: decimal('fdr_roi', { precision: 15, scale: 2 }), // emd_bgs.fdr_roi
 

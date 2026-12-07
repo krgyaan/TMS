@@ -25,11 +25,15 @@ import {
     UpdateSiteVisitSchema,
 } from './dto/lead-enquiry.dto';
 import { LeadEnquiryService } from './lead-enquiry.service';
+import { LeadFollowupWhatsappNotifier } from '@/modules/crm/leadfollowup/lead-followup-whatsapp.notifier';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('lead-enquiries')
 export class LeadEnquiryController {
-    constructor(private readonly leadEnquiryService: LeadEnquiryService) {}
+    constructor(
+        private readonly leadEnquiryService: LeadEnquiryService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
+    ) {}
 
     @Get()
     @CanRead('crm.enquiries')
@@ -164,7 +168,11 @@ export class LeadEnquiryController {
         @ValidatedBody(CreateLeadEnquirySchema) body: CreateLeadEnquiryDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.leadEnquiryService.create(body, user.sub);
+        const enquiry = await this.leadEnquiryService.create(body, user.sub);
+
+        await this.notifier.notifyEnquiryCreated({ enquiry });
+
+        return enquiry;
     }
 
     @Post('with-lead')
@@ -174,7 +182,11 @@ export class LeadEnquiryController {
         @ValidatedBody(CreateEnquiryWithLeadSchema) body: CreateEnquiryWithLeadDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.leadEnquiryService.createWithLead(body, user.sub);
+        const result = await this.leadEnquiryService.createWithLead(body, user.sub);
+
+        await this.notifier.notifyEnquiryCreated({ enquiry: result.enquiry });
+
+        return result;
     }
 
     @Patch(':id')

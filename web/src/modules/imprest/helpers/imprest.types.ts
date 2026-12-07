@@ -51,21 +51,12 @@ export type ImprestVoucherRow = {
     accountantApproval: boolean;
     accountsRemark?: string | null;
     adminRemark?: string | null;
-    proofs: InvoiceProof[];
     createdAt: string;
 };
 
 export interface ImprestVoucherListResponse extends PaginatedResult<ImprestVoucherRow> {
     fyOptions: number[];
 }
-
-export type InvoiceProof = {
-    id: number;
-    file: string;
-    ext: string;
-    type: "image" | "pdf" | "doc" | string;
-    url: string;
-};
 
 export type ImprestVoucherView = {
     voucher: {
@@ -85,7 +76,6 @@ export type ImprestVoucherView = {
         adminSignedAt: string | null;
         accountsRemark: string | null;
         adminRemark: string | null;
-        proofs: InvoiceProof[];
     };
     items: {
         id: number;
@@ -95,9 +85,144 @@ export type ImprestVoucherView = {
         projectName: string;
         remark: string;
         amount: number;
-        invoiceProof: string;
+        dateOfExpense: string | null;
     }[];
 };
+
+export type VoucherLedgerContext = "default" | "project" | "business_development";
+
+export interface VoucherLedgerInfo {
+    id: number;
+    name: string;
+    parent: string | null;
+    isActive: boolean;
+}
+
+export interface VoucherLedgerReviewItem {
+    id: number;
+    categoryId: number | null;
+    category: string | null;
+    projectId: number | null;
+    projectName: string | null;
+    projectCode: string | null;
+    projectTeam: string | null;
+    remark: string | null;
+    invoiceProof: (string | ImprestProof)[];
+    amount: number;
+    dateOfExpense: string | null;
+    context: VoucherLedgerContext;
+    autoLedger: VoucherLedgerInfo | null;
+    overrideLedger: VoucherLedgerInfo | null;
+    finalLedger: VoucherLedgerInfo | null;
+    candidates: VoucherLedgerInfo[];
+    ledgerSource: "auto" | "manual";
+    tallyLedgerId: number | null;
+    blocked: boolean;
+    problem: "BLOCKED" | "UNMAPPED" | "INACTIVE" | null;
+    reviewedBy: number | null;
+    reviewedAt: string | null;
+    ledgerNote: string | null;
+}
+
+export interface VoucherLedgerReview {
+    voucher: {
+        id: number;
+        voucherCode: string;
+        beneficiaryId: number;
+        beneficiaryName: string | null;
+        employeeName: string | null;
+        teamName: string | null;
+        amount: number;
+        validFrom: string;
+        validTo: string;
+        accountsSignedBy: string | null;
+        accountsSignedAt: string | null;
+        accountsRemark: string | null;
+        adminSignedBy: string | null;
+        adminSignedAt: string | null;
+        adminRemark: string | null;
+    };
+    items: VoucherLedgerReviewItem[];
+    editable: boolean;
+    lockReason: string | null;
+    summary: {
+        total: number;
+        auto: number;
+        manual: number;
+        blocked: number;
+        unmapped: number;
+        inactive: number;
+    };
+}
+
+export interface VoucherLedgerSaveEntry {
+    imprestId: number;
+    ledgerId: number | null;
+    note?: string | null;
+}
+
+export type TallyJournalSide = "debit" | "credit";
+
+export interface TallyJournalCostCentre {
+    name: string;
+    amountPaise: number;
+}
+
+export interface TallyJournalEntry {
+    ledger: string;
+    side: TallyJournalSide;
+    amountPaise: number;
+    costCentres: TallyJournalCostCentre[];
+}
+
+export interface TallyJournalPreview {
+    voucher: {
+        id: number;
+        voucherCode: string;
+        voucherDate: string | null;
+        employeeId: number | null;
+        employeeName: string | null;
+        validFrom: string | null;
+        validTo: string | null;
+        creditLedger: string | null;
+    };
+    entries: TallyJournalEntry[];
+    totalDebitPaise: number;
+    totalCreditPaise: number;
+    balanced: boolean;
+    postable: boolean;
+    problems: { code: string; message: string; imprestId?: number }[];
+    tallyEnabled: boolean;
+    optional: boolean;
+    narration: string;
+    reference: string;
+    syncStatus: "pending" | "posted" | "posted_optional" | "failed" | "unknown_outcome" | null;
+    tallyVoucherNumber: string | null;
+}
+
+export interface TallyVoucherPostResult {
+    voucherId: number;
+    voucherCode: string;
+    status: "posted" | "posted_optional" | "skipped" | "refused" | "blocked" | "failed" | "unknown_outcome";
+    message: string;
+    problems?: { code: string; message: string; imprestId?: number }[];
+    tallyVoucherNumber?: string | null;
+    tallyVoucherGuid?: string | null;
+    errorCode?: string | null;
+}
+
+export interface LedgerOption {
+    id: number;
+    name: string;
+    parent: string | null;
+}
+
+export interface LedgerOptionsPage {
+    data: LedgerOption[];
+    total: number;
+    page: number;
+    limit: number;
+}
 
 export interface EmployeeImprestDashboardSummaryDto {
     userName: string;
@@ -135,7 +260,7 @@ export interface ImprestPaymentHistoryRow {
 }
 
 export type ProofItem = {
-    type: "image" | "pdf";
+    type: "image" | "pdf" | "file";
     url: string;
     name: string;
 };

@@ -4,6 +4,7 @@ import { CHEQUE_DELIVERY_OPTIONS, DELIVERY_OPTIONS } from '../constants';
 const emdModeMapping: Record<string, string> = {
     BT: 'BANK_TRANSFER',
     POP: 'PORTAL',
+    SB: 'SURETY_BOND',
 };
 const normalizeMode = (val: unknown) =>
     typeof val === 'string' ? (emdModeMapping[val] ?? val) : val;
@@ -154,6 +155,27 @@ export const PaymentDetailsSchema = z.object({
     chequeCourierCity: z.string().optional(),
     chequeCourierState: z.string().optional(),
     chequeCourierPincode: z.string().optional(),
+
+    // Surety Bond fields
+    sbPurpose: z.string().optional(),
+    sbAmount: z.coerce.number().optional(),
+    applicationNo: z.string().optional(),
+    bondNo: z.string().optional(),
+    bondType: z.enum(['OFFLINE', 'ONLINE']).optional(),
+    paymentLink: z.string().nullable().optional(),
+    totalCharges: z.coerce.number().optional(),
+    stampCharges: z.coerce.number().optional(),
+    premiumCharges: z.coerce.number().optional(),
+    processingCharges: z.coerce.number().optional(),
+    bondDate: z.string().nullable().optional(),
+    bondStartDate: z.string().nullable().optional(),
+    bondEndDate: z.string().nullable().optional(),
+    bondValidity: z.string().nullable().optional(),
+    nbiDocument: z.array(z.string()).optional(),
+    indemnityAgreement: z.array(z.string()).optional(),
+    suretyAuthorizationLetter: z.array(z.string()).optional(),
+    suretyProposal: z.array(z.string()).optional(),
+    suretyBond: z.array(z.string()).optional(),
 });
 
 export const BankTransferSchema = z.object({
@@ -295,7 +317,6 @@ export const DemandDraftSchema = z.object({
     ddCourierDelDate: z.string().optional(),
     ddCourierUrgency: z.coerce.number().optional(),
     ddCourierHours: z.coerce.number().optional(),
-    ddDate: z.string().optional(),
     ddRemarks: z.string().optional(),
 }).superRefine((data, ctx) => {
     if (!data.ddFavouring || (typeof data.ddFavouring === 'string' && data.ddFavouring.trim() === '')) {
@@ -346,13 +367,6 @@ export const DemandDraftSchema = z.object({
             code: 'custom',
             message: 'Pin Code must be 6 digits',
             path: ['ddCourierPincode'],
-        });
-    }
-    if (!data.ddDate || (typeof data.ddDate === 'string' && data.ddDate.trim() === '')) {
-        ctx.addIssue({
-            code: 'custom',
-            message: 'DD Date is required',
-            path: ['ddDate'],
         });
     }
     if (data.ddAmount !== undefined && data.ddAmount < 0) {
@@ -652,6 +666,98 @@ export const ChequeSchema = z.object({
     }
 });
 
+const SB_REQUIRED_STRING_FIELDS = [
+    ['bondType', 'Bond Type'],
+    ['bondValidity', 'Bond Validity'],
+] as const;
+
+const SB_REQUIRED_AMOUNT_FIELDS = [
+    ['sbAmount', 'Amount'],
+    ['totalCharges', 'Total Charges'],
+] as const;
+
+const SB_OPTIONAL_AMOUNT_FIELDS = [
+    ['stampCharges', 'Stamp Charges'],
+    ['premiumCharges', 'Premium Charges'],
+    ['processingCharges', 'Processing Charges'],
+] as const;
+
+export const SuretyBondSchema = z.object({
+    sbPurpose: z.string().optional(),
+    sbAmount: z.coerce.number().optional(),
+    applicationNo: z.string().optional(),
+    bondNo: z.string().optional(),
+    bondType: z.enum(['OFFLINE', 'ONLINE']).optional(),
+    paymentLink: z.string().nullable().optional(),
+    totalCharges: z.coerce.number().optional(),
+    stampCharges: z.coerce.number().optional(),
+    premiumCharges: z.coerce.number().optional(),
+    processingCharges: z.coerce.number().optional(),
+    bondDate: z.string().nullable().optional(),
+    bondStartDate: z.string().nullable().optional(),
+    bondEndDate: z.string().nullable().optional(),
+    bondValidity: z.string().nullable().optional(),
+    nbiDocument: z.array(z.string()).optional(),
+    indemnityAgreement: z.array(z.string()).optional(),
+    suretyAuthorizationLetter: z.array(z.string()).optional(),
+    suretyProposal: z.array(z.string()).optional(),
+    suretyBond: z.array(z.string()).optional(),
+}).superRefine((data, ctx) => {
+    for (const [key, label] of SB_REQUIRED_STRING_FIELDS) {
+        const value = (data as Record<string, any>)[key];
+        if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} is required`,
+                path: [key],
+            });
+        }
+    }
+
+    for (const [key, label] of SB_REQUIRED_AMOUNT_FIELDS) {
+        const value = (data as Record<string, any>)[key];
+        if (value === undefined || value === null || Number.isNaN(Number(value))) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} is required`,
+                path: [key],
+            });
+        } else if (Number(value) < 0) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} cannot be negative`,
+                path: [key],
+            });
+        }
+    }
+
+    for (const [key, label] of SB_OPTIONAL_AMOUNT_FIELDS) {
+        const value = (data as Record<string, any>)[key];
+        if (value === undefined || value === null || value === '') continue;
+        if (Number.isNaN(Number(value))) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} must be a number`,
+                path: [key],
+            });
+        } else if (Number(value) < 0) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label} cannot be negative`,
+                path: [key],
+            });
+        }
+    }
+
+    if (data.bondType === 'ONLINE' && (!data.paymentLink || data.paymentLink.trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Payment Link is required for online bonds',
+            path: ['paymentLink'],
+        });
+    }
+});
+
 /**
  * Helper function to validate payment details based on the selected mode.
  * Simplifies the schema by using existing mode-specific schemas and fixing pathing issues.
@@ -688,6 +794,9 @@ const validatePaymentMode = (data: { mode?: string; details?: any }, ctx: z.Refi
             break;
         case 'CHEQUE':
             schema = ChequeSchema;
+            break;
+        case 'SURETY_BOND':
+            schema = SuretyBondSchema;
             break;
         default:
             return;
@@ -923,3 +1032,4 @@ export type DemandDraftFormValues = z.infer<typeof DemandDraftSchema>;
 export type BankGuaranteeFormValues = z.infer<typeof BankGuaranteeSchema>;
 export type FdrFormValues = z.infer<typeof FdrSchema>;
 export type ChequeFormValues = z.infer<typeof ChequeSchema>;
+export type SuretyBondFormValues = z.infer<typeof SuretyBondSchema>;

@@ -1,0 +1,80 @@
+<div style="font-family:'Century Gothic','Aptos',Calibri,Arial,Helvetica,sans-serif; font-size:11pt; line-height:1.16; color:#000000; max-width:640px;">
+    <p style="margin:0 0 10pt;"><strong>Dear Sunil,</strong></p>
+
+    <p style="margin:0 0 10pt; text-align:justify;">
+        The following cheque has been handed over to <strong>{{data.runnerName}}</strong>.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse; margin-bottom:10pt;">
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Cheque No.</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.chequeNo}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Due Date</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.dueDate}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Amount</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.amountFormatted}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Soft copy of Cheque (both sides)</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">Attached</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Receiving of the cheque handed over</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">Attached</td>
+        </tr>
+    </table>
+
+    <p style="margin:0 0 10pt; text-align:justify;">
+        <strong>Please print the prefilled Bank Format (attached)</strong> to make the following Demand Draft.<br>
+        The DD is required within <strong>{{data.timeLimit}} Hours</strong>.
+    </p>
+
+    <p style="margin:0 0 6pt;"><strong>Please submit the request to the Bank using the details below:</strong></p>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse; margin-bottom:10pt;">
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Beneficiary Name</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.beneficiaryName}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Payable at</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">{{data.payableAt}}</td>
+        </tr>
+        <tr>
+            <td style="width:220px; padding:2px 0; font-weight:bold; white-space:nowrap; vertical-align:top;">Amount</td>
+            <td style="width:8px; padding:2px 0; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:2px 0 2px 10px; vertical-align:top;">Rs. {{data.amountFormatted}}</td>
+        </tr>
+    </table>
+
+    <p style="margin:0 0 10pt; text-align:justify;">
+        Please submit the DD using the link below, keeping sufficient margin for the courier delivery time to ensure
+        the DD reaches before the due date and time:
+    </p>
+
+    <p style="margin:0 0 10pt;">
+        <a href="{{data.link}}">Accounts Form (DD)</a>
+    </p>
+
+    <p style="margin:0 0 10pt; text-align:justify;">
+        Please attach the covering letter with the DD and courier it. <em>(Pending)</em>
+    </p>
+
+    <p style="margin:0 0 10pt; font-style:italic;">"Ensuring timely operations is the only source of growth."</p>
+
+    <p style="margin:0 0 10pt;">
+        <strong>Regards,</strong><br>
+        Kailash,<br>
+        Approved by Management
+    </p>
+</div>

@@ -1,6 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { gstChecklistApi } from '@/services/api/gst-checklist.api';
-import type { ChecklistListParams } from '@/services/api/tds-checklist.api';
+
+type GstChecklistListParams = {
+    page?: number;
+    limit?: number;
+    search?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    year?: number;
+    month?: number;
+};
 
 export const GST_CHECKLIST_KEYS = {
     all: ['gstChecklists'] as const,
@@ -12,7 +21,7 @@ export const useGstChecklists = (
     pagination: { page: number; limit: number; search?: string; year?: number; month?: number } = { page: 1, limit: 50 },
     sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
 ) => {
-    const params: ChecklistListParams = {
+    const params: GstChecklistListParams = {
         page: pagination.page,
         limit: pagination.limit,
         search: pagination.search,

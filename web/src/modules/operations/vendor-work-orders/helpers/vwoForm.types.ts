@@ -34,6 +34,7 @@ export interface VendorWorkOrderRow {
     extraChargesGst?: number;
     extraChargesTotal?: number;
     tdsPercentage?: number | string;
+    tdsSection?: string;
     tdsAmount?: number | string;
     amountAfterTds?: number | string;
     woApproved?: boolean;
@@ -52,6 +53,7 @@ export interface VendorWorkOrderRow {
 export interface SetVwoApprovalDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
 }
 
@@ -84,6 +86,9 @@ export interface CreateVendorWorkOrderDTO {
     shipToGst?: string;
     shipToPan?: string;
     products: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string;
+        hsnSac?: string;
         description: string;
         qty: number;
         rate: number;
@@ -124,6 +129,9 @@ export interface UpdateVendorWorkOrderDTO {
     shipToGst?: string;
     shipToPan?: string;
     products: Array<{
+        inventoryItemId?: number | null;
+        itemCode?: string;
+        hsnSac?: string;
         description: string;
         qty: number;
         rate: number;

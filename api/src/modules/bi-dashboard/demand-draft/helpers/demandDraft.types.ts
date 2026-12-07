@@ -13,6 +13,11 @@ export interface DemandDraftDashboardRow {
     teamMember: string | null;
     expiry: string | null;
     ddStatus: string | null;
+    timer: {
+        remainingSeconds: number;
+        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        deadline: Date | null;
+    } | null;
 }
 
 export interface DemandDraftDashboardCounts {

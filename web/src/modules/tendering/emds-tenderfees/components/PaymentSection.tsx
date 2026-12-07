@@ -11,6 +11,7 @@ import { DemandDraftForm } from './DemandDraftForm';
 import { BankGuaranteeForm } from './BankGuaranteeForm';
 import { FdrForm } from './FdrForm';
 import { ChequeForm } from './ChequeForm';
+import { SuretyBondForm } from './SuretyBondForm';
 
 export type RequestType = 'TMS' | 'OTHER_THAN_TMS' | 'OTHER_THAN_TENDER' | 'OLD_ENTRY';
 
@@ -36,6 +37,8 @@ interface PaymentSectionProps {
     isEditMode?: boolean;
     defaultMode?: string;
     tenderId?: number;
+    required?: boolean;
+    hideModeSelection?: boolean;
 }
 
 const OLD_ENTRY_MODES = ['DD', 'FDR', 'BG', 'CHEQUE'];
@@ -51,6 +54,8 @@ export function PaymentSection({
     isEditMode = false,
     defaultMode,
     tenderId = 0,
+    required = true,
+    hideModeSelection = false,
 }: PaymentSectionProps) {
     console.log("PaymentSection Props:", { purpose, allowedModes, amount, type, courierData, defaultPurpose, isEditMode, defaultMode });
     const { control, watch, setValue } = useFormContext();
@@ -92,6 +97,8 @@ export function PaymentSection({
             setAmountAndPurpose(`${purpose}.details.btAmount`, `${purpose}.details.btPurpose`);
         } else if (selectedMode === 'PORTAL' || selectedMode === 'POP') {
             setAmountAndPurpose(`${purpose}.details.portalAmount`, `${purpose}.details.portalPurpose`);
+        } else if (selectedMode === 'SURETY_BOND' || selectedMode === 'SB') {
+            setAmountAndPurpose(`${purpose}.details.sbAmount`, `${purpose}.details.sbPurpose`);
         } 
         // else if (selectedMode === 'CHEQUE') {
         //     setAmountAndPurpose(`${purpose}.details.chequeAmount`, `${purpose}.details.chequePurpose`);
@@ -125,6 +132,18 @@ export function PaymentSection({
         }
     }, [selectedMode, courierData, setValue, purpose, isEditMode, watch]);
 
+    if (hideModeSelection) {
+        return (
+            <div className="border rounded-lg p-6 bg-muted/20">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold">
+                        {purpose === 'EMD' ? 'EMD' : purpose === 'TENDER_FEES' ? 'Tender Fee' : 'Processing Fee'} {amount > 0 ? `of ${formatINR(amount)}` : ''}
+                    </h3>
+                </div>
+            </div>
+        );
+    }
+
     if (filteredModes.length === 0 && type == 'TMS') {
         return (
             <div className="border rounded-lg p-6 bg-muted/20">
@@ -148,7 +167,11 @@ export function PaymentSection({
                 </h3>
             </div>
 
-            <FieldWrapper control={control} name={`${purpose}.mode`} label="Select Payment Mode">
+            <FieldWrapper
+                control={control}
+                name={`${purpose}.mode`}
+                label={required ? 'Select Payment Mode *' : 'Select Payment Mode (optional)'}
+            >
                 {() => (
                     <RadioGroup
                         value={selectedMode || ''}
@@ -180,6 +203,7 @@ export function PaymentSection({
                     {selectedMode === 'BG' && <BankGuaranteeForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} tenderId={tenderId} />}
                     {selectedMode === 'FDR' && <FdrForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} />}
                     {selectedMode === 'CHEQUE' && <ChequeForm prefix={prefix} readOnly={!isEditMode && amount > 0} />}
+                    {(selectedMode === 'SURETY_BOND' || selectedMode === 'SB') && <SuretyBondForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} />}
                 </div>
             )}
         </div>

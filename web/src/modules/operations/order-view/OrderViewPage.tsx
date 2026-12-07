@@ -232,6 +232,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
         [data?.paymentRequests]
     );
     const tdsColumnVisible = useMemo(() => (data?.paymentRequests ?? []).some(pr => pr.actualTdsDeducted != null), [data?.paymentRequests]);
+    const showInventoryColumns = useMemo(() => (data?.products ?? []).some(p => p.itemCode || p.hsnSac), [data?.products]);
     const totalPaidAfterTds = useMemo(
         () => round2((data?.paymentRequests ?? []).filter(pr => pr.status === "payment_done").reduce((s, pr) => s + Number(pr.amount ?? 0) - Number(pr.actualTdsDeducted ?? 0), 0)),
         [data?.paymentRequests]
@@ -553,7 +554,13 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     <thead>
                                         <TableRow className="bg-muted/50">
                                             <TableCell className="font-semibold text-xs uppercase">#</TableCell>
+                                            {showInventoryColumns && (
+                                                <TableCell className="font-semibold text-xs uppercase">Item Code</TableCell>
+                                            )}
                                             <TableCell className="font-semibold text-xs uppercase">Description</TableCell>
+                                            {showInventoryColumns && (
+                                                <TableCell className="font-semibold text-xs uppercase">HSN/SAC</TableCell>
+                                            )}
                                             <TableCell className="font-semibold text-xs uppercase text-right">Qty</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase text-right">Rate</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase text-right">Pre-GST</TableCell>
@@ -566,7 +573,13 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                         {data.products.map((product, idx) => (
                                             <TableRow key={product.id} className="hover:bg-muted/30">
                                                 <TableCell className="text-sm">{idx + 1}</TableCell>
+                                                {showInventoryColumns && (
+                                                    <TableCell className="text-xs font-mono text-muted-foreground">{product.itemCode || "—"}</TableCell>
+                                                )}
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{product.description}</TableCell>
+                                                {showInventoryColumns && (
+                                                    <TableCell className="text-xs text-muted-foreground">{product.hsnSac || "—"}</TableCell>
+                                                )}
                                                 <TableCell className="text-sm text-right">
                                                     {product.qty} {product.unit}
                                                 </TableCell>

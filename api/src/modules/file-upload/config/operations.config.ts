@@ -69,7 +69,7 @@ export const operationsConfigs: Record<string, FileConfig> = {
         allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"],
     },
     "project-closure": {
-        maxFiles: 10,
+        maxFiles: 35,
         maxSizeBytes: MB(25),
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp"],

@@ -4,16 +4,44 @@ import { isAbsolute } from "node:path";
 import { createSecureContext } from "node:tls";
 import { z } from "zod";
 
-const boolFromEnv = z
-    .preprocess(value => {
-        if (typeof value === "boolean") return value;
-        if (value === undefined || value === null || value === "") return false;
-        if (typeof value === "number") return value !== 0;
-        if (typeof value === "string") return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+const boolFromEnv = (fallback = false) =>
+    z
+        .preprocess(value => {
+            if (typeof value === "boolean") return value;
+            if (value === undefined || value === null || value === "") return fallback;
+            if (typeof value === "number") return value !== 0;
+            if (typeof value === "string") return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
 
-        return false;
-    }, z.boolean())
-    .default(false);
+            return fallback;
+        }, z.boolean())
+        .default(fallback);
+
+/**
+ * TALLY_VOUCHER_OPTIONAL defaults to true because optional vouchers stay out of
+ * the books. Blank values use that fallback and "false" is honoured, but an
+ * unrecognised value must not silently switch the voucher mode, so it falls
+ * back to the safe default too.
+ */
+const optionalVoucherFromEnv = (fallback = true) =>
+    z
+        .preprocess(value => {
+            if (typeof value === "boolean") return value;
+            if (value === undefined || value === null) return fallback;
+            if (typeof value === "number") return value !== 0;
+
+            if (typeof value === "string") {
+                const normalised = value.trim().toLowerCase();
+
+                if (normalised === "") return fallback;
+                if (["1", "true", "yes", "on"].includes(normalised)) return true;
+                if (["0", "false", "no", "off"].includes(normalised)) return false;
+
+                return fallback;
+            }
+
+            return fallback;
+        }, z.boolean())
+        .default(fallback);
 
 const intFromEnv = (fallback: number, min = 1) =>
     z.preprocess(value => (value === undefined || value === null || value === "" ? fallback : Number(value)), z.number().int().min(min)).default(fallback);
@@ -23,7 +51,7 @@ const rpsFromEnv = z.preprocess(value => (value === undefined || value === null 
 const MAX_CA_CERTIFICATE_BYTES = 64 * 1024;
 
 const tallyEnvSchema = z.object({
-    TALLY_ENABLED: boolFromEnv,
+    TALLY_ENABLED: boolFromEnv(),
     TALLY_BASE_URL: z.string().trim().optional(),
     TALLY_AUTH_TOKEN: z.string().optional(),
     TALLY_COMPANY: z.string().trim().optional(),
@@ -34,6 +62,7 @@ const tallyEnvSchema = z.object({
     TALLY_MAX_CONCURRENCY: intFromEnv(1),
     TALLY_MAX_RETRIES: intFromEnv(3, 0),
     TALLY_RETRY_BASE_DELAY_MS: intFromEnv(500),
+    TALLY_VOUCHER_OPTIONAL: optionalVoucherFromEnv(true),
 });
 
 export type TallyEnv = z.infer<typeof tallyEnvSchema>;
@@ -51,6 +80,8 @@ export interface TallyConfig {
     maxConcurrency: number;
     maxRetries: number;
     retryBaseDelayMs: number;
+    /** Create imprest journals as optional vouchers (not posted to books until regularized in Tally). */
+    voucherOptional: boolean;
 }
 
 const REQUIRED_WHEN_ENABLED = ["TALLY_BASE_URL", "TALLY_AUTH_TOKEN", "TALLY_COMPANY"] as const;
@@ -135,6 +166,7 @@ export function parseTallyEnv(env: Record<string, unknown>): TallyConfig {
         maxConcurrency: data.TALLY_MAX_CONCURRENCY,
         maxRetries: data.TALLY_MAX_RETRIES,
         retryBaseDelayMs: data.TALLY_RETRY_BASE_DELAY_MS,
+        voucherOptional: data.TALLY_VOUCHER_OPTIONAL,
     };
 
     if (!data.TALLY_ENABLED) {

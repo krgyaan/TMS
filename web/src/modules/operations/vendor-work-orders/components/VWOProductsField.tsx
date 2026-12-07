@@ -1,39 +1,61 @@
-import { useFieldArray, useWatch, type Control } from "react-hook-form";
+import { useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { NumberInput } from "@/components/form/NumberInput";
+import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Copy, Trash2, AlertCircle, Calculator } from "lucide-react";
+import { Plus, Copy, Trash2, AlertCircle, Calculator, Upload } from "lucide-react";
 import { calculateTotals, formatCurrency } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.mapper";
 import type { VendorWorkOrderFormValues } from "../helpers/vwoForm.schema";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ProductsCsvImportDialog } from "../../products-csv/ProductsCsvImportDialog";
+import { VWO_PRODUCTS_CSV, isBlankProductRow, type ProductsCsvRow } from "../../products-csv/productsCsv";
 
 interface VWOProductsFieldProps {
     control: Control<VendorWorkOrderFormValues>;
 }
 
 export function VWOProductsField({ control }: VWOProductsFieldProps) {
+    const { setValue, getValues } = useFormContext<VendorWorkOrderFormValues>();
     const { fields, append, remove } = useFieldArray({
         control,
         name: "products",
     });
 
+    const [isCsvOpen, setIsCsvOpen] = useState(false);
     const products = useWatch({ control, name: "products" }) || [];
 
     const calculations = useMemo(() => calculateTotals(products), [products]);
 
     const addProduct = () => {
-        append({ description: "", qty: null, rate: null, gstRate: 18 });
+        append({ inventoryItemId: null, itemCode: "", hsnSac: "", description: "", qty: null, rate: null, gstRate: 18 });
     };
 
     const duplicateProduct = (index: number) => {
         const source = products[index];
         if (!source) return;
         append({ ...source });
+    };
+
+    const importProducts = (rows: ProductsCsvRow[]) => {
+        const blankIndexes = products.flatMap((product, index) => (isBlankProductRow(product) ? [index] : []));
+        if (blankIndexes.length > 0) remove(blankIndexes);
+        append(
+            rows.map(row => ({
+                inventoryItemId: null,
+                itemCode: "",
+                hsnSac: row.hsnSac,
+                description: row.description,
+                qty: row.qty,
+                rate: row.rate,
+                gstRate: row.gstRate,
+            })),
+        );
     };
 
     return (
@@ -51,25 +73,33 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                         Add products or services to this work order
                     </p>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={addProduct}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Product
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setIsCsvOpen(true)}>
+                        <Upload className="mr-2 h-4 w-4" />
+                        Import CSV
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={addProduct}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Product
+                    </Button>
+                </div>
             </div>
 
-            <div className="rounded-md border overflow-hidden">
-                <Table>
+            <div className="rounded-md border overflow-x-auto">
+                <Table className="min-w-[1100px]">
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="w-[5%]">#</TableHead>
-                            <TableHead className="w-[50%]">Description *</TableHead>
-                            <TableHead className="w-[9%]">Qty *</TableHead>
-                            <TableHead className="w-[11%]">Rate (₹) *</TableHead>
-                            <TableHead className="w-[9%]">GST % *</TableHead>
-                            <TableHead className="w-[12%] text-right">Taxable</TableHead>
-                            <TableHead className="w-[10%] text-right">GST</TableHead>
-                            <TableHead className="w-[12%] text-right">Total</TableHead>
-                            <TableHead className="w-[5%]"></TableHead>
+                            <TableHead className="w-[3%]">#</TableHead>
+                            <TableHead className="w-[15%]">Item Code</TableHead>
+                            <TableHead className="w-[20%]">Description *</TableHead>
+                            <TableHead className="w-[9%]">HSN/SAC</TableHead>
+                            <TableHead className="w-[8%]">Qty *</TableHead>
+                            <TableHead className="w-[9%]">Rate (₹) *</TableHead>
+                            <TableHead className="w-[7%]">GST % *</TableHead>
+                            <TableHead className="w-[8%] text-right">Taxable</TableHead>
+                            <TableHead className="w-[8%] text-right">GST</TableHead>
+                            <TableHead className="w-[9%] text-right">Total</TableHead>
+                            <TableHead className="w-[4%]"></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -88,9 +118,42 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                         {index + 1}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
+                                        <ItemCodeCombobox
+                                            value={product?.itemCode ?? ""}
+                                            placeholder="Select item"
+                                            onSelect={(item) => {
+                                                if (!item) {
+                                                    setValue(`products.${index}.inventoryItemId`, null, { shouldDirty: true });
+                                                    setValue(`products.${index}.itemCode`, "", { shouldDirty: true });
+                                                    setValue(`products.${index}.hsnSac`, "", { shouldDirty: true });
+                                                    return;
+                                                }
+                                                setValue(`products.${index}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                setValue(`products.${index}.itemCode`, item.itemCode, { shouldDirty: true });
+                                                setValue(`products.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                if (!getValues(`products.${index}.description`)?.trim()) {
+                                                    setValue(`products.${index}.description`, item.itemName, { shouldDirty: true });
+                                                }
+                                            }}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.description`} label="">
                                             {(fieldProps) => (
                                                 <Textarea {...fieldProps} placeholder="Enter description" rows={2} className="min-h-[36px]" />
+                                            )}
+                                        </FieldWrapper>
+                                    </TableCell>
+                                    <TableCell className="p-1 align-top pt-2">
+                                        <FieldWrapper control={control} name={`products.${index}.hsnSac`} label="">
+                                            {(fieldProps) => (
+                                                <Input
+                                                    value={fieldProps.value ?? ""}
+                                                    onChange={(e) => fieldProps.onChange(e.target.value)}
+                                                    maxLength={100}
+                                                    placeholder="HSN/SAC"
+                                                    className="h-9 font-mono text-xs"
+                                                />
                                             )}
                                         </FieldWrapper>
                                     </TableCell>
@@ -195,7 +258,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                         })}
                         {fields.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                                <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                                     <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-40" />
                                     No products added yet. Click "Add Product" to begin.
                                 </TableCell>
@@ -204,7 +267,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                     </TableBody>
                     <TableFooter>
                         <TableRow>
-                            <TableCell colSpan={6} className="text-right font-medium">
+                            <TableCell colSpan={7} className="text-right font-medium">
                                 Subtotal
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums">
@@ -221,6 +284,12 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                     </TableFooter>
                 </Table>
             </div>
+            <ProductsCsvImportDialog
+                open={isCsvOpen}
+                onOpenChange={setIsCsvOpen}
+                config={VWO_PRODUCTS_CSV}
+                onImport={importProducts}
+            />
         </div>
     );
 }

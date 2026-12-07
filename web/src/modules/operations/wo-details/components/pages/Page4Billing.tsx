@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck } from "lucide-react";
-import { useCallback, useEffect, useMemo } from "react";
+import { ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -16,7 +16,7 @@ import { SelectField } from "@/components/form/SelectField";
 import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
-import { ItemCodeCombobox } from "@/modules/operations/wo-details/components/ItemCodeCombobox";
+import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { WIZARD_CONFIG, GST_OPTIONS, ORDER_NATURE_OPTIONS, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
 import { Page4FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
@@ -25,6 +25,9 @@ import { formToApi } from "../../helpers/woDetail.mapper";
 
 import NumberInput from "@/components/form/NumberInput";
 import type { Address, BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
+import { ProductsCsvImportDialog } from "@/modules/operations/products-csv/ProductsCsvImportDialog";
+import { WO_DETAILS_BOQ_CSV, type ProductsCsvRow } from "@/modules/operations/products-csv/productsCsv";
+import { isBlankBoqItem, mapProductsCsvRowsToBoqItems } from "../../helpers/woBoqCsv";
 
 interface Page4BillingProps extends PageFormProps {
     initialData?: Partial<Page4FormValues>;
@@ -86,6 +89,7 @@ const formatAmount = (value: number): string =>
     `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page4BillingProps) {
+    const [csvOpenFor, setCsvOpenFor] = useState<"billingBoq" | "buybackBoq" | null>(null);
     const form = useForm<Page4FormValues>({
         resolver: zodResolver(Page4FormSchema) as Resolver<Page4FormValues>,
         defaultValues: {
@@ -134,6 +138,23 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
     const billingTotals = useMemo(() => calculateBoqTotals(watchBillingBoq), [watchBillingBoq]);
 
     const buybackTotals = useMemo(() => calculateBoqTotals(watchBuybackBoq), [watchBuybackBoq]);
+
+    const importBoqRows = (namePrefix: "billingBoq" | "buybackBoq", rows: ProductsCsvRow[]) => {
+        const items = form.getValues(namePrefix) ?? [];
+        const blankIndexes = items.flatMap((item, index) => (isBlankBoqItem(item) ? [index] : []));
+        const existingItems = items.filter((item) => !isBlankBoqItem(item));
+        const firstSrNo =
+            existingItems.reduce((highest, item, index) => Math.max(highest, item.srNo ?? index + 1), 0) + 1;
+        const importedItems = mapProductsCsvRowsToBoqItems(rows, firstSrNo);
+
+        if (namePrefix === "billingBoq") {
+            if (blankIndexes.length > 0) removeBillingBoq(blankIndexes);
+            appendBillingBoq(importedItems);
+        } else {
+            if (blankIndexes.length > 0) removeBuybackBoq(blankIndexes);
+            appendBuybackBoq(importedItems);
+        }
+    };
 
     useEffect(() => {
         const subscription = form.watch((values) => {
@@ -185,6 +206,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
         namePrefix: "billingBoq" | "buybackBoq",
         onRemove: (index: number) => void,
         onAdd: () => void,
+        onImport: () => void,
         totals: BoqTotals,
         title: string,
         minRows: number = 0
@@ -230,7 +252,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                         <ItemCodeCombobox
                                             value={watchedItems?.[index]?.itemCode}
                                             onSelect={(item) => {
-                                                const prefix = `${namePrefix}.${index}`;
+                                                const prefix = `${namePrefix}.${index}` as const;
                                                 if (!item) {
                                                     form.setValue(`${prefix}.inventoryItemId`, null, { shouldDirty: true });
                                                     form.setValue(`${prefix}.itemCode`, "", { shouldDirty: true });
@@ -323,16 +345,16 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     )}
                 </table>
             </div>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={onAdd}
-            >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Row
-            </Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={onImport}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Import CSV
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={onAdd}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Row
+                </Button>
+            </div>
         </div>
     );
 
@@ -486,6 +508,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                             "billingBoq",
                             removeBillingBoq,
                             () => appendBillingBoq({ ...defaultBoqItem, srNo: billingBoqFields.length + 1 }),
+                            () => setCsvOpenFor("billingBoq"),
                             billingTotals,
                             "Billing BOQ",
                             1
@@ -514,6 +537,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                     "buybackBoq",
                                     removeBuybackBoq,
                                     () => appendBuybackBoq({ ...defaultBoqItem, srNo: buybackBoqFields.length + 1 }),
+                                    () => setCsvOpenFor("buybackBoq"),
                                     buybackTotals,
                                     "Buyback Purchase BOQ Items",
                                     0
@@ -561,6 +585,22 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     onSaveDraft={handleSaveDraftOnly}
                 />
             </form>
+            <ProductsCsvImportDialog
+                open={csvOpenFor === "billingBoq"}
+                onOpenChange={(open) => {
+                    if (!open) setCsvOpenFor(null);
+                }}
+                config={WO_DETAILS_BOQ_CSV}
+                onImport={(rows) => importBoqRows("billingBoq", rows)}
+            />
+            <ProductsCsvImportDialog
+                open={csvOpenFor === "buybackBoq"}
+                onOpenChange={(open) => {
+                    if (!open) setCsvOpenFor(null);
+                }}
+                config={WO_DETAILS_BOQ_CSV}
+                onImport={(rows) => importBoqRows("buybackBoq", rows)}
+            />
         </Form>
     );
 }

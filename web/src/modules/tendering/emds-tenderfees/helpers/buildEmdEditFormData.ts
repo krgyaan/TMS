@@ -7,6 +7,7 @@ function mapInstrumentTypeToMode(instrumentType: string | null): string | undefi
         'FDR': 'FDR',
         'BG': 'BG',
         'Cheque': 'CHEQUE',
+        'Surety Bond': 'SURETY_BOND',
     };
     return mapping[instrumentType];
 }
