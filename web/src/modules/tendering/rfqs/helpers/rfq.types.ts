@@ -2,11 +2,31 @@ import type { RfqFormValues } from './rfq.schema';
 import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
 
 /**
- * Props for RfqForm component
+ * Props for RfqForm component.
+ *
+ * The same form serves both flows:
+ *  - Tendering: pass `tenderData` (the form fetches history by tender id itself).
+ *  - Operations: pass `projectContext`, which supplies the project header, the
+ *    already-fetched RFQ history and the project-scoped create/update mutations.
  */
 export interface RfqFormProps {
-    tenderData: RfqDashboardRow; // Contains tenderNo, tenderName, rfqTo, etc.
+    tenderData?: RfqDashboardRow; // Tendering: contains tenderNo, tenderName, rfqTo, etc.
+    projectContext?: ProjectRfqContext; // Operations: project-scoped target + mutations
     initialData?: Rfq; // For Edit Mode
+}
+
+/**
+ * Everything the shared RFQ form needs to operate on a project instead of a tender.
+ */
+export interface ProjectRfqContext {
+    projectId: number;
+    projectCode: string | null;
+    projectName: string | null;
+    teamName: string | null;
+    dueDate?: Date | string | null;
+    rfqs?: Rfq[];
+    create: (payload: CreateProjectRfqDto) => Promise<unknown>;
+    update: (id: number, payload: UpdateProjectRfqDto) => Promise<unknown>;
 }
 
 export interface RfqDashboardRow {
@@ -46,7 +66,17 @@ export type RfqDashboardFilters = {
 
 export interface Rfq {
     id: number;
-    tenderId: number;
+    /** Null for Operations (project-scoped) RFQs. */
+    tenderId: number | null;
+    /** Set for Operations RFQs; null for Tendering RFQs. */
+    projectId?: number | null;
+    createdBy?: number | null;
+    project?: {
+        id: number;
+        projectCode: string | null;
+        projectName: string | null;
+        teamName: string | null;
+    } | null;
     tenderNo: string;
     tenderName: string;
     itemName: string;
@@ -131,6 +161,49 @@ export interface UpdateRfqDto {
     }>;
 }
 
+/** Create payload for an Operations (project-scoped) RFQ. */
+export interface CreateProjectRfqDto extends Omit<CreateRfqDto, 'tenderId'> {
+    projectId: number;
+}
+
+export type UpdateProjectRfqDto = UpdateRfqDto;
+
+/** Row of the cross-project Operations RFQ list (GET /project-rfqs/dashboard). */
+export interface ProjectRfqDashboardRow {
+    rfqId: number;
+    projectId: number;
+    projectCode: string | null;
+    projectName: string | null;
+    teamName: string | null;
+    batchNo: number;
+    itemSummary: string | null;
+    itemCount: number;
+    sentAt: string | null;
+    dueDate: string | null;
+    responseCount: number;
+    createdBy: number | null;
+    createdByName: string | null;
+}
+
+export type ProjectRfqTab = 'all' | 'awaiting' | 'responded' | 'overdue';
+
+export interface ProjectRfqFilters {
+    tab?: ProjectRfqTab;
+    page?: number;
+    limit?: number;
+    search?: string;
+    teamId?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+}
+
+export interface ProjectRfqDashboardCounts {
+    all: number;
+    awaiting: number;
+    responded: number;
+    overdue: number;
+}
+
 /** List row for GET /rfqs/:rfqId/responses or GET /rfqs/responses (all) */
 export interface RfqResponseListItem {
     id: number;
@@ -172,7 +245,8 @@ export interface RfqResponseDocumentRow {
 /** RFQ detail as returned inside RfqResponseDetail (parent RFQ table data) */
 export interface RfqDetailForResponse {
     id: number;
-    tenderId: number;
+    tenderId: number | null;
+    projectId?: number | null;
     dueDate: string | null;
     docList: string | null;
     requestedOrganization: string | null;
