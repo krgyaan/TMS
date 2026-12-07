@@ -18,7 +18,7 @@ import { formatDate } from '@/hooks/useFormatedDate';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
 import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CalendarClock, CheckCircle2, Clock, Edit, Eye, FileX2, History, Link as LinkIcon, RotateCcw, Search, Shield, XCircle } from 'lucide-react';
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, Edit, Eye, FileX2, History, Link as LinkIcon, RotateCcw, Search, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SuretyBondDashboardRow, SuretyBondDashboardTab, SuretyBondTeamTab } from './helpers/suretyBond.types';
@@ -154,7 +154,15 @@ const SuretyBondListPage = () => {
         teamId,
     });
 
-    const { data: counts } = useSuretyBondDashboardCounts(teamId);
+    const { data: countsAll } = useSuretyBondDashboardCounts(undefined);
+    const { data: countsAc } = useSuretyBondDashboardCounts(1);
+    const { data: countsDc } = useSuretyBondDashboardCounts(2);
+    const counts = teamTab === 'AC' ? countsAc : teamTab === 'DC' ? countsDc : countsAll;
+    const teamTabCounts: Record<SuretyBondTeamTab, number> = {
+        all: countsAll?.[activeTab] ?? 0,
+        AC: countsAc?.[activeTab] ?? 0,
+        DC: countsDc?.[activeTab] ?? 0,
+    };
 
     const rows = apiResponse?.data || [];
     const totalRows = apiResponse?.meta?.total || 0;
@@ -458,8 +466,17 @@ const SuretyBondListPage = () => {
                         <Tabs value={teamTab} onValueChange={(value) => setTeamTab(value as SuretyBondTeamTab)}>
                             <TabsList className="h-9">
                                 {TEAM_TABS_CONFIG.map((team) => (
-                                    <TabsTrigger key={team.key} value={team.key} className="text-xs px-3">
+                                    <TabsTrigger
+                                        key={team.key}
+                                        value={team.key}
+                                        className="text-xs px-3 flex items-center gap-1"
+                                    >
                                         {team.name}
+                                        {teamTabCounts[team.key] > 0 && (
+                                            <Badge variant="secondary" className="text-xs">
+                                                {teamTabCounts[team.key]}
+                                            </Badge>
+                                        )}
                                     </TabsTrigger>
                                 ))}
                             </TabsList>
