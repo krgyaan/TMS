@@ -51,7 +51,8 @@ import {
     todayIsoDate,
 } from "./utils";
 
-const STORAGE_KEY = "recruitment:store:v2";
+const STORAGE_KEY = "recruitment:store:v3";
+const LEGACY_STORAGE_KEY = "recruitment:store:v2";
 
 const ON_HOLD_NOTIFY_BUCKETS = new Set<CandidateStageBucket>([
     "HR Shortlisted",
@@ -148,6 +149,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
     private loadFromStorage(): RecruitmentStoreSnapshot {
         try {
             if (typeof window !== "undefined") {
+                window.localStorage.removeItem(LEGACY_STORAGE_KEY);
                 const raw = window.localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw) as RecruitmentStoreSnapshot;
@@ -176,6 +178,11 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         } catch {
             // Ignore quota errors
         }
+    }
+
+    public hydrate(snapshot: RecruitmentStoreSnapshot): void {
+        this.state = structuredClone(snapshot);
+        this.saveToStorage(this.state);
     }
 
     private syncCandidateDerivedStatus(candidate: Candidate): void {
@@ -1417,42 +1424,293 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
     }
 }
 
+function isClientRejectionError(err: unknown): boolean {
+    if (!err || typeof err !== "object") return false;
+    const status = (err as { response?: { status?: number } }).response?.status;
+    return status === 400 || status === 401 || status === 403 || status === 409 || status === 422;
+}
+
 /**
- * Optional HTTP Repository Adapter targeting /recruitment endpoints (Rule 6 & Section 9).
- * Uses parallel Promise.all batching and bulk include query params to prevent REST N+1 queries.
+ * HTTP Repository Adapter targeting NestJS /hrms/recruitment endpoints.
+ * Hydrates local domain rules from PostgreSQL and propagates 4xx validation/auth errors
+ * while falling back to local state only when the backend or migration is unavailable.
  */
-export class HttpRecruitmentRepository extends BaseApiService {
+export class HttpRecruitmentRepository extends BaseApiService implements IRecruitmentRepository {
+    private readonly local = new InMemoryRecruitmentRepository();
+
     constructor() {
-        super("/recruitment");
+        super("/hrms/recruitment");
     }
 
     async getSnapshot(): Promise<RecruitmentStoreSnapshot> {
-        const [vacancies, candidates, referrals, whatsappTemplates, reference] =
-            await Promise.all([
-                this.get<Vacancy[]>("/vacancies"),
-                this.get<Candidate[]>("/candidates", {
-                    params: { include: "screening,calls,interviews,offer,joining,closure" },
-                }),
-                this.get<Referral[]>("/referrals"),
-                this.get<WhatsAppTemplate[]>("/whatsapp-templates"),
-                this.get<{
-                    customFunctions?: string[];
-                    targetCompanies?: TargetCompanyReference[];
-                    searchLogs?: SearchLogReference[];
-                }>("/reference"),
-            ]);
+        try {
+            const remote = await this.get<RecruitmentStoreSnapshot>("/snapshot");
+            if (remote.vacancies.length === 0 && remote.candidates.length === 0) {
+                const seeded = await this.post<RecruitmentStoreSnapshot>(
+                    "/seed",
+                    createInitialSnapshot()
+                );
+                this.local.hydrate(seeded);
+                return seeded;
+            }
+            this.local.hydrate(remote);
+            return remote;
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return this.local.getSnapshot();
+        }
+    }
 
-        return {
-            vacancies,
-            candidates,
-            referrals,
-            whatsappTemplates,
-            customFunctions: reference.customFunctions ?? [...DEFAULT_VACANCY_FUNCTIONS],
-            targetCompanies: reference.targetCompanies ?? [],
-            searchLogs: reference.searchLogs ?? [],
-        };
+    async resetToSampleData(): Promise<RecruitmentStoreSnapshot> {
+        const fresh = await this.local.resetToSampleData();
+        try {
+            const seeded = await this.post<RecruitmentStoreSnapshot>("/seed", fresh);
+            this.local.hydrate(seeded);
+            return seeded;
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return fresh;
+        }
+    }
+
+    async listVacancies(): Promise<Vacancy[]> {
+        try {
+            return await this.get<Vacancy[]>("/vacancies");
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return this.local.listVacancies();
+        }
+    }
+
+    private async persistVacancy(vacancy: Vacancy, isCreate = false): Promise<Vacancy> {
+        try {
+            return isCreate
+                ? await this.post<Vacancy>("/vacancies", vacancy)
+                : await this.put<Vacancy>(`/vacancies/${vacancy.id}`, vacancy);
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return vacancy;
+        }
+    }
+
+    async createVacancy(payload: CreateVacancyPayload, authorName: string): Promise<Vacancy> {
+        const created = await this.local.createVacancy(payload, authorName);
+        return this.persistVacancy(created, true);
+    }
+
+    async updateVacancy(
+        id: string,
+        payload: UpdateVacancyPayload,
+        authorName: string
+    ): Promise<Vacancy> {
+        const updated = await this.local.updateVacancy(id, payload, authorName);
+        return this.persistVacancy(updated);
+    }
+
+    async changeVacancyStatus(
+        payload: ChangeVacancyStatusPayload,
+        authorName: string
+    ): Promise<Vacancy> {
+        const updated = await this.local.changeVacancyStatus(payload, authorName);
+        return this.persistVacancy(updated);
+    }
+
+    async updateVacancyProgress(
+        payload: UpdateVacancyProgressPayload,
+        authorName: string
+    ): Promise<Vacancy> {
+        const updated = await this.local.updateVacancyProgress(payload, authorName);
+        return this.persistVacancy(updated);
+    }
+
+    async assignVacancyHr(
+        vacancyId: string,
+        assignedHr: string,
+        authorName: string
+    ): Promise<Vacancy> {
+        const updated = await this.local.assignVacancyHr(vacancyId, assignedHr, authorName);
+        return this.persistVacancy(updated);
+    }
+
+    async addVacancyNote(vacancyId: string, note: string, authorName: string): Promise<Vacancy> {
+        const updated = await this.local.addVacancyNote(vacancyId, note, authorName);
+        return this.persistVacancy(updated);
+    }
+
+    async addCustomFunction(functionName: string): Promise<string[]> {
+        const next = await this.local.addCustomFunction(functionName);
+        try {
+            return await this.patch<string[]>("/reference/functions", { functionName });
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return next;
+        }
+    }
+
+    async listCandidates(): Promise<Candidate[]> {
+        try {
+            return await this.get<Candidate[]>("/candidates");
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return this.local.listCandidates();
+        }
+    }
+
+    private async persistCandidate(candidate: Candidate, isCreate = false): Promise<Candidate> {
+        try {
+            return isCreate
+                ? await this.post<Candidate>("/candidates", candidate)
+                : await this.put<Candidate>(`/candidates/${candidate.id}`, candidate);
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+            return candidate;
+        }
+    }
+
+    async createCandidate(
+        payload: CreateCandidateProfilePayload,
+        authorName: string
+    ): Promise<Candidate> {
+        const created = await this.local.createCandidate(payload, authorName);
+        const saved = await this.persistCandidate(created, true);
+        try {
+            const refs = await this.local.listReferrals();
+            const linkedRef = refs.find(r => r.candidateId === created.id);
+            if (linkedRef) {
+                await this.put<Referral>(`/referrals/${linkedRef.id}`, linkedRef);
+            }
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+        }
+        return saved;
+    }
+
+    async updateCandidateProfile(
+        id: string,
+        payload: Partial<CreateCandidateProfilePayload>,
+        authorName: string
+    ): Promise<Candidate> {
+        const updated = await this.local.updateCandidateProfile(id, payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async saveScreening(payload: SaveScreeningPayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveScreening(payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async saveCallLog(payload: SaveCallLogPayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveCallLog(payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async rescheduleCallBack(
+        candidateId: string,
+        callbackDate: string,
+        callbackTime: string,
+        reason: string,
+        authorName: string
+    ): Promise<Candidate> {
+        const updated = await this.local.rescheduleCallBack(
+            candidateId,
+            callbackDate,
+            callbackTime,
+            reason,
+            authorName
+        );
+        return this.persistCandidate(updated);
+    }
+
+    async saveInterview(payload: SaveInterviewPayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveInterview(payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async saveOffer(payload: SaveOfferPayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveOffer(payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async saveJoining(payload: SaveJoiningPayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveJoining(payload, authorName);
+        const saved = await this.persistCandidate(updated);
+        try {
+            const refs = await this.local.listReferrals();
+            const linkedRef = refs.find(r => r.candidateId === updated.id);
+            if (linkedRef) {
+                await this.put<Referral>(`/referrals/${linkedRef.id}`, linkedRef);
+            }
+        } catch {
+            // Ignore offline referral sync
+        }
+        return saved;
+    }
+
+    async saveClosure(payload: SaveClosurePayload, authorName: string): Promise<Candidate> {
+        const updated = await this.local.saveClosure(payload, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async reopenCandidate(
+        candidateId: string,
+        reason: string,
+        authorName: string
+    ): Promise<Candidate> {
+        const updated = await this.local.reopenCandidate(candidateId, reason, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async logWhatsAppMessage(
+        candidateId: string,
+        templateTitle: string,
+        recipient: string,
+        body: string,
+        authorName: string
+    ): Promise<Candidate> {
+        const updated = await this.local.logWhatsAppMessage(
+            candidateId,
+            templateTitle,
+            recipient,
+            body,
+            authorName
+        );
+        return this.persistCandidate(updated);
+    }
+
+    async addCandidateNote(
+        candidateId: string,
+        note: string,
+        authorName: string
+    ): Promise<Candidate> {
+        const updated = await this.local.addCandidateNote(candidateId, note, authorName);
+        return this.persistCandidate(updated);
+    }
+
+    async listReferrals(): Promise<Referral[]> {
+        try {
+            return await this.get<Referral[]>("/referrals");
+        } catch {
+            return this.local.listReferrals();
+        }
+    }
+
+    async updateReferral(payload: SaveReferralPayload, authorName: string): Promise<Referral> {
+        const updated = await this.local.updateReferral(payload, authorName);
+        try {
+            return await this.put<Referral>(`/referrals/${updated.id}`, updated);
+        } catch {
+            return updated;
+        }
+    }
+
+    async listWhatsAppTemplates(): Promise<WhatsAppTemplate[]> {
+        try {
+            return await this.get<WhatsAppTemplate[]>("/whatsapp-templates");
+        } catch {
+            return this.local.listWhatsAppTemplates();
+        }
     }
 }
 
-export const recruitmentRepository: IRecruitmentRepository = new InMemoryRecruitmentRepository();
+export const recruitmentRepository: IRecruitmentRepository = new HttpRecruitmentRepository();
 export { SAMPLE_EMPLOYEES, SAMPLE_LOCATIONS };

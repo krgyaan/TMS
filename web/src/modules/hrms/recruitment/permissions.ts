@@ -12,22 +12,6 @@ const ROLE_OVERRIDE_STORAGE_KEY = "recruitment:role-override";
  * - Leadership: View only: vacancies and summary totals
  */
 export function resolveRecruitmentRole(user: AuthUser | null | undefined): RecruitmentRole {
-    try {
-        if (typeof window !== "undefined") {
-            const override = window.localStorage.getItem(ROLE_OVERRIDE_STORAGE_KEY) as RecruitmentRole | null;
-            if (
-                override === "HR" ||
-                override === "Team Leader" ||
-                override === "Director" ||
-                override === "Leadership"
-            ) {
-                return override;
-            }
-        }
-    } catch {
-        // Ignore storage errors
-    }
-
     if (!user) return "HR";
 
     const roleName = (user.role?.name || "").toLowerCase();
@@ -47,7 +31,7 @@ export function resolveRecruitmentRole(user: AuthUser | null | undefined): Recru
         return "Team Leader";
     }
 
-    return "HR";
+    return "Leadership";
 }
 
 export function setRecruitmentRoleOverride(role: RecruitmentRole | null): void {

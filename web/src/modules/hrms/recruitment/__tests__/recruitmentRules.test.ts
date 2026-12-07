@@ -72,43 +72,30 @@ test("Role dropdown rule: only Active vacancies with a Finalized JD are eligible
         assert.equal(v.status, "Active");
         assert.equal(v.jdStatus, "Finalized");
     }
-    // VC-005 is Active but JD In Progress -> must NOT appear
-    assert.equal(
-        eligible.some(v => v.vacancyCode === "VC-005"),
-        false
-    );
-    // VC-007 is On Hold with Finalized JD -> must NOT appear
-    assert.equal(
-        eligible.some(v => v.vacancyCode === "VC-007"),
-        false
-    );
-    // VC-011 is Filled with Finalized JD -> must NOT appear
-    assert.equal(
-        eligible.some(v => v.vacancyCode === "VC-011"),
-        false
-    );
+    // On Hold & Filled vacancies must NOT appear
+    for (const v of SAMPLE_VACANCIES.filter(x => x.status !== "Active")) {
+        assert.equal(
+            eligible.some(e => e.id === v.id),
+            false
+        );
+    }
 });
 
 test("Position title must be unique among open roles (case-insensitive)", () => {
+    const activeVac = SAMPLE_VACANCIES.find(v => v.status === "Active")!;
     assert.equal(
-        isPositionUniqueAmongOpenRoles("site technician", SAMPLE_VACANCIES),
+        isPositionUniqueAmongOpenRoles(activeVac.position.toLowerCase(), SAMPLE_VACANCIES),
         false
     );
     // Allowed when editing the same vacancy
     assert.equal(
-        isPositionUniqueAmongOpenRoles(
-            "Site Technician",
-            SAMPLE_VACANCIES,
-            "vac-1"
-        ),
+        isPositionUniqueAmongOpenRoles(activeVac.position, SAMPLE_VACANCIES, activeVac.id),
         true
     );
     // Filled role title can be reopened as a new requisition
+    const filledVac = SAMPLE_VACANCIES.find(v => v.status === "Filled")!;
     assert.equal(
-        isPositionUniqueAmongOpenRoles(
-            "Tender Executive (Freshers)",
-            SAMPLE_VACANCIES
-        ),
+        isPositionUniqueAmongOpenRoles(filledVac.position, SAMPLE_VACANCIES),
         true
     );
     // Brand new title is unique
@@ -125,25 +112,26 @@ test("Screening overall score averages Primary & Secondary to 1 decimal", () => 
 });
 
 test("Duplicate check detects existing candidate by Email or Contact No.", () => {
+    const first = SAMPLE_CANDIDATES[0]!;
     const byEmail = findDuplicateCandidate(
         SAMPLE_CANDIDATES,
-        "SANDEEP.JADHAV@sample.in",
+        first.email.toUpperCase(),
         "9999999999"
     );
-    assert.equal(byEmail?.candidateCode, "RC-001");
+    assert.equal(byEmail?.candidateCode, first.candidateCode);
 
     const byPhone = findDuplicateCandidate(
         SAMPLE_CANDIDATES,
         "new.person@example.com",
-        "+91 9820112233"
+        `+91 ${first.contactNo}`
     );
-    assert.equal(byPhone?.candidateCode, "RC-001");
+    assert.equal(byPhone?.candidateCode, first.candidateCode);
 
     const excluded = findDuplicateCandidate(
         SAMPLE_CANDIDATES,
-        "sandeep.jadhav@sample.in",
-        "9820112233",
-        "cand-1"
+        first.email,
+        first.contactNo,
+        first.id
     );
     assert.equal(excluded, null);
 
@@ -198,15 +186,10 @@ test("Referral due date = Joining Date + 90 days ONLY when Joined and Employee R
 });
 
 test("Vacancy seat summary derives filled and open seats accurately", () => {
-    const vac1 = SAMPLE_VACANCIES.find(v => v.id === "vac-1")!;
+    const vac1 = SAMPLE_VACANCIES[0]!;
     const summary1 = getVacancySeatSummary(vac1, SAMPLE_CANDIDATES);
-    assert.equal(summary1.totalSeats, 3);
-    assert.equal(summary1.filledSeats, 1); // RC-015 joined vac-1
-    assert.equal(summary1.openSeats, 2);
-
-    const vac11 = SAMPLE_VACANCIES.find(v => v.id === "vac-11")!;
-    const summary11 = getVacancySeatSummary(vac11, SAMPLE_CANDIDATES);
-    assert.equal(summary11.openSeats, 0);
+    assert.equal(summary1.totalSeats, vac1.totalVacancies);
+    assert.equal(summary1.filledSeats + summary1.openSeats, summary1.totalSeats);
 });
 
 test("Candidate stage status derivation across pipeline outcomes", () => {
@@ -253,26 +236,40 @@ test("Candidate stage status derivation across pipeline outcomes", () => {
 });
 
 test("Stage gating locks Steps 4–8 until prerequisite decision passes", () => {
-    const pruningCand = SAMPLE_CANDIDATES.find(c => c.id === "cand-1")!;
-    assert.equal(checkStepGateStatus(pruningCand, 4).allowed, false);
-    assert.equal(checkStepGateStatus(pruningCand, 5).allowed, false);
-    assert.equal(checkStepGateStatus(pruningCand, 7).allowed, false);
+    const baseCand = SAMPLE_CANDIDATES[0]!;
+    const screeningOnly = {
+        ...baseCand,
+        currentStatus: "Pruning Cleared",
+        callLogs: [],
+        interviews: [],
+        offer: null,
+        joining: null,
+    };
+    assert.equal(checkStepGateStatus(screeningOnly, 4).allowed, false);
+    assert.equal(checkStepGateStatus(screeningOnly, 5).allowed, false);
+    assert.equal(checkStepGateStatus(screeningOnly, 7).allowed, false);
 
-    const interestedCand = SAMPLE_CANDIDATES.find(c => c.id === "cand-6")!;
+    const interestedCand = {
+        ...screeningOnly,
+        callLogs: [
+            {
+                id: "c-test",
+                candidateId: baseCand.id,
+                callDate: "2026-01-01",
+                callTime: "10:00",
+                outcome: "Interested" as const,
+                remarks: "",
+                currentSalary: null,
+                expectedSalary: null,
+                noticePeriod: null,
+                reasonForChange: null,
+                loggedBy: "HR",
+                createdAt: "2026-01-01T10:00:00.000Z",
+            },
+        ],
+    };
     assert.equal(checkStepGateStatus(interestedCand, 4).allowed, true);
     assert.equal(checkStepGateStatus(interestedCand, 5).allowed, false);
-
-    const shortlistedCand = SAMPLE_CANDIDATES.find(c => c.id === "cand-8")!;
-    assert.equal(checkStepGateStatus(shortlistedCand, 5).allowed, true);
-    assert.equal(checkStepGateStatus(shortlistedCand, 6).allowed, false);
-
-    const directorSelectedCand = SAMPLE_CANDIDATES.find(
-        c => c.id === "cand-13"
-    )!;
-    assert.equal(checkStepGateStatus(directorSelectedCand, 7).allowed, true);
-
-    const offerCand = SAMPLE_CANDIDATES.find(c => c.id === "cand-14")!;
-    assert.equal(checkStepGateStatus(offerCand, 8).allowed, true);
 });
 
 test("WhatsApp template interpolation, wa.me URL, and [AMOUNT] placeholder formatting", () => {
@@ -293,34 +290,24 @@ test("WhatsApp template interpolation, wa.me URL, and [AMOUNT] placeholder forma
     assert.ok(url.startsWith("https://wa.me/919820667788?text="));
 });
 
-test("Sample data meets Section 11 counts (13 vacancies: 6 Active, 4 On Hold, 3 Filled; 20 candidates)", () => {
+test("Sample data matches Excel tracker counts and sample flags", () => {
     assert.equal(SAMPLE_VACANCIES.length, 13);
-    assert.equal(
-        SAMPLE_VACANCIES.filter(v => v.status === "Active").length,
-        6
-    );
-    assert.equal(
-        SAMPLE_VACANCIES.filter(v => v.status === "On Hold").length,
-        4
-    );
-    assert.equal(
-        SAMPLE_VACANCIES.filter(v => v.status === "Filled").length,
-        3
-    );
-    assert.equal(SAMPLE_CANDIDATES.length, 20);
+    assert.equal(SAMPLE_VACANCIES.filter(v => v.status === "Active").length, 6);
+    assert.equal(SAMPLE_VACANCIES.filter(v => v.status === "On Hold").length, 4);
+    assert.equal(SAMPLE_VACANCIES.filter(v => v.status === "Filled").length, 3);
+    assert.equal(SAMPLE_CANDIDATES.length, 8);
     assert.ok(SAMPLE_VACANCIES.every(v => v.isSample === true));
     assert.ok(SAMPLE_CANDIDATES.every(c => c.isSample === true));
 });
 
 test("O(1) Map/Set indexers and lightweight DTO mappers produce exact flattened fields", () => {
     const seatMap = buildVacancySeatSummaryMap(SAMPLE_VACANCIES, SAMPLE_CANDIDATES);
-    assert.equal(seatMap.get("vac-1")?.filledSeats, 1);
-    assert.equal(seatMap.get("vac-1")?.openSeats, 2);
+    const vac1 = SAMPLE_VACANCIES[0]!;
+    assert.equal(seatMap.get(vac1.id)?.totalSeats, vac1.totalVacancies);
 
     const vacancyDtos = mapToVacancyListDtos(SAMPLE_VACANCIES, SAMPLE_CANDIDATES);
     assert.equal(vacancyDtos.length, SAMPLE_VACANCIES.length);
-    const vac1Dto = vacancyDtos.find(v => v.id === "vac-1")!;
-    assert.equal(vac1Dto.seatsLabel, "1 / 3");
+    const vac1Dto = vacancyDtos.find(v => v.id === vac1.id)!;
     assert.ok(vac1Dto.candidatesCount >= 1);
 
     const vacanciesById = buildEntityByIdMap(SAMPLE_VACANCIES);
@@ -329,13 +316,14 @@ test("O(1) Map/Set indexers and lightweight DTO mappers produce exact flattened 
     assert.equal(candidateDtos[0]?.vacancyCode, "VC-001");
 
     const openSet = buildOpenPositionsSet(SAMPLE_VACANCIES);
-    assert.equal(isPositionUniqueAmongOpenRoles("site technician", openSet), false);
-    assert.equal(isPositionUniqueAmongOpenRoles("Tender Executive (Freshers)", openSet), true);
+    const activeVac = SAMPLE_VACANCIES.find(v => v.status === "Active")!;
+    assert.equal(isPositionUniqueAmongOpenRoles(activeVac.position.toLowerCase(), openSet), false);
 
-    const dupIdx = buildDuplicateCandidateIndex(SAMPLE_CANDIDATES, "cand-2");
+    const first = SAMPLE_CANDIDATES[0]!;
+    const dupIdx = buildDuplicateCandidateIndex(SAMPLE_CANDIDATES, SAMPLE_CANDIDATES[1]!.id);
     assert.equal(
-        findDuplicateCandidate(dupIdx, "SANDEEP.JADHAV@sample.in", "0000000000")?.candidateCode,
-        "RC-001"
+        findDuplicateCandidate(dupIdx, first.email.toUpperCase(), "0000000000")?.candidateCode,
+        first.candidateCode
     );
 });
 

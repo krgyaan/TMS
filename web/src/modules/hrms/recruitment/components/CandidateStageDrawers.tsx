@@ -349,7 +349,7 @@ export function CandidateStageDrawers({
             const defaultInterviewer =
                 existing?.interviewer ||
                 (activeRound === "HR"
-                    ? c.assignedHr || hrOptions[0] || "Priya Nair (HR)"
+                    ? c.assignedHr || hrOptions[0] || "Mamta (MK - HR)"
                     : activeRound === "Technical"
                       ? vac?.reportingTo ||
                         employeeOptions[0] ||

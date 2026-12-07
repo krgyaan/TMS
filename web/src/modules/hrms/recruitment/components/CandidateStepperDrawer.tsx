@@ -485,7 +485,7 @@ export function CandidateStepperDrawer({
             cvFileName,
             autoFilledFields,
             initialNote: values.initialNote?.trim() || null,
-            assignedHr: values.assignedHr || hrOptions[0] || "Priya Nair (HR)",
+            assignedHr: values.assignedHr || hrOptions[0] || "Mamta (MK - HR)",
         };
 
         try {

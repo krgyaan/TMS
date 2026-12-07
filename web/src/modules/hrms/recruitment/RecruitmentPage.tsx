@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, Plus, RotateCcw, ShieldCheck } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
     Card,
@@ -13,7 +12,6 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Combobox, type SelectOption } from "@/components/form/SelectField";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { toast } from "sonner";
@@ -22,13 +20,11 @@ import {
     filterCandidatesForRole,
     getRecruitmentRolePermissions,
     resolveRecruitmentRole,
-    setRecruitmentRoleOverride,
 } from "./permissions";
 import { SAMPLE_LOCATIONS } from "./repository";
 import type {
     Candidate,
     InterviewRound,
-    RecruitmentRole,
     RecruitmentTab,
     Referral,
     SearchLogReference,
@@ -91,13 +87,6 @@ import {
 import { VacancyViewPage } from "./components/VacancyViewPage";
 import { WhatsAppTemplatesTab } from "./components/WhatsAppTemplatesTab";
 
-const ROLE_OPTIONS: SelectOption[] = [
-    { id: "HR", name: "HR (Full Access)" },
-    { id: "Team Leader", name: "Team Leader" },
-    { id: "Director", name: "Director" },
-    { id: "Leadership", name: "Leadership (View Only)" },
-];
-
 const VALID_TAB_KEYS = new Set<RecruitmentTab>(
     RECRUITMENT_TABS.map(t => t.key)
 );
@@ -109,17 +98,12 @@ const EMPTY_ARRAY: never[] = [];
 
 export default function RecruitmentPage() {
     const { data: currentUser } = useCurrentUser();
-    const [roleOverrideState, setRoleOverrideState] =
-        useState<RecruitmentRole | null>(() =>
-            resolveRecruitmentRole(currentUser)
-        );
-
-    const activeRole = roleOverrideState || resolveRecruitmentRole(currentUser);
+    const activeRole = resolveRecruitmentRole(currentUser);
     const perms = getRecruitmentRolePermissions(activeRole);
     const currentUserName =
         currentUser?.name && currentUser.name !== "-"
             ? currentUser.name
-            : "Priya Nair (HR)";
+            : "Mamta (MK - HR)";
 
     const {
         activeTab: persistedTab,
@@ -319,14 +303,6 @@ export default function RecruitmentPage() {
     const selectedCandidateReferral = selectedCandidate
         ? referralByCandidateId.get(selectedCandidate.id) ?? null
         : null;
-
-    const handleRoleSwitch = useCallback((nextRole: string) => {
-        if (!nextRole) return;
-        const typedRole = nextRole as RecruitmentRole;
-        setRecruitmentRoleOverride(typedRole);
-        setRoleOverrideState(typedRole);
-        toast.info(`Viewing Recruitment Module as ${typedRole}`);
-    }, []);
 
     const handleAddCandidateForVacancy = useCallback(
         (vacancyId: string) => {
@@ -650,10 +626,6 @@ export default function RecruitmentPage() {
         },
         [setSelectedVacancyId, setSelectedCandidateId, setPersistedTab]
     );
-
-    const handleResetSampleData = useCallback(() => {
-        mutations.resetSampleData.mutate();
-    }, [mutations.resetSampleData]);
 
     const handleExportCsv = useCallback(() => {
         if (activeTab === "vacancies") {
@@ -1071,9 +1043,6 @@ export default function RecruitmentPage() {
                     <span className="font-medium text-foreground">
                         Recruitment
                     </span>
-                    <Badge variant="outline" className="ml-1 text-[10px]">
-                        SAMPLE DATA SEEDED
-                    </Badge>
                 </div>
                 <CardTitle>Recruitment Management</CardTitle>
                 <CardDescription>
@@ -1083,29 +1052,6 @@ export default function RecruitmentPage() {
                 </CardDescription>
                 <CardAction>
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1.5">
-                            <ShieldCheck className="h-4 w-4 text-primary" />
-                            <div className="w-44">
-                                <Combobox
-                                    value={activeRole}
-                                    onChange={handleRoleSwitch}
-                                    options={ROLE_OPTIONS}
-                                    placeholder="Select Role"
-                                />
-                            </div>
-                        </div>
-
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleResetSampleData}
-                            title="Reset sample seed data to initial state"
-                        >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                            Reset Sample
-                        </Button>
-
                         <Button variant="outline" onClick={handleExportCsv}>
                             <Download className="mr-2 h-4 w-4" />
                             Export CSV

@@ -31,7 +31,19 @@ const SAMPLE_DIRECTOR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "Director"
 );
 
 function getErrorMessage(err: unknown, fallback: string): string {
-    if (err instanceof Error && err.message) return err.message;
+    if (err && typeof err === "object") {
+        const responseMsg = (err as { response?: { data?: { message?: string | string[] } } })
+            .response?.data?.message;
+        if (Array.isArray(responseMsg) && responseMsg.length > 0) {
+            return responseMsg.join(", ");
+        }
+        if (typeof responseMsg === "string" && responseMsg.trim()) {
+            return responseMsg.trim();
+        }
+    }
+    if (err instanceof Error && err.message && !err.message.startsWith("Request failed with")) {
+        return err.message;
+    }
     return fallback;
 }
 
@@ -86,7 +98,7 @@ export function useRecruitmentMutations() {
     const authorName =
         currentUser?.name && currentUser.name !== "-"
             ? currentUser.name
-            : "Priya Nair (HR)";
+            : "Mamta (MK - HR)";
 
     const invalidate = useCallback(
         () => qc.invalidateQueries({ queryKey: RECRUITMENT_QUERY_KEY }),

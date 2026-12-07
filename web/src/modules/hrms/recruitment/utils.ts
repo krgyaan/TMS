@@ -838,12 +838,21 @@ export function interpolateWhatsAppTemplate(
         company?: string;
     }
 ): string {
+    const candidateName = vars.candidateName || "Candidate";
+    const role = vars.role || "the applied position";
+    const interviewTime = vars.interviewTime || "the scheduled slot";
+    const amount = vars.amount || "[AMOUNT]";
+    const company = vars.company || "Volks Energie Pvt. Ltd.";
+
     return templateBody
-        .replace(/\{\{candidateName\}\}/g, vars.candidateName || "Candidate")
-        .replace(/\{\{role\}\}/g, vars.role || "the applied position")
-        .replace(/\{\{interviewTime\}\}/g, vars.interviewTime || "the scheduled slot")
-        .replace(/\{\{amount\}\}/g, vars.amount || "[AMOUNT]")
-        .replace(/\{\{company\}\}/g, vars.company || "Pairan / Volks Energie");
+        .replace(/\{\{candidateName\}\}|\[Candidate Name\]|\[candidate name\]/g, candidateName)
+        .replace(/\{\{role\}\}|\[Job Title\]|\[Position Name\]|\[Position\]|\[Role\]/g, role)
+        .replace(
+            /\{\{interviewTime\}\}|\[Day\/Date & Time\]|\[Date & Time\]|\[Date\]/g,
+            interviewTime
+        )
+        .replace(/\{\{amount\}\}/g, amount)
+        .replace(/\{\{company\}\}/g, company);
 }
 
 export function buildWaMeUrl(phone: string, text: string): string {

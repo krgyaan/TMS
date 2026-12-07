@@ -20,11 +20,11 @@ interface WhatsAppTemplatesTabProps {
 }
 
 const PREVIEW_VARS = {
-    candidateName: "Sandeep Jadhav",
-    role: "Site Technician",
-    interviewTime: "02-12-2026 at 11:30 AM",
+    candidateName: "[Candidate Name]",
+    role: "[Position]",
+    interviewTime: "[Date & Time]",
     amount: "[AMOUNT]",
-    company: "Pairan / Volks Energie",
+    company: "Volks Energie Pvt. Ltd.",
 } as const;
 
 interface WhatsAppTemplateCardProps {

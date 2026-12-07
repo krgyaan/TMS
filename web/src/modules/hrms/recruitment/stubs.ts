@@ -1,6 +1,8 @@
 // Recruitment Module — Isolated Stubs for Cross-Module & External Integrations
 // Rule 4 & Rule 7: Expose clearly named stub functions with TODOs; do not write into other modules or call external services.
 
+import axiosInstance from "@/lib/axios";
+
 export interface CandidateJoinedPayload {
     candidateId: string;
     candidateCode: string;
@@ -16,11 +18,13 @@ export interface CandidateJoinedPayload {
 }
 
 /**
- * Stub called when a candidate is marked as Joined in Step 8 (Section 6 Step 8 & Rule 7).
- * TODO: Connect to Employee Master / Onboarding module once cross-module integration is enabled.
+ * Triggered when a candidate is marked as Joined in Step 8.
+ * Reuses the existing HRMS Onboarding module (`hrms_onboarding_requests`) via POST /hrms/recruitment/onboarding-handoff.
  */
 export function onCandidateJoined(payload: CandidateJoinedPayload): void {
-    console.info("[Recruitment Stub] onCandidateJoined triggered for Employee Master:", payload);
+    void axiosInstance.post("/hrms/recruitment/onboarding-handoff", payload).catch(() => {
+        // Non-blocking handoff; onboarding can also be initiated from HRMS Onboarding dashboard.
+    });
 }
 
 export type RecruitmentNotificationEvent =
@@ -32,14 +36,15 @@ export type RecruitmentNotificationEvent =
     | "REFERRAL_PAYOUT_UPDATED";
 
 /**
- * Stub for transactional emails & internal notifications to HR TL, Accounts, Team Leaders, and Candidates (Section 8).
- * TODO: Connect to backend mailer / notification queue (/recruitment/notify) when ready.
+ * Dispatches recruitment lifecycle notifications to backend POST /hrms/recruitment/notify.
  */
 export function notify(
     event: RecruitmentNotificationEvent,
     payload: Record<string, unknown>
 ): void {
-    console.info(`[Recruitment Stub] notify("${event}")`, payload);
+    void axiosInstance.post("/hrms/recruitment/notify", { event, payload }).catch(() => {
+        // Non-blocking notification dispatch.
+    });
 }
 
 export interface ParsedResumeResult {
@@ -84,29 +89,26 @@ export async function parseResume(file: File): Promise<ParsedResumeResult> {
                   .split(/\s+/)
                   .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
                   .join(" ")
-            : "Aarav Sharma";
+            : "";
 
-    const slug = inferredName.toLowerCase().replace(/[^a-z0-9]+/g, ".");
-    const email = emailMatch ? emailMatch[0] : `${slug}@example.com`;
-    const contactNo = phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "9876543210";
-    const experience = expMatch ? Number(expMatch[1]) : 4;
+    const email = emailMatch ? emailMatch[0] : "";
+    const contactNo = phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "";
+    const experience = expMatch ? Number(expMatch[1]) : 0;
+
+    const autoFilledFields: string[] = [];
+    if (inferredName) autoFilledFields.push("candidateName");
+    if (email) autoFilledFields.push("email");
+    if (contactNo) autoFilledFields.push("contactNo");
+    if (experience > 0) autoFilledFields.push("experience");
 
     return {
         candidateName: inferredName,
         email,
         contactNo,
-        employer: "Voltas Infrastructure Ltd.",
-        designation: "Senior Project Executive",
+        employer: "",
+        designation: "",
         experience,
-        education: "B.Tech (Mechanical / Electrical)",
-        autoFilledFields: [
-            "candidateName",
-            "email",
-            "contactNo",
-            "employer",
-            "designation",
-            "experience",
-            "education",
-        ],
+        education: "",
+        autoFilledFields,
     };
 }
