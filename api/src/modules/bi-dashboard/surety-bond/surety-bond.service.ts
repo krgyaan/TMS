@@ -148,6 +148,12 @@ export class SuretyBondService {
                 case 'bondValidity':
                     orderClause = direction(instrumentSuretyBondDetails.bondValidity);
                     break;
+                case 'totalCharges':
+                    orderClause = direction(instrumentSuretyBondDetails.totalCharges);
+                    break;
+                case 'tenderStatus':
+                    orderClause = direction(statuses.name);
+                    break;
                 default:
                     orderClause = direction(paymentInstruments.createdAt);
             }
