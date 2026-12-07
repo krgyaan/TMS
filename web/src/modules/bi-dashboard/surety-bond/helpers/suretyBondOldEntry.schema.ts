@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { SuretyBondSchema } from '@/modules/tendering/emds-tenderfees/helpers/payment-request.schema';
+import { SuretyBondBaseSchema } from '@/modules/tendering/emds-tenderfees/helpers/payment-request.schema';
 
 /**
  * Old surety bond entry:
  * - tender is mandatory and drives the default EMD amount
  * - purpose is always EMD
- * - the bond is already issued, so Bond No. and the start/end dates are required
+ * - only Bond No., Amount, Bond Type, Total Charges and the Surety Bond Copy are required
+ * - dates and Payment Link are optional (the bond may have been issued long ago)
  */
 export const SuretyBondOldEntrySchema = z
     .object({
@@ -13,7 +14,7 @@ export const SuretyBondOldEntrySchema = z
         purpose: z.literal('EMD'),
         EMD: z.object({
             mode: z.literal('SURETY_BOND'),
-            details: SuretyBondSchema,
+            details: SuretyBondBaseSchema,
         }),
     })
     .superRefine((data, ctx) => {
@@ -28,27 +29,11 @@ export const SuretyBondOldEntrySchema = z
             });
         }
 
-        if (!details.bondStartDate) {
+        if (!details.bondType) {
             ctx.addIssue({
                 code: 'custom',
-                message: 'Bond Start Date is required',
-                path: ['EMD', 'details', 'bondStartDate'],
-            });
-        }
-
-        if (!details.bondEndDate) {
-            ctx.addIssue({
-                code: 'custom',
-                message: 'Bond End Date is required',
-                path: ['EMD', 'details', 'bondEndDate'],
-            });
-        }
-
-        if (details.bondType === 'ONLINE' && (!details.paymentLink || String(details.paymentLink).trim() === '')) {
-            ctx.addIssue({
-                code: 'custom',
-                message: 'Payment Link is required for online bonds',
-                path: ['EMD', 'details', 'paymentLink'],
+                message: 'Bond Type is required',
+                path: ['EMD', 'details', 'bondType'],
             });
         }
 
@@ -58,6 +43,29 @@ export const SuretyBondOldEntrySchema = z
                 code: 'custom',
                 message: 'Amount must be greater than 0',
                 path: ['EMD', 'details', 'sbAmount'],
+            });
+        }
+
+        const totalCharges = Number(details.totalCharges);
+        if (details.totalCharges === undefined || details.totalCharges === null || Number.isNaN(totalCharges)) {
+            ctx.addIssue({
+                code: 'custom',
+                message: 'Total Charges is required',
+                path: ['EMD', 'details', 'totalCharges'],
+            });
+        } else if (totalCharges < 0) {
+            ctx.addIssue({
+                code: 'custom',
+                message: 'Total Charges cannot be negative',
+                path: ['EMD', 'details', 'totalCharges'],
+            });
+        }
+
+        if (!Array.isArray(details.suretyBond) || details.suretyBond.length === 0) {
+            ctx.addIssue({
+                code: 'custom',
+                message: 'Surety Bond Copy is required',
+                path: ['EMD', 'details', 'suretyBond'],
             });
         }
     });

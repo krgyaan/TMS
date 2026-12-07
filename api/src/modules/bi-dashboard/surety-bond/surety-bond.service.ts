@@ -282,24 +282,11 @@ export class SuretyBondService {
         }
 
         const paymentLink = bondType === 'ONLINE' ? toText(payload?.paymentLink) : null;
-        if (bondType === 'ONLINE' && !paymentLink) {
-            throw new BadRequestException('Payment Link is required for online bonds');
-        }
 
+        // Dates are optional for old entries: the bond may have been issued long ago.
         const bondValidity = toDate(payload?.bondValidity);
-        if (!bondValidity) {
-            throw new BadRequestException('Bond Validity is required');
-        }
-
         const bondStartDate = toDate(payload?.bondStartDate);
-        if (!bondStartDate) {
-            throw new BadRequestException('Bond Start Date is required');
-        }
-
         const bondEndDate = toDate(payload?.bondEndDate);
-        if (!bondEndDate) {
-            throw new BadRequestException('Bond End Date is required');
-        }
 
         const totalCharges = toDecimal(payload?.totalCharges);
         if (totalCharges === null) {
@@ -310,6 +297,11 @@ export class SuretyBondService {
         const bondNo = toText(payload?.bondNo);
         if (!bondNo) {
             throw new BadRequestException('Bond No. is required');
+        }
+
+        const suretyBondDocuments = toPathArray(payload?.suretyBond);
+        if (suretyBondDocuments.length === 0) {
+            throw new BadRequestException('Surety Bond Copy is required');
         }
 
         return this.db.transaction(async (tx) => {
@@ -364,7 +356,7 @@ export class SuretyBondService {
                 indemnityAgreement: toPathArray(payload?.indemnityAgreement),
                 suretyAuthorizationLetter: toPathArray(payload?.suretyAuthorizationLetter),
                 suretyProposal: toPathArray(payload?.suretyProposal),
-                suretyBond: toPathArray(payload?.suretyBond),
+                suretyBond: suretyBondDocuments,
             });
 
             return { requestId: request.id, instrumentId: instrument.id };

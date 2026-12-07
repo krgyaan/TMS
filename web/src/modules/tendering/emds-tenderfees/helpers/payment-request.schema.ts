@@ -682,7 +682,7 @@ const SB_OPTIONAL_AMOUNT_FIELDS = [
     ['processingCharges', 'Processing Charges'],
 ] as const;
 
-export const SuretyBondSchema = z.object({
+export const SuretyBondBaseSchema = z.object({
     sbPurpose: z.string().optional(),
     sbAmount: z.coerce.number().optional(),
     applicationNo: z.string().optional(),
@@ -702,7 +702,9 @@ export const SuretyBondSchema = z.object({
     suretyAuthorizationLetter: z.array(z.string()).optional(),
     suretyProposal: z.array(z.string()).optional(),
     suretyBond: z.array(z.string()).optional(),
-}).superRefine((data, ctx) => {
+});
+
+export const SuretyBondSchema = SuretyBondBaseSchema.superRefine((data, ctx) => {
     for (const [key, label] of SB_REQUIRED_STRING_FIELDS) {
         const value = (data as Record<string, any>)[key];
         if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {

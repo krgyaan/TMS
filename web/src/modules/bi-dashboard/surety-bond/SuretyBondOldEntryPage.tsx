@@ -10,11 +10,12 @@ import { Input } from '@/components/ui/input';
 import DateInput from '@/components/form/DateInput';
 import FieldWrapper from '@/components/form/FieldWrapper';
 import { SelectField } from '@/components/form/SelectField';
+import { NumberInput } from '@/components/form/NumberInput';
 import { FileUploader } from '@/components/file-upload';
 import { useTenders } from '@/hooks/api/useTenders';
 import { useCreateSuretyBondOldEntry } from '@/hooks/api/useSuretyBonds';
 import { paths } from '@/app/routes/paths';
-import { SuretyBondForm } from '@/modules/tendering/emds-tenderfees/components/SuretyBondForm';
+import { BOND_TYPE_OPTIONS } from '@/modules/tendering/emds-tenderfees/constants';
 import {
     SuretyBondOldEntrySchema,
     type SuretyBondOldEntryFormValues,
@@ -114,7 +115,6 @@ export default function SuretyBondOldEntryPage() {
                 bondStartDate: details.bondStartDate,
                 bondEndDate: details.bondEndDate,
                 bondValidity: details.bondValidity,
-                paymentLink: details.bondType === 'ONLINE' ? details.paymentLink : undefined,
                 totalCharges: details.totalCharges,
                 stampCharges: details.stampCharges,
                 premiumCharges: details.premiumCharges,
@@ -166,7 +166,7 @@ export default function SuretyBondOldEntryPage() {
                     >
                         <div className="space-y-4">
                             <h3 className="text-lg font-semibold">Tender &amp; Purpose</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                                 <SelectField
                                     control={form.control}
                                     name="tenderId"
@@ -184,33 +184,62 @@ export default function SuretyBondOldEntryPage() {
                                     placeholder="Select purpose"
                                     valueType="string"
                                 />
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">EMD Amount</label>
+                                    <NumberInput
+                                        value={selectedTender ? selectedEmd : null}
+                                        onChange={() => {}}
+                                        disabled
+                                    />
+                                </div>
                             </div>
-                            {selectedTender && (
-                                <p className="text-xs text-muted-foreground">
-                                    {selectedTender.tenderNo} · EMD amount ₹{selectedEmd.toLocaleString('en-IN')}
-                                </p>
-                            )}
                         </div>
 
                         <div className="border rounded-lg p-6 bg-muted/20 space-y-4">
                             <h3 className="text-lg font-semibold">Surety Bond Details</h3>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                                 <FieldWrapper control={form.control} name="EMD.details.applicationNo" label="Application No.">
                                     {(field) => <Input {...field} placeholder="Application number" />}
                                 </FieldWrapper>
                                 <FieldWrapper control={form.control} name="EMD.details.bondNo" label="Bond No. *">
                                     {(field) => <Input {...field} placeholder="Bond number" />}
                                 </FieldWrapper>
-                                <FieldWrapper control={form.control} name="EMD.details.bondStartDate" label="Bond Start Date *">
+                                <SelectField
+                                    control={form.control}
+                                    name="EMD.details.bondType"
+                                    label="Bond Type *"
+                                    options={BOND_TYPE_OPTIONS}
+                                    placeholder="Select bond type"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                                <FieldWrapper control={form.control} name="EMD.details.bondStartDate" label="Bond Start Date">
                                     {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
                                 </FieldWrapper>
-                                <FieldWrapper control={form.control} name="EMD.details.bondEndDate" label="Bond End Date *">
+                                <FieldWrapper control={form.control} name="EMD.details.bondEndDate" label="Bond End Date">
+                                    {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="EMD.details.bondValidity" label="Bond Validity">
                                     {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
                                 </FieldWrapper>
                             </div>
 
-                            <SuretyBondForm prefix="EMD.details" amount={selectedEmd} />
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <FieldWrapper control={form.control} name="EMD.details.totalCharges" label="Total Charges *">
+                                    {(field) => <NumberInput min={0} {...field} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="EMD.details.stampCharges" label="Stamp Charges">
+                                    {(field) => <NumberInput min={0} {...field} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="EMD.details.premiumCharges" label="Premium Charges">
+                                    {(field) => <NumberInput min={0} {...field} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="EMD.details.processingCharges" label="Processing Charges">
+                                    {(field) => <NumberInput min={0} {...field} />}
+                                </FieldWrapper>
+                            </div>
                         </div>
 
                         <div className="space-y-4">
@@ -242,7 +271,7 @@ export default function SuretyBondOldEntryPage() {
                                 />
                                 <FileUploader
                                     context="surety-bond-copy"
-                                    label="Surety Bond Copy"
+                                    label="Surety Bond Copy *"
                                     value={suretyBond ?? []}
                                     onChange={(next) => form.setValue('EMD.details.suretyBond', next)}
                                 />
