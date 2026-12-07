@@ -27,6 +27,7 @@ const ActionSchema = z
         decision: z.enum(['Accepted', 'Rejected'], { message: 'Decision is required' }),
         paymentDateTime: z.string().optional(),
         utr: z.string().optional(),
+        remarks: z.string().optional(),
         reason: z.string().optional(),
     })
     .superRefine((data, ctx) => {
@@ -80,6 +81,7 @@ export default function SuretyBondActionPage() {
             decision: 'Accepted',
             paymentDateTime: '',
             utr: '',
+            remarks: '',
             reason: '',
         },
     });
@@ -93,6 +95,7 @@ export default function SuretyBondActionPage() {
                 decision: data.decision,
                 paymentDateTime: toDateTimeLocal(data.paymentDateTime),
                 utr: data.utr ?? '',
+                remarks: '',
                 reason: data.reason ?? '',
             });
         }
@@ -114,6 +117,7 @@ export default function SuretyBondActionPage() {
                     decision: values.decision,
                     paymentDateTime: values.decision === 'Accepted' ? values.paymentDateTime : undefined,
                     utr: values.decision === 'Accepted' ? values.utr?.trim() : undefined,
+                    remarks: values.decision === 'Accepted' ? values.remarks?.trim() || undefined : undefined,
                     reason: values.decision === 'Rejected' ? values.reason?.trim() : undefined,
                 },
             });
@@ -236,6 +240,18 @@ export default function SuretyBondActionPage() {
                                                 )}
                                             </FieldWrapper>
                                         </div>
+                                    )}
+
+                                    {decision === 'Accepted' && (
+                                        <FieldWrapper control={form.control} name="remarks" label="Remarks">
+                                            {(field) => (
+                                                <Textarea
+                                                    {...field}
+                                                    placeholder="Optional remarks"
+                                                    className="min-h-[70px]"
+                                                />
+                                            )}
+                                        </FieldWrapper>
                                     )}
 
                                     {decision === 'Rejected' && (

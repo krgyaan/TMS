@@ -1,0 +1,33 @@
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.6; color: #222; max-width: 680px;">
+    <p><strong>Dear {{data.recipientName}},</strong></p>
+
+    <p>
+        The EMD payment request for Surety Bond for tender no. <strong>{{data.tenderNo}}</strong>,
+        tender name <strong>{{data.tenderName}}</strong>, has been <strong>{{data.statusText}}</strong>.
+    </p>
+
+    {{#if data.isAccepted}}
+    <p>UTR for the payment: <strong>{{data.utr}}</strong></p>
+
+    {{#if data.remarks}}
+    <p>Remarks: {{data.remarks}}</p>
+    {{/if}}
+
+    <p>
+        Kindly, Upload the Relevant Documents on Dashboard
+        (<a href="{{data.uploadLink}}">Upload Documents</a>) ASAP.
+    </p>
+
+    <p>Best of luck for {{data.tenderName}}.</p>
+    {{else}}
+    <p>Reason for rejection: <strong>{{data.reason}}</strong></p>
+
+    <p>Best of luck for the next tenders.</p>
+    {{/if}}
+
+    <p>
+        <strong>Regards,</strong><br>
+        Imran Raza,<br>
+        Accounts team.
+    </p>
+</div>

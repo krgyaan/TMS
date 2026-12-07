@@ -65,7 +65,13 @@ export const useSubmitSuretyBondAction = () => {
             payload,
         }: {
             instrumentId: number;
-            payload: { decision: 'Accepted' | 'Rejected'; paymentDateTime?: string; utr?: string; reason?: string };
+            payload: {
+                decision: 'Accepted' | 'Rejected';
+                paymentDateTime?: string;
+                utr?: string;
+                remarks?: string;
+                reason?: string;
+            };
         }) => suretyBondsService.submitAction(instrumentId, payload),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: suretyBondsKey.all });

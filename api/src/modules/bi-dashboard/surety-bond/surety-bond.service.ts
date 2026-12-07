@@ -16,7 +16,8 @@ import {
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
@@ -24,8 +25,11 @@ const teamMemberUser = alias(users, 'surety_bond_team_member');
 
 @Injectable()
 export class SuretyBondService {
+    private readonly logger = new Logger(SuretyBondService.name);
+
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
+        private readonly notificationService: PaymentRequestsNotificationService,
     ) {}
 
     private deriveExpiry(bondEndDate: Date | string | null): string {
@@ -564,12 +568,15 @@ export class SuretyBondService {
         let paymentDateTime: Date | null = null;
         let utr: string | null = null;
         let reason: string | null = null;
+        let remarks: string | null = null;
 
         if (decision === 'Accepted') {
             utr = typeof body?.utr === 'string' ? body.utr.trim() : '';
             if (!utr) {
                 throw new BadRequestException('UTR is required');
             }
+
+            remarks = typeof body?.remarks === 'string' ? body.remarks.trim() || null : null;
 
             const rawDateTime = typeof body?.paymentDateTime === 'string' ? body.paymentDateTime.trim() : '';
             paymentDateTime = rawDateTime ? new Date(rawDateTime) : null;
@@ -616,7 +623,9 @@ export class SuretyBondService {
                     paymentDateTime: paymentDateTime ? paymentDateTime.toISOString() : null,
                     utr,
                     reason,
+                    remarks,
                 },
+                remarks,
                 rejectionReason: reason,
                 changedBy: userId || 0,
                 changedByName: user?.name ?? '',
@@ -625,6 +634,19 @@ export class SuretyBondService {
                 userAgent: '',
             });
         });
+
+        void this.notificationService
+            .sendSuretyBondAccountsActionEmail(instrumentId, decision, {
+                utr,
+                reason,
+                remarks,
+                paymentDateTime,
+            })
+            .catch((error) =>
+                this.logger.error(
+                    `Failed to send Surety Bond accounts ${decision} email for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                ),
+            );
 
         return { status: toStatus };
     }

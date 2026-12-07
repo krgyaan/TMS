@@ -52,7 +52,13 @@ class SuretyBondsService extends BaseApiService {
 
     async submitAction(
         instrumentId: number,
-        payload: { decision: 'Accepted' | 'Rejected'; paymentDateTime?: string; utr?: string; reason?: string },
+        payload: {
+            decision: 'Accepted' | 'Rejected';
+            paymentDateTime?: string;
+            utr?: string;
+            remarks?: string;
+            reason?: string;
+        },
     ): Promise<{ status: string }> {
         return this.post<{ status: string }, typeof payload>(`/instruments/${instrumentId}/action`, payload);
     }
