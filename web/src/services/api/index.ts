@@ -30,6 +30,7 @@ export { infoSheetsService } from "./info-sheet.service";
 export { otherContactsService } from "./other-contacts.service";
 export { paymentRequestsService } from "./payment-requests.service";
 export { rfqsService } from "./rfqs.service";
+export { projectRfqsService } from "./project-rfqs.service";
 export { rfqResponseService } from "./rfqResponse.service";
 export { emdResponsibilityService } from "./emd-responsibility.service";
 export { financialYearService } from "./financial-year.service";
