@@ -43,6 +43,7 @@ export const paymentRequestsKey = {
     byProjectId: (projectId: number) => [...paymentRequestsKey.byProject(), projectId] as const,
     tenderPaymentDetails: (tenderId: number) => ['tender', 'payment-details', tenderId] as const,
     instrumentDetails: (id: number) => [...paymentRequestsKey.all, 'instrument-details', id] as const,
+    suretyBondDocuments: (instrumentId: number) => [...paymentRequestsKey.all, 'surety-bond-documents', instrumentId] as const,
 };
 
 // Dashboard hook with counts
@@ -206,6 +207,28 @@ export const useUpdatePaymentStatus = () => {
         },
         onError: (error) => {
             toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useSuretyBondDocuments = (instrumentId: number) => {
+    return useQuery({
+        queryKey: paymentRequestsKey.suretyBondDocuments(instrumentId),
+        queryFn: () => paymentRequestsService.getSuretyBondDocuments(instrumentId),
+        enabled: !!instrumentId,
+    });
+};
+
+export const useUpdateSuretyBondDocuments = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ instrumentId, data }: { instrumentId: number; data: any }) =>
+            paymentRequestsService.updateSuretyBondDocuments(instrumentId, data),
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: paymentRequestsKey.suretyBondDocuments(variables.instrumentId) });
+            queryClient.invalidateQueries({ queryKey: paymentRequestsKey.dashboard() });
+            queryClient.invalidateQueries({ queryKey: paymentRequestsKey.all });
         },
     });
 };

@@ -4,7 +4,7 @@ import type { ColDef } from "ag-grid-community";
 import DataTable from "@/components/ui/data-table";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
-import { CheckCircle, EyeIcon, Pencil, Plus, RefreshCw, Search, Send, Download, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle, EyeIcon, Pencil, Plus, RefreshCw, Search, Send, Download, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsTrigger, TabsList } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -515,6 +515,12 @@ const EmdsAndTenderFeesPage = () => {
                         label: 'Follow Up',
                         icon: <Send className="w-4 h-4" />,
                         onClick: (r) => navigate(paths.tendering.emdsTenderFeesFollowUp(r.id)),
+                    });
+                    actions.unshift({
+                        label: 'Upload Documents',
+                        icon: <Upload className="w-4 h-4" />,
+                        onClick: (r) => navigate(paths.tendering.emdsSuretyBondDocuments(r.instrumentId!)),
+                        visible: (r) => r.instrumentType === 'Surety Bond' && !!r.instrumentId,
                     });
                 }
                 const ActionRenderer = createActionColumnRenderer(actions);

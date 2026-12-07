@@ -977,6 +977,153 @@ export class PaymentRequestsCommandService {
         return makerRequest;
     }
 
+    async getSuretyBondDocuments(instrumentId: number) {
+        const [row] = await this.db
+            .select({
+                instrumentId: paymentInstruments.id,
+                requestId: paymentInstruments.requestId,
+                amount: paymentInstruments.amount,
+                issueDate: paymentInstruments.issueDate,
+                expiryDate: paymentInstruments.expiryDate,
+                applicationNo: instrumentSuretyBondDetails.applicationNo,
+                bondNo: instrumentSuretyBondDetails.bondNo,
+                bondType: instrumentSuretyBondDetails.bondType,
+                bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                bondValidity: instrumentSuretyBondDetails.bondValidity,
+                indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                suretyBond: instrumentSuretyBondDetails.suretyBond,
+            })
+            .from(paymentInstruments)
+            .leftJoin(
+                instrumentSuretyBondDetails,
+                eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id),
+            )
+            .where(
+                and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Surety Bond'),
+                ),
+            )
+            .limit(1);
+
+        if (!row) {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        return {
+            ...row,
+            amount: row.amount != null ? Number(row.amount) : null,
+            bondValidity: row.bondValidity != null ? Number(row.bondValidity) : null,
+            indemnityAgreement: row.indemnityAgreement ?? [],
+            suretyAuthorizationLetter: row.suretyAuthorizationLetter ?? [],
+            suretyProposal: row.suretyProposal ?? [],
+            suretyBond: row.suretyBond ?? [],
+        };
+    }
+
+    async updateSuretyBondDocuments(instrumentId: number, body: Record<string, any>) {
+        const [instrument] = await this.db
+            .select({ id: paymentInstruments.id, instrumentType: paymentInstruments.instrumentType })
+            .from(paymentInstruments)
+            .where(eq(paymentInstruments.id, instrumentId))
+            .limit(1);
+
+        if (!instrument || instrument.instrumentType !== 'Surety Bond') {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        const toText = (value: unknown): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            return text.length > 0 ? text : null;
+        };
+        const toDate = (value: unknown): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+            return text.slice(0, 10);
+        };
+        const toPathArray = (value: unknown): string[] => {
+            if (!Array.isArray(value)) return [];
+            return value.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+        };
+
+        const applicationNo = toText(body?.applicationNo);
+        if (!applicationNo) {
+            throw new BadRequestException('Application No. is required');
+        }
+
+        const bondNo = toText(body?.bondNo);
+        if (!bondNo) {
+            throw new BadRequestException('Bond No. is required');
+        }
+
+        const bondStartDate = toDate(body?.bondStartDate);
+        if (!bondStartDate) {
+            throw new BadRequestException('Bond Start Date is required');
+        }
+
+        const bondEndDate = toDate(body?.bondEndDate);
+        if (!bondEndDate) {
+            throw new BadRequestException('Bond End Date is required');
+        }
+
+        if (bondEndDate < bondStartDate) {
+            throw new BadRequestException('Bond End Date cannot be before Bond Start Date');
+        }
+
+        const suretyBond = toPathArray(body?.suretyBond);
+        if (suretyBond.length === 0) {
+            throw new BadRequestException('Surety Bond Copy is required');
+        }
+
+        await this.db.transaction(async (tx) => {
+            const [existing] = await tx
+                .select({ id: instrumentSuretyBondDetails.id })
+                .from(instrumentSuretyBondDetails)
+                .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId))
+                .limit(1);
+
+            const detailsValues = {
+                applicationNo,
+                bondNo,
+                bondStartDate,
+                bondEndDate,
+                indemnityAgreement: toPathArray(body?.indemnityAgreement),
+                suretyAuthorizationLetter: toPathArray(body?.suretyAuthorizationLetter),
+                suretyProposal: toPathArray(body?.suretyProposal),
+                suretyBond,
+                updatedAt: new Date(),
+            };
+
+            if (existing) {
+                await tx
+                    .update(instrumentSuretyBondDetails)
+                    .set(detailsValues)
+                    .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId));
+            } else {
+                await tx.insert(instrumentSuretyBondDetails).values({
+                    instrumentId,
+                    bondType: body?.bondType === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
+                    totalCharges: '0',
+                    ...detailsValues,
+                });
+            }
+
+            await tx
+                .update(paymentInstruments)
+                .set({
+                    issueDate: bondStartDate,
+                    expiryDate: bondEndDate,
+                    updatedAt: new Date(),
+                })
+                .where(eq(paymentInstruments.id, instrumentId));
+        });
+
+        return this.getSuretyBondDocuments(instrumentId);
+    }
+
     private async linkMakerRequestToInstrument(tx: any, instrumentId: number, makerRequestId?: number): Promise<void> {
         if (!makerRequestId) {
             return;
