@@ -11,7 +11,7 @@ import { statuses } from '@db/schemas/master/statuses.schema';
 import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 @Injectable()
@@ -228,6 +228,147 @@ export class SuretyBondService {
             offline: Number(counts?.offline ?? 0),
             expiring: Number(counts?.expiring ?? 0),
         };
+    }
+
+    async createOldEntry(payload: Record<string, any>, user?: any) {
+        const tenderId = Number(payload?.tenderId);
+        if (!Number.isInteger(tenderId) || tenderId <= 0) {
+            throw new BadRequestException('Tender is required');
+        }
+
+        const [tender] = await this.db
+            .select()
+            .from(tenderInfos)
+            .where(eq(tenderInfos.id, tenderId))
+            .limit(1);
+
+        if (!tender) {
+            throw new NotFoundException(`Tender with ID ${tenderId} not found`);
+        }
+
+        const toDate = (value: any): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+            return text.slice(0, 10);
+        };
+        const toNumber = (value: any): number | null => {
+            if (value === '' || value === null || value === undefined) return null;
+            const parsed = Number(value);
+            return Number.isFinite(parsed) ? parsed : null;
+        };
+        const toDecimal = (value: any): string | null => {
+            const parsed = toNumber(value);
+            return parsed === null ? null : parsed.toString();
+        };
+        const toText = (value: any): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            return text.length > 0 ? text : null;
+        };
+        const toPathArray = (value: any): string[] => {
+            if (Array.isArray(value)) {
+                return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+            }
+            return [];
+        };
+
+        const amount = toNumber(payload?.amount) ?? toNumber(tender.emd) ?? 0;
+        if (amount <= 0) {
+            throw new BadRequestException('Amount must be greater than 0');
+        }
+
+        const bondType = String(payload?.bondType || '').trim().toUpperCase();
+        if (bondType !== 'OFFLINE' && bondType !== 'ONLINE') {
+            throw new BadRequestException('Bond Type must be OFFLINE or ONLINE');
+        }
+
+        const paymentLink = bondType === 'ONLINE' ? toText(payload?.paymentLink) : null;
+        if (bondType === 'ONLINE' && !paymentLink) {
+            throw new BadRequestException('Payment Link is required for online bonds');
+        }
+
+        const bondValidity = toDate(payload?.bondValidity);
+        if (!bondValidity) {
+            throw new BadRequestException('Bond Validity is required');
+        }
+
+        const bondStartDate = toDate(payload?.bondStartDate);
+        if (!bondStartDate) {
+            throw new BadRequestException('Bond Start Date is required');
+        }
+
+        const bondEndDate = toDate(payload?.bondEndDate);
+        if (!bondEndDate) {
+            throw new BadRequestException('Bond End Date is required');
+        }
+
+        const totalCharges = toDecimal(payload?.totalCharges);
+        if (totalCharges === null) {
+            throw new BadRequestException('Total Charges is required');
+        }
+
+        const userId = Number(user?.id ?? user?.sub ?? 0) || null;
+        const bondNo = toText(payload?.bondNo);
+        if (!bondNo) {
+            throw new BadRequestException('Bond No. is required');
+        }
+
+        return this.db.transaction(async (tx) => {
+            const [request] = await tx
+                .insert(paymentRequests)
+                .values({
+                    tenderId,
+                    type: 'Old Entries',
+                    team: tender.team ?? null,
+                    tenderNo: tender.tenderNo ?? 'NA',
+                    projectName: tender.tenderName ?? null,
+                    dueDate: tender.dueDate ?? null,
+                    requestedBy: userId,
+                    purpose: 'EMD',
+                    amountRequired: amount.toString(),
+                    status: 'Pending',
+                    remarks: 'Old Surety Bond entry',
+                })
+                .returning();
+
+            const [instrument] = await tx
+                .insert(paymentInstruments)
+                .values({
+                    requestId: request.id,
+                    instrumentType: 'Surety Bond',
+                    purpose: 'EMD',
+                    amount: amount.toString(),
+                    issueDate: bondStartDate,
+                    expiryDate: bondEndDate,
+                    validityDate: bondValidity,
+                    action: 2,
+                    status: 'PENDING',
+                    isActive: true,
+                })
+                .returning();
+
+            await tx.insert(instrumentSuretyBondDetails).values({
+                instrumentId: instrument.id,
+                applicationNo: toText(payload?.applicationNo),
+                bondNo,
+                bondType,
+                paymentLink,
+                totalCharges,
+                stampCharges: toDecimal(payload?.stampCharges),
+                premiumCharges: toDecimal(payload?.premiumCharges),
+                processingCharges: toDecimal(payload?.processingCharges),
+                bondDate: toDate(payload?.bondDate),
+                bondStartDate,
+                bondEndDate,
+                bondValidity,
+                nbiDocument: toPathArray(payload?.nbiDocument),
+                indemnityAgreement: toPathArray(payload?.indemnityAgreement),
+                suretyAuthorizationLetter: toPathArray(payload?.suretyAuthorizationLetter),
+                suretyProposal: toPathArray(payload?.suretyProposal),
+                suretyBond: toPathArray(payload?.suretyBond),
+            });
+
+            return { requestId: request.id, instrumentId: instrument.id };
+        });
     }
 
     async getById(id: number) {

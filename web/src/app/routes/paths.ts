@@ -255,6 +255,7 @@ export const paths = {
         payOnPortalAction: (id: number) => `/bi-dashboard/pay-on-portal/action/${id}`,
         payOnPortalMeetingRemarks: (id: number) => `/bi-dashboard/pay-on-portal/meeting-remarks/${id}`,
         suretyBond: "/bi-dashboard/surety-bond",
+        suretyBondOldEntry: () => `/bi-dashboard/surety-bond/old-entry`,
         suretyBondView: (requestId: number) => `/bi-dashboard/surety-bond/details/${requestId}`,
         tenderFee: "/bi-dashboard/tender-fee",
         tenderFeeView: (type: string, id: number) => `/bi-dashboard/tender-fee/details/${type}/${id}`,

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import type {
     SuretyBondDashboardCounts,
@@ -45,3 +45,14 @@ export const useSuretyBondDetails = (id: number) =>
         queryFn: async () => suretyBondsService.getById(id),
         enabled: !!id,
     });
+
+export const useCreateSuretyBondOldEntry = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: Record<string, unknown>) => suretyBondsService.createOldEntry(payload),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: suretyBondsKey.all });
+        },
+    });
+};

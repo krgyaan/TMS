@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
 import { SuretyBondService } from './surety-bond.service';
 
 @Controller('surety-bonds')
@@ -31,6 +31,11 @@ export class SuretyBondController {
     @Get('dashboard/counts')
     getDashboardCounts() {
         return this.suretyBondService.getDashboardCounts();
+    }
+
+    @Post('old-entry')
+    async createOldEntry(@Body() body: any, @Req() req: any) {
+        return this.suretyBondService.createOldEntry(body, req.user);
     }
 
     @Get('requests/:id')

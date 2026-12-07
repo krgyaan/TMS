@@ -38,6 +38,10 @@ class SuretyBondsService extends BaseApiService {
         return this.get<SuretyBondViewData>(`/requests/${id}`);
     }
 
+    async createOldEntry(payload: Record<string, any>): Promise<{ requestId: number; instrumentId: number }> {
+        return this.post<{ requestId: number; instrumentId: number }, Record<string, any>>('/old-entry', payload);
+    }
+
     async getExportData(params?: { tab?: string }): Promise<{ data: any[] }> {
         const search = new URLSearchParams();
         if (params?.tab) search.set('tab', params.tab);

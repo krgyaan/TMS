@@ -4,6 +4,7 @@ import { createActionColumnRenderer } from '@/components/data-grid/renderers/Act
 import type { ActionItem } from '@/components/ui/ActionMenu';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import DataTable from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
@@ -16,7 +17,7 @@ import { formatDate } from '@/hooks/useFormatedDate';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CalendarClock, Eye, FileX2, Link as LinkIcon, Search, Shield, Wifi, WifiOff } from 'lucide-react';
+import { AlertCircle, CalendarClock, Eye, FileX2, History, Link as LinkIcon, Search, Shield, Wifi, WifiOff } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SuretyBondDashboardRow, SuretyBondDashboardTab } from './helpers/suretyBond.types';
@@ -318,13 +319,19 @@ const SuretyBondListPage = () => {
                         <CardDescription className="mt-2">Track surety bonds issued for tenders.</CardDescription>
                     </div>
                     <CardAction>
-                        <ExportExcelDropdown
-                            exportOptions={exportOptions}
-                            exportTab={exportTab}
-                            setExportTab={setExportTab}
-                            exporting={exporting}
-                            handleExport={handleExport}
-                        />
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" onClick={() => navigate(paths.bi.suretyBondOldEntry())}>
+                                <History className="w-4 h-4" />
+                                Old Entry
+                            </Button>
+                            <ExportExcelDropdown
+                                exportOptions={exportOptions}
+                                exportTab={exportTab}
+                                setExportTab={setExportTab}
+                                exporting={exporting}
+                                handleExport={handleExport}
+                            />
+                        </div>
                     </CardAction>
                 </div>
             </CardHeader>
