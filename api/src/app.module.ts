@@ -111,7 +111,7 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { join } from "path";
 import { AllExceptionsFilter } from "./logger/all-exception.filter";
-import { ObserveModule } from "./observe";
+import { ObserveModule, observeOptions } from "./observe";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
@@ -156,11 +156,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
 
 @Module({
     imports: [
-        ObserveModule.forRoot({
-            appKey: process.env.OBSERVE_APP_KEY,
-            appSecret: process.env.OBSERVE_APP_SECRET,
-            serviceId: "tms-vps",
-        }),
+        ObserveModule.forRootAsync({ useFactory: observeOptions }),
         SentryModule.forRoot(),
         ServeStaticModule.forRoot({
             rootPath: join(process.cwd(), "uploads"),
