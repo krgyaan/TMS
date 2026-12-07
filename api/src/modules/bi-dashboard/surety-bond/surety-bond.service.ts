@@ -333,7 +333,7 @@ export class SuretyBondService {
                     expiryDate: bondEndDate,
                     validityDate: bondValidity,
                     action: 2,
-                    status: 'PENDING',
+                    status: 'Payment Done',
                     isActive: true,
                 })
                 .returning();
