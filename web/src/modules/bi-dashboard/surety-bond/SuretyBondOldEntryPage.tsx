@@ -58,7 +58,7 @@ export default function SuretyBondOldEntryPage() {
                     sbAmount: undefined as unknown as number,
                     applicationNo: '',
                     bondNo: '',
-                    bondType: undefined as any,
+                    bondType: 'ONLINE',
                     paymentLink: '',
                     totalCharges: undefined as unknown as number,
                     stampCharges: undefined,
@@ -66,7 +66,7 @@ export default function SuretyBondOldEntryPage() {
                     processingCharges: undefined,
                     bondStartDate: '',
                     bondEndDate: '',
-                    bondValidity: '',
+                    bondValidity: undefined,
                     nbiDocument: [],
                     indemnityAgreement: [],
                     suretyAuthorizationLetter: [],
@@ -221,13 +221,13 @@ export default function SuretyBondOldEntryPage() {
                                 <FieldWrapper control={form.control} name="EMD.details.bondEndDate" label="Bond End Date">
                                     {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
                                 </FieldWrapper>
-                                <FieldWrapper control={form.control} name="EMD.details.bondValidity" label="Bond Validity">
-                                    {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
+                                <FieldWrapper control={form.control} name="EMD.details.bondValidity" label="Bond Validity (in days)">
+                                    {(field) => <NumberInput min={1} {...field} />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                <FieldWrapper control={form.control} name="EMD.details.totalCharges" label="Total Charges *">
+                                <FieldWrapper control={form.control} name="EMD.details.totalCharges" label="Net Premium Amount *">
                                     {(field) => <NumberInput min={0} {...field} />}
                                 </FieldWrapper>
                                 <FieldWrapper control={form.control} name="EMD.details.stampCharges" label="Stamp Charges">

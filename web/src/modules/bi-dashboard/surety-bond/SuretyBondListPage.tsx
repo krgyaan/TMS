@@ -13,7 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSuretyBondDashboard, useSuretyBondDashboardCounts } from '@/hooks/api/useSuretyBonds';
 import { useBiExport } from '@/hooks/useBiExport';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { formatDate } from '@/hooks/useFormatedDate';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import type { ColDef } from 'ag-grid-community';
@@ -55,7 +54,7 @@ const SuretyBondListPage = () => {
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
         if (data.bondType) out['Bond Type'] = data.bondType;
-        if (data.bondValidity) out['Bond Validity'] = new Date(data.bondValidity).toLocaleDateString('en-GB');
+        if (data.bondValidity != null) out['Bond Validity (Days)'] = data.bondValidity;
         if (data.totalCharges != null) out['Bond Charges'] = data.totalCharges;
         if (data.tenderStatus) out['Tender Status'] = data.tenderStatus;
         return out;
@@ -75,7 +74,7 @@ const SuretyBondListPage = () => {
             'Bond Type': r.bondType || '',
             'Amount': r.amount || '',
             'Bond Charges': r.totalCharges ?? '',
-            'Bond Validity': r.bondValidity ? new Date(r.bondValidity).toLocaleDateString('en-GB') : '',
+            'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
             'Tender Status': r.tenderStatus || '',
             'Requested By': r.requestedBy || '',
             'Status': r.status || '',
@@ -87,7 +86,7 @@ const SuretyBondListPage = () => {
                 'Bond Type': r.bondType || '',
                 'Amount': r.amount || '',
                 'Bond Charges': r.totalCharges ?? '',
-                'Bond Validity': r.bondValidity ? new Date(r.bondValidity).toLocaleDateString('en-GB') : '',
+                'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
                 'Tender Status': r.tenderStatus || '',
                 'Requested By': r.requestedBy || '',
                 'Status': r.status || '',
@@ -183,11 +182,11 @@ const SuretyBondListPage = () => {
             },
             {
                 field: 'bondValidity',
-                headerName: 'Bond Validity',
-                width: 140,
+                headerName: 'Bond Validity (Days)',
+                width: 150,
                 colId: 'bondValidity',
                 sortable: true,
-                valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
+                valueFormatter: (params) => (params.value != null ? `${params.value} days` : '—'),
             },
             {
                 field: 'tenderStatus',

@@ -103,7 +103,7 @@ export class SuretyBondService {
             paymentLink: row.paymentLink || null,
             bondStartDate: row.bondStartDate ? new Date(row.bondStartDate) : null,
             bondEndDate: row.bondEndDate ? new Date(row.bondEndDate) : null,
-            bondValidity: row.bondValidity ? new Date(row.bondValidity) : null,
+            bondValidity: row.bondValidity != null ? Number(row.bondValidity) : null,
             totalCharges: row.totalCharges != null ? Number(row.totalCharges) : null,
             expiry: this.deriveExpiry(row.bondEndDate),
             status: row.status || null,
@@ -290,13 +290,14 @@ export class SuretyBondService {
         const paymentLink = bondType === 'ONLINE' ? toText(payload?.paymentLink) : null;
 
         // Dates are optional for old entries: the bond may have been issued long ago.
-        const bondValidity = toDate(payload?.bondValidity);
+        const validityDays = toNumber(payload?.bondValidity);
+        const bondValidity = validityDays != null ? Math.trunc(validityDays) : null;
         const bondStartDate = toDate(payload?.bondStartDate);
         const bondEndDate = toDate(payload?.bondEndDate);
 
         const totalCharges = toDecimal(payload?.totalCharges);
         if (totalCharges === null) {
-            throw new BadRequestException('Total Charges is required');
+            throw new BadRequestException('Net Premium Amount is required');
         }
 
         const userId = Number(user?.id ?? user?.sub ?? 0) || null;
@@ -337,7 +338,6 @@ export class SuretyBondService {
                     amount: amount.toString(),
                     issueDate: bondStartDate,
                     expiryDate: bondEndDate,
-                    validityDate: bondValidity,
                     action: 2,
                     status: 'Payment Done',
                     isActive: true,
@@ -459,7 +459,7 @@ export class SuretyBondService {
             bondDate: result.bondDate || null,
             bondStartDate: result.bondStartDate || null,
             bondEndDate: result.bondEndDate || null,
-            bondValidity: result.bondValidity || null,
+            bondValidity: result.bondValidity != null ? Number(result.bondValidity) : null,
             nbiDocument: result.nbiDocument ?? [],
             indemnityAgreement: result.indemnityAgreement ?? [],
             suretyAuthorizationLetter: result.suretyAuthorizationLetter ?? [],

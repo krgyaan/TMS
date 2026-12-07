@@ -5,7 +5,7 @@ import { SuretyBondBaseSchema } from '@/modules/tendering/emds-tenderfees/helper
  * Old surety bond entry:
  * - tender is mandatory and drives the default EMD amount
  * - purpose is always EMD
- * - only Bond No., Amount, Bond Type, Total Charges and the Surety Bond Copy are required
+ * - only Bond No., Amount, Bond Type, Net Premium Amount and the Surety Bond Copy are required
  * - dates and Payment Link are optional (the bond may have been issued long ago)
  */
 export const SuretyBondOldEntrySchema = z
@@ -50,13 +50,13 @@ export const SuretyBondOldEntrySchema = z
         if (details.totalCharges === undefined || details.totalCharges === null || Number.isNaN(totalCharges)) {
             ctx.addIssue({
                 code: 'custom',
-                message: 'Total Charges is required',
+                message: 'Net Premium Amount is required',
                 path: ['EMD', 'details', 'totalCharges'],
             });
         } else if (totalCharges < 0) {
             ctx.addIssue({
                 code: 'custom',
-                message: 'Total Charges cannot be negative',
+                message: 'Net Premium Amount cannot be negative',
                 path: ['EMD', 'details', 'totalCharges'],
             });
         }

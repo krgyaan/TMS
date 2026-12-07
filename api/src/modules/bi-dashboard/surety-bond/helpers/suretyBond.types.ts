@@ -22,7 +22,7 @@ export interface SuretyBondDashboardRow {
     paymentLink: string | null;
     bondStartDate: Date | null;
     bondEndDate: Date | null;
-    bondValidity: Date | null;
+    bondValidity: number | null;
     totalCharges: number | null;
     expiry: string;
     status: string | null;
