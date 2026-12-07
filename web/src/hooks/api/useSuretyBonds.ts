@@ -14,6 +14,8 @@ export const suretyBondsKey = {
     details: () => [...suretyBondsKey.all, 'detail'] as const,
     detail: (id: number) => [...suretyBondsKey.details(), id] as const,
     counts: () => [...suretyBondsKey.all, 'counts'] as const,
+    actionForms: () => [...suretyBondsKey.all, 'action-form'] as const,
+    actionForm: (instrumentId: number) => [...suretyBondsKey.actionForms(), instrumentId] as const,
 };
 
 export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => {
@@ -45,6 +47,30 @@ export const useSuretyBondDetails = (id: number) =>
         queryFn: async () => suretyBondsService.getById(id),
         enabled: !!id,
     });
+
+export const useSuretyBondActionFormData = (instrumentId: number) =>
+    useQuery({
+        queryKey: suretyBondsKey.actionForm(instrumentId),
+        queryFn: async () => suretyBondsService.getActionFormData(instrumentId),
+        enabled: !!instrumentId,
+    });
+
+export const useSubmitSuretyBondAction = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({
+            instrumentId,
+            payload,
+        }: {
+            instrumentId: number;
+            payload: { decision: 'Accepted' | 'Rejected'; paymentDateTime?: string; utr?: string; reason?: string };
+        }) => suretyBondsService.submitAction(instrumentId, payload),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: suretyBondsKey.all });
+        },
+    });
+};
 
 export const useCreateSuretyBondOldEntry = () => {
     const queryClient = useQueryClient();

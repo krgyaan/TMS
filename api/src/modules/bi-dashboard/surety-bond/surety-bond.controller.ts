@@ -38,6 +38,20 @@ export class SuretyBondController {
         return this.suretyBondService.createOldEntry(body, req.user);
     }
 
+    @Get('instruments/:id/action-form')
+    async getActionFormData(@Param('id', ParseIntPipe) id: number) {
+        return this.suretyBondService.getActionFormData(id);
+    }
+
+    @Post('instruments/:id/action')
+    async submitAccountsForm(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() body: Record<string, any>,
+        @Req() req: any,
+    ) {
+        return this.suretyBondService.submitAccountsForm(id, body, req.user);
+    }
+
     @Get('requests/:id')
     async getById(@Param('id', ParseIntPipe) id: number) {
         return this.suretyBondService.getById(id);

@@ -16,7 +16,7 @@ import { usePersistentTableState } from '@/hooks/usePersistentTableState';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
 import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CalendarClock, Eye, FileX2, History, Search, Shield, Wifi, WifiOff } from 'lucide-react';
+import { AlertCircle, CalendarClock, Edit, Eye, FileX2, History, Search, Shield, Wifi, WifiOff } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SuretyBondDashboardRow, SuretyBondDashboardTab } from './helpers/suretyBond.types';
@@ -27,6 +27,20 @@ const TABS_CONFIG: Array<{ key: SuretyBondDashboardTab; name: string; icon: Reac
     { key: 'offline', name: 'Offline', icon: <WifiOff className="h-4 w-4" />, description: 'Offline surety bonds' },
     { key: 'expiring', name: 'Expiring', icon: <CalendarClock className="h-4 w-4" />, description: 'Bonds expiring within 30 days' },
 ];
+
+const STATUS_LABELS: Record<string, string> = {
+    PENDING: 'Pending',
+    ACCOUNTS_FORM_ACCEPTED: 'Accepted',
+    ACCOUNTS_FORM_REJECTED: 'Rejected',
+    PAYMENT_DONE: 'Payment Done',
+    'Payment Done': 'Payment Done',
+    CANCELLED: 'Cancelled',
+};
+
+const formatStatus = (status: string | null): string => {
+    if (!status) return '—';
+    return STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+};
 
 const getStatusVariant = (status: string | null): string => {
     if (!status) return 'secondary';
@@ -77,7 +91,7 @@ const SuretyBondListPage = () => {
             'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
             'Tender Status': r.tenderStatus || '',
             'Requested By': r.requestedBy || '',
-            'Status': r.status || '',
+            'Status': formatStatus(r.status),
         }),
         mapRow: (r: any, isAllTab: boolean) => {
             const base: Record<string, any> = {
@@ -89,7 +103,7 @@ const SuretyBondListPage = () => {
                 'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
                 'Tender Status': r.tenderStatus || '',
                 'Requested By': r.requestedBy || '',
-                'Status': r.status || '',
+                'Status': formatStatus(r.status),
             };
             if (isAllTab) base['Tab'] = r._tab || '';
             return base;
@@ -116,6 +130,12 @@ const SuretyBondListPage = () => {
                 label: 'View Details',
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row: SuretyBondDashboardRow) => navigate(paths.bi.suretyBondView(row.requestId)),
+            },
+            {
+                label: 'Action Form',
+                icon: <Edit className="h-4 w-4" />,
+                onClick: (row: SuretyBondDashboardRow) => navigate(paths.bi.suretyBondAction(row.id)),
+                visible: (row: SuretyBondDashboardRow) => row.requestType !== 'Old Entries',
             },
         ],
         [navigate],
@@ -216,7 +236,7 @@ const SuretyBondListPage = () => {
                 cellRenderer: (params: any) => {
                     const status = params.value;
                     if (!status) return '—';
-                    return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
+                    return <Badge variant={getStatusVariant(status) as any}>{formatStatus(status)}</Badge>;
                 },
             },
             {

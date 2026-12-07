@@ -12,6 +12,7 @@ export type SuretyBondDashboardFilters = {
 export interface SuretyBondDashboardRow {
     id: number;
     requestId: number;
+    requestType: string | null;
     purpose: string | null;
     tenderNo: string | null;
     tenderName: string | null;
@@ -34,6 +35,25 @@ export interface SuretyBondDashboardCounts {
     online: number;
     offline: number;
     expiring: number;
+}
+
+export interface SuretyBondActionFormData {
+    instrumentId: number;
+    requestId: number;
+    requestType: string | null;
+    tenderNo: string | null;
+    tenderName: string | null;
+    amount: number | null;
+    status: string;
+    action: number;
+    decision: 'Accepted' | 'Rejected' | null;
+    utr: string | null;
+    reason: string | null;
+    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondNo: string | null;
+    paymentDateTime: Date | null;
+    processedByName: string | null;
+    processedAt: Date | null;
 }
 
 export interface SuretyBondViewData {
@@ -66,6 +86,10 @@ export interface SuretyBondViewData {
     bondStartDate: string | null;
     bondEndDate: string | null;
     bondValidity: number | null;
+    utr: string | null;
+    paymentDateTime: Date | null;
+    processedByName: string | null;
+    processedAt: Date | null;
     nbiDocument: string[];
     indemnityAgreement: string[];
     suretyAuthorizationLetter: string[];

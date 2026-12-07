@@ -49,6 +49,7 @@ export const instrumentSuretyBondDetails = pgTable(
         bondStartDate: date('bond_start_date'),
         bondEndDate: date('bond_end_date'),
         bondValidity: integer('bond_validity'),
+        paymentDateTime: timestamp('payment_date_time'),
 
         // Documents (multi-file paths)
         nbiDocument: jsonb('nbi_document').$type<string[]>(),

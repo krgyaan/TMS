@@ -12,6 +12,7 @@ export type SuretyBondDashboardFilters = {
 export interface SuretyBondDashboardRow {
     id: number;
     requestId: number;
+    requestType: string | null;
     purpose: string | null;
     tenderNo: string | null;
     tenderName: string | null;

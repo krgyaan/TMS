@@ -9,7 +9,11 @@ import { DRIZZLE } from '@db/database.module';
 import { users } from '@db/schemas/auth/users.schema';
 import { statuses } from '@db/schemas/master/statuses.schema';
 import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
-import { paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import {
+    instrumentStatusHistory,
+    paymentInstruments,
+    paymentRequests,
+} from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
@@ -70,6 +74,7 @@ export class SuretyBondService {
         return {
             id: paymentInstruments.id,
             requestId: paymentRequests.id,
+            requestType: paymentRequests.type,
             purpose: paymentRequests.purpose,
             requestTenderNo: paymentRequests.tenderNo,
             projectName: paymentRequests.projectName,
@@ -93,6 +98,7 @@ export class SuretyBondService {
         return {
             id: row.id,
             requestId: row.requestId,
+            requestType: row.requestType || null,
             purpose: row.purpose,
             tenderNo: row.tenderNo || row.requestTenderNo || null,
             tenderName: row.projectName || row.tenderName || 'Accounts/Admin',
@@ -369,6 +375,181 @@ export class SuretyBondService {
         });
     }
 
+    async getActionFormData(instrumentId: number) {
+        const [row] = await this.db
+            .select({
+                instrumentId: paymentInstruments.id,
+                requestId: paymentRequests.id,
+                requestType: paymentRequests.type,
+                tenderNo: tenderInfos.tenderNo,
+                tenderName: tenderInfos.tenderName,
+                requestTenderNo: paymentRequests.tenderNo,
+                requestProjectName: paymentRequests.projectName,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                action: paymentInstruments.action,
+                utr: paymentInstruments.utr,
+                rejectionReason: paymentInstruments.rejectionReason,
+                bondType: instrumentSuretyBondDetails.bondType,
+                bondNo: instrumentSuretyBondDetails.bondNo,
+                paymentDateTime: instrumentSuretyBondDetails.paymentDateTime,
+            })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Surety Bond'),
+                ),
+            )
+            .limit(1);
+
+        if (!row) {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        const [history] = await this.db
+            .select({
+                changedByName: instrumentStatusHistory.changedByName,
+                createdAt: instrumentStatusHistory.createdAt,
+                toStatus: instrumentStatusHistory.toStatus,
+            })
+            .from(instrumentStatusHistory)
+            .where(eq(instrumentStatusHistory.instrumentId, instrumentId))
+            .orderBy(desc(instrumentStatusHistory.createdAt))
+            .limit(1);
+
+        const decision =
+            row.status === 'ACCOUNTS_FORM_ACCEPTED'
+                ? 'Accepted'
+                : row.status === 'ACCOUNTS_FORM_REJECTED'
+                    ? 'Rejected'
+                    : null;
+
+        return {
+            instrumentId: row.instrumentId,
+            requestId: row.requestId,
+            requestType: row.requestType,
+            tenderNo: row.tenderNo || row.requestTenderNo || null,
+            tenderName: row.requestProjectName || row.tenderName || null,
+            amount: row.amount != null ? Number(row.amount) : null,
+            status: row.status,
+            action: row.action ?? 0,
+            decision,
+            utr: row.utr || null,
+            reason: row.rejectionReason || null,
+            bondType: row.bondType || null,
+            bondNo: row.bondNo || null,
+            paymentDateTime: row.paymentDateTime ? new Date(row.paymentDateTime) : null,
+            processedByName: history?.changedByName || null,
+            processedAt: history?.createdAt ? new Date(history.createdAt) : null,
+        };
+    }
+
+    async submitAccountsForm(instrumentId: number, body: Record<string, any>, user?: any) {
+        const [row] = await this.db
+            .select({
+                instrument: paymentInstruments,
+                requestType: paymentRequests.type,
+            })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .where(eq(paymentInstruments.id, instrumentId))
+            .limit(1);
+
+        if (!row || row.instrument.instrumentType !== 'Surety Bond') {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        if (row.requestType === 'Old Entries') {
+            throw new BadRequestException('Accounts action is not available for old entries');
+        }
+
+        if (row.instrument.status === 'ACCOUNTS_FORM_ACCEPTED' || row.instrument.status === 'ACCOUNTS_FORM_REJECTED') {
+            throw new BadRequestException('Accounts form has already been processed');
+        }
+
+        const decision = String(body?.decision || '').trim();
+        if (decision !== 'Accepted' && decision !== 'Rejected') {
+            throw new BadRequestException('Decision must be Accepted or Rejected');
+        }
+
+        const userId = Number(user?.id ?? user?.sub ?? 0) || null;
+        const fromStatus = row.instrument.status || 'PENDING';
+        const fromAction = row.instrument.action ?? 0;
+        const toStatus = decision === 'Accepted' ? 'ACCOUNTS_FORM_ACCEPTED' : 'ACCOUNTS_FORM_REJECTED';
+        const toAction = 1;
+
+        let paymentDateTime: Date | null = null;
+        let utr: string | null = null;
+        let reason: string | null = null;
+
+        if (decision === 'Accepted') {
+            utr = typeof body?.utr === 'string' ? body.utr.trim() : '';
+            if (!utr) {
+                throw new BadRequestException('UTR is required');
+            }
+
+            const rawDateTime = typeof body?.paymentDateTime === 'string' ? body.paymentDateTime.trim() : '';
+            paymentDateTime = rawDateTime ? new Date(rawDateTime) : null;
+            if (!paymentDateTime || Number.isNaN(paymentDateTime.getTime())) {
+                throw new BadRequestException('Date and time of payment is required');
+            }
+        } else {
+            reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+            if (!reason) {
+                throw new BadRequestException('Reason for rejection is required');
+            }
+        }
+
+        await this.db.transaction(async (tx) => {
+            await tx
+                .update(paymentInstruments)
+                .set({
+                    status: toStatus,
+                    action: toAction,
+                    utr: decision === 'Accepted' ? utr : null,
+                    rejectionReason: decision === 'Rejected' ? reason : null,
+                    updatedAt: new Date(),
+                })
+                .where(eq(paymentInstruments.id, instrumentId));
+
+            await tx
+                .update(instrumentSuretyBondDetails)
+                .set({
+                    paymentDateTime,
+                    updatedAt: new Date(),
+                })
+                .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId));
+
+            await tx.insert(instrumentStatusHistory).values({
+                instrumentId,
+                fromStatus,
+                toStatus,
+                fromAction,
+                toAction,
+                fromStage: 0,
+                toStage: 0,
+                formData: {
+                    decision,
+                    paymentDateTime: paymentDateTime ? paymentDateTime.toISOString() : null,
+                    utr,
+                    reason,
+                },
+                rejectionReason: reason,
+                changedBy: userId || 0,
+                changedByName: user?.name ?? '',
+                changedByRole: String(user?.roleId ?? 0),
+                ipAddress: '',
+                userAgent: '',
+            });
+        });
+
+        return { status: toStatus };
+    }
+
     async getById(id: number) {
         const [result] = await this.db
             .select({
@@ -378,6 +559,7 @@ export class SuretyBondService {
                 issueDate: paymentInstruments.issueDate,
                 expiryDate: paymentInstruments.expiryDate,
                 status: paymentInstruments.status,
+                utr: paymentInstruments.utr,
                 createdAt: paymentInstruments.createdAt,
 
                 requestId: paymentRequests.id,
@@ -403,6 +585,7 @@ export class SuretyBondService {
                 bondStartDate: instrumentSuretyBondDetails.bondStartDate,
                 bondEndDate: instrumentSuretyBondDetails.bondEndDate,
                 bondValidity: instrumentSuretyBondDetails.bondValidity,
+                paymentDateTime: instrumentSuretyBondDetails.paymentDateTime,
                 nbiDocument: instrumentSuretyBondDetails.nbiDocument,
                 indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
                 suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
@@ -429,6 +612,16 @@ export class SuretyBondService {
         if (!result) {
             throw new NotFoundException(`Surety Bond request with ID ${id} not found`);
         }
+
+        const [history] = await this.db
+            .select({
+                changedByName: instrumentStatusHistory.changedByName,
+                createdAt: instrumentStatusHistory.createdAt,
+            })
+            .from(instrumentStatusHistory)
+            .where(eq(instrumentStatusHistory.instrumentId, result.instrumentId))
+            .orderBy(desc(instrumentStatusHistory.createdAt))
+            .limit(1);
 
         return {
             requestId: result.requestId,
@@ -460,6 +653,10 @@ export class SuretyBondService {
             bondStartDate: result.bondStartDate || null,
             bondEndDate: result.bondEndDate || null,
             bondValidity: result.bondValidity != null ? Number(result.bondValidity) : null,
+            utr: result.utr || null,
+            paymentDateTime: result.paymentDateTime ? new Date(result.paymentDateTime) : null,
+            processedByName: history?.changedByName || null,
+            processedAt: history?.createdAt ? new Date(history.createdAt) : null,
             nbiDocument: result.nbiDocument ?? [],
             indemnityAgreement: result.indemnityAgreement ?? [],
             suretyAuthorizationLetter: result.suretyAuthorizationLetter ?? [],

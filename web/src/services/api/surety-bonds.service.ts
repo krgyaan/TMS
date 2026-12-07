@@ -1,4 +1,5 @@
 import type {
+    SuretyBondActionFormData,
     SuretyBondDashboardCounts,
     SuretyBondDashboardFilters,
     SuretyBondDashboardRow,
@@ -40,6 +41,17 @@ class SuretyBondsService extends BaseApiService {
 
     async createOldEntry(payload: Record<string, any>): Promise<{ requestId: number; instrumentId: number }> {
         return this.post<{ requestId: number; instrumentId: number }, Record<string, any>>('/old-entry', payload);
+    }
+
+    async getActionFormData(instrumentId: number): Promise<SuretyBondActionFormData> {
+        return this.get<SuretyBondActionFormData>(`/instruments/${instrumentId}/action-form`);
+    }
+
+    async submitAction(
+        instrumentId: number,
+        payload: { decision: 'Accepted' | 'Rejected'; paymentDateTime?: string; utr?: string; reason?: string },
+    ): Promise<{ status: string }> {
+        return this.post<{ status: string }, typeof payload>(`/instruments/${instrumentId}/action`, payload);
     }
 
     async getExportData(params?: { tab?: string }): Promise<{ data: any[] }> {
