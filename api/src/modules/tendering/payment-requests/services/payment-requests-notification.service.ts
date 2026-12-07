@@ -8,6 +8,7 @@ import { DocxService } from '@/modules/docx/docx.service';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { woBasicDetails, woContacts } from '@db/schemas/operations';
 import { tenderClients } from '@db/schemas/tendering/tender-info-sheet.schema';
 import { otherContacts } from '@db/schemas/shared/other-contacts.schema';
@@ -190,6 +191,7 @@ export class PaymentRequestsNotificationService {
         BANK_TRANSFER: 'Bank Transfer',
         PORTAL: 'Portal Payment',
         'PORTAL PAYMENT': 'Portal Payment',
+        'SURETY BOND': 'Surety Bond',
     };
 
     private async getResponsibleUserEmailByMode(mode: string): Promise<string> {
@@ -721,8 +723,16 @@ export class PaymentRequestsNotificationService {
         return `${apiUrl}/files/serve/${encoded}`;
     };
 
-    private toAttachmentPaths = (value: string | null | undefined): string[] => {
-        if (!value || typeof value !== 'string' || value.trim().length === 0) {
+    private toAttachmentPaths = (value: string | string[] | null | undefined): string[] => {
+        if (!value) {
+            return [];
+        }
+
+        if (Array.isArray(value)) {
+            return value.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
+        }
+
+        if (typeof value !== 'string' || value.trim().length === 0) {
             return [];
         }
 
@@ -3115,8 +3125,231 @@ export class PaymentRequestsNotificationService {
             } catch (error) {
                 this.logger.error(`Error processing BG request email for instrument ${instrumentId}:`, error);
             }
+        } else if (mode === 'SURETY BOND') {
+            try {
+                const [sbDetails] = await this.db
+                    .select()
+                    .from(instrumentSuretyBondDetails)
+                    .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId))
+                    .limit(1);
+
+                const [paymentReq] = await this.db
+                    .select({
+                        requestedBy: paymentRequests.requestedBy,
+                        tenderId: paymentRequests.tenderId,
+                        purpose: paymentRequests.purpose,
+                        type: paymentRequests.type,
+                        dueDate: paymentRequests.dueDate,
+                        createdAt: paymentRequests.createdAt,
+                        projectId: paymentRequests.projectId,
+                        tenderNo: paymentRequests.tenderNo,
+                        projectName: paymentRequests.projectName,
+                        senderName: users.name,
+                        team: paymentRequests.team,
+                    })
+                    .from(paymentRequests)
+                    .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                    .where(eq(paymentRequests.id, instrument.requestId))
+                    .limit(1);
+
+                if (!paymentReq?.requestedBy) {
+                    this.logger.warn(`RequestedBy not found for Surety Bond instrument ${instrumentId}`);
+                    return;
+                }
+
+                if (paymentReq.type === 'Old Entries') {
+                    return;
+                }
+
+                const [tender] = paymentReq.tenderId && paymentReq.tenderId > 0
+                    ? await this.db
+                        .select({
+                            tenderNo: tenderInfos.tenderNo,
+                            tenderName: tenderInfos.tenderName,
+                            dueDate: tenderInfos.dueDate,
+                            team: tenderInfos.team,
+                        })
+                        .from(tenderInfos)
+                        .where(eq(tenderInfos.id, paymentReq.tenderId))
+                        .limit(1)
+                    : [];
+
+                const teamId = await this.resolveRequestTeamId(paymentReq);
+
+                const [tlUser] = await this.db
+                    .select({ name: users.name })
+                    .from(users)
+                    .where(and(eq(users.team, teamId), eq(users.roleId, 3)))
+                    .limit(1);
+
+                const dueDateTime = (() => {
+                    const raw = tender?.dueDate || paymentReq.dueDate;
+                    if (!raw) return '—';
+                    const date = new Date(raw);
+                    if (Number.isNaN(date.getTime())) return '—';
+                    const time = date.toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true,
+                    });
+                    return `${this.formatDateDDMMYYYYSlash(date)} ${time}`;
+                })();
+
+                const formatAmount = (value: unknown): string => {
+                    if (value === null || value === undefined || String(value).trim() === '') return '';
+                    const parsed = Number(value);
+                    return Number.isFinite(parsed) ? parsed.toLocaleString('en-IN') : '';
+                };
+
+                const nbiLinks = this.toAttachmentPaths(sbDetails?.nbiDocument)
+                    .map((filePath, index) => ({
+                        label: `NBI${index > 0 ? ` ${index + 1}` : ''}`,
+                        url: this.buildPublicFileUrl(filePath),
+                    }))
+                    .filter((link) => link.url);
+
+                const rawPurpose = paymentReq.purpose || 'EMD';
+                const purposeText = /pbg|performance/i.test(String(rawPurpose)) ? 'PBG' : 'EMD';
+
+                const result = await this.emailService.sendPaymentEmail({
+                    requestId: instrument.requestId,
+                    tenderId: paymentReq.tenderId || undefined,
+                    eventType: 'SURETY_BOND_REQUEST',
+                    fromUserId: paymentReq.requestedBy,
+                    subject: `New Surety Bond - ${purposeText}`,
+                    template: 'surety-bond-request',
+                    data: {
+                        recipientName: 'Imran/Accounts team',
+                        senderName: paymentReq.senderName || '',
+                        tenderNo: tender?.tenderNo || paymentReq.tenderNo || '',
+                        tenderName: tender?.tenderName || paymentReq.projectName || '',
+                        dueDateTime,
+                        bondMode: sbDetails?.bondType || '',
+                        bondValidity: sbDetails?.bondValidity ?? '',
+                        netPremium: formatAmount(sbDetails?.totalCharges),
+                        stampDuty: formatAmount(sbDetails?.stampCharges),
+                        processingFee: formatAmount(sbDetails?.processingCharges),
+                        actualPremium: formatAmount(sbDetails?.premiumCharges),
+                        nbiLinks,
+                        hasMakerRequest: Boolean(instrument.makerRequestId),
+                        accountsFormLink: `${this.getFrontendUrl()}/bi-dashboard/surety-bond/action/${instrumentId}`,
+                        tlName: tlUser?.name || 'Team Leader',
+                    },
+                    to: [{ type: 'emails', emails: ['imran@volksenergie.in'] }],
+                    cc: [
+                        { type: 'role', role: 'Coordinator', teamId },
+                        { type: 'emails', emails: ['goyal@volksenergie.in'] },
+                        { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                        { type: 'role', role: 'Team Leader', teamId },
+                    ],
+                });
+
+                if (result.success) {
+                    this.logger.log(`Surety Bond request email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
+                } else {
+                    this.logger.warn(`Surety Bond request email failed for instrument ${instrumentId}: ${result.error}`);
+                }
+            } catch (error) {
+                this.logger.error(`Failed to send Surety Bond request email for instrument ${instrumentId}:`, error);
+            }
         } else {
             this.logger.log(`Email not supported for instrument type: ${instrumentType}, Mode: ${mode}`);
+        }
+    }
+
+    async sendSuretyBondAccountsActionEmail(
+        instrumentId: number,
+        decision: 'Accepted' | 'Rejected',
+        options: { utr?: string | null; reason?: string | null; remarks?: string | null; paymentDateTime?: Date | string | null } = {},
+    ): Promise<void> {
+        try {
+            const [row] = await this.db
+                .select({
+                    requestId: paymentInstruments.requestId,
+                    makerRequestId: paymentInstruments.makerRequestId,
+                    tenderId: paymentRequests.tenderId,
+                    requestedBy: paymentRequests.requestedBy,
+                    requestedByName: users.name,
+                    requestType: paymentRequests.type,
+                    requestTenderNo: paymentRequests.tenderNo,
+                    requestProjectName: paymentRequests.projectName,
+                    requestTeam: paymentRequests.team,
+                    projectId: paymentRequests.projectId,
+                    tenderNo: tenderInfos.tenderNo,
+                    tenderName: tenderInfos.tenderName,
+                    dueDate: tenderInfos.dueDate,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+                .where(eq(paymentInstruments.id, instrumentId))
+                .limit(1);
+
+            if (!row) {
+                this.logger.warn(`Surety Bond instrument ${instrumentId} not found for accounts action email`);
+                return;
+            }
+
+            if (row.requestType === 'Old Entries' || !row.requestedBy) {
+                return;
+            }
+
+            const [sender] = await this.db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.email, 'imran@volksenergie.in'))
+                .limit(1);
+
+            if (!sender) {
+                this.logger.warn('Surety Bond accounts action email skipped: Imran user not found');
+                return;
+            }
+
+            const teamId = await this.resolveRequestTeamId({
+                tenderId: row.tenderId,
+                projectId: row.projectId,
+                team: row.requestTeam,
+                requestedBy: row.requestedBy,
+            });
+
+            const isAccepted = decision === 'Accepted';
+            const statusText = isAccepted ? 'accepted' : 'rejected';
+
+            const result = await this.emailService.sendPaymentEmail({
+                requestId: row.requestId,
+                tenderId: row.tenderId || undefined,
+                eventType: isAccepted ? 'SURETY_BOND_ACCOUNTS_ACCEPTED' : 'SURETY_BOND_ACCOUNTS_REJECTED',
+                fromUserId: sender.id,
+                subject: `Surety Bond - ${decision}`,
+                template: 'surety-bond-accounts-action',
+                data: {
+                    recipientName: row.requestedByName || 'Tender Executive',
+                    tenderNo: row.tenderNo || row.requestTenderNo || '',
+                    tenderName: row.tenderName || row.requestProjectName || '',
+                    statusText,
+                    isAccepted,
+                    utr: options.utr || '',
+                    remarks: options.remarks || '',
+                    reason: options.reason || '',
+                    uploadLink: `${this.getFrontendUrl()}/tendering/emds-tenderfees/surety-bond-documents/${instrumentId}`,
+                },
+                to: [{ type: 'user', userId: row.requestedBy }],
+                cc: [
+                    { type: 'role', role: 'Coordinator', teamId },
+                    { type: 'emails', emails: ['goyal@volksenergie.in'] },
+                    { type: 'emails', emails: ['accounts@volksenergie.in'] },
+                    { type: 'role', role: 'Team Leader', teamId },
+                ],
+            });
+
+            if (result.success) {
+                this.logger.log(`Surety Bond accounts ${statusText} email sent for instrument ${instrumentId} (logId: ${result.emailLogId})`);
+            } else {
+                this.logger.warn(`Surety Bond accounts ${statusText} email failed for instrument ${instrumentId}: ${result.error}`);
+            }
+        } catch (error) {
+            this.logger.error(`Failed to send Surety Bond accounts action email for instrument ${instrumentId}:`, error);
         }
     }
 
