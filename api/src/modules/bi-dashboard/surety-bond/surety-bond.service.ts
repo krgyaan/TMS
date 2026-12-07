@@ -15,8 +15,12 @@ import {
     paymentRequests,
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
+import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+
+const teamMemberUser = alias(users, 'surety_bond_team_member');
 
 @Injectable()
 export class SuretyBondService {
@@ -78,12 +82,18 @@ export class SuretyBondService {
             purpose: paymentRequests.purpose,
             requestTenderNo: paymentRequests.tenderNo,
             projectName: paymentRequests.projectName,
+            requestCreatedAt: paymentRequests.createdAt,
             amount: paymentInstruments.amount,
             status: paymentInstruments.status,
+            utr: paymentInstruments.utr,
+            makerStatus: opsPaymentRequests.status,
+            elapsedSeconds: sql<number>`extract(epoch from (now() - ${paymentRequests.createdAt}))`,
             createdAt: paymentInstruments.createdAt,
             tenderName: tenderInfos.tenderName,
             tenderNo: tenderInfos.tenderNo,
+            tenderEmd: tenderInfos.emd,
             tenderStatus: statuses.name,
+            teamMember: teamMemberUser.name,
             requestedBy: users.name,
             bondType: instrumentSuretyBondDetails.bondType,
             paymentLink: instrumentSuretyBondDetails.paymentLink,
@@ -94,25 +104,66 @@ export class SuretyBondService {
         };
     }
 
+    private buildTimer(row: any): SuretyBondDashboardRow['timer'] {
+        const elapsedSeconds = Number(row.elapsedSeconds ?? 0);
+        if (!Number.isFinite(elapsedSeconds)) return null;
+
+        const remainingSeconds = Math.floor(24 * 60 * 60 - elapsedSeconds);
+        const accountsSaved =
+            row.status === 'ACCOUNTS_FORM_ACCEPTED' ||
+            row.status === 'ACCOUNTS_FORM_REJECTED' ||
+            row.status === 'BOND_CREATED';
+
+        if (accountsSaved) {
+            return {
+                remainingSeconds: Math.max(remainingSeconds, 0),
+                status: 'COMPLETED',
+                deadline: null,
+            };
+        }
+
+        return {
+            remainingSeconds,
+            status: remainingSeconds < 0 ? 'OVERDUE' : 'RUNNING',
+            deadline: new Date(Date.now() + remainingSeconds * 1000),
+        };
+    }
+
     private mapRow(row: any): SuretyBondDashboardRow {
+        const requestCreatedAt = row.requestCreatedAt ? new Date(row.requestCreatedAt) : null;
+        const paymentLink = row.paymentLink || null;
+        const paymentLinkExpired = Boolean(
+            paymentLink &&
+                requestCreatedAt &&
+                Date.now() > requestCreatedAt.getTime() + 24 * 60 * 60 * 1000,
+        );
+
         return {
             id: row.id,
             requestId: row.requestId,
             requestType: row.requestType || null,
             purpose: row.purpose,
+            requestDate: requestCreatedAt,
             tenderNo: row.tenderNo || row.requestTenderNo || null,
             tenderName: row.projectName || row.tenderName || 'Accounts/Admin',
             tenderStatus: row.tenderStatus || null,
+            teamMember: row.teamMember || null,
             requestedBy: row.requestedBy || null,
+            emd: row.tenderEmd != null ? Number(row.tenderEmd) : null,
             amount: row.amount != null ? Number(row.amount) : null,
+            bondAmount: row.totalCharges != null ? Number(row.totalCharges) : null,
             bondType: row.bondType || null,
-            paymentLink: row.paymentLink || null,
+            paymentLink,
+            paymentLinkExpired,
+            utr: row.utr || null,
+            paymentStatus: row.makerStatus || null,
             bondStartDate: row.bondStartDate ? new Date(row.bondStartDate) : null,
             bondEndDate: row.bondEndDate ? new Date(row.bondEndDate) : null,
             bondValidity: row.bondValidity != null ? Number(row.bondValidity) : null,
             totalCharges: row.totalCharges != null ? Number(row.totalCharges) : null,
             expiry: this.deriveExpiry(row.bondEndDate),
             status: row.status || null,
+            timer: this.buildTimer(row),
             createdAt: row.createdAt ? new Date(row.createdAt) : null,
         };
     }
@@ -160,6 +211,15 @@ export class SuretyBondService {
                 case 'tenderStatus':
                     orderClause = direction(statuses.name);
                     break;
+                case 'requestDate':
+                    orderClause = direction(paymentRequests.createdAt);
+                    break;
+                case 'teamMember':
+                    orderClause = direction(teamMemberUser.name);
+                    break;
+                case 'paymentStatus':
+                    orderClause = direction(opsPaymentRequests.status);
+                    break;
                 default:
                     orderClause = direction(paymentInstruments.createdAt);
             }
@@ -173,6 +233,8 @@ export class SuretyBondService {
             .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .leftJoin(teamMemberUser, eq(teamMemberUser.id, tenderInfos.teamMember))
+            .leftJoin(opsPaymentRequests, eq(opsPaymentRequests.id, paymentInstruments.makerRequestId))
             .where(whereClause)
             .orderBy(orderClause)
             .limit(limit)
@@ -209,6 +271,8 @@ export class SuretyBondService {
             .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .leftJoin(teamMemberUser, eq(teamMemberUser.id, tenderInfos.teamMember))
+            .leftJoin(opsPaymentRequests, eq(opsPaymentRequests.id, paymentInstruments.makerRequestId))
             .where(and(...conditions))
             .orderBy(desc(paymentInstruments.createdAt));
 

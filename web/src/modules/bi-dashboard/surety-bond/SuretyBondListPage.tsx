@@ -14,9 +14,11 @@ import { useSuretyBondDashboard, useSuretyBondDashboardCounts } from '@/hooks/ap
 import { useBiExport } from '@/hooks/useBiExport';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
 import { formatINR } from '@/hooks/useINRFormatter';
+import { formatDate } from '@/hooks/useFormatedDate';
 import { suretyBondsService } from '@/services/api/surety-bonds.service';
+import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
 import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CalendarClock, Edit, Eye, FileX2, History, Search, Shield, Wifi, WifiOff } from 'lucide-react';
+import { AlertCircle, CalendarClock, Edit, Eye, FileX2, History, Link as LinkIcon, Search, Shield, Wifi, WifiOff } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SuretyBondDashboardRow, SuretyBondDashboardTab } from './helpers/suretyBond.types';
@@ -39,6 +41,30 @@ const STATUS_LABELS: Record<string, string> = {
 const formatStatus = (status: string | null): string => {
     if (!status) return '—';
     return STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+};
+
+const MAKER_STATUS_LABELS: Record<string, string> = {
+    pending: 'Pending',
+    po_approval_pending: 'PO Approval Pending',
+    maker_done: 'Maker Done',
+    payment_done: 'Payment Done',
+    rejected: 'Rejected',
+};
+
+const formatMakerStatus = (status: string | null): string => {
+    if (!status) return '—';
+    return MAKER_STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+};
+
+const formatTimerForExport = (timer: SuretyBondDashboardRow['timer']): string => {
+    if (!timer) return '';
+    if (timer.status === 'COMPLETED') return 'Completed';
+    const total = Math.abs(Number(timer.remainingSeconds) || 0);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const formatted = [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+    return timer.remainingSeconds < 0 ? `-${formatted}` : formatted;
 };
 
 const getStatusVariant = (status: string | null): string => {
@@ -66,12 +92,28 @@ const SuretyBondListPage = () => {
 
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
-        if (data.bondType) out['Bond Type'] = data.bondType;
-        if (data.bondValidity != null) out['Bond Validity (Days)'] = data.bondValidity;
-        if (data.totalCharges != null) out['Bond Charges'] = data.totalCharges;
         if (data.tenderStatus) out['Tender Status'] = data.tenderStatus;
+        if (data.paymentStatus) out['Payment Status'] = formatMakerStatus(data.paymentStatus);
+        if (data.status) out['Status'] = formatStatus(data.status);
         return out;
     };
+
+    const mapRowFields = (r: any): Record<string, any> => ({
+        'Request Date': r.requestDate ? new Date(r.requestDate).toLocaleDateString('en-GB') : '',
+        'Tender Name': r.tenderName || '',
+        'Tender No': r.tenderNo || '',
+        'Team Member': r.teamMember || '',
+        'UTR': r.status === 'ACCOUNTS_FORM_REJECTED' ? 'NA' : (r.utr || ''),
+        'Payment Link': r.paymentLinkExpired ? 'Expired' : (r.paymentLink || ''),
+        'EMD': r.emd ?? '',
+        'Bond Amount': r.bondAmount ?? '',
+        'Bond Start Date': r.bondStartDate ? new Date(r.bondStartDate).toLocaleDateString('en-GB') : '',
+        'Bond End Date': r.bondEndDate ? new Date(r.bondEndDate).toLocaleDateString('en-GB') : '',
+        'Tender Status': r.tenderStatus || '',
+        'Payment Status': formatMakerStatus(r.paymentStatus),
+        'Status': formatStatus(r.status),
+        'Timer': formatTimerForExport(r.timer),
+    });
 
     const { exportTab, setExportTab, exporting, handleExport, exportOptions } = useBiExport({
         getAllFn: (params) => suretyBondsService.getAll(params),
@@ -81,29 +123,9 @@ const SuretyBondListPage = () => {
         tabsWithForm: [],
         filenamePrefix: 'surety-bonds',
         flattenFormData,
-        mapPendingRow: (r: any) => ({
-            'Tender Name': r.tenderName || '',
-            'Tender No': r.tenderNo || '',
-            'Bond Type': r.bondType || '',
-            'Amount': r.amount || '',
-            'Bond Charges': r.totalCharges ?? '',
-            'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
-            'Tender Status': r.tenderStatus || '',
-            'Requested By': r.requestedBy || '',
-            'Status': formatStatus(r.status),
-        }),
+        mapPendingRow: (r: any) => mapRowFields(r),
         mapRow: (r: any, isAllTab: boolean) => {
-            const base: Record<string, any> = {
-                'Tender Name': r.tenderName || '',
-                'Tender No': r.tenderNo || '',
-                'Bond Type': r.bondType || '',
-                'Amount': r.amount || '',
-                'Bond Charges': r.totalCharges ?? '',
-                'Bond Validity (Days)': r.bondValidity != null ? `${r.bondValidity} days` : '',
-                'Tender Status': r.tenderStatus || '',
-                'Requested By': r.requestedBy || '',
-                'Status': formatStatus(r.status),
-            };
+            const base: Record<string, any> = mapRowFields(r);
             if (isAllTab) base['Tab'] = r._tab || '';
             return base;
         },
@@ -143,6 +165,15 @@ const SuretyBondListPage = () => {
     const colDefs = useMemo<ColDef<SuretyBondDashboardRow>[]>(
         () => [
             {
+                field: 'requestDate',
+                headerName: 'Request Date',
+                width: 120,
+                colId: 'requestDate',
+                sortable: true,
+                filter: true,
+                valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
+            },
+            {
                 field: 'tenderNo',
                 colId: 'tenderNo',
                 headerName: 'Tender Details',
@@ -161,51 +192,96 @@ const SuretyBondListPage = () => {
                 },
             },
             {
-                field: 'bondType',
-                headerName: 'Bond Type',
-                width: 120,
-                colId: 'bondType',
+                field: 'teamMember',
+                headerName: 'Team Member',
+                width: 140,
+                colId: 'teamMember',
+                sortable: true,
+                filter: true,
+                valueGetter: (params) => params.data?.teamMember || '—',
+            },
+            {
+                field: 'utr',
+                headerName: 'UTR',
+                width: 140,
+                colId: 'utr',
+                sortable: true,
+                filter: true,
+                cellRenderer: (params: any) => {
+                    const data = params.data;
+                    if (!data) return '—';
+                    if (data.status === 'ACCOUNTS_FORM_REJECTED') return 'NA';
+                    return data.utr || '—';
+                },
+            },
+            {
+                field: 'paymentLink',
+                headerName: 'Payment Link',
+                width: 220,
+                colId: 'paymentLink',
+                sortable: false,
+                filter: true,
+                cellRenderer: (params: any) => {
+                    const data = params.data;
+                    if (!data?.paymentLink) return '—';
+                    if (data.paymentLinkExpired) {
+                        return <Badge variant="destructive">Expired</Badge>;
+                    }
+                    return (
+                        <a
+                            href={data.paymentLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-primary underline truncate max-w-[200px]"
+                            title="Expires 24 hours after the request date"
+                        >
+                            <LinkIcon className="h-3 w-3 shrink-0" />
+                            {data.paymentLink}
+                        </a>
+                    );
+                },
+            },
+            {
+                field: 'emd',
+                headerName: 'EMD',
+                width: 130,
+                colId: 'emd',
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const value = params.value;
-                    if (!value) return '—';
-                    return <Badge variant={value === 'ONLINE' ? 'default' : 'secondary'}>{value}</Badge>;
+                    if (value == null) return '—';
+                    return <span className="text-right">{formatINR(Number(value))}</span>;
                 },
             },
             {
-                field: 'amount',
-                headerName: 'Amount',
-                width: 130,
-                colId: 'amount',
-                sortable: true,
-                filter: true,
-                cellRenderer: (params: any) => {
-                    const amount = params.data?.amount;
-                    if (amount == null) return '—';
-                    return <span className="text-right">{formatINR(Number(amount))}</span>;
-                },
-            },
-            {
-                field: 'totalCharges',
-                headerName: 'Bond Charges',
+                field: 'bondAmount',
+                headerName: 'Bond Amount',
                 width: 140,
-                colId: 'totalCharges',
+                colId: 'bondAmount',
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
-                    const charges = params.value;
-                    if (charges == null) return '—';
-                    return <span className="text-right">{formatINR(Number(charges))}</span>;
+                    const value = params.value;
+                    if (value == null) return '—';
+                    return <span className="text-right">{formatINR(Number(value))}</span>;
                 },
             },
             {
-                field: 'bondValidity',
-                headerName: 'Bond Validity (Days)',
-                width: 150,
-                colId: 'bondValidity',
+                field: 'bondStartDate',
+                headerName: 'Bond Start Date',
+                width: 135,
+                colId: 'bondStartDate',
                 sortable: true,
-                valueFormatter: (params) => (params.value != null ? `${params.value} days` : '—'),
+                valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
+            },
+            {
+                field: 'bondEndDate',
+                headerName: 'Bond End Date',
+                width: 135,
+                colId: 'bondEndDate',
+                sortable: true,
+                valueFormatter: (params) => (params.value ? formatDate(params.value) : '—'),
             },
             {
                 field: 'tenderStatus',
@@ -217,13 +293,17 @@ const SuretyBondListPage = () => {
                 valueGetter: (params) => params.data?.tenderStatus || '—',
             },
             {
-                field: 'requestedBy',
-                headerName: 'Requested By',
-                width: 140,
-                colId: 'requestedBy',
-                valueGetter: (params) => params.data?.requestedBy || '—',
+                field: 'paymentStatus',
+                headerName: 'Payment Status',
+                width: 150,
+                colId: 'paymentStatus',
                 sortable: true,
                 filter: true,
+                cellRenderer: (params: any) => {
+                    const status = params.value;
+                    if (!status) return '—';
+                    return <Badge variant={getStatusVariant(status) as any}>{formatMakerStatus(status)}</Badge>;
+                },
             },
             {
                 field: 'status',
@@ -236,6 +316,25 @@ const SuretyBondListPage = () => {
                     const status = params.value;
                     if (!status) return '—';
                     return <Badge variant={getStatusVariant(status) as any}>{formatStatus(status)}</Badge>;
+                },
+            },
+            {
+                field: 'timer',
+                headerName: 'Timer',
+                width: 130,
+                colId: 'timer',
+                sortable: false,
+                filter: false,
+                cellRenderer: (params: any) => {
+                    const timer = params.data?.timer;
+                    if (!timer) return '—';
+                    return (
+                        <TenderTimerDisplay
+                            remainingSeconds={timer.remainingSeconds}
+                            status={timer.status}
+                            deadline={timer.deadline ? new Date(timer.deadline) : null}
+                        />
+                    );
                 },
             },
             {
