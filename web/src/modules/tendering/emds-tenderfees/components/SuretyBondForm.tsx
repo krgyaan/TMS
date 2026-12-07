@@ -3,6 +3,7 @@ import { SelectField } from '@/components/form/SelectField';
 import { NumberInput } from '@/components/form/NumberInput';
 import { Input } from '@/components/ui/input';
 import DateInput from '@/components/form/DateInput';
+import { FileUploader } from '@/components/file-upload';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { BOND_TYPE_OPTIONS } from '../constants';
 
@@ -13,12 +14,13 @@ interface PaymentFormBaseProps {
 }
 
 export function SuretyBondForm({ amount, prefix = 'EMD.details', readOnly = false }: PaymentFormBaseProps) {
-    const { control } = useFormContext();
+    const { control, setValue } = useFormContext();
     const bondType = useWatch({ control, name: `${prefix}.bondType` });
+    const nbiDocument = useWatch({ control, name: `${prefix}.nbiDocument` });
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                 <FieldWrapper control={control} name={`${prefix}.sbAmount`} label="Amount *">
                     {(field) => (
                         <NumberInput
@@ -72,6 +74,15 @@ export function SuretyBondForm({ amount, prefix = 'EMD.details', readOnly = fals
                 <FieldWrapper control={control} name={`${prefix}.processingCharges`} label="Processing Charges">
                     {(field) => <NumberInput min={0} {...field} />}
                 </FieldWrapper>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <FileUploader
+                    context="surety-bond-nbi"
+                    label="NBI Document"
+                    value={nbiDocument ?? []}
+                    onChange={(next) => setValue(`${prefix}.nbiDocument`, next)}
+                />
             </div>
         </div>
     );
