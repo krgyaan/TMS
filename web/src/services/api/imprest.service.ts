@@ -7,6 +7,11 @@ import type {
     ImprestRow,
     ImprestVoucherListResponse,
     ImprestVoucherView,
+    LedgerOptionsPage,
+    TallyJournalPreview,
+    TallyVoucherPostResult,
+    VoucherLedgerReview,
+    VoucherLedgerSaveEntry,
 } from '@/modules/imprest/helpers/imprest.types';
 
 class ImprestService extends BaseApiService {
@@ -113,12 +118,39 @@ class ImprestService extends BaseApiService {
         return this.get<ImprestVoucherView>(`/voucher/view?${search.toString()}`);
     }
 
-    async getVoucherProofs(params: { userId: number; year: number; week: number }): Promise<unknown> {
+    async getVoucherLedgerReview(voucherId: number): Promise<VoucherLedgerReview> {
+        return this.get<VoucherLedgerReview>(`/voucher/${voucherId}/ledger-review`);
+    }
+
+    async downloadVoucherPdf(voucherId: number): Promise<Blob> {
+        return this.get<Blob>(`/voucher/${voucherId}/pdf`, { responseType: 'blob' });
+    }
+
+    async getVoucherJournalPreview(voucherId: number): Promise<TallyJournalPreview> {
+        return this.get<TallyJournalPreview>(`/voucher/${voucherId}/journal-preview`);
+    }
+
+    async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
+        return this.post<TallyVoucherPostResult>(`/voucher/${voucherId}/post-tally`);
+    }
+
+    async saveVoucherLedgers(voucherId: number, entries: VoucherLedgerSaveEntry[]): Promise<VoucherLedgerReview> {
+        return this.put<VoucherLedgerReview>(`/voucher/${voucherId}/ledgers`, { entries });
+    }
+
+    async searchLedgerOptions(params?: { q?: string; page?: number; limit?: number }): Promise<LedgerOptionsPage> {
         const search = new URLSearchParams();
-        search.set('userId', String(params.userId));
-        search.set('year', String(params.year));
-        search.set('week', String(params.week));
-        return this.get<unknown>(`/voucher/proofs?${search.toString()}`);
+        if (params?.q?.trim()) {
+            search.set("q", params.q.trim());
+        }
+        if (params?.page !== undefined) {
+            search.set("page", String(params.page));
+        }
+        if (params?.limit !== undefined) {
+            search.set("limit", String(params.limit));
+        }
+        const qs = search.toString();
+        return this.get<LedgerOptionsPage>(`/voucher/ledger-options${qs ? `?${qs}` : ""}`);
     }
 
     async accountApproveVoucher(payload: { id: number; remark?: string; approve: boolean }): Promise<unknown> {

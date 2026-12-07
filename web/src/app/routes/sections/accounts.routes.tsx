@@ -7,7 +7,8 @@ const Accounts_Imprests_Create = lazy(() => import("@/modules/imprest/CreateImpr
 const Accounts_Imprests_Edit = lazy(() => import("@/modules/imprest/EditImprestPage"));
 const Accounts_Imprests_PaymentHistory = lazy(() => import("@/modules/imprest/PaymentHistoryPage"));
 const Accounts_Imprests_Voucher = lazy(() => import("@/modules/imprest/VoucherListPage"));
-const Accounts_Imprests_VoucherView = lazy(() => import("@/modules/imprest/VoucherViewPage"));
+const Accounts_Imprests_VoucherLedgerReview = lazy(() => import("@/modules/imprest/VoucherLedgerReviewPage"));
+const Accounts_Imprests_VoucherJournalPreview = lazy(() => import("@/modules/imprest/JournalPreviewPage"));
 const Accounts_FinancialDocs = lazy(() => import("@/modules/accounts/financial-docs"));
 const Accounts_LoanAdvances = lazy(() => import("@/modules/accounts/loan-advances/LoanAdvanceListPage"));
 const Accounts_LoanAdvances_Create = lazy(() => import("@/modules/accounts/loan-advances/LoanAdvanceCreatePage"));
@@ -21,7 +22,7 @@ const Accounts_Insurance_Create = lazy(() => import("@/modules/insurance/pages/I
 const Accounts_Insurance_Edit = lazy(() => import("@/modules/insurance/pages/InsuranceEditPage"));
 const Accounts_Insurance_View = lazy(() => import("@/modules/insurance/pages/InsuranceViewPage"));
 const Accounts_GSTChecklists = lazy(() => import("@/modules/accounts/gst-checklists/GstChecklistListPage"));
-const Accounts_TDSChecklists = lazy(() => import("@/modules/accounts/tds-checklists/TdsChecklistListPage"));
+const Accounts_TDSReturns = lazy(() => import("@/modules/accounts/tds-returns/TdsReturnListPage"));
 const Accounts_FixedExpenses = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseListPage"));
 const Accounts_FixedExpenses_Create = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseCreatePage"));
 const Accounts_FixedExpenses_Edit = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseEditPage"));
@@ -63,7 +64,8 @@ export default function AccountsRoutes() {
             <Route path="imprests/payment-history" element={<RouteWrapper><Accounts_Imprests_PaymentHistory /></RouteWrapper>} />
             <Route path="imprests/voucher" element={<RouteWrapper><Accounts_Imprests_Voucher /></RouteWrapper>} />
             <Route path="imprests/voucher/:userId" element={<RouteWrapper><Accounts_Imprests_Voucher /></RouteWrapper>} />
-            <Route path="imprests/voucher/view" element={<RouteWrapper><Accounts_Imprests_VoucherView /></RouteWrapper>} />
+            <Route path="imprests/voucher/:voucherId/ledger-review" element={<RouteWrapper><Accounts_Imprests_VoucherLedgerReview /></RouteWrapper>} />
+            <Route path="imprests/voucher/:voucherId/journal-preview" element={<RouteWrapper><Accounts_Imprests_VoucherJournalPreview /></RouteWrapper>} />
             <Route path="imprests/:id/edit" element={<RouteWrapper><Accounts_Imprests_Edit /></RouteWrapper>} />
             <Route path="financial-docs" element={<RouteWrapper><Accounts_FinancialDocs /></RouteWrapper>} />
             <Route path="loan-advances" element={<RouteWrapper><Accounts_LoanAdvances /></RouteWrapper>} />
@@ -79,7 +81,8 @@ export default function AccountsRoutes() {
             <Route path="insurance/:id" element={<RouteWrapper><Accounts_Insurance_View /></RouteWrapper>} />
             <Route path="account-checklists" element={<RouteWrapper><TaskChecklistDashboard /></RouteWrapper>} />
             <Route path="gst-checklists" element={<RouteWrapper><Accounts_GSTChecklists /></RouteWrapper>} />
-            <Route path="tds-checklists" element={<RouteWrapper><Accounts_TDSChecklists /></RouteWrapper>} />
+            <Route path="tds-returns" element={<RouteWrapper><Accounts_TDSReturns /></RouteWrapper>} />
+            <Route path="tds-checklists" element={<Navigate to="/accounts/tds-returns" replace />} />
             <Route path="fixed-expenses" element={<RouteWrapper><Accounts_FixedExpenses /></RouteWrapper>} />
             <Route path="fixed-expenses/create" element={<RouteWrapper><Accounts_FixedExpenses_Create /></RouteWrapper>} />
             <Route path="fixed-expenses/:id/edit" element={<RouteWrapper><Accounts_FixedExpenses_Edit /></RouteWrapper>} />
@@ -97,14 +100,7 @@ export default function AccountsRoutes() {
             <Route path="vendor-master" element={<RouteWrapper><Accounts_VendorMaster /></RouteWrapper>} />
             <Route path="vendor-master/create" element={<RouteWrapper><Accounts_VendorMaster_Create /></RouteWrapper>} />
             <Route path="vendor-master/:id/edit" element={<RouteWrapper><Accounts_VendorMaster_Edit /></RouteWrapper>} />
-            <Route
-                path="vendor-master/:id"
-                element={
-                    <RouteWrapper permission={{ module: "master.vendors", action: "read" }}>
-                        <Accounts_VendorMaster_View />
-                    </RouteWrapper>
-                }
-            />
+            <Route path="vendor-master/:id" element={<RouteWrapper permission={{ module: "accounts.vendor-master", action: "read" }}><Accounts_VendorMaster_View /></RouteWrapper>}/>
             <Route path="parties" element={<RouteWrapper><Accounts_Parties /></RouteWrapper>} />
             <Route path="sale-invoices" element={<RouteWrapper><Accounts_SaleInvoiceTabs /></RouteWrapper>} />
             <Route path="vendor-work-orders" element={<RouteWrapper><Accounts_VendorWorkOrderTabs /></RouteWrapper>} />

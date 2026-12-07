@@ -7,15 +7,14 @@ import { Form } from '@/components/ui/form';
 import { useCreateVendorOrganization, useVendorOrganizations } from '@/hooks/api/useVendorOrganizations';
 import { useAuth } from '@/contexts/AuthContext';
 import { OrgFormSchema, type OrgFormValues } from './helpers/vendorForm.schema';
-import { vendorAreaBase } from './vendorAreaPath';
+import { vendorAreaBase, vendorPermissionModule } from './vendorAreaPath';
 import { VendorOrgFields } from './components/VendorOrgFields';
-
-const PERMISSION_MODULE = 'master.vendors';
 
 const CreateVendorPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const basePath = vendorAreaBase(location.pathname);
+    const permissionModule = vendorPermissionModule(location.pathname);
     const createOrg = useCreateVendorOrganization();
     const { data: organizations } = useVendorOrganizations();
     const { canCreate } = useAuth();
@@ -83,7 +82,7 @@ const CreateVendorPage = () => {
                         <Button type="button" variant="outline" onClick={() => navigate(basePath)} disabled={createOrg.isPending}>
                             Cancel
                         </Button>
-                        {canCreate(PERMISSION_MODULE) && (
+                        {canCreate(permissionModule) && (
                             <Button type="submit" disabled={createOrg.isPending}>
                                 {createOrg.isPending ? 'Creating...' : 'Create Organization'}
                             </Button>

@@ -1,4 +1,5 @@
 import { pgTable, bigserial, bigint, text, varchar, integer, numeric, timestamp, index } from "drizzle-orm/pg-core";
+import { inventoryItems } from "../accounts/inventory-items.schema";
 import { purchaseOrders } from "./purchase-orders.schema";
 
 export const purchaseOrderProducts = pgTable(
@@ -7,6 +8,10 @@ export const purchaseOrderProducts = pgTable(
     id: bigserial("id", { mode: "number" }).primaryKey(),
     purchaseOrderId: bigint("purchase_order_id", { mode: "number" }).notNull()
       .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    // Optional Item Master link; itemCode/hsnSac are snapshotted server-side.
+    inventoryItemId: bigint("inventory_item_id", { mode: "number" })
+      .references(() => inventoryItems.id, { onDelete: "set null" }),
+    itemCode: varchar("item_code", { length: 80 }),
     description: text("description"),
     hsnSac: varchar("hsn_sac", { length: 100 }),
     qty: numeric("qty", { precision: 5, scale: 2 }).notNull(),

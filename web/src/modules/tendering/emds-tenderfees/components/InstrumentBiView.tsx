@@ -6,16 +6,20 @@ import { BankGuaranteeView as BiBankGuaranteeView } from "@/modules/bi-dashboard
 import { ChequeView as BiChequeView } from "@/modules/bi-dashboard/cheque/components/ChequeView";
 import { BankTransferView as BiBankTransferView } from "@/modules/bi-dashboard/bank-tranfer/components/BantTransferView";
 import { PayOnPortalView as BiPayOnPortalView } from "@/modules/bi-dashboard/pay-on-portal/components/PayOnPortalView";
+import { SuretyBondView as BiSuretyBondView } from "@/modules/bi-dashboard/surety-bond/components/SuretyBondView";
 import { useDDActionFormData } from "@/hooks/api/useDemandDrafts";
 import { useFDRActionFormData } from "@/hooks/api/useFdrs";
 import { useBGActionFormData } from "@/hooks/api/useBankGuarantees";
 import { useChequeActionFormData } from "@/hooks/api/useCheques";
 import { useBankTransferActionFormData } from "@/hooks/api/useBankTransfers";
 import { usePayOnPortalActionFormData } from "@/hooks/api/usePayOnPortals";
+import { useSuretyBondDetails } from "@/hooks/api/useSuretyBonds";
 
 interface InstrumentBiViewProps {
     instrumentId: number;
     instrumentType: string;
+    requestId?: number;
+    details?: Record<string, any> | null;
 }
 
 const DDView = ({ instrumentId }: { instrumentId: number }) => {
@@ -60,7 +64,15 @@ const PortalView = ({ instrumentId }: { instrumentId: number }) => {
     return <BiPayOnPortalView data={data} />;
 };
 
-export const InstrumentBiView = ({ instrumentId, instrumentType }: InstrumentBiViewProps) => {
+const SBView = ({ requestId, details }: { requestId?: number; details?: Record<string, any> | null }) => {
+    const { data, isLoading: isDataLoading } = useSuretyBondDetails(requestId ?? 0);
+    if (requestId && isDataLoading) return <Skeleton className="h-48 w-full" />;
+    const viewData = (data ?? details) as Record<string, any> | null | undefined;
+    if (!viewData) return null;
+    return <BiSuretyBondView data={viewData} />;
+};
+
+export const InstrumentBiView = ({ instrumentId, instrumentType, requestId, details }: InstrumentBiViewProps) => {
     switch (instrumentType) {
         case 'DD':
             return <DDView instrumentId={instrumentId} />;
@@ -74,6 +86,8 @@ export const InstrumentBiView = ({ instrumentId, instrumentType }: InstrumentBiV
             return <BTView instrumentId={instrumentId} />;
         case 'Portal Payment':
             return <PortalView instrumentId={instrumentId} />;
+        case 'Surety Bond':
+            return <SBView requestId={requestId} details={details} />;
         default:
             return (
                 <Card>

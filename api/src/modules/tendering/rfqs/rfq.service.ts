@@ -12,6 +12,7 @@ import { StatusCache } from "@/utils/status-cache";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { DbInstance } from "@db";
 import { DRIZZLE } from "@db/database.module";
+import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { items } from "@db/schemas/master/items.schema";
 import { statuses } from "@db/schemas/master/statuses.schema";
@@ -71,6 +72,9 @@ type RfqDetails = {
     items: Array<{
         id: number;
         rfqId: number;
+        inventoryItemId: number | null;
+        itemCode: string | null;
+        hsnSac: string | null;
         requirement: string;
         unit: string | null;
         qty: string | null;
@@ -756,6 +760,42 @@ export class RfqsService {
         };
     }
 
+    private normalizeInventoryItemId(value: unknown): number | null {
+        const id = Number(value);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    }
+
+    /**
+     * Resolve Item Master snapshots (code + HSN) for optional inventory links.
+     * Item code and HSN are never taken from the client, mirroring WO BOQ.
+     */
+    private async resolveInventoryItems(
+        items: Array<{ inventoryItemId?: number | null }>,
+    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(
+            items
+                .map(item => this.normalizeInventoryItemId(item.inventoryItemId))
+                .filter((id): id is number => id !== null),
+        )];
+        if (ids.length === 0) return new Map();
+
+        const rows = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                hsnCode: inventoryItems.hsnCode,
+            })
+            .from(inventoryItems)
+            .where(inArray(inventoryItems.id, ids));
+
+        const meta = new Map(rows.map(row => [row.id, { itemCode: row.itemCode, hsnCode: row.hsnCode }]));
+        const missingIds = ids.filter(id => !meta.has(id));
+        if (missingIds.length > 0) {
+            throw new BadRequestException(`Invalid inventory item id(s): ${missingIds.join(", ")}`);
+        }
+        return meta;
+    }
+
     async create(data: CreateRfqDto, changedBy: number): Promise<RfqDetails> {
         // Validate tender exists and is approved
         await this.tenderInfosService.validateApproved(data.tenderId);
@@ -778,12 +818,20 @@ export class RfqsService {
         // Insert items if provided
         let createdItems: any[] = [];
         if (data.items && data.items.length > 0) {
-            const itemsData: NewRfqItem[] = data.items.map(item => ({
-                rfqId: newRfq.id,
-                requirement: item.requirement,
-                unit: item.unit || null,
-                qty: item.qty?.toString() || null,
-            }));
+            const inventoryMeta = await this.resolveInventoryItems(data.items);
+            const itemsData: NewRfqItem[] = data.items.map(item => {
+                const inventoryItemId = this.normalizeInventoryItemId(item.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                return {
+                    rfqId: newRfq.id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? null,
+                    hsnSac: meta?.hsnCode ?? null,
+                    requirement: item.requirement,
+                    unit: item.unit || null,
+                    qty: item.qty?.toString() || null,
+                };
+            });
             createdItems = await this.db.insert(rfqItems).values(itemsData).returning();
         }
 
@@ -893,17 +941,26 @@ export class RfqsService {
 
         // Handle items update if provided
         if (data.items !== undefined) {
+            const inventoryMeta = await this.resolveInventoryItems(data.items);
+
             // Delete existing items
             await this.db.delete(rfqItems).where(eq(rfqItems.rfqId, id));
 
             // Insert new items
             if (data.items.length > 0) {
-                const itemsData: NewRfqItem[] = data.items.map(item => ({
-                    rfqId: id,
-                    requirement: item.requirement,
-                    unit: item.unit || null,
-                    qty: item.qty?.toString() || null,
-                }));
+                const itemsData: NewRfqItem[] = data.items.map(item => {
+                    const inventoryItemId = this.normalizeInventoryItemId(item.inventoryItemId);
+                    const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                    return {
+                        rfqId: id,
+                        inventoryItemId,
+                        itemCode: meta?.itemCode ?? null,
+                        hsnSac: meta?.hsnCode ?? null,
+                        requirement: item.requirement,
+                        unit: item.unit || null,
+                        qty: item.qty?.toString() || null,
+                    };
+                });
                 await this.db.insert(rfqItems).values(itemsData);
             }
         }

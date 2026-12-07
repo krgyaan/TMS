@@ -14,6 +14,9 @@ export const RfqFormSchema = z.object({
 
     docList: z.string().optional(),
     items: z.array(z.object({
+        inventoryItemId: z.number().int().positive().nullable().optional(),
+        itemCode: z.string().max(80).nullable().optional(),
+        hsnSac: z.string().max(100).nullable().optional(),
         requirement: z.string().min(1, "Requirement is required"),
         unit: z.string().min(1, "Unit is required"),
         qty: z.number().min(0.01, "Quantity must be greater than 0"),

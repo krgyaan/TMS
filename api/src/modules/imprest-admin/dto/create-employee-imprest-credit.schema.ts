@@ -1,4 +1,3 @@
-// create-employee-imprest-credit.schema.ts
 import { z } from "zod";
 
 export const CreateEmployeeImprestCreditSchema = z.object({

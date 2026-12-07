@@ -4,6 +4,7 @@ export * from './tenders.relations';
 
 // Payment Requests
 export * from './payment-requests.schema';
+export * from './instrument-surety-bond-details.schema';
 export * from './payment-requests.relations';
 
 // RFQs

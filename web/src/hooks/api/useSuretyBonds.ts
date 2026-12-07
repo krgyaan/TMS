@@ -1,0 +1,47 @@
+import { useQuery } from '@tanstack/react-query';
+import { suretyBondsService } from '@/services/api/surety-bonds.service';
+import type {
+    SuretyBondDashboardCounts,
+    SuretyBondDashboardFilters,
+    SuretyBondDashboardRow,
+} from '@/modules/bi-dashboard/surety-bond/helpers/suretyBond.types';
+import type { PaginatedResult } from '@/types/api.types';
+
+export const suretyBondsKey = {
+    all: ['surety-bonds'] as const,
+    lists: () => [...suretyBondsKey.all, 'list'] as const,
+    list: (filters?: Record<string, unknown>) => [...suretyBondsKey.lists(), { filters }] as const,
+    details: () => [...suretyBondsKey.all, 'detail'] as const,
+    detail: (id: number) => [...suretyBondsKey.details(), id] as const,
+    counts: () => [...suretyBondsKey.all, 'counts'] as const,
+};
+
+export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => {
+    const queryKeyFilters = {
+        tab: filters?.tab,
+        page: filters?.page,
+        limit: filters?.limit,
+        search: filters?.search,
+        sortBy: filters?.sortBy,
+        sortOrder: filters?.sortOrder,
+    };
+
+    return useQuery<PaginatedResult<SuretyBondDashboardRow>>({
+        queryKey: suretyBondsKey.list(queryKeyFilters),
+        queryFn: async () => suretyBondsService.getAll(filters),
+        placeholderData: (previousData) => previousData,
+    });
+};
+
+export const useSuretyBondDashboardCounts = () =>
+    useQuery<SuretyBondDashboardCounts>({
+        queryKey: suretyBondsKey.counts(),
+        queryFn: async () => suretyBondsService.getCounts(),
+    });
+
+export const useSuretyBondDetails = (id: number) =>
+    useQuery({
+        queryKey: suretyBondsKey.detail(id),
+        queryFn: async () => suretyBondsService.getById(id),
+        enabled: !!id,
+    });

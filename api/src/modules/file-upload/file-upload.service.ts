@@ -29,6 +29,7 @@ export interface UploadResult {
 /** Module storage directories (bi-dashboard, accounts, …) used to resolve nested paths. */
 const BG_PATH_PREFIX = 'bi-dashboard/bank-guarantee/';
 const FDR_PATH_PREFIX = 'bi-dashboard/fdr/';
+const DD_PATH_PREFIX = 'bi-dashboard/demand-draft/';
 
 @Injectable()
 export class FileUploadService implements OnModuleInit {
@@ -102,7 +103,7 @@ export class FileUploadService implements OnModuleInit {
         }
 
         let resolved: string;
-        if (normalized.startsWith(BG_PATH_PREFIX) || normalized.startsWith(FDR_PATH_PREFIX)) {
+        if (normalized.startsWith(BG_PATH_PREFIX) || normalized.startsWith(FDR_PATH_PREFIX) || normalized.startsWith(DD_PATH_PREFIX)) {
             resolved = path.join(this.uploadsRoot, normalized);
         } else {
             // Legacy flat `<context>/<file>`: resolve against the module-level

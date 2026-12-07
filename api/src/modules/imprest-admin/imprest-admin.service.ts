@@ -1,11 +1,26 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { ConfigService } from "@nestjs/config";
+import { mkdir, rename } from "node:fs/promises";
+import { join } from "node:path";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-
-/** A Drizzle db handle or an in-flight transaction handle. */
-type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
-export type DbOrTx = DbInstance | Tx;
+import { toIstDateParts } from "@/modules/integrations/tally/dates/ist-date";
+import { sumPaise } from "@/modules/integrations/tally/money/paise";
+import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
+import { TallyVoucherPostingService, type TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
+import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
+import { buildJournalEntries, buildVoucherNarration } from "@/modules/integrations/tally/xml/voucher-xml.builder";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
+import type {
+    DbOrTx,
+    TallyLedgerInfo,
+    VoucherJournalPreview,
+    VoucherLedgerReview,
+    VoucherLedgerReviewItem,
+    VoucherLedgerReviewProof,
+    VoucherLedgerSaveEntry,
+} from "./types/imprest-admin.types";
 
 /**
  * Voucher accounting.
@@ -24,9 +39,10 @@ import { employeeImprestVoucherItems } from "@/db/schemas/accounts/employee-impr
 import { users } from "@/db/schemas/auth/users.schema";
 import { employeeImprestTransactions } from "@/db/schemas/shared/employee-imprest-transaction.schema";
 import { employeeImprests } from "@/db/schemas/shared/employee-imprest.schema";
-import { CreateEmployeeImprestCreditDto } from "./zod/create-employee-imprest-credit.schema";
-import type { EmployeeImprestSummaryDto } from "./zod/imprest-admin.dto";
-import { imprestCategories, teams, userProfiles } from "@/db/schemas";
+import type { CreateEmployeeImprestCreditDto } from "./dto/create-employee-imprest-credit.schema";
+import type { EmployeeImprestSummaryDto } from "./dto/imprest-admin.dto";
+import { imprestCategories, projects, tallyLedgers, tallySyncLedger, teams, userProfiles } from "@/db/schemas";
+import { deriveCategoryContext, isBusinessDevelopmentTeam, resolveEntryLedger } from "@/modules/integrations/tally/ledgers/category-ledger-resolver";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -36,9 +52,13 @@ export class ImprestAdminService {
     constructor(
         @Inject(DRIZZLE)
         private readonly db: DbInstance,
-
         @Inject(WINSTON_MODULE_PROVIDER)
-        private readonly logger: Logger
+        private readonly logger: Logger,
+        private readonly config: ConfigService,
+        private readonly pdfGenerator: PdfGeneratorService,
+        private readonly voucherSource: ImprestVoucherSource,
+        private readonly tallyPosting: TallyVoucherPostingService,
+        private readonly tallySyncStore: TallySyncLedgerStore
     ) {}
 
     /**
@@ -337,26 +357,6 @@ export class ImprestAdminService {
         const fyCondition = params?.fy ? sql`AND EXTRACT(YEAR FROM v.valid_from::date - INTERVAL '3 months') = ${params.fy}` : sql``;
 
         const selectSql = sql`
-                WITH proofs AS (
-                    SELECT
-                        vi.voucher_id,
-                        array_agg(DISTINCT proof)
-                            FILTER (WHERE proof IS NOT NULL) AS all_invoice_proofs
-                    FROM employee_imprest_voucher_items vi
-                    JOIN employee_imprests ei ON ei.id = vi.imprest_id
-                    CROSS JOIN LATERAL (
-                        SELECT
-                            jsonb_array_elements_text(
-                                CASE
-                                    WHEN jsonb_typeof(ei.invoice_proof) = 'array'
-                                    THEN ei.invoice_proof
-                                    ELSE '[]'::jsonb
-                                END
-                            ) AS proof
-                    ) p
-                    GROUP BY vi.voucher_id
-                )
-
                 SELECT
                     v.id AS "id",
                     v.voucher_code AS "voucherCode",
@@ -370,7 +370,6 @@ export class ImprestAdminService {
                     v.valid_to::date   AS "validTo",
 
                     v.amount AS "amount",
-                    pv.all_invoice_proofs AS "allInvoiceProofs",
 
                     v.accounts_signed_by,
                     v.admin_signed_by,
@@ -379,8 +378,6 @@ export class ImprestAdminService {
                 FROM employee_imprest_vouchers v
                 INNER JOIN users u
                     ON u.id = v.beneficiary_name::int
-                LEFT JOIN proofs pv
-                    ON pv.voucher_id = v.id
                 WHERE 1 = 1
                 ${whereSql}
                 ${searchCondition}
@@ -418,17 +415,6 @@ export class ImprestAdminService {
 
             amount: Number(r.amount),
 
-            proofs: (r.allInvoiceProofs ?? []).map((file: string, index: number) => {
-                const ext = file.split(".").pop()?.toLowerCase() ?? "";
-                return {
-                    id: index + 1,
-                    file,
-                    ext,
-                    type: ext === "pdf" ? "pdf" : "image",
-                    url: `/uploads/employee-imprest/${file}`,
-                };
-            }),
-
             accountantApproval: !!(r.accounts_signed_by && r.accounts_signed_by.trim()),
             adminApproval: !!(r.admin_signed_by && r.admin_signed_by.trim()),
 
@@ -460,31 +446,6 @@ export class ImprestAdminService {
                 tx
             )
         );
-    }
-
-    async getVoucherProofs({ user, userId, year, week }: { user: any; userId: number; year: number; week: number }) {
-        const rows = await this.db.execute(sql`
-        SELECT invoice_proof
-        FROM employee_imprests
-        WHERE user_id = ${userId}
-          AND EXTRACT(ISOYEAR FROM date_of_expense) = ${year}
-          AND EXTRACT(WEEK FROM date_of_expense) = ${week}
-    `);
-
-        const files = rows.rows.flatMap(r => (Array.isArray(r.invoice_proof) ? r.invoice_proof : [])).filter(Boolean);
-
-        const proofs = files.map((file: string, index: number) => {
-            const ext = file.split(".").pop()?.toLowerCase() ?? "";
-            return {
-                id: index + 1,
-                file,
-                ext,
-                type: ext === "pdf" ? "pdf" : "image",
-                url: `/uploads/employee-imprest/${file}`,
-            };
-        });
-
-        return { proofs };
     }
 
     private getFinancialYear() {
@@ -565,7 +526,7 @@ export class ImprestAdminService {
 
                 remark: employeeImprests.remark,
                 amount: employeeImprests.amount,
-                invoiceProof: employeeImprests.invoiceProof,
+                dateOfExpense: employeeImprests.dateOfExpense,
             })
             .from(employeeImprestVoucherItems)
             .innerJoin(employeeImprests, eq(employeeImprestVoucherItems.imprestId, employeeImprests.id))
@@ -584,19 +545,6 @@ export class ImprestAdminService {
             )
             .where(and(eq(employeeImprestVoucherItems.voucherId, voucher.id), eq(employeeImprests.approvalStatus, 1)))
             .orderBy(sql`${employeeImprests.dateOfExpense}, ${employeeImprests.id}`);
-
-        const proofFiles = items.flatMap(item => (Array.isArray(item.invoiceProof) ? item.invoiceProof : [])).filter(Boolean);
-
-        const proofs = proofFiles.map((file: string, index: number) => {
-            const ext = file.split(".").pop()?.toLowerCase() ?? "";
-            return {
-                id: index + 1,
-                file,
-                ext,
-                type: ext === "pdf" ? "pdf" : "image",
-                url: `/uploads/employee-imprest/${file}`,
-            };
-        });
 
         // Amount integrity: stored voucher.amount must equal the sum of the
         // linked approved imprests. Auto-correct unsigned vouchers (with a
@@ -644,8 +592,6 @@ export class ImprestAdminService {
                 adminSignedBy: voucher.adminSignedBy,
                 adminSignedAt: voucher.adminSignedAt,
                 adminRemark: voucher.adminRemark,
-
-                proofs,
             },
 
             items: items.map(item => ({
@@ -655,10 +601,7 @@ export class ImprestAdminService {
         };
     }
 
-    async buildVoucherIfMissing(
-        { userId, from, to, createdBy }: { userId: number; from: Date; to: Date; createdBy: string },
-        tx: DbOrTx = this.db
-    ) {
+    async buildVoucherIfMissing({ userId, from, to, createdBy }: { userId: number; from: Date; to: Date; createdBy: string }, tx: DbOrTx = this.db) {
         // Serialize concurrent creation for the same (beneficiary, week window).
         // pg_advisory_xact_lock is released when the enclosing transaction
         // commits/rolls back, so two racing approvals cannot create duplicates.
@@ -673,10 +616,12 @@ export class ImprestAdminService {
                     sql`
                     EXTRACT(ISOYEAR FROM ${employeeImprestVouchers.validFrom}) = EXTRACT(ISOYEAR FROM CAST(${from} AS TIMESTAMP))
                     AND EXTRACT(WEEK FROM ${employeeImprestVouchers.validFrom}) = EXTRACT(WEEK FROM CAST(${from} AS TIMESTAMP))
-                `,
+                `
                 )
             )
-            .orderBy(sql`CASE WHEN TRIM(COALESCE(${employeeImprestVouchers.accountsSignedBy}, '')) <> '' OR TRIM(COALESCE(${employeeImprestVouchers.adminSignedBy}, '')) <> '' THEN 0 ELSE 1 END`)
+            .orderBy(
+                sql`CASE WHEN TRIM(COALESCE(${employeeImprestVouchers.accountsSignedBy}, '')) <> '' OR TRIM(COALESCE(${employeeImprestVouchers.adminSignedBy}, '')) <> '' THEN 0 ELSE 1 END`
+            )
             .limit(1);
 
         if (existingByWeek) {
@@ -794,7 +739,10 @@ export class ImprestAdminService {
      * Ensures an approved imprest is linked to (and, if needed, creates) the
      * voucher whose valid_from..valid_to window covers its expense date.
      */
-    async ensureVoucherForImprest({ imprestId, userId, effectiveDate, createdBy }: { imprestId: number; userId: number; effectiveDate: Date; createdBy: string }, tx: DbOrTx = this.db) {
+    async ensureVoucherForImprest(
+        { imprestId, userId, effectiveDate, createdBy }: { imprestId: number; userId: number; effectiveDate: Date; createdBy: string },
+        tx: DbOrTx = this.db
+    ) {
         if (!userId) {
             return null;
         }
@@ -900,20 +848,21 @@ export class ImprestAdminService {
     }
 
     async accountApproveVoucher({ user, voucherId, remark, approve }: { user: { id: number; role: string }; voucherId: number; remark?: string; approve: boolean }) {
-        const [voucher] = await this.db.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1);
-
-        if (!voucher) {
-            throw new NotFoundException("Voucher not found");
-        }
-
-        if (approve && voucher.accountsSignedBy) {
-            throw new BadRequestException("Voucher already approved by accounts");
-        }
-
-        const [profile] = await this.db.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
-        console.log("profile", profile);
-
         await this.db.transaction(async tx => {
+            // Hold the voucher row from the ledger check through the signature
+            // commit so a concurrent ledger save cannot slip between them.
+            const voucher = await this.lockVoucherRow(tx, voucherId);
+
+            if (approve && voucher.accountsSignedBy) {
+                throw new BadRequestException("Voucher already approved by accounts");
+            }
+
+            if (approve) {
+                await this.assertVoucherLedgersResolved(voucherId, tx);
+            }
+
+            const [profile] = await tx.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+
             // Amount must reflect the linked imprests before the week gets
             // locked by this signature.
             await this.recomputeVoucherAmount(voucherId, tx);
@@ -938,24 +887,24 @@ export class ImprestAdminService {
     }
 
     async adminApproveVoucher({ user, voucherId, remark, approve }: { user: { id: number; role: string }; voucherId: number; remark?: string; approve: boolean }) {
-        const [voucher] = await this.db.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1);
-
-        if (!voucher) {
-            throw new NotFoundException("Voucher not found");
-        }
-
-        if (approve && voucher.adminSignedBy) {
-            throw new BadRequestException("Voucher already approved by admin");
-        }
-
-        //check for ceo approval w/o accounts approval
-        if (approve && !voucher.accountsSignedBy) {
-            throw new BadRequestException("Admin Approval can only be done once the Account Approval has been submitted");
-        }
-
-        const [profile] = await this.db.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
-
         await this.db.transaction(async tx => {
+            const voucher = await this.lockVoucherRow(tx, voucherId);
+
+            if (approve && voucher.adminSignedBy) {
+                throw new BadRequestException("Voucher already approved by admin");
+            }
+
+            //check for ceo approval w/o accounts approval
+            if (approve && !voucher.accountsSignedBy) {
+                throw new BadRequestException("Admin Approval can only be done once the Account Approval has been submitted");
+            }
+
+            if (approve) {
+                await this.assertVoucherLedgersResolved(voucherId, tx);
+            }
+
+            const [profile] = await tx.select({ signature: userProfiles.signature }).from(userProfiles).where(eq(userProfiles.userId, user.id)).limit(1);
+
             await this.recomputeVoucherAmount(voucherId, tx);
 
             await tx
@@ -1054,5 +1003,490 @@ export class ImprestAdminService {
             amountReceived,
             amountLeft: amountApproved - amountReceived,
         };
+    }
+
+    async getVoucherLedgerReview(voucherId: number): Promise<VoucherLedgerReview> {
+        return this.loadVoucherLedgerReview(voucherId);
+    }
+
+    /**
+     * Builds the journal exactly as it will be posted (one Dr. entry per
+     * imprest line) for the accounts preview page.
+     */
+    async getVoucherJournalPreview(voucherId: number): Promise<VoucherJournalPreview> {
+        const snapshot = await this.voucherSource.getSnapshot(voucherId);
+
+        if (!snapshot) {
+            throw new NotFoundException("Voucher not found");
+        }
+
+        const entries = buildJournalEntries(snapshot);
+        const totalDebitPaise = sumPaise(entries.filter(entry => entry.side === "debit").map(entry => entry.amountPaise));
+        const totalCreditPaise = sumPaise(entries.filter(entry => entry.side === "credit").map(entry => entry.amountPaise));
+        const company = this.getTallySettings().company;
+        const sync = company ? await this.tallySyncStore.findByVoucher(company, voucherId) : null;
+
+        return {
+            voucher: {
+                id: snapshot.voucherId,
+                voucherCode: snapshot.voucherCode,
+                voucherDate: snapshot.voucherDate,
+                employeeId: snapshot.employeeId,
+                employeeName: snapshot.employeeName,
+                validFrom: snapshot.validFrom,
+                validTo: snapshot.validTo,
+                creditLedger: snapshot.creditLedger,
+            },
+            entries,
+            totalDebitPaise,
+            totalCreditPaise,
+            balanced: totalDebitPaise === totalCreditPaise,
+            postable: snapshot.postable,
+            problems: snapshot.problems,
+            tallyEnabled: this.isTallyIntegrationEnabled(),
+            optional: this.getTallySettings().voucherOptional,
+            narration: buildVoucherNarration(snapshot),
+            reference: snapshot.voucherCode,
+            syncStatus: sync?.status ?? null,
+            tallyVoucherNumber: sync?.tallyVoucherNumber ?? null,
+        };
+    }
+
+    async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        return this.tallyPosting.postVoucher(voucherId);
+    }
+
+    /**
+     * Generate the official voucher PDF (server-side, Puppeteer + Handlebars)
+     * and return its path relative to the uploads directory.
+     */
+    async generateVoucherPdf(voucherId: number): Promise<{ path: string; filename: string }> {
+        const review = await this.loadVoucherLedgerReview(voucherId);
+        const voucher = review.voucher;
+
+        const items = review.items.map((item, index) => ({
+            sr_no: index + 1,
+            date_of_expense: this.formatPdfDate(item.dateOfExpense),
+            category: item.category ?? "-",
+            project_name: item.projectName ?? "-",
+            project_code: item.projectCode ?? "-",
+            remark: item.remark ?? "",
+            amount: Number(item.amount),
+        }));
+
+        const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
+
+        const data = {
+            company_name: "Volks Energie Pvt Ltd",
+            company_tagline: "Solar and Air Conditioning Contractor",
+            company_address: "New Delhi - 110044",
+            company_phone: "+91-8882591733",
+            company_email: "accounts@volksenergie.in",
+            voucher_no: voucher.voucherCode,
+            from_date: this.formatPdfDate(voucher.validFrom),
+            to_date: this.formatPdfDate(voucher.validTo),
+            employee_name: voucher.beneficiaryName ?? voucher.employeeName ?? "",
+            employee_id: `ID00${voucher.beneficiaryId}`,
+            team_name: voucher.teamName ?? "",
+            items,
+            total_amount: totalAmount,
+            total_in_words: this.pdfGenerator.grandTotalInWords(totalAmount),
+            prepared_by: voucher.beneficiaryName ?? voucher.employeeName ?? "",
+            checked_by: voucher.accountsSignedBy ? "—" : "to be signed",
+            checked_date: this.formatPdfDate(voucher.accountsSignedAt),
+            approved_by: voucher.adminSignedBy ? "—" : "to be signed",
+            approved_date: this.formatPdfDate(voucher.adminSignedAt),
+        };
+
+        const [generatedPath] = await this.pdfGenerator.generatePdfs("voucher", data, voucherId, "VOUCHER");
+
+        if (!generatedPath) {
+            throw new BadRequestException("Failed to generate voucher PDF");
+        }
+
+        const safeCode = voucher.voucherCode.replace(/[^a-zA-Z0-9._-]+/g, "-");
+        const filename = `Imprest-Voucher-${safeCode}.pdf`;
+        const relativePath = join("accounts", "imprest-vouchers", filename);
+        const uploadsRoot = join(process.cwd(), "uploads");
+
+        await mkdir(join(uploadsRoot, "accounts", "imprest-vouchers"), { recursive: true });
+        await rename(join(uploadsRoot, generatedPath), join(uploadsRoot, relativePath));
+
+        return { path: relativePath, filename };
+    }
+
+    private formatPdfDate(value: Date | string | null | undefined): string {
+        if (!value) {
+            return "";
+        }
+
+        const date = value instanceof Date ? value : new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
+
+        // Stored instants are IST-based, so format in IST rather than in the
+        // host timezone (a UTC host would otherwise show the previous day).
+        const { year, month, day } = toIstDateParts(date);
+
+        return `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}-${year}`;
+    }
+
+    async saveVoucherLedgers(voucherId: number, user: { sub: number }, entries: VoucherLedgerSaveEntry[]): Promise<VoucherLedgerReview> {
+        // Serialize with voucher approvals: the lock is held until the new
+        // ledger overrides commit.
+        await this.db.transaction(async tx => {
+            await this.lockVoucherRow(tx, voucherId);
+
+            const review = await this.loadVoucherLedgerReview(voucherId, tx);
+
+            if (!review.editable) {
+                throw new ForbiddenException(review.lockReason ?? "Voucher ledgers are locked");
+            }
+
+            const itemIds = new Set(review.items.map(item => item.id));
+
+            for (const entry of entries) {
+                if (!itemIds.has(entry.imprestId)) {
+                    throw new BadRequestException(`Imprest ${entry.imprestId} is not part of voucher ${voucherId}`);
+                }
+            }
+
+            const ledgerIds = [...new Set(entries.map(entry => entry.ledgerId).filter((id): id is number => id !== null))];
+
+            if (ledgerIds.length > 0) {
+                const company = this.requireTallyCompany();
+                const ledgers = await tx
+                    .select({ id: tallyLedgers.id, isActive: tallyLedgers.isActive })
+                    .from(tallyLedgers)
+                    .where(and(eq(tallyLedgers.company, company), inArray(tallyLedgers.id, ledgerIds)));
+
+                const found = new Map(ledgers.map(ledger => [ledger.id, ledger.isActive] as const));
+
+                for (const ledgerId of ledgerIds) {
+                    if (!found.has(ledgerId)) {
+                        throw new BadRequestException(`Tally ledger ${ledgerId} does not exist for this company`);
+                    }
+
+                    if (!found.get(ledgerId)) {
+                        throw new BadRequestException(`Tally ledger ${ledgerId} is inactive`);
+                    }
+                }
+            }
+
+            const reviewedAt = new Date();
+
+            for (const entry of entries) {
+                await tx
+                    .update(employeeImprests)
+                    .set({
+                        tallyLedgerId: entry.ledgerId,
+                        tallyLedgerSource: entry.ledgerId === null ? "auto" : "manual",
+                        tallyLedgerReviewedBy: user.sub,
+                        tallyLedgerReviewedAt: reviewedAt,
+                        tallyLedgerNote: entry.note ?? null,
+                        updatedAt: reviewedAt,
+                    })
+                    .where(eq(employeeImprests.id, entry.imprestId));
+            }
+        });
+
+        return this.loadVoucherLedgerReview(voucherId);
+    }
+
+    async searchLedgerOptions(params: { q?: string; page?: number; limit?: number } = {}): Promise<{
+        data: Array<{ id: number; name: string; parent: string | null }>;
+        total: number;
+        page: number;
+        limit: number;
+    }> {
+        const page = Math.max(1, params.page ?? 1);
+        const limit = Math.min(200, Math.max(1, params.limit ?? 50));
+        const company = this.getTallySettings().company;
+
+        if (!company) {
+            return { data: [], total: 0, page, limit };
+        }
+
+        const search = params.q?.trim();
+        const where = search
+            ? and(eq(tallyLedgers.company, company), eq(tallyLedgers.isActive, true), ilike(tallyLedgers.name, `%${search}%`))
+            : and(eq(tallyLedgers.company, company), eq(tallyLedgers.isActive, true));
+
+        const [data, totalRows] = await Promise.all([
+            this.db
+                .select({ id: tallyLedgers.id, name: tallyLedgers.name, parent: tallyLedgers.parent })
+                .from(tallyLedgers)
+                .where(where)
+                .orderBy(asc(tallyLedgers.name))
+                .limit(limit)
+                .offset((page - 1) * limit),
+            this.db
+                .select({ total: sql<number>`count(*)` })
+                .from(tallyLedgers)
+                .where(where),
+        ]);
+
+        return { data, total: Number(totalRows[0]?.total ?? 0), page, limit };
+    }
+
+    /** Locks the voucher row so approvals and ledger saves serialize. */
+    private async lockVoucherRow(tx: DbOrTx, voucherId: number) {
+        const [voucher] = await tx.select().from(employeeImprestVouchers).where(eq(employeeImprestVouchers.id, voucherId)).limit(1).for("update");
+
+        if (!voucher) {
+            throw new NotFoundException("Voucher not found");
+        }
+
+        return voucher;
+    }
+
+    private async assertVoucherLedgersResolved(voucherId: number, tx: DbOrTx = this.db): Promise<void> {
+        if (!this.isTallyIntegrationEnabled()) {
+            return;
+        }
+
+        const review = await this.loadVoucherLedgerReview(voucherId, tx);
+        const problems = review.items.filter(item => item.problem !== null);
+
+        if (problems.length > 0) {
+            const detail = problems.map(item => `imprest #${item.id} (${item.problem})`).join(", ");
+            throw new BadRequestException(`Voucher ${review.voucher.voucherCode} has unresolved Tally ledger(s): ${detail}`);
+        }
+    }
+
+    private async loadVoucherLedgerReview(voucherId: number, tx: DbOrTx = this.db): Promise<VoucherLedgerReview> {
+        const [voucher] = await tx
+            .select({
+                id: employeeImprestVouchers.id,
+                voucherCode: employeeImprestVouchers.voucherCode,
+                beneficiaryName: employeeImprestVouchers.beneficiaryName,
+                amount: employeeImprestVouchers.amount,
+                validFrom: employeeImprestVouchers.validFrom,
+                validTo: employeeImprestVouchers.validTo,
+                accountsSignedBy: employeeImprestVouchers.accountsSignedBy,
+                accountsSignedAt: employeeImprestVouchers.accountsSignedAt,
+                accountsRemark: employeeImprestVouchers.accountsRemark,
+                adminSignedBy: employeeImprestVouchers.adminSignedBy,
+                adminSignedAt: employeeImprestVouchers.adminSignedAt,
+                adminRemark: employeeImprestVouchers.adminRemark,
+            })
+            .from(employeeImprestVouchers)
+            .where(eq(employeeImprestVouchers.id, voucherId))
+            .limit(1);
+
+        if (!voucher) {
+            throw new NotFoundException("Voucher not found");
+        }
+
+        const beneficiaryId = Number(voucher.beneficiaryName);
+
+        if (!Number.isInteger(beneficiaryId) || beneficiaryId <= 0) {
+            throw new NotFoundException("Voucher beneficiary not found");
+        }
+
+        const [beneficiary] = await tx
+            .select({ id: users.id, name: users.name, team: users.team, primaryTeamId: users.primaryTeamId })
+            .from(users)
+            .where(eq(users.id, beneficiaryId))
+            .limit(1);
+
+        const teamIds = beneficiary ? [beneficiary.team, beneficiary.primaryTeamId].filter((id): id is number => id !== null) : [];
+        const teamRows = teamIds.length > 0 ? await tx.select({ id: teams.id, name: teams.name }).from(teams).where(inArray(teams.id, teamIds)) : [];
+        const teamNames = new Map(teamRows.map(team => [team.id, team.name] as const));
+        const employeeIsBusinessDevelopment = teamIds.some(id => isBusinessDevelopmentTeam(teamNames.get(id)));
+        const employeeTeamName = teamIds.length > 0 ? (teamNames.get(teamIds[0]) ?? null) : null;
+
+        const rows = await tx
+            .select({
+                id: employeeImprests.id,
+                categoryId: employeeImprests.categoryId,
+                category: imprestCategories.name,
+                categoryBlocked: imprestCategories.tallyBlocked,
+                categoryDefaultLedgerId: imprestCategories.tallyLedgerId,
+                categoryProjectLedgerId: imprestCategories.projectLedgerId,
+                categoryBdLedgerId: imprestCategories.businessDevelopmentLedgerId,
+                projectId: employeeImprests.projectId,
+                projectName: employeeImprests.projectName,
+                projectCode: projects.projectCode,
+                projectTeam: projects.teamName,
+                remark: employeeImprests.remark,
+                invoiceProof: employeeImprests.invoiceProof,
+                amount: employeeImprests.amount,
+                dateOfExpense: employeeImprests.dateOfExpense,
+                overrideLedgerId: employeeImprests.tallyLedgerId,
+                reviewedBy: employeeImprests.tallyLedgerReviewedBy,
+                reviewedAt: employeeImprests.tallyLedgerReviewedAt,
+                ledgerNote: employeeImprests.tallyLedgerNote,
+            })
+            .from(employeeImprestVoucherItems)
+            .innerJoin(employeeImprests, eq(employeeImprestVoucherItems.imprestId, employeeImprests.id))
+            .leftJoin(imprestCategories, eq(imprestCategories.id, employeeImprests.categoryId))
+            .leftJoin(projects, eq(projects.id, employeeImprests.projectId))
+            .where(and(eq(employeeImprestVoucherItems.voucherId, voucherId), eq(employeeImprests.approvalStatus, 1)))
+            .orderBy(asc(employeeImprests.dateOfExpense), asc(employeeImprests.id));
+
+        const ledgerIds = new Set<number>();
+
+        for (const row of rows) {
+            for (const id of [row.overrideLedgerId, row.categoryDefaultLedgerId, row.categoryProjectLedgerId, row.categoryBdLedgerId]) {
+                if (id !== null) {
+                    ledgerIds.add(id);
+                }
+            }
+        }
+
+        const ledgerRows =
+            ledgerIds.size > 0
+                ? await tx
+                      .select({ id: tallyLedgers.id, name: tallyLedgers.name, parent: tallyLedgers.parent, isActive: tallyLedgers.isActive })
+                      .from(tallyLedgers)
+                      .where(inArray(tallyLedgers.id, [...ledgerIds]))
+                : [];
+
+        const ledgersById = new Map(ledgerRows.map(ledger => [ledger.id, ledger] as const));
+        const toInfo = (id: number | null): TallyLedgerInfo | null => {
+            if (id === null) {
+                return null;
+            }
+
+            const ledger = ledgersById.get(id);
+
+            return ledger ? { id: ledger.id, name: ledger.name, parent: ledger.parent, isActive: ledger.isActive } : null;
+        };
+
+        const items: VoucherLedgerReviewItem[] = rows.map(row => {
+            const context = deriveCategoryContext({
+                projectId: row.projectId,
+                projectTeamName: row.projectTeam,
+                employeeIsBusinessDevelopment,
+            });
+            const resolution = resolveEntryLedger({
+                overrideLedgerId: row.overrideLedgerId,
+                category: {
+                    defaultLedgerId: row.categoryDefaultLedgerId,
+                    projectLedgerId: row.categoryProjectLedgerId,
+                    businessDevelopmentLedgerId: row.categoryBdLedgerId,
+                    blocked: row.categoryBlocked ?? false,
+                },
+                context,
+            });
+
+            const autoLedger = toInfo(resolution.autoLedgerId);
+            const overrideLedger = toInfo(row.overrideLedgerId);
+            const finalLedger = toInfo(resolution.finalLedgerId);
+            const problem: VoucherLedgerReviewItem["problem"] = resolution.blocked
+                ? "BLOCKED"
+                : resolution.finalLedgerId === null
+                  ? "UNMAPPED"
+                  : !finalLedger || !finalLedger.isActive
+                    ? "INACTIVE"
+                    : null;
+
+            const candidates = [autoLedger, toInfo(row.categoryDefaultLedgerId), toInfo(row.categoryProjectLedgerId), toInfo(row.categoryBdLedgerId), overrideLedger, finalLedger]
+                .filter((ledger): ledger is TallyLedgerInfo => ledger !== null)
+                .filter((ledger, index, all) => all.findIndex(candidate => candidate.id === ledger.id) === index);
+
+            return {
+                id: row.id,
+                categoryId: row.categoryId,
+                category: row.category,
+                projectId: row.projectId,
+                projectName: row.projectName,
+                projectCode: row.projectCode,
+                projectTeam: row.projectTeam,
+                remark: row.remark,
+                invoiceProof: Array.isArray(row.invoiceProof) ? (row.invoiceProof as VoucherLedgerReviewProof[]) : [],
+                amount: Number(row.amount),
+                dateOfExpense: row.dateOfExpense,
+                context,
+                autoLedger,
+                overrideLedger,
+                finalLedger,
+                candidates,
+                ledgerSource: resolution.source,
+                tallyLedgerId: row.overrideLedgerId,
+                blocked: resolution.blocked,
+                problem,
+                reviewedBy: row.reviewedBy,
+                reviewedAt: row.reviewedAt,
+                ledgerNote: row.ledgerNote,
+            };
+        });
+
+        const [posted] = await tx
+            .select({ id: tallySyncLedger.id, status: tallySyncLedger.status })
+            .from(tallySyncLedger)
+            .where(
+                and(
+                    eq(tallySyncLedger.entityType, "imprest_voucher"),
+                    eq(tallySyncLedger.entityId, String(voucherId)),
+                    inArray(tallySyncLedger.status, ["posted", "posted_optional"])
+                )
+            )
+            .limit(1);
+
+        const accountsSigned = typeof voucher.accountsSignedBy === "string" && voucher.accountsSignedBy.trim() !== "";
+        const lockReason = posted
+            ? posted.status === "posted_optional"
+                ? "Voucher is already created in Tally as optional; regularize it in the Day Book"
+                : "Voucher is already posted to Tally"
+            : accountsSigned
+              ? "Voucher is approved by accounts; ledgers can no longer change"
+              : null;
+
+        return {
+            voucher: {
+                id: voucher.id,
+                voucherCode: voucher.voucherCode,
+                beneficiaryId,
+                beneficiaryName: beneficiary?.name ?? null,
+                employeeName: beneficiary?.name ?? null,
+                teamName: employeeTeamName,
+                amount: Number(voucher.amount),
+                validFrom: voucher.validFrom,
+                validTo: voucher.validTo,
+                accountsSignedBy: voucher.accountsSignedBy,
+                accountsSignedAt: voucher.accountsSignedAt,
+                accountsRemark: voucher.accountsRemark,
+                adminSignedBy: voucher.adminSignedBy,
+                adminSignedAt: voucher.adminSignedAt,
+                adminRemark: voucher.adminRemark,
+            },
+            items,
+            editable: lockReason === null,
+            lockReason,
+            summary: {
+                total: items.length,
+                auto: items.filter(item => item.ledgerSource === "auto").length,
+                manual: items.filter(item => item.ledgerSource === "manual").length,
+                blocked: items.filter(item => item.problem === "BLOCKED").length,
+                unmapped: items.filter(item => item.problem === "UNMAPPED").length,
+                inactive: items.filter(item => item.problem === "INACTIVE").length,
+            },
+        };
+    }
+
+    private getTallySettings(): { enabled: boolean; company: string | null; voucherOptional: boolean } {
+        return this.config.get<{ enabled: boolean; company: string | null; voucherOptional: boolean }>("tally") ?? { enabled: false, company: null, voucherOptional: true };
+    }
+
+    private isTallyIntegrationEnabled(): boolean {
+        return this.getTallySettings().enabled;
+    }
+
+    private requireTallyCompany(): string {
+        const company = this.getTallySettings().company;
+
+        if (!company) {
+            throw new BadRequestException("TALLY_COMPANY is not configured");
+        }
+
+        return company;
     }
 }

@@ -18,6 +18,7 @@ import { formatDate } from '@/hooks/useFormatedDate';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { demandDraftsService } from '@/services/api/demand-drafts.service';
 import { ExportExcelDropdown } from '@/components/bi-dashboard/ExportExcelDropdown';
+import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
 import type { ColDef } from 'ag-grid-community';
 import { AlertCircle, CheckCircle, Clock, Edit, Eye, FileX2, MessageSquare, Plus, RotateCcw, Search, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -91,21 +92,16 @@ const DemandDraftListPage = () => {
         setPagination(p => ({ ...p, pageIndex: 0 }));
     }, [teamFilter]);
 
-    const flattenFormData = (data: Record<string, any>): Record<string, any> => {
-        const out: Record<string, any> = {};
-        if (data.ddNo) out['DD No'] = data.ddNo;
-        if (data.ddDate) out['DD Date'] = new Date(data.ddDate).toLocaleDateString('en-GB');
-        if (data.reqNo) out['Courier Req No'] = data.reqNo;
-        if (data.ddNeeds) out['Deliver By'] = data.ddNeeds;
-        if (data.ddPurpose) out['Purpose Detail'] = data.ddPurpose;
-        if (data.ddPurposeReason) out['Purpose Reason'] = data.ddPurposeReason;
-        if (data.ddRemarks) out['Remarks'] = data.ddRemarks;
-        if (data.utr) out['UTR'] = data.utr;
-        if (data.issueDate) out['Issue Date'] = new Date(data.issueDate).toLocaleDateString('en-GB');
-        if (data.expiryDate) out['Expiry Date'] = new Date(data.expiryDate).toLocaleDateString('en-GB');
-        if (data.payableAt) out['Payable At'] = data.payableAt;
-        if (data.docketNo) out['Docket No'] = data.docketNo;
-        return out;
+    const flattenFormData = (_data: Record<string, any>): Record<string, any> => ({});
+
+    const formatTimerForExport = (timer: DemandDraftDashboardRow['timer']): string => {
+        if (!timer) return '';
+        const total = Math.abs(Number(timer.remainingSeconds) || 0);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const formatted = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        return timer.remainingSeconds < 0 ? `-${formatted}` : formatted;
     };
 
     const { exportTab, setExportTab, exporting, handleExport, exportOptions } = useBiExport({
@@ -117,35 +113,31 @@ const DemandDraftListPage = () => {
         filenamePrefix: 'demand-drafts',
         flattenFormData,
         mapPendingRow: (r: any) => ({
-            'Tender Name': r.projectName || '',
-            'Tender No': r.projectNo || '',
             'DD Date': r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString('en-GB') : '',
             'DD No': r.ddNo || '',
-            'Tender Status': r.tenderStatus || '',
             'Beneficiary name': r.beneficiaryName || '',
-            'Purpose': r.purpose || '',
-            'DD Amount': r.ddAmount || '',
-            'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
-            'Member': r.teamMember || '',
+            'Tender Name': r.tenderName || r.projectName || 'Accounts/Admin',
+            'Tender No': r.tenderNo || r.projectNo || '',
+            'Amount': r.ddAmount || '',
+            'Tender Status': r.tenderStatus || '',
             'Expiry': r.expiry || '',
             'DD Status': r.ddStatus || '',
+            'Timer': formatTimerForExport(r.timer),
         }),
         mapRow: (r: any, isAllTab: boolean) => {
             const base: Record<string, any> = {
-                'Tender Name': r.projectName || r.tenderName || '',
-                'Tender No': r.tenderNo || r.projectNo || '',
-                'Tender Status': r.tenderStatus || '',
+                'DD Date': r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString('en-GB') : '',
+                'DD No': r.ddNo || '',
                 'Beneficiary name': r.beneficiaryName || '',
-                'Purpose': r.purpose || '',
-                'DD Amount': r.ddAmount || '',
-                'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
-                'Member': r.teamMember || '',
+                'Tender Name': r.tenderName || r.projectName || 'Accounts/Admin',
+                'Tender No': r.tenderNo || r.projectNo || '',
+                'Amount': r.ddAmount || '',
+                'Tender Status': r.tenderStatus || '',
                 'Expiry': r.expiry || '',
                 'DD Status': r.ddStatus || '',
+                'Timer': formatTimerForExport(r.timer),
             };
             if (isAllTab) base['Tab'] = r._tab || '';
-            if (r.ddCreationDate) base['DD Date'] = new Date(r.ddCreationDate).toLocaleDateString('en-GB');
-            if (r.ddNo) base['DD No'] = r.ddNo;
             return base;
         },
     });
@@ -201,34 +193,15 @@ const DemandDraftListPage = () => {
                     if (!dateB) return -1;
                     return new Date(dateA).getTime() - new Date(dateB).getTime();
                 },
-                hide: activeTab === 'pending' || activeTab === 'rejected',
             },
             {
                 field: 'ddNo',
-                headerName: 'DD No',
-                width: 100,
+                headerName: 'DD No.',
+                width: 110,
                 colId: 'ddNo',
                 valueGetter: (params) => params.data?.ddNo || '—',
                 sortable: true,
                 filter: true,
-                hide: activeTab === 'pending' || activeTab === 'rejected',
-            },
-            tenderNameCol<DemandDraftDashboardRow>('tenderNo', {
-                headerName: 'Tender Details',
-                filter: true,
-                width: 200,
-                maxWidth: 200,
-                sortable: true,
-            }),
-            {
-                field: 'tenderStatus',
-                headerName: 'Tender Status',
-                width: 140,
-                colId: 'tenderStatus',
-                valueGetter: (params) => params.data?.tenderStatus || '—',
-                sortable: true,
-                filter: true,
-                maxWidth: 130,
             },
             {
                 field: 'beneficiaryName',
@@ -239,18 +212,16 @@ const DemandDraftListPage = () => {
                 sortable: true,
                 filter: true,
             },
-            {
-                field: 'purpose',
-                headerName: 'Purpose',
-                width: 100,
-                colId: 'purpose',
-                valueGetter: (params) => params.data?.purpose || '—',
-                sortable: true,
+            tenderNameCol<DemandDraftDashboardRow>('tenderNo', {
+                headerName: 'Tender Name',
                 filter: true,
-            },
+                width: 220,
+                maxWidth: 220,
+                sortable: true,
+            }),
             {
                 field: 'ddAmount',
-                headerName: 'DD Amount',
+                headerName: 'Amount',
                 width: 120,
                 maxWidth: 120,
                 colId: 'ddAmount',
@@ -258,30 +229,14 @@ const DemandDraftListPage = () => {
                 valueFormatter: (params) => params.value ? formatINR(params.value) : '—',
             },
             {
-                field: 'bidValidity',
-                headerName: 'Bid Validity',
-                width: 110,
-                maxWidth: 110,
-                colId: 'bidValidity',
-                sortable: true,
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
-                filter: true,
-                comparator: (dateA, dateB) => {
-                    if (!dateA && !dateB) return 0;
-                    if (!dateA) return 1;
-                    if (!dateB) return -1;
-                    return new Date(dateA).getTime() - new Date(dateB).getTime();
-                },
-            },
-            {
-                field: 'teamMember',
-                headerName: 'Member',
-                width: 120,
-                maxWidth: 120,
-                colId: 'teamMember',
-                valueGetter: (params) => params.data?.teamMember || '—',
+                field: 'tenderStatus',
+                headerName: 'Tender Status',
+                width: 140,
+                colId: 'tenderStatus',
+                valueGetter: (params) => params.data?.tenderStatus || '—',
                 sortable: true,
                 filter: true,
+                maxWidth: 140,
             },
             {
                 field: 'expiry',
@@ -302,8 +257,8 @@ const DemandDraftListPage = () => {
             {
                 field: 'ddStatus',
                 headerName: 'DD Status',
-                width: 130,
-                maxWidth: 130,
+                width: 140,
+                maxWidth: 140,
                 colId: 'ddStatus',
                 sortable: true,
                 filter: true,
@@ -311,6 +266,24 @@ const DemandDraftListPage = () => {
                     const status = params.value;
                     if (!status) return '—';
                     return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
+                },
+            },
+            {
+                headerName: 'Timer',
+                width: 120,
+                colId: 'timer',
+                sortable: false,
+                filter: false,
+                cellRenderer: (params: any) => {
+                    const timer = params.data?.timer;
+                    if (!timer) return '—';
+                    return (
+                        <TenderTimerDisplay
+                            remainingSeconds={timer.remainingSeconds}
+                            status={timer.status}
+                            deadline={timer.deadline ? new Date(timer.deadline) : null}
+                        />
+                    );
                 },
             },
             {

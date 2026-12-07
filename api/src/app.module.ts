@@ -20,6 +20,7 @@ import { ChequeModule } from "@/modules/bi-dashboard/cheque/cheque.module";
 import { DemandDraftModule } from "@/modules/bi-dashboard/demand-draft/demand-draft.module";
 import { FdrModule } from "@/modules/bi-dashboard/fdr/fdr.module";
 import { PayOnPortalModule } from "@/modules/bi-dashboard/pay-on-portal/pay-on-portal.module";
+import { SuretyBondModule } from "@/modules/bi-dashboard/surety-bond/surety-bond.module";
 import { TenderFeeModule } from "@/modules/bi-dashboard/tender-fee/tender-fee.module";
 import { CourierModule } from "@/modules/courier/courier.module";
 import { EmailModule } from "@/modules/email/email.module";
@@ -82,6 +83,7 @@ import { ClientDirectoryModule } from "@/modules/shared/client-directory/client-
 import { OtherContactsModule } from "@/modules/shared/other-contacts/other-contacts.module";
 import { PublicNotificationsModule } from "@/modules/public-notifications/public-notifications.module";
 import { FinanceDocumentsModule } from "@/modules/shared/finance-documents/finance-documents.module";
+import { HoItemsModule } from "@/modules/shared/ho-items/ho-items.module";
 import { PqrModule } from "@/modules/shared/pqr/pqr.module";
 import { ProjectsMasterModule as SharedProjectsMasterModule } from "@/modules/shared/projects-master/projects-master.module";
 import { BidSubmissionsModule } from "@/modules/tendering/bid-submissions/bid-submissions.module";
@@ -251,6 +253,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FdrModule,
         BankTransferModule,
         ChequeModule,
+        SuretyBondModule,
         TenderFeeModule,
         TimersModule,
         TimerDashboardModule,
@@ -266,6 +269,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         LeadFollowupSchedulerModule,
         PqrModule,
         FinanceDocumentsModule,
+        HoItemsModule,
         SharedProjectsMasterModule,
         ProjectsMasterModule,
         BusinessPerformanceModule,

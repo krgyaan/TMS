@@ -1,14 +1,7 @@
-import {
-    Controller,
-    Get,
-    Post,
-    Patch,
-    Body,
-    Param,
-    ParseIntPipe,
-    Query,
-} from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { ZodValidationPipe } from "nestjs-zod";
 import { ReverseAuctionService, type RaDashboardFilters } from '@/modules/tendering/reverse-auction/reverse-auction.service';
+import { ScheduleRaSchema } from '@/modules/tendering/reverse-auction/dto/reverse-auction.dto';
 import type { ScheduleRaDto, UploadRaResultDto } from '@/modules/tendering/reverse-auction/dto/reverse-auction.dto';
 import type { RaDashboardType } from '@/modules/tendering/reverse-auction/reverse-auction.service';
 import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
@@ -93,7 +86,7 @@ export class ReverseAuctionController {
     @Post(':tenderId/schedule')
     async scheduleRa(
         @Param('tenderId', ParseIntPipe) tenderId: number,
-        @Body() dto: ScheduleRaDto,
+        @Body(new ZodValidationPipe(ScheduleRaSchema)) dto: ScheduleRaDto,
         @CurrentUser() user: ValidatedUser
     ) {
         return this.reverseAuctionService.scheduleRa(tenderId, dto, user.sub);

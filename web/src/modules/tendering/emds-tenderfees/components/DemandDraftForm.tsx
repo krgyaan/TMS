@@ -50,11 +50,7 @@ export function DemandDraftForm({ amount, prefix = 'emd.details', readOnly = fal
                 label="DD Needed In *"
                 options={DELIVERY_OPTIONS}
                 placeholder="Select"
-                disabled={readOnly}
             />
-            <FieldWrapper control={control} name={`${prefix}.ddDate`} label="DD Date">
-                {(field) => <DateInput value={field.value || null} onChange={field.onChange} />}
-            </FieldWrapper>
 
             <div className="col-span-full space-y-3">
                 <div className="flex items-center gap-2 pt-2 border-t">

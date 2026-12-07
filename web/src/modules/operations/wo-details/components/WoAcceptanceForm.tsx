@@ -1,21 +1,20 @@
-import React from 'react';
-import { useForm, useFieldArray, type Resolver } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Save, X, Plus, Trash2, AlertCircle, FileText } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { FileUploader } from '@/components/file-upload/FileUploader';
 import { FieldWrapper } from '@/components/form/FieldWrapper';
 import { SelectField } from '@/components/form/SelectField';
-import { FileUploader } from '@/components/file-upload/FileUploader';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 import { useGetTeamMembers } from '@/hooks/api/useUsers';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { AlertCircle, FileText, Plus, Save, Trash2 } from 'lucide-react';
+import React from 'react';
+import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 import { WoAcceptanceFormSchema } from '../helpers/wo-acceptance.schema';
 import type { WoAcceptanceFormValues } from '../helpers/wo-acceptance.types';
-import { cn } from '@/lib/utils';
 
 interface WoAcceptanceFormProps {
     initialData: {
@@ -142,7 +141,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                             </CardHeader>
                             <CardContent className="space-y-6 p-6">
                                 {/* Decision Selection */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                                     <SelectField
                                         control={form.control}
                                         name="decision"
@@ -210,13 +209,14 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
                                             <SelectField
                                                 control={form.control}
                                                 name="oeSiteVisitId"
                                                 label="Assign OE for Site Visit"
                                                 placeholder="Select an executive"
                                                 options={oeOptions}
+                                                valueType="string"
                                             />
                                             <SelectField
                                                 control={form.control}
@@ -224,21 +224,25 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                                 label="Assign OE for Document Prep"
                                                 placeholder="Select an executive"
                                                 options={oeOptions}
+                                                valueType="string"
                                             />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                                                Signed Work Order Upload
-                                            </label>
-                                            <FileUploader
-                                                context="wo-signed-copy"
-                                                disabled={isSubmitting}
-                                            />
+                                            <FieldWrapper control={form.control} name="signedWoFilePath" label="">
+                                                {(field) => (
+                                                    <FileUploader
+                                                        context="wo-signed-copy"
+                                                        label="Upload Signed WO Copy"
+                                                        value={field.value ? [field.value] : []}
+                                                        onChange={(paths) => field.onChange(paths[0] ?? null)}
+                                                        disabled={isSubmitting}
+                                                        maxFiles={1}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
                                         </div>
                                     </div>
                                 )}
 
-                                <FieldWrapper control={form.control} name="remarks" label="TL Review Remarks (Optional)">
+                                <FieldWrapper control={form.control} name="remarks" label="TL Review Remarks">
                                     {(field) => (
                                         <Textarea
                                             placeholder="Add any internal notes or details regarding your decision..."
@@ -259,14 +263,11 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 disabled={isSubmitting}
                                 className="min-w-[100px]"
                             >
-                                <X className="mr-2 h-4 w-4" /> Cancel
+                                Cancel
                             </Button>
                             <Button
                                 type="submit"
-                                className={cn(
-                                    "min-w-[160px] shadow-sm font-semibold",
-                                    decision === 'accepted' ? "bg-green-600 hover:bg-green-700" : "bg-orange-500 hover:bg-orange-600"
-                                )}
+                                variant="default"
                                 disabled={isSubmitting}
                             >
                                 {isSubmitting ? (

@@ -773,6 +773,7 @@ const AllFieldsTable = ({ infoSheet }: { infoSheet: TenderInfoSheet }) => {
                         <div className="flex flex-wrap gap-1">
                             {infoSheet.technicalWorkOrders?.map((order) => {
                                 const filePath = order.poDocument?.[0]
+                                if (!filePath) return null
                                 return (
                                     <Badge
                                         key={order.id}
@@ -781,7 +782,7 @@ const AllFieldsTable = ({ infoSheet }: { infoSheet: TenderInfoSheet }) => {
                                     >
                                         <a
                                             href={fileUploadService.getFileUrl(
-                                                filePath!
+                                                filePath
                                             )}
                                             target="_blank"
                                             rel="noopener noreferrer"
@@ -802,6 +803,7 @@ const AllFieldsTable = ({ infoSheet }: { infoSheet: TenderInfoSheet }) => {
                         <div className="flex flex-wrap gap-1">
                             {infoSheet.commercialDocuments?.map((doc) => {
                                 const filePath = doc.documentPath?.[0]
+                                if (!filePath) return null
                                 return (
                                     <Badge
                                         key={doc.id}
@@ -809,7 +811,7 @@ const AllFieldsTable = ({ infoSheet }: { infoSheet: TenderInfoSheet }) => {
                                         className="text-xs hover:bg-primary/10"
                                     >
                                         <a
-                                            href={fileUploadService.getFileUrl(filePath!)}
+                                            href={fileUploadService.getFileUrl(filePath)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                         >

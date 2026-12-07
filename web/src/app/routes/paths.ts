@@ -254,6 +254,8 @@ export const paths = {
         payOnPortalView: (requestId: number) => `/bi-dashboard/pay-on-portal/details/${requestId}`,
         payOnPortalAction: (id: number) => `/bi-dashboard/pay-on-portal/action/${id}`,
         payOnPortalMeetingRemarks: (id: number) => `/bi-dashboard/pay-on-portal/meeting-remarks/${id}`,
+        suretyBond: "/bi-dashboard/surety-bond",
+        suretyBondView: (requestId: number) => `/bi-dashboard/surety-bond/details/${requestId}`,
         tenderFee: "/bi-dashboard/tender-fee",
         tenderFeeView: (type: string, id: number) => `/bi-dashboard/tender-fee/details/${type}/${id}`,
         tenderFeeAction: (type: string, id: number) => `/bi-dashboard/tender-fee/action/${type}/${id}`,
@@ -269,8 +271,8 @@ export const paths = {
         imprestsPaymentHistoryByUser: (id: number) => `/accounts/imprests/payment-history?userId=${id}`,
         imprestsVoucher: "/accounts/imprests/voucher",
         imprestsVoucherByUser: (id: number) => `/accounts/imprests/voucher/${id}`,
-        imprestsVoucherView: (params: { userId: number; from: string; to: string }) =>
-            `/accounts/imprests/voucher/view?userId=${params.userId}&from=${encodeURIComponent(params.from)}&to=${encodeURIComponent(params.to)}`,
+        imprestsVoucherLedgerReview: (voucherId: number) => `/accounts/imprests/voucher/${voucherId}/ledger-review`,
+        imprestsVoucherJournalPreview: (voucherId: number) => `/accounts/imprests/voucher/${voucherId}/journal-preview`,
         financialDocs: "/accounts/financial-docs",
         loanAdvances: "/accounts/loan-advances",
         loanAdvancesCreate: "/accounts/loan-advances/create",
@@ -290,7 +292,7 @@ export const paths = {
         fixedExpenseEdit: (id: number) => `/accounts/fixed-expenses/${id}/edit`,
         fixedExpenseView: (id: number) => `/accounts/fixed-expenses/${id}`,
         projects: "/projects",
-        tdsChecklists: "/accounts/tds-checklists",
+        tdsReturns: "/accounts/tds-returns",
 
         taskChecklists: "/accounts/task-checklists",
         taskChecklistsCreate: "/accounts/task-checklists/create",
@@ -482,6 +484,7 @@ export const paths = {
 
         makerRequests: "/shared/maker-requests",
         makerRequestCreate: "/shared/maker-requests/create",
+        itemEntry: "/shared/item-entry",
     },
 
     // ==================== DOCUMENT DASHBOARD ====================

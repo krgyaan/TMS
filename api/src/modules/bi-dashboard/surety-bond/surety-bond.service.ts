@@ -1,0 +1,331 @@
+import type {
+    SuretyBondDashboardCounts,
+    SuretyBondDashboardRow,
+} from '@/modules/bi-dashboard/surety-bond/helpers/suretyBond.types';
+import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
+import { wrapPaginatedResponse } from '@/utils/responseWrapper';
+import type { DbInstance } from '@db';
+import { DRIZZLE } from '@db/database.module';
+import { users } from '@db/schemas/auth/users.schema';
+import { statuses } from '@db/schemas/master/statuses.schema';
+import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
+import { paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+
+@Injectable()
+export class SuretyBondService {
+    constructor(
+        @Inject(DRIZZLE) private readonly db: DbInstance,
+    ) {}
+
+    private deriveExpiry(bondEndDate: Date | string | null): string {
+        if (!bondEndDate) return 'No date';
+        const end = new Date(bondEndDate);
+        if (Number.isNaN(end.getTime())) return 'No date';
+        return end.getTime() < Date.now() ? 'Expired' : 'Valid';
+    }
+
+    private buildConditions(tab?: string) {
+        const conditions: any[] = [
+            eq(paymentInstruments.instrumentType, 'Surety Bond'),
+            eq(paymentInstruments.isActive, true),
+            sql`${paymentRequests.purpose} NOT IN ('Tender Fee', 'Processing Fee')`,
+        ];
+
+        if (tab === 'online') {
+            conditions.push(eq(instrumentSuretyBondDetails.bondType, 'ONLINE'));
+        } else if (tab === 'offline') {
+            conditions.push(eq(instrumentSuretyBondDetails.bondType, 'OFFLINE'));
+        } else if (tab === 'expiring') {
+            conditions.push(sql`${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} <= (now() + interval '30 days')`);
+        }
+
+        return conditions;
+    }
+
+    private applyCommonFilters(conditions: any[], options?: { search?: string }) {
+        const searchTerm = options?.search?.trim();
+
+        if (searchTerm) {
+            const searchStr = `%${searchTerm}%`;
+            const searchConditions: any[] = [
+                sql`${tenderInfos.tenderName} ILIKE ${searchStr}`,
+                sql`${tenderInfos.tenderNo} ILIKE ${searchStr}`,
+                sql`${paymentRequests.tenderNo} ILIKE ${searchStr}`,
+                sql`${paymentRequests.projectName} ILIKE ${searchStr}`,
+                sql`${instrumentSuretyBondDetails.bondNo} ILIKE ${searchStr}`,
+                sql`${instrumentSuretyBondDetails.applicationNo} ILIKE ${searchStr}`,
+                sql`${instrumentSuretyBondDetails.paymentLink} ILIKE ${searchStr}`,
+                sql`${paymentInstruments.amount}::text ILIKE ${searchStr}`,
+                sql`${paymentInstruments.status} ILIKE ${searchStr}`,
+                sql`${users.name} ILIKE ${searchStr}`,
+            ];
+            conditions.push(sql`(${sql.join(searchConditions, sql` OR `)})`);
+        }
+    }
+
+    private rowSelect() {
+        return {
+            id: paymentInstruments.id,
+            requestId: paymentRequests.id,
+            purpose: paymentRequests.purpose,
+            requestTenderNo: paymentRequests.tenderNo,
+            projectName: paymentRequests.projectName,
+            amount: paymentInstruments.amount,
+            status: paymentInstruments.status,
+            createdAt: paymentInstruments.createdAt,
+            tenderName: tenderInfos.tenderName,
+            tenderNo: tenderInfos.tenderNo,
+            tenderStatus: statuses.name,
+            requestedBy: users.name,
+            bondType: instrumentSuretyBondDetails.bondType,
+            paymentLink: instrumentSuretyBondDetails.paymentLink,
+            bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+            bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+            bondValidity: instrumentSuretyBondDetails.bondValidity,
+            totalCharges: instrumentSuretyBondDetails.totalCharges,
+        };
+    }
+
+    private mapRow(row: any): SuretyBondDashboardRow {
+        return {
+            id: row.id,
+            requestId: row.requestId,
+            purpose: row.purpose,
+            tenderNo: row.tenderNo || row.requestTenderNo || null,
+            tenderName: row.projectName || row.tenderName || 'Accounts/Admin',
+            tenderStatus: row.tenderStatus || null,
+            requestedBy: row.requestedBy || null,
+            amount: row.amount != null ? Number(row.amount) : null,
+            bondType: row.bondType || null,
+            paymentLink: row.paymentLink || null,
+            bondStartDate: row.bondStartDate ? new Date(row.bondStartDate) : null,
+            bondEndDate: row.bondEndDate ? new Date(row.bondEndDate) : null,
+            bondValidity: row.bondValidity ? new Date(row.bondValidity) : null,
+            totalCharges: row.totalCharges != null ? Number(row.totalCharges) : null,
+            expiry: this.deriveExpiry(row.bondEndDate),
+            status: row.status || null,
+            createdAt: row.createdAt ? new Date(row.createdAt) : null,
+        };
+    }
+
+    async getDashboardData(
+        tab?: string,
+        options?: {
+            page?: number;
+            limit?: number;
+            sortBy?: string;
+            sortOrder?: 'asc' | 'desc';
+            search?: string;
+        },
+    ): Promise<PaginatedResult<SuretyBondDashboardRow>> {
+        const page = options?.page || 1;
+        const limit = options?.limit || 50;
+        const offset = (page - 1) * limit;
+
+        const conditions = this.buildConditions(tab);
+        this.applyCommonFilters(conditions, options);
+        const whereClause = and(...conditions);
+
+        let orderClause: any = desc(paymentInstruments.createdAt);
+        if (options?.sortBy) {
+            const direction = options.sortOrder === 'desc' ? desc : asc;
+            switch (options.sortBy) {
+                case 'tenderNo':
+                    orderClause = direction(tenderInfos.tenderNo);
+                    break;
+                case 'amount':
+                    orderClause = direction(paymentInstruments.amount);
+                    break;
+                case 'bondType':
+                    orderClause = direction(instrumentSuretyBondDetails.bondType);
+                    break;
+                case 'bondEndDate':
+                    orderClause = direction(instrumentSuretyBondDetails.bondEndDate);
+                    break;
+                case 'bondValidity':
+                    orderClause = direction(instrumentSuretyBondDetails.bondValidity);
+                    break;
+                default:
+                    orderClause = direction(paymentInstruments.createdAt);
+            }
+        }
+
+        const rows = await this.db
+            .select(this.rowSelect())
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .where(whereClause)
+            .orderBy(orderClause)
+            .limit(limit)
+            .offset(offset);
+
+        let countQueryBuilder = this.db
+            .select({ count: sql<number>`count(distinct ${paymentInstruments.id})` })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id));
+
+        if (options?.search?.trim()) {
+            countQueryBuilder = countQueryBuilder
+                .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy));
+        }
+
+        const [countResult] = await countQueryBuilder.where(whereClause);
+        const total = Number(countResult?.count || 0);
+
+        return wrapPaginatedResponse(rows.map((row) => this.mapRow(row)), total, page, limit);
+    }
+
+    async getExportData(tab?: string): Promise<{ data: any[] }> {
+        const conditions = this.buildConditions(tab);
+        this.applyCommonFilters(conditions);
+
+        const rows = await this.db
+            .select(this.rowSelect())
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .where(and(...conditions))
+            .orderBy(desc(paymentInstruments.createdAt));
+
+        return { data: rows.map((row) => this.mapRow(row)) };
+    }
+
+    async getDashboardCounts(): Promise<SuretyBondDashboardCounts> {
+        const baseWhere = and(
+            eq(paymentInstruments.instrumentType, 'Surety Bond'),
+            eq(paymentInstruments.isActive, true),
+            sql`${paymentRequests.purpose} NOT IN ('Tender Fee', 'Processing Fee')`,
+        );
+
+        const [counts] = await this.db
+            .select({
+                all: sql<number>`count(distinct ${paymentInstruments.id})`,
+                online: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondType} = 'ONLINE')`,
+                offline: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondType} = 'OFFLINE')`,
+                expiring: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${instrumentSuretyBondDetails.bondEndDate} IS NOT NULL AND ${instrumentSuretyBondDetails.bondEndDate} <= (now() + interval '30 days'))`,
+            })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .where(baseWhere);
+
+        return {
+            all: Number(counts?.all ?? 0),
+            online: Number(counts?.online ?? 0),
+            offline: Number(counts?.offline ?? 0),
+            expiring: Number(counts?.expiring ?? 0),
+        };
+    }
+
+    async getById(id: number) {
+        const [result] = await this.db
+            .select({
+                instrumentId: paymentInstruments.id,
+                instrumentType: paymentInstruments.instrumentType,
+                amount: paymentInstruments.amount,
+                issueDate: paymentInstruments.issueDate,
+                expiryDate: paymentInstruments.expiryDate,
+                status: paymentInstruments.status,
+                createdAt: paymentInstruments.createdAt,
+
+                requestId: paymentRequests.id,
+                tenderId: paymentRequests.tenderId,
+                requestType: paymentRequests.type,
+                requestTenderNo: paymentRequests.tenderNo,
+                projectName: paymentRequests.projectName,
+                requestDueDate: paymentRequests.dueDate,
+                requestPurpose: paymentRequests.purpose,
+                requestStatus: paymentRequests.status,
+                requestCreatedAt: paymentRequests.createdAt,
+                requestedByName: users.name,
+
+                bondType: instrumentSuretyBondDetails.bondType,
+                paymentLink: instrumentSuretyBondDetails.paymentLink,
+                applicationNo: instrumentSuretyBondDetails.applicationNo,
+                bondNo: instrumentSuretyBondDetails.bondNo,
+                totalCharges: instrumentSuretyBondDetails.totalCharges,
+                stampCharges: instrumentSuretyBondDetails.stampCharges,
+                premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                processingCharges: instrumentSuretyBondDetails.processingCharges,
+                bondDate: instrumentSuretyBondDetails.bondDate,
+                bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                bondValidity: instrumentSuretyBondDetails.bondValidity,
+                nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                suretyBond: instrumentSuretyBondDetails.suretyBond,
+
+                tenderName: tenderInfos.tenderName,
+                tenderNo: tenderInfos.tenderNo,
+                tenderStatusName: statuses.name,
+            })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .where(and(
+                eq(paymentRequests.id, id),
+                eq(paymentInstruments.instrumentType, 'Surety Bond'),
+                eq(paymentInstruments.isActive, true),
+            ))
+            .limit(1);
+
+        if (!result) {
+            throw new NotFoundException(`Surety Bond request with ID ${id} not found`);
+        }
+
+        return {
+            requestId: result.requestId,
+            instrumentId: result.instrumentId,
+            instrumentType: result.instrumentType,
+            tenderId: result.tenderId,
+            requestType: result.requestType,
+            tenderNo: result.tenderNo || result.requestTenderNo || null,
+            tenderName: result.projectName || result.tenderName || 'Accounts/Admin',
+            requestDueDate: result.requestDueDate ? new Date(result.requestDueDate) : null,
+            requestPurpose: result.requestPurpose,
+            requestStatus: result.requestStatus,
+            requestCreatedAt: result.requestCreatedAt ? new Date(result.requestCreatedAt) : null,
+            requestedByName: result.requestedByName || null,
+            tenderStatusName: result.tenderStatusName || null,
+            amount: result.amount != null ? Number(result.amount) : null,
+            issueDate: result.issueDate ? new Date(result.issueDate) : null,
+            expiryDate: result.expiryDate ? new Date(result.expiryDate) : null,
+            status: result.status || null,
+            bondType: result.bondType || null,
+            paymentLink: result.paymentLink || null,
+            applicationNo: result.applicationNo || null,
+            bondNo: result.bondNo || null,
+            totalCharges: result.totalCharges != null ? Number(result.totalCharges) : null,
+            stampCharges: result.stampCharges != null ? Number(result.stampCharges) : null,
+            premiumCharges: result.premiumCharges != null ? Number(result.premiumCharges) : null,
+            processingCharges: result.processingCharges != null ? Number(result.processingCharges) : null,
+            bondDate: result.bondDate || null,
+            bondStartDate: result.bondStartDate || null,
+            bondEndDate: result.bondEndDate || null,
+            bondValidity: result.bondValidity || null,
+            nbiDocument: result.nbiDocument ?? [],
+            indemnityAgreement: result.indemnityAgreement ?? [],
+            suretyAuthorizationLetter: result.suretyAuthorizationLetter ?? [],
+            suretyProposal: result.suretyProposal ?? [],
+            suretyBond: result.suretyBond ?? [],
+        };
+    }
+}

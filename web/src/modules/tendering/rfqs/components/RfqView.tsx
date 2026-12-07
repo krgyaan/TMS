@@ -109,7 +109,13 @@ export function RfqView({ rfq }: RfqViewProps) {
                                             </Badge>
                                         </TableCell>
                                         <TableCell className="text-sm" colSpan={2}>
-                                            {item.requirement}
+                                            <div className="font-medium">{item.requirement}</div>
+                                            {(item.itemCode || item.hsnSac) && (
+                                                <div className="mt-0.5 flex flex-wrap gap-2 text-[10px] text-muted-foreground">
+                                                    {item.itemCode && <span className="font-mono">{item.itemCode}</span>}
+                                                    {item.hsnSac && <span>HSN/SAC: {item.hsnSac}</span>}
+                                                </div>
+                                            )}
                                         </TableCell>
                                         <TableCell className="text-right py-1 px-3">
                                             <span className="font-medium text-xs">{item.qty || '—'}</span>

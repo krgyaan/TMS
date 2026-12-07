@@ -883,6 +883,41 @@
       "when": 1810000000000,
       "tag": "0193_seed_hrms_office_inventory_data",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1812000000000,
+      "tag": "0195_add_rfq_po_item_master_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1813000000000,
+      "tag": "0195_tally_ledger_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0199_backfill_insurance_for_supply_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1814000000000,
+      "tag": "0201_accounts_vendor_master_and_inventory_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1814100000000,
+      "tag": "0202_create_ho_item_tables",
+      "breakpoints": true
     }
   ]
 }

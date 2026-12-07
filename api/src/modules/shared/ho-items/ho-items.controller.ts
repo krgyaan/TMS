@@ -1,0 +1,66 @@
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
+import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
+import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
+import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
+import { HoItemsService } from "./ho-items.service";
+import { CreateHoItemSchema, HoItemListQuerySchema, UpdateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
+
+export const HO_ITEMS_PERMISSION_MODULE = "shared.item-entry";
+
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@Controller("shared/ho-items")
+export class HoItemsController {
+    constructor(private readonly hoItemsService: HoItemsService) {}
+
+    @Get()
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    list(
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("search") search?: string,
+        @Query("warehouse") warehouse?: string,
+        @Query("projectId") projectId?: string,
+        @Query("sortBy") sortBy?: string,
+        @Query("sortOrder") sortOrder?: string
+    ) {
+        const query = parseHoSchema(HoItemListQuerySchema, {
+            page: page || undefined,
+            limit: limit || undefined,
+            search: search || undefined,
+            warehouse: warehouse || undefined,
+            projectId: projectId || undefined,
+            sortBy: sortBy || undefined,
+            sortOrder: sortOrder || undefined,
+        });
+        return this.hoItemsService.findAll(query);
+    }
+
+    @Get(":id")
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    getById(@Param("id", ParseIntPipe) id: number) {
+        return this.hoItemsService.findById(id);
+    }
+
+    @Post()
+    @CanCreate(HO_ITEMS_PERMISSION_MODULE)
+    @HttpCode(HttpStatus.CREATED)
+    create(@Body() body: unknown, @CurrentUser("id") userId?: number) {
+        const dto = parseHoSchema(CreateHoItemSchema, body);
+        return this.hoItemsService.create(dto, userId ?? null);
+    }
+
+    @Patch(":id")
+    @CanUpdate(HO_ITEMS_PERMISSION_MODULE)
+    update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser("id") userId?: number) {
+        const dto = parseHoSchema(UpdateHoItemSchema, body);
+        return this.hoItemsService.update(id, dto, userId ?? null);
+    }
+
+    @Delete(":id")
+    @CanDelete(HO_ITEMS_PERMISSION_MODULE)
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async remove(@Param("id", ParseIntPipe) id: number) {
+        await this.hoItemsService.remove(id);
+    }
+}

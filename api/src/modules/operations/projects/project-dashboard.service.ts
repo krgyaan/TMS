@@ -80,6 +80,7 @@ export class ProjectDashboardService {
                       budgetAdmin: woBasicDetails.budgetAdmin,
                       budgetBuybackSale: woBasicDetails.budgetBuybackSale,
                       budgetGemCharges: woBasicDetails.budgetGemCharges,
+                      orderNature: woBasicDetails.orderNature,
                   })
                   .from(woBasicDetails)
                   .where(eq(woBasicDetails.id, project.woBasicDetailId))
@@ -97,10 +98,21 @@ export class ProjectDashboardService {
                       budgetAdmin: woBasicDetails.budgetAdmin,
                       budgetBuybackSale: woBasicDetails.budgetBuybackSale,
                       budgetGemCharges: woBasicDetails.budgetGemCharges,
+                      orderNature: woBasicDetails.orderNature,
                   })
                   .from(woBasicDetails)
                   .where(eq(woBasicDetails.tenderId, tender.id))
             : [];
+
+        // Disable WC policy (insurance required) if order_nature is 'supply' in wo_basic_details
+        const insuranceRequired =
+            basicDetail?.orderNature === 'supply'
+                ? false
+                : project.insuranceRequired;
+        const insuranceRequiredRemark =
+            basicDetail?.orderNature === 'supply'
+                ? 'Supply only selected in Basic Details'
+                : project.insuranceRequiredRemark;
 
         const [woDetail] = basicDetail
             ? await this.db
@@ -153,8 +165,8 @@ export class ProjectDashboardService {
             project: {
                 projectName: project.projectName,
                 poNo: project.poNo,
-                insuranceRequired: project.insuranceRequired,
-                insuranceRequiredRemark: project.insuranceRequiredRemark,
+                insuranceRequired,
+                insuranceRequiredRemark,
             },
             tender: tender ?? undefined,
             woBasicDetail: {

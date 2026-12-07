@@ -85,6 +85,7 @@ export const navMain: NavGroup[] = [
             { title: "Cheque", url: paths.bi.cheque, permission: "bi.cheque" },
             { title: "FDR", url: paths.bi.fdr, permission: "bi.fdr" },
             { title: "Tender Fee", url: paths.bi.tenderFee, permission: "bi.tender-fee" },
+            { title: "Surety Bond", url: paths.bi.suretyBond, permission: "bi.surety-bond" },
         ],
     },
     {
@@ -96,7 +97,7 @@ export const navMain: NavGroup[] = [
             { title: "Loan & Advances", url: paths.accounts.loanAdvances, permission: "accounts.loan-advances" },
             { title: "Insurance", url: paths.accounts.insurance, permission: "accounts.insurance" },
             { title: "Accounts Checklists", url: paths.accounts.taskChecklists, permission: "accounts.checklists" },
-            { title: "TDS Checklists", url: paths.accounts.tdsChecklists, permission: "accounts.tds-checklists" },
+            { title: "TDS Returns", url: paths.accounts.tdsReturns, permission: "accounts.tds-returns" },
             { title: "GST Checklists", url: paths.accounts.gstChecklists, permission: "accounts.gst-checklists" },
             { title: "Fixed Expenses", url: paths.accounts.fixedExpenses, permission: "accounts.fixed-expenses" },
             { title: "Delegation Dashboard", url: paths.accounts.delegation, permission: "accounts.delegation" },
@@ -106,7 +107,7 @@ export const navMain: NavGroup[] = [
             { title: "Sale Invoices", url: paths.accounts.saleInvoices, permission: "accounts.sale-invoices" },
             { title: "Inventory", url: paths.accounts.inventory, permission: "accounts.inventory" },
             { title: "Item Master", url: paths.accounts.itemMaster, permission: "accounts.item-master" },
-            { title: "Vendor Master", url: paths.accounts.vendorMaster, permission: "master.vendors" },
+            { title: "Vendor Master", url: paths.accounts.vendorMaster, permission: "accounts.vendor-master" },
             { title: "Parties & Beneficiaries", url: paths.accounts.parties, permission: "master.vendors" },
         ],
     },
@@ -189,6 +190,7 @@ export const navMain: NavGroup[] = [
             { title: "Couriers", url: paths.shared.couriers, permission: "shared.couriers" },
             { title: "Imprests", url: paths.shared.imprest, permission: "shared.imprests" },
             { title: "Maker Requests", url: paths.shared.makerRequests, permission: "shared.imprests" },
+            { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
         ],
     },
 ];
