@@ -15,7 +15,9 @@ import { DRIZZLE } from "@db/database.module";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { items } from "@db/schemas/master/items.schema";
+import { projects } from "@db/schemas/master/projects.schema";
 import { statuses } from "@db/schemas/master/statuses.schema";
+import { teams } from "@db/schemas/master/teams.schema";
 import { NewRfq, NewRfqDocument, NewRfqItem, rfqDocuments, rfqItems, rfqResponses, rfqs } from "@db/schemas/tendering/rfqs.schema";
 import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
 import { VendorOrganization, vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
@@ -56,7 +58,9 @@ type RfqRow = {
 
 type RfqDetails = {
     id: number;
-    tenderId: number;
+    tenderId: number | null;
+    projectId: number | null;
+    createdBy: number | null;
     dueDate: Date;
     docList: string | null;
     requestedOrganization: string | null;
@@ -69,6 +73,12 @@ type RfqDetails = {
     createdAt: Date;
     updatedAt: Date;
     responseCount?: number;
+    project?: {
+        id: number;
+        projectCode: string | null;
+        projectName: string | null;
+        teamName: string | null;
+    } | null;
     items: Array<{
         id: number;
         rfqId: number;
@@ -87,6 +97,20 @@ type RfqDetails = {
         metadata: any;
     }>;
 
+};
+
+/**
+ * Payload for an Operations (project-scoped) RFQ. Kept structurally identical to
+ * `CreateRfqDto` minus `tenderId`, so the same insert pipeline can be shared.
+ */
+export type ProjectRfqInput = {
+    projectId: number;
+    dueDate?: Date | null;
+    docList?: string | null;
+    requestedOrganization?: string | null;
+    requestedVendor?: string | null;
+    items: CreateRfqDto["items"];
+    documents?: CreateRfqDto["documents"];
 };
 
 export const responseStatuses = [
@@ -657,17 +681,32 @@ export class RfqsService {
 
         const rfqRow = rfqData[0];
 
-        const [rfqItemsData, rfqDocumentsData, tender, vendorOrganizations] = await Promise.all([
+        const [rfqItemsData, rfqDocumentsData, tender, project, vendorOrganizations] = await Promise.all([
             this.db.select().from(rfqItems).where(eq(rfqItems.rfqId, id)),
             this.db.select().from(rfqDocuments).where(eq(rfqDocuments.rfqId, id)),
-            this.db.select().from(tenderInfos).where(eq(tenderInfos.id, rfqRow.tenderId)),
+            rfqRow.tenderId
+                ? this.db.select().from(tenderInfos).where(eq(tenderInfos.id, rfqRow.tenderId)).limit(1)
+                : Promise.resolve([]),
+            rfqRow.projectId
+                ? this.db
+                      .select({
+                          id: projects.id,
+                          projectCode: projects.projectCode,
+                          projectName: projects.projectName,
+                          teamName: projects.teamName,
+                      })
+                      .from(projects)
+                      .where(eq(projects.id, rfqRow.projectId))
+                      .limit(1)
+                : Promise.resolve([]),
             this.getVendorOrganizations(rfqRow.requestedOrganization, rfqRow.requestedVendor)
         ]);
 
         return {
             ...rfqRow,
             items: rfqItemsData,
-            tender: tender[0],
+            tender: tender[0] ?? null,
+            project: project[0] ?? null,
             documents: rfqDocumentsData,
             vendorOrganizations,
         } as RfqDetails;
@@ -701,7 +740,22 @@ export class RfqsService {
     // Updated findAllByTenderId
     async findAllByTenderId(tenderId: number): Promise<RfqDetails[]> {
         const rfqRows = await this.db.select().from(rfqs).where(eq(rfqs.tenderId, tenderId));
+        return this.hydrateRfqs(rfqRows);
+    }
 
+    /**
+     * All RFQ send batches for a project (Operations). Project-scoped RFQs never
+     * carry a tenderId, so this list is fully isolated from the Tendering flow.
+     */
+    async findAllByProjectId(projectId: number): Promise<RfqDetails[]> {
+        const rfqRows = await this.db.select().from(rfqs).where(eq(rfqs.projectId, projectId));
+        return this.hydrateRfqs(rfqRows);
+    }
+
+    /**
+     * Attach items, documents, vendor organizations and response counts to RFQ rows.
+     */
+    private async hydrateRfqs(rfqRows: Array<typeof rfqs.$inferSelect>): Promise<RfqDetails[]> {
         if (rfqRows.length === 0) {
             return [];
         }
@@ -721,7 +775,7 @@ export class RfqsService {
 
         const responseCounts = new Map<number, number>(responseCountRows.map(r => [r.rfqId, Number(r.count)]));
 
-        const result: RfqDetails[] = await Promise.all(
+        return Promise.all(
             rfqRows.map(async rfqRow => {
                 const [rfqItemsData, rfqDocumentsData, vendorOrganizations] = await Promise.all([
                     this.db.select().from(rfqItems).where(eq(rfqItems.rfqId, rfqRow.id)),
@@ -738,8 +792,6 @@ export class RfqsService {
                 } as RfqDetails;
             })
         );
-
-        return result;
     }
 
     /**
@@ -750,6 +802,9 @@ export class RfqsService {
         const rfq = await this.findById(id);
         if (!rfq) {
             throw new NotFoundException(`RFQ with ID ${id} not found`);
+        }
+        if (!rfq.tenderId) {
+            throw new NotFoundException(`RFQ with ID ${id} is not linked to a tender`);
         }
 
         const tender = await this.tenderInfosService.getTenderForRfq(rfq.tenderId);
@@ -805,8 +860,99 @@ export class RfqsService {
         const prevStatus = currentTender?.status ?? null;
 
         // Create the main RFQ record
+        const rfqDetails = await this.insertRfq(
+            {
+                tenderId: data.tenderId,
+                dueDate: data.dueDate,
+                docList: data.docList,
+                requestedOrganization: data.requestedOrganization,
+                requestedVendor: data.requestedVendor,
+                items: data.items,
+                documents: data.documents,
+            },
+            changedBy,
+        );
+
+        // AUTO STATUS CHANGE: Update tender status to 4 (RFQ Sent) and track it
+        const newStatus = 4; // Status ID for "RFQ Sent"
+        await this.db.transaction(async tx => {
+            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
+
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, changedBy, prevStatus, "RFQ sent");
+        });
+
+        // Return immediately after transaction commits to avoid blocking the HTTP response
+        // Background operations (emails, timer transition) run asynchronously
+        this.handleBackgroundOperations(data.tenderId, rfqDetails, changedBy).catch(error => {
+            this.logger.error("Background operations failed:", error);
+        });
+
+        return rfqDetails;
+    }
+
+    /**
+     * Create an Operations (project-scoped) RFQ.
+     *
+     * Deliberately does NOT touch tender status, tender_status_history or any
+     * tender timer — project RFQs are a separate business flow.
+     */
+    async createForProject(data: ProjectRfqInput, changedBy: number): Promise<RfqDetails> {
+        const [project] = await this.db
+            .select({
+                id: projects.id,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                teamName: projects.teamName,
+            })
+            .from(projects)
+            .where(eq(projects.id, data.projectId))
+            .limit(1);
+
+        if (!project) {
+            throw new NotFoundException(`Project with ID ${data.projectId} not found`);
+        }
+
+        const rfqDetails = await this.insertRfq(
+            {
+                projectId: data.projectId,
+                dueDate: data.dueDate,
+                docList: data.docList,
+                requestedOrganization: data.requestedOrganization,
+                requestedVendor: data.requestedVendor,
+                items: data.items,
+                documents: data.documents,
+            },
+            changedBy,
+        );
+
+        this.handleProjectBackgroundOperations(project, rfqDetails, changedBy).catch(error => {
+            this.logger.error("Project background operations failed:", error);
+        });
+
+        return rfqDetails;
+    }
+
+    /**
+     * Shared RFQ persistence used by both the tendering and operations flows.
+     * The caller owns all scope-specific side effects (tender status, timers, emails).
+     */
+    private async insertRfq(
+        data: {
+            tenderId?: number | null;
+            projectId?: number | null;
+            dueDate?: Date | null;
+            docList?: string | null;
+            requestedOrganization?: string | null;
+            requestedVendor?: string | null;
+            items: CreateRfqDto["items"];
+            documents?: CreateRfqDto["documents"];
+        },
+        createdBy: number,
+    ): Promise<RfqDetails> {
         const rfqData: NewRfq = {
-            tenderId: data.tenderId,
+            tenderId: data.tenderId ?? null,
+            projectId: data.projectId ?? null,
+            createdBy,
             dueDate: data.dueDate ? new Date(data.dueDate) : null,
             docList: data.docList || null,
             requestedOrganization: data.requestedOrganization || null,
@@ -847,30 +993,14 @@ export class RfqsService {
             createdDocuments = await this.db.insert(rfqDocuments).values(documentsData).returning();
         }
 
-        // AUTO STATUS CHANGE: Update tender status to 4 (RFQ Sent) and track it
-        const newStatus = 4; // Status ID for "RFQ Sent"
-        await this.db.transaction(async tx => {
-            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
-
-            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, changedBy, prevStatus, "RFQ sent");
-        });
-        
         const vendorOrganizations = await this.getVendorOrganizations(newRfq.requestedOrganization, newRfq.requestedVendor);
 
-        const rfqDetails = {
+        return {
             ...newRfq,
             items: createdItems,
             documents: createdDocuments,
             vendorOrganizations,
         } as RfqDetails;
-
-        // Return immediately after transaction commits to avoid blocking the HTTP response
-        // Background operations (emails, timer transition) run asynchronously
-        this.handleBackgroundOperations(data.tenderId, rfqDetails, changedBy).catch(error => {
-            this.logger.error("Background operations failed:", error);
-        });
-
-        return rfqDetails;
     }
 
     /**
@@ -912,6 +1042,18 @@ export class RfqsService {
             // Re-throw to be caught by the caller's error handler
             throw error;
         }
+    }
+
+    /**
+     * Background work for Operations RFQs: vendor emails only. No timer or
+     * tender-status side effects by design.
+     */
+    private async handleProjectBackgroundOperations(
+        project: { id: number; projectCode: string | null; projectName: string | null; teamName: string | null },
+        rfqDetails: RfqDetails,
+        sentBy: number,
+    ): Promise<void> {
+        await this.sendProjectRfqSentEmail(project, rfqDetails, sentBy);
     }
 
     async update(id: number, data: UpdateRfqDto): Promise<RfqDetails> {
@@ -991,6 +1133,91 @@ export class RfqsService {
         return result;
     }
 
+    /**
+     * Update an Operations (project-scoped) RFQ.
+     *
+     * Items and documents become immutable once a vendor response exists:
+     * `update()` deletes and re-inserts `rfq_items`, which would orphan the
+     * response line snapshots (`rfq_response_items.item_id`). Sending the same
+     * items/documents back (as the edit form does) is allowed — only an actual
+     * change is rejected.
+     */
+    async updateForProject(id: number, data: UpdateRfqDto): Promise<RfqDetails> {
+        const [existing] = await this.db
+            .select({ id: rfqs.id, projectId: rfqs.projectId })
+            .from(rfqs)
+            .where(eq(rfqs.id, id))
+            .limit(1);
+
+        if (!existing) {
+            throw new NotFoundException(`RFQ with ID ${id} not found`);
+        }
+        if (!existing.projectId) {
+            throw new NotFoundException(`RFQ with ID ${id} is not a project RFQ`);
+        }
+
+        const touchesItems = data.items !== undefined || data.documents !== undefined;
+        if (touchesItems) {
+            const [{ count }] = await this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(rfqResponses)
+                .where(eq(rfqResponses.rfqId, id));
+
+            if (Number(count) > 0) {
+                const [existingItems, existingDocuments] = await Promise.all([
+                    this.db.select().from(rfqItems).where(eq(rfqItems.rfqId, id)),
+                    this.db.select().from(rfqDocuments).where(eq(rfqDocuments.rfqId, id)),
+                ]);
+
+                const itemsChanged = data.items !== undefined && !this.sameRfqItems(existingItems, data.items);
+                const documentsChanged =
+                    data.documents !== undefined && !this.sameRfqDocuments(existingDocuments, data.documents);
+
+                if (itemsChanged || documentsChanged) {
+                    throw new ConflictException(
+                        "RFQ items and documents cannot be changed after a vendor response has been recorded.",
+                    );
+                }
+
+                // Unchanged: drop them so update() does not delete/re-insert rows.
+                const rest: UpdateRfqDto = { ...data };
+                delete rest.items;
+                delete rest.documents;
+                return this.update(id, rest);
+            }
+        }
+
+        return this.update(id, data);
+    }
+
+    private sameRfqItems(
+        existing: Array<typeof rfqItems.$inferSelect>,
+        incoming: NonNullable<UpdateRfqDto["items"]>,
+    ): boolean {
+        if (existing.length !== incoming.length) return false;
+        const normalizeQty = (value: unknown) => (value === null || value === undefined ? "" : String(Number(value)));
+        return existing.every((item, index) => {
+            const next = incoming[index];
+            return (
+                (item.requirement ?? "").trim() === (next.requirement ?? "").trim() &&
+                (item.unit ?? "") === (next.unit ?? "") &&
+                normalizeQty(item.qty) === normalizeQty(next.qty) &&
+                (item.inventoryItemId ?? null) === (next.inventoryItemId ?? null)
+            );
+        });
+    }
+
+    private sameRfqDocuments(
+        existing: Array<typeof rfqDocuments.$inferSelect>,
+        incoming: NonNullable<UpdateRfqDto["documents"]>,
+    ): boolean {
+        if (existing.length !== incoming.length) return false;
+        return existing.every((doc, index) => {
+            const next = incoming[index];
+            return doc.docType === next.docType && doc.path === next.path;
+        });
+    }
+
     async delete(id: number): Promise<void> {
         const result = await this.db.delete(rfqs).where(eq(rfqs.id, id)).returning();
         if (!result[0]) {
@@ -1053,51 +1280,14 @@ export class RfqsService {
             return;
         }
 
-        // 2) Resolve selected vendor contacts from RFQ (requestedVendor CSV)
-        const requestedVendorIds = (rfqDetails.requestedVendor || "")
-            .split(",")
-            .map(id => parseInt(id.trim(), 10))
-            .filter(id => !isNaN(id));
-
-        if (requestedVendorIds.length === 0) {
-            this.logger.warn(`sendRfqSentEmail: No requestedVendor IDs found for RFQ ${rfqDetails.id}`);
+        // 2) Resolve selected vendor contacts, grouped by organization
+        const recipients = await this.resolveRfqVendorRecipients(rfqDetails);
+        if (!recipients) {
             return;
         }
+        const { vendorsByOrg, orgNameById } = recipients;
 
-        const vendorRows = await this.db
-            .select({
-                id: vendors.id,
-                orgId: vendors.orgId,
-                email: vendors.email,
-            })
-            .from(vendors)
-            .where(inArray(vendors.id, requestedVendorIds));
-
-        // Filter to vendors that have an email and orgId
-        const validVendors = vendorRows.filter(v => v.email && v.orgId);
-        if (validVendors.length === 0) {
-            this.logger.warn(`sendRfqSentEmail: No vendors with valid email/org found for RFQ ${rfqDetails.id}`);
-            return;
-        }
-
-        // 3) Load organization names for involved orgIds
-        const orgIds = Array.from(new Set(validVendors.map(v => v.orgId as number)));
-        const orgRows = await this.db
-            .select({
-                id: vendorOrganizations.id,
-                name: vendorOrganizations.name,
-            })
-            .from(vendorOrganizations)
-            .where(inArray(vendorOrganizations.id, orgIds));
-
-        if (orgRows.length === 0) {
-            this.logger.warn(`sendRfqSentEmail: No vendor organizations found for orgIds [${orgIds.join(", ")}]`);
-            return;
-        }
-
-        const orgNameById = new Map<number, string>(orgRows.map(org => [org.id, org.name]));
-
-        // 4) Get TE user details (team member)
+        // 3) Get TE user details (team member)
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
         if (!teUser) {
             this.logger.warn(`sendRfqSentEmail: TE user ${tender.teamMember} not found for tender ${tenderId}`);
@@ -1123,17 +1313,7 @@ export class RfqsService {
         const hasMaf = rfqDetails.documents.some(doc => doc.docType === "MAF_FORMAT");
         const hasMii = rfqDetails.documents.some(doc => doc.docType === "MII_FORMAT");
 
-        // 5) Group selected vendors by organization and send one email per org
-        const vendorsByOrg = new Map<number, string[]>();
-        for (const v of validVendors) {
-            const orgId = v.orgId as number;
-            const email = v.email as string;
-            if (!vendorsByOrg.has(orgId)) {
-                vendorsByOrg.set(orgId, []);
-            }
-            vendorsByOrg.get(orgId)!.push(email);
-        }
-
+        // 4) Send one email per organization
         for (const [orgId, vendorEmails] of vendorsByOrg.entries()) {
             if (vendorEmails.length === 0) continue;
 
@@ -1182,6 +1362,180 @@ export class RfqsService {
                     { type: "role", role: "Team Leader", teamId: tender.team },
                     { type: "role", role: "Coordinator", teamId: tender.team },
                 ],
+                attachments: attachmentFiles.length > 0 ? { files: attachmentFiles } : undefined,
+            });
+        }
+    }
+
+    /**
+     * Resolve the vendor contacts selected on an RFQ, grouped by organization.
+     * Shared by the tendering and operations email flows.
+     */
+    private async resolveRfqVendorRecipients(rfqDetails: RfqDetails): Promise<{
+        vendorsByOrg: Map<number, string[]>;
+        orgNameById: Map<number, string>;
+    } | null> {
+        const requestedVendorIds = (rfqDetails.requestedVendor || "")
+            .split(",")
+            .map(id => parseInt(id.trim(), 10))
+            .filter(id => !isNaN(id));
+
+        if (requestedVendorIds.length === 0) {
+            this.logger.warn(`resolveRfqVendorRecipients: No requestedVendor IDs found for RFQ ${rfqDetails.id}`);
+            return null;
+        }
+
+        const vendorRows = await this.db
+            .select({
+                id: vendors.id,
+                orgId: vendors.orgId,
+                email: vendors.email,
+            })
+            .from(vendors)
+            .where(inArray(vendors.id, requestedVendorIds));
+
+        // Filter to vendors that have an email and orgId
+        const validVendors = vendorRows.filter(v => v.email && v.orgId);
+        if (validVendors.length === 0) {
+            this.logger.warn(`resolveRfqVendorRecipients: No vendors with valid email/org found for RFQ ${rfqDetails.id}`);
+            return null;
+        }
+
+        // Load organization names for involved orgIds
+        const orgIds = Array.from(new Set(validVendors.map(v => v.orgId as number)));
+        const orgRows = await this.db
+            .select({
+                id: vendorOrganizations.id,
+                name: vendorOrganizations.name,
+            })
+            .from(vendorOrganizations)
+            .where(inArray(vendorOrganizations.id, orgIds));
+
+        if (orgRows.length === 0) {
+            this.logger.warn(`resolveRfqVendorRecipients: No vendor organizations found for orgIds [${orgIds.join(", ")}]`);
+            return null;
+        }
+
+        const orgNameById = new Map<number, string>(orgRows.map(org => [org.id, org.name]));
+
+        const vendorsByOrg = new Map<number, string[]>();
+        for (const v of validVendors) {
+            const orgId = v.orgId as number;
+            const email = v.email as string;
+            if (!vendorsByOrg.has(orgId)) {
+                vendorsByOrg.set(orgId, []);
+            }
+            vendorsByOrg.get(orgId)!.push(email);
+        }
+
+        return { vendorsByOrg, orgNameById };
+    }
+
+    /**
+     * Send the Operations RFQ email to the selected vendors.
+     *
+     * Differs from the tendering flow on purpose:
+     *  - sender is the Operations user who clicked "Send RFQ" (not the tender team member)
+     *  - CC is the project's team (Admin / Team Leader / Coordinator)
+     *  - uses the project-specific template and `referenceType: 'project'`
+     *  - never touches tender status, history or timers
+     */
+    private async sendProjectRfqSentEmail(
+        project: { id: number; projectCode: string | null; projectName: string | null; teamName: string | null },
+        rfqDetails: RfqDetails,
+        sentBy: number,
+    ) {
+        const recipients = await this.resolveRfqVendorRecipients(rfqDetails);
+        if (!recipients) {
+            return;
+        }
+        const { vendorsByOrg, orgNameById } = recipients;
+
+        const sender = await this.recipientResolver.getUserById(sentBy);
+        if (!sender) {
+            this.logger.warn(`sendProjectRfqSentEmail: Sender user ${sentBy} not found for project ${project.id}`);
+            return;
+        }
+
+        // Mobile number shown in the signature
+        const [userProfile] = await this.db.select({ mobile: users.mobile }).from(users).where(eq(users.id, sentBy)).limit(1);
+
+        // Resolve the numeric team id used by the email recipient resolver
+        const [team] = project.teamName
+            ? await this.db.select({ id: teams.id }).from(teams).where(eq(teams.name, project.teamName)).limit(1)
+            : [];
+
+        const dueDate = rfqDetails.dueDate
+            ? new Date(rfqDetails.dueDate).toLocaleDateString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+              })
+            : "Not specified";
+
+        const hasScope = rfqDetails.documents.some(doc => doc.docType === "SCOPE_OF_WORK");
+        const hasTechnical = rfqDetails.documents.some(doc => doc.docType === "TECH_SPECS");
+        const hasBoq = rfqDetails.documents.some(doc => doc.docType === "DETAILED_BOQ");
+        const hasMaf = rfqDetails.documents.some(doc => doc.docType === "MAF_FORMAT");
+        const hasMii = rfqDetails.documents.some(doc => doc.docType === "MII_FORMAT");
+
+        const attachmentFiles = rfqDetails.documents?.map(doc => doc.path).filter((path): path is string => !!path) || [];
+
+        const sanitize = (value: string) => value.replace(/[\/\\:*?"<>|]/g, "-").trim();
+        const labelPath = `Operations/${sanitize(project.teamName || "Team")}/${sanitize(project.projectName || `Project ${project.id}`)}`;
+
+        const cc: RecipientSource[] = team
+            ? [
+                  { type: "role", role: "Admin", teamId: team.id },
+                  { type: "role", role: "Team Leader", teamId: team.id },
+                  { type: "role", role: "Coordinator", teamId: team.id },
+              ]
+            : [];
+
+        const subjectName = project.projectName || `Project ${project.id}`;
+        const subjectCode = project.projectCode ? ` - ${project.projectCode}` : "";
+
+        for (const [orgId, vendorEmails] of vendorsByOrg.entries()) {
+            if (vendorEmails.length === 0) continue;
+
+            const orgName = orgNameById.get(orgId) || "Vendor Organization";
+
+            const emailData = {
+                org: orgName,
+                items: rfqDetails.items.map(item => ({
+                    requirement: item.requirement,
+                    qty: item.qty || "N/A",
+                    unit: item.unit || "N/A",
+                })),
+                hasScope,
+                hasTechnical,
+                hasBoq,
+                hasMaf,
+                hasMii,
+                list_of_docs: rfqDetails.docList || "As per project requirements",
+                due_date: dueDate,
+                project_name: project.projectName,
+                project_code: project.projectCode,
+                sender_name: sender.name,
+                sender_mobile: userProfile?.mobile || "Not available",
+                sender_email: sender.email,
+            };
+
+            this.logger.log(
+                `sendProjectRfqSentEmail: projectId=${project.id}, rfqId=${rfqDetails.id}, orgId=${orgId} has ${attachmentFiles.length} attachment file(s)`,
+            );
+
+            await this.emailService.send({
+                referenceType: "project",
+                referenceId: project.id,
+                eventType: "rfq.sent",
+                fromUserId: sentBy,
+                to: [{ type: "emails", emails: vendorEmails }],
+                cc: cc.length > 0 ? cc : undefined,
+                subject: `RFQ - ${subjectName}${subjectCode}`,
+                template: "rfq-sent-project",
+                data: emailData,
+                labelPath,
                 attachments: attachmentFiles.length > 0 ? { files: attachmentFiles } : undefined,
             });
         }
