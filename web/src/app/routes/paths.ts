@@ -74,6 +74,8 @@ export const paths = {
         emdsTenderFeesEdit: (id: number | string) => `/tendering/emds-tenderfees/${id}/edit`,
         emdsTenderFeesView: (tenderId: number | string) => `/tendering/emds-tenderfees/${tenderId}`,
         emdsTenderFeesFollowUp: (id: number | string) => `/tendering/emds-tenderfees/follow-up/${id}`,
+        emdsSuretyBondDocuments: (instrumentId: number | string) =>
+            `/tendering/emds-tenderfees/surety-bond-documents/${instrumentId}`,
         checklists: "/tendering/document-checklists",
         documentChecklistCreate: (tenderId: number | string) => `/tendering/document-checklists/create/${tenderId}`,
         documentChecklistEdit: (tenderId: number | string) => `/tendering/document-checklists/edit/${tenderId}`,
@@ -260,6 +262,8 @@ export const paths = {
         payOnPortalAction: (id: number) => `/bi-dashboard/pay-on-portal/action/${id}`,
         payOnPortalMeetingRemarks: (id: number) => `/bi-dashboard/pay-on-portal/meeting-remarks/${id}`,
         suretyBond: "/bi-dashboard/surety-bond",
+        suretyBondOldEntry: () => `/bi-dashboard/surety-bond/old-entry`,
+        suretyBondAction: (instrumentId: number) => `/bi-dashboard/surety-bond/action/${instrumentId}`,
         suretyBondView: (requestId: number) => `/bi-dashboard/surety-bond/details/${requestId}`,
         tenderFee: "/bi-dashboard/tender-fee",
         tenderFeeView: (type: string, id: number) => `/bi-dashboard/tender-fee/details/${type}/${id}`,

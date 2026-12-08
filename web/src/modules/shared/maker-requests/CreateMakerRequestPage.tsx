@@ -79,6 +79,7 @@ const fixedCategory = [
     {label: 'pop_charges', value: 'POP Charges'},
     {label: 'bank_charges', value: 'Bank Charges'},
     {label: 'diwali_gift_expenses', value: 'Diwali/Gift Expenses'},
+    {label: 'surety_bond', value: 'Surety Bond'},
 ];
 
 const loanReturnCategory = [
@@ -120,7 +121,7 @@ const emdCategory = [
     {label: 'bt', value: 'Bank Transfer'},
     {label: 'pop', value: 'Pay On Portal'},
     {label: 'bg', value: 'Bank Guarantee'},
-    {label: 'sb', value: 'Surity Bond'},
+    {label: 'sb', value: 'Surety Bond'},
     {label: 'fdr', value: 'Fixed Deposit Receipt'},
 ];
 
@@ -146,6 +147,7 @@ const CATEGORY_UPLOAD_CONFIG: Record<string, { allowedUserIds?: number[]; upload
     portal_renewal_charges: { uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: true },
     professional_charges: { uploadInvoice: true, uploadPI: true, uploadInvoiceAfterPayment: true },
     insurance: { uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: false },
+    surety_bond: { uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: false },
     related_party: { allowedUserIds: [13, 7, 21, 26], uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: false },
     nbfc_oc_acc: { uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: false },
     loan_principal_return: { uploadInvoice: false, uploadPI: false, uploadInvoiceAfterPayment: false },
