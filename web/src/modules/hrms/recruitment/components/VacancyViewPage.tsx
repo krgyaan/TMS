@@ -1,20 +1,16 @@
-import { memo, useCallback, useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
     AlertCircle,
     ArrowLeft,
-    Copy,
     Edit,
     FileText,
-    ListChecks,
     RefreshCw,
     UserPlus,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
-import { ROLE_PROGRESS_ITEMS, VACANCY_STAGE_BUCKETS } from "../constants";
+import { VACANCY_STAGE_BUCKETS } from "../constants";
 import type { Candidate, Vacancy } from "../types";
 import {
     calculateDaysOpen,
@@ -93,11 +89,6 @@ export const VacancyViewPage = memo(function VacancyViewPage({
     const canAddCandidate =
         canManage && vacancy.status === "Active" && vacancy.jdStatus === "Finalized";
 
-    const handleCopyBoolean = useCallback(() => {
-        navigator.clipboard?.writeText(vacancy.searchStrings.booleanQuery);
-        toast.success("Boolean string copied to clipboard");
-    }, [vacancy.searchStrings.booleanQuery]);
-
     return (
         <div className="rec-vacancy-view space-y-4">
             {/* Top Action Bar */}
@@ -115,11 +106,6 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                             <h2 className="text-lg font-semibold">{vacancy.position}</h2>
                             <StatusPill status={vacancy.status} />
                             <StatusPill status={`JD: ${vacancy.jdStatus}`} />
-                            {vacancy.isSample && (
-                                <Badge variant="outline" className="text-[10px]">
-                                    SAMPLE
-                                </Badge>
-                            )}
                         </div>
                         <p className="text-xs text-muted-foreground">
                             Function: <strong>{vacancy.functionName}</strong> · Location:{" "}
@@ -138,14 +124,6 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                         >
                             <Edit className="mr-1.5 h-4 w-4" />
                             Edit Vacancy
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenDrawer({ type: "update-progress", vacancy })}
-                        >
-                            <ListChecks className="mr-1.5 h-4 w-4" />
-                            Update Progress
                         </Button>
                         <Button
                             variant="outline"
@@ -308,126 +286,11 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                 </CardContent>
             </Card>
 
-            {/* 3. Role Progress & 4. Search Strings side-by-side */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between pb-3">
-                        <CardTitle className="text-sm font-semibold">3. Role Progress</CardTitle>
-                        {canManage && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 text-xs"
-                                onClick={() => onOpenDrawer({ type: "update-progress", vacancy })}
-                            >
-                                Edit Progress
-                            </Button>
-                        )}
-                    </CardHeader>
-                    <CardContent>
-                        <div className="divide-y rounded-md border">
-                            {ROLE_PROGRESS_ITEMS.map(item => {
-                                const entry = vacancy.progress[item.key];
-                                return (
-                                    <div
-                                        key={item.key}
-                                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                                    >
-                                        <div>
-                                            <div className="font-medium text-foreground">
-                                                {item.label}
-                                            </div>
-                                            {entry?.note && (
-                                                <div className="text-muted-foreground">
-                                                    {entry.note}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <StatusPill status={entry?.status || "Not Started"} />
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            4. Search Strings (Resdex)
-                        </CardTitle>
-                        {vacancy.searchStrings.booleanQuery && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-xs"
-                                onClick={handleCopyBoolean}
-                            >
-                                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                                Copy Boolean
-                            </Button>
-                        )}
-                    </CardHeader>
-                    <CardContent className="space-y-3 text-xs">
-                        <div className="rounded-md border bg-muted/20 p-2.5">
-                            <div className="font-semibold text-muted-foreground">
-                                Boolean Search String
-                            </div>
-                            <div className="mt-1 font-mono text-xs break-words">
-                                {vacancy.searchStrings.booleanQuery || "—"}
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2.5">
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Keywords:</span>{" "}
-                                <strong>{vacancy.searchStrings.keywords || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Experience:</span>{" "}
-                                <strong>{vacancy.searchStrings.experience || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Location:</span>{" "}
-                                <strong>{vacancy.searchStrings.location || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Salary:</span>{" "}
-                                <strong>{vacancy.searchStrings.salary || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Dept &amp; Role:</span>{" "}
-                                <strong>{vacancy.searchStrings.departmentAndRole || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Industry:</span>{" "}
-                                <strong>{vacancy.searchStrings.industry || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Target Companies:</span>{" "}
-                                <strong>{vacancy.searchStrings.company || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Designation:</span>{" "}
-                                <strong>{vacancy.searchStrings.designation || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">Education:</span>{" "}
-                                <strong>{vacancy.searchStrings.education || "—"}</strong>
-                            </div>
-                            <div className="rounded border p-2">
-                                <span className="text-muted-foreground">D&amp;I:</span>{" "}
-                                <strong>{vacancy.searchStrings.dAndI || "—"}</strong>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* 5. Activity Log */}
+            {/* 3. Chronology Log */}
             <Card>
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold">
-                        5. Activity Log (Newest First · DD.MM.YY: Initials: Note)
+                        3. Chronology Log (Newest First · DD.MM.YY: Initials: Note)
                     </CardTitle>
                 </CardHeader>
                 <CardContent>

@@ -549,8 +549,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                                     >
                                         <div className="flex items-center justify-between">
                                             <span className="font-semibold">
-                                                {formatDdMmYyyy(call.callDate)} at{" "}
-                                                {call.callTime}
+                                                {formatDdMmYyyy(call.callDate)}
                                             </span>
                                             <StatusPill status={call.outcome} />
                                         </div>

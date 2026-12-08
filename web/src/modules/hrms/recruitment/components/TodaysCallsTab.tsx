@@ -165,7 +165,7 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
                         c,
                         "Due Today",
                         latestCall.callDate,
-                        latestCall.callTime,
+                        "",
                         latestCall.remarks || "Retry call (Not Reachable)"
                     )
                 );

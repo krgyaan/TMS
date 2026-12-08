@@ -53,10 +53,11 @@ The portal supports four role views so every stakeholder sees only what they nee
 3. Optionally enter **Location**, **Salary Range**, **Assigned HR**, and **Initial Remarks**.
 4. Click **Save Vacancy**. The portal automatically assigns a unique Vacancy Code (e.g., `VC-014`).
 5. To open a vacancy's full details, click its row in the table. From the Vacancy Detail page you can:
-   - Update **Role Progress** (JD, Sourcing, Pruning, Enrollment & Screening, Candidate Coordination, HM Coordination, Offer).
+   - View **Vacancy Details** (Function, Location, Reporting To, Salary Range, Seats Filled/Open, JD Status).
+   - Click any **Candidate Stage card** to jump straight to that vacancy's candidates filtered by stage.
    - Change **Vacancy Status** (`Active`, `On Hold`, or `Filled`) with a reason and effective date.
-   - Save **Resdex / Portal Search Strings** (Keywords, Boolean query, Experience, Location, Salary).
-   - Add timestamped **Activity Notes** (automatically formatted as `DD.MM.YY: Initials: Note`).
+   - Add timestamped **Chronology Notes** (automatically formatted as `DD.MM.YY: Initials: Note`).
+   - Delete an obsolete vacancy from the row menu (with confirmation prompt).
 
 > **Important Rule:** Only **Active** vacancies whose **JD Status** is set to **Finalized** appear in the role dropdown when adding a new candidate.
 
@@ -155,7 +156,19 @@ Click any candidate row to open the **Candidate Detail Page** and work through e
 
 ---
 
-## 5. Quick Tips & Troubleshooting
+## 5. Status & Score Cheat Sheet
+
+| Metric / Field | How It Works |
+| --- | --- |
+| **Daily Action Bar** | Shows live counts for **Active Vacancies**, **Active Candidates**, **Today's Calls**, **Upcoming Interviews**, and **Pending Joinings**. Click any card to jump directly to that view. |
+| **Relevance Score (Screening)** | Automatically averaged from **Primary Relevance (1–5)** and **Secondary Relevance (1–5)** to 1 decimal place (e.g., `4` and `5` → `4.5`). |
+| **Consolidated Status** | Automatically derived from the candidate's latest completed stage (`Pruning Cleared` → `Interested` / `Call Back` → `Shortlisted` → `Selected for Director Interview` → `Selected` → `Offer Released` → `Joined` / `Closed`). |
+| **Interview Overall Ratings** | Auto-calculated from each round's rating criteria (HR: Relevance + Interest + Communication; Technical/TL: Relevance + Interest + Performance; Director: Relevance + Interest + Performance + Potential + Cultural Fit). |
+| **Referrer's Incentive Due On** | Automatically computed as **Actual Joining Date + 90 days** only when Source is `Employee Referral` and Joining Status is `Joined`. Otherwise displays `—`. |
+
+---
+
+## 6. Quick Tips & Troubleshooting
 
 | Message or Situation | What It Means | How to Fix It |
 | --- | --- | --- |

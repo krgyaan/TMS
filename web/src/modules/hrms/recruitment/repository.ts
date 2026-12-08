@@ -86,6 +86,7 @@ export interface IRecruitmentRepository {
     ): Promise<Vacancy>;
     assignVacancyHr(vacancyId: string, assignedHr: string, authorName: string): Promise<Vacancy>;
     addVacancyNote(vacancyId: string, note: string, authorName: string): Promise<Vacancy>;
+    deleteVacancy(id: string): Promise<void>;
     addCustomFunction(functionName: string): Promise<string[]>;
 
     // Candidates
@@ -118,6 +119,7 @@ export interface IRecruitmentRepository {
         authorName: string
     ): Promise<Candidate>;
     addCandidateNote(candidateId: string, note: string, authorName: string): Promise<Candidate>;
+    deleteCandidate(id: string): Promise<void>;
 
     // Referrals
     listReferrals(): Promise<Referral[]>;
@@ -568,6 +570,17 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             this.saveToStorage();
         }
         return [...this.state.customFunctions];
+    }
+
+    async deleteVacancy(id: string): Promise<void> {
+        this.state.vacancies = this.state.vacancies.filter(v => v.id !== id);
+        this.saveToStorage();
+    }
+
+    async deleteCandidate(id: string): Promise<void> {
+        this.state.candidates = this.state.candidates.filter(c => c.id !== id);
+        this.state.referrals = this.state.referrals.filter(r => r.candidateId !== id);
+        this.saveToStorage();
     }
 
     async listCandidates(): Promise<Candidate[]> {
@@ -1535,6 +1548,24 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
     async addVacancyNote(vacancyId: string, note: string, authorName: string): Promise<Vacancy> {
         const updated = await this.local.addVacancyNote(vacancyId, note, authorName);
         return this.persistVacancy(updated);
+    }
+
+    async deleteVacancy(id: string): Promise<void> {
+        try {
+            await this.delete(`/vacancies/${id}`);
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+        }
+        await this.local.deleteVacancy(id);
+    }
+
+    async deleteCandidate(id: string): Promise<void> {
+        try {
+            await this.delete(`/candidates/${id}`);
+        } catch (err) {
+            if (isClientRejectionError(err)) throw err;
+        }
+        await this.local.deleteCandidate(id);
     }
 
     async addCustomFunction(functionName: string): Promise<string[]> {

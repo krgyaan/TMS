@@ -106,7 +106,7 @@ type Step2ScreeningValues = z.infer<typeof Step2ScreeningSchema>;
 
 const Step3CallSchema = z.object({
     callDate: z.string().min(1, { message: "Call Date is required" }),
-    callTime: z.string().min(1, { message: "Call Time is required" }),
+    callTime: z.string().optional(),
     outcome: z.enum([
         "Interested",
         "Semi Interested",
@@ -571,7 +571,7 @@ export function CandidateStepperDrawer({
             const updated = await mutations.saveCallLog.mutateAsync({
                 candidateId: activeCandidate.id,
                 callDate: values.callDate,
-                callTime: values.callTime,
+                callTime: values.callTime || "",
                 outcome: values.outcome as CallOutcome,
                 remarks: values.remarks?.trim() || "",
                 callbackDate:
@@ -1243,14 +1243,6 @@ export function CandidateStepperDrawer({
                                             onChange={field.onChange}
                                         />
                                     )}
-                                </FieldWrapper>
-
-                                <FieldWrapper<Step3CallValues, "callTime">
-                                    control={step3Form.control}
-                                    name="callTime"
-                                    label="Call Time *"
-                                >
-                                    {field => <Input type="time" {...field} />}
                                 </FieldWrapper>
                             </div>
 

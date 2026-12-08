@@ -19,7 +19,6 @@ import type {
     SaveReferralPayload,
     SaveScreeningPayload,
     UpdateVacancyPayload,
-    UpdateVacancyProgressPayload,
 } from "./types";
 
 export const RECRUITMENT_QUERY_KEY = ["hrms", "recruitment"] as const;
@@ -135,16 +134,6 @@ export function useRecruitmentMutations() {
         onError: e => toast.error(getErrorMessage(e, "Failed to change vacancy status")),
     });
 
-    const updateVacancyProgress = useMutation({
-        mutationFn: (payload: UpdateVacancyProgressPayload) =>
-            recruitmentRepository.updateVacancyProgress(payload, authorName),
-        onSuccess: v => {
-            toast.success(`Progress & search strings updated for ${v.vacancyCode}`);
-            invalidate();
-        },
-        onError: e => toast.error(getErrorMessage(e, "Failed to update vacancy progress")),
-    });
-
     const assignVacancyHr = useMutation({
         mutationFn: ({ vacancyId, assignedHr }: { vacancyId: string; assignedHr: string }) =>
             recruitmentRepository.assignVacancyHr(vacancyId, assignedHr, authorName),
@@ -163,6 +152,24 @@ export function useRecruitmentMutations() {
             invalidate();
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to add note")),
+    });
+
+    const deleteVacancy = useMutation({
+        mutationFn: (id: string) => recruitmentRepository.deleteVacancy(id),
+        onSuccess: () => {
+            toast.success("Vacancy deleted");
+            invalidate();
+        },
+        onError: e => toast.error(getErrorMessage(e, "Failed to delete vacancy")),
+    });
+
+    const deleteCandidate = useMutation({
+        mutationFn: (id: string) => recruitmentRepository.deleteCandidate(id),
+        onSuccess: () => {
+            toast.success("Candidate deleted");
+            invalidate();
+        },
+        onError: e => toast.error(getErrorMessage(e, "Failed to delete candidate")),
     });
 
     const addCustomFunction = useMutation({
@@ -356,9 +363,10 @@ export function useRecruitmentMutations() {
         createVacancy,
         updateVacancy,
         changeVacancyStatus,
-        updateVacancyProgress,
         assignVacancyHr,
         addVacancyNote,
+        deleteVacancy,
+        deleteCandidate,
         addCustomFunction,
         createCandidate,
         updateCandidateProfile,

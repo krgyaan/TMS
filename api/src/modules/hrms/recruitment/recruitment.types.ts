@@ -29,8 +29,8 @@ export interface RecruitmentVacancyDto {
     statusReason?: string | null;
     statusEffectiveDate?: string | null;
     overrideFilledReason?: string | null;
-    progress: Record<string, { status: string; note: string }>;
-    searchStrings: Record<string, string>;
+    progress?: Record<string, { status: string; note: string }>;
+    searchStrings?: Record<string, string>;
     activityLog: RecruitmentActivityLog[];
     isSample?: boolean;
     createdAt: string;

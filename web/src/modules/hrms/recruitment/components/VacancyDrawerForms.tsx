@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type Resolver } from "react-hook-form";
 import { AlertTriangle, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -15,16 +14,11 @@ import { DateInput } from "@/components/form/DateInput";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { NumberInput } from "@/components/form/NumberInput";
 import {
-    Combobox,
     SelectField,
     type SelectOption,
 } from "@/components/form/SelectField";
 import {
-    createEmptySearchStrings,
-    createEmptyVacancyProgress,
     JD_STATUSES,
-    PROGRESS_STEP_STATUSES,
-    ROLE_PROGRESS_ITEMS,
     SALARY_PERIODS,
     VACANCY_STATUSES,
 } from "../constants";
@@ -32,12 +26,8 @@ import type {
     Candidate,
     CandidateStageBucket,
     JDStatus,
-    ProgressKey,
-    ProgressStepStatus,
     SalaryPeriod,
     Vacancy,
-    VacancyProgress,
-    VacancySearchString,
     VacancyStatus,
 } from "../types";
 import type { useRecruitmentMutations } from "../useRecruitment";
@@ -63,8 +53,7 @@ export type VacancyDrawerState =
     | { type: "add-vacancy" }
     | { type: "edit-vacancy"; vacancy: Vacancy }
     | { type: "change-status"; vacancy: Vacancy; presetNewStatus?: VacancyStatus }
-    | { type: "assign-hr"; vacancy: Vacancy }
-    | { type: "update-progress"; vacancy: Vacancy };
+    | { type: "assign-hr"; vacancy: Vacancy };
 
 interface VacancyDrawerFormsProps {
     drawer: VacancyDrawerState;
@@ -130,12 +119,6 @@ export function VacancyDrawerForms({
     const [jdFileName, setJdFileName] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
 
-    // --- Update Progress Form State ---
-    const [progress, setProgress] = useState<VacancyProgress>(createEmptyVacancyProgress);
-    const [searchStrings, setSearchStrings] = useState<VacancySearchString>(
-        createEmptySearchStrings
-    );
-
     const vacancyForm = useForm<VacancyFormValues>({
         resolver: zodResolver(VacancyFormSchema) as unknown as Resolver<VacancyFormValues>,
         defaultValues: {
@@ -197,10 +180,6 @@ export function VacancyDrawerForms({
     );
     const jdStatusOptions = useMemo<SelectOption[]>(
         () => JD_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
-    const progressStatusOptions = useMemo<SelectOption[]>(
-        () => PROGRESS_STEP_STATUSES.map(st => ({ id: st, name: st })),
         []
     );
 
@@ -265,9 +244,6 @@ export function VacancyDrawerForms({
             assignHrForm.reset({
                 assignedHr: drawer.vacancy.assignedHr || hrOptions[0] || "",
             });
-        } else if (drawer.type === "update-progress") {
-            setProgress(structuredClone(drawer.vacancy.progress));
-            setSearchStrings(structuredClone(drawer.vacancy.searchStrings));
         }
     }, [
         drawer,
@@ -414,32 +390,6 @@ export function VacancyDrawerForms({
             assignedHr: values.assignedHr,
         });
         onClose();
-    };
-
-    const handleSaveProgress = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (drawer.type !== "update-progress") return;
-        await mutations.updateVacancyProgress.mutateAsync({
-            vacancyId: drawer.vacancy.id,
-            progress,
-            searchStrings,
-        });
-        onClose();
-    };
-
-    const updateProgressItem = (
-        key: ProgressKey,
-        field: "status" | "note",
-        value: string
-    ) => {
-        setProgress(prev => ({
-            ...prev,
-            [key]: {
-                ...prev[key],
-                [field]:
-                    field === "status" ? (value as ProgressStepStatus) : value,
-            },
-        }));
     };
 
     return (
@@ -966,277 +916,6 @@ export function VacancyDrawerForms({
                 )}
             </SideDrawerForm>
 
-            {/* 4. UPDATE PROGRESS & RESDEX SEARCH STRINGS SIDE DRAWER */}
-            <SideDrawerForm
-                open={drawer.type === "update-progress"}
-                onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "update-progress"
-                        ? `Update Progress — ${drawer.vacancy.vacancyCode} (${drawer.vacancy.position})`
-                        : "Update Progress"
-                }
-                description="Track 7-stage Role Progress and maintain Naukri Resdex search strings."
-                size="xl"
-                footer={
-                    <div className="flex w-full items-center justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            form="rec-update-progress-form"
-                            disabled={mutations.updateVacancyProgress.isPending}
-                        >
-                            Save Progress &amp; Search Strings
-                        </Button>
-                    </div>
-                }
-            >
-                {drawer.type === "update-progress" && (
-                    <form
-                        id="rec-update-progress-form"
-                        onSubmit={handleSaveProgress}
-                        className="space-y-6"
-                    >
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h4 className="text-sm font-semibold">1. Role Progress</h4>
-                                <Badge variant="outline">7 Milestones</Badge>
-                            </div>
-                            <div className="space-y-2.5">
-                                {ROLE_PROGRESS_ITEMS.map(item => (
-                                    <div
-                                        key={item.key}
-                                        className="grid grid-cols-1 gap-2 rounded-md border bg-muted/15 p-3 sm:grid-cols-12 sm:items-center"
-                                    >
-                                        <div className="sm:col-span-4">
-                                            <Label className="text-xs font-semibold">
-                                                {item.label}
-                                            </Label>
-                                        </div>
-                                        <div className="sm:col-span-3">
-                                            <Combobox
-                                                value={progress[item.key].status}
-                                                onChange={v =>
-                                                    v &&
-                                                    updateProgressItem(item.key, "status", v)
-                                                }
-                                                options={progressStatusOptions}
-                                                placeholder="Status"
-                                            />
-                                        </div>
-                                        <div className="sm:col-span-5">
-                                            <Input
-                                                className="h-9 text-xs"
-                                                value={progress[item.key].note}
-                                                onChange={e =>
-                                                    updateProgressItem(
-                                                        item.key,
-                                                        "note",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Optional note..."
-                                                aria-label={`${item.label} note`}
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h4 className="text-sm font-semibold">
-                                    2. Search Strings (Resdex)
-                                </h4>
-                                <Badge variant="outline">11 Fields</Badge>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="rec-ss-keywords">Keywords</Label>
-                                <Input
-                                    id="rec-ss-keywords"
-                                    value={searchStrings.keywords}
-                                    onChange={e =>
-                                        setSearchStrings(s => ({
-                                            ...s,
-                                            keywords: e.target.value,
-                                        }))
-                                    }
-                                    placeholder="Comma-separated keywords"
-                                />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="rec-ss-boolean">Boolean (Text Area)</Label>
-                                <Textarea
-                                    id="rec-ss-boolean"
-                                    rows={3}
-                                    className="font-mono text-xs"
-                                    value={searchStrings.booleanQuery}
-                                    onChange={e =>
-                                        setSearchStrings(s => ({
-                                            ...s,
-                                            booleanQuery: e.target.value,
-                                        }))
-                                    }
-                                    placeholder='("HVAC" OR "MEP") AND ("Site Engineer")'
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-exp" className="text-xs">
-                                        Experience
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-exp"
-                                        value={searchStrings.experience}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                experience: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. 2 to 5 Years"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-loc" className="text-xs">
-                                        Location
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-loc"
-                                        value={searchStrings.location}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                location: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. Mumbai, Navi Mumbai"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-sal" className="text-xs">
-                                        Salary
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-sal"
-                                        value={searchStrings.salary}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                salary: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="[AMOUNT]"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-dept" className="text-xs">
-                                        Department and Role
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-dept"
-                                        value={searchStrings.departmentAndRole}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                departmentAndRole: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. HVAC / Site Execution"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-ind" className="text-xs">
-                                        Industry
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-ind"
-                                        value={searchStrings.industry}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                industry: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. MEP / HVAC / Data Center"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-comp" className="text-xs">
-                                        Company
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-comp"
-                                        value={searchStrings.company}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                company: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="Target companies..."
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-desig" className="text-xs">
-                                        Designation
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-desig"
-                                        value={searchStrings.designation}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                designation: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. Site Engineer"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="rec-ss-edu" className="text-xs">
-                                        Education
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-edu"
-                                        value={searchStrings.education}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                education: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="e.g. B.E. / Diploma Mechanical"
-                                    />
-                                </div>
-                                <div className="space-y-1 sm:col-span-2">
-                                    <Label htmlFor="rec-ss-dni" className="text-xs">
-                                        D&amp;I (Diversity &amp; Inclusion)
-                                    </Label>
-                                    <Input
-                                        id="rec-ss-dni"
-                                        value={searchStrings.dAndI}
-                                        onChange={e =>
-                                            setSearchStrings(s => ({
-                                                ...s,
-                                                dAndI: e.target.value,
-                                            }))
-                                        }
-                                        placeholder="Diversity hiring notes..."
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                )}
-            </SideDrawerForm>
         </>
     );
 }

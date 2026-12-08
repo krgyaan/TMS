@@ -2,12 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Card,
     CardAction,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -170,6 +179,9 @@ export default function RecruitmentPage() {
     const [vacancyDrawer, setVacancyDrawer] = useState<VacancyDrawerState>(
         CLOSED_VACANCY_DRAWER
     );
+    const [deleteTarget, setDeleteTarget] = useState<
+        { type: "vacancy"; id: string; label: string } | { type: "candidate"; id: string; label: string } | null
+    >(null);
     const [candidateStepperDrawer, setCandidateStepperDrawer] =
         useState<CandidateStepperDrawerState>(CLOSED_STEPPER_DRAWER);
     const [candidateStageDrawer, setCandidateStageDrawer] =
@@ -1014,9 +1026,35 @@ export default function RecruitmentPage() {
 
         let activeCandidates = 0;
         let joinedCandidates = 0;
+        let pendingJoinings = 0;
+        let upcomingInterviews = 0;
+        let todaysCalls = 0;
+        const today = new Date().toISOString().slice(0, 10);
+
         for (const c of candidates) {
             if (!c.isClosed) activeCandidates += 1;
             if (c.currentStatus === "Joined") joinedCandidates += 1;
+            if (
+                !c.isClosed &&
+                (c.offer?.offerResponse === "Accepted" ||
+                    c.currentStatus === "Offer Released" ||
+                    c.currentStatus === "Selected")
+            ) {
+                pendingJoinings += 1;
+            }
+            for (const iv of c.interviews) {
+                if (iv.status === "Scheduled" || iv.status === "Rescheduled") {
+                    upcomingInterviews += 1;
+                }
+            }
+            const latestCall = c.callLogs[c.callLogs.length - 1];
+            if (
+                !c.isClosed &&
+                latestCall?.outcome === "Call Back" &&
+                latestCall.callbackDate === today
+            ) {
+                todaysCalls += 1;
+            }
         }
 
         return {
@@ -1026,6 +1064,9 @@ export default function RecruitmentPage() {
             totalSeats,
             activeCandidates,
             joinedCandidates,
+            pendingJoinings,
+            upcomingInterviews,
+            todaysCalls,
             referralsCount: referrals.length,
         };
     }, [vacancies, candidates, referrals.length]);
@@ -1045,11 +1086,6 @@ export default function RecruitmentPage() {
                     </span>
                 </div>
                 <CardTitle>Recruitment Management</CardTitle>
-                <CardDescription>
-                    Manage job vacancies, candidate pipeline, screening calls,
-                    interview feedback, offers, and employee referral payouts in
-                    one place.
-                </CardDescription>
                 <CardAction>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button variant="outline" onClick={handleExportCsv}>
@@ -1079,64 +1115,68 @@ export default function RecruitmentPage() {
                     </Alert>
                 )}
 
-                {perms.isLeadership && (
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-                        <div className="rounded-md border bg-muted/30 p-2.5">
+                {!isDetailViewOpen && (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange("vacancies")}
+                            className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+                        >
                             <div className="text-xs text-muted-foreground">
-                                Active Roles
+                                Active Vacancies
                             </div>
-                            <div className="text-lg font-bold tabular-nums">
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">
                                 {summaryTotals.activeVacancies}
                             </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
-                            <div className="text-xs text-muted-foreground">
-                                On Hold Roles
-                            </div>
-                            <div className="text-lg font-bold tabular-nums">
-                                {summaryTotals.onHoldVacancies}
-                            </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
-                            <div className="text-xs text-muted-foreground">
-                                Filled Roles
-                            </div>
-                            <div className="text-lg font-bold tabular-nums">
-                                {summaryTotals.filledVacancies}
-                            </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
-                            <div className="text-xs text-muted-foreground">
-                                Active Seats
-                            </div>
-                            <div className="text-lg font-bold tabular-nums">
-                                {summaryTotals.totalSeats}
-                            </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange("candidates")}
+                            className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+                        >
                             <div className="text-xs text-muted-foreground">
                                 Active Candidates
                             </div>
-                            <div className="text-lg font-bold tabular-nums">
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">
                                 {summaryTotals.activeCandidates}
                             </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange("todays-calls")}
+                            className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+                        >
                             <div className="text-xs text-muted-foreground">
-                                Total Joined
+                                Today&apos;s Calls
                             </div>
-                            <div className="text-lg font-bold tabular-nums">
-                                {summaryTotals.joinedCandidates}
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">
+                                {summaryTotals.todaysCalls}
                             </div>
-                        </div>
-                        <div className="rounded-md border bg-muted/30 p-2.5">
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange("interviews")}
+                            className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+                        >
                             <div className="text-xs text-muted-foreground">
-                                Referrals
+                                Upcoming Interviews
                             </div>
-                            <div className="text-lg font-bold tabular-nums">
-                                {summaryTotals.referralsCount}
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">
+                                {summaryTotals.upcomingInterviews}
                             </div>
-                        </div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabChange("candidates")}
+                            className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+                        >
+                            <div className="text-xs text-muted-foreground">
+                                Pending Joinings
+                            </div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">
+                                {summaryTotals.pendingJoinings}
+                            </div>
+                        </button>
                     </div>
                 )}
 
@@ -1191,6 +1231,13 @@ export default function RecruitmentPage() {
                                     onAddCandidateForVacancy={
                                         handleAddCandidateForVacancy
                                     }
+                                    onDeleteVacancy={v =>
+                                        setDeleteTarget({
+                                            type: "vacancy",
+                                            id: v.id,
+                                            label: `${v.vacancyCode} (${v.position})`,
+                                        })
+                                    }
                                     onFilteredRowsChange={
                                         handleFilteredVacanciesChange
                                     }
@@ -1234,6 +1281,13 @@ export default function RecruitmentPage() {
                                     onSelectCandidate={setSelectedCandidateId}
                                     onOpenStepper={setCandidateStepperDrawer}
                                     onSendWhatsApp={handleSendCandidateWhatsApp}
+                                    onDeleteCandidate={c =>
+                                        setDeleteTarget({
+                                            type: "candidate",
+                                            id: c.id,
+                                            label: `${c.candidateCode} (${c.candidateName})`,
+                                        })
+                                    }
                                     onStageAction={handleStageActionFromRowMenu}
                                     onFilteredRowsChange={
                                         handleFilteredCandidatesChange
@@ -1415,6 +1469,46 @@ export default function RecruitmentPage() {
                     mutations={mutations}
                     onOpenNextStage={setCandidateStageDrawer}
                 />
+
+                <AlertDialog
+                    open={Boolean(deleteTarget)}
+                    onOpenChange={open => !open && setDeleteTarget(null)}
+                >
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>
+                                Delete {deleteTarget?.type === "vacancy" ? "vacancy" : "candidate"}?
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Are you sure you want to permanently delete{" "}
+                                <strong>{deleteTarget?.label}</strong>? This action cannot be
+                                undone.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={() => {
+                                    if (!deleteTarget) return;
+                                    if (deleteTarget.type === "vacancy") {
+                                        mutations.deleteVacancy.mutate(deleteTarget.id);
+                                        if (selectedVacancyId === deleteTarget.id) {
+                                            setSelectedVacancyId(null);
+                                        }
+                                    } else {
+                                        mutations.deleteCandidate.mutate(deleteTarget.id);
+                                        if (selectedCandidateId === deleteTarget.id) {
+                                            setSelectedCandidateId(null);
+                                        }
+                                    }
+                                    setDeleteTarget(null);
+                                }}
+                            >
+                                Delete
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </CardContent>
         </Card>
     );

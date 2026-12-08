@@ -38,6 +38,7 @@ interface VacanciesTabProps {
     onSelectVacancy: (vacancyId: string) => void;
     onOpenDrawer: (state: VacancyDrawerState) => void;
     onAddCandidateForVacancy: (vacancyId: string) => void;
+    onDeleteVacancy?: (vacancy: Vacancy) => void;
     onFilteredRowsChange?: (rows: Vacancy[]) => void;
 }
 
@@ -63,6 +64,7 @@ export const VacanciesTab = memo(function VacanciesTab({
     onSelectVacancy,
     onOpenDrawer,
     onAddCandidateForVacancy,
+    onDeleteVacancy,
     onFilteredRowsChange,
 }: VacanciesTabProps) {
     const [chip, setChip] = useState<VacancyChipFilter>("All");
@@ -158,13 +160,13 @@ export const VacanciesTab = memo(function VacanciesTab({
                 onClick: row => onAddCandidateForVacancy(row.id),
             },
             {
-                label: "Update Progress",
-                visible: () => canManage,
-                onClick: row =>
-                    onOpenDrawer({ type: "update-progress", vacancy: row }),
+                label: "Delete Vacancy",
+                className: "text-destructive",
+                visible: () => canManage && Boolean(onDeleteVacancy),
+                onClick: row => onDeleteVacancy?.(row),
             },
         ],
-        [canManage, onSelectVacancy, onOpenDrawer, onAddCandidateForVacancy]
+        [canManage, onSelectVacancy, onOpenDrawer, onAddCandidateForVacancy, onDeleteVacancy]
     );
 
     const columns = useMemo<ColDef<VacancyListItemDto>[]>(
@@ -183,19 +185,9 @@ export const VacanciesTab = memo(function VacanciesTab({
                 minWidth: 180,
                 cellRenderer: (p: { data?: VacancyListItemDto }) =>
                     p.data ? (
-                        <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.position}
-                            </span>
-                            {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
-                                    SAMPLE
-                                </Badge>
-                            )}
-                        </div>
+                        <span className="truncate font-medium">
+                            {p.data.position}
+                        </span>
                     ) : (
                         "—"
                     ),

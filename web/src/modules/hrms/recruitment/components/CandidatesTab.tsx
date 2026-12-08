@@ -7,7 +7,7 @@ import {
     type CSSProperties,
 } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
-import { Search, X } from "lucide-react";
+import { PhoneCall, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import DataTable from "@/components/ui/data-table";
@@ -21,7 +21,7 @@ import type {
     CandidateStageBucket,
     Vacancy,
 } from "../types";
-import { buildEntityByIdMap, mapToCandidateListDtos } from "../utils";
+import { buildEntityByIdMap, mapToCandidateListDtos, todayIsoDate } from "../utils";
 import { StatusPill } from "./StatusPill";
 import type { CandidateStepperDrawerState } from "./CandidateStepperDrawer";
 
@@ -49,6 +49,7 @@ interface CandidatesTabProps {
     onSelectCandidate: (candidateId: string) => void;
     onOpenStepper: (state: CandidateStepperDrawerState) => void;
     onSendWhatsApp: (candidate: Candidate) => void;
+    onDeleteCandidate?: (candidate: Candidate) => void;
     onStageAction: (
         action:
             | "schedule-interview"
@@ -119,6 +120,7 @@ export const CandidatesTab = memo(function CandidatesTab({
     onSelectCandidate,
     onOpenStepper,
     onSendWhatsApp,
+    onDeleteCandidate,
     onStageAction,
     onFilteredRowsChange,
 }: CandidatesTabProps) {
@@ -194,10 +196,23 @@ export const CandidatesTab = memo(function CandidatesTab({
         return counts;
     }, [candidateDtos]);
 
+    const [todaysCallsOnly, setTodaysCallsOnly] = useState(false);
+
     const filteredCandidates = useMemo(() => {
         const q = search.trim().toLowerCase();
+        const today = todayIsoDate();
         return candidateDtos.filter(c => {
             if (!matchesCandidateChip(c, chip)) return false;
+            if (todaysCallsOnly) {
+                const latestCall = c.callLogs[c.callLogs.length - 1];
+                if (
+                    c.isClosed ||
+                    latestCall?.outcome !== "Call Back" ||
+                    latestCall.callbackDate !== today
+                ) {
+                    return false;
+                }
+            }
             if (!q) return true;
             return (
                 c.candidateCode.toLowerCase().includes(q) ||
@@ -212,7 +227,7 @@ export const CandidatesTab = memo(function CandidatesTab({
                 c.contactNo.toLowerCase().includes(q)
             );
         });
-    }, [candidateDtos, chip, search]);
+    }, [candidateDtos, chip, todaysCallsOnly, search]);
 
     useEffect(() => {
         onFilteredRowsChange?.(filteredCandidates);
@@ -285,12 +300,19 @@ export const CandidatesTab = memo(function CandidatesTab({
                 visible: row => canManage && !row.isClosed,
                 onClick: row => onStageAction("close-candidate", row),
             },
+            {
+                label: "Delete Candidate",
+                className: "text-destructive",
+                visible: () => canManage && Boolean(onDeleteCandidate),
+                onClick: row => onDeleteCandidate?.(row),
+            },
         ],
         [
             canManage,
             onSelectCandidate,
             onOpenStepper,
             onSendWhatsApp,
+            onDeleteCandidate,
             onStageAction,
         ]
     );
@@ -311,19 +333,9 @@ export const CandidatesTab = memo(function CandidatesTab({
                 minWidth: 165,
                 cellRenderer: (p: { data?: CandidateListItemDto }) =>
                     p.data ? (
-                        <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
-                            </span>
-                            {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
-                                    SAMPLE
-                                </Badge>
-                            )}
-                        </div>
+                        <span className="truncate font-medium">
+                            {p.data.candidateName}
+                        </span>
                     ) : (
                         "—"
                     ),
@@ -514,15 +526,26 @@ export const CandidatesTab = memo(function CandidatesTab({
                     />
                 </div>
 
-                <div className="relative w-full sm:w-72">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Candidate..."
-                        aria-label="Search Candidate"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant={todaysCallsOnly ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setTodaysCallsOnly(prev => !prev)}
+                    >
+                        <PhoneCall className="mr-1.5 h-3.5 w-3.5" />
+                        Today&apos;s Calls
+                    </Button>
+                    <div className="relative w-full sm:w-64">
+                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            className="pl-9"
+                            placeholder="Search Candidate..."
+                            aria-label="Search Candidate"
+                            value={search}
+                            onChange={handleSearchInputChange}
+                        />
+                    </div>
                 </div>
             </div>
 
