@@ -71,6 +71,8 @@ export interface Rfq {
     /** Set for Operations RFQs; null for Tendering RFQs. */
     projectId?: number | null;
     createdBy?: number | null;
+    /** Resolved sender name (Operations RFQs). */
+    createdByName?: string | null;
     project?: {
         id: number;
         projectCode: string | null;
@@ -183,6 +185,8 @@ export interface ProjectRfqDashboardRow {
     responseCount: number;
     createdBy: number | null;
     createdByName: string | null;
+    /** Organisation names requested on this RFQ. */
+    vendorOrganizationNames: string[];
 }
 
 export type ProjectRfqTab = 'all' | 'awaiting' | 'responded' | 'overdue';

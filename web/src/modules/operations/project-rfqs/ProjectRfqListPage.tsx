@@ -4,7 +4,6 @@ import type { ColDef } from 'ag-grid-community';
 import { ClipboardList, Eye, FileX2, Pencil, Search } from 'lucide-react';
 
 import { paths } from '@/app/routes/paths';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
 import type { ActionItem } from '@/components/ui/ActionMenu';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -15,8 +14,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectRfqsDashboard, useProjectRfqsDashboardCounts } from '@/hooks/api/useProjectRfqs';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
-import type { ProjectRfqDashboardRow, ProjectRfqTab } from '@/modules/tendering/rfqs/helpers/rfq.types';
+import { buildProjectRfqColumns } from '@/modules/operations/project-rfqs/helpers/projectRfqColumns';
+import { fromDashboardRow, type ProjectRfqListRow } from '@/modules/operations/project-rfqs/helpers/projectRfqListRow';
+import type { ProjectRfqTab } from '@/modules/tendering/rfqs/helpers/rfq.types';
 
 export default function ProjectRfqListPage() {
     const navigate = useNavigate();
@@ -51,27 +51,33 @@ export default function ProjectRfqListPage() {
     const loading = isLoading || isPlaceholderData;
     const { data: counts } = useProjectRfqsDashboardCounts();
 
-    const rows = apiResponse?.data ?? [];
+    const rows = useMemo<ProjectRfqListRow[]>(
+        () => (apiResponse?.data ?? []).map(fromDashboardRow),
+        [apiResponse],
+    );
     const totalRows = apiResponse?.meta?.total ?? 0;
 
-    const rowActions = useMemo<ActionItem<ProjectRfqDashboardRow>[]>(() => [
-        {
-            label: 'View Project RFQs',
-            onClick: (row) => navigate(paths.operations.projectRfqView(row.projectId)),
-            icon: <Eye className="h-4 w-4" />,
-        },
-        {
-            label: 'Record Response',
-            onClick: (row) => navigate(paths.operations.projectRfqResponse(row.rfqId)),
-            icon: <ClipboardList className="h-4 w-4" />,
-        },
-        {
-            label: 'Edit',
-            onClick: (row) => navigate(paths.operations.projectRfqEdit(row.rfqId)),
-            icon: <Pencil className="h-4 w-4" />,
-            visible: () => canUpdate,
-        },
-    ], [navigate, canUpdate]);
+    const rowActions = useMemo<ActionItem<ProjectRfqListRow>[]>(
+        () => [
+            {
+                label: 'View Project RFQs',
+                onClick: (row) => navigate(paths.operations.projectRfqView(row.projectId)),
+                icon: <Eye className="h-4 w-4" />,
+            },
+            {
+                label: 'Record Response',
+                onClick: (row) => navigate(paths.operations.projectRfqResponse(row.rfqId)),
+                icon: <ClipboardList className="h-4 w-4" />,
+            },
+            {
+                label: 'Edit',
+                onClick: (row) => navigate(paths.operations.projectRfqEdit(row.rfqId)),
+                icon: <Pencil className="h-4 w-4" />,
+                visible: () => canUpdate,
+            },
+        ],
+        [navigate, canUpdate],
+    );
 
     const tabsConfig = useMemo(
         () => [
@@ -83,129 +89,14 @@ export default function ProjectRfqListPage() {
         [counts],
     );
 
-    const colDefs = useMemo<ColDef<ProjectRfqDashboardRow>[]>(() => [
-        {
-            headerName: 'Project',
-            colId: 'projectName',
-            field: 'projectName',
-            minWidth: 260,
-            flex: 1,
-            sortable: true,
-            filter: true,
-            valueGetter: (params: any) => {
-                const row: ProjectRfqDashboardRow | undefined = params.data;
-                if (!row) return '—';
-                const code = row.projectCode ? ` (${row.projectCode})` : '';
-                return `${row.projectName || '—'}${code}`;
-            },
-            cellRenderer: (params: any) => {
-                const row: ProjectRfqDashboardRow | undefined = params.data;
-                if (!row) return null;
-                return (
-                    <div className="flex flex-col">
-                        <span className="font-medium text-sm">{row.projectName || '—'}</span>
-                        <span className="text-[11px] text-muted-foreground">
-                            {row.projectCode || '—'}{row.teamName ? ` · ${row.teamName}` : ''}
-                        </span>
-                    </div>
-                );
-            },
-        },
-        {
-            headerName: 'Batch',
-            colId: 'batchNo',
-            field: 'batchNo',
-            width: 100,
-            sortable: true,
-            filter: true,
-            cellRenderer: (params: any) => (
-                <Badge variant="outline">Batch #{params.data?.batchNo ?? '—'}</Badge>
-            ),
-        },
-        {
-            headerName: 'Requirements',
-            colId: 'itemSummary',
-            field: 'itemSummary',
-            minWidth: 260,
-            flex: 1,
-            filter: true,
-            valueGetter: (params: any) => params.data?.itemSummary || '—',
-            cellRenderer: (params: any) => {
-                const row: ProjectRfqDashboardRow | undefined = params.data;
-                if (!row) return null;
-                return (
-                    <div className="flex flex-col">
-                        <span className="text-xs truncate" title={row.itemSummary ?? ''}>
-                            {row.itemSummary || '—'}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                            {row.itemCount} {row.itemCount === 1 ? 'item' : 'items'}
-                        </span>
-                    </div>
-                );
-            },
-        },
-        {
-            headerName: 'Sent',
-            colId: 'sentAt',
-            field: 'sentAt',
-            width: 150,
-            sortable: true,
-            filter: true,
-            valueFormatter: (params: any) => (params.value ? formatDate(params.value) : '—'),
-        },
-        {
-            headerName: 'Due Date',
-            colId: 'dueDate',
-            field: 'dueDate',
-            width: 160,
-            sortable: true,
-            filter: true,
-            valueFormatter: (params: any) => (params.value ? formatDateTime(params.value) : '—'),
-            cellRenderer: (params: any) => {
-                const row: ProjectRfqDashboardRow | undefined = params.data;
-                if (!row?.dueDate) return <span className="text-muted-foreground">—</span>;
-                const overdue = row.responseCount === 0 && new Date(row.dueDate).getTime() < Date.now();
-                return (
-                    <span className={overdue ? 'text-destructive font-medium' : undefined}>
-                        {formatDateTime(row.dueDate)}
-                    </span>
-                );
-            },
-        },
-        {
-            headerName: 'Responses',
-            colId: 'responseCount',
-            field: 'responseCount',
-            width: 130,
-            sortable: true,
-            filter: true,
-            cellRenderer: (params: any) => {
-                const count = params.data?.responseCount ?? 0;
-                return (
-                    <Badge variant={count > 0 ? 'success' : 'secondary'}>
-                        {count} {count === 1 ? 'response' : 'responses'}
-                    </Badge>
-                );
-            },
-        },
-        {
-            headerName: 'Sent By',
-            colId: 'createdByName',
-            field: 'createdByName',
-            width: 160,
-            filter: true,
-            valueGetter: (params: any) => params.data?.createdByName || '—',
-        },
-        {
-            headerName: '',
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer(rowActions),
-            pinned: 'right',
-            width: 57,
-        },
-    ], [rowActions]);
+    const colDefs = useMemo<ColDef<ProjectRfqListRow>[]>(
+        () =>
+            buildProjectRfqColumns({
+                actions: rowActions,
+                onProjectClick: (row) => navigate(paths.operations.projectRfqView(row.projectId)),
+            }),
+        [rowActions, navigate],
+    );
 
     if (error) {
         return (

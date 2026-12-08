@@ -4,10 +4,11 @@ import { users } from "@/db/schemas/auth/users.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { teams } from "@/db/schemas/master/teams.schema";
 import { rfqs } from "@/db/schemas/tendering/rfqs.schema";
+import { vendorOrganizations } from "@/db/schemas/vendors/vendor-organizations.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { RfqsService, type ProjectRfqInput } from "@/modules/tendering/rfqs/rfq.service";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { CreateProjectRfqDto, UpdateProjectRfqDto } from "./dto/project-rfq.dto";
 
 export type ProjectRfqTab = "all" | "awaiting" | "responded" | "overdue";
@@ -36,6 +37,8 @@ export interface ProjectRfqDashboardRow {
     responseCount: number;
     createdByName: string | null;
     createdBy: number | null;
+    /** Organisation names requested on this RFQ (resolved from `requested_organization`). */
+    vendorOrganizationNames: string[];
 }
 
 export interface ProjectRfqDashboardCounts {
@@ -56,8 +59,33 @@ export class ProjectRfqsService {
         return this.rfqsService.createForProject(data as ProjectRfqInput, userId);
     }
 
-    findAllByProject(projectId: number) {
-        return this.rfqsService.findAllByProjectId(projectId);
+    async findAllByProject(projectId: number) {
+        const rfqRows = await this.rfqsService.findAllByProjectId(projectId);
+        if (rfqRows.length === 0) {
+            return rfqRows;
+        }
+
+        // Resolve "Sent By" names in a single lookup (hydrateRfqs does not join users).
+        const creatorIds = [
+            ...new Set(
+                rfqRows
+                    .map(rfq => rfq.createdBy)
+                    .filter((id): id is number => typeof id === "number"),
+            ),
+        ];
+        const nameById = new Map<number, string | null>();
+        if (creatorIds.length > 0) {
+            const creatorRows = await this.db
+                .select({ id: users.id, name: users.name })
+                .from(users)
+                .where(inArray(users.id, creatorIds));
+            creatorRows.forEach(row => nameById.set(row.id, row.name));
+        }
+
+        return rfqRows.map(rfq => ({
+            ...rfq,
+            createdByName: rfq.createdBy != null ? (nameById.get(rfq.createdBy) ?? null) : null,
+        }));
     }
 
     /**
@@ -108,7 +136,7 @@ export class ProjectRfqsService {
 
         const where = and(...conditions);
 
-        const sortColumn = this.resolveSortColumn(filters.sortBy, responseCountSql);
+        const sortColumn = this.resolveSortColumn(filters.sortBy, responseCountSql, batchNoSql);
         const orderBy = filters.sortOrder === "asc" ? asc(sortColumn) : desc(sortColumn);
 
         const [rows, [{ total }]] = await Promise.all([
@@ -127,6 +155,7 @@ export class ProjectRfqsService {
                     responseCount: responseCountSql,
                     createdBy: rfqs.createdBy,
                     createdByName: users.name,
+                    requestedOrganization: rfqs.requestedOrganization,
                     totalRows: sql<number>`count(*) OVER ()::int`,
                 })
                 .from(rfqs)
@@ -143,6 +172,10 @@ export class ProjectRfqsService {
                 .where(where),
         ]);
 
+        const vendorNamesByRfq = await this.resolveVendorOrganizationNames(
+            rows.map(row => ({ rfqId: row.rfqId, requestedOrganization: row.requestedOrganization })),
+        );
+
         const data: ProjectRfqDashboardRow[] = rows.map(row => ({
             rfqId: row.rfqId,
             projectId: row.projectId,
@@ -157,6 +190,7 @@ export class ProjectRfqsService {
             responseCount: Number(row.responseCount),
             createdBy: row.createdBy,
             createdByName: row.createdByName,
+            vendorOrganizationNames: vendorNamesByRfq.get(row.rfqId) ?? [],
         }));
 
         const totalRows = Number(total ?? 0);
@@ -269,7 +303,7 @@ export class ProjectRfqsService {
         }
     }
 
-    private resolveSortColumn(sortBy: string | undefined, responseCountSql: SQL<number>) {
+    private resolveSortColumn(sortBy: string | undefined, responseCountSql: SQL<number>, batchNoSql: SQL<number>) {
         switch (sortBy) {
             case "projectName":
                 return projects.projectName;
@@ -281,11 +315,59 @@ export class ProjectRfqsService {
                 return rfqs.dueDate;
             case "responseCount":
                 return responseCountSql;
+            case "batchNo":
+                return batchNoSql;
+            case "createdByName":
+                return users.name;
             case "sentAt":
             case "createdAt":
             default:
                 return rfqs.createdAt;
         }
+    }
+
+    /**
+     * Resolve organisation names for a page of RFQs. `rfqs.requested_organization`
+     * is a comma-separated id list, so ids are collected across the whole page and
+     * looked up once instead of one query per row.
+     */
+    private async resolveVendorOrganizationNames(
+        rows: Array<{ rfqId: number; requestedOrganization: string | null }>,
+    ): Promise<Map<number, string[]>> {
+        const idsByRfq = new Map<number, number[]>();
+        const allIds = new Set<number>();
+
+        for (const row of rows) {
+            const ids = (row.requestedOrganization ?? "")
+                .split(",")
+                .map(value => parseInt(value.trim(), 10))
+                .filter(id => !Number.isNaN(id));
+            idsByRfq.set(row.rfqId, ids);
+            ids.forEach(id => allIds.add(id));
+        }
+
+        const namesByRfq = new Map<number, string[]>();
+        if (allIds.size === 0) {
+            return namesByRfq;
+        }
+
+        const orgRows = await this.db
+            .select({ id: vendorOrganizations.id, name: vendorOrganizations.name })
+            .from(vendorOrganizations)
+            .where(inArray(vendorOrganizations.id, [...allIds]));
+
+        const nameById = new Map<number, string>(orgRows.map(org => [org.id, org.name]));
+
+        idsByRfq.forEach((ids, rfqId) => {
+            namesByRfq.set(
+                rfqId,
+                ids
+                    .map(id => nameById.get(id))
+                    .filter((name): name is string => Boolean(name)),
+            );
+        });
+
+        return namesByRfq;
     }
 
     private async resolveTeamName(teamId?: number | null): Promise<string | null> {
