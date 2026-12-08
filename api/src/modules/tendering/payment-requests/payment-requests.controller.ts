@@ -175,6 +175,19 @@ export class PaymentRequestsController {
         return this.commandService.updateConsentForPay(instrumentId, body.consentRemark, user);
     }
 
+    @Get('surety-bonds/:instrumentId/documents')
+    async getSuretyBondDocuments(@Param('instrumentId', ParseIntPipe) instrumentId: number) {
+        return this.commandService.getSuretyBondDocuments(instrumentId);
+    }
+
+    @Patch('surety-bonds/:instrumentId/documents')
+    async updateSuretyBondDocuments(
+        @Param('instrumentId', ParseIntPipe) instrumentId: number,
+        @Body() body: Record<string, any>,
+    ) {
+        return this.commandService.updateSuretyBondDocuments(instrumentId, body);
+    }
+
     @Get('instruments/:id/pdf')
     async serveInstrumentPdf(
         @Param('id', ParseIntPipe) id: number,

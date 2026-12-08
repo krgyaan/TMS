@@ -170,7 +170,7 @@ export const PaymentDetailsSchema = z.object({
     bondDate: z.string().nullable().optional(),
     bondStartDate: z.string().nullable().optional(),
     bondEndDate: z.string().nullable().optional(),
-    bondValidity: z.string().nullable().optional(),
+    bondValidity: z.coerce.number().nullable().optional(),
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),
     suretyAuthorizationLetter: z.array(z.string()).optional(),
@@ -668,12 +668,11 @@ export const ChequeSchema = z.object({
 
 const SB_REQUIRED_STRING_FIELDS = [
     ['bondType', 'Bond Type'],
-    ['bondValidity', 'Bond Validity'],
 ] as const;
 
 const SB_REQUIRED_AMOUNT_FIELDS = [
     ['sbAmount', 'Amount'],
-    ['totalCharges', 'Total Charges'],
+    ['totalCharges', 'Net Premium Amount'],
 ] as const;
 
 const SB_OPTIONAL_AMOUNT_FIELDS = [
@@ -682,7 +681,7 @@ const SB_OPTIONAL_AMOUNT_FIELDS = [
     ['processingCharges', 'Processing Charges'],
 ] as const;
 
-export const SuretyBondSchema = z.object({
+export const SuretyBondBaseSchema = z.object({
     sbPurpose: z.string().optional(),
     sbAmount: z.coerce.number().optional(),
     applicationNo: z.string().optional(),
@@ -696,13 +695,15 @@ export const SuretyBondSchema = z.object({
     bondDate: z.string().nullable().optional(),
     bondStartDate: z.string().nullable().optional(),
     bondEndDate: z.string().nullable().optional(),
-    bondValidity: z.string().nullable().optional(),
+    bondValidity: z.coerce.number().nullable().optional(),
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),
     suretyAuthorizationLetter: z.array(z.string()).optional(),
     suretyProposal: z.array(z.string()).optional(),
     suretyBond: z.array(z.string()).optional(),
-}).superRefine((data, ctx) => {
+});
+
+export const SuretyBondSchema = SuretyBondBaseSchema.superRefine((data, ctx) => {
     for (const [key, label] of SB_REQUIRED_STRING_FIELDS) {
         const value = (data as Record<string, any>)[key];
         if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
@@ -729,6 +730,20 @@ export const SuretyBondSchema = z.object({
                 path: [key],
             });
         }
+    }
+
+    const bondValidity = Number(data.bondValidity);
+    if (
+        data.bondValidity === undefined ||
+        data.bondValidity === null ||
+        Number.isNaN(bondValidity) ||
+        bondValidity < 1
+    ) {
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Bond Validity must be at least 1 day',
+            path: ['bondValidity'],
+        });
     }
 
     for (const [key, label] of SB_OPTIONAL_AMOUNT_FIELDS) {

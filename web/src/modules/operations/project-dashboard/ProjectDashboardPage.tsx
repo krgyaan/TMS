@@ -12,6 +12,7 @@ import { PaymentRequestsSection } from "./sections/PaymentRequestsSection";
 import { BiRequestsSection } from "./sections/BiRequestsSection";
 import { ProjectClosureSection } from "./sections/ProjectClosureSection";
 import { ProjectOverviewSection } from "./sections/ProjectOverviewSection";
+import { ProjectRfqSection } from "./sections/ProjectRfqSection";
 import { ProjectSummarySheetSection } from "./sections/ProjectSummarySheetSection";
 import { PurchaseInvoicesSection } from "./sections/PurchaseInvoicesSection";
 import { PurchaseOrdersSection } from "@/modules/operations/purchase-orders/sections/PurchaseOrdersSection";
@@ -67,6 +68,7 @@ export default function ProjectDashboardPage() {
             <PurchaseInvoicesSection projectId={projectId} />
             <PaymentRequestsSection projectId={projectId} />
             <BiRequestsSection projectId={projectId} />
+            <ProjectRfqSection projectId={projectId} />
             <InsuranceSection projectId={projectId} />
             <EmployeeImprestsSection projectId={projectId} />
             <ProjectClosureSection projectId={projectId} />

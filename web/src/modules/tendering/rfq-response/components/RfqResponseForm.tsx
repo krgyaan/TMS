@@ -205,8 +205,18 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                                     <span className="font-medium">#{rfqData.id}</span>
                                 </div>
                                 <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Tender</span>
-                                    <span className="font-medium">{rfqData?.tender.tenderNo} – {rfqData?.tender.tenderName}</span>
+                                    <span className="text-muted-foreground block text-xs uppercase font-bold">
+                                        {rfqData.project ? 'Project' : 'Tender'}
+                                    </span>
+                                    <span className="font-medium">
+                                        {rfqData.project
+                                            ? `${rfqData.project.projectName || '—'}${rfqData.project.projectCode ? ` (${rfqData.project.projectCode})` : ''}`
+                                            : `${rfqData?.tender?.tenderNo || '—'} – ${rfqData?.tender?.tenderName || '—'}`}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Sent By</span>
+                                    <span className="font-medium">{rfqData.createdBy ? `User #${rfqData.createdBy}` : '—'}</span>
                                 </div>
                             </div>
                         </CardDescription>

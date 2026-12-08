@@ -55,6 +55,7 @@
         "@nestjs/event-emitter": "^3.0.1",
         "@nestjs/jwt": "^11.0.0",
         "@nestjs/mapped-types": "*",
+        "@nestjs/observe": "^0.3.30",
         "@nestjs/passport": "^11.0.0",
         "@nestjs/platform-express": "^11.0.1",
         "@nestjs/schedule": "^6.1.0",

@@ -51,7 +51,10 @@ export class ProjectDashboardService {
     async getOverview(projectId: number) {
         const [project] = await this.db
             .select({
+                id: projects.id,
+                projectCode: projects.projectCode,
                 projectName: projects.projectName,
+                teamName: projects.teamName,
                 poNo: projects.poNo,
                 tenderId: projects.tenderId,
                 insuranceRequired: projects.insuranceRequired,
@@ -163,7 +166,10 @@ export class ProjectDashboardService {
 
         return {
             project: {
+                id: project.id,
+                projectCode: project.projectCode,
                 projectName: project.projectName,
+                teamName: project.teamName,
                 poNo: project.poNo,
                 insuranceRequired,
                 insuranceRequiredRemark,
