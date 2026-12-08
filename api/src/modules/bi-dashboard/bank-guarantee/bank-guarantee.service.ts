@@ -2341,7 +2341,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             throw new ForbiddenException('User not identified');
         }
         const [actor] = await this.db
-            .select({ id: users.id, name: users.name, team: users.team, roleName: roles.name })
+            .select({ id: users.id, name: users.name, team: users.primaryTeamId, roleName: roles.name })
             .from(users)
             .leftJoin(roles, eq(roles.id, users.roleId))
             .where(eq(users.id, userId))
