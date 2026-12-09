@@ -69,6 +69,7 @@ const GoogleLoginCallback = () => {
                     console.log("✅ User authenticated");
 
                     // Store user data
+                    queryClient.removeQueries();
                     setStoredUser(user);
                     queryClient.setQueryData(authKeys.currentUser, user);
 
@@ -112,6 +113,7 @@ const GoogleLoginCallback = () => {
                 console.log("✅ Google auth successful");
 
                 // Store user data
+                queryClient.removeQueries();
                 setStoredUser(user);
                 queryClient.setQueryData(authKeys.currentUser, user);
 

@@ -331,7 +331,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [poActions]);
 
     if (!projectId) return null;
 

@@ -9,7 +9,7 @@ import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useProjectInsurancePolicies } from "@/hooks/api/useProjectInsurance";
-import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { projectsDashboardKeys, useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { projectMasterService } from "@/services/api/projects-master.service";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -109,7 +109,7 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                 insuranceRequired: true,
                 insuranceRequiredRemark: null,
             });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
+            await queryClient.invalidateQueries({ queryKey: projectsDashboardKeys.overview(projectId) });
             toast.success("Insurance requirement enabled");
         } catch {
             toast.error("Failed to update insurance requirement");
@@ -126,7 +126,7 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                 insuranceRequired: false,
                 insuranceRequiredRemark: remark || null,
             });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
+            await queryClient.invalidateQueries({ queryKey: projectsDashboardKeys.overview(projectId) });
             setRemarkOpen(false);
             setPendingValue(null);
             toast.success("Insurance requirement disabled");

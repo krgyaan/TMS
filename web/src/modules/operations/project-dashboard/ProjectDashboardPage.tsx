@@ -1,18 +1,40 @@
+import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { isBlockingOverviewError } from "./helpers/overviewDisplay";
 
-import { InventorySection } from "@/modules/operations/inventory/components/InventorySection";
-
-import { InsuranceSection } from "./sections/InsuranceSection";
-import { ProjectClosureSection } from "./sections/ProjectClosureSection";
 import { ProjectOverviewSection } from "./sections/ProjectOverviewSection";
 import { ProjectSummarySheetSection } from "./sections/ProjectSummarySheetSection";
-import { FinanceTab } from "./workspace/FinanceTab";
-import { ProcurementTab } from "./workspace/ProcurementTab";
 import { ProjectWorkspaceHeader } from "./workspace/ProjectWorkspaceHeader";
 import { ProjectWorkspaceTabs } from "./workspace/ProjectWorkspaceTabs";
+import { WorkspaceSectionLoading } from "./workspace/WorkspaceSectionState";
 import { useProjectWorkspaceNavigation } from "./workspace/useProjectWorkspaceNavigation";
+
+const ProcurementTab = lazy(() =>
+    import("./workspace/ProcurementTab").then(module => ({
+        default: module.ProcurementTab,
+    })),
+);
+const FinanceTab = lazy(() =>
+    import("./workspace/FinanceTab").then(module => ({
+        default: module.FinanceTab,
+    })),
+);
+const InventorySection = lazy(() =>
+    import("@/modules/operations/inventory/components/InventorySection").then(
+        module => ({ default: module.InventorySection }),
+    ),
+);
+const InsuranceSection = lazy(() =>
+    import("./sections/InsuranceSection").then(module => ({
+        default: module.InsuranceSection,
+    })),
+);
+const ProjectClosureSection = lazy(() =>
+    import("./sections/ProjectClosureSection").then(module => ({
+        default: module.ProjectClosureSection,
+    })),
+);
 
 export default function ProjectDashboardPage() {
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
@@ -51,37 +73,41 @@ export default function ProjectDashboardPage() {
              * project changes so no previous-project state can bleed through.
              */}
             <div key={projectId ?? 0} className="space-y-6">
-                {tab === "overview" && (
-                    <>
-                        <ProjectOverviewSection projectId={projectId} />
-                        <ProjectSummarySheetSection projectId={projectId} />
-                    </>
-                )}
+                <Suspense
+                    fallback={<WorkspaceSectionLoading rows={4} />}
+                >
+                    {tab === "overview" && (
+                        <>
+                            <ProjectOverviewSection projectId={projectId} />
+                            <ProjectSummarySheetSection projectId={projectId} />
+                        </>
+                    )}
 
-                {tab === "procurement" && (
-                    <ProcurementTab
-                        projectId={projectId}
-                        section={section}
-                        insuranceRequired={insuranceRequired}
-                        canReadRfq={canReadRfq}
-                    />
-                )}
+                    {tab === "procurement" && (
+                        <ProcurementTab
+                            projectId={projectId}
+                            section={section}
+                            insuranceRequired={insuranceRequired}
+                            canReadRfq={canReadRfq}
+                        />
+                    )}
 
-                {tab === "inventory" && (
-                    <InventorySection projectId={projectId} />
-                )}
+                    {tab === "inventory" && (
+                        <InventorySection projectId={projectId} />
+                    )}
 
-                {tab === "finance" && (
-                    <FinanceTab projectId={projectId} section={section} />
-                )}
+                    {tab === "finance" && (
+                        <FinanceTab projectId={projectId} section={section} />
+                    )}
 
-                {tab === "insurance" && (
-                    <InsuranceSection projectId={projectId} />
-                )}
+                    {tab === "insurance" && (
+                        <InsuranceSection projectId={projectId} />
+                    )}
 
-                {tab === "closure" && (
-                    <ProjectClosureSection projectId={projectId} />
-                )}
+                    {tab === "closure" && (
+                        <ProjectClosureSection projectId={projectId} />
+                    )}
+                </Suspense>
             </div>
         </ProjectWorkspaceTabs>
     );

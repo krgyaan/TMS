@@ -293,7 +293,7 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [vwoActions]);
 
     if (!projectId) return null;
 

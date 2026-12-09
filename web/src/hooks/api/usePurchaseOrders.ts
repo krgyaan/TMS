@@ -1,5 +1,6 @@
 import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
+import { projectsDashboardKeys } from "./useProjectDashboard";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const purchaseOrderKeys = {
@@ -150,8 +151,17 @@ export const useSetTdsPercentage = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SetTdsDTO }) =>
             purchaseOrderApi.setTdsPercentage(id, data),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            const projectId = Number(
+                (data as { projectId?: unknown } | null)?.projectId,
+            );
+            queryClient.invalidateQueries({
+                queryKey:
+                    Number.isFinite(projectId) && projectId > 0
+                        ? projectsDashboardKeys.overview(projectId)
+                        : projectsDashboardKeys.all,
+            });
         },
     });
 };

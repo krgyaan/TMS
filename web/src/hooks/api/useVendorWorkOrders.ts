@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
 import type { CreateVendorWorkOrderDTO, SetVwoApprovalDTO, UpdateVendorWorkOrderDTO } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
+import { projectsDashboardKeys } from "./useProjectDashboard";
 
 export const vwoKeys = {
     all: ["vendor-work-orders"] as const,
@@ -27,8 +28,17 @@ export function useSetVwoApproval() {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SetVwoApprovalDTO }) =>
             vendorWorkOrderApi.setApproval(id, data),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
+            const projectId = Number(
+                (data as { projectId?: unknown } | null)?.projectId,
+            );
+            queryClient.invalidateQueries({
+                queryKey:
+                    Number.isFinite(projectId) && projectId > 0
+                        ? projectsDashboardKeys.overview(projectId)
+                        : projectsDashboardKeys.all,
+            });
         },
     });
 }

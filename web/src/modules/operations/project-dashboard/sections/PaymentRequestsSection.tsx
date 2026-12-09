@@ -133,7 +133,7 @@ export const PaymentRequestsSection: React.FC<PaymentRequestsSectionProps> = ({
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [prActions]);
 
     if (!projectId) return null;
 

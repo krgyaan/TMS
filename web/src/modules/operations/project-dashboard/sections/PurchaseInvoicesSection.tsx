@@ -143,7 +143,7 @@ export const PurchaseInvoicesSection: React.FC<PurchaseInvoicesSectionProps> = (
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [piActions]);
 
     if (!projectId) return null;
 

@@ -56,6 +56,8 @@ interface SummarySheetWoDetail {
     shippingAddresses?: SummarySheetAddress[];
 }
 
+type SummarySheetInventoryQuery = ReturnType<typeof useProjectInventory>;
+
 function BoqTable({
     title,
     icon,
@@ -279,14 +281,14 @@ function InventoryTable({ items }: { items: ProjectInventoryItem[] }) {
 }
 
 function SummarySheetDetails({
-    projectId,
     woDetail,
+    inventoryQuery,
+    staleRetry,
 }: {
-    projectId: number;
     woDetail: SummarySheetWoDetail;
+    inventoryQuery: SummarySheetInventoryQuery;
+    staleRetry?: () => void;
 }) {
-    const inventoryQuery = useProjectInventory(projectId);
-
     const billingBoq = woDetail.billingBoq ?? [];
     const buybackBoq = woDetail.buybackBoq ?? [];
     const billingAddresses = woDetail.billingAddresses ?? [];
@@ -295,6 +297,9 @@ function SummarySheetDetails({
 
     return (
         <CardContent className="space-y-6 pt-0">
+            {staleRetry && (
+                <WorkspaceStaleAlert onRetry={staleRetry} />
+            )}
             {inventoryQuery.isLoading ? (
                 <Skeleton className="h-40 w-full rounded-lg" />
             ) : inventoryQuery.isError &&
@@ -393,6 +398,7 @@ export function ProjectSummarySheetContent({
     projectId,
 }: ProjectSummarySheetContentProps) {
     const overviewQuery = useProjectOverview(projectId ?? 0);
+    const inventoryQuery = useProjectInventory(projectId ?? 0);
     const woBasicDetailId = overviewQuery.data?.woBasicDetail?.id ?? null;
 
     const lookupQuery = useWoDetailByBasicDetail(woBasicDetailId ?? 0);
@@ -416,22 +422,31 @@ export function ProjectSummarySheetContent({
         );
     }
 
-    const overviewHasUsableData =
-        overviewQuery.data !== undefined && overviewQuery.data !== null;
-    const overviewErrorIsBlocking =
+    const hasUsableData = (data: unknown) =>
+        data !== undefined && data !== null;
+
+    const overviewBlocking =
         overviewQuery.isError &&
         (isBlockingOverviewError(overviewQuery.error) ||
-            !overviewHasUsableData);
+            !hasUsableData(overviewQuery.data));
+    const lookupBlocking =
+        lookupQuery.isError &&
+        (isBlockingOverviewError(lookupQuery.error) ||
+            !hasUsableData(lookupQuery.data));
+    const detailBlocking =
+        detailQuery.isError &&
+        (isBlockingOverviewError(detailQuery.error) ||
+            !hasUsableData(detailQuery.data));
 
-    const retry = overviewErrorIsBlocking
+    const blockingRetry = overviewBlocking
         ? () => void overviewQuery.refetch()
-        : lookupQuery.isError
+        : lookupBlocking
           ? () => void lookupQuery.refetch()
-          : detailQuery.isError
+          : detailBlocking
             ? () => void detailQuery.refetch()
             : null;
 
-    if (retry) {
+    if (blockingRetry) {
         return (
             <CardContent className="pt-0">
                 <Alert variant="destructive">
@@ -441,7 +456,7 @@ export function ProjectSummarySheetContent({
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={retry}
+                            onClick={blockingRetry}
                         >
                             Try again
                         </Button>
@@ -450,6 +465,14 @@ export function ProjectSummarySheetContent({
             </CardContent>
         );
     }
+
+    // Non-blocking lookup/detail failures with usable cached data: keep the
+    // summary visible and offer a refetch instead of replacing it with an error.
+    const staleRetry = lookupQuery.isError
+        ? () => void lookupQuery.refetch()
+        : detailQuery.isError
+          ? () => void detailQuery.refetch()
+          : null;
 
     const woDetail = detailQuery.data as SummarySheetWoDetail | undefined;
 
@@ -468,6 +491,10 @@ export function ProjectSummarySheetContent({
     }
 
     return (
-        <SummarySheetDetails projectId={projectId} woDetail={woDetail} />
+        <SummarySheetDetails
+            woDetail={woDetail}
+            inventoryQuery={inventoryQuery}
+            staleRetry={staleRetry ?? undefined}
+        />
     );
 }

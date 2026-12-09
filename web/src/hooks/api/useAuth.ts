@@ -43,6 +43,9 @@ export const useLogin = (redirectTo: string = "/") => {
         onSuccess: data => {
             const user = data.user;
 
+            // Never reuse query caches from a previous user/session when a new
+            // login begins without an explicit logout.
+            queryClient.removeQueries();
             setStoredUser(user);
             queryClient.setQueryData(authKeys.currentUser, user);
 

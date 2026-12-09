@@ -115,7 +115,7 @@ export const SaleInvoicesSection: React.FC<SaleInvoicesSectionProps> = ({
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], []);
+    ], [siActions]);
 
     if (!projectId) return null;
 
