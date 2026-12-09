@@ -9,7 +9,16 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { formatDate } from "@/hooks/useFormatedDate";
 
-import { approvedProcurementTotal } from "../helpers/overviewFinancials";
+import {
+    formatProcurementGst,
+    formatProcurementPrimary,
+    getProcurementAmounts,
+    getProcurementTotals,
+    hasUncategorisedOrders,
+    type ProcurementAmounts,
+    type ProcurementCategoryKey,
+    type ProjectOverviewFinancials,
+} from "../helpers/overviewFinancials";
 import {
     formatProjectAmount,
     getHttpStatus,
@@ -57,12 +66,17 @@ interface OverviewTenderInfo {
 const BUDGET_LINES: Array<{
     key: keyof OverviewWoBasicDetail;
     label: string;
+    procurementKey?: ProcurementCategoryKey;
 }> = [
-    { key: "budgetSupply", label: "Supply" },
-    { key: "budgetService", label: "Service" },
-    { key: "budgetFreight", label: "Freight" },
-    { key: "budgetAdmin", label: "Admin/Misc." },
-    { key: "budgetBuybackSale", label: "Buyback/Sales" },
+    { key: "budgetSupply", label: "Supply", procurementKey: "supply" },
+    { key: "budgetService", label: "Service", procurementKey: "service" },
+    { key: "budgetFreight", label: "Freight", procurementKey: "freight" },
+    { key: "budgetAdmin", label: "Admin/Misc.", procurementKey: "admin" },
+    {
+        key: "budgetBuybackSale",
+        label: "Buyback/Sales",
+        procurementKey: "buybackSale",
+    },
     { key: "budgetGemCharges", label: "GeM Charges" },
 ];
 
@@ -299,15 +313,45 @@ function ProjectInformationCard({
     );
 }
 
+function ProcurementCell({
+    amounts,
+    emphasis = false,
+}: {
+    amounts: ProcurementAmounts | null | undefined;
+    emphasis?: boolean;
+}) {
+    const primary = formatProcurementPrimary(amounts);
+    const gst = formatProcurementGst(amounts);
+
+    return (
+        <div className="flex flex-col items-end gap-0.5">
+            <span
+                className={
+                    emphasis
+                        ? "font-mono font-semibold tabular-nums text-foreground"
+                        : "font-mono tabular-nums text-foreground"
+                }
+            >
+                {primary}
+            </span>
+            {gst !== null && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                    GST: {gst}
+                </span>
+            )}
+        </div>
+    );
+}
+
 function BudgetBreakdownCard({
     woBasicDetail,
+    financials,
 }: {
     woBasicDetail: OverviewWoBasicDetail;
+    financials: ProjectOverviewFinancials | null;
 }) {
-    const approvedProcurement = approvedProcurementTotal(
-        woBasicDetail.poRaised,
-        woBasicDetail.woRaised,
-    );
+    const totals = getProcurementTotals(financials);
+    const showUncategorised = hasUncategorisedOrders(financials);
 
     return (
         <Card>
@@ -347,8 +391,22 @@ function BudgetBreakdownCard({
                                             woBasicDetail[line.key],
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        {line.procurementKey ? (
+                                            <ProcurementCell
+                                                amounts={getProcurementAmounts(
+                                                    financials,
+                                                    line.procurementKey,
+                                                )}
+                                            />
+                                        ) : (
+                                            <span
+                                                className="text-sm text-muted-foreground"
+                                                title="GeM charges do not use the PO/VWO workflow"
+                                            >
+                                                N/A
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                                         {UNAVAILABLE_AMOUNT}
@@ -358,6 +416,30 @@ function BudgetBreakdownCard({
                                     </TableCell>
                                 </TableRow>
                             ))}
+                            {showUncategorised && (
+                                <TableRow>
+                                    <TableCell className="font-medium text-foreground">
+                                        Uncategorised
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <ProcurementCell
+                                            amounts={getProcurementAmounts(
+                                                financials,
+                                                "uncategorised",
+                                            )}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                </TableRow>
+                            )}
                         </TableBody>
                         <TableFooter>
                             <TableRow>
@@ -367,8 +449,11 @@ function BudgetBreakdownCard({
                                 <TableCell  className="bg-green-400/20 dark:bg-green-400/10 text-right font-mono font-semibold tabular-nums text-foreground">
                                     {formatProjectAmount(woBasicDetail.budget)}
                                 </TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
-                                    {formatProjectAmount(approvedProcurement)}
+                                <TableCell className="text-right">
+                                    <ProcurementCell
+                                        amounts={totals}
+                                        emphasis
+                                    />
                                 </TableCell>
                                 <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
                                     {UNAVAILABLE_AMOUNT}
@@ -380,6 +465,19 @@ function BudgetBreakdownCard({
                         </TableFooter>
                     </Table>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                    Budget and primary Approved PO/WO amounts exclude GST; GST
+                    is shown separately. Approved orders include closed orders.
+                    Order items and extra charges are grouped under the parent
+                    order category. Payment Done and Invoice Received remain
+                    unavailable.
+                </p>
+                {showUncategorised && (
+                    <p className="text-xs text-muted-foreground">
+                        Uncategorised covers approved POs/VWOs whose category is
+                        missing or not recognised.
+                    </p>
+                )}
             </CardContent>
         </Card>
     );
@@ -461,6 +559,8 @@ export function ProjectOverviewSection({
     const woDetail = (data?.woDetail ?? {}) as OverviewWoDetail;
     const infoSheet = (data?.tenderInfoSheet ?? {}) as OverviewTenderInfo;
     const tender = (data?.tender ?? null) as OverviewTender | null;
+    const financials = (data?.financials ??
+        null) as ProjectOverviewFinancials | null;
     const hasWoBasicDetails =
         typeof woBasicDetail.id === "number" && woBasicDetail.id > 0;
 
@@ -493,7 +593,10 @@ export function ProjectOverviewSection({
                     infoSheet={infoSheet}
                     hasWoBasicDetails={hasWoBasicDetails}
                 />
-                <BudgetBreakdownCard woBasicDetail={woBasicDetail} />
+                <BudgetBreakdownCard
+                    woBasicDetail={woBasicDetail}
+                    financials={financials}
+                />
             </div>
         </div>
     );

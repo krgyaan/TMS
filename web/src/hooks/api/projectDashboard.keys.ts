@@ -28,3 +28,11 @@ export const overviewInvalidationKey = (
         ? projectsDashboardKeys.overview(parsed)
         : projectsDashboardKeys.all;
 };
+
+/**
+ * Reads a project id from a mutation payload/response without assuming a
+ * concrete DTO shape. Returns `undefined` when the id is genuinely absent so
+ * callers fall back to the dashboard prefix.
+ */
+export const projectIdFromPayload = (payload: unknown): unknown =>
+    (payload as { projectId?: unknown } | null | undefined)?.projectId;
