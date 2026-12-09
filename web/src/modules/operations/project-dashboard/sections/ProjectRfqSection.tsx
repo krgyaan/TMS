@@ -6,14 +6,21 @@ import { ClipboardList, Pencil, Plus } from 'lucide-react';
 import { paths } from '@/app/routes/paths';
 import type { ActionItem } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import DataTable from '@/components/ui/data-table';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectRfqs } from '@/hooks/api/useProjectRfqs';
 import { buildProjectRfqColumns } from '@/modules/operations/project-rfqs/helpers/projectRfqColumns';
 import { fromRfq, type ProjectRfqListRow } from '@/modules/operations/project-rfqs/helpers/projectRfqListRow';
 import { compareRfqBatchOrder } from '@/modules/tendering/rfqs/helpers/rfqBatch';
+import { isBlockingOverviewError } from '@/modules/operations/project-dashboard/helpers/overviewDisplay';
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from '@/modules/operations/project-dashboard/workspace/WorkspaceSectionState';
 
 interface ProjectRfqSectionProps {
     projectId: number | null;
@@ -32,7 +39,7 @@ export function ProjectRfqSection({ projectId }: ProjectRfqSectionProps) {
     const canRead = hasPermission('ops.rfqs', 'read');
     const canCreate = hasPermission('ops.rfqs', 'create');
     const canUpdate = hasPermission('ops.rfqs', 'update');
-    const { data: rfqs, isLoading } = useProjectRfqs(canRead ? projectId : null);
+    const { data: rfqs, isLoading, isError, error, refetch } = useProjectRfqs(canRead ? projectId : null);
 
     // Batch numbering must match the view page (earliest createdAt, then id).
     const rows = useMemo<ProjectRfqListRow[]>(
@@ -67,30 +74,51 @@ export function ProjectRfqSection({ projectId }: ProjectRfqSectionProps) {
 
     if (!projectId || !canRead) return null;
 
+    if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!rfqs || isBlockingOverviewError(error))) {
+        return (
+            <WorkspaceSectionQueryFallback
+                title="RFQs"
+                description="Requests sent to vendors for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
+        );
+    }
+
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">RFQs</CardTitle>
-                        <CardAction className="flex items-center gap-2">
-                            {canCreate && (
-                                <Button size="sm" onClick={() => navigate(paths.operations.projectRfqCreate(projectId))}>
-                                    <Plus className="mr-1.5 h-4 w-4" />
-                                    Send RFQ
-                                </Button>
-                            )}
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {rows.length} RFQ{rows.length !== 1 ? 's' : ''} sent to vendors for this project
-                    </CardDescription>
-                </div>
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="RFQs"
+                    description={`${rows.length} RFQ${rows.length !== 1 ? "s" : ""} sent to vendors for this project`}
+                    actions={
+                        canCreate ? (
+                            <Button
+                                size="sm"
+                                onClick={() =>
+                                    navigate(
+                                        paths.operations.projectRfqCreate(
+                                            projectId,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                Send RFQ
+                            </Button>
+                        ) : undefined
+                    }
+                />
             </CardHeader>
-            <CardContent className="pt-0">
-                {isLoading ? (
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                ) : (
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
+                {rows.length > 0 ? (
                     <DataTable
                         data={rows}
                         columnDefs={columns as ColDef<any>[]}
@@ -99,8 +127,13 @@ export function ProjectRfqSection({ projectId }: ProjectRfqSectionProps) {
                             paginationPageSize: 10,
                             domLayout: 'autoHeight',
                             overlayNoRowsTemplate:
-                                '<span style="padding: 10px; text-align: center;">No RFQ has been sent for this project yet</span>',
+                                '<span style="padding: 10px; text-align: center;">No RFQ matches the current filters</span>',
                         }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No RFQs sent"
+                        description="No RFQs have been sent to vendors for this project yet."
                     />
                 )}
             </CardContent>

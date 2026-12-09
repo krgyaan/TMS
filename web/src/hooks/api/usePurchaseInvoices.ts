@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { purchaseInvoiceApi } from "@/services/api/purchase-invoice.api";
+import { purchaseOrderKeys } from "./usePurchaseOrders";
 
 export function useAllPurchaseInvoices() {
     return useQuery({
@@ -31,6 +32,7 @@ export function useCreatePurchaseInvoice() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["purchase-invoices"] });
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+            queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
         },
     });
 }
@@ -42,6 +44,7 @@ export function useUpdatePurchaseInvoice() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["purchase-invoices"] });
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+            queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
         },
     });
 }

@@ -183,6 +183,10 @@ export const useUpdatePaymentRequest = () => {
             if (data?.tenderId) {
                 queryClient.invalidateQueries({ queryKey: paymentRequestsKey.byTenderId(data.tenderId) });
             }
+            const projectId = data?.projectId ?? variables.data?.projectId;
+            if (projectId) {
+                queryClient.invalidateQueries({ queryKey: paymentRequestsKey.byProjectId(Number(projectId)) });
+            }
             toast.success('Payment request updated successfully');
         },
         onError: (error) => {
@@ -202,6 +206,9 @@ export const useUpdatePaymentStatus = () => {
             queryClient.invalidateQueries({ queryKey: paymentRequestsKey.dashboard() });
             if (data?.tenderId) {
                 queryClient.invalidateQueries({ queryKey: paymentRequestsKey.byTenderId(data.tenderId) });
+            }
+            if (data?.projectId) {
+                queryClient.invalidateQueries({ queryKey: paymentRequestsKey.byProjectId(Number(data.projectId)) });
             }
             toast.success('Payment request status updated successfully');
         },
