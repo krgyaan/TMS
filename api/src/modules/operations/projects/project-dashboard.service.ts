@@ -16,6 +16,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
 import { getApprovedProcurementBreakdown } from "./helpers/approved-procurement";
+import { getPaymentDoneBreakdown } from "./helpers/payment-done";
 import { canAccessProjectTeam, isPrivilegedProjectViewer } from "./helpers/project-access";
 
 export interface ProjectListFilters {
@@ -171,7 +172,7 @@ export class ProjectDashboardService {
         `);
         const { expenses_done, po_raised, wo_raised } = rows?.[0] ?? {};
 
-        const approvedProcurement = await getApprovedProcurementBreakdown(this.db, projectId);
+        const [approvedProcurement, paymentDone] = await Promise.all([getApprovedProcurementBreakdown(this.db, projectId), getPaymentDoneBreakdown(this.db, projectId)]);
 
         return {
             project: {
@@ -192,7 +193,7 @@ export class ProjectDashboardService {
             },
             woDetail: woDetail ?? undefined,
             tenderInfoSheet: tenderInfo ?? undefined,
-            financials: { approvedProcurement },
+            financials: { approvedProcurement, paymentDone },
         };
     }
 

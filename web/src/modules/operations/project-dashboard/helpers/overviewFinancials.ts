@@ -71,6 +71,121 @@ export interface ApprovedProcurementBreakdown {
 
 export interface ProjectOverviewFinancials {
     approvedProcurement: ApprovedProcurementBreakdown;
+    paymentDone?: PaymentDoneBreakdown;
+}
+
+/* ── Phase 3: Payment Done contract ── */
+
+export const PAYMENT_DONE_CATEGORY_KEYS = [
+    "supply",
+    "service",
+    "freight",
+    "admin",
+    "buybackSale",
+    "gemCharges",
+    "uncategorised",
+] as const;
+
+export type PaymentDoneCategoryKey = (typeof PAYMENT_DONE_CATEGORY_KEYS)[number];
+
+export interface PaymentAmounts {
+    amount: string | null;
+    paymentRequestCount: number;
+}
+
+export interface PaymentDoneBreakdown {
+    byCategory: Partial<Record<PaymentDoneCategoryKey, PaymentAmounts>>;
+    approvedImprests: {
+        amount: string | null;
+        approvedImprestCount: number;
+    };
+    totals: {
+        includedPaymentRequests: string | null;
+        approvedImprests: string | null;
+        amount: string | null;
+    };
+    excluded: {
+        nonOrderPayments: PaymentAmounts;
+        unresolvedAssociations: PaymentAmounts;
+    };
+    alreadyRepresented: {
+        imprestSettlementPayments: PaymentAmounts;
+    };
+}
+
+export function getPaymentAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+    category: PaymentDoneCategoryKey,
+): PaymentAmounts | null {
+    return financials?.paymentDone?.byCategory?.[category] ?? null;
+}
+
+export function getPaymentTotals(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PaymentDoneBreakdown["totals"] | null {
+    return financials?.paymentDone?.totals ?? null;
+}
+
+export function getApprovedImprestAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PaymentDoneBreakdown["approvedImprests"] | null {
+    return financials?.paymentDone?.approvedImprests ?? null;
+}
+
+export function getExcludedNonOrderPayments(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PaymentAmounts | null {
+    return financials?.paymentDone?.excluded?.nonOrderPayments ?? null;
+}
+
+export function getUnresolvedAssociations(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PaymentAmounts | null {
+    return financials?.paymentDone?.excluded?.unresolvedAssociations ?? null;
+}
+
+export function getImprestSettlementPayments(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PaymentAmounts | null {
+    return (
+        financials?.paymentDone?.alreadyRepresented
+            ?.imprestSettlementPayments ?? null
+    );
+}
+
+/** Payment Done is a single amount per cell; it has no GST subline. */
+export function formatPaymentAmount(
+    amounts: PaymentAmounts | null | undefined,
+): string {
+    if (!amounts) return UNAVAILABLE_AMOUNT;
+    return formatProjectAmount(amounts.amount);
+}
+
+export function getPaymentTotalAmount(
+    financials: ProjectOverviewFinancials | null | undefined,
+): string {
+    const totals = getPaymentTotals(financials);
+    if (!totals) return UNAVAILABLE_AMOUNT;
+    return formatProjectAmount(totals.amount);
+}
+
+export function hasUncategorisedPayments(
+    financials: ProjectOverviewFinancials | null | undefined,
+): boolean {
+    const count =
+        financials?.paymentDone?.byCategory?.uncategorised
+            ?.paymentRequestCount ?? 0;
+
+    return count > 0;
+}
+
+export function hasApprovedImprests(
+    financials: ProjectOverviewFinancials | null | undefined,
+): boolean {
+    const count =
+        financials?.paymentDone?.approvedImprests?.approvedImprestCount ?? 0;
+
+    return count > 0;
 }
 
 export function getProcurementAmounts(

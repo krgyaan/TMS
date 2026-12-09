@@ -10,11 +10,22 @@ import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { formatDate } from "@/hooks/useFormatedDate";
 
 import {
+    formatPaymentAmount,
     formatProcurementGst,
     formatProcurementPrimary,
+    getApprovedImprestAmounts,
+    getExcludedNonOrderPayments,
+    getImprestSettlementPayments,
+    getPaymentAmounts,
+    getPaymentTotalAmount,
     getProcurementAmounts,
     getProcurementTotals,
+    getUnresolvedAssociations,
+    hasApprovedImprests,
     hasUncategorisedOrders,
+    hasUncategorisedPayments,
+    type PaymentAmounts,
+    type PaymentDoneCategoryKey,
     type ProcurementAmounts,
     type ProcurementCategoryKey,
     type ProjectOverviewFinancials,
@@ -67,17 +78,39 @@ const BUDGET_LINES: Array<{
     key: keyof OverviewWoBasicDetail;
     label: string;
     procurementKey?: ProcurementCategoryKey;
+    paymentKey: PaymentDoneCategoryKey;
 }> = [
-    { key: "budgetSupply", label: "Supply", procurementKey: "supply" },
-    { key: "budgetService", label: "Service", procurementKey: "service" },
-    { key: "budgetFreight", label: "Freight", procurementKey: "freight" },
-    { key: "budgetAdmin", label: "Admin/Misc.", procurementKey: "admin" },
+    {
+        key: "budgetSupply",
+        label: "Supply",
+        procurementKey: "supply",
+        paymentKey: "supply",
+    },
+    {
+        key: "budgetService",
+        label: "Service",
+        procurementKey: "service",
+        paymentKey: "service",
+    },
+    {
+        key: "budgetFreight",
+        label: "Freight",
+        procurementKey: "freight",
+        paymentKey: "freight",
+    },
+    {
+        key: "budgetAdmin",
+        label: "Admin/Misc.",
+        procurementKey: "admin",
+        paymentKey: "admin",
+    },
     {
         key: "budgetBuybackSale",
         label: "Buyback/Sales",
         procurementKey: "buybackSale",
+        paymentKey: "buybackSale",
     },
-    { key: "budgetGemCharges", label: "GeM Charges" },
+    { key: "budgetGemCharges", label: "GeM Charges", paymentKey: "gemCharges" },
 ];
 
 interface FinancialFieldRow {
@@ -343,6 +376,26 @@ function ProcurementCell({
     );
 }
 
+function PaymentCell({
+    amounts,
+    emphasis = false,
+}: {
+    amounts: PaymentAmounts | null | undefined;
+    emphasis?: boolean;
+}) {
+    return (
+        <span
+            className={
+                emphasis
+                    ? "font-mono font-semibold tabular-nums text-foreground"
+                    : "font-mono tabular-nums text-foreground"
+            }
+        >
+            {formatPaymentAmount(amounts)}
+        </span>
+    );
+}
+
 function BudgetBreakdownCard({
     woBasicDetail,
     financials,
@@ -350,8 +403,15 @@ function BudgetBreakdownCard({
     woBasicDetail: OverviewWoBasicDetail;
     financials: ProjectOverviewFinancials | null;
 }) {
-    const totals = getProcurementTotals(financials);
-    const showUncategorised = hasUncategorisedOrders(financials);
+    const procurementTotals = getProcurementTotals(financials);
+    const imprests = getApprovedImprestAmounts(financials);
+    const nonOrder = getExcludedNonOrderPayments(financials);
+    const unresolved = getUnresolvedAssociations(financials);
+    const represented = getImprestSettlementPayments(financials);
+    const showUncategorised =
+        hasUncategorisedOrders(financials) ||
+        hasUncategorisedPayments(financials);
+    const showImprests = hasApprovedImprests(financials);
 
     return (
         <Card>
@@ -408,8 +468,13 @@ function BudgetBreakdownCard({
                                             </span>
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        <PaymentCell
+                                            amounts={getPaymentAmounts(
+                                                financials,
+                                                line.paymentKey,
+                                            )}
+                                        />
                                     </TableCell>
                                     <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                                         {UNAVAILABLE_AMOUNT}
@@ -432,8 +497,32 @@ function BudgetBreakdownCard({
                                             )}
                                         />
                                     </TableCell>
+                                    <TableCell className="text-right">
+                                        <PaymentCell
+                                            amounts={getPaymentAmounts(
+                                                financials,
+                                                "uncategorised",
+                                            )}
+                                        />
+                                    </TableCell>
                                     <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                                         {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            {showImprests && (
+                                <TableRow>
+                                    <TableCell className="font-medium text-foreground">
+                                        Employee Imprests
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                    <TableCell className="text-right text-sm text-muted-foreground">
+                                        N/A
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-foreground">
+                                        {formatProjectAmount(imprests?.amount)}
                                     </TableCell>
                                     <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                                         {UNAVAILABLE_AMOUNT}
@@ -451,12 +540,12 @@ function BudgetBreakdownCard({
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <ProcurementCell
-                                        amounts={totals}
+                                        amounts={procurementTotals}
                                         emphasis
                                     />
                                 </TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
-                                    {UNAVAILABLE_AMOUNT}
+                                <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
+                                    {getPaymentTotalAmount(financials)}
                                 </TableCell>
                                 <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
                                     {UNAVAILABLE_AMOUNT}
@@ -469,13 +558,61 @@ function BudgetBreakdownCard({
                     Budget and primary Approved PO/WO amounts exclude GST; GST
                     is shown separately. Approved orders include closed orders.
                     Order items and extra charges are grouped under the parent
-                    order category. Payment Done and Invoice Received remain
-                    unavailable.
+                    order category.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                    Includes completed PO/VWO payment requests before TDS,
+                    recorded completed GeM payments, and approved employee
+                    imprests.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                    Non-order payments outside these categories are excluded
+                    from the total and disclosed separately.
                 </p>
                 {showUncategorised && (
                     <p className="text-xs text-muted-foreground">
-                        Uncategorised covers approved POs/VWOs whose category is
-                        missing or not recognised.
+                        Uncategorised covers approved orders and completed
+                        payments whose order category is missing or not
+                        recognised.
+                    </p>
+                )}
+                {showImprests && (
+                    <p className="text-xs text-muted-foreground">
+                        Includes approved employee imprests; approval does not
+                        necessarily establish payment settlement.
+                    </p>
+                )}
+                {nonOrder && nonOrder.paymentRequestCount > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                        Other completed payments excluded from the total:{" "}
+                        {formatPaymentAmount(nonOrder)} (
+                        {nonOrder.paymentRequestCount}{" "}
+                        {nonOrder.paymentRequestCount === 1
+                            ? "request"
+                            : "requests"}
+                        ).
+                    </p>
+                )}
+                {unresolved && unresolved.paymentRequestCount > 0 && (
+                    <p className="text-xs text-destructive">
+                        Unresolved payment associations excluded from the
+                        total: {formatPaymentAmount(unresolved)} (
+                        {unresolved.paymentRequestCount}{" "}
+                        {unresolved.paymentRequestCount === 1
+                            ? "request"
+                            : "requests"}
+                        ). These require review.
+                    </p>
+                )}
+                {represented && represented.paymentRequestCount > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                        Employee imprest payments not added again:{" "}
+                        {formatPaymentAmount(represented)} (
+                        {represented.paymentRequestCount}{" "}
+                        {represented.paymentRequestCount === 1
+                            ? "request"
+                            : "requests"}
+                        ).
                     </p>
                 )}
             </CardContent>
