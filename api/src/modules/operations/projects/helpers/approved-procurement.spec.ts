@@ -13,6 +13,7 @@ import { getApprovedProcurementBreakdown } from "./approved-procurement";
  * completion report must say so.
  */
 const TEST_DATABASE_URL = process.env.PROCUREMENT_TEST_DATABASE_URL;
+const KEEP_FIXTURES = process.env.PROCUREMENT_TEST_KEEP_FIXTURES === "1";
 const describeDb = TEST_DATABASE_URL ? describe : describe.skip;
 
 const PROJECT_ID = 9001;
@@ -30,6 +31,7 @@ describeDb("approved procurement aggregation (database)", () => {
     const cleanup = async () => {
         const projects = [PROJECT_ID, OTHER_PROJECT_ID];
 
+        await command(`DELETE FROM project_payment_requests WHERE project_id = ANY($1::bigint[])`, [projects]);
         await command(`DELETE FROM order_extra_charges WHERE project_id = ANY($1::bigint[])`, [projects]);
         await command(
             `DELETE FROM purchase_order_products
@@ -68,7 +70,8 @@ describeDb("approved procurement aggregation (database)", () => {
                 (9004, $1, $2, 'PO Rejected', 'PO-9004', '2026-01-04', 'Freight', false, NULL),
                 (9005, $1, $2, 'PO Closed Admin', 'PO-9005', '2026-01-05', 'Admin/Misc.', true, now()),
                 (9006, $1, $3, 'PO Other Project', 'PO-9006', '2026-01-06', 'Supply', true, NULL),
-                (9007, $1, $2, 'PO Legacy Gem', 'PO-9007', '2026-01-07', 'GEM Charges', true, NULL)`,
+                (9007, $1, $2, 'PO Legacy Gem', 'PO-9007', '2026-01-07', 'GEM Charges', true, NULL),
+                (9008, $1, $2, 'PO Buyback', 'PO-9008', '2026-01-08', 'Buyback/Sale', true, NULL)`,
             [TENDER_ID, PROJECT_ID, OTHER_PROJECT_ID]
         );
 
@@ -77,7 +80,7 @@ describeDb("approved procurement aggregation (database)", () => {
                 (id, tender_id, project_id, project_name, wo_number, wo_date, category, wo_approved)
              VALUES
                 (9001, $1, $2, 'VWO Service', 'VWO-9001', '2026-02-01', 'Service', true),
-                (9002, $1, $2, 'VWO Supply Zero', 'VWO-9002', '2026-02-02', 'Supply', true),
+                (9002, $1, $2, 'VWO Supply', 'VWO-9002', '2026-02-02', 'Supply', true),
                 (9003, $1, $2, 'VWO Unknown Zero', 'VWO-9003', '2026-02-03', 'Unknown Category', true)`,
             [TENDER_ID, PROJECT_ID]
         );
@@ -86,13 +89,15 @@ describeDb("approved procurement aggregation (database)", () => {
             `INSERT INTO purchase_order_products
                 (purchase_order_id, description, qty, rate, taxable_amount, gst_rate, gst_amount, total_amount)
              VALUES
-                (9001, 'Supply item', 1, 100000.00, 100000.00, 18.00, 18000.00, 118000.00),
+                (9001, 'Supply item A', 1, 100000.00, 100000.00, 18.00, 18000.00, 118000.00),
+                (9001, 'Supply item B', 1, 2000.00, 2000.00, 18.00, 360.00, 2360.00),
                 (9002, 'Uncategorised item', 1, 1000.00, 1000.00, 18.00, 180.00, 1180.00),
                 (9003, 'Pending item', 1, 7777.00, 7777.00, 18.00, 1399.86, 9176.86),
                 (9004, 'Rejected item', 1, 8888.00, 8888.00, 18.00, 1599.84, 10487.84),
                 (9005, 'Closed admin item', 1, 2000.00, 2000.00, 18.00, 360.00, 2360.00),
                 (9006, 'Other project item', 1, 999999.00, 999999.00, 18.00, 179999.82, 1179998.82),
-                (9007, 'Legacy gem item', 1, 500.00, 500.00, 18.00, 90.00, 590.00)`
+                (9007, 'Legacy gem item', 1, 500.00, 500.00, 18.00, 90.00, 590.00),
+                (9008, 'Buyback item', 1, 2500.00, 2500.00, 18.00, 450.00, 2950.00)`
         );
 
         await command(
@@ -100,7 +105,8 @@ describeDb("approved procurement aggregation (database)", () => {
                 (vendor_work_order_id, description, qty, rate, taxable_amount, gst_rate, gst_amount, total_amount)
              VALUES
                 (9001, 'Service item A', 1, 3000.00, 3000.00, 18.00, 540.00, 3540.00),
-                (9001, 'Service item B', 1, 2000.00, 2000.00, 18.00, 360.00, 2360.00)`
+                (9001, 'Service item B', 1, 2000.00, 2000.00, 18.00, 360.00, 2360.00),
+                (9002, 'Supply item', 1, 1000.00, 1000.00, 18.00, 180.00, 1180.00)`
         );
 
         await command(
@@ -108,8 +114,18 @@ describeDb("approved procurement aggregation (database)", () => {
                 (project_id, purchase_order_id, vendor_work_order_id, label, gst_rate, taxable_amount, gst_amount, total_amount)
              VALUES
                 ($1, 9001, NULL, 'Freight', 18.00, 5000.00, 900.00, 5900.00),
+                ($1, 9001, NULL, 'Packing', 18.00, 1000.00, 180.00, 1180.00),
                 ($1, NULL, 9001, 'Installation', 18.00, 100.00, 18.00, 118.00),
                 ($1, NULL, 9001, 'Packing', 18.00, 50.00, 9.00, 59.00)`,
+            [PROJECT_ID]
+        );
+
+        // GeM charges settle through payment requests, never through PO/VWO
+        // procurement. This row must not influence the procurement breakdown.
+        await command(
+            `INSERT INTO project_payment_requests
+                (project_id, request_no, party_name, amount, payment_against, status)
+             VALUES ($1, 'PR-GEM-9001', 'GeM', 9999.00, 'gem_charges', 'payment_done')`,
             [PROJECT_ID]
         );
     };
@@ -123,19 +139,26 @@ describeDb("approved procurement aggregation (database)", () => {
 
     afterAll(async () => {
         if (!pool) return;
-        await cleanup();
+        // Keeping fixtures is only used to capture an EXPLAIN plan against rows
+        // on the disposable test database; the container is destroyed afterwards.
+        if (!KEEP_FIXTURES) {
+            await cleanup();
+        }
         await pool.end();
     });
 
     it("groups approved PO and VWO amounts by parent category with no duplication", async () => {
         const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
 
+        // Supply = PO 9001 (two products + two extra charges) + VWO 9002.
+        // If either one-to-many join duplicated rows this value would inflate.
         expect(breakdown.byCategory.supply).toEqual({
-            preGst: "105000.00",
-            gst: "18900.00",
-            total: "123900.00",
+            preGst: "109000.00",
+            gst: "19620.00",
+            total: "128620.00",
             approvedOrderCount: 2,
         });
+        // Service = VWO 9001 (two items + two extra charges).
         expect(breakdown.byCategory.service).toEqual({
             preGst: "5150.00",
             gst: "927.00",
@@ -153,15 +176,14 @@ describeDb("approved procurement aggregation (database)", () => {
     it("includes approved closed orders and keeps freight extra charges in the parent category", async () => {
         const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
 
-        // Closed admin PO with a single product is included.
         expect(breakdown.byCategory.admin).toEqual({
             preGst: "2000.00",
             gst: "360.00",
             total: "2360.00",
             approvedOrderCount: 1,
         });
-        // The freight extra charge on the Supply PO is part of Supply, not Freight.
-        expect(breakdown.byCategory.supply.total).toBe("123900.00");
+        // Extra charges labelled Freight on a Supply PO stay in Supply.
+        expect(breakdown.byCategory.supply.total).toBe("128620.00");
         expect(breakdown.byCategory.freight.total).toBe("0.00");
     });
 
@@ -172,7 +194,7 @@ describeDb("approved procurement aggregation (database)", () => {
         expect(breakdown.byCategory.service.preGst).toBe("5150.00");
         expect(breakdown.byCategory.freight.preGst).toBe("0.00");
         // Other-project Supply PO (999999) is absent.
-        expect(breakdown.byCategory.supply.preGst).toBe("105000.00");
+        expect(breakdown.byCategory.supply.preGst).toBe("109000.00");
     });
 
     it("routes null, empty and legacy GeM categories to uncategorised without losing money", async () => {
@@ -186,21 +208,34 @@ describeDb("approved procurement aggregation (database)", () => {
         });
     });
 
-    it("counts orders with no items or charges and keeps zero amounts", async () => {
+    it("counts eligible orders with no items or charges and keeps zero amounts", async () => {
+        const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
+
+        // VWO 9003 has no items/charges but must still be counted once.
+        expect(breakdown.byCategory.uncategorised.approvedOrderCount).toBe(3);
+        expect(breakdown.byCategory.supply.approvedOrderCount).toBe(2);
+    });
+
+    it("keeps Buyback/Sales positive and excludes GeM payment requests", async () => {
+        const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
+
+        expect(breakdown.byCategory.buybackSale).toEqual({
+            preGst: "2500.00",
+            gst: "450.00",
+            total: "2950.00",
+            approvedOrderCount: 1,
+        });
+
         const { rows } = await pool.query<{ total: string }>(
-            `SELECT COUNT(*)::int AS total FROM vendor_work_orders
-             WHERE project_id = $1 AND wo_approved = true`,
+            `SELECT COALESCE(SUM(amount::numeric), 0)::text AS total
+             FROM project_payment_requests
+             WHERE project_id = $1 AND payment_against = 'gem_charges'`,
             [PROJECT_ID]
         );
+        expect(rows[0]?.total).toBe("9999.00");
 
-        const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
-        const supplyCount = breakdown.byCategory.supply.approvedOrderCount;
-        const uncategorisedCount = breakdown.byCategory.uncategorised.approvedOrderCount;
-
-        // VWO 9002 (Supply) and VWO 9003 (Unknown) have no items/charges but are counted.
-        expect(supplyCount).toBe(2);
-        expect(uncategorisedCount).toBe(3);
-        expect(Number(rows[0]?.total ?? 0)).toBe(3);
+        // The GeM payment request is real, but contributes nothing to procurement.
+        expect(Number(breakdown.totals.total)).toBe(141777.0);
     });
 
     it("reconciles category totals with the existing approved PO + VWO aggregates", async () => {
@@ -229,10 +264,17 @@ describeDb("approved procurement aggregation (database)", () => {
         );
 
         const breakdown = await getApprovedProcurementBreakdown(db, PROJECT_ID);
-        const expected = Number(rows[0]?.po_raised ?? 0) + Number(rows[0]?.wo_raised ?? 0);
+        const poRaised = Number(rows[0]?.po_raised ?? 0);
+        const woRaised = Number(rows[0]?.wo_raised ?? 0);
 
-        expect(Number(breakdown.totals.total)).toBe(expected);
+        expect(poRaised).toBe(134520.0);
+        expect(woRaised).toBe(7257.0);
+        expect(Number(breakdown.totals.total)).toBe(poRaised + woRaised);
         expect(Number(breakdown.totals.preGst) + Number(breakdown.totals.gst)).toBe(Number(breakdown.totals.total));
-        expect(breakdown.totals.total).toBe("134107.00");
+        expect(breakdown.totals).toEqual({
+            preGst: "120150.00",
+            gst: "21627.00",
+            total: "141777.00",
+        });
     });
 });

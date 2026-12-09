@@ -35,4 +35,4 @@ export const overviewInvalidationKey = (
  * callers fall back to the dashboard prefix.
  */
 export const projectIdFromPayload = (payload: unknown): unknown =>
-    (payload as { projectId?: unknown } | null | undefined)?.projectId;
+    (payload as { projectId?: unknown } | null | undefined)?.projectId ?? undefined;
