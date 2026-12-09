@@ -1,0 +1,159 @@
+import type { ReactNode } from "react";
+import {
+    Banknote,
+    ClipboardList,
+    FileText,
+    Folder,
+    Hammer,
+    LayoutDashboard,
+    Package,
+    Receipt,
+    ShieldCheck,
+    ShoppingCart,
+    Wallet,
+    type LucideIcon,
+} from "lucide-react";
+
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+import {
+    getWorkspaceSections,
+    type WorkspaceSection,
+    type WorkspaceTab,
+} from "./workspaceNavigation";
+
+interface PrimaryTabMeta {
+    id: WorkspaceTab;
+    label: string;
+    icon: LucideIcon;
+}
+
+const PRIMARY_TABS: PrimaryTabMeta[] = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "procurement", label: "Procurement", icon: ShoppingCart },
+    { id: "inventory", label: "Inventory", icon: Package },
+    { id: "finance", label: "Finance", icon: Wallet },
+    { id: "insurance", label: "Insurance", icon: ShieldCheck },
+    { id: "closure", label: "Closure", icon: Folder },
+];
+
+const SECTION_META: Record<
+    WorkspaceSection,
+    { label: string; icon: LucideIcon }
+> = {
+    po: { label: "Purchase Orders", icon: FileText },
+    vwo: { label: "Vendor Work Orders", icon: Hammer },
+    rfq: { label: "RFQs", icon: ClipboardList },
+    "sale-invoices": { label: "Sale Invoices", icon: Receipt },
+    "purchase-invoices": { label: "Purchase Invoices", icon: FileText },
+    payments: { label: "Payment Requests", icon: Wallet },
+    "bi-requests": { label: "BI Requests", icon: ShieldCheck },
+    imprests: { label: "Employee Imprests", icon: Banknote },
+};
+
+interface ProjectWorkspaceTabsProps {
+    tab: WorkspaceTab;
+    section: WorkspaceSection | null;
+    canReadRfq: boolean;
+    onSelectTab: (tab: WorkspaceTab) => void;
+    onSelectSection: (section: WorkspaceSection) => void;
+    header?: ReactNode;
+    children?: ReactNode;
+}
+
+/**
+ * Workspace shell: one sticky container owns the project header and both
+ * navigation levels, so there are no competing `top-0` elements. Content is
+ * supplied by the page and is mounted only for the active tab/section.
+ */
+export function ProjectWorkspaceTabs({
+    tab,
+    section,
+    canReadRfq,
+    onSelectTab,
+    onSelectSection,
+    header,
+    children,
+}: ProjectWorkspaceTabsProps) {
+    const sections = getWorkspaceSections(tab, canReadRfq);
+    const activeSection = section ?? sections[0];
+
+    return (
+        <div className="space-y-4">
+            <div className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-3 pt-3">
+                {header}
+
+                <div className="mt-3 space-y-3">
+                    <div className="-mx-1 overflow-x-auto px-1">
+                        <Tabs
+                            value={tab}
+                            onValueChange={value =>
+                                onSelectTab(value as WorkspaceTab)
+                            }
+                        >
+                            <TabsList
+                                className="w-max min-w-full justify-start gap-1"
+                                aria-label="Project workspace sections"
+                            >
+                                {PRIMARY_TABS.map(
+                                    ({ id, label, icon: Icon }) => (
+                                        <TabsTrigger
+                                            key={id}
+                                            value={id}
+                                            className="flex-none gap-1.5 px-3 data-[state=active]:text-primary dark:data-[state=active]:text-primary"
+                                        >
+                                            <Icon className="h-4 w-4" />
+                                            <span className="text-sm font-medium">
+                                                {label}
+                                            </span>
+                                        </TabsTrigger>
+                                    ),
+                                )}
+                            </TabsList>
+                        </Tabs>
+                    </div>
+
+                    {sections.length > 0 && activeSection && (
+                        <div className="-mx-1 overflow-x-auto px-1">
+                            <Tabs
+                                value={activeSection}
+                                onValueChange={value =>
+                                    onSelectSection(
+                                        value as WorkspaceSection,
+                                    )
+                                }
+                            >
+                                <TabsList
+                                    className="w-max justify-start gap-1"
+                                    aria-label="Project workspace secondary sections"
+                                >
+                                    {sections.map(sectionId => {
+                                        const {
+                                            label,
+                                            icon: Icon,
+                                        } = SECTION_META[sectionId];
+
+                                        return (
+                                            <TabsTrigger
+                                                key={sectionId}
+                                                value={sectionId}
+                                                className="flex-none gap-1.5 px-3 data-[state=active]:text-primary dark:data-[state=active]:text-primary"
+                                            >
+                                                <Icon className="h-3.5 w-3.5" />
+                                                <span className="text-sm">
+                                                    {label}
+                                                </span>
+                                            </TabsTrigger>
+                                        );
+                                    })}
+                                </TabsList>
+                            </Tabs>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <div className="min-w-0">{children}</div>
+        </div>
+    );
+}
