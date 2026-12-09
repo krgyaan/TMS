@@ -7,6 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import {
+    getHttpStatus,
+    isBlockingOverviewError,
+} from "../helpers/overviewDisplay";
 
 const ORDER_NATURE_LABELS: Record<string, string> = {
     supply: "Supply",
@@ -20,9 +24,11 @@ function getOrderNatureLabel(value: string | null | undefined): string | null {
 }
 
 function getErrorMessage(error: unknown): string {
-    const status = (error as { response?: { status?: number } } | null)?.response
-        ?.status;
+    const status = getHttpStatus(error);
 
+    if (status === 401) {
+        return "Your session has expired. Please sign in again.";
+    }
     if (status === 403) {
         return "You do not have access to this project's details.";
     }
@@ -55,7 +61,9 @@ export function ProjectWorkspaceHeader({
     const { data: overview, isLoading, isError, error, refetch } =
         useProjectOverview(resolvedProjectId);
 
-    const project = overview?.project;
+    const blockingError =
+        isError && (isBlockingOverviewError(error) || !overview);
+    const project = blockingError ? null : overview?.project;
     const projectName = project?.projectName?.trim()
         ? project.projectName
         : validProjectId
@@ -64,9 +72,9 @@ export function ProjectWorkspaceHeader({
     const projectCode = project?.projectCode?.trim() || null;
     const teamName = project?.teamName?.trim() || null;
     const poNo = project?.poNo?.trim() || null;
-    const orderNature = getOrderNatureLabel(
-        overview?.woBasicDetail?.orderNature,
-    );
+    const orderNature = blockingError
+        ? null
+        : getOrderNatureLabel(overview?.woBasicDetail?.orderNature);
 
     return (
         <div className="min-w-0">
@@ -152,10 +160,23 @@ export function ProjectWorkspaceHeader({
             )}
 
             {validProjectId && isError && (
-                <Alert variant="destructive" className="mt-3">
+                <Alert
+                    variant={
+                        blockingError || !overview?.project
+                            ? "destructive"
+                            : "default"
+                    }
+                    className="mt-3"
+                >
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        <span>{getErrorMessage(error)}</span>
+                        <span>
+                            {blockingError
+                                ? getErrorMessage(error)
+                                : overview?.project
+                                  ? "Project details could not be refreshed. Displayed information may be stale."
+                                  : getErrorMessage(error)}
+                        </span>
                         <Button
                             variant="outline"
                             size="sm"

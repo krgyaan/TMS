@@ -1,18 +1,5 @@
-import type { ReactNode } from "react";
-import {
-    Banknote,
-    ClipboardList,
-    FileText,
-    Folder,
-    Hammer,
-    LayoutDashboard,
-    Package,
-    Receipt,
-    ShieldCheck,
-    ShoppingCart,
-    Wallet,
-    type LucideIcon,
-} from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import { Banknote, ClipboardList, FileText, Folder, Hammer, LayoutDashboard, Package, Receipt, ShieldCheck, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -77,20 +64,36 @@ export function ProjectWorkspaceTabs({
 }: ProjectWorkspaceTabsProps) {
     const sections = getWorkspaceSections(tab, canReadRfq);
     const activeSection = section ?? sections[0];
+    const shellRef = useRef<HTMLDivElement>(null);
+
+    const resetScroll = () => {
+        if (typeof window === "undefined") return;
+        window.requestAnimationFrame(() => {
+            shellRef.current?.scrollIntoView({ block: "start" });
+        });
+    };
+
+    const handleTabChange = (value: string) => {
+        onSelectTab(value as WorkspaceTab);
+        resetScroll();
+    };
+
+    const handleSectionChange = (value: string) => {
+        onSelectSection(value as WorkspaceSection);
+        resetScroll();
+    };
 
     return (
         <div className="space-y-4">
-            <div className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-3 pt-3">
+            <div
+                ref={shellRef}
+                className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-2 pt-2"
+            >
                 {header}
 
-                <div className="mt-3 space-y-3">
-                    <div className="-mx-1 overflow-x-auto px-1">
-                        <Tabs
-                            value={tab}
-                            onValueChange={value =>
-                                onSelectTab(value as WorkspaceTab)
-                            }
-                        >
+                <div className="mt-2 space-y-2">
+                    <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1">
+                        <Tabs value={tab} onValueChange={handleTabChange}>
                             <TabsList
                                 className="w-max min-w-full justify-start gap-1"
                                 aria-label="Project workspace sections"
@@ -114,14 +117,10 @@ export function ProjectWorkspaceTabs({
                     </div>
 
                     {sections.length > 0 && activeSection && (
-                        <div className="-mx-1 overflow-x-auto px-1">
+                        <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1">
                             <Tabs
                                 value={activeSection}
-                                onValueChange={value =>
-                                    onSelectSection(
-                                        value as WorkspaceSection,
-                                    )
-                                }
+                                onValueChange={handleSectionChange}
                             >
                                 <TabsList
                                     className="w-max justify-start gap-1"

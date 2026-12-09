@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Plus, Eye } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
@@ -16,6 +15,14 @@ import { getShortId } from "@/lib/id-utils";
 import { useProjectSaleInvoices } from "@/hooks/api/useSaleInvoices";
 import { Button } from "@/components/ui/button";
 import type { SaleInvoiceRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 
 interface SaleInvoicesSectionProps {
     projectId: number | null;
@@ -26,7 +33,7 @@ export const SaleInvoicesSection: React.FC<SaleInvoicesSectionProps> = ({
 }) => {
     const navigate = useNavigate();
     const [siGridApi, setSiGridApi] = useState<GridApi | null>(null);
-    const { data, isLoading } = useProjectSaleInvoices(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectSaleInvoices(projectId!);
 
     const saleInvoices = data?.saleInvoices ?? [];
 
@@ -113,50 +120,65 @@ export const SaleInvoicesSection: React.FC<SaleInvoicesSectionProps> = ({
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Sale Invoices"
+                description="Sale invoices raised for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            Sale Invoices
-                        </CardTitle>
-                        <CardAction>
-                            <Button size="sm" variant="default" onClick={() => navigate(paths.operations.raiseSaleInvoiceForm(projectId))}>
-                                <Plus className="mr-1.5 h-4 w-4" />
-                                Raise Sale Invoice
-                            </Button>
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {saleInvoices.length} invoice{saleInvoices.length !== 1 ? 's' : ''} found
-                    </CardDescription>
-                </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-                <DataTable
-                    data={saleInvoices}
-                    columnDefs={siColumns}
-                    onGridReady={(params) => setSiGridApi(params.api)}
-                    gridOptions={{
-                        pagination: true,
-                        paginationPageSize: 10,
-                        domLayout: 'autoHeight',
-                    }}
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="Sale Invoices"
+                    description={`${saleInvoices.length} invoice${saleInvoices.length !== 1 ? "s" : ""} found`}
+                    actions={
+                        <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() =>
+                                navigate(
+                                    paths.operations.raiseSaleInvoiceForm(
+                                        projectId,
+                                    ),
+                                )
+                            }
+                        >
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Raise Sale Invoice
+                        </Button>
+                    }
                 />
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
+                {saleInvoices.length > 0 ? (
+                    <DataTable
+                        data={saleInvoices}
+                        columnDefs={siColumns}
+                        onGridReady={params => setSiGridApi(params.api)}
+                        gridOptions={{
+                            pagination: true,
+                            paginationPageSize: 10,
+                            domLayout: "autoHeight",
+                        }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No sale invoices"
+                        description="No sale invoices have been raised for this project."
+                    />
+                )}
             </CardContent>
         </Card>
     );

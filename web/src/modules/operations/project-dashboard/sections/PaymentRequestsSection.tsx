@@ -1,10 +1,9 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import DataTable from "@/components/ui/data-table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectPaymentRequests } from "@/hooks/api/useProjectPaymentRequests";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
@@ -17,6 +16,14 @@ import { Edit, Eye } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PAYMENT_AGAINST_LABELS } from "@/modules/operations/payment-requests/constants";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 
 interface PaymentRequestsSectionProps {
     projectId: number | null;
@@ -27,7 +34,7 @@ export const PaymentRequestsSection: React.FC<PaymentRequestsSectionProps> = ({
 }) => {
     const navigate = useNavigate();
     const [prGridApi, setPrGridApi] = useState<GridApi | null>(null);
-    const { data, isLoading } = useProjectPaymentRequests(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectPaymentRequests(projectId!);
 
     const paymentRequests = data ?? [];
 
@@ -131,45 +138,54 @@ export const PaymentRequestsSection: React.FC<PaymentRequestsSectionProps> = ({
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Payment Requests"
+                description="Payment requests raised for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <>
             <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                    <div className="w-full">
-                        <div className="flex justify-between items-center gap-2">
-                            <CardTitle className="text-base font-semibold">
-                                Payment Requests
-                            </CardTitle>
-                        </div>
-                        <CardDescription>
-                            {paymentRequests.length} request{paymentRequests.length !== 1 ? 's' : ''} found
-                        </CardDescription>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                    <DataTable
-                        data={paymentRequests}
-                        columnDefs={prColumns}
-                        onGridReady={(params) => setPrGridApi(params.api)}
-                        gridOptions={{
-                            pagination: true,
-                            paginationPageSize: 10,
-                            domLayout: 'autoHeight',
-                        }}
+                <CardHeader className="pb-4">
+                    <WorkspaceSectionHeader
+                        title="Payment Requests"
+                        description={`${paymentRequests.length} request${paymentRequests.length !== 1 ? "s" : ""} found`}
                     />
+                </CardHeader>
+                <CardContent className="space-y-4 pt-0">
+                    {isError && (
+                        <WorkspaceStaleAlert
+                            onRetry={() => void refetch()}
+                        />
+                    )}
+                    {paymentRequests.length > 0 ? (
+                        <DataTable
+                            data={paymentRequests}
+                            columnDefs={prColumns}
+                            onGridReady={params =>
+                                setPrGridApi(params.api)
+                            }
+                            gridOptions={{
+                                pagination: true,
+                                paginationPageSize: 10,
+                                domLayout: "autoHeight",
+                            }}
+                        />
+                    ) : (
+                        <WorkspaceSectionEmpty
+                            title="No payment requests"
+                            description="No payment requests have been raised for this project."
+                        />
+                    )}
                 </CardContent>
             </Card>
 

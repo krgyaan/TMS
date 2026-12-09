@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Edit, Eye, FileText, History, Plus } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
@@ -19,6 +18,14 @@ import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { Button } from "@/components/ui/button";
 import type { PurchaseOrderRow } from "../helpers/purchaseOrder.types";
 import { OrderProgressCell } from "@/components/OrderProgressCell";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 
 interface PurchaseOrdersSectionProps {
     projectId: number | null;
@@ -31,7 +38,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
 }) => {
     const navigate = useNavigate();
     const [poGridApi, setPoGridApi] = useState<GridApi | null>(null);
-    const { data, isLoading } = useProjectPurchaseOrders(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectPurchaseOrders(projectId!);
     const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
     const purchaseOrders = data?.purchaseOrders ?? [];
@@ -329,55 +336,66 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Purchase Orders"
+                description="Purchase orders raised for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            Purchase Orders
-                        </CardTitle>
-                        <CardAction>
-                            <Button
-                                size="sm"
-                                variant="default"
-                                disabled={!hasWC}
-                                onClick={() => navigate(paths.operations.raisePoForm(projectId))}
-                            >
-                                <Plus className="mr-1.5 h-4 w-4" />
-                                Raise Purchase Order
-                            </Button>
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {purchaseOrders.length} order{purchaseOrders.length !== 1 ? 's' : ''} found
-                    </CardDescription>
-                </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-                <DataTable
-                    data={purchaseOrders}
-                    columnDefs={poColumns}
-                    onGridReady={(params) => setPoGridApi(params.api)}
-                    gridOptions={{
-                        pagination: true,
-                        paginationPageSize: 10,
-                        domLayout: 'autoHeight',
-                    }}
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="Purchase Orders"
+                    description={`${purchaseOrders.length} order${purchaseOrders.length !== 1 ? "s" : ""} found`}
+                    actions={
+                        <Button
+                            size="sm"
+                            variant="default"
+                            disabled={!hasWC}
+                            onClick={() =>
+                                navigate(
+                                    paths.operations.raisePoForm(projectId),
+                                )
+                            }
+                        >
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Raise Purchase Order
+                        </Button>
+                    }
                 />
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert
+                        onRetry={() => void refetch()}
+                    />
+                )}
+                {purchaseOrders.length > 0 ? (
+                    <DataTable
+                        data={purchaseOrders}
+                        columnDefs={poColumns}
+                        onGridReady={params => setPoGridApi(params.api)}
+                        gridOptions={{
+                            pagination: true,
+                            paginationPageSize: 10,
+                            domLayout: "autoHeight",
+                        }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No purchase orders"
+                        description="No purchase orders have been raised for this project."
+                    />
+                )}
             </CardContent>
         </Card>
     );
