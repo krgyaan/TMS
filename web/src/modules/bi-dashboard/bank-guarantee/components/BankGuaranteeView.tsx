@@ -56,8 +56,6 @@ const hasNumber = (value: unknown): boolean =>
 
 const hasDate = (value?: string | Date | null): boolean => !!value && formatDate(value) !== '—';
 
-const hasFile = (file?: string | string[] | null): boolean => parseFilePaths(file).length > 0;
-
 const formatDbDateTime = (value?: string | Date | null): string => {
     if (!value) return '—';
     if (value instanceof Date) return formatDateTime(value);
@@ -151,10 +149,9 @@ const field = (label: string, value: React.ReactNode, filled: boolean): ViewFiel
 });
 
 const InfoRows = ({ fields }: { fields: ViewField[] }) => {
-    const visible = fields.filter((f) => f.filled);
     const pairs: ViewField[][] = [];
-    for (let i = 0; i < visible.length; i += 2) {
-        pairs.push(visible.slice(i, i + 2));
+    for (let i = 0; i < fields.length; i += 2) {
+        pairs.push(fields.slice(i, i + 2));
     }
     return (
         <>
@@ -162,9 +159,9 @@ const InfoRows = ({ fields }: { fields: ViewField[] }) => {
                 <DataRow
                     key={index}
                     label1={pair[0].label}
-                    value1={pair[0].value}
+                    value1={pair[0].filled ? pair[0].value : '—'}
                     label2={pair[1]?.label}
-                    value2={pair[1]?.value}
+                    value2={pair[1] ? (pair[1].filled ? pair[1].value : '—') : undefined}
                 />
             ))}
         </>
@@ -182,9 +179,6 @@ const StepSection = ({
     fields: ViewField[];
     isLast?: boolean;
 }) => {
-    const visible = fields.filter((f) => f.filled);
-    if (visible.length === 0) return null;
-
     return (
         <div className="flex gap-4">
             <div className="flex w-8 shrink-0 flex-col items-center">
@@ -200,7 +194,7 @@ const StepSection = ({
                     </div>
                     <Table>
                         <TableBody>
-                            <InfoRows fields={visible} />
+                            <InfoRows fields={fields} />
                         </TableBody>
                     </Table>
                 </div>
@@ -294,6 +288,10 @@ export function BankGuaranteeView({
     const clientEmails = [data.bgClientUser, data.bgClientCp, data.bgClientFin].filter(Boolean).join(', ');
     const authorizationPersons = parseAuthorizationPersons(data.authorizationPersons);
     const approvalRemarks = data.tlApprovalRemarks || data.tlRejectedRemarks || data.tlIncompleteRemarks || null;
+    const tlStatus = String(data.tlApprovalStatus || '').toUpperCase();
+    const tlApprovedByLabel = tlStatus === 'REJECTED' ? 'Rejected By' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete By' : tlStatus === 'APPROVED' ? 'Approved By' : 'Reviewed By';
+    const tlApprovedAtLabel = tlStatus === 'REJECTED' ? 'Rejected At' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete At' : tlStatus === 'APPROVED' ? 'Approved At' : 'Reviewed At';
+    const tlRemarksLabel = tlStatus === 'REJECTED' ? 'Rejection Remarks' : tlStatus === 'INCOMPLETE' ? 'Incomplete Remarks' : tlStatus === 'APPROVED' ? 'Approval Remarks' : 'Remarks';
 
     const requestFields: ViewField[] = [
         field('Request ID', data.requestId ?? '—', true),
@@ -368,18 +366,22 @@ export function BankGuaranteeView({
         ),
         field('Docket No', courierDetails?.docketNo || data.docketNo || '—', true),
         field('Courier Documents', <FileLink file={courierDocs} />, true),
+        field(
+            'Approval Status',
+            hasText(data.tlApprovalStatus) ? <Badge variant="outline">{data.tlApprovalStatus}</Badge> : '—',
+            true
+        ),
+        field(tlApprovedByLabel, data.tlApprovedBy ?? '—', true),
+        field(tlApprovedAtLabel, data.tlApprovedAt ? formatDbDateTime(data.tlApprovedAt) : '—', true),
+        field(tlRemarksLabel, approvalRemarks || '—', true),
     ];
 
     const form1Fields: ViewField[] = [
-        field('Approval Status', <Badge variant="outline">{data.tlApprovalStatus}</Badge>, hasText(data.tlApprovalStatus)),
-        field('Approval Remarks', approvalRemarks, hasText(approvalRemarks)),
-        field('Approved By', data.tlApprovedBy, hasText(data.tlApprovedBy)),
-        field('Approved At', data.tlApprovedAt ? formatDbDateTime(data.tlApprovedAt) : null, hasDate(data.tlApprovedAt)),
         field('Approve BG', data.approveBg, hasText(data.approveBg)),
         field('Rejection Reasons', data.reasonReq, hasText(data.reasonReq)),
-        field('BG Format (Uploaded by Imran)', <FileLink file={data.bgFormatTe} />, hasFile(data.bgFormatTe)),
-        field('BG Format by Accounts', <FileLink file={data.bgFormatTl} />, hasFile(data.bgFormatTl)),
-        field('Prefilled Forms (Signed)', <FileLink file={data.prefilledSignedBg} />, hasFile(data.prefilledSignedBg)),
+        field('BG Format (Uploaded by Imran)', <FileLink file={data.bgFormatTe} />, true),
+        field('BG Format by Accounts', <FileLink file={data.bgFormatTl} />, true),
+        field('Prefilled Forms (Signed)', <FileLink file={data.prefilledSignedBg} />, true),
         field(
             'Bank Mail Ids',
             data.bankMailIds?.length ? data.bankMailIds.join(', ') : null,
@@ -390,10 +392,10 @@ export function BankGuaranteeView({
             data.bankMailIdsCc?.length ? data.bankMailIdsCc.join(', ') : null,
             Array.isArray(data.bankMailIdsCc) && data.bankMailIdsCc.length > 0
         ),
-        field('Cover Letter (Generated)', <FileLink file={data.coverLetterDocx} />, hasFile(data.coverLetterDocx)),
-        field('Prefilled BG Application (Generated)', <FileLink file={data.prefilledAppDocx} />, hasFile(data.prefilledAppDocx)),
-        field('Authorization Letter (Generated)', <FileLink file={data.authorizationLetterDocx} />, hasFile(data.authorizationLetterDocx)),
-        field('Envelope Slip (Generated)', <FileLink file={data.envelopeSlip} />, hasFile(data.envelopeSlip)),
+        field('Cover Letter (Generated)', <FileLink file={data.coverLetterDocx} />, true),
+        field('Prefilled BG Application (Generated)', <FileLink file={data.prefilledAppDocx} />, true),
+        field('Authorization Letter (Generated)', <FileLink file={data.authorizationLetterDocx} />, true),
+        field('Envelope Slip (Generated)', <FileLink file={data.envelopeSlip} />, true),
         field(
             'Authorization Persons',
             authorizationPersons
@@ -409,8 +411,8 @@ export function BankGuaranteeView({
         field('BG Date', data.bgDate ? formatDate(data.bgDate) : null, hasDate(data.bgDate)),
         field('Validity Date', data.validityDate ? formatDate(data.validityDate) : null, hasDate(data.validityDate)),
         field('Claim Expiry Date', claimExpiry ? formatDate(claimExpiry) : null, hasDate(claimExpiry)),
-        field('BG Upload', <FileLink file={data.bgUpload} />, hasFile(data.bgUpload)),
-        field('Signed Covering Letter', <FileLink file={data.bgSignedCoveringLetter} />, hasFile(data.bgSignedCoveringLetter)),
+        field('BG Upload', <FileLink file={data.bgUpload} />, true),
+        field('Signed Covering Letter', <FileLink file={data.bgSignedCoveringLetter} />, true),
         field('Accounts Form 2 Remarks', data.bg2Remark, hasText(data.bg2Remark)),
     ];
 
@@ -424,8 +426,8 @@ export function BankGuaranteeView({
         ),
         field('FDR Validity', data.fdrValidity ? formatDate(data.fdrValidity) : null, hasDate(data.fdrValidity)),
         field('FDR ROI', data.fdrRoi ? `${Number(data.fdrRoi)}%` : null, hasNumber(data.fdrRoi)),
-        field('FDR Copy', <FileLink file={data.fdrCopy} />, hasFile(data.fdrCopy)),
-        field('SFMS Confirmation', <FileLink file={data.sfmsConf} />, hasFile(data.sfmsConf)),
+        field('FDR Copy', <FileLink file={data.fdrCopy} />, true),
+        field('SFMS Confirmation', <FileLink file={data.sfmsConf} />, true),
         field(
             'BG Charges Paid',
             <span className="font-semibold">{formatINR(Number(data.bgChargeDeducted))}</span>,
@@ -457,18 +459,18 @@ export function BankGuaranteeView({
         field('Extended Validity Date', data.extendedValidityDate ? formatDate(data.extendedValidityDate) : null, hasDate(data.extendedValidityDate)),
         field('Extended Claim Expiry Date', data.extendedClaimExpiryDate ? formatDate(data.extendedClaimExpiryDate) : null, hasDate(data.extendedClaimExpiryDate)),
         field('Extended Bank Name', data.extendedBankName, hasText(data.extendedBankName)),
-        field('Extension Letter', <FileLink file={data.extensionLetterPath} />, hasFile(data.extensionLetterPath)),
+        field('Extension Letter', <FileLink file={data.extensionLetterPath} />, true),
     ];
 
     const cancellationFields: ViewField[] = [
         field('Return Courier Docket No', data.courierNo, hasText(data.courierNo)),
-        field('Return Courier Slip', <FileLink file={data.docketSlip} />, hasFile(data.docketSlip)),
+        field('Return Courier Slip', <FileLink file={data.docketSlip} />, true),
         field(
             'Cancellation Request Letter',
             <FileLink file={data.stampCoveringLetter || data.cancellationLetterPath} />,
-            hasFile(data.stampCoveringLetter || data.cancellationLetterPath)
+            true
         ),
-        field('BG Cancellation Confirmation', <FileLink file={data.cancellConfirm} />, hasFile(data.cancellConfirm)),
+        field('BG Cancellation Confirmation', <FileLink file={data.cancellConfirm} />, true),
         field('FDR Cancellation Date', data.bgFdrCancelDate ? formatDate(data.bgFdrCancelDate) : null, hasDate(data.bgFdrCancelDate)),
         field('Cancelled FDR Amount', data.bgFdrCancelAmount ? formatINR(Number(data.bgFdrCancelAmount)) : null, hasNumber(data.bgFdrCancelAmount)),
         field('Bank Reference No', data.bgFdrCancelRefNo, hasText(data.bgFdrCancelRefNo)),
@@ -487,7 +489,7 @@ export function BankGuaranteeView({
         { title: 'Return & Cancellation', fields: cancellationFields, show: !!hasCancellationInfo },
     ];
 
-    const visibleSteps = steps.filter((s) => s.show && s.fields.some((f) => f.filled));
+    const visibleSteps = steps;
 
     return (
         <Card className={className}>
