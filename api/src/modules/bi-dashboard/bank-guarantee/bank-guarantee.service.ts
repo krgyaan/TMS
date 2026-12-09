@@ -2328,10 +2328,6 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         this.logger.log(`Old BG updated: request ${requestId}, instrument ${instrument.id} (BG No. ${bgNo})`);
 
-        await this.operationNotification.notifyBgUpdated(instrument.id, {
-            updatedByName: user?.name ?? null,
-        });
-
         return { requestId, instrumentId: instrument.id };
     }
 
@@ -2990,6 +2986,9 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 bgPo: instrumentBgDetails.bgPo,
                 bankMailIds: instrumentBgDetails.bankMailIds,
                 bankMailIdsCc: instrumentBgDetails.bankMailIdsCc,
+                authorizationPersons: instrumentBgDetails.authorizationPersons,
+                uniqueCode: instrumentBgDetails.uniqueCode,
+                uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
                 bgClientUser: instrumentBgDetails.bgClientUser,
                 bgClientCp: instrumentBgDetails.bgClientCp,
                 bgClientFin: instrumentBgDetails.bgClientFin,
@@ -3119,6 +3118,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 bgBankAccName: instrumentBgDetails.bgBankAccName,
                 bankMailIds: instrumentBgDetails.bankMailIds,
                 bankMailIdsCc: instrumentBgDetails.bankMailIdsCc,
+                uniqueCode: instrumentBgDetails.uniqueCode,
+                uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
                 courierNo: instrumentBgDetails.courierNo,
                 stampCharges: instrumentBgDetails.stampCharges,
                 // Accounts Form 1 (request to bank)
@@ -3320,6 +3321,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             bgBankAccName: result.bgBankAccName,
             bankMailIds: result.bankMailIds ?? [],
             bankMailIdsCc: result.bankMailIdsCc ?? [],
+            uniqueCode: result.uniqueCode,
+            uniqueAdviceMessage: result.uniqueAdviceMessage,
             courierNo: result.courierNo,
             courierAddress: result.courierAddress,
             courierAddressJson: (result.courierAddressJson ?? null) as Record<string, any> | null,
