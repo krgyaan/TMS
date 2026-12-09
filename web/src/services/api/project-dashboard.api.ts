@@ -1,5 +1,6 @@
 import { BaseApiService } from './base.service';
 import type { ProjectMasterListRow } from "@/modules/shared/master-project/helpers/projectMaster.types";
+import type { ProjectOverviewFinancials } from "@/modules/operations/project-dashboard/helpers/overviewFinancials";
 import type { PaginatedResult } from "@/types/api.types";
 
 export interface ProjectListFilters {
@@ -15,7 +16,7 @@ class ProjectDashboardApiService extends BaseApiService {
         super('/projects');
     }
 
-    async getOverview(id: number): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any }> {
+    async getOverview(id: number): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any; financials?: ProjectOverviewFinancials }> {
         return this.get(`/${id}/overview`);
     }
 

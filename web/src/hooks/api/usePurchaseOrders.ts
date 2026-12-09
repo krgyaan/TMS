@@ -1,6 +1,6 @@
 import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
-import { overviewInvalidationKey } from "./projectDashboard.keys";
+import { overviewInvalidationKey, projectIdFromPayload } from "./projectDashboard.keys";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const purchaseOrderKeys = {
@@ -129,8 +129,17 @@ export const useCreatePurchaseOrder = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (data: CreatePurchaseOrderDTO) => purchaseOrderApi.createPurchaseOrder(data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Create is normally unapproved, but refreshing the approved
+            // procurement aggregate keeps the overview truthful for any
+            // approval-on-create or pre-approved flow.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables),
+                ),
+            });
         },
     });
 };
@@ -140,8 +149,16 @@ export const useUpdatePurchaseOrder = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdatePurchaseOrderDTO }) =>
             purchaseOrderApi.updatePurchaseOrder(id, data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Approved POs can be edited (amounts, category, extra charges), all
+            // of which change the category-wise approved procurement breakdown.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables.data),
+                ),
+            });
         },
     });
 };

@@ -1,6 +1,6 @@
 import { formatINR } from "@/hooks/useINRFormatter";
 
-export const UNAVAILABLE_AMOUNT = "—";
+export const UNAVAILABLE_AMOUNT = "0";
 
 /**
  * Converts an API numeric value (number or decimal string) to a finite number.
