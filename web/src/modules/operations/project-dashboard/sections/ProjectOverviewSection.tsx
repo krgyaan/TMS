@@ -1,24 +1,20 @@
-import type { ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { formatDate } from "@/hooks/useFormatedDate";
 
+import { approvedProcurementTotal } from "../helpers/overviewFinancials";
 import {
     formatProjectAmount,
     getHttpStatus,
     isBlockingOverviewError,
+    UNAVAILABLE_AMOUNT,
 } from "../helpers/overviewDisplay";
 
 interface ProjectOverviewSectionProps {
@@ -65,10 +61,15 @@ const BUDGET_LINES: Array<{
     { key: "budgetSupply", label: "Supply" },
     { key: "budgetService", label: "Service" },
     { key: "budgetFreight", label: "Freight" },
-    { key: "budgetAdmin", label: "Administration" },
-    { key: "budgetBuybackSale", label: "Buyback / Sale" },
-    { key: "budgetGemCharges", label: "GEM Charges" },
+    { key: "budgetAdmin", label: "Admin/Misc." },
+    { key: "budgetBuybackSale", label: "Buyback/Sales" },
+    { key: "budgetGemCharges", label: "GeM Charges" },
 ];
+
+interface FinancialFieldRow {
+    label: string;
+    value: string;
+}
 
 function getOverviewErrorMessage(error: unknown): string {
     const status = getHttpStatus(error);
@@ -92,97 +93,6 @@ function daysRemaining(dateStr: string | null | undefined): number | null {
     today.setHours(0, 0, 0, 0);
     return Math.ceil(
         (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-    );
-}
-
-function KpiCard({
-    label,
-    subLabel,
-    value,
-}: {
-    label: string;
-    subLabel: string;
-    value: string;
-}) {
-    return (
-        <div className="min-w-0 rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {label}
-            </p>
-            <p
-                className="mt-2 truncate text-xl font-semibold tabular-nums text-foreground"
-                title={value}
-            >
-                {value}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">{subLabel}</p>
-        </div>
-    );
-}
-
-function BudgetBreakdown({
-    woBasicDetail,
-}: {
-    woBasicDetail: OverviewWoBasicDetail;
-}) {
-    return (
-        <Card>
-            <CardHeader className="pb-3">
-                <CardTitle className="text-base font-semibold">
-                    Budget Breakdown
-                </CardTitle>
-                <CardDescription>
-                    Pre-GST budget lines and the recorded total budget
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 pt-0">
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-                    {BUDGET_LINES.map(line => (
-                        <div
-                            key={line.key}
-                            className="flex items-center justify-between gap-3 text-sm"
-                        >
-                            <dt className="text-muted-foreground">
-                                {line.label}
-                            </dt>
-                            <dd className="font-mono tabular-nums text-foreground">
-                                {formatProjectAmount(woBasicDetail[line.key])}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-
-                <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
-                    <span className="font-medium text-foreground">
-                        Total Budget
-                    </span>
-                    <span className="font-semibold tabular-nums text-foreground">
-                        {formatProjectAmount(woBasicDetail.budget)}
-                    </span>
-                </div>
-                <p className="pt-2 text-xs text-muted-foreground">
-                    Pre-GST. The total is shown as recorded and is not
-                    recomputed from the individual lines.
-                </p>
-            </CardContent>
-        </Card>
-    );
-}
-
-function InfoField({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="min-w-0 space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {label}
-            </p>
-            <div className="text-sm text-foreground">{children}</div>
-        </div>
     );
 }
 
@@ -283,65 +193,103 @@ function LdDetails({
     );
 }
 
-function ProjectInformationPanel({
+function ProjectInformationCard({
     tender,
     woBasicDetail,
     woDetail,
     infoSheet,
+    hasWoBasicDetails,
 }: {
     tender: OverviewTender | null;
     woBasicDetail: OverviewWoBasicDetail;
     woDetail: OverviewWoDetail;
     infoSheet: OverviewTenderInfo;
+    hasWoBasicDetails: boolean;
 }) {
+    const rows: FinancialFieldRow[] = [
+        {
+            label: "WO Value (Pre-GST)",
+            value: formatProjectAmount(woBasicDetail.woValuePreGst)
+        },
+        {
+            label: "WO Value (GST)",
+            value: formatProjectAmount(woBasicDetail.woValueGstAmt)
+        },
+        {
+            label: "Total Budget",
+            value: formatProjectAmount(woBasicDetail.budget)
+        },
+        {
+            label: "Expenses Done",
+            value: formatProjectAmount(woBasicDetail.expenses_done)
+        },
+        {
+            label: "PO Raised",
+            value: formatProjectAmount(woBasicDetail.poRaised)
+        },
+        {
+            label: "WO Raised",
+            value: formatProjectAmount(woBasicDetail.woRaised)
+        },
+        {
+            label: "Planned GP",
+            value: UNAVAILABLE_AMOUNT
+        },
+        {
+            label: "Actual GP",
+            value: UNAVAILABLE_AMOUNT
+        },
+    ];
+
     return (
         <Card>
-            <CardHeader className="pb-3">
-                <CardTitle className="text-base font-semibold">
-                    Project Information
-                </CardTitle>
-                <CardDescription>
-                    Tender linkage, tax and liquidated damages
-                </CardDescription>
+            <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-base font-semibold">
+                        Project Information
+                    </CardTitle>
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                        {tender ? (
+                            <Badge variant="secondary">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
+                        ) : (
+                            <Badge variant="outline">Tender Not Linked</Badge>
+                        )}
+                    </div>
+                </div>
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <InfoField label="Tender">
-                        {tender ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant="secondary">Linked</Badge>
-                                <span className="font-mono text-sm">
-                                    {tender.tenderNumber ||
-                                        (tender.id ? `#${tender.id}` : "—")}
-                                </span>
-                            </div>
-                        ) : (
-                            <div className="space-y-1">
-                                <Badge variant="outline">Not Linked</Badge>
-                                <p className="text-xs text-muted-foreground">
-                                    Tender-derived information is unavailable
-                                    for this project.
-                                </p>
-                            </div>
-                        )}
-                    </InfoField>
-
-                    <InfoField label="WO GST">
-                        <span className="font-mono tabular-nums">
-                            {formatProjectAmount(woBasicDetail.woValueGstAmt)}
-                        </span>
-                    </InfoField>
-
-                    <InfoField label="Approved Imprests">
-                        <span className="font-mono tabular-nums">
-                            {formatProjectAmount(woBasicDetail.expenses_done)}
-                        </span>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Approved employee imprests only; not total project
-                            expenses.
-                        </p>
-                    </InfoField>
+                <div className="overflow-x-auto">
+                    <Table className="min-w-[560px]">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Field</TableHead>
+                                <TableHead className="text-right">
+                                    Amount
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {rows.map(row => (
+                                <TableRow key={row.label}>
+                                    <TableCell className="font-medium text-foreground">
+                                        {row.label}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-foreground">
+                                        {row.value}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
                 </div>
+
+                {!hasWoBasicDetails && (
+                    <p className="text-xs text-muted-foreground">
+                        WO basic details are not configured for this project
+                        yet. WO value and budget fields are unavailable until
+                        they are added.
+                    </p>
+                )}
 
                 <div className="border-t border-border pt-4">
                     <LdDetails infoSheet={infoSheet} woDetail={woDetail} />
@@ -351,25 +299,114 @@ function ProjectInformationPanel({
     );
 }
 
-function OverviewSkeleton() {
+function BudgetBreakdownCard({
+    woBasicDetail,
+}: {
+    woBasicDetail: OverviewWoBasicDetail;
+}) {
+    const approvedProcurement = approvedProcurementTotal(
+        woBasicDetail.poRaised,
+        woBasicDetail.woRaised,
+    );
+
     return (
         <Card>
-            <CardHeader className="pb-3">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-4 w-64" />
+            <CardHeader>
+                <CardTitle className="text-base font-semibold">
+                    Budget Breakdown
+                </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {Array.from({ length: 4 }).map((_, index) => (
-                        <Skeleton key={index} className="h-24 rounded-xl" />
-                    ))}
-                </div>
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <Skeleton className="h-56 rounded-xl" />
-                    <Skeleton className="h-56 rounded-xl" />
+            <CardContent className="space-y-3 pt-0">
+                <div className="overflow-x-auto">
+                    <Table className="min-w-[720px]">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Type</TableHead>
+                                <TableHead className="text-right bg-green-400/20 dark:bg-green-400/10">
+                                    Budget
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Approved PO/WO
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Payment Done
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Invoice Received
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {BUDGET_LINES.map(line => (
+                                <TableRow key={line.key}>
+                                    <TableCell className="font-medium text-foreground">
+                                        {line.label}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums bg-green-400/20 dark:bg-green-400/10">
+                                        {formatProjectAmount(
+                                            woBasicDetail[line.key],
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                        {UNAVAILABLE_AMOUNT}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell className="font-semibold text-foreground">
+                                    Total
+                                </TableCell>
+                                <TableCell  className="bg-green-400/20 dark:bg-green-400/10 text-right font-mono font-semibold tabular-nums text-foreground">
+                                    {formatProjectAmount(woBasicDetail.budget)}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
+                                    {formatProjectAmount(approvedProcurement)}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
+                                    {UNAVAILABLE_AMOUNT}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
+                                    {UNAVAILABLE_AMOUNT}
+                                </TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
                 </div>
             </CardContent>
         </Card>
+    );
+}
+
+function OverviewSkeleton() {
+    return (
+        <div className="space-y-4">
+            <Card>
+                <CardHeader className="pb-3">
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                    <Skeleton className="h-64 rounded-xl" />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="pb-3">
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                    <Skeleton className="h-64 rounded-xl" />
+                </CardContent>
+            </Card>
+        </div>
     );
 }
 
@@ -448,45 +485,15 @@ export function ProjectOverviewSection({
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <KpiCard
-                    label="WO Value"
-                    subLabel="Pre-GST"
-                    value={formatProjectAmount(woBasicDetail.woValuePreGst)}
-                />
-                <KpiCard
-                    label="Total Budget"
-                    subLabel="Pre-GST"
-                    value={formatProjectAmount(woBasicDetail.budget)}
-                />
-                <KpiCard
-                    label="Approved PO Value"
-                    subLabel="Including GST"
-                    value={formatProjectAmount(woBasicDetail.poRaised)}
-                />
-                <KpiCard
-                    label="Approved VWO Value"
-                    subLabel="Including GST"
-                    value={formatProjectAmount(woBasicDetail.woRaised)}
-                />
-            </div>
-
-            {!hasWoBasicDetails && (
-                <p className="text-xs text-muted-foreground">
-                    WO basic details are not configured for this project yet.
-                    WO value and budget fields are unavailable until they are
-                    added.
-                </p>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <BudgetBreakdown woBasicDetail={woBasicDetail} />
-                <ProjectInformationPanel
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <ProjectInformationCard
                     tender={tender}
                     woBasicDetail={woBasicDetail}
                     woDetail={woDetail}
                     infoSheet={infoSheet}
+                    hasWoBasicDetails={hasWoBasicDetails}
                 />
+                <BudgetBreakdownCard woBasicDetail={woBasicDetail} />
             </div>
         </div>
     );
