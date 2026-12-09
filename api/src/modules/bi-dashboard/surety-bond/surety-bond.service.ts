@@ -18,7 +18,7 @@ import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 const teamMemberUser = alias(users, 'surety_bond_team_member');
@@ -633,6 +633,23 @@ export class SuretyBondService {
                 ipAddress: '',
                 userAgent: '',
             });
+
+            // Mirror a rejection onto the linked maker request so both sides
+            // stay in sync (maker -> Surety Bond is already handled by
+            // syncLinkedInstruments on the operations side).
+            if (decision === 'Rejected' && row.instrument.makerRequestId) {
+                await tx
+                    .update(opsPaymentRequests)
+                    .set({
+                        status: 'rejected',
+                        rejectionReason: reason,
+                        updatedAt: new Date(),
+                    })
+                    .where(and(
+                        eq(opsPaymentRequests.id, row.instrument.makerRequestId),
+                        ne(opsPaymentRequests.status, 'rejected'),
+                    ));
+            }
         });
 
         void this.notificationService
