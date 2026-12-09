@@ -277,6 +277,12 @@ export function BankGuaranteeView({
 
     const courierSender = courierJson?.empFromName || courierDetails?.empFromName || courierJson?.empFrom || courierDetails?.empFrom;
     const isProjectRequest = Number(data.projectId) > 0;
+    const supportingDocs: string[] = Array.isArray(data.supportingDocuments)
+        ? data.supportingDocuments.filter((p: unknown): p is string => typeof p === 'string' && p.trim() !== '')
+        : [];
+    const poDocument = parseFilePaths(data.bgPo).length > 0
+        ? data.bgPo
+        : (supportingDocs.length > 0 ? supportingDocs : null);
     const courierOrg = courierJson?.org || courierDetails?.toOrg || data.courierAddress;
     const courierRecipient = [courierJson?.name || courierDetails?.toName, (courierJson?.phone || courierDetails?.toMobile) ? `(${courierJson?.phone || courierDetails?.toMobile})` : ''].filter(Boolean).join(' ');
     const courierAddrLine = [courierJson?.line1, courierJson?.line2].filter(Boolean).join(', ') || courierDetails?.toAddr;
@@ -346,7 +352,7 @@ export function BankGuaranteeView({
         field('BG Format', <FileLink file={data.bgSoftCopy} />, true),
         field(
             isProjectRequest ? 'PO Document' : 'Tender Document',
-            <FileLink file={data.bgPo} />,
+            <FileLink file={poDocument} />,
             true
         ),
         field('Courier Organization', courierOrg || '—', true),

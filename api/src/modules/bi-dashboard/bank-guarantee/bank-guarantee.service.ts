@@ -3061,7 +3061,16 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             throw new NotFoundException(`Payment Request with ID ${id} not found`);
         }
 
-        return result;
+        const supporting = await this.resolveBgSupportingDocuments({
+            projectId: result.projectId,
+            tenderId: result.tenderId,
+            bgPo: result.bgPo,
+        });
+
+        return {
+            ...result,
+            ...supporting,
+        };
     }
 
     async getActionFormData(id: number) {
@@ -3278,6 +3287,12 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const hasBgCancellationData = this.hasFileValue(result.cancellConfirm);
         const hasFdrCancellationData = !!(result.bgFdrCancelDate || result.bgFdrCancelAmount);
 
+        const supporting = await this.resolveBgSupportingDocuments({
+            projectId: result.projectId,
+            tenderId: result.tenderId,
+            bgPo: result.bgPo,
+        });
+
         return {
             id: result.id,
             action: result.action,
@@ -3396,6 +3411,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             hasRequestCancellationData,
             hasBgCancellationData,
             hasFdrCancellationData,
+            ...supporting,
         };
     }
 
