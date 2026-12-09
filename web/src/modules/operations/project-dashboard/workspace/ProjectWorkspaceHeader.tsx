@@ -1,5 +1,5 @@
-import { AlertCircle, Eye } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { AlertCircle, ArrowLeft, Eye } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { paths } from "@/app/routes/paths";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -80,6 +80,18 @@ export function ProjectWorkspaceHeader({
         <div className="min-w-0">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1">
+                    <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 h-7 w-fit gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+                    >
+                        <Link to={paths.operations.projectListPage}>
+                            <ArrowLeft className="h-4 w-4" />
+                            Back to Project Dashboard
+                        </Link>
+                    </Button>
+
                     {isLoading ? (
                         <>
                             <Skeleton className="h-7 w-64 max-w-full" />

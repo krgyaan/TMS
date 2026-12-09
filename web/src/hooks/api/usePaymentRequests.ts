@@ -53,7 +53,7 @@ export const usePaymentDashboard = (
     sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
     search?: string
 ) => {
-    const { teamId, dataScope } = useTeamFilter();
+    const { teamId } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
 
     const queryKeyFilters = {
