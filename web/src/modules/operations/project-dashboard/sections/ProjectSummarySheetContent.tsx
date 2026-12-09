@@ -398,8 +398,14 @@ export function ProjectSummarySheetContent({
     projectId,
 }: ProjectSummarySheetContentProps) {
     const overviewQuery = useProjectOverview(projectId ?? 0);
-    const inventoryQuery = useProjectInventory(projectId ?? 0);
     const woBasicDetailId = overviewQuery.data?.woBasicDetail?.id ?? null;
+    // The approved-PO inventory is only rendered once a WO detail exists, so it
+    // is requested as soon as the overview exposes a WO basic detail. That keeps
+    // it parallel with the WO lookup/detail chain while avoiding a request for
+    // projects without a work order. The key stays project-scoped and numeric.
+    const inventoryQuery = useProjectInventory(
+        woBasicDetailId ? projectId : 0,
+    );
 
     const lookupQuery = useWoDetailByBasicDetail(woBasicDetailId ?? 0);
     const woDetailId = lookupQuery.data?.id ?? null;

@@ -40,11 +40,15 @@ export const useLogin = (redirectTo: string = "/") => {
 
     return useMutation({
         mutationFn: ({ email, password }: { email: string; password: string }) => authService.login(email, password),
-        onSuccess: data => {
+        onSuccess: async data => {
             const user = data.user;
 
             // Never reuse query caches from a previous user/session when a new
-            // login begins without an explicit logout.
+            // login begins without an explicit logout. In-flight queries are
+            // cancelled first so a late response cannot repopulate the cache
+            // after it has been cleared. (This does not abort the HTTP request
+            // itself, and it does not cancel pending mutations.)
+            await queryClient.cancelQueries();
             queryClient.removeQueries();
             setStoredUser(user);
             queryClient.setQueryData(authKeys.currentUser, user);

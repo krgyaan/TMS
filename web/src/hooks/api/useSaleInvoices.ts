@@ -44,8 +44,11 @@ export const useCreateSaleInvoice = () => {
 
     return useMutation({
         mutationFn: (data: any) => saleInvoiceApi.createSaleInvoice(data),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            // A new invoice starts in "oe_request", which already counts toward
+            // the approved-PO invoiced quantity shown on the Summary Sheet.
+            invalidateSaleInvoiceInventory(queryClient, data);
         },
     });
 };
@@ -184,8 +187,10 @@ export const useRejectSaleInvoice = () => {
 
     return useMutation({
         mutationFn: ({ id, remark }: { id: number; remark: string }) => saleInvoiceApi.reject(id, remark),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            // "rejected" invoices drop out of the invoiced-quantity aggregation.
+            invalidateSaleInvoiceInventory(queryClient, data);
         },
     });
 };
