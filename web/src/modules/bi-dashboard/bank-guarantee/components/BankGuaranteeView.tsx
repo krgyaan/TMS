@@ -23,6 +23,39 @@ const parseFilePaths = (file?: string | string[] | null): string[] => {
     return [file];
 };
 
+const parseAuthorizationPersons = (value: unknown): Array<{ name?: string; aadharNo?: string }> => {
+    let parsed: unknown = value;
+    if (typeof value === 'string') {
+        try {
+            parsed = JSON.parse(value);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
+        .map((p) => ({
+            name: typeof p.name === 'string' ? p.name : undefined,
+            aadharNo: typeof p.aadharNo === 'string'
+                ? p.aadharNo
+                : typeof p.aadhar_no === 'string'
+                    ? p.aadhar_no
+                    : undefined,
+        }));
+};
+
+const hasText = (value: unknown): boolean => {
+    if (value === null || value === undefined) return false;
+    const text = String(value).trim();
+    return text !== '' && text !== '—' && text !== 'Not Uploaded';
+};
+
+const hasNumber = (value: unknown): boolean =>
+    value !== null && value !== undefined && value !== '' && !Number.isNaN(Number(value));
+
+const hasDate = (value?: string | Date | null): boolean => !!value && formatDate(value) !== '—';
+
 const formatDbDateTime = (value?: string | Date | null): string => {
     if (!value) return '—';
     if (value instanceof Date) return formatDateTime(value);
@@ -43,16 +76,12 @@ const FileLink = ({ file }: { file?: string | string[] | null }) => {
 
     const getFileUrl = (filePath: string) => {
         const fileName = filePath.split('/').pop() || '';
-        // New uploads store module-prefixed paths (bi-dashboard/bank-guarantee/…);
-        // the filename-based fallbacks below only apply to legacy flat paths.
         const isLegacyPath = !filePath.startsWith('bi-dashboard/');
 
-        // If file ends with _soft_copy.pdf
         if (isLegacyPath && filePath.endsWith('_soft_copy.pdf')) {
             return `/uploads/courier/${fileName}`;
         }
 
-        // If file name (without extension) ends with _te_
         const nameParts = fileName.split('.');
         const nameWithoutExt = nameParts.length > 1 ? nameParts.slice(0, -1).join('.') : fileName;
         if (isLegacyPath && nameWithoutExt.endsWith('_te_')) {
@@ -78,14 +107,6 @@ const FileLink = ({ file }: { file?: string | string[] | null }) => {
         </div>
     );
 };
-
-const SectionHeader = ({ title }: { title: string }) => (
-    <TableRow className="bg-muted/50">
-        <TableCell colSpan={4} className="font-semibold text-sm">
-            {title}
-        </TableCell>
-    </TableRow>
-);
 
 const DataRow = ({ label1, value1, label2, value2 }: {
     label1: string;
@@ -114,6 +135,73 @@ const DataRow = ({ label1, value1, label2, value2 }: {
         )}
     </TableRow>
 );
+
+interface ViewField {
+    label: string;
+    value: React.ReactNode;
+    filled: boolean;
+}
+
+const field = (label: string, value: React.ReactNode, filled: boolean): ViewField => ({
+    label,
+    value,
+    filled,
+});
+
+const InfoRows = ({ fields }: { fields: ViewField[] }) => {
+    const pairs: ViewField[][] = [];
+    for (let i = 0; i < fields.length; i += 2) {
+        pairs.push(fields.slice(i, i + 2));
+    }
+    return (
+        <>
+            {pairs.map((pair, index) => (
+                <DataRow
+                    key={index}
+                    label1={pair[0].label}
+                    value1={pair[0].filled ? pair[0].value : '—'}
+                    label2={pair[1]?.label}
+                    value2={pair[1] ? (pair[1].filled ? pair[1].value : '—') : undefined}
+                />
+            ))}
+        </>
+    );
+};
+
+const StepSection = ({
+    step,
+    title,
+    fields,
+    isLast = false,
+}: {
+    step: number;
+    title: string;
+    fields: ViewField[];
+    isLast?: boolean;
+}) => {
+    return (
+        <div className="flex gap-4">
+            <div className="flex w-8 shrink-0 flex-col items-center">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                    {step}
+                </div>
+                {!isLast && <div className="mt-2 w-px flex-1 bg-border" />}
+            </div>
+            <div className={`flex-1 ${isLast ? '' : 'pb-8'}`}>
+                <div className="overflow-hidden rounded-lg border">
+                    <div className="border-b bg-muted/50 px-4 py-2">
+                        <h3 className="text-sm font-semibold">{title}</h3>
+                    </div>
+                    <Table>
+                        <TableBody>
+                            <InfoRows fields={fields} />
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 interface BankGuaranteeViewProps {
     data: any;
@@ -170,26 +258,22 @@ export function BankGuaranteeView({
         data.courierDocs ?? courierJson?.docs ?? courierDetails?.courierDocs ?? null
     );
 
-    // Check if sections have data
+    const currentAction = Number(data.action ?? 0);
     const hasFdrDetails = data.fdrNo || data.fdrAmt || parseFilePaths(data.fdrCopy).length > 0 || data.bgFdrCancelDate;
-    const hasBankInfo = data.bankName || data.bgBankAcc || data.bgBankIfsc;
-    const hasExtensionDetails = data.extendedAmount || data.extendedValidityDate;
-    const hasCourierInfo =
-        courierJson ||
-        courierDetails ||
-        courierDocs.length > 0 ||
-        data.reqNo ||
-        data.courierNo ||
-        data.courierAddress;
+    const hasCharges = !!(data.bgChargeDeducted || data.stampChargesDeducted || data.stampCharges
+        || data.sfmsChargesDeducted || data.sfmsCharges || data.otherChargesDeducted || data.sfmsConf);
     const hasCancellationInfo =
         !!(data.cancelRemark ||
         data.bgFdrCancelRefNo ||
+        data.bgFdrCancelDate ||
+        data.bgFdrCancelAmount ||
         data.hasRequestCancellationData ||
         data.hasBgCancellationData ||
         data.hasFdrCancellationData ||
         parseFilePaths(data.cancellationLetterPath).length > 0 ||
         parseFilePaths(data.stampCoveringLetter).length > 0 ||
         parseFilePaths(data.cancellConfirm).length > 0);
+    const hasExtensionDetails = data.extendedAmount || data.extendedValidityDate;
 
     const courierSender = courierJson?.empFromName || courierDetails?.empFromName || courierJson?.empFrom || courierDetails?.empFrom;
     const isProjectRequest = Number(data.projectId) > 0;
@@ -201,388 +285,238 @@ export function BankGuaranteeView({
     const courierDelDate = courierJson?.delDate || courierDetails?.delDate;
     const courierUrgency = courierJson?.urgency || courierDetails?.urgency;
 
+    const clientEmails = [data.bgClientUser, data.bgClientCp, data.bgClientFin].filter(Boolean).join(', ');
+    const authorizationPersons = parseAuthorizationPersons(data.authorizationPersons);
+    const approvalRemarks = data.tlApprovalRemarks || data.tlRejectedRemarks || data.tlIncompleteRemarks || null;
+    const tlStatus = String(data.tlApprovalStatus || '').toUpperCase();
+    const tlApprovedByLabel = tlStatus === 'REJECTED' ? 'Rejected By' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete By' : tlStatus === 'APPROVED' ? 'Approved By' : 'Reviewed By';
+    const tlApprovedAtLabel = tlStatus === 'REJECTED' ? 'Rejected At' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete At' : tlStatus === 'APPROVED' ? 'Approved At' : 'Reviewed At';
+    const tlRemarksLabel = tlStatus === 'REJECTED' ? 'Rejection Remarks' : tlStatus === 'INCOMPLETE' ? 'Incomplete Remarks' : tlStatus === 'APPROVED' ? 'Approval Remarks' : 'Remarks';
+
+    const requestFields: ViewField[] = [
+        field('Request ID', data.requestId ?? '—', true),
+        field('Request Type', data.requestType || '—', true),
+        field('Requested By', data.requestedByName || '—', true),
+        field('Requested Date', formatDbDateTime(data.requestCreatedAt), true),
+        field(
+            isProjectRequest ? 'Work Order No.' : 'Tender No',
+            data.tenderNo || data.projectNo || '—',
+            true
+        ),
+        field(
+            isProjectRequest ? 'Project Name' : 'Tender Name',
+            data.projectName || data.tenderName || '—',
+            true
+        ),
+        field(
+            'Bid Validity',
+            data.tenderDueDate
+                ? formatDate(data.tenderDueDate)
+                : data.requestDueDate
+                    ? formatDate(data.requestDueDate)
+                    : '—',
+            true
+        ),
+        field('Tender Status', data.tenderStatusName || '—', !isProjectRequest),
+        field('Purpose', data.bgPurpose || data.purpose || '—', true),
+        field(
+            'Amount',
+            hasNumber(data.amount) ? (
+                <span className="font-semibold">{formatINR(Number(data.amount))}</span>
+            ) : '—',
+            true
+        ),
+        field('BG Needed In (Hours)', data.bgNeeds || '—', true),
+        field(
+            'Stamp Paper Value',
+            hasNumber(data.stampCharges) ? formatINR(Number(data.stampCharges)) : '—',
+            true
+        ),
+        field('Beneficiary Name', data.beneficiaryName || '—', true),
+        field('Beneficiary Address', data.beneficiaryAddress || '—', true),
+        field('BG Expiry Date', bgExpiry ? formatDate(bgExpiry) : '—', true),
+        field('BG Claim Period', data.bgClaim ? formatDate(data.bgClaim) : '—', true),
+        field('Bank', data.bankName || '—', true),
+        field('Client Bank Account Name', data.bgBankAccName || '—', true),
+        field('Client Account No', data.bgBankAcc || '—', true),
+        field('Client Bank IFSC', data.bgBankIfsc || '—', true),
+        field('Client Emails', clientEmails || '—', true),
+        field('Unique Code', data.uniqueCode || '—', true),
+        field('Unique Advice Message', data.uniqueAdviceMessage || '—', true),
+        field('BG Format', <FileLink file={data.bgSoftCopy} />, true),
+        field(
+            isProjectRequest ? 'PO Document' : 'Tender Document',
+            <FileLink file={data.bgPo} />,
+            true
+        ),
+        field('Courier Organization', courierOrg || '—', true),
+        field('Courier Recipient', courierRecipient || '—', true),
+        field(
+            'Courier Address',
+            [courierAddrLine, courierCityLine, courierPin ? `- ${courierPin}` : ''].filter(Boolean).join(', ') || '—',
+            true
+        ),
+        field('Courier Request No', data.reqNo || '—', true),
+        field('Sent By', courierSender || '—', true),
+        field('Delivery Date', courierDelDate ? formatDate(courierDelDate) : '—', true),
+        field(
+            'Dispatch Urgency',
+            courierUrgency ? (Number(courierUrgency) === 1 ? 'Same Day (Urgent)' : 'Next Day') : '—',
+            true
+        ),
+        field('Docket No', courierDetails?.docketNo || data.docketNo || '—', true),
+        field('Courier Documents', <FileLink file={courierDocs} />, true),
+        field(
+            'Approval Status',
+            hasText(data.tlApprovalStatus) ? <Badge variant="outline">{data.tlApprovalStatus}</Badge> : '—',
+            true
+        ),
+        field(tlApprovedByLabel, data.tlApprovedBy ?? '—', true),
+        field(tlApprovedAtLabel, data.tlApprovedAt ? formatDbDateTime(data.tlApprovedAt) : '—', true),
+        field(tlRemarksLabel, approvalRemarks || '—', true),
+    ];
+
+    const form1Fields: ViewField[] = [
+        field('Approve BG', data.approveBg, hasText(data.approveBg)),
+        field('Rejection Reasons', data.reasonReq, hasText(data.reasonReq)),
+        field('BG Format (Uploaded by Imran)', <FileLink file={data.bgFormatTe} />, true),
+        field('BG Format by Accounts', <FileLink file={data.bgFormatTl} />, true),
+        field('Prefilled Forms (Signed)', <FileLink file={data.prefilledSignedBg} />, true),
+        field(
+            'Bank Mail Ids',
+            data.bankMailIds?.length ? data.bankMailIds.join(', ') : null,
+            Array.isArray(data.bankMailIds) && data.bankMailIds.length > 0
+        ),
+        field(
+            'Bank Mail Ids CC',
+            data.bankMailIdsCc?.length ? data.bankMailIdsCc.join(', ') : null,
+            Array.isArray(data.bankMailIdsCc) && data.bankMailIdsCc.length > 0
+        ),
+        field('Cover Letter (Generated)', <FileLink file={data.coverLetterDocx} />, true),
+        field('Prefilled BG Application (Generated)', <FileLink file={data.prefilledAppDocx} />, true),
+        field('Authorization Letter (Generated)', <FileLink file={data.authorizationLetterDocx} />, true),
+        field('Envelope Slip (Generated)', <FileLink file={data.envelopeSlip} />, true),
+        field(
+            'Authorization Persons',
+            authorizationPersons
+                .map((p) => [p.name, p.aadharNo].filter(Boolean).join(' - '))
+                .filter(Boolean)
+                .join(', '),
+            authorizationPersons.length > 0
+        ),
+    ];
+
+    const form2Fields: ViewField[] = [
+        field('BG No', <span className="font-semibold">{data.bgNo}</span>, hasText(data.bgNo)),
+        field('BG Date', data.bgDate ? formatDate(data.bgDate) : null, hasDate(data.bgDate)),
+        field('Validity Date', data.validityDate ? formatDate(data.validityDate) : null, hasDate(data.validityDate)),
+        field('Claim Expiry Date', claimExpiry ? formatDate(claimExpiry) : null, hasDate(claimExpiry)),
+        field('BG Upload', <FileLink file={data.bgUpload} />, true),
+        field('Signed Covering Letter', <FileLink file={data.bgSignedCoveringLetter} />, true),
+        field('Accounts Form 2 Remarks', data.bg2Remark, hasText(data.bg2Remark)),
+    ];
+
+    const form3Fields: ViewField[] = [
+        field('FDR %', data.fdrPer != null ? `${Number(data.fdrPer)}%` : null, hasNumber(data.fdrPer)),
+        field('FDR No', data.fdrNo, hasText(data.fdrNo)),
+        field(
+            'FDR Amount',
+            <span className="font-semibold">{formatINR(Number(data.fdrAmt))}</span>,
+            hasNumber(data.fdrAmt)
+        ),
+        field('FDR Validity', data.fdrValidity ? formatDate(data.fdrValidity) : null, hasDate(data.fdrValidity)),
+        field('FDR ROI', data.fdrRoi ? `${Number(data.fdrRoi)}%` : null, hasNumber(data.fdrRoi)),
+        field('FDR Copy', <FileLink file={data.fdrCopy} />, true),
+        field('SFMS Confirmation', <FileLink file={data.sfmsConf} />, true),
+        field(
+            'BG Charges Paid',
+            <span className="font-semibold">{formatINR(Number(data.bgChargeDeducted))}</span>,
+            hasNumber(data.bgChargeDeducted)
+        ),
+        field(
+            'Stamp Charges',
+            formatINR(Number(data.stampChargesDeducted)),
+            hasNumber(data.stampChargesDeducted)
+        ),
+        field(
+            'SFMS Charges',
+            formatINR(Number(data.sfmsChargesDeducted)),
+            hasNumber(data.sfmsChargesDeducted)
+        ),
+        field(
+            'Other Charges',
+            formatINR(Number(data.otherChargesDeducted)),
+            hasNumber(data.otherChargesDeducted)
+        ),
+    ];
+
+    const extensionFields: ViewField[] = [
+        field(
+            'Extended Amount',
+            <span className="font-semibold">{formatINR(Number(data.extendedAmount))}</span>,
+            hasNumber(data.extendedAmount)
+        ),
+        field('Extended Validity Date', data.extendedValidityDate ? formatDate(data.extendedValidityDate) : null, hasDate(data.extendedValidityDate)),
+        field('Extended Claim Expiry Date', data.extendedClaimExpiryDate ? formatDate(data.extendedClaimExpiryDate) : null, hasDate(data.extendedClaimExpiryDate)),
+        field('Extended Bank Name', data.extendedBankName, hasText(data.extendedBankName)),
+        field('Extension Letter', <FileLink file={data.extensionLetterPath} />, true),
+    ];
+
+    const cancellationFields: ViewField[] = [
+        field('Return Courier Docket No', data.courierNo, hasText(data.courierNo)),
+        field('Return Courier Slip', <FileLink file={data.docketSlip} />, true),
+        field(
+            'Cancellation Request Letter',
+            <FileLink file={data.stampCoveringLetter || data.cancellationLetterPath} />,
+            true
+        ),
+        field('BG Cancellation Confirmation', <FileLink file={data.cancellConfirm} />, true),
+        field('FDR Cancellation Date', data.bgFdrCancelDate ? formatDate(data.bgFdrCancelDate) : null, hasDate(data.bgFdrCancelDate)),
+        field('Cancelled FDR Amount', data.bgFdrCancelAmount ? formatINR(Number(data.bgFdrCancelAmount)) : null, hasNumber(data.bgFdrCancelAmount)),
+        field('Bank Reference No', data.bgFdrCancelRefNo, hasText(data.bgFdrCancelRefNo)),
+    ];
+
+    const steps: Array<{ title: string; fields: ViewField[]; show: boolean }> = [
+        { title: 'Request Details', fields: requestFields, show: true },
+        { title: 'Accounts Form (BG) 1 - Request to Bank', fields: form1Fields, show: currentAction >= 1 },
+        { title: 'Accounts Form (BG) 2 - After BG Creation', fields: form2Fields, show: currentAction >= 2 },
+        {
+            title: 'Accounts Form (BG) 3 - FDR & Charges',
+            fields: form3Fields,
+            show: currentAction >= 3 || !!(hasFdrDetails || hasCharges),
+        },
+        { title: 'Extension Details', fields: extensionFields, show: !!hasExtensionDetails },
+        { title: 'Return & Cancellation', fields: cancellationFields, show: !!hasCancellationInfo },
+    ];
+
+    const visibleSteps = steps;
+
     return (
         <Card className={className}>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Shield className="h-5 w-5" />
-                        Bank Guarantee Details
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableBody>
-                            {/* Section 1: Basic Information */}
-                            <SectionHeader title="Basic Information" />
-                            <DataRow
-                                label1="BG No"
-                                value1={<span className="font-semibold">{data.bgNo || '—'}</span>}
-                                label2="BG Date"
-                                value2={data.bgDate ? formatDate(data.bgDate) : '—'}
-                            />
-                            <DataRow
-                                label1="Amount"
-                                value1={
-                                    <span className="font-semibold">
-                                        {data.amount ? formatINR(Number(data.amount)) : '—'}
-                                    </span>
-                                }
-                                label2="Status"
-                                value2={<Badge variant="outline">{data.bgStatus || data.status || '—'}</Badge>}
-                            />
-                            <DataRow
-                                label1="Purpose"
-                                value1={data.bgPurpose || data.purpose || '—'}
-                                label2="Beneficiary Name"
-                                value2={data.beneficiaryName || '—'}
-                            />
-                            <DataRow
-                                label1="BG Needed In (Hours)"
-                                value1={data.bgNeeds || '—'}
-                                label2="Accounts Form 2 Remarks"
-                                value2={data.bg2Remark || '—'}
-                            />
-                            <DataRow
-                                label1="Upload BG"
-                                value1={<FileLink file={data.bgUpload} />}
-                                label2="Signed Covering Letter"
-                                value2={<FileLink file={data.bgSignedCoveringLetter} />}
-                            />
-
-                            {/* Section 2: Request Information */}
-                            <SectionHeader title="Request Information" />
-                            <DataRow
-                                label1="Request ID"
-                                value1={data.requestId ?? '—'}
-                                label2="Request Type"
-                                value2={data.requestType || '—'}
-                            />
-                            <DataRow
-                                label1="Requested By"
-                                value1={data.requestedByName || '-'}
-                                label2="Rejection Reasons"
-                                value2={data.reasonReq || '-'}
-                            />
-                            <DataRow
-                                label1="Requested Date"
-                                value1={formatDbDateTime(data.requestCreatedAt)}
-                            />
-
-                            <DataRow
-                                label1="Prefilled Forms (Signed)"
-                                value1={<FileLink file={data.prefilledSignedBg} />}
-                                label2="BG Format by Accounts"
-                                value2={<FileLink file={data.bgFormatTl} />}
-                            />
-                            <DataRow
-                                label1="BG Format by TE"
-                                value1={<FileLink file={data.bgFormatTe} />}
-                                label2="PO / Request Letter / Tender Name"
-                                value2={<FileLink file={data.bgPo} />}
-                            />
-                            <DataRow
-                                label1="Cover Letter (Generated)"
-                                value1={<FileLink file={data.coverLetterDocx} />}
-                                label2="Prefilled BG Application (Generated)"
-                                value2={<FileLink file={data.prefilledAppDocx} />}
-                            />
-                            <DataRow
-                                label1="Authorization Letter (Generated)"
-                                value1={<FileLink file={data.authorizationLetterDocx} />}
-                                label2="Envelope Slip (Generated)"
-                                value2={<FileLink file={data.envelopeSlip} />}
-                            />
-
-                            {/* Section 3: Tender/Project Information */}
-                            <SectionHeader title={isProjectRequest ? 'Project Information' : 'Tender/Project Information'} />
-                            {isProjectRequest ? (
-                                <>
-                                    <DataRow
-                                        label1="Work Order No."
-                                        value1={data.tenderNo || data.projectNo || '—'}
-                                        label2="Project Name"
-                                        value2={data.projectName || data.tenderName || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Bid Validity"
-                                        value1={
-                                            data.tenderDueDate
-                                                ? formatDate(data.tenderDueDate)
-                                                : data.requestDueDate
-                                                    ? formatDate(data.requestDueDate)
-                                                    : '—'
-                                        }
-                                    />
-                                </>
-                            ) : (
-                                <>
-                                    <DataRow
-                                        label1="Tender No"
-                                        value1={data.tenderNo || data.projectNo || '—'}
-                                        label2="Tender Name"
-                                        value2={data.tenderName || data.projectName || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Bid Validity"
-                                        value1={
-                                            data.tenderDueDate
-                                                ? formatDate(data.tenderDueDate)
-                                                : data.requestDueDate
-                                                    ? formatDate(data.requestDueDate)
-                                                    : '—'
-                                        }
-                                        label2="Tender Status"
-                                        value2={data.tenderStatusName || '—'}
-                                    />
-                                </>
-                            )}
-
-                            {/* Section 4: Beneficiary & Client Information */}
-                            <SectionHeader title="Beneficiary & Client Information" />
-                            <DataRow
-                                label1="Beneficiary Address"
-                                value1={data.beneficiaryAddress || '—'}
-                                label2="Client Emails"
-                                value2={[
-                                    data.bgClientUser,
-                                    data.bgClientCp,
-                                    data.bgClientFin,
-                                ]
-                                    .filter(Boolean)
-                                    .join(', ') || '—'}
-                            />
-                            <DataRow
-                                label1="Client Bank Account Name"
-                                value1={data.bgBankAccName || '—'}
-                                label2="Client Account No"
-                                value2={data.bgBankAcc || '—'}
-                            />
-                            <DataRow
-                                label1="Client Bank IFSC"
-                                value1={data.bgBankIfsc || '—'}
-                            />
-                            <DataRow
-                                label1="FDR %"
-                                value1={data.fdrPer != null ? `${Number(data.fdrPer)}%` : '—'}
-                            />
-                            <DataRow
-                                label1="Bank Mail Ids"
-                                value1={data.bankMailIds?.length ? data.bankMailIds.join(', ') : '—'}
-                                label2="Bank Mail Ids CC"
-                                value2={data.bankMailIdsCc?.length ? data.bankMailIdsCc.join(', ') : '—'}
-                            />
-
-                            {/* Section 5: BG Validity & Dates */}
-                            <SectionHeader title="BG Validity & Dates" />
-                            <DataRow
-                                label1="Validity Date"
-                                value1={data.validityDate ? formatDate(data.validityDate) : '—'}
-                                label2="Expiry Date"
-                                value2={bgExpiry ? formatDate(bgExpiry) : '—'}
-                            />
-                            <DataRow
-                                label1="Claim Expiry Date"
-                                value1={claimExpiry ? formatDate(claimExpiry) : '—'}
-                                label2="BG Claim Period"
-                                value2={data.bgClaim ? formatDate(data.bgClaim) : '—'}
-                            />
-                            <DataRow
-                                label1="Soft Copy of BG"
-                                value1={<FileLink file={courierDocs.length > 0 ? courierDocs : data.bgSoftCopy} />}
-                                label2="SFMS File"
-                                value2={<FileLink file={data.sfmsConf} />}
-                            />
-
-                            {/* Section 6: BG Issuing Bank Information */}
-                            {hasBankInfo && (
-                                <>
-                                    <SectionHeader title="BG Issuing Bank Information" />
-                                    <DataRow
-                                        label1="Bank Name"
-                                        value1={data.bankName || '—'}
-                                        label2="Bank Account"
-                                        value2={data.bgBankAcc || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Bank IFSC"
-                                        value1={data.bgBankIfsc || '—'}
-                                    />
-                                </>
-                            )}
-
-                            {/* Section 7: Charges */}
-                            <SectionHeader title="Charges" />
-                            <DataRow
-                                label1="BG Charges Paid"
-                                value1={
-                                    <span className="font-semibold">
-                                        {data.bgChargeDeducted
-                                            ? formatINR(Number(data.bgChargeDeducted))
-                                            : '—'}
-                                    </span>
-                                }
-                                label2="Stamp Charges"
-                                value2={
-                                    data.stampChargesDeducted || data.stampCharges
-                                        ? formatINR(Number(data.stampChargesDeducted || data.stampCharges))
-                                        : '—'
-                                }
-                            />
-                            <DataRow
-                                label1="SFMS Charges"
-                                value1={
-                                    data.sfmsChargesDeducted || data.sfmsCharges
-                                        ? formatINR(Number(data.sfmsChargesDeducted || data.sfmsCharges))
-                                        : '—'
-                                }
-                                label2="Other Charges"
-                                value2={
-                                    data.otherChargesDeducted
-                                        ? formatINR(Number(data.otherChargesDeducted))
-                                        : '—'
-                                }
-                            />
-
-                            {/* Section 8: FDR Details */}
-                            {hasFdrDetails && (
-                                <>
-                                    <SectionHeader title="FDR Details" />
-                                    <DataRow
-                                        label1="FDR No"
-                                        value1={data.fdrNo || '—'}
-                                        label2="FDR Amount"
-                                        value2={
-                                            <span className="font-semibold">
-                                                {data.fdrAmt ? formatINR(Number(data.fdrAmt)) : '—'}
-                                            </span>
-                                        }
-                                    />
-                                    <DataRow
-                                        label1="FDR Validity"
-                                        value1={data.fdrValidity ? formatDate(data.fdrValidity) : '—'}
-                                        label2="FDR ROI"
-                                        value2={data.fdrRoi ? `${Number(data.fdrRoi)}%` : '—'}
-                                    />
-                                    <DataRow
-                                        label1="FDR Copy"
-                                        value1={<FileLink file={data.fdrCopy} />}
-                                        label2="FDR Cancellation Date"
-                                        value2={
-                                            data.bgFdrCancelDate
-                                                ? formatDate(data.bgFdrCancelDate)
-                                                : '—'
-                                        }
-                                    />
-                                    <DataRow
-                                        label1="Cancelled FDR Amount"
-                                        value1={
-                                            data.bgFdrCancelAmount
-                                                ? formatINR(Number(data.bgFdrCancelAmount))
-                                                : '—'
-                                        }
-                                        label2="Bank Reference No"
-                                        value2={data.bgFdrCancelRefNo || '—'}
-                                    />
-                                </>
-                            )}
-
-                            {/* Section 9: Courier & Dispatch Information */}
-                            {hasCourierInfo && (
-                                <>
-                                    <SectionHeader title="Courier & Dispatch Information" />
-                                    <DataRow
-                                        label1="Organization"
-                                        value1={courierOrg || '—'}
-                                        label2="Recipient"
-                                        value2={courierRecipient || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Address"
-                                        value1={[courierAddrLine, courierCityLine, courierPin ? `- ${courierPin}` : ''].filter(Boolean).join(', ') || '—'}
-                                        label2="Courier Request No"
-                                        value2={data.reqNo || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Sent By"
-                                        value1={courierSender || '—'}
-                                        label2="Delivery Date"
-                                        value2={courierDelDate ? formatDate(courierDelDate) : '—'}
-                                    />
-                                    <DataRow
-                                        label1="Dispatch Urgency"
-                                        value1={
-                                            courierUrgency
-                                                ? (Number(courierUrgency) === 1 ? 'Same Day (Urgent)' : 'Next Day')
-                                                : '—'
-                                        }
-                                        label2="Docket No"
-                                        value2={courierDetails?.docketNo || data.docketNo || '—'}
-                                    />
-                                    <DataRow
-                                        label1="Courier Documents"
-                                        value1={courierDocs.length > 0 ? <FileLink file={courierDocs} /> : 'Not Uploaded'}
-                                    />
-                                </>
-                            )}
-
-                            {/* Section 10: BG Return & Cancellation */}
-                            {hasCancellationInfo && (
-                                <>
-                                    <SectionHeader title="BG Return & Cancellation" />
-                                    <DataRow
-                                        label1="Return Courier Docket No"
-                                        value1={data.courierNo || '—'}
-                                        label2="Return Courier Slip"
-                                        value2={<FileLink file={data.docketSlip} />}
-                                    />
-                                    <DataRow
-                                        label1="Cancellation Request Letter"
-                                        value1={<FileLink file={data.stampCoveringLetter || data.cancellationLetterPath} />}
-                                        label2="BG Cancellation Confirmation"
-                                        value2={<FileLink file={data.cancellConfirm} />}
-                                    />
-                                    <DataRow
-                                        label1="Bank Reference No"
-                                        value1={data.bgFdrCancelRefNo || '—'}
-                                    />
-                                </>
-                            )}
-
-                            {/* Section 11: Extension Details */}
-                            {hasExtensionDetails && (
-                                <>
-                                    <SectionHeader title="Extension Details" />
-                                    <DataRow
-                                        label1="Extended Amount"
-                                        value1={
-                                            <span className="font-semibold">
-                                                {data.extendedAmount
-                                                    ? formatINR(Number(data.extendedAmount))
-                                                    : '—'}
-                                            </span>
-                                        }
-                                        label2="Extended Validity Date"
-                                        value2={
-                                            data.extendedValidityDate
-                                                ? formatDate(data.extendedValidityDate)
-                                                : '—'
-                                        }
-                                    />
-                                    <DataRow
-                                        label1="Extended Claim Expiry Date"
-                                        value1={
-                                            data.extendedClaimExpiryDate
-                                                ? formatDate(data.extendedClaimExpiryDate)
-                                                : '—'
-                                        }
-                                        label2="Extended Bank Name"
-                                        value2={data.extendedBankName || '—'}
-                                    />
-                                </>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        );
-    }
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Shield className="h-5 w-5" />
+                    Bank Guarantee Details
+                    {hasText(data.bgStatus || data.status) && (
+                        <Badge variant="outline" className="ml-auto">
+                            {data.bgStatus || data.status}
+                        </Badge>
+                    )}
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div>
+                    {visibleSteps.map((step, index) => (
+                        <StepSection
+                            key={step.title}
+                            step={index + 1}
+                            title={step.title}
+                            fields={step.fields}
+                            isLast={index === visibleSteps.length - 1}
+                        />
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
