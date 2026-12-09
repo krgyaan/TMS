@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { isBlockingOverviewError } from "./helpers/overviewDisplay";
 
 import { InventorySection } from "@/modules/operations/inventory/components/InventorySection";
 
@@ -21,8 +22,17 @@ export default function ProjectDashboardPage() {
             ? parsedProjectId
             : null;
 
-    const { data: overview } = useProjectOverview(projectId ?? 0);
-    const insuranceRequired = overview?.project?.insuranceRequired ?? true;
+    const {
+        data: overview,
+        isError: isOverviewError,
+        error: overviewError,
+    } = useProjectOverview(projectId ?? 0);
+    const overviewBlocking =
+        isOverviewError &&
+        (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking
+        ? true
+        : overview?.project?.insuranceRequired ?? true;
 
     const { tab, section, canReadRfq, selectTab, selectSection } =
         useProjectWorkspaceNavigation();

@@ -18,7 +18,7 @@ import type { InsurancePolicyRow } from "@/modules/insurance/helpers/insurance.t
 import type { ColDef } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { Eye, Plus, RefreshCcw } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -67,14 +67,32 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
     const canToggle = user?.role?.name === "Admin" || user?.role?.name === "Super User";
 
     const { data, isLoading, isError, error, refetch } = useProjectInsurancePolicies(projectId ?? 0);
-    const { data: overview } = useProjectOverview(projectId!);
-    const insuranceRequired = overview?.project?.insuranceRequired ?? true;
-    const insuranceRequiredRemark = overview?.project?.insuranceRequiredRemark ?? "";
+    const {
+        data: overview,
+        isError: isOverviewError,
+        error: overviewError,
+    } = useProjectOverview(projectId!);
+    const overviewBlocking =
+        isOverviewError &&
+        (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking
+        ? true
+        : overview?.project?.insuranceRequired ?? true;
+    const insuranceRequiredRemark = overviewBlocking
+        ? ""
+        : overview?.project?.insuranceRequiredRemark ?? "";
 
     const [remarkOpen, setRemarkOpen] = useState(false);
     const [pendingValue, setPendingValue] = useState<boolean | null>(null);
     const [remark, setRemark] = useState(insuranceRequiredRemark);
     const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!overviewBlocking) return;
+        setRemarkOpen(false);
+        setPendingValue(null);
+        setRemark("");
+    }, [overviewBlocking]);
 
     const policies = useMemo(() => data ?? [], [data]);
 
@@ -311,7 +329,7 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                                     <Switch
                                         checked={insuranceRequired}
                                         onCheckedChange={handleToggle}
-                                        disabled={saving}
+                                        disabled={saving || overviewBlocking}
                                     />
                                 </div>
                             )}
