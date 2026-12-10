@@ -1,7 +1,8 @@
 /// <reference types="jest" />
-import { createDb, createPool, type DbInstance } from "@db";
+import type { DbInstance } from "@db";
 import type { Pool } from "pg";
 
+import { createVerifiedFinancialTestDatabase, type VerifiedFinancialTestDatabase } from "./financial-test-database";
 import { getInvoiceReceivedBreakdown } from "./invoice-received";
 
 /**
@@ -20,6 +21,7 @@ const TENDER_ID = 9301;
 describeDb("invoice received aggregation (database)", () => {
     let pool: Pool;
     let db: DbInstance;
+    let verifiedDatabase: VerifiedFinancialTestDatabase | null = null;
 
     const command = async (text: string, params: any[] = []) => {
         await pool.query(text, params);
@@ -97,16 +99,20 @@ describeDb("invoice received aggregation (database)", () => {
     };
 
     beforeAll(async () => {
-        pool = createPool(TEST_DATABASE_URL as string, 5, false);
-        db = createDb(pool);
+        verifiedDatabase = await createVerifiedFinancialTestDatabase();
+        if (!verifiedDatabase) {
+            throw new Error("Financial test database configuration is required for this suite");
+        }
+        pool = verifiedDatabase.pool;
+        db = verifiedDatabase.db;
         await cleanup();
         await seed();
     });
 
     afterAll(async () => {
-        if (!pool) return;
+        if (!verifiedDatabase) return;
         if (!KEEP_FIXTURES) await cleanup();
-        await pool.end();
+        await verifiedDatabase.close();
     });
 
     it("groups valid invoices by parent order category", async () => {

@@ -1,6 +1,8 @@
 /// <reference types="jest" />
-import { createDb, createPool, type DbInstance } from "@db";
+import type { DbInstance } from "@db";
 import type { Pool } from "pg";
+
+import { createVerifiedFinancialTestDatabase, type VerifiedFinancialTestDatabase } from "./financial-test-database";
 
 import { getPaymentDoneBreakdown } from "./payment-done";
 
@@ -19,6 +21,7 @@ const TENDER_ID = 9101;
 describeDb("payment done aggregation (database)", () => {
     let pool: Pool;
     let db: DbInstance;
+    let verifiedDatabase: VerifiedFinancialTestDatabase | null = null;
 
     const command = async (text: string, params: any[] = []) => {
         await pool.query(text, params);
@@ -117,18 +120,24 @@ describeDb("payment done aggregation (database)", () => {
     };
 
     beforeAll(async () => {
-        pool = createPool(TEST_DATABASE_URL as string, 5, false);
-        db = createDb(pool);
+        verifiedDatabase = await createVerifiedFinancialTestDatabase();
+        if (!verifiedDatabase) {
+            throw new Error("Financial test database configuration is required for this suite");
+        }
+        pool = verifiedDatabase.pool;
+        db = verifiedDatabase.db;
         await cleanup();
         await seed();
     });
 
     afterAll(async () => {
-        if (!pool) return;
+        // If verification failed, verifiedDatabase is null and no destructive
+        // teardown may run.
+        if (!verifiedDatabase) return;
         if (!KEEP_FIXTURES) {
             await cleanup();
         }
-        await pool.end();
+        await verifiedDatabase.close();
     });
 
     it("aggregates completed PO/VWO payments by parent order category", async () => {

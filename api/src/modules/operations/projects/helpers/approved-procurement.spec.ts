@@ -1,8 +1,9 @@
 /// <reference types="jest" />
-import { createDb, createPool, type DbInstance } from "@db";
+import type { DbInstance } from "@db";
 import type { Pool } from "pg";
 
 import { getApprovedProcurementBreakdown } from "./approved-procurement";
+import { createVerifiedFinancialTestDatabase, type VerifiedFinancialTestDatabase } from "./financial-test-database";
 
 /**
  * Database-backed verification of the aggregation SQL (join correctness,
@@ -23,6 +24,7 @@ const TENDER_ID = 9001;
 describeDb("approved procurement aggregation (database)", () => {
     let pool: Pool;
     let db: DbInstance;
+    let verifiedDatabase: VerifiedFinancialTestDatabase | null = null;
 
     const command = async (text: string, params: any[] = []) => {
         await pool.query(text, params);
@@ -131,20 +133,26 @@ describeDb("approved procurement aggregation (database)", () => {
     };
 
     beforeAll(async () => {
-        pool = createPool(TEST_DATABASE_URL as string, 5, false);
-        db = createDb(pool);
+        verifiedDatabase = await createVerifiedFinancialTestDatabase();
+        if (!verifiedDatabase) {
+            throw new Error("Financial test database configuration is required for this suite");
+        }
+        pool = verifiedDatabase.pool;
+        db = verifiedDatabase.db;
         await cleanup();
         await seed();
     });
 
     afterAll(async () => {
-        if (!pool) return;
+        // If verification failed, verifiedDatabase is null and no destructive
+        // teardown may run.
+        if (!verifiedDatabase) return;
         // Keeping fixtures is only used to capture an EXPLAIN plan against rows
         // on the disposable test database; the container is destroyed afterwards.
         if (!KEEP_FIXTURES) {
             await cleanup();
         }
-        await pool.end();
+        await verifiedDatabase.close();
     });
 
     it("groups approved PO and VWO amounts by parent category with no duplication", async () => {
