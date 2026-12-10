@@ -26,7 +26,6 @@ import {
     paymentRequests,
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { woBasicDetails } from '@db/schemas/operations/work-order.schema';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
 
@@ -2576,21 +2575,40 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return wrapPaginatedResponse(data, total, page, limit);
     }
 
-    private toBgDocumentPaths(value?: string | null): string[] {
-        if (!value || typeof value !== 'string' || value.trim().length === 0) {
+    private toBgDocumentPaths(value?: unknown): string[] {
+        if (value === null || value === undefined) {
+            return [];
+        }
+        if (Array.isArray(value)) {
+            return value.filter(
+                (path): path is string =>
+                    typeof path === 'string' &&
+                    path.trim().length > 0 &&
+                    !path.includes('[object File]'),
+            );
+        }
+        if (typeof value !== 'string') {
             return [];
         }
         const trimmed = value.trim();
-        if (trimmed.includes('[object File]')) {
+        if (trimmed.length === 0 || trimmed.includes('[object File]')) {
             return [];
         }
-        if (trimmed.startsWith('[')) {
+        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
             try {
                 const parsed = JSON.parse(trimmed);
-                const list = Array.isArray(parsed) ? parsed : [parsed];
-                return list.filter((path): path is string => typeof path === 'string' && path.trim().length > 0);
+                if (typeof parsed === 'string') {
+                    return this.toBgDocumentPaths(parsed);
+                }
+                if (Array.isArray(parsed)) {
+                    return parsed.filter(
+                        (path): path is string =>
+                            typeof path === 'string' &&
+                            path.trim().length > 0 &&
+                            !path.includes('[object File]'),
+                    );
+                }
             } catch {
-                return [trimmed];
             }
         }
         return [trimmed];
@@ -2624,27 +2642,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         if (request.projectId) {
             const [project] = await this.db
-                .select({ woBasicDetailId: projects.woBasicDetailId })
+                .select({ poUpload: projects.poUpload })
                 .from(projects)
                 .where(eq(projects.id, Number(request.projectId)))
                 .limit(1);
-            if (project?.woBasicDetailId) {
-                const [woBasic] = await this.db
-                    .select({ woDraft: woBasicDetails.woDraft })
-                    .from(woBasicDetails)
-                    .where(eq(woBasicDetails.id, project.woBasicDetailId))
-                    .limit(1);
-                const woDraftPaths = this.toBgDocumentPaths(woBasic?.woDraft);
-                if (woDraftPaths.length > 0) {
-                    return {
-                        supportingDocuments: woDraftPaths,
-                        supportingDocumentLabel: 'WO Document',
-                    };
-                }
-            }
+            const poPaths = this.toBgDocumentPaths(project?.poUpload);
             return {
-                supportingDocuments: uploaded,
-                supportingDocumentLabel: 'WO Document',
+                supportingDocuments: poPaths.length > 0 ? poPaths : uploaded,
+                supportingDocumentLabel: 'PO Document',
             };
         }
 
