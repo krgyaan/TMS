@@ -48,4 +48,16 @@ describe("inventory item conversion rules", () => {
         expect(() => resolveConversion("Kg", undefined, "1", {})).toThrow();
         expect(() => resolveConversion("Kg", "Mtr", null, {})).toThrow();
     });
+
+    it("supports fixed Nos. -> Mtr (1.8) for Sleeve Insulation and width-based Pcs <-> Sq. Mtr. for Sheet", () => {
+        expect(resolveConversion("Nos.", "Mtr", null, {}, [{ from: "Nos.", to: "Mtr" }])).toEqual({
+            conversionUnit: "Mtr",
+            conversionFactor: "1.8",
+            conversion: { value: "Nos. -> Mtr" },
+        });
+        expect(resolveConversion("Pcs", "Sq. Mtr.", null, { width: "1000 mm" }, [{ from: "Pcs", to: "Sq. Mtr." }]).conversionFactor).toBe("2.5");
+        expect(resolveConversion("Pcs", "Sq. Mtr.", null, { width: "900 mm" }, [{ from: "Pcs", to: "Sq. Mtr." }]).conversionFactor).toBe("2.25");
+        expect(resolveConversion("Pcs", "Sq. Mtr.", null, { width: "1200 mm" }, [{ from: "Pcs", to: "Sq. Mtr." }]).conversionFactor).toBe("3");
+        expect(resolveConversion("Sq. Mtr.", "Pcs", null, { width: "1000 mm" }, [{ from: "Sq. Mtr.", to: "Pcs" }]).conversionFactor).toBe("0.4");
+    });
 });

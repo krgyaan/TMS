@@ -231,6 +231,7 @@ export class InventoryItemsService {
                 specifications,
                 Object.keys(current.specifications || {}),
                 !codeIsCatalogGenerated && !changedCodeField,
+                current.specifications || {},
             );
             if (validationError) throw new BadRequestException(validationError);
         }

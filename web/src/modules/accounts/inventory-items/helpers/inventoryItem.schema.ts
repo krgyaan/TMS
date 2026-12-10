@@ -39,13 +39,19 @@ export const buildInventoryItemFormSchema = () => z.object({
                 if (field.required && !values.legacyCodeEdit) context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} is required.` });
                 continue;
             }
-            if (field.options && !field.options.some(option => option.value === value)) {
+            if (field.options && !field.options.some(option => option.value === value) && !values.legacyCodeEdit) {
                 context.addIssue({ code: "custom", path: ["specifications", field.key], message: `Choose a valid ${field.label.toLowerCase()}.` });
             }
             if (field.kind === "number") {
                 const number = Number(value);
                 if (!Number.isFinite(number) || (field.minExclusive ? number <= (field.min ?? 0) : field.min !== undefined && number < field.min)) {
-                    context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} must be greater than ${field.min ?? 0}.` });
+                    context.addIssue({
+                        code: "custom",
+                        path: ["specifications", field.key],
+                        message: field.minExclusive
+                            ? `${field.label} must be greater than ${field.min ?? 0}.`
+                            : `${field.label} must be at least ${field.min ?? 0}.`,
+                    });
                 } else if (field.max !== undefined && number > field.max) {
                     context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} must be at most ${field.max}.` });
                 } else if (field.integer && !Number.isInteger(number)) {

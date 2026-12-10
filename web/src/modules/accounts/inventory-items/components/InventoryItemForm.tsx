@@ -189,7 +189,10 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const handleUnitChange = (nextUnit: Unit) => {
         if (nextUnit !== unit) {
             form.setValue("unit", nextUnit, { shouldDirty: true, shouldValidate: true });
-            if (nextUnit === "Nos.") form.setValue("conversionEnabled", false, { shouldDirty: true });
+            const nextApplicable = allowedConversionPairs === undefined
+                ? !["Nos.", "Can", "Pair", "Pairs", "Set"].includes(nextUnit)
+                : allowedConversionPairs.some(pair => pair.from === nextUnit);
+            if (!nextApplicable) form.setValue("conversionEnabled", false, { shouldDirty: true });
             form.setValue("conversionUnit", "", { shouldDirty: true, shouldValidate: true });
             form.setValue("conversionFactor", "", { shouldDirty: true, shouldValidate: true });
             lastWidth.current = width;
@@ -329,7 +332,13 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                         const helper = selectedOption?.helper || (field.required ? `${field.label} is required.` : `Optional ${field.label.toLowerCase()} value.`);
                         return <FormField key={field.key} label={field.listColumn === "type" ? "Type" : field.label} required={field.required} helper={helper} error={error}>
                             {field.options
-                                ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}><option value="">Select {field.label}</option>{field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}</select>
+                                ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}>
+                                    <option value="">Select {field.label}</option>
+                                    {isEdit && storedSpecifications[field.key] && !field.options.some(option => option.value === storedSpecifications[field.key]) && (
+                                        <option value={storedSpecifications[field.key]}>{storedSpecifications[field.key]} (legacy)</option>
+                                    )}
+                                    {field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
+                                </select>
                                 : <div className="relative"><Input type={field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.integer ? "1" : field.kind === "number" ? "any" : undefined} maxLength={field.kind === "text" ? 200 : undefined} className={`${formControlClass} ${field.suffix ? "pr-16" : ""}`} aria-invalid={Boolean(error)} {...form.register(name)} />{field.suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{field.suffix}</span>}</div>}
                         </FormField>;
                     })}

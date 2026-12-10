@@ -108,5 +108,5 @@ test("Item Master columns hide Type then Created By as the grid narrows", () => 
     assert.deepEqual(itemMasterColumnsForViewport(1200), { mobile: false, createdBy: false, category: true, unit: true });
     assert.deepEqual(itemMasterColumnsForViewport(1000), { mobile: false, createdBy: false, category: false, unit: true });
     assert.deepEqual(itemMasterColumnsForViewport(375), { mobile: true, createdBy: false, category: false, unit: false });
-    assert.deepEqual(UNIT_OPTIONS, ["Kg", "Kgs.", "Mtr", "Ft", "Length (3M)", "Length (6M)", "Nos.", "RMtr", "Sq. Mtr.", "Litre", "Can", "Container", "Pair", "Pairs", "Set"]);
+    assert.deepEqual(UNIT_OPTIONS, ["Kg", "Kgs.", "Mtr", "Mtrs.", "Ft", "Length (3M)", "Length (6M)", "Nos.", "Pcs", "RMtr", "RMtr.", "Sq. Mtr.", "Sq. Mtrs.", "Litre", "Can", "Container", "Pair", "Pairs", "Set"]);
 });

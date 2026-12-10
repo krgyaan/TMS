@@ -208,10 +208,10 @@ describe("Item Master create, update, and audit behavior", () => {
         const { service, inserted } = serviceForCrud();
         await service.create(itemSchema.parse(payload({
             category: "AC Accessories", itemName: "Copper", itemType: "Elbow",
-            specifications: { type: "Elbow", diameter: "12", thickness: "1", strength: "Hard" },
-            unit: "Nos.", hsnCode: "123456",
+            specifications: { type: "Elbow", diameter: "12", thickness: "1" },
+            unit: "Nos.", hsnCode: "74121000",
         })), 7);
-        expect(inserted()).toMatchObject({ itemCode: "CU/Elbow/H/1/12", itemType: "Elbow", conversionUnit: null });
+        expect(inserted()).toMatchObject({ itemCode: "CU/Elbow/1/12", itemType: "Elbow", conversionUnit: null });
     });
 
     it("preserves an existing ITM code when editing an AC item without changing its code attributes", async () => {
