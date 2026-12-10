@@ -27,6 +27,7 @@ import {
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
 
 @Injectable()
@@ -2908,6 +2909,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     async getById(id: number) {
+        const tlApprover = alias(users, 'bg_tl_approver');
         const [result] = await this.db
             .select({
                 // Payment Instrument fields
@@ -3045,6 +3047,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
                 // User fields
                 requestedByName: users.name,
+                tlApprovedByName: tlApprover.name,
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
@@ -3055,6 +3058,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             ))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .leftJoin(tlApprover, eq(tlApprover.id, instrumentBgDetails.tlApprovedBy))
             .where(and(
                 eq(paymentRequests.id, id),
                 eq(paymentInstruments.instrumentType, 'BG'),
