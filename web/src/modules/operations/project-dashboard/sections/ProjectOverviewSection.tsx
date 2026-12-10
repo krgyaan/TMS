@@ -276,10 +276,10 @@ function PlannedGpValue({
             title={sourceLabel}
         >
             <span className="font-mono tabular-nums text-foreground">
-                {formatProjectAmount(plannedGp?.amount ?? null)}
+                {percentage} · {sourceLabel}
             </span>
             <span className="text-xs tabular-nums text-muted-foreground">
-                {percentage} · {sourceLabel}
+                {formatProjectAmount(plannedGp?.amount ?? null)}
             </span>
         </div>
     );
