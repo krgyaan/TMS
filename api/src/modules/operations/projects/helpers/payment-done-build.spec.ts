@@ -54,7 +54,7 @@ describe("buildPaymentDoneBreakdown", () => {
             [
                 row("order", "Service", "10000.00"),
                 row("gem", null, "9999.00"),
-                row("imprestRepresented", null, "5000.00"),
+                row("imprestRelated", null, "5000.00"),
                 row("nonOrder", null, "12500.00"),
                 row("unresolved", null, "2500.00"),
             ],
@@ -65,8 +65,8 @@ describe("buildPaymentDoneBreakdown", () => {
         expect(breakdown.totals.approvedImprests).toBe("5000.00");
         expect(breakdown.totals.amount).toBe("24999.00");
         expect(breakdown.excluded.nonOrderPayments.amount).toBe("12500.00");
+        expect(breakdown.excluded.imprestRelatedPayments.amount).toBe("5000.00");
         expect(breakdown.excluded.unresolvedAssociations.amount).toBe("2500.00");
-        expect(breakdown.alreadyRepresented.imprestSettlementPayments.amount).toBe("5000.00");
         // The disclosed exclusions are never added back into the total.
         expect(breakdown.totals.amount).not.toBe("37499.00");
     });

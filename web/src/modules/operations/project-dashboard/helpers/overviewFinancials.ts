@@ -106,10 +106,8 @@ export interface PaymentDoneBreakdown {
     };
     excluded: {
         nonOrderPayments: PaymentAmounts;
+        imprestRelatedPayments: PaymentAmounts;
         unresolvedAssociations: PaymentAmounts;
-    };
-    alreadyRepresented: {
-        imprestSettlementPayments: PaymentAmounts;
     };
 }
 
@@ -144,13 +142,10 @@ export function getUnresolvedAssociations(
     return financials?.paymentDone?.excluded?.unresolvedAssociations ?? null;
 }
 
-export function getImprestSettlementPayments(
+export function getImprestRelatedPayments(
     financials: ProjectOverviewFinancials | null | undefined,
 ): PaymentAmounts | null {
-    return (
-        financials?.paymentDone?.alreadyRepresented
-            ?.imprestSettlementPayments ?? null
-    );
+    return financials?.paymentDone?.excluded?.imprestRelatedPayments ?? null;
 }
 
 /** Payment Done is a single amount per cell; it has no GST subline. */

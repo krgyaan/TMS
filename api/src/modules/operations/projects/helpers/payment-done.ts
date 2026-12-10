@@ -31,19 +31,13 @@ export interface PaymentDoneBreakdown {
     };
     excluded: {
         nonOrderPayments: PaymentAmounts;
+        /** Completed imprest-type payments with no verified settlement link. */
+        imprestRelatedPayments: PaymentAmounts;
         unresolvedAssociations: PaymentAmounts;
-    };
-    /**
-     * Completed payment requests that are classified as employee-imprest
-     * payments. They are excluded from totals so approved employee imprests
-     * are never counted twice.
-     */
-    alreadyRepresented: {
-        imprestSettlementPayments: PaymentAmounts;
     };
 }
 
-export type PaymentBucket = "order" | "gem" | "imprestRepresented" | "nonOrder" | "unresolved";
+export type PaymentBucket = "order" | "gem" | "imprestRelated" | "nonOrder" | "unresolved";
 
 export interface PaymentClassificationRow {
     bucket: PaymentBucket;
@@ -82,10 +76,8 @@ function emptyPaymentBreakdown(): PaymentDoneBreakdown {
         },
         excluded: {
             nonOrderPayments: emptyPaymentAmounts(),
+            imprestRelatedPayments: emptyPaymentAmounts(),
             unresolvedAssociations: emptyPaymentAmounts(),
-        },
-        alreadyRepresented: {
-            imprestSettlementPayments: emptyPaymentAmounts(),
         },
     };
 }
@@ -123,8 +115,8 @@ export function buildPaymentDoneBreakdown(rows: readonly PaymentClassificationRo
             case "gem":
                 mergeRowAmount(breakdown.byCategory.gemCharges, row);
                 break;
-            case "imprestRepresented":
-                mergeRowAmount(breakdown.alreadyRepresented.imprestSettlementPayments, row);
+            case "imprestRelated":
+                mergeRowAmount(breakdown.excluded.imprestRelatedPayments, row);
                 break;
             case "nonOrder":
                 mergeRowAmount(breakdown.excluded.nonOrderPayments, row);
@@ -224,6 +216,16 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
         classified AS (
             SELECT links.*,
                    CASE
+                       WHEN payment_against = 'gem_charges'
+                            AND (purchase_order_id IS NOT NULL OR vendor_work_order_id IS NOT NULL OR purchase_invoice_id IS NOT NULL)
+                           THEN 'unresolved'
+                       WHEN payment_against = 'gem_charges'
+                           THEN 'gem'
+                       WHEN payment_against = 'imprest'
+                            AND (purchase_order_id IS NOT NULL OR vendor_work_order_id IS NOT NULL OR purchase_invoice_id IS NOT NULL)
+                           THEN 'unresolved'
+                       WHEN payment_against = 'imprest'
+                           THEN 'imprestRelated'
                        WHEN (purchase_order_id IS NOT NULL OR vendor_work_order_id IS NOT NULL OR purchase_invoice_id IS NOT NULL)
                             AND (
                                 (purchase_order_id IS NOT NULL AND vendor_work_order_id IS NOT NULL)
@@ -243,14 +245,8 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
                                 OR (direct_vwo_id IS NOT NULL AND invoice_vwo_id IS NOT NULL AND direct_vwo_id <> invoice_vwo_id)
                                 OR (direct_po_id IS NOT NULL AND invoice_vwo_id IS NOT NULL)
                                 OR (direct_vwo_id IS NOT NULL AND invoice_po_id IS NOT NULL)
-                                OR payment_against = 'gem_charges'
-                                OR payment_against IN ('imprest', 'others')
                             )
                            THEN 'unresolved'
-                       WHEN payment_against = 'gem_charges'
-                           THEN 'gem'
-                       WHEN payment_against IN ('imprest', 'others')
-                           THEN 'imprestRepresented'
                        WHEN direct_po_id IS NOT NULL
                             OR direct_vwo_id IS NOT NULL
                             OR invoice_po_resolved_id IS NOT NULL

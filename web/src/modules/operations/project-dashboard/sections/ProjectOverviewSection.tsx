@@ -15,7 +15,7 @@ import {
     formatProcurementPrimary,
     getApprovedImprestAmounts,
     getExcludedNonOrderPayments,
-    getImprestSettlementPayments,
+    getImprestRelatedPayments,
     getPaymentAmounts,
     getPaymentTotalAmount,
     getProcurementAmounts,
@@ -407,7 +407,7 @@ function BudgetBreakdownCard({
     const imprests = getApprovedImprestAmounts(financials);
     const nonOrder = getExcludedNonOrderPayments(financials);
     const unresolved = getUnresolvedAssociations(financials);
-    const represented = getImprestSettlementPayments(financials);
+    const represented = getImprestRelatedPayments(financials);
     const showUncategorised =
         hasUncategorisedOrders(financials) ||
         hasUncategorisedPayments(financials);
@@ -606,13 +606,14 @@ function BudgetBreakdownCard({
                 )}
                 {represented && represented.paymentRequestCount > 0 && (
                     <p className="text-xs text-muted-foreground">
-                        Employee imprest payments not added again:{" "}
+                        Completed imprest-related payment requests excluded:{" "}
                         {formatPaymentAmount(represented)} (
                         {represented.paymentRequestCount}{" "}
                         {represented.paymentRequestCount === 1
                             ? "request"
                             : "requests"}
-                        ).
+                        ). Approved employee imprests are included separately;
+                        a direct settlement relationship is unavailable.
                     </p>
                 )}
             </CardContent>

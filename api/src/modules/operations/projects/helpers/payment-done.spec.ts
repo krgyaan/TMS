@@ -98,6 +98,7 @@ describeDb("payment done aggregation (database)", () => {
                 (9115, $1, 'PR-9115', 'Invoice only to PO', 2500.00, 'upload_invoice', NULL, NULL, 9101, 'payment_done'),
                 (9116, $1, 'PR-9116', 'Conflicting associations', 2500.00, 'po', 9101, NULL, 9102, 'payment_done'),
                 (9117, $1, 'PR-9117', 'Cross project order', 1000.00, 'po', 9109, NULL, NULL, 'payment_done'),
+                (9118, $1, 'PR-9118', 'Legacy others payment', 700.00, 'others', NULL, NULL, NULL, 'payment_done'),
                 (9119, $1, 'PR-9119', 'Closed PO payment', 1000.00, 'po', 9110, NULL, NULL, 'payment_done'),
                 (9120, $1, 'PR-9120', 'Invoice only to VWO', 1200.00, 'upload_invoice', NULL, NULL, 9103, 'payment_done'),
                 (9121, $1, 'PR-9121', 'Pending GeM', 7000.00, 'gem_charges', NULL, NULL, NULL, 'pending')`,
@@ -191,8 +192,9 @@ describeDb("payment done aggregation (database)", () => {
             amount: "5000.00",
             approvedImprestCount: 1,
         });
-        // Imprest-typed completed payment is not added again.
-        expect(breakdown.alreadyRepresented.imprestSettlementPayments).toEqual({
+        // Imprest-typed completed payment is disclosed as imprest-related and
+        // is not claimed to be a verified settlement of an approved imprest.
+        expect(breakdown.excluded.imprestRelatedPayments).toEqual({
             amount: "5000.00",
             paymentRequestCount: 1,
         });
@@ -201,9 +203,10 @@ describeDb("payment done aggregation (database)", () => {
     it("discloses non-order payments and unresolved associations separately", async () => {
         const breakdown = await getPaymentDoneBreakdown(db, PROJECT_ID);
 
+        // Insurance 12,500 + standalone legacy 'others' 700.
         expect(breakdown.excluded.nonOrderPayments).toEqual({
-            amount: "12500.00",
-            paymentRequestCount: 1,
+            amount: "13200.00",
+            paymentRequestCount: 2,
         });
         // Missing order (1500) + conflicting links (2500) + cross-project (1000)
         expect(breakdown.excluded.unresolvedAssociations).toEqual({
@@ -225,18 +228,18 @@ describeDb("payment done aggregation (database)", () => {
         const existing = Number(rows[0]?.total ?? 0);
         const excludedNonOrder = Number(breakdown.excluded.nonOrderPayments.amount);
         const unresolved = Number(breakdown.excluded.unresolvedAssociations.amount);
-        const represented = Number(breakdown.alreadyRepresented.imprestSettlementPayments.amount);
+        const imprestRelated = Number(breakdown.excluded.imprestRelatedPayments.amount);
         const included = Number(breakdown.totals.includedPaymentRequests);
         const imprests = Number(breakdown.totals.approvedImprests);
         const expected = included + imprests;
 
-        expect(existing).toBe(131999);
-        expect(included).toBe(existing - excludedNonOrder - unresolved - represented);
+        expect(existing).toBe(132699);
+        expect(included).toBe(existing - excludedNonOrder - unresolved - imprestRelated);
         expect(included).toBe(109499);
         expect(imprests).toBe(5000);
         expect(expected).toBe(114499);
         expect(Number(breakdown.totals.amount)).toBe(expected);
-        expect(existing - excludedNonOrder - unresolved - represented + imprests).toBe(Number(breakdown.totals.amount));
+        expect(existing - excludedNonOrder - unresolved - imprestRelated + imprests).toBe(Number(breakdown.totals.amount));
     });
 
     it("returns a valid zero aggregate for a project without payments", async () => {
