@@ -185,15 +185,21 @@ describeDb("payment done aggregation (database)", () => {
         });
     });
 
-    it("includes approved employee imprests once and excludes others", async () => {
+    it("does not add approved employee imprests to the payment total", async () => {
+        const { rows } = await pool.query<{ total: string }>(
+            `SELECT COALESCE(SUM(amount::numeric), 0)::text AS total
+             FROM employee_imprests
+             WHERE project_id = $1 AND approval_status = 1`,
+            [PROJECT_ID]
+        );
         const breakdown = await getPaymentDoneBreakdown(db, PROJECT_ID);
 
-        expect(breakdown.approvedImprests).toEqual({
-            amount: "5000.00",
-            approvedImprestCount: 1,
-        });
-        // Imprest-typed completed payment is disclosed as imprest-related and
-        // is not claimed to be a verified settlement of an approved imprest.
+        // The approved imprest exists in its own source but is reported under
+        // Expenses Done, not as part of the Budget Breakdown payment total.
+        expect(rows[0]?.total).toBe("5000.00");
+        expect(breakdown.totals.amount).toBe("109499.00");
+        expect(Number(breakdown.totals.amount)).not.toBe(114499);
+        // Imprest-typed completed payment remains separately disclosed.
         expect(breakdown.excluded.imprestRelatedPayments).toEqual({
             amount: "5000.00",
             paymentRequestCount: 1,
@@ -230,23 +236,19 @@ describeDb("payment done aggregation (database)", () => {
         const unresolved = Number(breakdown.excluded.unresolvedAssociations.amount);
         const imprestRelated = Number(breakdown.excluded.imprestRelatedPayments.amount);
         const included = Number(breakdown.totals.includedPaymentRequests);
-        const imprests = Number(breakdown.totals.approvedImprests);
-        const expected = included + imprests;
 
         expect(existing).toBe(132699);
         expect(included).toBe(existing - excludedNonOrder - unresolved - imprestRelated);
         expect(included).toBe(109499);
-        expect(imprests).toBe(5000);
-        expect(expected).toBe(114499);
-        expect(Number(breakdown.totals.amount)).toBe(expected);
-        expect(existing - excludedNonOrder - unresolved - imprestRelated + imprests).toBe(Number(breakdown.totals.amount));
+        // Payment-only total: no approved imprest addition.
+        expect(breakdown.totals.amount).toBe("109499.00");
+        expect(Number(breakdown.totals.amount)).toBe(included);
     });
 
     it("returns a valid zero aggregate for a project without payments", async () => {
         const breakdown = await getPaymentDoneBreakdown(db, 9103);
 
         expect(breakdown.totals.amount).toBe("0.00");
-        expect(breakdown.approvedImprests.amount).toBe("0.00");
         expect(breakdown.excluded.nonOrderPayments.paymentRequestCount).toBe(0);
     });
 });

@@ -136,7 +136,8 @@ describeDb("payment done classification precedence (database)", () => {
 
         expect(excludedTotal).toBe(3500);
         expect(breakdown.totals.includedPaymentRequests).toBe("4000.00");
-        expect(breakdown.totals.approvedImprests).toBe("600.00");
-        expect(breakdown.totals.amount).toBe("4600.00");
+        // The approved 600 imprest fixture is reported under Expenses Done,
+        // not added to the Budget Breakdown payment total.
+        expect(breakdown.totals.amount).toBe("4000.00");
     });
 });

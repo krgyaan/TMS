@@ -70,16 +70,12 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         const result = await service.getOverview(1, makeUser({ roleId: 1 }));
 
         expect(select).toHaveBeenCalledTimes(1);
-        expect(execute).toHaveBeenCalledTimes(5);
+        expect(execute).toHaveBeenCalledTimes(4);
         expect(result.financials.invoiceReceived.totals).toEqual({
             preGst: "0.00",
             gst: "0.00",
             total: "0.00",
             invoiceCount: 0,
-        });
-        expect(result.financials.invoiceReceived.employeeImprestInvoices).toEqual({
-            availability: "unavailable",
-            amounts: null,
         });
         expect(result.financials.plannedGp).toEqual({
             source: "unavailable",
@@ -97,7 +93,6 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         });
         expect(result.financials.paymentDone.totals).toEqual({
             includedPaymentRequests: "0.00",
-            approvedImprests: "0.00",
             amount: "0.00",
         });
     });
@@ -107,7 +102,7 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         const service = new ProjectDashboardService(db, logger);
 
         await expect(service.getOverview(1, makeUser())).resolves.toBeDefined();
-        expect(execute).toHaveBeenCalledTimes(5);
+        expect(execute).toHaveBeenCalledTimes(4);
     });
 
     it("rejects a cross-team user before any financial aggregation", async () => {

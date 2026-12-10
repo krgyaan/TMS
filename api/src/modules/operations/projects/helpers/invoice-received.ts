@@ -16,15 +16,6 @@ export interface InvoiceAmounts {
 
 export interface InvoiceReceivedBreakdown {
     byCategory: Record<InvoiceCategoryKey, InvoiceAmounts>;
-    /**
-     * No authoritative structured employee-imprest invoice amounts exist in
-     * the repository: `invoice_proof` stores file paths only and imprest
-     * vouchers store funding amounts. Reporting is explicitly unavailable.
-     */
-    employeeImprestInvoices: {
-        availability: "unavailable";
-        amounts: null;
-    };
     totals: InvoiceAmounts;
     excluded: {
         unresolvedAssociations: InvoiceAmounts;
@@ -103,10 +94,6 @@ export function buildInvoiceReceivedBreakdown(rows: readonly InvoiceClassificati
 
     return {
         byCategory,
-        employeeImprestInvoices: {
-            availability: "unavailable",
-            amounts: null,
-        },
         totals,
         excluded: {
             unresolvedAssociations: finalise(unresolved),

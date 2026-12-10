@@ -97,13 +97,10 @@ export interface PaymentAmounts {
 
 export interface PaymentDoneBreakdown {
     byCategory: Partial<Record<PaymentDoneCategoryKey, PaymentAmounts>>;
-    approvedImprests: {
-        amount: string | null;
-        approvedImprestCount: number;
-    };
     totals: {
+        /** Sum of the visible included payment categories. */
         includedPaymentRequests: string | null;
-        approvedImprests: string | null;
+        /** Authoritative Budget Breakdown total: payment-only. */
         amount: string | null;
     };
     excluded: {
@@ -124,12 +121,6 @@ export function getPaymentTotals(
     financials: ProjectOverviewFinancials | null | undefined,
 ): PaymentDoneBreakdown["totals"] | null {
     return financials?.paymentDone?.totals ?? null;
-}
-
-export function getApprovedImprestAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentDoneBreakdown["approvedImprests"] | null {
-    return financials?.paymentDone?.approvedImprests ?? null;
 }
 
 export function getExcludedNonOrderPayments(
@@ -176,15 +167,6 @@ export function hasUncategorisedPayments(
     return count > 0;
 }
 
-export function hasApprovedImprests(
-    financials: ProjectOverviewFinancials | null | undefined,
-): boolean {
-    const count =
-        financials?.paymentDone?.approvedImprests?.approvedImprestCount ?? 0;
-
-    return count > 0;
-}
-
 /* ── Phase 4: Invoice Received contract ── */
 
 export const INVOICE_CATEGORY_KEYS = [
@@ -207,9 +189,6 @@ export interface InvoiceAmounts {
 
 export interface InvoiceReceivedBreakdown {
     byCategory: Partial<Record<InvoiceCategoryKey, InvoiceAmounts>>;
-    employeeImprestInvoices:
-        | { availability: "available"; amounts: InvoiceAmounts }
-        | { availability: "unavailable"; amounts: null };
     totals: InvoiceAmounts;
     excluded: {
         unresolvedAssociations: InvoiceAmounts;
@@ -235,15 +214,6 @@ export function getExcludedInvoiceAmounts(
     return (
         financials?.invoiceReceived?.excluded?.unresolvedAssociations ?? null
     );
-}
-
-export function getEmployeeImprestInvoiceAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-): InvoiceAmounts | null {
-    const imprestInvoices = financials?.invoiceReceived?.employeeImprestInvoices;
-    return imprestInvoices?.availability === "available"
-        ? imprestInvoices.amounts
-        : null;
 }
 
 export function hasUncategorisedInvoices(

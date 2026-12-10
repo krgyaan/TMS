@@ -16,17 +16,12 @@ export interface PaymentAmounts {
     paymentRequestCount: number;
 }
 
-export interface ApprovedImprestAmounts {
-    amount: string | null;
-    approvedImprestCount: number;
-}
-
 export interface PaymentDoneBreakdown {
     byCategory: Record<PaymentDoneCategoryKey, PaymentAmounts>;
-    approvedImprests: ApprovedImprestAmounts;
     totals: {
+        /** Sum of the visible included payment categories. */
         includedPaymentRequests: string | null;
-        approvedImprests: string | null;
+        /** Authoritative Budget Breakdown total: payment-only. */
         amount: string | null;
     };
     excluded: {
@@ -47,12 +42,6 @@ export interface PaymentClassificationRow {
     missingAmounts: number;
 }
 
-export interface ImprestAggregateRow {
-    amount: string;
-    approvedImprestCount: number;
-    missingAmounts: number;
-}
-
 function emptyPaymentAmounts(): PaymentAmounts {
     return { amount: "0.00", paymentRequestCount: 0 };
 }
@@ -68,10 +57,8 @@ function emptyPaymentBreakdown(): PaymentDoneBreakdown {
 
     return {
         byCategory,
-        approvedImprests: { amount: "0.00", approvedImprestCount: 0 },
         totals: {
             includedPaymentRequests: "0.00",
-            approvedImprests: "0.00",
             amount: "0.00",
         },
         excluded: {
@@ -102,9 +89,10 @@ function mapCategoryToPaymentKey(category: string | null): PaymentDoneCategoryKe
 /**
  * Builds the Payment Done breakdown from already-grouped SQL rows.
  * Every row must represent exactly one classification bucket, so a payment
- * request can never be counted in two places.
+ * request can never be counted in two places. Approved employee imprests are
+ * deliberately not part of this total; they are reported under Expenses Done.
  */
-export function buildPaymentDoneBreakdown(rows: readonly PaymentClassificationRow[], imprest: ImprestAggregateRow): PaymentDoneBreakdown {
+export function buildPaymentDoneBreakdown(rows: readonly PaymentClassificationRow[]): PaymentDoneBreakdown {
     const breakdown = emptyPaymentBreakdown();
 
     for (const row of rows) {
@@ -127,23 +115,15 @@ export function buildPaymentDoneBreakdown(rows: readonly PaymentClassificationRo
         }
     }
 
-    breakdown.approvedImprests = {
-        amount: imprest.missingAmounts > 0 ? null : addDecimalAmounts([imprest.amount]),
-        approvedImprestCount: imprest.approvedImprestCount,
-    };
-
     const includedCategoryKeys: PaymentDoneCategoryKey[] = ["supply", "service", "freight", "admin", "buybackSale", "gemCharges", "uncategorised"];
 
     const categoryAmounts = includedCategoryKeys.map(key => breakdown.byCategory[key].amount);
 
     breakdown.totals.includedPaymentRequests = categoryAmounts.some(amount => amount === null) ? null : addDecimalAmounts(categoryAmounts as string[]);
 
-    breakdown.totals.approvedImprests = breakdown.approvedImprests.amount;
-
-    breakdown.totals.amount =
-        breakdown.totals.includedPaymentRequests === null || breakdown.totals.approvedImprests === null
-            ? null
-            : addDecimalAmounts([breakdown.totals.includedPaymentRequests, breakdown.totals.approvedImprests]);
+    // Payment-only reporting total: excludes approved employee imprests and all
+    // disclosed exclusions, so it always equals the visible category sum.
+    breakdown.totals.amount = breakdown.totals.includedPaymentRequests;
 
     return breakdown;
 }
@@ -153,12 +133,6 @@ interface PaymentClassificationQueryRow {
     category: string | null;
     amount: string;
     payment_request_count: number | string;
-    missing_amounts: number | string;
-}
-
-interface ImprestAggregateQueryRow {
-    amount: string;
-    approved_imprest_count: number | string;
     missing_amounts: number | string;
 }
 
@@ -271,18 +245,7 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
         GROUP BY bucket, category
     `);
 
-    const imprestResult = await db.execute(sql`
-        SELECT COALESCE(SUM(amount::numeric), 0)::text AS amount,
-               COUNT(*)::int AS approved_imprest_count,
-               COUNT(*) FILTER (WHERE amount IS NULL)::int AS missing_amounts
-        FROM employee_imprests
-        WHERE project_id = ${projectId}
-          AND approval_status = 1
-    `);
-
     const paymentRows = (paymentResult.rows ?? []) as unknown as PaymentClassificationQueryRow[];
-    const imprestRows = (imprestResult.rows ?? []) as unknown as ImprestAggregateQueryRow[];
-    const imprest = imprestRows[0];
 
     return buildPaymentDoneBreakdown(
         paymentRows.map(row => ({
@@ -291,11 +254,6 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
             amount: row.amount,
             paymentRequestCount: Number(row.payment_request_count ?? 0),
             missingAmounts: Number(row.missing_amounts ?? 0),
-        })),
-        {
-            amount: imprest?.amount ?? "0.00",
-            approvedImprestCount: Number(imprest?.approved_imprest_count ?? 0),
-            missingAmounts: Number(imprest?.missing_amounts ?? 0),
-        }
+        }))
     );
 }

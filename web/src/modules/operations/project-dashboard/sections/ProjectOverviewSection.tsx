@@ -15,7 +15,6 @@ import {
     formatPlannedGpPercentage,
     formatProcurementGst,
     formatProcurementPrimary,
-    getApprovedImprestAmounts,
     getExcludedInvoiceAmounts,
     getExcludedNonOrderPayments,
     getImprestRelatedPayments,
@@ -28,7 +27,6 @@ import {
     getProcurementAmounts,
     getProcurementTotals,
     getUnresolvedAssociations,
-    hasApprovedImprests,
     hasUncategorisedInvoices,
     hasUncategorisedOrders,
     hasUncategorisedPayments,
@@ -455,13 +453,11 @@ function BudgetBreakdownCard({
     financials: ProjectOverviewFinancials | null;
 }) {
     const procurementTotals = getProcurementTotals(financials);
-    const imprests = getApprovedImprestAmounts(financials);
     const nonOrder = getExcludedNonOrderPayments(financials);
     const unresolved = getUnresolvedAssociations(financials);
     const represented = getImprestRelatedPayments(financials);
     const excludedInvoices = getExcludedInvoiceAmounts(financials);
     const showUncategorised = hasUncategorisedOrders(financials) || hasUncategorisedPayments(financials) || hasUncategorisedInvoices(financials);
-    const showImprests = hasApprovedImprests(financials);
 
     return (
         <Card>
@@ -579,28 +575,6 @@ function BudgetBreakdownCard({
                                     </TableCell>
                                 </TableRow>
                             )}
-                            {showImprests && (
-                                <TableRow>
-                                    <TableCell className="font-medium text-foreground">
-                                        Employee Imprests
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
-                                    </TableCell>
-                                    <TableCell className="text-right text-sm text-muted-foreground">
-                                        N/A
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-foreground">
-                                        {formatProjectAmount(imprests?.amount)}
-                                    </TableCell>
-                                    <TableCell
-                                        className="text-right text-sm text-muted-foreground"
-                                        title="No verified structured employee imprest invoice amounts exist"
-                                    >
-                                        N/A
-                                    </TableCell>
-                                </TableRow>
-                            )}
                         </TableBody>
                         <TableFooter>
                             <TableRow>
@@ -640,9 +614,10 @@ function BudgetBreakdownCard({
                     amounts, allocated to the parent order category.
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    Includes completed PO/VWO payment requests before TDS,
-                    recorded completed GeM payments, and approved employee
-                    imprests.
+                    Payment Done includes completed PO/VWO payment requests
+                    before TDS and recorded completed GeM payments. Employee
+                    imprest expenses are reported separately under Expenses Done
+                    in Project Information.
                 </p>
                 <p className="text-xs text-muted-foreground">
                     Non-order payments outside these categories are excluded
@@ -654,18 +629,6 @@ function BudgetBreakdownCard({
                         and purchase invoices whose parent order category is
                         missing or not recognised. Invalid invoice associations
                         are disclosed separately and are not included here.
-                    </p>
-                )}
-                {showImprests && (
-                    <p className="text-xs text-muted-foreground">
-                        Includes approved employee imprests; approval does not
-                        necessarily establish payment settlement.
-                    </p>
-                )}
-                {showImprests && (
-                    <p className="text-xs text-muted-foreground">
-                        Employee imprest invoice amounts are unavailable because
-                        no verified structured invoice amounts exist.
                     </p>
                 )}
                 {nonOrder && nonOrder.paymentRequestCount > 0 && (

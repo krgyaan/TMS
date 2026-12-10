@@ -197,15 +197,6 @@ describeDb("invoice received aggregation (database)", () => {
         });
     });
 
-    it("reports employee imprest invoice amounts as unavailable", async () => {
-        const breakdown = await getInvoiceReceivedBreakdown(db, PROJECT_ID);
-
-        expect(breakdown.employeeImprestInvoices).toEqual({
-            availability: "unavailable",
-            amounts: null,
-        });
-    });
-
     it("reconciles category totals with the existing project invoice aggregate", async () => {
         const { rows } = await pool.query<{ pre_gst: string; gst: string }>(
             `SELECT COALESCE(SUM(value_pre_gst::numeric), 0)::text AS pre_gst,

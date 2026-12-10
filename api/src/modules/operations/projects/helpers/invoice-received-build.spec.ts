@@ -21,7 +21,7 @@ function row(
 }
 
 describe("buildInvoiceReceivedBreakdown", () => {
-    it("returns zero aggregates and unavailable imprest invoices when empty", () => {
+    it("returns zero aggregates when empty", () => {
         const breakdown = buildInvoiceReceivedBreakdown([]);
 
         expect(breakdown.byCategory.supply).toEqual({
@@ -35,10 +35,6 @@ describe("buildInvoiceReceivedBreakdown", () => {
             gst: "0.00",
             total: "0.00",
             invoiceCount: 0,
-        });
-        expect(breakdown.employeeImprestInvoices).toEqual({
-            availability: "unavailable",
-            amounts: null,
         });
     });
 
