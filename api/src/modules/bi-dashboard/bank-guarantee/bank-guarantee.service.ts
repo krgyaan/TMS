@@ -26,6 +26,8 @@ import {
     paymentRequests,
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
+import { beneficiaries } from '@db/schemas/operations/beneficiaries.schema';
+import { MakerRequestService } from '@/modules/operations/maker-requests/maker-request.service';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
@@ -40,6 +42,7 @@ export class BankGuaranteeService {
         private readonly followUpService: FollowUpService,
         private readonly paymentRequestsNotificationService: PaymentRequestsNotificationService,
         private readonly operationNotification: OperationNotificationService,
+        private readonly makerRequestService: MakerRequestService,
     ) {
         this.logger = this.appLogger.withContext(BankGuaranteeService.name);
     }
@@ -223,6 +226,7 @@ export class BankGuaranteeService {
                 tenderNo: tenderInfos.tenderNo,
                 tenderDueDate: tenderInfos.dueDate,
                 requestDueDate: paymentRequests.dueDate,
+                form1At: sql<string | null>`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
                 projectName: paymentRequests.projectName,
                 projectNo: paymentRequests.tenderNo,
                 requestType: paymentRequests.type,
@@ -358,9 +362,8 @@ export class BankGuaranteeService {
                 ),
                 bgChargesCalculated: this.calculateBgChargesCalculated(
                     amount,
-                    bgDate,
+                    row.form1At ? new Date(row.form1At) : bgDate,
                     effectiveClaimDate,
-                    row.stampChargesDeducted ? Number(row.stampChargesDeducted) : null,
                     row.stampCharges ? Number(row.stampCharges) : null
                 ),
                 fdrNo: row.fdrNo,
@@ -398,6 +401,7 @@ export class BankGuaranteeService {
                 projectId: paymentRequests.projectId,
                 tenderDueDate: tenderInfos.dueDate,
                 requestDueDate: paymentRequests.dueDate,
+                form1At: sql<string | null>`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
                 projectName: paymentRequests.projectName,
                 projectNo: paymentRequests.tenderNo,
                 requestType: paymentRequests.type,
@@ -469,9 +473,8 @@ export class BankGuaranteeService {
                 ),
                 bgChargesCalculated: this.calculateBgChargesCalculated(
                     amount,
-                    bgDate,
+                    row.form1At ? new Date(row.form1At) : bgDate,
                     effectiveClaimDate,
-                    row.stampChargesDeducted ? Number(row.stampChargesDeducted) : null,
                     row.stampCharges ? Number(row.stampCharges) : null
                 ),
                 fdrNo: row.fdrNo,
@@ -719,36 +722,78 @@ export class BankGuaranteeService {
 
     /**
      * Calculate the charges the bank should charge for a BG:
-     *   BG value × (0.65% / 365) × days(BG creation → claim expiry) × 1.18 (GST)
-     *   + Stamp Paper charges deducted (Accounts Form 3)
-     *   + BG stamp paper value captured on the create form (default 300)
+     *   BG value × (0.65% / 365) × quarter-wise days × 1.18 (GST)
+     *   + BG stamp paper value captured on the request form
      *   + fixed SFMS charge (590)
+     *
+     * Days are counted quarter-wise: the quarter containing the issue date
+     * contributes the actual days from issue date to quarter end (inclusive),
+     * and every later quarter counts as a full quarter. The quarter that
+     * contains the claim date is therefore counted in full.
      */
     private calculateBgChargesCalculated(
         bgValue: number | null,
-        bgDate: Date | null,
+        issueDate: Date | null,
         claimExpiryDate: Date | null,
-        stampChargesDeducted: number | null,
         bgStampPaperValue: number | null
     ): number | null {
-        if (!bgValue || !bgDate || !claimExpiryDate) {
+        if (!bgValue || !issueDate || !claimExpiryDate) {
             return null;
         }
 
-        const stampPaperCharges = stampChargesDeducted ?? 0;
-        const stampPaperValue = bgStampPaperValue ?? 300;
-        const sfmsFixedCharges = 590;
+        const days = this.countBgQuarterDays(issueDate, claimExpiryDate);
+        if (days <= 0) {
+            return null;
+        }
 
-        const dayMs = 1000 * 60 * 60 * 24;
-        const days = Math.max(
-            0,
-            Math.round((new Date(claimExpiryDate).getTime() - new Date(bgDate).getTime()) / dayMs),
-        );
+        const stampPaperValue = bgStampPaperValue ?? 0;
+        const sfmsFixedCharges = 590;
 
         // Interest at 0.65% per annum, plus 18% GST.
         const interestWithGST = bgValue * (0.0065 / 365) * days * 1.18;
 
-        return stampPaperCharges + stampPaperValue + sfmsFixedCharges + interestWithGST;
+        return interestWithGST + stampPaperValue + sfmsFixedCharges;
+    }
+
+    /**
+     * Count BG charge days quarter-wise.
+     * - First quarter: issue date → quarter end (inclusive).
+     * - Every later quarter, including the last one: full quarter days.
+     */
+    private countBgQuarterDays(issueDate: Date, claimDate: Date): number {
+        const dayMs = 1000 * 60 * 60 * 24;
+        const start = new Date(issueDate);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(claimDate);
+        end.setHours(0, 0, 0, 0);
+
+        if (end.getTime() <= start.getTime()) {
+            return 0;
+        }
+
+        let days = 0;
+        let quarterStart = new Date(start.getFullYear(), Math.floor(start.getMonth() / 3) * 3, 1);
+
+        while (quarterStart.getTime() <= end.getTime()) {
+            const quarterEnd = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 0);
+            const isFirstQuarter = quarterStart.getTime() <= start.getTime()
+                && start.getTime() < new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 1).getTime();
+
+            if (isFirstQuarter) {
+                const lastDay = end.getTime() <= quarterEnd.getTime() ? end : quarterEnd;
+                days += Math.round((lastDay.getTime() - start.getTime()) / dayMs) + 1;
+            } else {
+                days += Math.round((quarterEnd.getTime() - quarterStart.getTime()) / dayMs) + 1;
+            }
+
+            if (end.getTime() <= quarterEnd.getTime()) {
+                break;
+            }
+
+            quarterStart = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 1);
+        }
+
+        return days;
     }
 
     /**
@@ -1801,6 +1846,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .catch((error) =>
                     this.logger.error(`BG bank request email failed for instrument ${instrumentId}:`, error),
                 );
+            await this.createBgChargesMakerRequest(instrumentId, user?.id ?? user?.sub);
             void this.operationNotification.notifyBgAccountsApproved(instrumentId, {
                 actorName: user?.name ?? null,
             });
@@ -1926,6 +1972,120 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             action: body.action,
             actionNumber,
         };
+    }
+
+    /**
+     * Create a single "own bank" maker request for the BG charges when
+     * Accounts Form 1 is accepted.
+     *
+     * Amount = [BG value × (0.65% / 365) × quarter-wise days × 1.18]
+     *          + BG stamp paper value (from the request form)
+     *          + fixed SFMS charge (590)
+     *
+     * The issue date is the moment Form 1 is submitted. Idempotent: skipped
+     * when the instrument already has a linked maker request.
+     */
+    private async createBgChargesMakerRequest(instrumentId: number, requestedBy?: number): Promise<void> {
+        try {
+            const [instrument] = await this.db
+                .select({
+                    id: paymentInstruments.id,
+                    makerRequestId: paymentInstruments.makerRequestId,
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .where(eq(paymentInstruments.id, instrumentId))
+                .limit(1);
+
+            if (!instrument || instrument.makerRequestId) {
+                return;
+            }
+
+            if (!requestedBy) {
+                this.logger.warn(
+                    `BG charges maker request skipped for instrument ${instrumentId}: requestedBy missing`,
+                );
+                return;
+            }
+
+            const [bgDetails] = await this.db
+                .select({
+                    bgClaim: instrumentBgDetails.bgClaim,
+                    stampCharges: instrumentBgDetails.stampCharges,
+                })
+                .from(instrumentBgDetails)
+                .where(eq(instrumentBgDetails.instrumentId, instrumentId))
+                .limit(1);
+
+            const bgValue = Number(instrument.amount) || 0;
+            const claimDate = bgDetails?.bgClaim ? new Date(bgDetails.bgClaim) : null;
+
+            if (!bgValue || !claimDate) {
+                this.logger.warn(
+                    `BG charges maker request skipped for instrument ${instrumentId}: amount or claim date missing`,
+                );
+                return;
+            }
+
+            const issueDate = new Date();
+            const days = this.countBgQuarterDays(issueDate, claimDate);
+            const interestWithGST = bgValue * (0.0065 / 365) * days * 1.18;
+            const stampPaperValue = bgDetails?.stampCharges != null ? Number(bgDetails.stampCharges) : 0;
+            const sfmsFixedCharges = 590;
+            const total = interestWithGST + stampPaperValue + sfmsFixedCharges;
+
+            const [beneficiary] = await this.db
+                .select()
+                .from(beneficiaries)
+                .where(eq(beneficiaries.accountNumber, '2502245699295242'))
+                .limit(1);
+
+            if (!beneficiary) {
+                this.logger.warn(
+                    `BG charges maker request skipped for instrument ${instrumentId}: beneficiary account not found`,
+                );
+                return;
+            }
+
+            const money = (value: number) =>
+                value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            const created = await this.makerRequestService.create(
+                {
+                    paymentMode: 'BANK_TRANSFER',
+                    amount: total.toFixed(2),
+                    category: 'own_bank',
+                    beneficiaryId: beneficiary.id,
+                    partyName: beneficiary.name,
+                    accountNumber: beneficiary.accountNumber,
+                    bankName: beneficiary.bankName,
+                    ifsc: beneficiary.ifsc,
+                    billFiles: [],
+                    remark:
+                        `Auto-created from BG request #${instrument.requestId} — `
+                        + `BG charges: ₹${money(interestWithGST)}; `
+                        + `Stamp charges: ₹${money(stampPaperValue)}; `
+                        + `SFMS charges: ₹${money(sfmsFixedCharges)}; `
+                        + `Total: ₹${money(total)}`,
+                },
+                requestedBy,
+            );
+
+            await this.db
+                .update(paymentInstruments)
+                .set({ makerRequestId: created.id })
+                .where(eq(paymentInstruments.id, instrumentId));
+
+            this.logger.log(
+                `BG charges maker request ${created.requestNo ?? created.id} created for instrument ${instrumentId}`,
+            );
+        } catch (error) {
+            this.logger.warn(
+                `BG charges maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
     }
 
     async createOldBg(payload: Record<string, any>, user?: any) {
