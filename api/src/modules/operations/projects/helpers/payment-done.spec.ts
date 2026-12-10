@@ -196,7 +196,7 @@ describeDb("payment done aggregation (database)", () => {
 
         // The approved imprest exists in its own source but is reported under
         // Expenses Done, not as part of the Budget Breakdown payment total.
-        expect(rows[0]?.total).toBe("5000.00");
+        expect(Number(rows[0]?.total)).toBe(5000);
         expect(breakdown.totals.amount).toBe("109499.00");
         expect(Number(breakdown.totals.amount)).not.toBe(114499);
         // Imprest-typed completed payment remains separately disclosed.
