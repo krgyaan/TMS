@@ -10,10 +10,14 @@ import { tenderInfos } from "@/db/schemas/tendering/tenders.schema";
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
+
+import { getApprovedProcurementBreakdown } from "./helpers/approved-procurement";
+import { getPaymentDoneBreakdown } from "./helpers/payment-done";
+import { canAccessProjectTeam, isPrivilegedProjectViewer } from "./helpers/project-access";
 
 export interface ProjectListFilters {
     page?: number;
@@ -48,7 +52,7 @@ export class ProjectDashboardService {
         private readonly logger: Logger
     ) {}
 
-    async getOverview(projectId: number) {
+    async getOverview(projectId: number, user: ValidatedUser) {
         const [project] = await this.db
             .select({
                 id: projects.id,
@@ -64,6 +68,10 @@ export class ProjectDashboardService {
             .from(projects)
             .where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
+
+        // Authorization must run before any tender, budget or procurement data
+        // is read for this project.
+        await this.assertProjectAccess(project.teamName, user);
 
         const [tender] = project.tenderId
             ? await this.db.select({ id: tenderInfos.id, tenderNumber: tenderInfos.tenderNo }).from(tenderInfos).where(eq(tenderInfos.id, project.tenderId))
@@ -164,6 +172,8 @@ export class ProjectDashboardService {
         `);
         const { expenses_done, po_raised, wo_raised } = rows?.[0] ?? {};
 
+        const [approvedProcurement, paymentDone] = await Promise.all([getApprovedProcurementBreakdown(this.db, projectId), getPaymentDoneBreakdown(this.db, projectId)]);
+
         return {
             project: {
                 id: project.id,
@@ -183,7 +193,25 @@ export class ProjectDashboardService {
             },
             woDetail: woDetail ?? undefined,
             tenderInfoSheet: tenderInfo ?? undefined,
+            financials: { approvedProcurement, paymentDone },
         };
+    }
+
+    private async assertProjectAccess(projectTeamName: string | null, user: ValidatedUser): Promise<void> {
+        if (isPrivilegedProjectViewer(user)) return;
+
+        const userTeamName = await this.resolveTeamName(user.teamId);
+        if (canAccessProjectTeam(projectTeamName, userTeamName)) return;
+
+        throw new ForbiddenException("You do not have access to this project");
+    }
+
+    private async resolveTeamName(teamId: number | null | undefined): Promise<string | null> {
+        if (!teamId) return null;
+
+        const [team] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
+
+        return team?.name ?? null;
     }
 
     async getWorkOrders(projectId: number) {

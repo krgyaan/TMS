@@ -29,8 +29,8 @@ export class ProjectDashboardController {
     }
 
     @Get(":id/overview")
-    getOverview(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getOverview(id);
+    getOverview(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getOverview(id, user);
     }
 
     @Get(":id/work-orders")

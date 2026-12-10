@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
 import type { CreateVendorWorkOrderDTO, SetVwoApprovalDTO, UpdateVendorWorkOrderDTO } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
+import { overviewInvalidationKey, projectIdFromPayload } from "./projectDashboard.keys";
 
 export const vwoKeys = {
     all: ["vendor-work-orders"] as const,
@@ -27,8 +28,13 @@ export function useSetVwoApproval() {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SetVwoApprovalDTO }) =>
             vendorWorkOrderApi.setApproval(id, data),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    (data as { projectId?: unknown } | null)?.projectId,
+                ),
+            });
         },
     });
 }
@@ -48,9 +54,16 @@ export function useSubmitVwoTlApproval() {
                 editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
             };
         }) => vendorWorkOrderApi.submitTlApproval(id, data),
-        onSuccess: (_data, variables) => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders", variables.id] });
+            // The TL rejection branch sets woApproved = false, which changes the
+            // approved VWO aggregate returned by the project overview.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    (data as { projectId?: unknown } | null)?.projectId,
+                ),
+            });
         },
     });
 }
@@ -83,8 +96,14 @@ export function useCreateVendorWorkOrder() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (data: CreateVendorWorkOrderDTO) => vendorWorkOrderApi.create(data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables),
+                ),
+            });
         },
     });
 }
@@ -94,8 +113,15 @@ export function useUpdateVendorWorkOrder() {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdateVendorWorkOrderDTO }) =>
             vendorWorkOrderApi.update(id, data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+            // Approved VWOs can be edited (amounts, category, extra charges).
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables.data),
+                ),
+            });
         },
     });
 }

@@ -84,7 +84,7 @@ const STEP_NAMES = {
 const ACTION_OPTIONS = [
     { value: 'accounts-form-1', label: 'Accounts Form (BG) 1 - Request to Bank' },
     { value: 'accounts-form-2', label: 'Accounts Form (BG) 2 - After BG Creation' },
-    { value: 'accounts-form-3', label: 'Accounts Form (BG) 3 - Capture FDR Details' },
+    { value: 'accounts-form-3', label: 'Accounts Form (BG) 3 - Charges & SFMS Confirmation' },
     { value: 'initiate-followup', label: 'Initiate Followup' },
     { value: 'request-extension', label: 'Request Extension' },
     { value: 'returned-courier', label: 'Returned via Courier' },
