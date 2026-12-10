@@ -10,11 +10,12 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Copy, Trash2, AlertCircle, Calculator, Upload } from "lucide-react";
-import { calculateTotals, formatCurrency } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.mapper";
+import { calculateTotals } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.mapper";
 import type { VendorWorkOrderFormValues } from "../helpers/vwoForm.schema";
 import { useMemo, useState } from "react";
 import { ProductsCsvImportDialog } from "../../products-csv/ProductsCsvImportDialog";
 import { VWO_PRODUCTS_CSV, isBlankProductRow, type ProductsCsvRow } from "../../products-csv/productsCsv";
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface VWOProductsFieldProps {
     control: Control<VendorWorkOrderFormValues>;
@@ -207,13 +208,13 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                         </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                        {qty > 0 && rate > 0 ? formatCurrency(lineTotal) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums text-blue-600">
-                                        {qty > 0 && rate > 0 ? formatCurrency(gstAmount) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(gstAmount) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4">
-                                        {qty > 0 && rate > 0 ? formatCurrency(total) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(total) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -271,13 +272,13 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                 Subtotal
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums">
-                                {formatCurrency(calculations.subtotal)}
+                                {formatINR(calculations.subtotal)}
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums text-blue-600">
-                                {formatCurrency(calculations.totalGst)}
+                                {formatINR(calculations.totalGst)}
                             </TableCell>
                             <TableCell className="text-right font-bold tabular-nums">
-                                {formatCurrency(calculations.grandTotal)}
+                                {formatINR(calculations.grandTotal)}
                             </TableCell>
                             <TableCell></TableCell>
                         </TableRow>

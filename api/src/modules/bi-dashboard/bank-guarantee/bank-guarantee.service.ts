@@ -26,8 +26,8 @@ import {
     paymentRequests,
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { woBasicDetails } from '@db/schemas/operations/work-order.schema';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
 
 @Injectable()
@@ -2328,10 +2328,6 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         this.logger.log(`Old BG updated: request ${requestId}, instrument ${instrument.id} (BG No. ${bgNo})`);
 
-        await this.operationNotification.notifyBgUpdated(instrument.id, {
-            updatedByName: user?.name ?? null,
-        });
-
         return { requestId, instrumentId: instrument.id };
     }
 
@@ -2341,7 +2337,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             throw new ForbiddenException('User not identified');
         }
         const [actor] = await this.db
-            .select({ id: users.id, name: users.name, team: users.team, roleName: roles.name })
+            .select({ id: users.id, name: users.name, team: users.primaryTeamId, roleName: roles.name })
             .from(users)
             .leftJoin(roles, eq(roles.id, users.roleId))
             .where(eq(users.id, userId))
@@ -2580,21 +2576,40 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return wrapPaginatedResponse(data, total, page, limit);
     }
 
-    private toBgDocumentPaths(value?: string | null): string[] {
-        if (!value || typeof value !== 'string' || value.trim().length === 0) {
+    private toBgDocumentPaths(value?: unknown): string[] {
+        if (value === null || value === undefined) {
+            return [];
+        }
+        if (Array.isArray(value)) {
+            return value.filter(
+                (path): path is string =>
+                    typeof path === 'string' &&
+                    path.trim().length > 0 &&
+                    !path.includes('[object File]'),
+            );
+        }
+        if (typeof value !== 'string') {
             return [];
         }
         const trimmed = value.trim();
-        if (trimmed.includes('[object File]')) {
+        if (trimmed.length === 0 || trimmed.includes('[object File]')) {
             return [];
         }
-        if (trimmed.startsWith('[')) {
+        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
             try {
                 const parsed = JSON.parse(trimmed);
-                const list = Array.isArray(parsed) ? parsed : [parsed];
-                return list.filter((path): path is string => typeof path === 'string' && path.trim().length > 0);
+                if (typeof parsed === 'string') {
+                    return this.toBgDocumentPaths(parsed);
+                }
+                if (Array.isArray(parsed)) {
+                    return parsed.filter(
+                        (path): path is string =>
+                            typeof path === 'string' &&
+                            path.trim().length > 0 &&
+                            !path.includes('[object File]'),
+                    );
+                }
             } catch {
-                return [trimmed];
             }
         }
         return [trimmed];
@@ -2628,27 +2643,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         if (request.projectId) {
             const [project] = await this.db
-                .select({ woBasicDetailId: projects.woBasicDetailId })
+                .select({ poUpload: projects.poUpload })
                 .from(projects)
                 .where(eq(projects.id, Number(request.projectId)))
                 .limit(1);
-            if (project?.woBasicDetailId) {
-                const [woBasic] = await this.db
-                    .select({ woDraft: woBasicDetails.woDraft })
-                    .from(woBasicDetails)
-                    .where(eq(woBasicDetails.id, project.woBasicDetailId))
-                    .limit(1);
-                const woDraftPaths = this.toBgDocumentPaths(woBasic?.woDraft);
-                if (woDraftPaths.length > 0) {
-                    return {
-                        supportingDocuments: woDraftPaths,
-                        supportingDocumentLabel: 'WO Document',
-                    };
-                }
-            }
+            const poPaths = this.toBgDocumentPaths(project?.poUpload);
             return {
-                supportingDocuments: uploaded,
-                supportingDocumentLabel: 'WO Document',
+                supportingDocuments: poPaths.length > 0 ? poPaths : uploaded,
+                supportingDocumentLabel: 'PO Document',
             };
         }
 
@@ -2907,6 +2909,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     async getById(id: number) {
+        const tlApprover = alias(users, 'bg_tl_approver');
         const [result] = await this.db
             .select({
                 // Payment Instrument fields
@@ -2990,6 +2993,9 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 bgPo: instrumentBgDetails.bgPo,
                 bankMailIds: instrumentBgDetails.bankMailIds,
                 bankMailIdsCc: instrumentBgDetails.bankMailIdsCc,
+                authorizationPersons: instrumentBgDetails.authorizationPersons,
+                uniqueCode: instrumentBgDetails.uniqueCode,
+                uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
                 bgClientUser: instrumentBgDetails.bgClientUser,
                 bgClientCp: instrumentBgDetails.bgClientCp,
                 bgClientFin: instrumentBgDetails.bgClientFin,
@@ -3041,6 +3047,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
                 // User fields
                 requestedByName: users.name,
+                tlApprovedByName: tlApprover.name,
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
@@ -3051,6 +3058,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             ))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .leftJoin(tlApprover, eq(tlApprover.id, instrumentBgDetails.tlApprovedBy))
             .where(and(
                 eq(paymentRequests.id, id),
                 eq(paymentInstruments.instrumentType, 'BG'),
@@ -3062,7 +3070,16 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             throw new NotFoundException(`Payment Request with ID ${id} not found`);
         }
 
-        return result;
+        const supporting = await this.resolveBgSupportingDocuments({
+            projectId: result.projectId,
+            tenderId: result.tenderId,
+            bgPo: result.bgPo,
+        });
+
+        return {
+            ...result,
+            ...supporting,
+        };
     }
 
     async getActionFormData(id: number) {
@@ -3119,6 +3136,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 bgBankAccName: instrumentBgDetails.bgBankAccName,
                 bankMailIds: instrumentBgDetails.bankMailIds,
                 bankMailIdsCc: instrumentBgDetails.bankMailIdsCc,
+                uniqueCode: instrumentBgDetails.uniqueCode,
+                uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
                 courierNo: instrumentBgDetails.courierNo,
                 stampCharges: instrumentBgDetails.stampCharges,
                 // Accounts Form 1 (request to bank)
@@ -3277,6 +3296,12 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const hasBgCancellationData = this.hasFileValue(result.cancellConfirm);
         const hasFdrCancellationData = !!(result.bgFdrCancelDate || result.bgFdrCancelAmount);
 
+        const supporting = await this.resolveBgSupportingDocuments({
+            projectId: result.projectId,
+            tenderId: result.tenderId,
+            bgPo: result.bgPo,
+        });
+
         return {
             id: result.id,
             action: result.action,
@@ -3320,6 +3345,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             bgBankAccName: result.bgBankAccName,
             bankMailIds: result.bankMailIds ?? [],
             bankMailIdsCc: result.bankMailIdsCc ?? [],
+            uniqueCode: result.uniqueCode,
+            uniqueAdviceMessage: result.uniqueAdviceMessage,
             courierNo: result.courierNo,
             courierAddress: result.courierAddress,
             courierAddressJson: (result.courierAddressJson ?? null) as Record<string, any> | null,
@@ -3393,6 +3420,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             hasRequestCancellationData,
             hasBgCancellationData,
             hasFdrCancellationData,
+            ...supporting,
         };
     }
 

@@ -1,0 +1,46 @@
+import { BaseApiService } from "./base.service";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    CreateHoItemPayload,
+    HoItemListParams,
+    HoItemRow,
+    UpdateHoItemPayload,
+} from "@/modules/shared/item-entry/helpers/itemEntry.types";
+
+class HoItemsApiService extends BaseApiService {
+    constructor() {
+        super("/shared/ho-items");
+    }
+
+    async getAll(params?: HoItemListParams): Promise<PaginatedResult<HoItemRow>> {
+        const searchParams = new URLSearchParams();
+        if (params?.page) searchParams.set("page", String(params.page));
+        if (params?.limit) searchParams.set("limit", String(params.limit));
+        if (params?.search) searchParams.set("search", params.search);
+        if (params?.warehouse) searchParams.set("warehouse", params.warehouse);
+        if (params?.projectId) searchParams.set("projectId", String(params.projectId));
+        if (params?.sortBy) searchParams.set("sortBy", params.sortBy);
+        if (params?.sortOrder) searchParams.set("sortOrder", params.sortOrder);
+
+        const qs = searchParams.toString();
+        return this.get<PaginatedResult<HoItemRow>>(qs ? `?${qs}` : "");
+    }
+
+    async getById(id: number): Promise<HoItemRow> {
+        return this.get<HoItemRow>(`/${id}`);
+    }
+
+    async create(payload: CreateHoItemPayload): Promise<HoItemRow> {
+        return this.post<HoItemRow, CreateHoItemPayload>("", payload);
+    }
+
+    async update(id: number, payload: UpdateHoItemPayload): Promise<HoItemRow> {
+        return this.patch<HoItemRow, UpdateHoItemPayload>(`/${id}`, payload);
+    }
+
+    async remove(id: number): Promise<void> {
+        return this.delete<void>(`/${id}`);
+    }
+}
+
+export const hoItemsService = new HoItemsApiService();

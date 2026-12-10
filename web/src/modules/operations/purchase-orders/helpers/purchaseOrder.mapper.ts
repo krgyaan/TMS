@@ -161,18 +161,3 @@ export function calculateTotals(products: Array<{ qty: number | null; rate: numb
 
     return { subtotal, totalGst, grandTotal: subtotal + totalGst };
 }
-
-export const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 2,
-    }).format(amount);
-};
-
-export const formatINR = (amount: number) => {
-    return amount.toLocaleString("en-IN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-};

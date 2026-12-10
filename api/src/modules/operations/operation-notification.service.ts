@@ -889,7 +889,7 @@ export class OperationNotificationService {
         '',
         `Amount: ₹${data.grandTotal}`,
         '',
-        `After TCS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
+        `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
         `Party: ${data.sellerName || 'N/A'}`,
       ];
       if (poUrl) {
@@ -1056,9 +1056,8 @@ export class OperationNotificationService {
           '',
           `Amount: ₹${data.grandTotal}`,
         ];
-        if (data.tdsPercentage != null && data.amountAfterTds != null) {
-          lines.push(`After TCS (${data.tdsPercentage}%): ₹${data.amountAfterTds}`);
-        }
+        // TDS is only entered when the Accounts team approves, so it must never
+        // appear in the TL-approval handoff message.
         lines.push(`Party: ${data.sellerName || 'N/A'}`);
         if (poUrl) {
           lines.push('', `View in TMS: ${poUrl}`);
@@ -1098,20 +1097,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*PO Rejected by Team Leader*`,
+          '',
           `PO No: ${data.poNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (poUrl) {
-          lines.push(`View in TMS: ${poUrl}`);
+          lines.push('', `View in TMS: ${poUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1133,14 +1136,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
-        `*PO Rejected* @${userName}`,
+        `*PO Rejected by ${userName}*`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (poUrl) {
-        lines.push(`View in TMS: ${poUrl}`);
+        lines.push('', `View in TMS: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1163,17 +1169,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*PO Updated — TL Approval Required* @${userName}`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (poUrl) {
-        lines.push(`Review PDF & Approve: ${poUrl}`);
+        lines.push('', `Review PDF & Approve: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1289,20 +1297,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*WO Rejected by Team Leader*`,
+          '',
           `WO No: ${data.woNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (vwoUrl) {
-          lines.push(`View in TMS: ${vwoUrl}`);
+          lines.push('', `View in TMS: ${vwoUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1324,14 +1336,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
-        `*WO Rejected* @${userName}`,
+        `*WO Rejected by ${userName}*`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (vwoUrl) {
-        lines.push(`View in TMS: ${vwoUrl}`);
+        lines.push('', `View in TMS: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1354,17 +1369,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*WO Updated — TL Approval Required* @${userName}`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (vwoUrl) {
-        lines.push(`Review PDF & Approve: ${vwoUrl}`);
+        lines.push('', `Review PDF & Approve: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');

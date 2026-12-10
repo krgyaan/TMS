@@ -8,6 +8,8 @@ import type {
     UpdateStatusDto,
     EmdDashboardRow,
     EmdDashboardFilters,
+    SuretyBondDocumentsData,
+    UpdateSuretyBondDocumentsDto,
 } from '@/modules/tendering/emds-tenderfees/helpers/payment-request.types';
 
 class PaymentRequestsService extends BaseApiService {
@@ -77,6 +79,20 @@ class PaymentRequestsService extends BaseApiService {
     async updateConsentForPay(instrumentId: number, consentRemark: string) {
         return this.patch<{ consentForPay: string }, { consentRemark: string }>(
             `/instruments/${instrumentId}/consent`, { consentRemark }
+        );
+    }
+
+    async getSuretyBondDocuments(instrumentId: number): Promise<SuretyBondDocumentsData> {
+        return this.get<SuretyBondDocumentsData>(`/surety-bonds/${instrumentId}/documents`);
+    }
+
+    async updateSuretyBondDocuments(
+        instrumentId: number,
+        data: UpdateSuretyBondDocumentsDto,
+    ): Promise<SuretyBondDocumentsData> {
+        return this.patch<SuretyBondDocumentsData, UpdateSuretyBondDocumentsDto>(
+            `/surety-bonds/${instrumentId}/documents`,
+            data,
         );
     }
 

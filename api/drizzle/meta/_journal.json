@@ -915,8 +915,29 @@
     {
       "idx": 153,
       "version": "7",
+      "when": 1814100000000,
+      "tag": "0202_create_ho_item_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
       "when": 1815000000000,
-      "tag": "0202_item_master_four_table_refactor",
+      "tag": "0205_project_rfqs",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1815000001000,
+      "tag": "0206_ops_rfq_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1815000002000,
+      "tag": "0207_item_master_four_table_refactor",
       "breakpoints": true
     }
   ]

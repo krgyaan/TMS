@@ -80,6 +80,13 @@ export const VWO_PRODUCTS_CSV: ProductsCsvConfig = {
     rowSchema: vwoProductSchema,
 };
 
+export const WO_DETAILS_BOQ_CSV: ProductsCsvConfig = {
+    name: "WO",
+    fields: ["description", "hsnSac", "qty", "rate", "gstRate"],
+    maxQty: 99999999.99,
+    rowSchema: vwoProductSchema,
+};
+
 const FIELD_BY_HEADER = new Map(
     (Object.keys(COLUMN_LABELS) as ProductField[]).map(field => [COLUMN_LABELS[field], field] as const),
 );

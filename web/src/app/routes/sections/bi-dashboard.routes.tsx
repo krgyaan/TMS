@@ -11,6 +11,10 @@ const BI_BankGuaranteeCreate = lazy(() => import('@/modules/bi-dashboard/bank-gu
 const BI_BankGuaranteeOldEntry = lazy(() => import('@/modules/bi-dashboard/bank-guarantee/BankGuaranteeOldEntryPage'));
 const BI_BankTransfer = lazy(() => import('@/modules/bi-dashboard/bank-tranfer/BankTransferListPage'));
 const BI_PayOnPortal = lazy(() => import('@/modules/bi-dashboard/pay-on-portal/PayOnPortalListPage'));
+const BI_SuretyBond = lazy(() => import('@/modules/bi-dashboard/surety-bond/SuretyBondListPage'));
+const BI_SuretyBondOldEntry = lazy(() => import('@/modules/bi-dashboard/surety-bond/SuretyBondOldEntryPage'));
+const BI_SuretyBondAction = lazy(() => import('@/modules/bi-dashboard/surety-bond/SuretyBondActionPage'));
+const BI_SuretyBondDetails = lazy(() => import('@/modules/bi-dashboard/surety-bond/SuretyBondDetailsPage'));
 const BI_TenderFeeAction = lazy(() => import('@/modules/bi-dashboard/tender-fee/TenderFeeActionPage'));
 const BI_TenderFeeDetails = lazy(() => import('@/modules/bi-dashboard/tender-fee/TenderFeeDetailsPage'));
 const BI_TenderFee = lazy(() => import('@/modules/bi-dashboard/tender-fee/TenderFeeListPage'));
@@ -48,6 +52,10 @@ export default function BIDashboardRoutes() {
             <Route path="bank-guarantee/old-entry" element={<RouteWrapper><BI_BankGuaranteeOldEntry /></RouteWrapper>} />
             <Route path="bank-transfer" element={<RouteWrapper><BI_BankTransfer /></RouteWrapper>} />
             <Route path="pay-on-portal" element={<RouteWrapper><BI_PayOnPortal /></RouteWrapper>} />
+            <Route path="surety-bond" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBond /></RouteWrapper>} />
+            <Route path="surety-bond/old-entry" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBondOldEntry /></RouteWrapper>} />
+            <Route path="surety-bond/action/:id" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBondAction /></RouteWrapper>} />
+            <Route path="surety-bond/details/:id" element={<RouteWrapper permission={{ module: 'bi.surety-bond', action: 'read' }}><BI_SuretyBondDetails /></RouteWrapper>} />
             <Route path="tender-fee" element={<RouteWrapper><BI_TenderFee /></RouteWrapper>} />
             <Route path="tender-fee/action/:type/:id" element={<RouteWrapper><BI_TenderFeeAction /></RouteWrapper>} />
             <Route path="tender-fee/details/:type/:id" element={<RouteWrapper><BI_TenderFeeDetails /></RouteWrapper>} />

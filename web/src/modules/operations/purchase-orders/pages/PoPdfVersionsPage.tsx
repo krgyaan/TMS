@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Download, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,6 +41,7 @@ const formatVersionDate = (label: string): string => {
 const PoPdfVersionsPage: React.FC = () => {
     const { projectId, poId } = useParams<{ projectId: string; poId: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const queryClient = useQueryClient();
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [previewLabel, setPreviewLabel] = useState<string | null>(null);
@@ -109,6 +110,14 @@ const PoPdfVersionsPage: React.FC = () => {
 
     const poNumber = poData?.poNumber ?? `PO #${poId}`;
 
+    const handleBack = () => {
+        if (location.key === "default") {
+            navigate(paths.operations.projectDashboard(Number(projectId)));
+            return;
+        }
+        navigate(-1);
+    };
+
     return (
         <Card>
             {/* Header */}
@@ -136,9 +145,7 @@ const PoPdfVersionsPage: React.FC = () => {
                     <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() =>
-                            navigate(paths.operations.projectDashboard(Number(projectId)))
-                        }
+                        onClick={handleBack}
                     >
                         <ArrowLeft className="mr-1 h-4 w-4" />
                         Back

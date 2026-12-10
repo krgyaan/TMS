@@ -25,6 +25,7 @@ export type VoucherProblemCode =
     | "BLOCKED_CATEGORY"
     | "UNMAPPED_CATEGORY"
     | "INACTIVE_CATEGORY_LEDGER"
+    | "MISSING_TRANSFER_LEDGER"
     | "MISSING_AMOUNT"
     | "INVALID_AMOUNT"
     | "NON_POSITIVE_AMOUNT"
@@ -249,9 +250,11 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
             problems.push({ code: "NON_POSITIVE_AMOUNT", message: `${label} amount must be positive`, imprestId: line.imprestId });
         }
 
-        const costCentre = resolveCostCentre(line.projectCode);
+        // Cost-centre: transfer category (22) is exempt; all other lines need a project code.
+        const isTransfer = line.categoryId !== null && line.categoryId === 22;
+        const costCentre = isTransfer ? "" : resolveCostCentre(line.projectCode);
 
-        if (costCentre === null) {
+        if (!isTransfer && costCentre === null) {
             problems.push({ code: "MISSING_COST_CENTRE", message: `${label} has no project code`, imprestId: line.imprestId });
         }
 
@@ -269,12 +272,17 @@ export function buildVoucherSnapshot(config: ImprestTallyConfig, voucher: Vouche
             });
         }
 
-        if (category && categoryUsable && costCentre && amountPaise !== null && amountPaise > 0) {
+        // For transfer categories, cost-centre is optional; for all other lines it must be present.
+        const lineHasCostCentre = isTransfer || costCentre !== null;
+        // For transfer categories the cost-centre is empty; for all other lines it is required.
+        const lineCostCentre = isTransfer ? "" : costCentre;
+
+        if (category && categoryUsable && lineCostCentre !== null && amountPaise !== null && amountPaise > 0) {
             postingLines.push({
                 imprestId: line.imprestId,
                 ledger: category.ledger,
                 ledgerGroup: category.group,
-                costCentre,
+                costCentre: lineCostCentre,
                 amountPaise,
             });
         }

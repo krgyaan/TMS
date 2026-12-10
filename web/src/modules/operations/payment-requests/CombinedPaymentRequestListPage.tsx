@@ -18,6 +18,7 @@ import { useAllPaymentRequests, useRevertPaymentRequestStatus, useUpdatePaymentR
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
+import { handleQueryError } from "@/lib/react-query";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { useTeamFilter } from "@/hooks/useTeamFilter";
 import { referenceName } from "@/lib/id-utils";
@@ -26,13 +27,20 @@ import type { PaymentRequestRow } from "@/modules/operations/payment-requests/he
 import { computeRowTdsDisplay } from "@/modules/operations/payment-requests/helpers/tds-calculator";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Ban, Banknote, CheckCircle2, Copy, Eye, RotateCcw, Search, Upload } from "lucide-react";
+import { Ban, Banknote, CheckCircle2, Copy, Eye, RotateCcw, Search, Undo2, Upload } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { PAYMENT_AGAINST_LABELS, STATUS_CONFIG } from "./constants";
 
 type SubTab = "all" | "pending" | "payment_done" | "rejected";
+
+/** A revert may only go back to a status the request has already passed through. */
+const REVERT_TARGETS: Record<string, string[]> = {
+    payment_done: ["maker_done", "pending"],
+    maker_done: ["pending"],
+    rejected: ["pending"],
+};
 
 const CombinedPaymentRequestListPage: React.FC = () => {
     const location = useLocation();
@@ -126,8 +134,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     }), [visibleRows]);
 
     const revertStatusOptions: SelectOption[] = useMemo(
-        () => Object.entries(STATUS_CONFIG).map(([key, config]) => ({ id: key, name: config.label })),
-        [],
+        () =>
+            (revertRow ? REVERT_TARGETS[revertRow.status] ?? [] : []).map(key => ({
+                id: key,
+                name: STATUS_CONFIG[key]?.label ?? key,
+            })),
+        [revertRow],
     );
 
     const onGridReady = useCallback((event: GridReadyEvent<PaymentRequestRow>) => {
@@ -193,7 +205,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             });
             setMakerDoneRow(null);
             setMakerDoneAmount("");
-        } catch {}
+        } catch (err) {
+            toast.error(handleQueryError(err));
+        }
     }, [makerDoneRow, makerDoneAmount, updateStatusMutation]);
 
     const confirmPaymentDone = useCallback(async () => {
@@ -202,7 +216,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             await updateStatusMutation.mutateAsync({ id: paymentDoneRow.id, data: { status: "payment_done", utrNumber: utrNumber.trim() } });
             setPaymentDoneRow(null);
             setUtrNumber("");
-        } catch {}
+        } catch (err) {
+            toast.error(handleQueryError(err));
+        }
     }, [paymentDoneRow, utrNumber, updateStatusMutation]);
 
     const confirmReject = useCallback(async () => {
@@ -214,22 +230,40 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     data: { status: "rejected", rejectionReason: rejectionReason.trim() } 
                 }
             ); 
-            setRejectRow(null); setRejectionReason(""); } catch {}
+            setRejectRow(null); setRejectionReason(""); } catch (err) {
+            toast.error(handleQueryError(err));
+        }
     }, [rejectRow, rejectionReason, updateStatusMutation]);
+
+    /**
+     * Reopens a rejected request so it can re-enter the workflow. Revert is only
+     * available in Accounts, so this is the maker/operations way back.
+     */
+    const handleReopen = useCallback(async (row: PaymentRequestRow) => {
+        try {
+            await updateStatusMutation.mutateAsync({ id: row.id, data: { status: "pending" } });
+            toast.success("Payment request reopened");
+        } catch (err) {
+            toast.error(handleQueryError(err));
+        }
+    }, [updateStatusMutation]);
 
     const confirmRevert = useCallback(async () => {
         if (!revertRow || !revertStatus || !revertRemark.trim()) return;
+        const fromStatus = revertRow.status;
         try {
             await revertMutation.mutateAsync({
                 id: revertRow.id,
                 data: { status: revertStatus, remark: `Status Reverted - ${revertRemark.trim()}` },
             });
-            toast.success("Payment request reverted successfully");
+            toast.success(
+                `Payment request reverted from ${STATUS_CONFIG[fromStatus]?.label ?? fromStatus} to ${STATUS_CONFIG[revertStatus]?.label ?? revertStatus}`
+            );
             setRevertRow(null);
             setRevertStatus("");
             setRevertRemark("");
-        } catch {
-            toast.error("Failed to revert payment request");
+        } catch (err) {
+            toast.error(handleQueryError(err));
         }
     }, [revertRow, revertStatus, revertRemark, revertMutation]);
 
@@ -244,13 +278,14 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             visible: (row) => row.status !== "rejected" && row.status !== "po_approval_pending" && (row.fixedExpenseId != null || CATEGORIES_NEED_INVOICE_AFTER_PAYMENT.has(row.paymentAgainst)),
         },
         { label: "Reject", icon: <Ban className="h-4 w-4" />, onClick: handleReject, className: "text-red-600", visible: (row) => row.status === "pending" || row.status === "maker_done" },
+        { label: "Reopen", icon: <Undo2 className="h-4 w-4" />, onClick: handleReopen, visible: (row) => row.status === "rejected" },
         {
             label: "Revert",
             icon: <RotateCcw className="h-4 w-4" />,
             onClick: handleRevert,
             visible: (row) => !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
         },
-    ], [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
+    ], [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
 
     const columns = useMemo<ColDef<PaymentRequestRow>[]>(() => [
         {

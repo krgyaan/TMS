@@ -1146,12 +1146,21 @@ export class PurchaseOrderService {
 
         this.logger.info(`Purchase Order updated: ${updatedPO.poNumber}`);
 
+        const [savedItems, savedCharges] = await Promise.all([
+            this.db.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id)),
+            this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id)),
+        ]);
+        const grandTotal =
+            savedItems.reduce((sum, item) => sum + Number(item.totalAmount ?? 0), 0) +
+            savedCharges.reduce((sum, charge) => sum + Number(charge.totalAmount ?? 0), 0);
+
         this.notifications
             .notifyPoUpdated({
                 purchaseOrderId: id,
                 poNumber: updatedPO.poNumber ?? `#${id}`,
                 sellerName: normalizeVendorName(body.sellerName),
                 projectName: updatedPO.projectName ?? body.projectName ?? null,
+                grandTotal: grandTotal.toFixed(2),
                 teamId: updatedPO.team ?? null,
                 updatedBy: userId ?? 0,
             })
@@ -1517,6 +1526,10 @@ export class PurchaseOrderService {
                 if (!invoiceNo) {
                     throw new BadRequestException("Invoice number is required for every purchase invoice");
                 }
+                const invoiceDate = (item.invoiceDate ?? "").toString().trim();
+                if (!invoiceDate) {
+                    throw new BadRequestException("Invoice date is required for every purchase invoice");
+                }
 
                 const duplicate = await tx
                     .select({ id: purchaseInvoices.id })
@@ -1539,12 +1552,57 @@ export class PurchaseOrderService {
                             partyName: item.partyName ?? po.sellerName ?? null,
                             valuePreGst: item.valuePreGst?.toString(),
                             gstAmount: item.gstAmount?.toString(),
-                            invoiceDate: item.invoiceDate,
+                            invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
                         })
                         .returning()
                 )[0];
+
+                const valuePreGst = Number(pi.valuePreGst ?? 0);
+                const gstAmount = Number(pi.gstAmount ?? 0);
+                const totalAmount = valuePreGst + gstAmount;
+
+                if (gstAmount > 0) {
+                    await tx.insert(gst2bReco).values({
+                        projectId: pi.projectId,
+                        poId: id,
+                        vwoId: null,
+                        invoiceId: pi.id,
+                        invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+
+                await this.cashFlowService.createInTransaction(tx, {
+                    projectId: pi.projectId,
+                    eventType: "invoice_uploaded",
+                    amount: totalAmount.toFixed(2),
+                    direction: "outflow",
+                    referenceType: "purchase_invoice",
+                    referenceId: pi.id,
+                    referenceNo: invoiceNo,
+                    gstAmount: gstAmount.toFixed(2),
+                    remark: `Purchase invoice uploaded: ${invoiceNo}`,
+                    createdBy: userId,
+                });
+
+                if (gstAmount > 0) {
+                    await this.cashFlowService.createInTransaction(tx, {
+                        projectId: pi.projectId,
+                        eventType: "gst_booked",
+                        amount: gstAmount.toFixed(2),
+                        direction: "adjustment",
+                        referenceType: "purchase_invoice",
+                        referenceId: pi.id,
+                        referenceNo: invoiceNo,
+                        gstAmount: gstAmount.toFixed(2),
+                        remark: `GST @ 18% booked on invoice ${invoiceNo}`,
+                        createdBy: userId,
+                    });
+                }
+
                 created.push(pi);
             }
 
