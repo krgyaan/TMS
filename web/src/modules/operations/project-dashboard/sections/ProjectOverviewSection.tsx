@@ -1,4 +1,5 @@
 import { AlertCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { formatDate } from "@/hooks/useFormatedDate";
 
 import {
     formatPaymentAmount,
+    formatPlannedGpPercentage,
     formatProcurementGst,
     formatProcurementPrimary,
     getApprovedImprestAmounts,
@@ -21,6 +23,8 @@ import {
     getInvoiceTotals,
     getPaymentAmounts,
     getPaymentTotalAmount,
+    getPlannedGp,
+    getPlannedGpSourceLabel,
     getProcurementAmounts,
     getProcurementTotals,
     getUnresolvedAssociations,
@@ -31,6 +35,7 @@ import {
     type InvoiceCategoryKey,
     type PaymentAmounts,
     type PaymentDoneCategoryKey,
+    type PlannedGpBreakdown,
     type ProcurementAmounts,
     type ProcurementCategoryKey,
     type ProjectOverviewFinancials,
@@ -130,7 +135,7 @@ const BUDGET_LINES: Array<{
 
 interface FinancialFieldRow {
     label: string;
-    value: string;
+    value: ReactNode;
 }
 
 function getOverviewErrorMessage(error: unknown): string {
@@ -255,18 +260,45 @@ function LdDetails({
     );
 }
 
+function PlannedGpValue({
+    plannedGp,
+}: {
+    plannedGp: PlannedGpBreakdown | null;
+}) {
+    const sourceLabel = getPlannedGpSourceLabel(plannedGp);
+    const percentage = formatPlannedGpPercentage(
+        plannedGp?.marginPercentage ?? null,
+    );
+
+    return (
+        <div
+            className="flex flex-col items-end gap-0.5"
+            title={sourceLabel}
+        >
+            <span className="font-mono tabular-nums text-foreground">
+                {formatProjectAmount(plannedGp?.amount ?? null)}
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+                {percentage} · {sourceLabel}
+            </span>
+        </div>
+    );
+}
+
 function ProjectInformationCard({
     tender,
     woBasicDetail,
     woDetail,
     infoSheet,
     hasWoBasicDetails,
+    financials,
 }: {
     tender: OverviewTender | null;
     woBasicDetail: OverviewWoBasicDetail;
     woDetail: OverviewWoDetail;
     infoSheet: OverviewTenderInfo;
     hasWoBasicDetails: boolean;
+    financials: ProjectOverviewFinancials | null;
 }) {
     const rows: FinancialFieldRow[] = [
         {
@@ -295,7 +327,11 @@ function ProjectInformationCard({
         },
         {
             label: "Planned GP",
-            value: UNAVAILABLE_AMOUNT
+            value: (
+                <PlannedGpValue
+                    plannedGp={financials ? getPlannedGp(financials) : null}
+                />
+            )
         },
         {
             label: "Actual GP",
@@ -793,6 +829,7 @@ export function ProjectOverviewSection({
                     woDetail={woDetail}
                     infoSheet={infoSheet}
                     hasWoBasicDetails={hasWoBasicDetails}
+                    financials={financials}
                 />
                 <BudgetBreakdownCard
                     woBasicDetail={woBasicDetail}

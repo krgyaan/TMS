@@ -81,6 +81,15 @@ describe("ProjectDashboardService.getOverview authorization", () => {
             availability: "unavailable",
             amounts: null,
         });
+        expect(result.financials.plannedGp).toEqual({
+            source: "unavailable",
+            amount: null,
+            marginPercentage: null,
+            revenueBase: null,
+            approvedCostingDetailCount: 0,
+            fallbackReason: "noLinkedTender",
+            unavailableReason: "missingWoBasicDetails",
+        });
         expect(result.financials.approvedProcurement.totals).toEqual({
             preGst: "0.00",
             gst: "0.00",

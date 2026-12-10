@@ -4,6 +4,7 @@ import type { CostingApprovalListParams, CostingApprovalDashboardRow, CostingApp
 import { toast } from 'sonner';
 import type { PaginatedResult } from '@/types/api.types';
 import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { overviewInvalidationKey } from './projectDashboard.keys';
 
 export const costingApprovalsKey = {
     all: ['costing-approvals'] as const,
@@ -68,6 +69,9 @@ export const useApproveCosting = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
+            // Costing approval can change the Planned GP source (tender-scoped,
+            // so affected project ids are not available in the payload).
+            queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
             toast.success('Costing detail approved');
         },
         onError: (error: any) => {
@@ -85,6 +89,7 @@ export const useApproveAllCosting = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
+            queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
             toast.success('All costing details approved');
         },
         onError: (error: any) => {
@@ -119,6 +124,7 @@ export const useUpdateApprovedCosting = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
+            queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
             toast.success('Approved costing updated successfully');
         },
         onError: (error: any) => {

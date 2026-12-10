@@ -73,6 +73,7 @@ export interface ProjectOverviewFinancials {
     approvedProcurement: ApprovedProcurementBreakdown;
     paymentDone?: PaymentDoneBreakdown;
     invoiceReceived?: InvoiceReceivedBreakdown;
+    plannedGp?: PlannedGpBreakdown;
 }
 
 /* ── Phase 3: Payment Done contract ── */
@@ -253,6 +254,89 @@ export function hasUncategorisedInvoices(
         0;
 
     return count > 0;
+}
+
+/* ── Phase 5: Planned GP contract ── */
+
+export type PlannedGpSource =
+    | "approvedCostingSheet"
+    | "woBasicDetails"
+    | "unavailable";
+
+export type PlannedGpFallbackReason =
+    | "multipleApprovedCostingDetails"
+    | "noApprovedCostingDetails"
+    | "noLinkedTender"
+    | null;
+
+export type PlannedGpUnavailableReason =
+    | "missingWoBasicDetails"
+    | "ambiguousWoAssociation"
+    | "missingWoMargin"
+    | null;
+
+export interface PlannedGpBreakdown {
+    source: PlannedGpSource;
+    amount: string | null;
+    marginPercentage: string | null;
+    revenueBase: string | null;
+    approvedCostingDetailCount: number;
+    fallbackReason: PlannedGpFallbackReason;
+    unavailableReason: PlannedGpUnavailableReason;
+}
+
+export function getPlannedGp(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PlannedGpBreakdown | null {
+    return financials?.plannedGp ?? null;
+}
+
+/** Display-only rounding; the backend amount already used the full margin. */
+export function formatPlannedGpPercentage(
+    value: string | null | undefined,
+): string {
+    if (value === null || value === undefined || value.trim() === "") {
+        return UNAVAILABLE_AMOUNT;
+    }
+
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return UNAVAILABLE_AMOUNT;
+
+    return `${numeric.toFixed(2)}%`;
+}
+
+const FALLBACK_REASON_LABELS: Record<string, string> = {
+    multipleApprovedCostingDetails: "multiple approved costing details",
+    noApprovedCostingDetails: "no approved costing details",
+    noLinkedTender: "no linked tender",
+};
+
+const UNAVAILABLE_REASON_LABELS: Record<string, string> = {
+    missingWoBasicDetails: "WO Basic Details unavailable",
+    ambiguousWoAssociation: "ambiguous WO association",
+    missingWoMargin: "stored WO margin unavailable",
+};
+
+export function getPlannedGpSourceLabel(
+    plannedGp: PlannedGpBreakdown | null | undefined,
+): string {
+    if (!plannedGp) return UNAVAILABLE_AMOUNT;
+
+    if (plannedGp.source === "approvedCostingSheet") {
+        return "Approved costing sheet";
+    }
+
+    if (plannedGp.source === "woBasicDetails") {
+        const reason = plannedGp.fallbackReason
+            ? FALLBACK_REASON_LABELS[plannedGp.fallbackReason]
+            : null;
+        return reason ? `WO Basic Details — ${reason}` : "WO Basic Details";
+    }
+
+    const reason = plannedGp.unavailableReason
+        ? UNAVAILABLE_REASON_LABELS[plannedGp.unavailableReason]
+        : null;
+    return reason ? `Unavailable — ${reason}` : "Unavailable";
 }
 
 export function getProcurementAmounts(

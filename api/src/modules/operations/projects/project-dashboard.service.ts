@@ -18,6 +18,7 @@ import { Logger } from "winston";
 import { getApprovedProcurementBreakdown } from "./helpers/approved-procurement";
 import { getInvoiceReceivedBreakdown } from "./helpers/invoice-received";
 import { getPaymentDoneBreakdown } from "./helpers/payment-done";
+import { getPlannedGp } from "./helpers/planned-gp";
 import { canAccessProjectTeam, isPrivilegedProjectViewer } from "./helpers/project-access";
 
 export interface ProjectListFilters {
@@ -93,28 +94,34 @@ export class ProjectDashboardService {
                       budgetBuybackSale: woBasicDetails.budgetBuybackSale,
                       budgetGemCharges: woBasicDetails.budgetGemCharges,
                       orderNature: woBasicDetails.orderNature,
+                      tenderId: woBasicDetails.tenderId,
+                      grossMargin: woBasicDetails.grossMargin,
+                      receiptPreGst: woBasicDetails.receiptPreGst,
                   })
                   .from(woBasicDetails)
                   .where(eq(woBasicDetails.id, project.woBasicDetailId))
                   .limit(1)
             : tender
-            ? await this.db
-                  .select({
-                      id: woBasicDetails.id,
-                      woValuePreGst: woBasicDetails.woValuePreGst,
-                      woValueGstAmt: woBasicDetails.woValueGstAmt,
-                      budget: woBasicDetails.budgetPreGst,
-                      budgetSupply: woBasicDetails.budgetSupply,
-                      budgetService: woBasicDetails.budgetService,
-                      budgetFreight: woBasicDetails.budgetFreight,
-                      budgetAdmin: woBasicDetails.budgetAdmin,
-                      budgetBuybackSale: woBasicDetails.budgetBuybackSale,
-                      budgetGemCharges: woBasicDetails.budgetGemCharges,
-                      orderNature: woBasicDetails.orderNature,
-                  })
-                  .from(woBasicDetails)
-                  .where(eq(woBasicDetails.tenderId, tender.id))
-            : [];
+              ? await this.db
+                    .select({
+                        id: woBasicDetails.id,
+                        woValuePreGst: woBasicDetails.woValuePreGst,
+                        woValueGstAmt: woBasicDetails.woValueGstAmt,
+                        budget: woBasicDetails.budgetPreGst,
+                        budgetSupply: woBasicDetails.budgetSupply,
+                        budgetService: woBasicDetails.budgetService,
+                        budgetFreight: woBasicDetails.budgetFreight,
+                        budgetAdmin: woBasicDetails.budgetAdmin,
+                        budgetBuybackSale: woBasicDetails.budgetBuybackSale,
+                        budgetGemCharges: woBasicDetails.budgetGemCharges,
+                        orderNature: woBasicDetails.orderNature,
+                        tenderId: woBasicDetails.tenderId,
+                        grossMargin: woBasicDetails.grossMargin,
+                        receiptPreGst: woBasicDetails.receiptPreGst,
+                    })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, tender.id))
+              : [];
 
         // Disable WC policy (insurance required) if order_nature is 'supply' in wo_basic_details
         const insuranceRequired =
@@ -173,10 +180,22 @@ export class ProjectDashboardService {
         `);
         const { expenses_done, po_raised, wo_raised } = rows?.[0] ?? {};
 
-        const [approvedProcurement, paymentDone, invoiceReceived] = await Promise.all([
+        const [approvedProcurement, paymentDone, invoiceReceived, plannedGp] = await Promise.all([
             getApprovedProcurementBreakdown(this.db, projectId),
             getPaymentDoneBreakdown(this.db, projectId),
             getInvoiceReceivedBreakdown(this.db, projectId),
+            getPlannedGp(this.db, {
+                projectTenderId: project.tenderId ?? null,
+                projectWoBasicDetailId: project.woBasicDetailId ?? null,
+                basicDetail: basicDetail
+                    ? {
+                          id: basicDetail.id,
+                          tenderId: basicDetail.tenderId ?? null,
+                          grossMargin: basicDetail.grossMargin ?? null,
+                          receiptPreGst: basicDetail.receiptPreGst ?? null,
+                      }
+                    : null,
+            }),
         ]);
 
         return {
@@ -198,7 +217,7 @@ export class ProjectDashboardService {
             },
             woDetail: woDetail ?? undefined,
             tenderInfoSheet: tenderInfo ?? undefined,
-            financials: { approvedProcurement, paymentDone, invoiceReceived },
+            financials: { approvedProcurement, paymentDone, invoiceReceived, plannedGp },
         };
     }
 
