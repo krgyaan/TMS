@@ -59,6 +59,7 @@ export const navMain: NavGroup[] = [
             { title: "Sale Invoices", url: paths.operations.saleInvoices, permission: "ops.sale-invoices" },
             { title: "Payment Requests", url: paths.operations.paymentRequests, permission: "ops.payment-requests" },
             { title: "Item Master", url: paths.operations.itemMaster, permission: "operations.item-master" },
+            { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
         ],
     },
     {
@@ -107,6 +108,7 @@ export const navMain: NavGroup[] = [
             { title: "Inventory", url: paths.accounts.inventory, permission: "accounts.inventory" },
             { title: "Item Master", url: paths.accounts.itemMaster, permission: "accounts.item-master" },
             { title: "Vendor Master", url: paths.accounts.vendorMaster, permission: "accounts.vendor-master" },
+            { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
             // { title: "Parties & Beneficiaries", url: paths.accounts.parties, permission: "master.vendors" },
         ],
     },
@@ -189,7 +191,6 @@ export const navMain: NavGroup[] = [
             { title: "Couriers", url: paths.shared.couriers, permission: "shared.couriers" },
             { title: "Imprests", url: paths.shared.imprest, permission: "shared.imprests" },
             { title: "Maker Requests", url: paths.shared.makerRequests, permission: "shared.imprests" },
-            { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
         ],
     },
 ];
