@@ -72,6 +72,7 @@ export interface ApprovedProcurementBreakdown {
 export interface ProjectOverviewFinancials {
     approvedProcurement: ApprovedProcurementBreakdown;
     paymentDone?: PaymentDoneBreakdown;
+    invoiceReceived?: InvoiceReceivedBreakdown;
 }
 
 /* ── Phase 3: Payment Done contract ── */
@@ -179,6 +180,77 @@ export function hasApprovedImprests(
 ): boolean {
     const count =
         financials?.paymentDone?.approvedImprests?.approvedImprestCount ?? 0;
+
+    return count > 0;
+}
+
+/* ── Phase 4: Invoice Received contract ── */
+
+export const INVOICE_CATEGORY_KEYS = [
+    "supply",
+    "service",
+    "freight",
+    "admin",
+    "buybackSale",
+    "uncategorised",
+] as const;
+
+export type InvoiceCategoryKey = (typeof INVOICE_CATEGORY_KEYS)[number];
+
+export interface InvoiceAmounts {
+    preGst: string | null;
+    gst: string | null;
+    total: string | null;
+    invoiceCount: number;
+}
+
+export interface InvoiceReceivedBreakdown {
+    byCategory: Partial<Record<InvoiceCategoryKey, InvoiceAmounts>>;
+    employeeImprestInvoices:
+        | { availability: "available"; amounts: InvoiceAmounts }
+        | { availability: "unavailable"; amounts: null };
+    totals: InvoiceAmounts;
+    excluded: {
+        unresolvedAssociations: InvoiceAmounts;
+    };
+}
+
+export function getInvoiceAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+    category: InvoiceCategoryKey,
+): InvoiceAmounts | null {
+    return financials?.invoiceReceived?.byCategory?.[category] ?? null;
+}
+
+export function getInvoiceTotals(
+    financials: ProjectOverviewFinancials | null | undefined,
+): InvoiceAmounts | null {
+    return financials?.invoiceReceived?.totals ?? null;
+}
+
+export function getExcludedInvoiceAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+): InvoiceAmounts | null {
+    return (
+        financials?.invoiceReceived?.excluded?.unresolvedAssociations ?? null
+    );
+}
+
+export function getEmployeeImprestInvoiceAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+): InvoiceAmounts | null {
+    const imprestInvoices = financials?.invoiceReceived?.employeeImprestInvoices;
+    return imprestInvoices?.availability === "available"
+        ? imprestInvoices.amounts
+        : null;
+}
+
+export function hasUncategorisedInvoices(
+    financials: ProjectOverviewFinancials | null | undefined,
+): boolean {
+    const count =
+        financials?.invoiceReceived?.byCategory?.uncategorised?.invoiceCount ??
+        0;
 
     return count > 0;
 }

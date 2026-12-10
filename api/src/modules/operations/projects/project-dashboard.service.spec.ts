@@ -70,7 +70,17 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         const result = await service.getOverview(1, makeUser({ roleId: 1 }));
 
         expect(select).toHaveBeenCalledTimes(1);
-        expect(execute).toHaveBeenCalledTimes(4);
+        expect(execute).toHaveBeenCalledTimes(5);
+        expect(result.financials.invoiceReceived.totals).toEqual({
+            preGst: "0.00",
+            gst: "0.00",
+            total: "0.00",
+            invoiceCount: 0,
+        });
+        expect(result.financials.invoiceReceived.employeeImprestInvoices).toEqual({
+            availability: "unavailable",
+            amounts: null,
+        });
         expect(result.financials.approvedProcurement.totals).toEqual({
             preGst: "0.00",
             gst: "0.00",
@@ -88,7 +98,7 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         const service = new ProjectDashboardService(db, logger);
 
         await expect(service.getOverview(1, makeUser())).resolves.toBeDefined();
-        expect(execute).toHaveBeenCalledTimes(4);
+        expect(execute).toHaveBeenCalledTimes(5);
     });
 
     it("rejects a cross-team user before any financial aggregation", async () => {
@@ -96,7 +106,7 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         const service = new ProjectDashboardService(db, logger);
 
         await expect(service.getOverview(1, makeUser())).rejects.toThrow(ForbiddenException);
-        // Neither the imprest aggregate nor the procurement aggregate ran.
+        // No financial aggregate (imprests, procurement, payments, invoices) ran.
         expect(execute).not.toHaveBeenCalled();
     });
 

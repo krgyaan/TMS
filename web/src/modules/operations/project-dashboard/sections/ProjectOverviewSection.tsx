@@ -14,16 +14,21 @@ import {
     formatProcurementGst,
     formatProcurementPrimary,
     getApprovedImprestAmounts,
+    getExcludedInvoiceAmounts,
     getExcludedNonOrderPayments,
     getImprestRelatedPayments,
+    getInvoiceAmounts,
+    getInvoiceTotals,
     getPaymentAmounts,
     getPaymentTotalAmount,
     getProcurementAmounts,
     getProcurementTotals,
     getUnresolvedAssociations,
     hasApprovedImprests,
+    hasUncategorisedInvoices,
     hasUncategorisedOrders,
     hasUncategorisedPayments,
+    type InvoiceCategoryKey,
     type PaymentAmounts,
     type PaymentDoneCategoryKey,
     type ProcurementAmounts,
@@ -79,38 +84,48 @@ const BUDGET_LINES: Array<{
     label: string;
     procurementKey?: ProcurementCategoryKey;
     paymentKey: PaymentDoneCategoryKey;
+    invoiceKey?: InvoiceCategoryKey;
 }> = [
     {
         key: "budgetSupply",
         label: "Supply",
         procurementKey: "supply",
         paymentKey: "supply",
+        invoiceKey: "supply",
     },
     {
         key: "budgetService",
         label: "Service",
         procurementKey: "service",
         paymentKey: "service",
+        invoiceKey: "service",
     },
     {
         key: "budgetFreight",
         label: "Freight",
         procurementKey: "freight",
         paymentKey: "freight",
+        invoiceKey: "freight",
     },
     {
         key: "budgetAdmin",
         label: "Admin/Misc.",
         procurementKey: "admin",
         paymentKey: "admin",
+        invoiceKey: "admin",
     },
     {
         key: "budgetBuybackSale",
         label: "Buyback/Sales",
         procurementKey: "buybackSale",
         paymentKey: "buybackSale",
+        invoiceKey: "buybackSale",
     },
-    { key: "budgetGemCharges", label: "GeM Charges", paymentKey: "gemCharges" },
+    {
+        key: "budgetGemCharges",
+        label: "GeM Charges",
+        paymentKey: "gemCharges",
+    },
 ];
 
 interface FinancialFieldRow {
@@ -297,9 +312,9 @@ function ProjectInformationCard({
                     </CardTitle>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
                         {tender ? (
-                            <Badge variant="secondary">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
+                            <Badge variant="success">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
                         ) : (
-                            <Badge variant="outline">Tender Not Linked</Badge>
+                            <Badge variant="destructive">Tender Not Linked</Badge>
                         )}
                     </div>
                 </div>
@@ -408,9 +423,8 @@ function BudgetBreakdownCard({
     const nonOrder = getExcludedNonOrderPayments(financials);
     const unresolved = getUnresolvedAssociations(financials);
     const represented = getImprestRelatedPayments(financials);
-    const showUncategorised =
-        hasUncategorisedOrders(financials) ||
-        hasUncategorisedPayments(financials);
+    const excludedInvoices = getExcludedInvoiceAmounts(financials);
+    const showUncategorised = hasUncategorisedOrders(financials) || hasUncategorisedPayments(financials) || hasUncategorisedInvoices(financials);
     const showImprests = hasApprovedImprests(financials);
 
     return (
@@ -476,8 +490,22 @@ function BudgetBreakdownCard({
                                             )}
                                         />
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        {line.invoiceKey ? (
+                                            <ProcurementCell
+                                                amounts={getInvoiceAmounts(
+                                                    financials,
+                                                    line.invoiceKey,
+                                                )}
+                                            />
+                                        ) : (
+                                            <span
+                                                className="text-sm text-muted-foreground"
+                                                title="GeM invoice amounts are not reported in this phase"
+                                            >
+                                                N/A
+                                            </span>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -505,8 +533,13 @@ function BudgetBreakdownCard({
                                             )}
                                         />
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        <ProcurementCell
+                                            amounts={getInvoiceAmounts(
+                                                financials,
+                                                "uncategorised",
+                                            )}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -524,8 +557,11 @@ function BudgetBreakdownCard({
                                     <TableCell className="text-right font-mono tabular-nums text-foreground">
                                         {formatProjectAmount(imprests?.amount)}
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell
+                                        className="text-right text-sm text-muted-foreground"
+                                        title="No verified structured employee imprest invoice amounts exist"
+                                    >
+                                        N/A
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -547,8 +583,11 @@ function BudgetBreakdownCard({
                                 <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
                                     {getPaymentTotalAmount(financials)}
                                 </TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
-                                    {UNAVAILABLE_AMOUNT}
+                                <TableCell className="text-right">
+                                    <ProcurementCell
+                                        amounts={getInvoiceTotals(financials)}
+                                        emphasis
+                                    />
                                 </TableCell>
                             </TableRow>
                         </TableFooter>
@@ -561,6 +600,10 @@ function BudgetBreakdownCard({
                     order category.
                 </p>
                 <p className="text-xs text-muted-foreground">
+                    Invoice Received uses the recorded invoice pre-GST and GST
+                    amounts, allocated to the parent order category.
+                </p>
+                <p className="text-xs text-muted-foreground">
                     Includes completed PO/VWO payment requests before TDS,
                     recorded completed GeM payments, and approved employee
                     imprests.
@@ -571,15 +614,22 @@ function BudgetBreakdownCard({
                 </p>
                 {showUncategorised && (
                     <p className="text-xs text-muted-foreground">
-                        Uncategorised covers approved orders and completed
-                        payments whose order category is missing or not
-                        recognised.
+                        Uncategorised covers approved orders, completed payments
+                        and purchase invoices whose parent order category is
+                        missing or not recognised. Invalid invoice associations
+                        are disclosed separately and are not included here.
                     </p>
                 )}
                 {showImprests && (
                     <p className="text-xs text-muted-foreground">
                         Includes approved employee imprests; approval does not
                         necessarily establish payment settlement.
+                    </p>
+                )}
+                {showImprests && (
+                    <p className="text-xs text-muted-foreground">
+                        Employee imprest invoice amounts are unavailable because
+                        no verified structured invoice amounts exist.
                     </p>
                 )}
                 {nonOrder && nonOrder.paymentRequestCount > 0 && (
@@ -614,6 +664,19 @@ function BudgetBreakdownCard({
                             : "requests"}
                         ). Approved employee imprests are included separately;
                         a direct settlement relationship is unavailable.
+                    </p>
+                )}
+                {excludedInvoices && excludedInvoices.invoiceCount > 0 && (
+                    <p className="text-xs text-destructive">
+                        Purchase invoices excluded due to unresolved order
+                        associations: {formatProjectAmount(excludedInvoices.preGst)}{" "}
+                        + GST {formatProjectAmount(excludedInvoices.gst)} (
+                        {excludedInvoices.invoiceCount}{" "}
+                        {excludedInvoices.invoiceCount === 1
+                            ? "invoice"
+                            : "invoices"}
+                        ). Excluded amounts are not included in Invoice Received
+                        Total.
                     </p>
                 )}
             </CardContent>
