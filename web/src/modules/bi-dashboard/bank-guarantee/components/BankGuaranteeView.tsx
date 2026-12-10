@@ -259,9 +259,8 @@ export function BankGuaranteeView({
     );
 
     const currentAction = Number(data.action ?? 0);
-    const hasFdrDetails = data.fdrNo || data.fdrAmt || parseFilePaths(data.fdrCopy).length > 0 || data.bgFdrCancelDate;
-    const hasCharges = !!(data.bgChargeDeducted || data.stampChargesDeducted || data.stampCharges
-        || data.sfmsChargesDeducted || data.sfmsCharges || data.otherChargesDeducted || data.sfmsConf);
+    const hasCharges = !!(data.bgChargeDeducted || data.stampChargesDeducted
+        || data.sfmsChargesDeducted || data.otherChargesDeducted || data.sfmsConf);
     const hasCancellationInfo =
         !!(data.cancelRemark ||
         data.bgFdrCancelRefNo ||
@@ -273,7 +272,9 @@ export function BankGuaranteeView({
         parseFilePaths(data.cancellationLetterPath).length > 0 ||
         parseFilePaths(data.stampCoveringLetter).length > 0 ||
         parseFilePaths(data.cancellConfirm).length > 0);
-    const hasExtensionDetails = data.extendedAmount || data.extendedValidityDate;
+    const hasExtensionDetails = !!(data.extendedAmount || data.extendedValidityDate
+        || data.extendedClaimExpiryDate || data.extendedBankName || data.newStampChargeDeducted
+        || parseFilePaths(data.extensionLetterPath).length > 0);
 
     const courierSender = courierJson?.empFromName || courierDetails?.empFromName || courierJson?.empFrom || courierDetails?.empFrom;
     const isProjectRequest = Number(data.projectId) > 0;
@@ -298,6 +299,26 @@ export function BankGuaranteeView({
     const tlApprovedByLabel = tlStatus === 'REJECTED' ? 'Rejected By' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete By' : tlStatus === 'APPROVED' ? 'Approved By' : 'Reviewed By';
     const tlApprovedAtLabel = tlStatus === 'REJECTED' ? 'Rejected At' : tlStatus === 'INCOMPLETE' ? 'Marked Incomplete At' : tlStatus === 'APPROVED' ? 'Approved At' : 'Reviewed At';
     const tlRemarksLabel = tlStatus === 'REJECTED' ? 'Rejection Remarks' : tlStatus === 'INCOMPLETE' ? 'Incomplete Remarks' : tlStatus === 'APPROVED' ? 'Approval Remarks' : 'Remarks';
+
+    // Progressive step visibility gates.
+    // Fall back to action/status/stage1 so previously-progressed BGs still
+    // reveal their completed steps even when tlApprovalStatus is null.
+    const tlApproved = tlStatus === 'APPROVED';
+    const advancedStatuses = new Set([
+        'ACCOUNTS_FORM_ACCEPTED',
+        'BG_CREATED',
+        'FDR_DETAILS_CAPTURED',
+        'FOLLOWUP_INITIATED',
+        'EXTENSION_REQUESTED',
+        'RETURN_VIA_COURIER',
+        'CANCELLATION_REQUESTED',
+        'BG_CANCELLATION_CONFIRMED',
+        'FDR_CANCELLED_CONFIRMED',
+    ]);
+    const form1Accepted =
+        data.approveBg === 'Accepted'
+        || data.stage1?.status === 'ACCEPTED'
+        || advancedStatuses.has(String(data.status || '').toUpperCase());
 
     const requestFields: ViewField[] = [
         field('Request ID', data.requestId ?? '—', true),
@@ -373,21 +394,41 @@ export function BankGuaranteeView({
         field('Docket No', courierDetails?.docketNo || data.docketNo || '—', true),
         field('Courier Documents', <FileLink file={courierDocs} />, true),
         field(
-            'Approval Status',
+            'TL Status',
             hasText(data.tlApprovalStatus) ? <Badge variant="outline">{data.tlApprovalStatus}</Badge> : '—',
             true
         ),
-        field(tlApprovedByLabel, data.tlApprovedBy ?? '—', true),
+        field(tlApprovedByLabel, data.tlApprovedByName || data.tlApprovedBy || '—', true),
         field(tlApprovedAtLabel, data.tlApprovedAt ? formatDbDateTime(data.tlApprovedAt) : '—', true),
         field(tlRemarksLabel, approvalRemarks || '—', true),
     ];
 
     const form1Fields: ViewField[] = [
-        field('Approve BG', data.approveBg, hasText(data.approveBg)),
+        field('Approved BG Format', data.approveBg, hasText(data.approveBg)),
         field('Rejection Reasons', data.reasonReq, hasText(data.reasonReq)),
+        field('FDR %', data.fdrPer != null ? `${Number(data.fdrPer)}%` : null, hasNumber(data.fdrPer)),
+        field(
+            'FDR Value',
+            <span className="font-semibold">{formatINR(Number(data.fdrAmt))}</span>,
+            hasNumber(data.fdrAmt)
+        ),
+        field('FDR No', data.fdrNo, hasText(data.fdrNo)),
+        field('FDR Validity', data.fdrValidity ? formatDate(data.fdrValidity) : null, hasDate(data.fdrValidity)),
+        field('FDR ROI', data.fdrRoi ? `${Number(data.fdrRoi)}%` : null, hasNumber(data.fdrRoi)),
+        field('FDR Copy', <FileLink file={data.fdrCopy} />, true),
         field('BG Format (Uploaded by Imran)', <FileLink file={data.bgFormatTe} />, true),
         field('BG Format by Accounts', <FileLink file={data.bgFormatTl} />, true),
         field('Prefilled Forms (Signed)', <FileLink file={data.prefilledSignedBg} />, true),
+        field('Prefilled BG Application (Generated)', <FileLink file={data.prefilledAppDocx} />, true),
+        field('Authorization Letter (Generated)', <FileLink file={data.authorizationLetterDocx} />, true),
+        field(
+            'Authorization Persons',
+            authorizationPersons
+                .map((p) => [p.name, p.aadharNo].filter(Boolean).join(' - '))
+                .filter(Boolean)
+                .join(', '),
+            authorizationPersons.length > 0
+        ),
         field(
             'Bank Mail Ids',
             data.bankMailIds?.length ? data.bankMailIds.join(', ') : null,
@@ -398,18 +439,6 @@ export function BankGuaranteeView({
             data.bankMailIdsCc?.length ? data.bankMailIdsCc.join(', ') : null,
             Array.isArray(data.bankMailIdsCc) && data.bankMailIdsCc.length > 0
         ),
-        field('Cover Letter (Generated)', <FileLink file={data.coverLetterDocx} />, true),
-        field('Prefilled BG Application (Generated)', <FileLink file={data.prefilledAppDocx} />, true),
-        field('Authorization Letter (Generated)', <FileLink file={data.authorizationLetterDocx} />, true),
-        field('Envelope Slip (Generated)', <FileLink file={data.envelopeSlip} />, true),
-        field(
-            'Authorization Persons',
-            authorizationPersons
-                .map((p) => [p.name, p.aadharNo].filter(Boolean).join(' - '))
-                .filter(Boolean)
-                .join(', '),
-            authorizationPersons.length > 0
-        ),
     ];
 
     const form2Fields: ViewField[] = [
@@ -419,20 +448,12 @@ export function BankGuaranteeView({
         field('Claim Expiry Date', claimExpiry ? formatDate(claimExpiry) : null, hasDate(claimExpiry)),
         field('BG Upload', <FileLink file={data.bgUpload} />, true),
         field('Signed Covering Letter', <FileLink file={data.bgSignedCoveringLetter} />, true),
+        field('Cover Letter (Generated)', <FileLink file={data.coverLetterDocx} />, true),
+        field('Envelope Slip (Generated)', <FileLink file={data.envelopeSlip} />, true),
         field('Accounts Form 2 Remarks', data.bg2Remark, hasText(data.bg2Remark)),
     ];
 
     const form3Fields: ViewField[] = [
-        field('FDR %', data.fdrPer != null ? `${Number(data.fdrPer)}%` : null, hasNumber(data.fdrPer)),
-        field('FDR No', data.fdrNo, hasText(data.fdrNo)),
-        field(
-            'FDR Amount',
-            <span className="font-semibold">{formatINR(Number(data.fdrAmt))}</span>,
-            hasNumber(data.fdrAmt)
-        ),
-        field('FDR Validity', data.fdrValidity ? formatDate(data.fdrValidity) : null, hasDate(data.fdrValidity)),
-        field('FDR ROI', data.fdrRoi ? `${Number(data.fdrRoi)}%` : null, hasNumber(data.fdrRoi)),
-        field('FDR Copy', <FileLink file={data.fdrCopy} />, true),
         field('SFMS Confirmation', <FileLink file={data.sfmsConf} />, true),
         field(
             'BG Charges Paid',
@@ -484,18 +505,18 @@ export function BankGuaranteeView({
 
     const steps: Array<{ title: string; fields: ViewField[]; show: boolean }> = [
         { title: 'Request Details', fields: requestFields, show: true },
-        { title: 'Accounts Form (BG) 1 - Request to Bank', fields: form1Fields, show: currentAction >= 1 },
-        { title: 'Accounts Form (BG) 2 - After BG Creation', fields: form2Fields, show: currentAction >= 2 },
+        { title: 'Accounts Form (BG) 1 - Request to Bank', fields: form1Fields, show: tlApproved || currentAction >= 1 },
+        { title: 'Accounts Form (BG) 2 - After BG Creation', fields: form2Fields, show: form1Accepted || currentAction >= 2 },
         {
-            title: 'Accounts Form (BG) 3 - FDR & Charges',
+            title: 'Accounts Form (BG) 3 - Charges & SFMS Confirmation',
             fields: form3Fields,
-            show: currentAction >= 3 || !!(hasFdrDetails || hasCharges),
+            show: currentAction >= 2 || !!hasCharges,
         },
         { title: 'Extension Details', fields: extensionFields, show: !!hasExtensionDetails },
         { title: 'Return & Cancellation', fields: cancellationFields, show: !!hasCancellationInfo },
     ];
 
-    const visibleSteps = steps;
+    const visibleSteps = steps.filter((step) => step.show);
 
     return (
         <Card className={className}>

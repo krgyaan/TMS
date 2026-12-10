@@ -449,27 +449,19 @@ export class PaymentRequestsNotificationService {
             return { paths: uploaded, label: 'Request Letter from Beneficiary' };
         }
 
-        // 2) Project dashboard: the WO draft document stored on wo_basic_details.
+        // 2) Project dashboard: the PO document stored on projects.po_upload.
         if (paymentReq.projectId) {
             const [project] = await this.db
-                .select({ woBasicDetailId: projects.woBasicDetailId })
+                .select({ poUpload: projects.poUpload })
                 .from(projects)
                 .where(eq(projects.id, paymentReq.projectId))
                 .limit(1);
 
-            if (project?.woBasicDetailId) {
-                const [woBasic] = await this.db
-                    .select({ woDraft: woBasicDetails.woDraft })
-                    .from(woBasicDetails)
-                    .where(eq(woBasicDetails.id, project.woBasicDetailId))
-                    .limit(1);
-
-                const woDraftPaths = this.toAttachmentPaths(woBasic?.woDraft).filter((path) =>
-                    this.resolveUploadAbsolutePath(path),
-                );
-                if (woDraftPaths.length > 0) {
-                    return { paths: woDraftPaths, label: 'WO Document' };
-                }
+            const poPaths = this.toAttachmentPaths(project?.poUpload).filter((path) =>
+                this.resolveUploadAbsolutePath(path),
+            );
+            if (poPaths.length > 0) {
+                return { paths: poPaths, label: 'PO Document' };
             }
         }
 
@@ -743,9 +735,12 @@ export class PaymentRequestsNotificationService {
             return [];
         }
 
-        if (trimmed.startsWith('[')) {
+        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
             try {
                 const parsed = JSON.parse(trimmed);
+                if (typeof parsed === 'string') {
+                    return this.toAttachmentPaths(parsed);
+                }
                 const list: string[] = Array.isArray(parsed) ? parsed : [parsed];
                 return list.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
             } catch {
@@ -883,8 +878,8 @@ export class PaymentRequestsNotificationService {
         supportingDocName: string;
     }> => {
         const supportingDoc = await this.resolveBgSupportingDocs(paymentReq, bgDetails);
-        const supportingDocName = supportingDoc.label === 'WO Document'
-            ? 'WO Document'
+        const supportingDocName = supportingDoc.label === 'PO Document'
+            ? 'PO Document'
             : supportingDoc.label === 'Tender Document'
                 ? 'Tender Document'
                 : 'Request Letter from Beneficiary';
@@ -1036,7 +1031,7 @@ export class PaymentRequestsNotificationService {
             stage === 1
                 ? [
                     { key: 'prefilledSignedBg', label: 'Request Letter - Signed by CEO' },
-                    { key: 'supportingDoc', label: 'PO / WO Draft / Tender Document' },
+                    { key: 'supportingDoc', label: 'PO / Tender Document' },
                     { key: 'bgFormat', label: 'BG Format' },
                 ]
                 : stage === 2
