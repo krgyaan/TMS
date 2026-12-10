@@ -911,6 +911,13 @@
       "when": 1814000000000,
       "tag": "0201_accounts_vendor_master_and_inventory_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1815000000000,
+      "tag": "0202_item_master_four_table_refactor",
+      "breakpoints": true
     }
   ]
 }

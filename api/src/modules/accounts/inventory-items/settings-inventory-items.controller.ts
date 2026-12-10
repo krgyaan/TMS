@@ -4,6 +4,7 @@ import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { InventoryItemsService } from "./inventory-items.service";
+import { ItemCatalogService } from "./item-catalog.service";
 import { itemSchema, parseItemBody, updateItemSchema } from "./inventory-items.controller";
 import { getConversionOptions } from "./conversion-rules";
 import { getAllowedConversionPairs } from "./item-catalog";
@@ -18,7 +19,10 @@ const itemCodePreviewSchema = z.object({
 @Controller("master/item-master")
 @UseGuards(JwtAuthGuard, PermissionGuard)
 export class SettingsInventoryItemsController {
-    constructor(private readonly service: InventoryItemsService) {}
+    constructor(
+        private readonly service: InventoryItemsService,
+        private readonly catalogService: ItemCatalogService,
+    ) {}
 
     @Get()
     @CanRead("master.item-master")
@@ -26,11 +30,22 @@ export class SettingsInventoryItemsController {
         return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
     }
 
+    @Get("catalog")
+    @CanRead("master.item-master")
+    catalog() {
+        return this.catalogService.getCatalog();
+    }
+
     @Get("conversion-options")
     @CanRead("master.item-master")
-    conversionOptions(@Query("unit") unit?: string, @Query("width") width?: string, @Query("category") category?: string, @Query("itemName") itemName?: string, @Query("type") type?: string) {
+    async conversionOptions(@Query("unit") unit?: string, @Query("width") width?: string, @Query("category") category?: string, @Query("itemName") itemName?: string, @Query("type") type?: string) {
         const specifications = { ...(width ? { width } : {}), ...(type ? { type } : {}) };
-        return getConversionOptions(unit || "", specifications, category && itemName ? getAllowedConversionPairs(category, itemName, specifications) : undefined);
+        const categories = category && itemName ? await this.catalogService.getCategories() : undefined;
+        return getConversionOptions(
+            unit || "",
+            specifications,
+            category && itemName ? getAllowedConversionPairs(category, itemName, specifications, categories) : undefined,
+        );
     }
 
     @Post("code-preview")
