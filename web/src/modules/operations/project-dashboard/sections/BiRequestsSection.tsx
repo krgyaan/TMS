@@ -2,10 +2,9 @@ import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import DataTable from "@/components/ui/data-table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectBiRequests } from "@/hooks/api/usePaymentRequests";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAdminOrAbove } from "@/types/auth.types";
@@ -14,6 +13,14 @@ import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import { ChevronDown, Eye, Plus, ShieldCheck } from "lucide-react";
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 
 interface BiInstrumentRow {
     id: number;
@@ -119,7 +126,7 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
     const navigate = useNavigate();
     const { user } = useAuth();
     const canApproveBg = isAdminOrAbove(user?.role?.name) || user?.role?.name === "Team Leader";
-    const { data, isLoading } = useProjectBiRequests(projectId ?? 0);
+    const { data, isLoading, isError, error, refetch } = useProjectBiRequests(projectId ?? 0);
 
     const requests = useMemo<BiRequestRow[]>(
         () => (data?.requests ?? []) as BiRequestRow[],
@@ -219,74 +226,97 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="BI Requests"
+                description="Bank instruments requested for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            BI Requests
-                        </CardTitle>
-                        <CardAction>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button size="sm" variant="default">
-                                        <Plus className="mr-1.5 h-4 w-4" />
-                                        Request BI
-                                        <ChevronDown className="ml-1.5 h-4 w-4" />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                        className="cursor-pointer"
-                                        onClick={() => navigate(paths.operations.biRequestBgCreate(projectId))}
-                                    >
-                                        Bank Guarantee
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                        className="cursor-pointer"
-                                        onClick={() => navigate(paths.operations.biRequestFdrCreate(projectId))}
-                                    >
-                                        FDR
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                        className="cursor-pointer"
-                                        onClick={() => navigate(paths.operations.biRequestDdCreate(projectId))}
-                                    >
-                                        Demand Draft
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {requests.length} request{requests.length !== 1 ? 's' : ''} found
-                    </CardDescription>
-                </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-                <DataTable
-                    data={requests}
-                    columnDefs={columns}
-                    gridOptions={{
-                        pagination: true,
-                        paginationPageSize: 10,
-                        domLayout: 'autoHeight',
-                    }}
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="BI Requests"
+                    description={`${requests.length} request${requests.length !== 1 ? "s" : ""} found`}
+                    actions={
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="default">
+                                    <Plus className="mr-1.5 h-4 w-4" />
+                                    Request BI
+                                    <ChevronDown className="ml-1.5 h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() =>
+                                        navigate(
+                                            paths.operations.biRequestBgCreate(
+                                                projectId,
+                                            ),
+                                        )
+                                    }
+                                >
+                                    Bank Guarantee
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() =>
+                                        navigate(
+                                            paths.operations.biRequestFdrCreate(
+                                                projectId,
+                                            ),
+                                        )
+                                    }
+                                >
+                                    FDR
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() =>
+                                        navigate(
+                                            paths.operations.biRequestDdCreate(
+                                                projectId,
+                                            ),
+                                        )
+                                    }
+                                >
+                                    Demand Draft
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    }
                 />
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
+                {requests.length > 0 ? (
+                    <DataTable
+                        data={requests}
+                        columnDefs={columns}
+                        gridOptions={{
+                            pagination: true,
+                            paginationPageSize: 10,
+                            domLayout: "autoHeight",
+                        }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No BI requests"
+                        description="No bank instruments have been requested for this project."
+                    />
+                )}
             </CardContent>
         </Card>
     );

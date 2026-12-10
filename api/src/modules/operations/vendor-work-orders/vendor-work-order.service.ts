@@ -1019,41 +1019,92 @@ export class VendorWorkOrderService {
         if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
         const created: any[] = [];
-        for (const item of items) {
-            const invoiceNo = (item.invoiceNo ?? "").toString().trim();
-            if (!invoiceNo) {
-                throw new BadRequestException("Invoice number is required for every purchase invoice");
-            }
+        await this.db.transaction(async tx => {
+            for (const item of items) {
+                const invoiceNo = (item.invoiceNo ?? "").toString().trim();
+                if (!invoiceNo) {
+                    throw new BadRequestException("Invoice number is required for every purchase invoice");
+                }
+                const invoiceDate = (item.invoiceDate ?? "").toString().trim();
+                if (!invoiceDate) {
+                    throw new BadRequestException("Invoice date is required for every purchase invoice");
+                }
 
-            const duplicate = await this.db
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
-                .limit(1)
-                .then(rows => rows[0]);
-            if (duplicate) {
-                throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-            }
+                const duplicate = await tx
+                    .select({ id: purchaseInvoices.id })
+                    .from(purchaseInvoices)
+                    .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+                    .limit(1)
+                    .then(rows => rows[0]);
+                if (duplicate) {
+                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
+                }
 
-            const pi = (
-                await this.db
-                    .insert(purchaseInvoices)
-                    .values({
-                        projectId: wo.projectId,
-                        vendorWorkOrderId: id,
-                        invoiceNo,
-                        category: item.category ?? wo.category ?? null,
-                        partyName: item.partyName ?? wo.sellerName ?? null,
-                        valuePreGst: item.valuePreGst?.toString(),
-                        gstAmount: item.gstAmount?.toString(),
-                        invoiceDate: item.invoiceDate,
-                        invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
-                        uploadedBy: userId,
-                    })
-                    .returning()
-            )[0];
-            created.push(pi);
-        }
+                const pi = (
+                    await tx
+                        .insert(purchaseInvoices)
+                        .values({
+                            projectId: wo.projectId,
+                            vendorWorkOrderId: id,
+                            invoiceNo,
+                            category: item.category ?? wo.category ?? null,
+                            partyName: item.partyName ?? wo.sellerName ?? null,
+                            valuePreGst: item.valuePreGst?.toString(),
+                            gstAmount: item.gstAmount?.toString(),
+                            invoiceDate,
+                            invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
+                            uploadedBy: userId,
+                        })
+                        .returning()
+                )[0];
+
+                const valuePreGst = Number(pi.valuePreGst ?? 0);
+                const gstAmount = Number(pi.gstAmount ?? 0);
+                const totalAmount = valuePreGst + gstAmount;
+
+                if (gstAmount > 0) {
+                    await tx.insert(gst2bReco).values({
+                        projectId: pi.projectId,
+                        poId: null,
+                        vwoId: id,
+                        invoiceId: pi.id,
+                        invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+
+                await this.cashFlowService.createInTransaction(tx, {
+                    projectId: pi.projectId,
+                    eventType: "invoice_uploaded",
+                    amount: totalAmount.toFixed(2),
+                    direction: "outflow",
+                    referenceType: "purchase_invoice",
+                    referenceId: pi.id,
+                    referenceNo: invoiceNo,
+                    gstAmount: gstAmount.toFixed(2),
+                    remark: `Purchase invoice uploaded: ${invoiceNo}`,
+                    createdBy: userId,
+                });
+
+                if (gstAmount > 0) {
+                    await this.cashFlowService.createInTransaction(tx, {
+                        projectId: pi.projectId,
+                        eventType: "gst_booked",
+                        amount: gstAmount.toFixed(2),
+                        direction: "adjustment",
+                        referenceType: "purchase_invoice",
+                        referenceId: pi.id,
+                        referenceNo: invoiceNo,
+                        gstAmount: gstAmount.toFixed(2),
+                        remark: `GST @ 18% booked on invoice ${invoiceNo}`,
+                        createdBy: userId,
+                    });
+                }
+
+                created.push(pi);
+            }
+        });
 
         this.logger.info(`Bulk created ${created.length} purchase invoices for VWO #${id}`);
         return created;

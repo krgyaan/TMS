@@ -145,7 +145,7 @@ const EmdFollowUpPage = () => {
     });
 
     const [attachments, setAttachments] = useState<{fileName: string, baseDir: string}[]>(
-        DEFAULT_ATTACHMENTS.map(f => ({ fileName: f, baseDir: 'accounts' }))
+        DEFAULT_ATTACHMENTS.map(f => ({ fileName: f, baseDir: 'accounts/follow-ups' }))
     );
 
     useEffect(() => {

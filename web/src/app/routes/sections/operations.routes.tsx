@@ -26,6 +26,12 @@ const Operations_KickOffShow = lazy(() => import("@/modules/operations/kick-off/
 const Operations_ContractAgreement = lazy(() => import("@/modules/operations/contract-agreement/ContractAgreementListPage"));
 const Operations_ContractAgreementShow = lazy(() => import("@/modules/operations/contract-agreement/ContractAgreementShowPage"));
 
+const Operations_ProjectRfqList = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqListPage"));
+const Operations_ProjectRfqCreate = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqCreatePage"));
+const Operations_ProjectRfqEdit = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqEditPage"));
+const Operations_ProjectRfqView = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqViewPage"));
+const Operations_ProjectRfqResponse = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqResponseCreatePage"));
+
 const Operations_ProjectDashboard = lazy(() => import("@/modules/operations/project-dashboard/ProjectDashboardPage"));
 const Operations_ProjectListPage = lazy(() => import("@/modules/operations/project-dashboard/ProjectListPage"));
 const Operations_ProjectShowPage = lazy(() => import("@/modules/operations/project-dashboard/ProjectShowPage"));
@@ -87,6 +93,12 @@ export default function OperationsRoutes() {
 
             <Route path="work-order/contract-agreement" element={<RouteWrapper><Operations_ContractAgreement /></RouteWrapper>} />
             <Route path="work-order/contract-agreement/:id" element={<RouteWrapper><Operations_ContractAgreementShow /></RouteWrapper>} />
+
+            <Route path="project-rfqs" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqList /></RouteWrapper>} />
+            <Route path="project-rfqs/response/:rfqId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqResponse /></RouteWrapper>} />
+            <Route path="project-rfqs/project/:projectId/create" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "create" }}><Operations_ProjectRfqCreate /></RouteWrapper>} />
+            <Route path="project-rfqs/project/:projectId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqView /></RouteWrapper>} />
+            <Route path="project-rfqs/:rfqId/edit" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}><Operations_ProjectRfqEdit /></RouteWrapper>} />
 
             <Route path="project-dashboard" element={<RouteWrapper><Operations_ProjectListPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId" element={<RouteWrapper><Operations_ProjectDashboard /></RouteWrapper>} />

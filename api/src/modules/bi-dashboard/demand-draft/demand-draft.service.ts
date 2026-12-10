@@ -837,6 +837,8 @@ export class DemandDraftService {
                     status: paymentInstruments.status,
                     favouring: paymentInstruments.favouring,
                     requestId: paymentRequests.id,
+                    chequeImagePath: instrumentChequeDetails.chequeImagePath,
+                    handover: instrumentChequeDetails.handover,
                 })
                 .from(instrumentChequeDetails)
                 .innerJoin(paymentInstruments, eq(paymentInstruments.id, instrumentChequeDetails.instrumentId))

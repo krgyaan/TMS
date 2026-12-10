@@ -1,15 +1,12 @@
-import { projectDashboardApi, type ProjectListFilters } from "@/services/api/project-dashboard.api";
+import { projectDashboardApi } from "@/services/api/project-dashboard.api";
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectMasterListRow } from "@/modules/shared/master-project/helpers/projectMaster.types";
 import type { PaginatedResult } from "@/types/api.types";
+import type { ProjectListFilters } from "@/services/api/project-dashboard.api";
 
-export const projectsDashboardKeys = {
-    all: ["projects-dashboard"] as const,
-    overview: (id: number) => [...projectsDashboardKeys.all, "overview", id] as const,
-    imprests: (id: number) => [...projectsDashboardKeys.all, "imprests", id] as const,
-    list: () => [...projectsDashboardKeys.all, "list"] as const,
-    listFilters: (filters?: ProjectListFilters) => [...projectsDashboardKeys.list(), { filters }] as const,
-};
+import { projectsDashboardKeys } from "./projectDashboard.keys";
+
+export { projectsDashboardKeys };
 
 export const useProjectOverview = (id: number) => {
     return useQuery({

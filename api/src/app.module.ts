@@ -20,6 +20,7 @@ import { ChequeModule } from "@/modules/bi-dashboard/cheque/cheque.module";
 import { DemandDraftModule } from "@/modules/bi-dashboard/demand-draft/demand-draft.module";
 import { FdrModule } from "@/modules/bi-dashboard/fdr/fdr.module";
 import { PayOnPortalModule } from "@/modules/bi-dashboard/pay-on-portal/pay-on-portal.module";
+import { SuretyBondModule } from "@/modules/bi-dashboard/surety-bond/surety-bond.module";
 import { TenderFeeModule } from "@/modules/bi-dashboard/tender-fee/tender-fee.module";
 import { CourierModule } from "@/modules/courier/courier.module";
 import { EmailModule } from "@/modules/email/email.module";
@@ -110,6 +111,7 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { join } from "path";
 import { AllExceptionsFilter } from "./logger/all-exception.filter";
+import { ObserveModule, observeOptions } from "./observe";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
@@ -125,6 +127,7 @@ import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
 import { PaymentRequestModule } from "./modules/operations/payment-requests/payment-request.module";
 import { ProjectDashboardModule } from "./modules/operations/projects/project-dashboard.module";
+import { ProjectRfqsModule } from "./modules/operations/project-rfqs/project-rfq.module";
 import { PurchaseInvoiceModule } from "./modules/operations/purchase-invoices/purchase-invoice.module";
 import { PurchaseOrderModule } from "./modules/operations/purchase-orders/purchase-order.module";
 import { InventoryModule } from "./modules/operations/inventory/inventory.module";
@@ -153,6 +156,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
 
 @Module({
     imports: [
+        ObserveModule.forRootAsync({ useFactory: observeOptions }),
         SentryModule.forRoot(),
         ServeStaticModule.forRoot({
             rootPath: join(process.cwd(), "uploads"),
@@ -251,6 +255,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FdrModule,
         BankTransferModule,
         ChequeModule,
+        SuretyBondModule,
         TenderFeeModule,
         TimersModule,
         TimerDashboardModule,
@@ -262,6 +267,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         WoQueriesModule,
         KickOffMeetingModule,
         ProjectDashboardModule,
+        ProjectRfqsModule,
         FollowupSchedulerModule,
         LeadFollowupSchedulerModule,
         PqrModule,
