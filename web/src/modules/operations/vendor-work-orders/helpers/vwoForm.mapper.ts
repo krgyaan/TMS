@@ -8,7 +8,7 @@ export function formatDateForInput(date: Date | string): string {
 
 export function mapVwoFormToCreateDTO(
     values: VendorWorkOrderFormValues,
-    tenderId: number,
+    tenderId: number | null,
     projectId?: number,
     projectName?: string,
 ): CreateVendorWorkOrderDTO {

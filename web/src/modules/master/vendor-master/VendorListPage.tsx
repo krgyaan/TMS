@@ -17,11 +17,9 @@ import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, Combine, Eye, FileText, Pencil, Plus, Power, PowerOff, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { vendorAreaBase } from "./vendorAreaPath";
+import { vendorAreaBase, vendorPermissionModule } from "./vendorAreaPath";
 import { MsmeBadge } from "./helpers/MsmeBadge";
 import { paths } from "@/app/routes/paths";
-
-const PERMISSION_MODULE = "master.vendors";
 
 // Mirrors MERGE_ALLOWED_USER_IDS in api/src/modules/master/vendor-master/merge-vendors.guard.ts
 const MERGE_ALLOWED_USER_IDS: readonly number[] = [13];
@@ -45,6 +43,7 @@ const VendorsPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const basePath = vendorAreaBase(location.pathname);
+    const permissionModule = vendorPermissionModule(location.pathname);
     const setVendorStatus = useSetVendorOrganizationStatus();
     const { canCreate, canUpdate } = useAuth();
     const { data: currentUser } = useCurrentUser();
@@ -116,23 +115,23 @@ const VendorsPage = () => {
                 label: "Edit",
                 icon: <Pencil className="h-4 w-4" />,
                 onClick: row => navigate(`${basePath}/${row.id}/edit`),
-                visible: () => canUpdate(PERMISSION_MODULE),
+                visible: () => canUpdate(permissionModule),
             },
             {
                 label: "Deactivate",
                 icon: <PowerOff className="h-4 w-4" />,
                 onClick: row => handleToggleStatus(row),
-                visible: row => canUpdate(PERMISSION_MODULE) && row.status,
+                visible: row => canUpdate(permissionModule) && row.status,
                 className: "text-destructive",
             },
             {
                 label: "Activate",
                 icon: <Power className="h-4 w-4" />,
                 onClick: row => handleToggleStatus(row),
-                visible: row => canUpdate(PERMISSION_MODULE) && !row.status,
+                visible: row => canUpdate(permissionModule) && !row.status,
             },
         ],
-        [basePath, navigate, canUpdate, handleToggleStatus],
+        [basePath, navigate, canUpdate, handleToggleStatus, permissionModule],
     );
 
     const columns = useMemo<ColDef<VendorRow>[]>(
@@ -256,7 +255,7 @@ const VendorsPage = () => {
                             </Button>
                         )}
 
-                        {canCreate(PERMISSION_MODULE) && (
+                        {canCreate(permissionModule) && (
                             <Button variant="default" asChild>
                                 <Link to={`${basePath}/create`}>
                                     <Plus className="h-4 w-4 mr-2" />

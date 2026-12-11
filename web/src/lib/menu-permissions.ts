@@ -106,13 +106,14 @@ function getPermissionModule(title: string, parentMenuTitle?: string): string | 
         'Bank Guarantee': 'bi.bank-guarantee',
         'Bank Transfer': 'bi.bank-transfer',
         'Pay on Portal': 'bi.pay-on-portal',
+        'Surety Bond': 'bi.surety-bond',
 
         // Accounts sub-items
         'Financial Docs': 'accounts.financial-docs',
         'Loan & Advances': 'accounts.loan-advances',
         'Projects': 'accounts.projects',
         'Accounts Checklists': 'accounts.checklists',
-        'TDS Checklists': 'accounts.tds-checklists',
+        'TDS Returns': 'accounts.tds-returns',
         'GST Checklists': 'accounts.gst-checklists',
         'Fixed Expenses': 'accounts.fixed-expenses',
         'Vendor Master': 'accounts.vendor-master',

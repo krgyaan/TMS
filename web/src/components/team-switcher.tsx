@@ -30,8 +30,7 @@ export function TeamSwitcher() {
     } = useAuth();
 
     const { data: allTeams = [], isLoading: isLoadingTeams } = useTeams();
-    // show few teams
-    const teams = allTeams.slice(0, 5);
+    const teams = allTeams.slice(2, 4);
 
     if (isLoadingTeams) {
         return (

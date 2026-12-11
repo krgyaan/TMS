@@ -4,7 +4,7 @@ export interface TermRow {
 }
 
 export interface CreatePurchaseOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     poType?: string;
@@ -131,6 +131,7 @@ export interface PurchaseOrderRow {
     extraChargesGst?: number;
     extraChargesTotal?: number;
     tdsPercentage?: number | string;
+    tdsSection?: string;
     tdsAmount?: number | string;
     amountAfterTds?: number | string;
     poApproved?: boolean;
@@ -158,6 +159,7 @@ export interface SubmitTlApprovalDTO {
 export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
     vendorAdditions?: { emails: string[]; numbers: string[] };
 }

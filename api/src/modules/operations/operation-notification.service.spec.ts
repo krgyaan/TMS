@@ -372,7 +372,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
     beforeEach(async () => {
         sendText = jest.fn().mockResolvedValue({ messageId: "m1" });
-        toJid = jest.fn().mockReturnValue("919999999999@c.us");
+        toJid = jest.fn().mockResolvedValue("917042977096@c.us");
         buildAppShortUrl = jest.fn().mockImplementation(async (relativePath: string) => {
             return `https://tms.example.com/n/short?to=${encodeURIComponent(relativePath)}`;
         });
@@ -424,19 +424,30 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         expect(sendText).toHaveBeenCalledTimes(1);
         const [group, text] = sendText.mock.calls[0];
         expect(group).toBe(GROUPS.POVWO);
-        expect(text).toContain("PO/2026/0042");
-        expect(text).toContain("Solar Plant");
-        expect(text).toContain("Acme Traders");
-        expect(text).toContain("https://tms.example.com/n/short");
+        expect(text).toBe(
+            [
+                "*New PO Raised — TL Approval Required*",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Tender / Project: Solar Plant",
+                "Vendor: Acme Traders",
+                "",
+                "Grand Total: ₹125000",
+                "",
+                "Raised By: Rahul Sharma",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
     });
 
-    it("notifyPoTlDecision (Approve) notifies only GROUPS.POVWO", async () => {
+    it("notifyPoTlDecision (Approve) notifies GROUPS.POVWO with Accounts approver mention and exact spacing", async () => {
         await service.notifyPoTlDecision({
             purchaseOrderId: 42,
             poNumber: "PO/2026/0042",
             projectName: "Solar Plant",
             sellerName: "Acme Traders",
-            grandTotal: 125000,
+            grandTotal: "125000.00",
             actedBy: 2,
             createdBy: 1,
             teamId: 2,
@@ -445,11 +456,48 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         });
 
         expect(sendText).toHaveBeenCalledTimes(1);
-        const [group, text] = sendText.mock.calls[0];
+        const [group, text, mentions] = sendText.mock.calls[0];
         expect(group).toBe(GROUPS.POVWO);
-        expect(text).toContain("PO Approved by TL");
-        expect(text).toContain("Verified rates");
-        expect(text).toContain("https://tms.example.com/n/short");
+        expect(mentions).toEqual(["917042977096@c.us"]);
+        expect(text).toBe(
+            [
+                "*PO Approved by Rahul Sharma*",
+                "",
+                "@917042977096 Accounts approval requested.",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Amount: ₹125000.00",
+                "Party: Acme Traders",
+                "",
+                "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
+
+        sendText.mockClear();
+
+        await service.notifyPoTlDecision({
+            purchaseOrderId: 42,
+            poNumber: "PO/2026/0042",
+            projectName: "Solar Plant",
+            sellerName: "Acme Traders",
+            grandTotal: "44840.00",
+            tdsPercentage: "1",
+            amountAfterTds: "44460.00",
+            actedBy: 2,
+            createdBy: 1,
+            teamId: 2,
+            tlStatus: 1,
+            tlComment: null,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [, textWithTds, mentionsWithTds] = sendText.mock.calls[0];
+        expect(mentionsWithTds).toEqual(["917042977096@c.us"]);
+        // TDS is only set when Accounts approves, so the TL handoff must ignore
+        // any values passed in rather than rendering a TDS/TCS line.
+        expect(textWithTds).not.toContain("After TDS");
+        expect(textWithTds).not.toContain("After TCS");
     });
 
     it("notifyPoTlDecision (Reject & Edit Requested) notifies only GROUPS.POVWO with field feedback", async () => {
@@ -520,10 +568,21 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         expect(sendText).toHaveBeenCalledTimes(1);
         const [group, text] = sendText.mock.calls[0];
         expect(group).toBe(GROUPS.POVWO);
-        expect(text).toContain("VE/Solar_Plant/2627/WO0099");
-        expect(text).toContain("Solar Plant");
-        expect(text).toContain("Acme Contractors");
-        expect(text).toContain("https://tms.example.com/n/short");
+        expect(text).toBe(
+            [
+                "*New WO Raised — TL Approval Required*",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Tender / Project: Solar Plant",
+                "Vendor: Acme Contractors",
+                "",
+                "Grand Total: ₹250000",
+                "",
+                "Raised By: Rahul Sharma",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
     });
 
     it("notifyVwoTlDecision (Approve, Reject & Edit Requested) notifies only GROUPS.POVWO", async () => {
@@ -541,11 +600,23 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         });
 
         expect(sendText).toHaveBeenCalledTimes(1);
-        const [group1, text1] = sendText.mock.calls[0];
+        const [group1, text1, mentions1] = sendText.mock.calls[0];
         expect(group1).toBe(GROUPS.POVWO);
-        expect(text1).toContain("WO Approved by TL");
-        expect(text1).toContain("Scope verified");
-        expect(text1).toContain("https://tms.example.com/n/short");
+        expect(mentions1).toEqual(["917042977096@c.us"]);
+        expect(text1).toBe(
+            [
+                "*WO Approved by Rahul Sharma*",
+                "",
+                "@917042977096 Accounts approval requested.",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Amount: ₹250000",
+                "Party: Acme Contractors",
+                "",
+                "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
 
         sendText.mockClear();
 
@@ -604,8 +675,20 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*PO Approved*");
-        expect(sendText.mock.calls[0][1]).toContain("https://tms.example.com/n/short");
+        expect(sendText.mock.calls[0][1]).toBe(
+            [
+                "*PO Approved by Rahul Sharma (Accounts)*",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Amount: ₹125000.00",
+                "",
+                "After TDS (2%): ₹122500.00",
+                "Party: Acme Traders",
+                "",
+                "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
 
         sendText.mockClear();
 
@@ -620,7 +703,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Incorrect TDS category");
     });
 
@@ -637,8 +720,20 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*WO Approved*");
-        expect(sendText.mock.calls[0][1]).toContain("https://tms.example.com/n/short");
+        expect(sendText.mock.calls[0][1]).toBe(
+            [
+                "*WO Approved by Rahul Sharma (Accounts)*",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Amount: ₹250000.00",
+                "",
+                "After TDS (1%): ₹247500.00",
+                "Party: Acme Contractors",
+                "",
+                "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
 
         sendText.mockClear();
 
@@ -653,7 +748,65 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Missing GSTIN");
+    });
+
+    it("notifyPoUpdated and notifyVwoUpdated use approval-style spacing and include amounts", async () => {
+        await service.notifyPoUpdated({
+            purchaseOrderId: 42,
+            poNumber: "PO/2026/0042",
+            sellerName: "Acme Traders",
+            projectName: "Solar Plant",
+            grandTotal: "125000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [poGroup, poText] = sendText.mock.calls[0];
+        expect(poGroup).toBe(GROUPS.POVWO);
+        expect(poText).toBe(
+            [
+                "*PO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Vendor: Acme Traders",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹125000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
+
+        sendText.mockClear();
+
+        await service.notifyVwoUpdated({
+            vendorWorkOrderId: 99,
+            woNumber: "VE/Solar_Plant/2627/WO0099",
+            sellerName: "Acme Contractors",
+            projectName: "Solar Plant",
+            grandTotal: "250000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [woGroup, woText] = sendText.mock.calls[0];
+        expect(woGroup).toBe(GROUPS.POVWO);
+        expect(woText).toBe(
+            [
+                "*WO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Vendor: Acme Contractors",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹250000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
     });
 });

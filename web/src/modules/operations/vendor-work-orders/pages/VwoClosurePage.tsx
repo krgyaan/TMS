@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Loader2, Plus, Save, Trash2, Edit } from "lucide-react";
 import { paths } from "@/app/routes/paths";
 import { Badge } from "@/components/ui/badge";
@@ -117,6 +117,7 @@ const emptyInvoiceRow = (): InvoiceRow => ({
 const VwoClosurePage = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const woId = Number(id);
 
     const [wo, setWo] = useState<VwoClosureData | null>(null);
@@ -299,8 +300,17 @@ const VwoClosurePage = () => {
         <Card>
             <CardHeader className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold">VWO Closure — {wo.woNumber}</h1>
-                <Button variant="outline" onClick={() => navigate(paths.accounts.vendorWorkOrders)}>
-                    Back to VWOs
+                <Button
+                    variant="outline"
+                    onClick={() => {
+                        if (location.key === "default") {
+                            navigate(paths.accounts.vendorWorkOrders);
+                            return;
+                        }
+                        navigate(-1);
+                    }}
+                >
+                    Back
                 </Button>
             </CardHeader>
 

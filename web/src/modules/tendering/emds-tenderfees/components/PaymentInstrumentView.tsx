@@ -78,6 +78,8 @@ export const PaymentInstrumentView = ({ paymentRequestId }: PaymentInstrumentVie
                     <InstrumentBiView
                         instrumentId={instrument.id}
                         instrumentType={instrument.instrumentType}
+                        requestId={instrument.requestId}
+                        details={instrument.details}
                     />
                     <div className="flex justify-end">
                         <Button

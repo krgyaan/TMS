@@ -13,13 +13,27 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { paths } from '@/app/routes/paths';
 import { useRfq, useRfqByTenderId, useResponseStatus } from '@/hooks/api/useRfqs';
+import { useProjectRfqs } from '@/hooks/api/useProjectRfqs';
 import { useRfqResponses } from '@/hooks/api/useRfqResponses';
 import { RfqResponseForm } from './components/RfqResponseForm';
 import { buildRfqBatches } from '@/modules/tendering/rfqs/helpers/rfqBatch';
 import { formatDateTime, formatDate } from '@/hooks/useFormatedDate';
 
 export default function RfqResponseCreatePage() {
+    return <RfqResponsePage variant="tender" />;
+}
+
+/**
+ * Response capture page shared by Tendering and Operations.
+ * `variant` only changes navigation targets and the header labels — the RFQ and
+ * response engine is identical for both scopes.
+ */
+export function RfqResponsePage({ variant }: { variant: 'tender' | 'project' }) {
     const navigate = useNavigate();
+    const isProject = variant === 'project';
+    const backPath = isProject ? paths.operations.projectRfqs : paths.tendering.rfqs;
+    const responsePagePath = isProject ? paths.operations.projectRfqResponse : paths.tendering.rfqsResponseNew;
+    
     const { rfqId: rfqIdParam } = useParams<{ rfqId: string }>();
 
     const rfqId = rfqIdParam ? parseInt(rfqIdParam, 10) : null;
@@ -33,8 +47,10 @@ export default function RfqResponseCreatePage() {
     const receivedResponses = responsesData?.currentRfqResponses || [];
     const pendingResponses = responsesData?.pendingTenderResponses || [];
 
-    // All RFQ send batches for this tender, so a response can be recorded against any of them
-    const { data: allBatches } = useRfqByTenderId(rfq?.tenderId ?? null);
+    // All RFQ send batches for this tender/project, so a response can be recorded against any of them
+    const { data: tenderBatches } = useRfqByTenderId(isProject ? null : (rfq?.tenderId ?? null));
+    const { data: projectBatches } = useProjectRfqs(isProject ? (rfq?.projectId ?? null) : null);
+    const allBatches = isProject ? projectBatches : tenderBatches;
     const allTenderResponses = responsesData?.allTenderResponses ?? [];
     const batches = buildRfqBatches(allBatches, allTenderResponses);
     const currentBatch = batches.find((batch) => batch.id === rfqId) ?? null;
@@ -44,7 +60,7 @@ export default function RfqResponseCreatePage() {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>Invalid RFQ ID</AlertDescription>
-                <Button variant="outline" size="sm" onClick={() => navigate(paths.tendering.rfqs)}>
+                <Button variant="outline" size="sm" onClick={() => navigate(backPath)}>
                     Go Back
                 </Button>
             </Alert>
@@ -70,7 +86,7 @@ export default function RfqResponseCreatePage() {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>Failed to load RFQ. Please try again.</AlertDescription>
-                <Button variant="outline" size="sm" onClick={() => navigate(paths.tendering.rfqs)}>
+                <Button variant="outline" size="sm" onClick={() => navigate(backPath)}>
                     Go Back
                 </Button>
             </Alert>
@@ -89,7 +105,7 @@ export default function RfqResponseCreatePage() {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>This RFQ has no items. Add items to the RFQ before recording a response.</AlertDescription>
-                <Button variant="outline" size="sm" onClick={() => navigate(paths.tendering.rfqs)}>
+                <Button variant="outline" size="sm" onClick={() => navigate(backPath)}>
                     Go Back
                 </Button>
             </Alert>
@@ -141,7 +157,7 @@ export default function RfqResponseCreatePage() {
                             </span>
                             <Select
                                 value={String(rfqId)}
-                                onValueChange={(value) => navigate(paths.tendering.rfqsResponseNew(value), { replace: true })}
+                                onValueChange={(value) => navigate(responsePagePath(value), { replace: true })}
                             >
                                 <SelectTrigger className="w-full sm:w-[440px] h-9 text-xs">
                                     <SelectValue placeholder="Select batch" />
@@ -171,17 +187,32 @@ export default function RfqResponseCreatePage() {
                             <div className="space-y-3">
                                 <h4 className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                                     <FileText className="h-4 w-4 text-primary" />
-                                    RFQ & Tender Details
+                                    RFQ & {isProject ? 'Project' : 'Tender'} Details
                                 </h4>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-muted/5 p-4 rounded-lg border text-sm">
-                                    <div>
-                                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Tender Number</span>
-                                        <span className="font-semibold text-foreground">{rfqData?.tender?.tenderNo || '—'}</span>
-                                    </div>
-                                    <div>
-                                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Tender Name</span>
-                                        <span className="font-semibold text-foreground">{rfqData?.tender?.tenderName || '—'}</span>
-                                    </div>
+                                    {isProject ? (
+                                        <>
+                                            <div>
+                                                <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Project Code</span>
+                                                <span className="font-semibold text-foreground">{rfqData?.project?.projectCode || '—'}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Project Name</span>
+                                                <span className="font-semibold text-foreground">{rfqData?.project?.projectName || '—'}</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div>
+                                                <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Tender Number</span>
+                                                <span className="font-semibold text-foreground">{rfqData?.tender?.tenderNo || '—'}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Tender Name</span>
+                                                <span className="font-semibold text-foreground">{rfqData?.tender?.tenderName || '—'}</span>
+                                            </div>
+                                        </>
+                                    )}
                                     <div>
                                         <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">RFQ ID</span>
                                         <span className="font-semibold text-foreground">#{rfqId}</span>

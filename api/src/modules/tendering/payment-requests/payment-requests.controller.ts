@@ -3,8 +3,10 @@ import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
 import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
 import { getFrontendTimersBatch } from '@/modules/timers/timer-helper';
 import { TimersService } from '@/modules/timers/timers.service';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { CanRead } from '@/modules/auth/decorators/permissions.decorator';
+import { PermissionGuard } from '@/modules/auth/guards/permission.guard';
 import { CreateMomRemarkSchema } from './dto/payment-mom.dto';
 import { CreatePaymentRequestSchema, DashboardQuerySchema, UpdatePaymentRequestSchema, UpdateStatusSchema, type DashboardCounts, type DashboardResponse, type DashboardTab } from './dto/payment-requests.dto';
 import { PaymentRequestsCommandService } from './services/payment-requests.command.service';
@@ -91,6 +93,13 @@ export class PaymentRequestsController {
         return this.queryService.getByProject(projectId);
     }
 
+    @Get('project-bi-requests')
+    @UseGuards(PermissionGuard)
+    @CanRead('ops.bi-requests')
+    async findAllProjectBiRequests() {
+        return this.queryService.getAllProjectBiRequests();
+    }
+
     @Get('tenders/:tenderId/with-details')
     async findByTenderWithDetails(
         @Param('tenderId', ParseIntPipe) tenderId: number,
@@ -173,6 +182,19 @@ export class PaymentRequestsController {
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.commandService.updateConsentForPay(instrumentId, body.consentRemark, user);
+    }
+
+    @Get('surety-bonds/:instrumentId/documents')
+    async getSuretyBondDocuments(@Param('instrumentId', ParseIntPipe) instrumentId: number) {
+        return this.commandService.getSuretyBondDocuments(instrumentId);
+    }
+
+    @Patch('surety-bonds/:instrumentId/documents')
+    async updateSuretyBondDocuments(
+        @Param('instrumentId', ParseIntPipe) instrumentId: number,
+        @Body() body: Record<string, any>,
+    ) {
+        return this.commandService.updateSuretyBondDocuments(instrumentId, body);
     }
 
     @Get('instruments/:id/pdf')

@@ -34,6 +34,7 @@ export interface VendorWorkOrderRow {
     extraChargesGst?: number;
     extraChargesTotal?: number;
     tdsPercentage?: number | string;
+    tdsSection?: string;
     tdsAmount?: number | string;
     amountAfterTds?: number | string;
     woApproved?: boolean;
@@ -52,12 +53,13 @@ export interface VendorWorkOrderRow {
 export interface SetVwoApprovalDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
     vendorAdditions?: { emails: string[]; numbers: string[] };
 }
 
 export interface CreateVendorWorkOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     woDate: string;

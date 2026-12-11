@@ -21,6 +21,7 @@ import { vendorGsts } from "@/db/schemas/vendors/vendor-gsts.schema";
 import { normalizeVendorName, isUniqueViolation } from "@/modules/master/vendor-master/vendor-name.util";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { tryMaterializePoInventory, poHasPurchaseInvoice, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
 import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
@@ -69,6 +70,7 @@ export class PurchaseOrderService {
                 createdAt: purchaseOrders.createdAt,
                 poPdfVersions: purchaseOrders.generatedPdfVersions,
                 tdsPercentage: purchaseOrders.tdsPercentage,
+                tdsSection: purchaseOrders.tdsSection,
                 tdsAmount: purchaseOrders.tdsAmount,
                 amountAfterTds: purchaseOrders.amountAfterTds,
                 tlStatus: purchaseOrders.tlStatus,
@@ -198,6 +200,7 @@ export class PurchaseOrderService {
                 createdAt: purchaseOrders.createdAt,
                 poPdfVersions: purchaseOrders.generatedPdfVersions,
                 tdsPercentage: purchaseOrders.tdsPercentage,
+                tdsSection: purchaseOrders.tdsSection,
                 tdsAmount: purchaseOrders.tdsAmount,
                 amountAfterTds: purchaseOrders.amountAfterTds,
                 tlStatus: purchaseOrders.tlStatus,
@@ -342,15 +345,20 @@ export class PurchaseOrderService {
 
         const poNumber = await this.generatePONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
         this.logger.debug(`Work Order Basic Details: ${JSON.stringify(woBasic)}`);
-        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
+        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${tenderId}, team: ${woBasic?.team}`);
 
         const po = (
             await this.db
                 .insert(purchaseOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     poNumber,
                     poDate: body.poDate,
                     projectName: body.projectName,
@@ -1035,7 +1043,9 @@ export class PurchaseOrderService {
 
         const wasRejected = existingPO.poApproved === false;
         const isUnapproved = existingPO.poApproved !== true;
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1);
+        const [woBasic] = existingPO.tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1)
+            : [];
         this.logger.info(`Updating Purchase Order: ${body.poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
 
         const updatedPO = (
@@ -1095,6 +1105,7 @@ export class PurchaseOrderService {
                     ...(wasRejected && {
                         poApproved: null,
                         tdsPercentage: null,
+                        tdsSection: null,
                         tdsAmount: null,
                         amountAfterTds: null,
                         poApprovalRemark: null,
@@ -1147,12 +1158,21 @@ export class PurchaseOrderService {
 
         this.logger.info(`Purchase Order updated: ${updatedPO.poNumber}`);
 
+        const [savedItems, savedCharges] = await Promise.all([
+            this.db.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id)),
+            this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id)),
+        ]);
+        const grandTotal =
+            savedItems.reduce((sum, item) => sum + Number(item.totalAmount ?? 0), 0) +
+            savedCharges.reduce((sum, charge) => sum + Number(charge.totalAmount ?? 0), 0);
+
         this.notifications
             .notifyPoUpdated({
                 purchaseOrderId: id,
                 poNumber: updatedPO.poNumber ?? `#${id}`,
                 sellerName: normalizeVendorName(body.sellerName),
                 projectName: updatedPO.projectName ?? body.projectName ?? null,
+                grandTotal: grandTotal.toFixed(2),
                 teamId: updatedPO.team ?? null,
                 updatedBy: userId ?? 0,
             })
@@ -1453,6 +1473,7 @@ export class PurchaseOrderService {
             amountAfterTds: po.amountAfterTds,
             tdsAmount: po.tdsAmount,
             tdsPercentage: po.tdsPercentage,
+            tdsSection: po.tdsSection,
             grandTotal: round2(totalWithGst + chargesGrandTotal),
             totalGst: round2(totalGst + chargesGst),
             extraCharges,
@@ -1517,6 +1538,10 @@ export class PurchaseOrderService {
                 if (!invoiceNo) {
                     throw new BadRequestException("Invoice number is required for every purchase invoice");
                 }
+                const invoiceDate = (item.invoiceDate ?? "").toString().trim();
+                if (!invoiceDate) {
+                    throw new BadRequestException("Invoice date is required for every purchase invoice");
+                }
 
                 const duplicate = await tx
                     .select({ id: purchaseInvoices.id })
@@ -1539,12 +1564,57 @@ export class PurchaseOrderService {
                             partyName: item.partyName ?? po.sellerName ?? null,
                             valuePreGst: item.valuePreGst?.toString(),
                             gstAmount: item.gstAmount?.toString(),
-                            invoiceDate: item.invoiceDate,
+                            invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
                         })
                         .returning()
                 )[0];
+
+                const valuePreGst = Number(pi.valuePreGst ?? 0);
+                const gstAmount = Number(pi.gstAmount ?? 0);
+                const totalAmount = valuePreGst + gstAmount;
+
+                if (gstAmount > 0) {
+                    await tx.insert(gst2bReco).values({
+                        projectId: pi.projectId,
+                        poId: id,
+                        vwoId: null,
+                        invoiceId: pi.id,
+                        invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+
+                await this.cashFlowService.createInTransaction(tx, {
+                    projectId: pi.projectId,
+                    eventType: "invoice_uploaded",
+                    amount: totalAmount.toFixed(2),
+                    direction: "outflow",
+                    referenceType: "purchase_invoice",
+                    referenceId: pi.id,
+                    referenceNo: invoiceNo,
+                    gstAmount: gstAmount.toFixed(2),
+                    remark: `Purchase invoice uploaded: ${invoiceNo}`,
+                    createdBy: userId,
+                });
+
+                if (gstAmount > 0) {
+                    await this.cashFlowService.createInTransaction(tx, {
+                        projectId: pi.projectId,
+                        eventType: "gst_booked",
+                        amount: gstAmount.toFixed(2),
+                        direction: "adjustment",
+                        referenceType: "purchase_invoice",
+                        referenceId: pi.id,
+                        referenceNo: invoiceNo,
+                        gstAmount: gstAmount.toFixed(2),
+                        remark: `GST @ 18% booked on invoice ${invoiceNo}`,
+                        createdBy: userId,
+                    });
+                }
+
                 created.push(pi);
             }
 
@@ -1649,6 +1719,12 @@ export class PurchaseOrderService {
         await this.db.transaction(async tx => {
             await assertPoInvoiceRemovable(tx, poId, piId);
             await tx.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
+
+            // Delete associated GST 2B reconciliation record
+            await tx
+                .delete(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${piId}: ${err}`));
         });
         this.logger.info(`Purchase invoice deleted: ${piId} for PO #${poId}`);
         return { success: true };

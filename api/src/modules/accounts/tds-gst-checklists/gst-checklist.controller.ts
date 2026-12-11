@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from "@nestjs/common";
-import type { ChecklistListFilters } from "./tds-checklist.service";
+import type { ChecklistListFilters } from "@/modules/operations/helpers/checklist-shared";
 import { GstChecklistService } from "./gst-checklist.service";
 
 @Controller("accounts/gst-checklists")

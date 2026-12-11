@@ -33,6 +33,7 @@ export type UserProfileSummary = {
     googlePhoto : string | null;
     oldTeamId?: number | null;
     altEmail?: string | null;
+    aadharNumber?: string | null;
     emergencyContactName?: string | null;
     emergencyContactPhone?: string | null;
     image?: string | null;

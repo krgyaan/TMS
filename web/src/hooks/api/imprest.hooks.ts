@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { saveAs } from "file-saver";
 import { toast } from "sonner";
 import { imprestService } from "@/services/api";
+import { projectsDashboardKeys } from "./useProjectDashboard";
 import type { CreateImprestCreditPayload, EmployeeImprestSummary } from "@/modules/imprest/helpers/imprest-admin.types";
 import type {
     EmployeeImprestDashboard,
@@ -69,6 +70,13 @@ export const imprestSummaryKeys = {
     root: ["employee-imprest-summary"] as const,
 };
 
+/** Imprest rows and approved totals are embedded in the Project Dashboard. */
+const invalidateProjectDashboardImprests = (
+    qc: ReturnType<typeof useQueryClient>,
+) => {
+    qc.invalidateQueries({ queryKey: projectsDashboardKeys.all });
+};
+
 /* ---------------- IMPREST LIST ---------------- */
 
 export const useImprestList = (userId?: number, params?: { page?: number; limit?: number; search?: string }) => {
@@ -118,6 +126,7 @@ export const useCreateImprest = () => {
         onSuccess: () => {
             toast.success("Imprest created successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
         onError: (e) => {
             toast.error(`Failed to create imprest: ${mapImprestError(e, "create")}`);
@@ -136,6 +145,7 @@ export const useDeleteImprest = () => {
         onSuccess: () => {
             toast.success("Deleted successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: (e) => toast.error(mapImprestError(e, "delete")),
@@ -153,6 +163,7 @@ export const useApproveImprest = () => {
         onSuccess: () => {
             toast.success("Approval status updated");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: (e) => toast.error(mapImprestError(e, "approval")),
@@ -187,6 +198,7 @@ export const useProofImprest = () => {
         onSuccess: () => {
             toast.success("Proof status updated");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: () => toast.error("Failed to update proof status"),
@@ -221,6 +233,7 @@ export const useUploadImprestProofs = () => {
         onSuccess: () => {
             toast.success("Proofs uploaded");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: (e) => toast.error(mapImprestError(e, "proof upload")),
@@ -322,6 +335,7 @@ export const useUpdateImprest = () => {
         onSuccess: () => {
             toast.success("Updated successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: (e) => {
@@ -340,6 +354,7 @@ export const useCreditImprest = () => {
             toast.success("Transfer recorded successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.root });
             qc.invalidateQueries({ queryKey: imprestPaymentHistoryKeys.all });
+            invalidateProjectDashboardImprests(qc);
         },
 
         onError: () => toast.error("Failed to record transfer"),
@@ -365,6 +380,7 @@ export const useDeleteImprestProof = () => {
             toast.success("Proof deleted successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.detail(variables.id) });
             qc.invalidateQueries({ queryKey: imprestKeys.root });
+            invalidateProjectDashboardImprests(qc);
         },
         onError: (e) => toast.error(mapImprestError(e, "proof deletion")),
     });

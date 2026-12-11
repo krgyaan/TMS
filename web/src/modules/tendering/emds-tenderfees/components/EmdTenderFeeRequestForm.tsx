@@ -33,6 +33,7 @@ function transformModeForBackend(mode: string): string {
     const mapping: Record<string, string> = {
         BT: 'BANK_TRANSFER',
         POP: 'PORTAL',
+        SB: 'SURETY_BOND',
     };
     return mapping[mode] || mode;
 }
@@ -124,6 +125,19 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                 console.error(error);
             }
         } else {
+            const emdAmount = Number(data?.emd) || 0;
+
+            // The EMD payment request must be raised whenever EMD is applicable.
+            // Surety Bond is a full payment mode and is not skippable.
+            if (emdAmount > 0 && !values.EMD?.mode) {
+                form.setError('EMD.mode', {
+                    type: 'manual',
+                    message: 'EMD payment mode is required',
+                });
+                toast.error('Please select an EMD payment mode');
+                return;
+            }
+
             const payload: any = {};
 
             if (values.EMD?.mode) {
@@ -218,7 +232,7 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
         );
     }
 
-    const ALL_MODES = ['DD', 'FDR', 'BG', 'CHEQUE', 'BANK_TRANSFER', 'PORTAL'];
+    const ALL_MODES = ['DD', 'FDR', 'BG', 'CHEQUE', 'BANK_TRANSFER', 'PORTAL', 'SURETY_BOND'];
     const allowedEmdModes = isEditMode ? ALL_MODES : parseAllowedModes(data?.emdMode);
     const allowedTenderFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.tenderFeeMode);
     const allowedProcessingFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.processingFeeMode);

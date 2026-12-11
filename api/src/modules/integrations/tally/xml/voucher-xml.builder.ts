@@ -1,5 +1,4 @@
 import { TallyValidationError } from "../errors/tally.errors";
-import { normalizeMasterName } from "../masters/name.util";
 import { sumPaise, formatTallyAmount } from "../money/paise";
 import type { VoucherPostingLine, VoucherSnapshot } from "../sources/voucher-snapshot.builder";
 import { buildCollectionExportRequest, escapeXml, type TallyStaticVariables } from "./xml-builder";
@@ -63,65 +62,27 @@ export interface JournalEntry {
     costCentres: JournalCostCentre[];
 }
 
-interface LedgerAggregate {
-    ledger: string;
-    amountPaise: number;
-    costCentres: Map<string, { name: string; amountPaise: number }>;
-}
-
 /**
- * Groups expense lines by ledger so a voucher never contains two entries for
- * the same ledger name. Cost centres are summed per ledger so the allocation
- * block still carries every project the ledger was used on.
+ * The single journal shape shared by the JSON preview and the Tally XML.
+ * Each imprest posting line becomes its own debit entry; the employee payable
+ * is the credit at the voucher total.
  */
-function aggregateDebitLines(lines: VoucherPostingLine[]): LedgerAggregate[] {
-    const byLedger = new Map<string, LedgerAggregate>();
-
-    for (const line of lines) {
+export function buildJournalEntries(snapshot: VoucherSnapshot): JournalEntry[] {
+    // Empty-ledger guard: throw per line so the caller sees exactly which line is invalid.
+    for (const line of snapshot.lines) {
         const ledger = decodeTallyText(line.ledger.trim());
-
         if (ledger === "") {
             throw new TallyValidationError("A posting line has an empty ledger name");
         }
-
-        const key = normalizeMasterName(ledger).toLowerCase() || ledger;
-        let aggregate = byLedger.get(key);
-
-        if (!aggregate) {
-            aggregate = { ledger, amountPaise: 0, costCentres: new Map() };
-            byLedger.set(key, aggregate);
-        }
-
-        aggregate.amountPaise += line.amountPaise;
-
-        const costCentre = decodeTallyText(line.costCentre?.trim());
-
-        if (costCentre) {
-            const centreKey = normalizeMasterName(costCentre).toLowerCase() || costCentre;
-            const existing = aggregate.costCentres.get(centreKey);
-
-            if (existing) {
-                existing.amountPaise += line.amountPaise;
-            } else {
-                aggregate.costCentres.set(centreKey, { name: costCentre, amountPaise: line.amountPaise });
-            }
-        }
     }
 
-    return [...byLedger.values()];
-}
-
-/**
- * The single journal shape shared by the JSON preview and the Tally XML.
- * Debit expense lines are aggregated by ledger; the employee payable is the
- * credit at the voucher total.
- */
-export function buildJournalEntries(snapshot: VoucherSnapshot): JournalEntry[] {
-    const debits: JournalEntry[] = aggregateDebitLines(snapshot.lines).map(aggregate => ({
-        ledger: aggregate.ledger,
+    const debits: JournalEntry[] = snapshot.lines.map(line => ({
+        ledger: decodeTallyText(line.ledger.trim()),
         side: "debit",
-        amountPaise: aggregate.amountPaise,
-        costCentres: [...aggregate.costCentres.values()],
+        amountPaise: line.amountPaise,
+        costCentres: line.costCentre
+            ? [{ name: decodeTallyText(line.costCentre?.trim()), amountPaise: line.amountPaise }]
+            : [],
     }));
 
     if (snapshot.creditLedger === null || snapshot.creditLedger.trim() === "") {

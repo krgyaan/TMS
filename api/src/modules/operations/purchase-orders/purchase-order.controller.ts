@@ -245,7 +245,7 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
+    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
         return this.poApprovalService.setTdsPercentage(id, body, user?.id);
     }
 

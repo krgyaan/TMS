@@ -14,25 +14,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VendorCopyPreview } from "@/modules/operations/vendor-dispatch/components/VendorCopyPreview";
 
-const TDS_RATES = [
-    { value: "NA", label: "N/A - No TDS" },
-    { value: "194C_1", label: "194C @1%" },
-    { value: "194C_2", label: "194C @2%" },
-    { value: "194J_2", label: "194J @2%" },
-    { value: "194J_10", label: "194J @10%" },
-    { value: "194A_10", label: "194A @10%" },
-    { value: "192B_10", label: "192B @10%" },
-    { value: "194I_2", label: "194I @2%" },
-    { value: "194I_10", label: "194I @10%" },
-    { value: "194H_2", label: "194H @2%" },
-    { value: "194Q_0.1", label: "194Q @0.1%" },
-];
-
 function parsePercentage(rateValue: string): number {
     if (rateValue === "NA") return 0;
     const parts = rateValue.split("_");
     return Number(parts.at(-1)) || 0;
 }
+import { TDS_SECTIONS, findSectionEntry } from "@/modules/operations/helpers/tds-sections";
 
 interface SetTdsDialogProps {
     po: PurchaseOrderRow;
@@ -41,24 +28,26 @@ interface SetTdsDialogProps {
 }
 
 interface TdsFormValues {
-    tdsRate: string;
+    tdsSection: string;
 }
 
 export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose }) => {
-    const currentTdsPct = po.tdsPercentage ? Number(po.tdsPercentage) : 0;
-    const matchingRate = TDS_RATES.find(r => parsePercentage(r.value) === currentTdsPct);
+    // Find the matching section from stored tdsSection, or default to NA
+    const storedSection = po.tdsSection ?? "NA";
+    const matchingEntry = TDS_SECTIONS.find(s => s.value === storedSection) ?? TDS_SECTIONS.find(s => s.value === "NA")!;
 
     const [action, setAction] = useState<"approve" | "reject">("approve");
     const [remark, setRemark] = useState("");
 
     const form = useForm<TdsFormValues>({
-        defaultValues: { tdsRate: matchingRate?.value ?? "" },
+        defaultValues: { tdsSection: matchingEntry.value },
     });
 
-    const selectedRate = form.watch("tdsRate");
+    const selectedSection = form.watch("tdsSection");
     const isReject = action === "reject";
 
-    const tdsPercentage = selectedRate ? parsePercentage(selectedRate) : 0;
+    // Derive percentage from the selected section code
+    const tdsPercentage = findSectionEntry(selectedSection)?.percentage ?? 0;
     const totalAmount = Number(po.totalAmount) || 0;
     const extraChargesTaxable = Number(po.extraChargesTaxable) || 0;
     const extraChargesGst = Number(po.extraChargesGst) || 0;
@@ -74,16 +63,18 @@ export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose })
         if (isReject) {
             saveTds({ id: po.id, data: { approve: false, remark } }, { onSuccess: () => onClose() });
         } else {
-            if (!selectedRate) return;
-            saveTds({ id: po.id, data: { approve: true, tdsPercentage, remark } }, { onSuccess: () => onClose() });
+            if (!selectedSection) return;
+            saveTds({ id: po.id, data: { approve: true, tdsPercentage, tdsSection: selectedSection, remark } }, { onSuccess: () => onClose() });
         }
     };
 
     const isTlApproved = po.tlStatus === 1;
-    const canSave = isReject || (isTlApproved && Boolean(selectedRate) && tdsPercentage >= 0);
-    const selectedLabel = TDS_RATES.find(r => r.value === selectedRate)?.label ?? "";
+    // Allow save if rejecting, or if TL approved and a valid section is selected
+    const canSave = isReject || (isTlApproved && findSectionEntry(selectedSection) !== undefined && tdsPercentage >= 0);
+    const selectedEntry = findSectionEntry(selectedSection) ?? matchingEntry;
+    const selectedLabel = selectedEntry?.label ?? "";
 
-    const selectOptions = useMemo(() => TDS_RATES.map(r => ({ value: r.value, label: r.label })), []);
+    const selectOptions = useMemo(() => TDS_SECTIONS.map(r => ({ value: r.value, label: r.label })), []);
 
     return (
         <Dialog open={open} onOpenChange={open => !open && onClose()}>
@@ -113,7 +104,7 @@ export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose })
 
                         {!isReject && (
                             <>
-                                <SelectField control={form.control} name="tdsRate" label="TDS Section" options={selectOptions} placeholder="Select TDS rate" />
+                                <SelectField control={form.control} name="tdsSection" label="TDS Section" options={selectOptions} placeholder="Select TDS section" />
 
                                 <Separator />
 
@@ -169,17 +160,16 @@ export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose })
                             />
                         </div>
                     </div>
-
-                    <DialogFooter>
-                        <Button variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button onClick={handleSave} disabled={!canSave || isPending}>
-                            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                            {isReject ? "Reject & Save" : "Approve & Save"}
-                        </Button>
-                    </DialogFooter>
                 </Form>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button onClick={handleSave} disabled={!canSave || isPending}>
+                        {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        {isReject ? "Reject & Save" : "Approve & Save"}
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

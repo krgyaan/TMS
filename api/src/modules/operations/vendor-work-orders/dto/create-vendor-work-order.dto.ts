@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createVendorWorkOrderSchema = z.object({
-    tenderId: z.number(),
+    tenderId: z.number().nullable().optional(),
     projectId: z.number().optional(),
     projectName: z.string().optional(),
     woDate: z.string().min(1, "WO date is required"),

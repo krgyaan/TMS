@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -7,13 +7,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateInventoryItem, useItemCodePreview, useItemConversionOptions, useUpdateInventoryItem } from "@/hooks/api/useInventoryItems";
+import { useCreateInventoryItem, useItemCatalog, useItemCodePreview, useItemConversionOptions, useUpdateInventoryItem } from "@/hooks/api/useInventoryItems";
 import { handleQueryError } from "@/lib/react-query";
 import { paths } from "@/app/routes/paths";
 import type { InventoryItem, InventoryItemPayload } from "@/types/inventory-item.types";
 import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getConfiguredHsnCodes, getDefaultHsn, getDefaultUnit, getItemMainCategory } from "../helpers/inventoryItem.catalog";
 import { type Unit } from "../helpers/inventoryItem.config";
-import { inventoryItemFormSchema, type InventoryItemFormValues } from "../helpers/inventoryItem.schema";
+import { buildInventoryItemFormSchema, type InventoryItemFormValues } from "../helpers/inventoryItem.schema";
 
 const formControlClass = "h-11 w-full rounded-md border border-slate-400 bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600 md:h-10";
 const sectionClass = "space-y-4 rounded-lg border bg-card p-4 sm:p-5";
@@ -29,8 +29,14 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const item = existingData;
     const itemId = item?.id ?? 0;
     const navigate = useNavigate();
+    const catalogQuery = useItemCatalog("master");
+    const catalog = catalogQuery.data?.categories ?? ITEM_CATALOG;
+    const formSchema = useMemo(() => buildInventoryItemFormSchema(catalog), [catalog]);
+    const formSchemaRef = useRef(formSchema);
+    formSchemaRef.current = formSchema;
     const form = useForm<InventoryItemFormValues>({
-        resolver: zodResolver(inventoryItemFormSchema) as never,
+        resolver: ((values: unknown, context: unknown, options: unknown) =>
+            (zodResolver(formSchemaRef.current) as (v: unknown, c: unknown, o: unknown) => unknown)(values, context, options)) as never,
         defaultValues: { category: "", legacyCodeEdit: false, itemName: "", itemType: "", specifications: {}, description: "", unit: "Nos.", storedUnit: "", conversionEnabled: false, conversionUnit: "", conversionFactor: "", hsnCode: "", isActive: true },
     });
     const createItem = useCreateInventoryItem();
@@ -52,10 +58,10 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const conversionFactor = useWatch({ control: form.control, name: "conversionFactor" });
     const width = useWatch({ control: form.control, name: "specifications.width" }) || "";
     const isDirty = form.formState.isDirty;
-    const category = ITEM_CATALOG.find(candidate => candidate.name === categoryName);
-    const catalogItem = findCatalogItem(categoryName, itemName);
-    const codePreviewQuery = useItemCodePreview(categoryName, itemName, specifications, Boolean(findCatalogItem(categoryName, itemName)));
-    const storedCategory = item ? getItemMainCategory(item.itemName, item.category) : "";
+    const category = catalog.find(candidate => candidate.name === categoryName);
+    const catalogItem = findCatalogItem(categoryName, itemName, catalog);
+    const codePreviewQuery = useItemCodePreview(categoryName, itemName, specifications, Boolean(catalogItem));
+    const storedCategory = item ? getItemMainCategory(item.itemName, item.category, catalog) : "";
     const storedSpecifications = item ? { ...(item.specifications || {}), ...(item.itemType && !item.specifications?.type ? { type: item.itemType } : {}) } : {};
     const templateKeys = [...(catalogItem?.codeTemplate || "").matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
     const codeFieldsUnchanged = Boolean(isEdit && item && categoryName === storedCategory && itemName === item.itemName && templateKeys.every(key => (specifications[key] || "") === (storedSpecifications[key] || "")));
@@ -65,7 +71,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const conversionOptions = conversionOptionsQuery.data || [];
     const selectedConversion = conversionOptions.find(option => option.to === conversionUnit);
     const saving = createItem.isPending || updateItem.isPending;
-    const allowedConversionPairs = getAllowedConversionPairs(categoryName, itemName, specifications);
+    const allowedConversionPairs = getAllowedConversionPairs(categoryName, itemName, specifications, catalog);
     const conversionApplicable = allowedConversionPairs === undefined
         ? !["Nos.", "Can", "Pair", "Pairs", "Set"].includes(unit)
         : allowedConversionPairs.some(pair => pair.from === unit);
@@ -73,7 +79,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     useEffect(() => {
         if (isEdit && item) {
             if (initializedForm.current === `edit-${itemId}`) return;
-            const editCategory = getItemMainCategory(item.itemName, item.category);
+            const editCategory = getItemMainCategory(item.itemName, item.category, catalog);
             form.reset({
                 category: editCategory, legacyCodeEdit: false, itemName: item.itemName, itemType: item.itemType || "",
                 specifications: storedSpecifications, description: item.description || "",
@@ -98,10 +104,10 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
 
     useEffect(() => {
         if (!isEdit || !item || !codeFieldsUnchanged || !codePreviewQuery.isSuccess || legacyCodeCheckFor.current === String(item.id)) return;
-        const storedCatalogItem = findCatalogItem(storedCategory, item.itemName);
+        const storedCatalogItem = findCatalogItem(storedCategory, item.itemName, catalog);
         form.setValue("legacyCodeEdit", Boolean(storedCatalogItem?.codeTemplate && codePreviewQuery.data.itemCode !== item.itemCode), { shouldDirty: false });
         legacyCodeCheckFor.current = String(item.id);
-    }, [isEdit, item, codeFieldsUnchanged, codePreviewQuery.isSuccess, codePreviewQuery.data, storedCategory, form]);
+    }, [isEdit, item, codeFieldsUnchanged, codePreviewQuery.isSuccess, codePreviewQuery.data, storedCategory, catalog, form]);
 
     useEffect(() => {
         if (!catalogItem) return;
@@ -114,28 +120,28 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
 
     useEffect(() => {
         if (!catalogItem) return;
-        const units = getAllowedUnits(categoryName, itemName, specifications);
+        const units = getAllowedUnits(categoryName, itemName, specifications, catalog);
         if (!units.includes(unit)) {
-            const nextUnit = getDefaultUnit(categoryName, itemName, specifications);
+            const nextUnit = getDefaultUnit(categoryName, itemName, specifications, catalog);
             form.setValue("unit", nextUnit as Unit, { shouldDirty: true, shouldValidate: true });
             form.setValue("conversionEnabled", false, { shouldDirty: true });
             form.setValue("conversionUnit", "", { shouldDirty: true });
             form.setValue("conversionFactor", "", { shouldDirty: true });
         }
-    }, [catalogItem, categoryName, itemName, specifications, unit, form]);
+    }, [catalogItem, categoryName, itemName, specifications, unit, catalog, form]);
 
     useEffect(() => {
         if (!catalogItem?.defaultHsnByField) return;
-        const nextHsn = getDefaultHsn(categoryName, itemName, specifications);
+        const nextHsn = getDefaultHsn(categoryName, itemName, specifications, catalog);
         if (!nextHsn) return;
         const currentHsn = form.getValues("hsnCode")?.trim() || "";
-        const knownHsnCodes = getConfiguredHsnCodes(categoryName, itemName);
+        const knownHsnCodes = getConfiguredHsnCodes(categoryName, itemName, catalog);
         if (!currentHsn || knownHsnCodes.includes(currentHsn)) {
             if (currentHsn !== nextHsn) {
                 form.setValue("hsnCode", nextHsn, { shouldDirty: true, shouldValidate: true });
             }
         }
-    }, [catalogItem, categoryName, itemName, specifications, form]);
+    }, [catalogItem, categoryName, itemName, specifications, catalog, form]);
 
     useEffect(() => {
         if (!conversionEnabled || width !== (form.getValues("specifications.width") || "") || width === lastWidth.current) return;
@@ -189,7 +195,10 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const handleUnitChange = (nextUnit: Unit) => {
         if (nextUnit !== unit) {
             form.setValue("unit", nextUnit, { shouldDirty: true, shouldValidate: true });
-            if (nextUnit === "Nos.") form.setValue("conversionEnabled", false, { shouldDirty: true });
+            const nextApplicable = allowedConversionPairs === undefined
+                ? !["Nos.", "Can", "Pair", "Pairs", "Set"].includes(nextUnit)
+                : allowedConversionPairs.some(pair => pair.from === nextUnit);
+            if (!nextApplicable) form.setValue("conversionEnabled", false, { shouldDirty: true });
             form.setValue("conversionUnit", "", { shouldDirty: true, shouldValidate: true });
             form.setValue("conversionFactor", "", { shouldDirty: true, shouldValidate: true });
             lastWidth.current = width;
@@ -283,7 +292,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                             form.setValue("hsnCode", "", { shouldDirty: true });
                         } })}>
                             <option value="">Select category</option>
-                            {ITEM_CATALOG.map(option => <option key={option.name} value={option.name}>{option.name}</option>)}
+                            {catalog.map(option => <option key={option.name} value={option.name}>{option.name}</option>)}
                         </select>
                     </FormField>
                     <FormField label="Item Name" required helper="Select an item in this category." error={errors.itemName?.message}>
@@ -291,8 +300,8 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                             form.setValue("itemType", "", { shouldDirty: true });
                             form.setValue("specifications", {}, { shouldDirty: true });
                             const selected = category?.items.find(candidate => candidate.name === event.target.value);
-                            if (selected) form.setValue("unit", getDefaultUnit(categoryName, selected.name) as Unit, { shouldDirty: true });
-                            const nextHsn = selected ? (getDefaultHsn(categoryName, selected.name) || "") : "";
+                            if (selected) form.setValue("unit", getDefaultUnit(categoryName, selected.name, {}, catalog) as Unit, { shouldDirty: true });
+                            const nextHsn = selected ? (getDefaultHsn(categoryName, selected.name, {}, catalog) || "") : "";
                             form.setValue("hsnCode", nextHsn, { shouldDirty: true, shouldValidate: Boolean(nextHsn) });
                         } })}>
                             <option value="">Select item name</option>
@@ -313,7 +322,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
 
             <section className={sectionClass}>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <FormField label="HSN Code" required helper={getDefaultHsn(categoryName, itemName, specifications) ? "Prefilled from the selected item. Edit if needed (4 to 8 digits)." : "Enter 4 to 8 digits."} error={errors.hsnCode?.message}>
+                    <FormField label="HSN Code" required helper={getDefaultHsn(categoryName, itemName, specifications, catalog) ? "Prefilled from the selected item. Edit if needed (4 to 8 digits)." : "Enter 4 to 8 digits."} error={errors.hsnCode?.message}>
                         <Input inputMode="numeric" maxLength={8} className={formControlClass} aria-invalid={Boolean(errors.hsnCode)} {...form.register("hsnCode")} />
                     </FormField>
                 </div>
@@ -329,7 +338,13 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                         const helper = selectedOption?.helper || (field.required ? `${field.label} is required.` : `Optional ${field.label.toLowerCase()} value.`);
                         return <FormField key={field.key} label={field.listColumn === "type" ? "Type" : field.label} required={field.required} helper={helper} error={error}>
                             {field.options
-                                ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}><option value="">Select {field.label}</option>{field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}</select>
+                                ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}>
+                                    <option value="">Select {field.label}</option>
+                                    {isEdit && storedSpecifications[field.key] && !field.options.some(option => option.value === storedSpecifications[field.key]) && (
+                                        <option value={storedSpecifications[field.key]}>{storedSpecifications[field.key]} (legacy)</option>
+                                    )}
+                                    {field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
+                                </select>
                                 : <div className="relative"><Input type={field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.integer ? "1" : field.kind === "number" ? "any" : undefined} maxLength={field.kind === "text" ? 200 : undefined} className={`${formControlClass} ${field.suffix ? "pr-16" : ""}`} aria-invalid={Boolean(error)} {...form.register(name)} />{field.suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{field.suffix}</span>}</div>}
                         </FormField>;
                     })}
@@ -339,7 +354,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
             <section className={sectionClass}>
                 <div><h2 className="font-semibold">Unit</h2><p className="text-sm text-muted-foreground">Choose the item’s base unit.</p></div>
                 <FormField label="Unit" required helper="This is the item’s base unit." error={errors.unit?.message}>
-                    <select className={formControlClass} aria-invalid={Boolean(errors.unit)} value={unit} onChange={event => handleUnitChange(event.target.value as Unit)}>{getAllowedUnits(categoryName, itemName, specifications).map(value => <option key={value} value={value}>{value}</option>)}</select>
+                    <select className={formControlClass} aria-invalid={Boolean(errors.unit)} value={unit} onChange={event => handleUnitChange(event.target.value as Unit)}>{getAllowedUnits(categoryName, itemName, specifications, catalog).map(value => <option key={value} value={value}>{value}</option>)}</select>
                 </FormField>
             </section>
 

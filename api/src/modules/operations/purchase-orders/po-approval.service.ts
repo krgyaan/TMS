@@ -71,9 +71,10 @@ export class PoApprovalService {
         {
             approve,
             tdsPercentage,
+            tdsSection,
             remark,
             vendorAdditions,
-        }: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: VendorRecipientAdditions },
+        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const po = await this.db
@@ -115,6 +116,7 @@ export class PoApprovalService {
                 .update(purchaseOrders)
                 .set({
                     tdsPercentage: tdsPercentage.toString(),
+                    tdsSection: tdsSection?.toString(),
                     tdsAmount: round2(tdsAmt).toFixed(2),
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     poApproved: true,
@@ -226,6 +228,10 @@ export class PoApprovalService {
                 .update(purchaseOrders)
                 .set({
                     poApproved: false,
+                    tdsPercentage: null,
+                    tdsSection: null,
+                    tdsAmount: null,
+                    amountAfterTds: null,
                     poApprovalRemark: remark || null,
                     vendorSendEmails: clearAccountAdditions(readRecipientStore(po.vendorSendEmails)),
                     vendorSendNumbers: clearAccountAdditions(readRecipientStore(po.vendorSendNumbers)),

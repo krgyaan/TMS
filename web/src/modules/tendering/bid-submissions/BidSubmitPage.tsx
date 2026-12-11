@@ -52,6 +52,8 @@ export default function BidSubmitPage() {
     const rfqSent = Array.isArray(rfqs) && rfqs.length > 0;
     const rfqHasResponse = Array.isArray(rfqs) && rfqs.some(r => (r.responseCount ?? 0) > 0);
 
+    const isEnquiry = tenderDetails.enquiryId != null;
+
     const checkpoints: Checkpoint[] = [
         {
             id: 'rfq-quotation',
@@ -65,19 +67,18 @@ export default function BidSubmitPage() {
             status: emdNA ? 'na' : (emdIsSB || (Array.isArray(paymentRequests) && paymentRequests.some(r => r.tenderId === id)) ? 'fulfilled' : 'pending'),
             description: emdNA ? 'EMD not required' : 'Process EMD payment'
         },
-        {
+        // Enquiry tenders are exempt from the document-checklist stage.
+        ...(isEnquiry ? [] : [{
             id: 'checklist',
             label: 'Doc Checklist',
             status: checklist ? 'fulfilled' : 'pending',
             description: 'Submit mandatory document checklist'
-        }
+        } as Checkpoint]),
     ];
 
     const isChecklistFulfilled = checkpoints.every(cp => cp.status === 'fulfilled' || cp.status === 'na');
     const emdConsented = !emdNA && (emdIsSB || (Array.isArray(paymentRequests) &&
         paymentRequests.some(r => r.instruments?.some((i: any) => i.consentForPay))));
-
-    const isEnquiry = tenderDetails.enquiryId != null;
 
     return (
         <div className="space-y-6">

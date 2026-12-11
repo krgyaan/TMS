@@ -1,4 +1,4 @@
-import { fieldIsVisible, findCatalogItem } from "./item-catalog";
+import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog";
 
 const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
 
@@ -9,8 +9,9 @@ export const validateCatalogItemValues = (
     specifications: Record<string, string>,
     existingSpecificationKeys: string[] = [],
     allowMissingRequired = false,
+    catalog: CatalogCategory[] = ITEM_CATALOG,
 ): string | undefined => {
-    const item = findCatalogItem(category, itemName);
+    const item = findCatalogItem(category, itemName, catalog);
     if (!item) return `Item "${itemName}" is not configured in category "${category}"`;
 
     if (item.legacyTypes?.length && itemType && !item.legacyTypes.includes(itemType)) {
@@ -35,7 +36,8 @@ export const validateCatalogItemValues = (
         if (itemName === "Torque Wrench" && itemField.key === "torqueRange" && (trimmed.length > 12 || !/^\d+(?:-\d+)?$/.test(trimmed))) return "Torque Range must be a number or number-number, up to 12 characters";
         if (itemName === "Battery Stand" && itemField.key === "colourCode" && trimmed && (trimmed.length > 12 || !/^[A-Za-z0-9 -]+$/.test(trimmed))) return "Colour Code must be at most 12 letters, numbers, spaces or hyphens";
         if (itemField.kind === "select" && !itemField.options?.some(option => option.value === trimmed)) {
-            return `${itemField.label} has an invalid option`;
+            const matchesLegacyStoredValue = existingSpecificationKeys[itemField.key]?.trim() === trimmed;
+            if (!matchesLegacyStoredValue) return `${itemField.label} has an invalid option`;
         }
         if (itemField.kind === "number") {
             if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return `${itemField.label} must be a number`;

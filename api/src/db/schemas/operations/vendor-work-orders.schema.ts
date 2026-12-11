@@ -44,9 +44,10 @@ export const vendorWorkOrders = pgTable(
         scopeOfWork: text("scope_of_work"),
         accessoriesPackagingListAttachments: text("accessories_packaging_list_attachments"),
         team: bigint("team", { mode: "number" }),
-        tenderId: bigint("tender_id", { mode: "number" }).notNull(),
+        tenderId: bigint("tender_id", { mode: "number" }),
         projectId: bigint("project_id", { mode: "number" }).notNull(),
         tdsPercentage: numeric("tds_percentage", { precision: 5, scale: 2 }),
+        tdsSection: varchar("tds_section", { length: 20 }),
         tdsAmount: numeric("tds_amount", { precision: 14, scale: 2 }),
         amountAfterTds: numeric("amount_after_tds", { precision: 14, scale: 2 }),
         // TL Approval: 0 = Pending, 1 = Approved, 2 = Rejected, 3 = Edit Requested

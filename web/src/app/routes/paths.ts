@@ -74,6 +74,8 @@ export const paths = {
         emdsTenderFeesEdit: (id: number | string) => `/tendering/emds-tenderfees/${id}/edit`,
         emdsTenderFeesView: (tenderId: number | string) => `/tendering/emds-tenderfees/${tenderId}`,
         emdsTenderFeesFollowUp: (id: number | string) => `/tendering/emds-tenderfees/follow-up/${id}`,
+        emdsSuretyBondDocuments: (instrumentId: number | string) =>
+            `/tendering/emds-tenderfees/surety-bond-documents/${instrumentId}`,
         checklists: "/tendering/document-checklists",
         documentChecklistCreate: (tenderId: number | string) => `/tendering/document-checklists/create/${tenderId}`,
         documentChecklistEdit: (tenderId: number | string) => `/tendering/document-checklists/edit/${tenderId}`,
@@ -151,8 +153,14 @@ export const paths = {
 
         projectListPage: "/operations/project-dashboard",
         projectListApi: "/projects/list",
+        biRequests: "/operations/bi-requests",
         projectDashboard: (id?: number) => id ? `/operations/project-dashboard/${id}` : "/operations/project-dashboard",
         projectShowPage: (id: number) => `/operations/project-dashboard/show/${id}`,
+        projectRfqs: "/operations/project-rfqs",
+        projectRfqCreate: (projectId: number) => `/operations/project-rfqs/project/${projectId}/create`,
+        projectRfqView: (projectId: number) => `/operations/project-rfqs/project/${projectId}`,
+        projectRfqEdit: (rfqId: number) => `/operations/project-rfqs/${rfqId}/edit`,
+        projectRfqResponse: (rfqId: number | string) => `/operations/project-rfqs/response/${rfqId}`,
         raisePoForm: (projectId: number) => `/operations/project-dashboard/${projectId}/purchase-order/create`,
         viewPoPage: (poId: number, projectId: number) => `/operations/project-dashboard/${projectId}/purchase-order/${poId}`,
         editPoPage: (poId: number, projectId: number) => `/operations/project-dashboard/${projectId}/purchase-order/${poId}/edit`,
@@ -254,6 +262,10 @@ export const paths = {
         payOnPortalView: (requestId: number) => `/bi-dashboard/pay-on-portal/details/${requestId}`,
         payOnPortalAction: (id: number) => `/bi-dashboard/pay-on-portal/action/${id}`,
         payOnPortalMeetingRemarks: (id: number) => `/bi-dashboard/pay-on-portal/meeting-remarks/${id}`,
+        suretyBond: "/bi-dashboard/surety-bond",
+        suretyBondOldEntry: () => `/bi-dashboard/surety-bond/old-entry`,
+        suretyBondAction: (instrumentId: number) => `/bi-dashboard/surety-bond/action/${instrumentId}`,
+        suretyBondView: (requestId: number) => `/bi-dashboard/surety-bond/details/${requestId}`,
         tenderFee: "/bi-dashboard/tender-fee",
         tenderFeeView: (type: string, id: number) => `/bi-dashboard/tender-fee/details/${type}/${id}`,
         tenderFeeAction: (type: string, id: number) => `/bi-dashboard/tender-fee/action/${type}/${id}`,
@@ -290,7 +302,7 @@ export const paths = {
         fixedExpenseEdit: (id: number) => `/accounts/fixed-expenses/${id}/edit`,
         fixedExpenseView: (id: number) => `/accounts/fixed-expenses/${id}`,
         projects: "/projects",
-        tdsChecklists: "/accounts/tds-checklists",
+        tdsReturns: "/accounts/tds-returns",
 
         taskChecklists: "/accounts/task-checklists",
         taskChecklistsCreate: "/accounts/task-checklists/create",
@@ -482,6 +494,7 @@ export const paths = {
 
         makerRequests: "/shared/maker-requests",
         makerRequestCreate: "/shared/maker-requests/create",
+        itemEntry: "/shared/item-entry",
     },
 
     // ==================== DOCUMENT DASHBOARD ====================
@@ -535,6 +548,7 @@ export const paths = {
         },
 
         officeInventory: "/hrms/office-inventory",
+        recruitment: "/hrms/recruitment",
         
         //================ onboarding  ==============================//
         onboardingDashboard: "/hrms/onboarding/dashboard",

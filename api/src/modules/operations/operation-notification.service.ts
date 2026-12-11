@@ -13,6 +13,10 @@ import { WhatsappJidResolver } from '../notifications/helpers/whatsapp-jid.resol
 import { PublicLinkService } from '../public-notifications/public-link.service';
 import type { VendorSendInput } from './vendor-dispatch/vendor-dispatch.types';
 
+// Accounts approver (Sunil) tagged when a TL approves a PO / WO
+const ACCOUNTS_APPROVER_USER_ID = 42;
+const ACCOUNTS_APPROVER_FALLBACK_JID = '917042977096@c.us';
+
 const BG_PURPOSE_LABELS: Record<string, string> = {
   ADVANCE_PAYMENT: 'Advance Payment',
   SECURITY_DEPOSIT: 'Security Deposit',
@@ -119,6 +123,8 @@ export interface PoTlDecisionNotificationData {
   sellerName: string | null;
   grandTotal: string | number;
   projectName: string | null;
+  tdsPercentage?: string | null;
+  amountAfterTds?: string | null;
   tlStatus: 1 | 2 | 3;
   tlComment: string | null;
   rejectionFields?: TlRejectFieldFeedback[];
@@ -175,6 +181,8 @@ export interface VwoTlDecisionNotificationData {
   sellerName: string | null;
   grandTotal: string | number;
   projectName: string | null;
+  tdsPercentage?: string | null;
+  amountAfterTds?: string | null;
   tlStatus: 1 | 2 | 3;
   tlComment: string | null;
   rejectionFields?: TlRejectFieldFeedback[];
@@ -346,7 +354,11 @@ export class OperationNotificationService {
   private async sendToTargets(text: string, target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' }): Promise<void> {
     switch (target.type) {
       case 'group': {
-        await this.openwa.sendText(target.group, text);
+        if (mentions && mentions.length > 0) {
+          await this.openwa.sendText(target.group, text, mentions);
+        } else {
+          await this.openwa.sendText(target.group, text);
+        }
         break;
       }
       case 'users': {
@@ -857,14 +869,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
-        `*PO Approved* @${userName}`,
+        `*PO Approved by ${userName} (Accounts)*`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
+        '',
         `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
         `Party: ${data.sellerName || 'N/A'}`,
       ];
       if (poUrl) {
-        lines.push(`View in TMS: ${poUrl}`);
+        lines.push('', `View in TMS: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -885,14 +900,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
-        `*WO Approved* @${userName}`,
+        `*WO Approved by ${userName} (Accounts)*`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
+        '',
         `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
         `Party: ${data.sellerName || 'N/A'}`,
       ];
       if (vwoUrl) {
-        lines.push(`View in TMS: ${vwoUrl}`);
+        lines.push('', `View in TMS: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');
@@ -965,10 +983,14 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*New PO Raised — TL Approval Required*`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Tender / Project: ${tenderOrProject}`,
         `Vendor: ${data.sellerName || 'N/A'}`,
+        '',
         `Grand Total: ₹${data.grandTotal}`,
+        '',
         `Raised By: ${userName}`,
       ];
 
@@ -985,6 +1007,18 @@ export class OperationNotificationService {
     }
   }
 
+  /** WhatsApp mention (tag + JID) for the Accounts PO approver, via the shared JID resolver. */
+  private async resolveAccountsApproverMention(): Promise<{ tag: string; jid: string }> {
+    let jid: string | null = null;
+    try {
+      jid = await this.jidResolver.toJid(ACCOUNTS_APPROVER_USER_ID);
+    } catch (err) {
+      this.logger.warn(`Failed to resolve Accounts approver JID: ${err}`);
+    }
+    jid ??= ACCOUNTS_APPROVER_FALLBACK_JID;
+    return { tag: `@${jid.split('@')[0]}`, jid };
+  }
+
   async notifyPoTlDecision(data: PoTlDecisionNotificationData): Promise<void> {
     try {
       const [actor] = await this.db
@@ -997,23 +1031,30 @@ export class OperationNotificationService {
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
 
       if (data.tlStatus === 1) {
+        const { tag, jid } = await this.resolveAccountsApproverMention();
+
         const lines: string[] = [
-          `*PO Approved by TL — Pending Accounts Approval*`,
+          `*PO Approved by ${actorName}*`,
+          '',
+          `${tag} Accounts approval requested.`,
+          '',
           `PO No: ${data.poNumber}`,
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          `Grand Total: ₹${data.grandTotal}`,
-          `TL Approved By: ${actorName}`,
+          '',
+          `Amount: ₹${data.grandTotal}`,
         ];
-        if (data.tlComment) {
-          lines.push(`TL Comment: ${data.tlComment}`);
-        }
+        // TDS is only entered when the Accounts team approves, so it must never
+        // appear in the TL-approval handoff message.
+        lines.push(`Party: ${data.sellerName || 'N/A'}`);
         if (poUrl) {
-          lines.push(`View in TMS: ${poUrl}`);
+          lines.push('', `View in TMS: ${poUrl}`);
         }
 
         const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
+        await this.sendToTargets(
+          text,
+          { type: 'group', group: GROUPS.POVWO },
+          [jid],
+        );
       } else if (data.tlStatus === 3) {
         const lines: string[] = [
           `*PO Edit Requested by Team Leader*`,
@@ -1042,20 +1083,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*PO Rejected by Team Leader*`,
+          '',
           `PO No: ${data.poNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (poUrl) {
-          lines.push(`View in TMS: ${poUrl}`);
+          lines.push('', `View in TMS: ${poUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1077,14 +1122,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
       const lines: string[] = [
-        `*PO Rejected* @${userName}`,
+        `*PO Rejected by ${userName}*`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (poUrl) {
-        lines.push(`View in TMS: ${poUrl}`);
+        lines.push('', `View in TMS: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1107,17 +1155,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*PO Updated — TL Approval Required* @${userName}`,
+        '',
         `PO No: ${data.poNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (poUrl) {
-        lines.push(`Review PDF & Approve: ${poUrl}`);
+        lines.push('', `Review PDF & Approve: ${poUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1144,10 +1194,14 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*New WO Raised — TL Approval Required*`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Tender / Project: ${tenderOrProject}`,
         `Vendor: ${data.sellerName || 'N/A'}`,
+        '',
         `Grand Total: ₹${data.grandTotal}`,
+        '',
         `Raised By: ${userName}`,
       ];
 
@@ -1176,23 +1230,31 @@ export class OperationNotificationService {
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
 
       if (data.tlStatus === 1) {
+        const { tag, jid } = await this.resolveAccountsApproverMention();
+
         const lines: string[] = [
-          `*WO Approved by TL — Pending Accounts Approval*`,
+          `*WO Approved by ${actorName}*`,
+          '',
+          `${tag} Accounts approval requested.`,
+          '',
           `WO No: ${data.woNumber}`,
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          `Grand Total: ₹${data.grandTotal}`,
-          `TL Approved By: ${actorName}`,
+          '',
+          `Amount: ₹${data.grandTotal}`,
         ];
-        if (data.tlComment) {
-          lines.push(`TL Comment: ${data.tlComment}`);
+        if (data.tdsPercentage != null && data.amountAfterTds != null) {
+          lines.push(`After TDS (${data.tdsPercentage}%): ₹${data.amountAfterTds}`);
         }
+        lines.push(`Party: ${data.sellerName || 'N/A'}`);
         if (vwoUrl) {
-          lines.push(`View in TMS: ${vwoUrl}`);
+          lines.push('', `View in TMS: ${vwoUrl}`);
         }
 
         const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
+        await this.sendToTargets(
+          text,
+          { type: 'group', group: GROUPS.POVWO },
+          [jid],
+        );
       } else if (data.tlStatus === 3) {
         const lines: string[] = [
           `*WO Edit Requested by Team Leader*`,
@@ -1221,20 +1283,24 @@ export class OperationNotificationService {
       } else {
         const lines: string[] = [
           `*WO Rejected by Team Leader*`,
+          '',
           `WO No: ${data.woNumber}`,
+          '',
           `Project: ${data.projectName || 'N/A'}`,
           `Vendor: ${data.sellerName || 'N/A'}`,
+          '',
           `Grand Total: ₹${data.grandTotal}`,
           `Rejected By: ${actorName}`,
           `Reason: ${data.tlComment || 'N/A'}`,
         ];
         if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
           for (const rf of data.rejectionFields) {
             lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
           }
         }
         if (vwoUrl) {
-          lines.push(`View in TMS: ${vwoUrl}`);
+          lines.push('', `View in TMS: ${vwoUrl}`);
         }
 
         const text = lines.join('\n');
@@ -1256,14 +1322,17 @@ export class OperationNotificationService {
       const userName = user?.name ?? 'Unknown';
       const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
       const lines: string[] = [
-        `*WO Rejected* @${userName}`,
+        `*WO Rejected by ${userName}*`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Amount: ₹${data.grandTotal}`,
         `Party: ${data.sellerName || 'N/A'}`,
+        '',
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (vwoUrl) {
-        lines.push(`View in TMS: ${vwoUrl}`);
+        lines.push('', `View in TMS: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');
@@ -1286,17 +1355,19 @@ export class OperationNotificationService {
 
       const lines: string[] = [
         `*WO Updated — TL Approval Required* @${userName}`,
+        '',
         `WO No: ${data.woNumber}`,
+        '',
         `Vendor: ${data.sellerName || 'N/A'}`,
       ];
       if (data.projectName) {
         lines.push(`Project: ${data.projectName}`);
       }
       if (data.grandTotal != null) {
-        lines.push(`Grand Total: ₹${data.grandTotal}`);
+        lines.push('', `Grand Total: ₹${data.grandTotal}`);
       }
       if (vwoUrl) {
-        lines.push(`Review PDF & Approve: ${vwoUrl}`);
+        lines.push('', `Review PDF & Approve: ${vwoUrl}`);
       }
 
       const text = lines.join('\n');

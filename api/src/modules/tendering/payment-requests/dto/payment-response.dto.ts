@@ -89,6 +89,26 @@ export const ChequeDetailsResponse = z.object({
   chequeReason: nullishString,
 }).nullable();
 
+export const SuretyBondDetailsResponse = z.object({
+  applicationNo: nullishString,
+  bondNo: nullishString,
+  bondType: nullishString,
+  paymentLink: nullishString,
+  totalCharges: nullishNumber,
+  stampCharges: nullishNumber,
+  premiumCharges: nullishNumber,
+  processingCharges: nullishNumber,
+  bondDate: nullishDate,
+  bondStartDate: nullishDate,
+  bondEndDate: nullishDate,
+  bondValidity: nullishNumber,
+  nbiDocument: z.array(z.string()).optional(),
+  indemnityAgreement: z.array(z.string()).optional(),
+  suretyAuthorizationLetter: z.array(z.string()).optional(),
+  suretyProposal: z.array(z.string()).optional(),
+  suretyBond: z.array(z.string()).optional(),
+}).nullable();
+
 export const TransferDetailsResponse = z.object({
   utrNum: nullishString,
   transactionDate: nullishDate,
@@ -130,6 +150,11 @@ export const InstrumentTransferResponse = CommonInstrumentFields.extend({
 export const InstrumentPortalResponse = CommonInstrumentFields.extend({
   instrumentType: z.literal('Portal Payment'),
   details: TransferDetailsResponse,
+});
+
+export const InstrumentSuretyBondResponse = CommonInstrumentFields.extend({
+  instrumentType: z.literal('Surety Bond'),
+  details: SuretyBondDetailsResponse,
 });
 
 export const PaymentRequestResponse = z.object({
@@ -177,9 +202,10 @@ export const InstrumentResponseSchema = z.discriminatedUnion('instrumentType', [
   InstrumentChequeResponse,
   InstrumentTransferResponse,
   InstrumentPortalResponse,
+  InstrumentSuretyBondResponse,
 ]);
 
-export type InstrumentResponse = z.infer<typeof InstrumentDdResponse> | z.infer<typeof InstrumentFdrResponse> | z.infer<typeof InstrumentBgResponse> | z.infer<typeof InstrumentChequeResponse> | z.infer<typeof InstrumentTransferResponse> | z.infer<typeof InstrumentPortalResponse>;
+export type InstrumentResponse = z.infer<typeof InstrumentDdResponse> | z.infer<typeof InstrumentFdrResponse> | z.infer<typeof InstrumentBgResponse> | z.infer<typeof InstrumentChequeResponse> | z.infer<typeof InstrumentTransferResponse> | z.infer<typeof InstrumentPortalResponse> | z.infer<typeof InstrumentSuretyBondResponse>;
 
 export type PaymentRequestResponseType = z.infer<typeof PaymentRequestResponse>;
 export type TenderBasicResponseType = z.infer<typeof TenderBasicResponse>;
@@ -317,6 +343,27 @@ export const PaymentRequestEditResponse = z.object({
   chequeNeededIn: nullishString,
   chequePurpose: nullishString,
   chequeAccount: nullishString,
+
+  // Surety Bond
+  sbPurpose: nullishString,
+  sbAmount: z.number().nullable().optional(),
+  applicationNo: nullishString,
+  bondNo: nullishString,
+  bondType: nullishString,
+  paymentLink: nullishString,
+  totalCharges: z.number().nullable().optional(),
+  stampCharges: z.number().nullable().optional(),
+  premiumCharges: z.number().nullable().optional(),
+  processingCharges: z.number().nullable().optional(),
+  bondDate: nullishDate,
+  bondStartDate: nullishDate,
+  bondEndDate: nullishDate,
+  bondValidity: nullishNumber,
+  nbiDocument: z.array(z.string()).optional(),
+  indemnityAgreement: z.array(z.string()).optional(),
+  suretyAuthorizationLetter: z.array(z.string()).optional(),
+  suretyProposal: z.array(z.string()).optional(),
+  suretyBond: z.array(z.string()).optional(),
 });
 
 export type PaymentRequestEditResponseType = z.infer<typeof PaymentRequestEditResponse>;

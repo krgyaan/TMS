@@ -51,9 +51,10 @@ export class WoApprovalService {
         {
             approve,
             tdsPercentage,
+            tdsSection,
             remark,
             vendorAdditions,
-        }: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: VendorRecipientAdditions },
+        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const wo = await this.db
@@ -95,6 +96,7 @@ export class WoApprovalService {
                 .update(vendorWorkOrders)
                 .set({
                     tdsPercentage: tdsPercentage.toString(),
+                    tdsSection: tdsSection?.toString(),
                     tdsAmount: round2(tdsAmt).toFixed(2),
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     woApproved: true,
@@ -206,6 +208,7 @@ export class WoApprovalService {
                 .update(vendorWorkOrders)
                 .set({
                     woApproved: false,
+                    tdsSection: null,
                     woApprovalRemark: remark || null,
                     vendorSendEmails: clearAccountAdditions(readRecipientStore(wo.vendorSendEmails)),
                     vendorSendNumbers: clearAccountAdditions(readRecipientStore(wo.vendorSendNumbers)),
@@ -433,6 +436,8 @@ export class WoApprovalService {
                     sellerName: wo.sellerName,
                     grandTotal: round2(grandTotal).toFixed(2),
                     projectName: wo.projectName,
+                    tdsPercentage: wo.tdsPercentage ?? null,
+                    amountAfterTds: wo.amountAfterTds ?? null,
                     tlStatus: 1,
                     tlComment: comment,
                     actedBy: user.id,
