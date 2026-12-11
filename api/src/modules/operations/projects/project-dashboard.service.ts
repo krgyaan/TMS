@@ -11,7 +11,7 @@ import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
@@ -56,7 +56,7 @@ export class ProjectDashboardService {
         private readonly projectAccess: ProjectAccessService
     ) {}
 
-    async getOverview(projectId: number, user: ValidatedUser) {
+    async getOverview(projectId: number, user: ValidatedUser, requestedTeamId?: number) {
         const [project] = await this.db
             .select({
                 id: projects.id,
@@ -75,7 +75,7 @@ export class ProjectDashboardService {
 
         // Authorization must run before any tender, budget or procurement data
         // is read for this project.
-        await this.projectAccess.assertProjectAccess(project.teamName, user);
+        await this.projectAccess.assertProjectAccess(project, user, requestedTeamId);
 
         const [tender] = project.tenderId
             ? await this.db.select({ id: tenderInfos.id, tenderNumber: tenderInfos.tenderNo }).from(tenderInfos).where(eq(tenderInfos.id, project.tenderId))
@@ -126,14 +126,8 @@ export class ProjectDashboardService {
               : [];
 
         // Disable WC policy (insurance required) if order_nature is 'supply' in wo_basic_details
-        const insuranceRequired =
-            basicDetail?.orderNature === 'supply'
-                ? false
-                : project.insuranceRequired;
-        const insuranceRequiredRemark =
-            basicDetail?.orderNature === 'supply'
-                ? 'Supply only selected in Basic Details'
-                : project.insuranceRequiredRemark;
+        const insuranceRequired = basicDetail?.orderNature === "supply" ? false : project.insuranceRequired;
+        const insuranceRequiredRemark = basicDetail?.orderNature === "supply" ? "Supply only selected in Basic Details" : project.insuranceRequiredRemark;
 
         const [woDetail] = basicDetail
             ? await this.db
@@ -225,10 +219,10 @@ export class ProjectDashboardService {
 
     async getWorkOrders(projectId: number, user: ValidatedUser) {
         // Authorization must run before any procurement data is read.
-        const [project] = await this.db.select({ teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
+        const [project] = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        await this.projectAccess.assertProjectAccess(project.teamName, user);
+        await this.projectAccess.assertProjectAccess(project, user);
 
         const workOrders = await this.db
             .select({
@@ -244,12 +238,12 @@ export class ProjectDashboardService {
     }
 
     async getImprests(projectId: number, user: ValidatedUser) {
-        const [project] = await this.db.select({ teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
+        const [project] = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
         // Employee imprest records contain names and amounts, so authorization
         // must run before the lookup.
-        await this.projectAccess.assertProjectAccess(project.teamName, user);
+        await this.projectAccess.assertProjectAccess(project, user);
 
         // Authoritative ownership is employee_imprests.project_id. Legacy rows
         // with a NULL project_id are intentionally excluded rather than matched
@@ -275,44 +269,31 @@ export class ProjectDashboardService {
         return { imprests, imprestSum };
     }
 
-    async getProjectList(filters: ProjectListFilters = {}, user?: ValidatedUser) {
+    async getProjectList(filters: ProjectListFilters = {}, user: ValidatedUser) {
         const page = filters.page && filters.page > 0 ? filters.page : 1;
         const limit = filters.limit && filters.limit > 0 ? filters.limit : 100;
         const offset = (page - 1) * limit;
-        const effectiveTeamId = filters.teamId ?? user?.teamId;
 
         const whereConditions: any[] = [];
+        const scope = await this.projectAccess.resolveScope(user, filters.teamId);
 
-        if (user?.roleId && user.roleId !== 1 && user.roleId !== 2) {
-            const teamName = effectiveTeamId
-                ? (
-                    await this.db
-                        .select({ name: teams.name })
-                        .from(teams)
-                        .where(eq(teams.id, effectiveTeamId))
-                        .limit(1)
-                )[0]?.name ?? null
-                : null;
-
-            whereConditions.push(
-                or(
-                    teamName ? eq(projects.teamName, teamName) : sql`1 = 0`,
-                    eq(projects.teamName, "IT"),
-                    eq(projects.teamName, "BD")
-                )
-            );
+        switch (scope.kind) {
+            case "ids":
+                whereConditions.push(inArray(projects.id, [...scope.ids]));
+                break;
+            case "team":
+                whereConditions.push(eq(projects.teamName, scope.teamName));
+                break;
+            case "none":
+                whereConditions.push(sql`1 = 0`);
+                break;
+            case "all":
+                break;
         }
 
         if (filters.search) {
             const pattern = `%${filters.search}%`;
-            whereConditions.push(
-                or(
-                    ilike(projects.projectName, pattern),
-                    ilike(projects.projectCode, pattern),
-                    ilike(projects.teamName, pattern),
-                    ilike(projects.poNo, pattern)
-                )
-            );
+            whereConditions.push(or(ilike(projects.projectName, pattern), ilike(projects.projectCode, pattern), ilike(projects.teamName, pattern), ilike(projects.poNo, pattern)));
         }
 
         if (filters.teamName) {
@@ -325,22 +306,22 @@ export class ProjectDashboardService {
         const paymentDoneSubquery = this.db
             .select({
                 projectId: paymentRequests.projectId,
-                paymentDoneTotal: sql<number>`COALESCE(SUM(amount::numeric), 0)`.as('paymentDoneTotal'),
+                paymentDoneTotal: sql<number>`COALESCE(SUM(amount::numeric), 0)`.as("paymentDoneTotal"),
             })
             .from(paymentRequests)
-            .where(eq(paymentRequests.status, 'payment_done'))
+            .where(eq(paymentRequests.status, "payment_done"))
             .groupBy(paymentRequests.projectId)
-            .as('paymentDone');
+            .as("paymentDone");
 
         // Subquery for invoices received per project
         const invoicesSubquery = this.db
             .select({
                 projectId: purchaseInvoices.projectId,
-                invoicesTotal: sql<number>`COALESCE(SUM((value_pre_gst + gst_amount)::numeric), 0)`.as('invoicesTotal'),
+                invoicesTotal: sql<number>`COALESCE(SUM((value_pre_gst + gst_amount)::numeric), 0)`.as("invoicesTotal"),
             })
             .from(purchaseInvoices)
             .groupBy(purchaseInvoices.projectId)
-            .as('invoicesReceived');
+            .as("invoicesReceived");
 
         const [rows, [{ total }]] = await Promise.all([
             this.db
@@ -363,14 +344,8 @@ export class ProjectDashboardService {
                 .leftJoin(tenderInfos, eq(tenderInfos.id, projects.tenderId as any))
                 .leftJoin(users, eq(users.id, tenderInfos.teamMember as any))
                 .leftJoin(teams, eq(teams.name, projects.teamName))
-                .leftJoin(
-                    paymentDoneSubquery,
-                    eq(projects.id, paymentDoneSubquery.projectId)
-                )
-                .leftJoin(
-                    invoicesSubquery,
-                    eq(projects.id, invoicesSubquery.projectId)
-                )
+                .leftJoin(paymentDoneSubquery, eq(projects.id, paymentDoneSubquery.projectId))
+                .leftJoin(invoicesSubquery, eq(projects.id, invoicesSubquery.projectId))
                 .where(where as any)
                 .orderBy(desc(projects.poDate))
                 .limit(limit)

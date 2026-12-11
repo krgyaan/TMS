@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ColDef } from "ag-grid-community";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -107,15 +107,23 @@ export default function ProjectListPage() {
     });
 
     const { teamId } = useTeamFilter();
-    console.log({teamId});
-    
+
+    // A team switch changes the underlying rows, so return to the first page.
+    // Skip the initial render so deep links to a specific page still work.
+    const previousTeamId = useRef(teamId);
+    useEffect(() => {
+        if (previousTeamId.current === teamId) return;
+        previousTeamId.current = teamId;
+        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
+    }, [teamId, setPagination]);
+
     const navigate = useNavigate();
 
     const { data: apiResponse, isLoading, error } = useProjectList({
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         search: debouncedSearch || undefined,
-        teamId: teamId ? (teamId != 5 ? teamId : 0) : undefined,
+        teamId: teamId ?? undefined,
     });
 
     const rows = apiResponse?.data ?? [];

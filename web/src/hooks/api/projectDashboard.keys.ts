@@ -6,8 +6,10 @@ import type { ProjectListFilters } from "@/services/api/project-dashboard.api";
  */
 export const projectsDashboardKeys = {
     all: ["projects-dashboard"] as const,
-    overview: (id: number) =>
-        [...projectsDashboardKeys.all, "overview", id] as const,
+    overview: (id: number, teamId?: number | null) => {
+        const base = [...projectsDashboardKeys.all, "overview", id] as const;
+        return teamId != null ? ([...base, teamId] as const) : base;
+    },
     imprests: (id: number) =>
         [...projectsDashboardKeys.all, "imprests", id] as const,
     list: () => [...projectsDashboardKeys.all, "list"] as const,

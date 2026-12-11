@@ -38,10 +38,10 @@ export class ProjectClosureService {
      * Runs before any document read/write or file cleanup.
      */
     private async assertProjectAccess(projectId: number, user: ValidatedUser): Promise<void> {
-        const [project] = await this.db.select({ teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
+        const [project] = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        await this.projectAccess.assertProjectAccess(project.teamName, user);
+        await this.projectAccess.assertProjectAccess(project, user);
     }
 
     async getDocuments(projectId: number, user: ValidatedUser) {

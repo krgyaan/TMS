@@ -52,6 +52,9 @@ const projectRow = {
     woBasicDetailId: null,
 };
 
+const teamARow = { id: 7, name: "Team A" };
+const teamAHasProjects = [{ id: 1 }];
+
 function makeUser(overrides: Partial<ValidatedUser> = {}): ValidatedUser {
     return {
         id: 1,
@@ -105,7 +108,7 @@ describe("ProjectDashboardService.getOverview authorization", () => {
     });
 
     it("allows a user whose team owns the project", async () => {
-        const { db, execute } = createDbMock([[projectRow], [{ name: "Team A" }]]);
+        const { db, execute } = createDbMock([[projectRow], [teamARow], teamAHasProjects]);
         const service = makeService(db);
 
         await expect(service.getOverview(1, makeUser())).resolves.toBeDefined();
@@ -113,7 +116,7 @@ describe("ProjectDashboardService.getOverview authorization", () => {
     });
 
     it("rejects a cross-team user before any financial aggregation", async () => {
-        const { db, execute } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [{ name: "Team A" }]]);
+        const { db, execute } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects]);
         const service = makeService(db);
 
         await expect(service.getOverview(1, makeUser())).rejects.toThrow(ForbiddenException);
@@ -121,12 +124,12 @@ describe("ProjectDashboardService.getOverview authorization", () => {
         expect(execute).not.toHaveBeenCalled();
     });
 
-    it("allows the shared IT and BD project teams", async () => {
+    it("no longer shares IT and BD projects implicitly", async () => {
         for (const teamName of ["IT", "BD"]) {
-            const { db } = createDbMock([[{ ...projectRow, teamName }], [{ name: "Team A" }]]);
+            const { db } = createDbMock([[{ ...projectRow, teamName }], [teamARow], teamAHasProjects]);
             const service = makeService(db);
 
-            await expect(service.getOverview(1, makeUser())).resolves.toBeDefined();
+            await expect(service.getOverview(1, makeUser())).rejects.toThrow(ForbiddenException);
         }
     });
 
@@ -144,6 +147,50 @@ describe("ProjectDashboardService.getOverview authorization", () => {
 
         await expect(service.getOverview(999, makeUser({ roleId: 1 }))).rejects.toThrow(NotFoundException);
         expect(execute).not.toHaveBeenCalled();
+    });
+
+    it("allows the Accounts team to open the fixed project ids", async () => {
+        for (const id of [254, 151, 197]) {
+            const { db, execute } = createDbMock([[{ ...projectRow, id, teamName: "Operations" }], [{ id: 5, name: "Accounts" }]]);
+            const service = makeService(db);
+
+            await expect(service.getOverview(id, makeUser({ teamId: 5 }))).resolves.toBeDefined();
+            expect(execute).toHaveBeenCalledTimes(4);
+        }
+    });
+
+    it("denies the Accounts team outside the fixed project ids", async () => {
+        const { db, execute } = createDbMock([[projectRow], [{ id: 5, name: "Accounts" }]]);
+        const service = makeService(db);
+
+        await expect(service.getOverview(1, makeUser({ teamId: 5 }))).rejects.toThrow(ForbiddenException);
+        expect(execute).not.toHaveBeenCalled();
+    });
+
+    it("falls back to project 151 for a team that owns no projects", async () => {
+        const { db } = createDbMock([[{ ...projectRow, id: 151, teamName: "AC" }], [{ id: 8, name: "HR" }], []]);
+        const service = makeService(db);
+
+        await expect(service.getOverview(151, makeUser({ teamId: 8 }))).resolves.toBeDefined();
+    });
+
+    it("denies other projects to a team that owns no projects", async () => {
+        const { db } = createDbMock([[projectRow], [{ id: 8, name: "HR" }], []]);
+        const service = makeService(db);
+
+        await expect(service.getOverview(1, makeUser({ teamId: 8 }))).rejects.toThrow(ForbiddenException);
+    });
+
+    it("honors a team switch only for users allowed to switch teams", async () => {
+        const switched = createDbMock([[{ ...projectRow, id: 254, teamName: "Operations" }], [{ id: 5, name: "Accounts" }]]);
+        const switchedService = makeService(switched.db);
+
+        await expect(switchedService.getOverview(254, makeUser({ teamId: 7, canSwitchTeams: true }), 5)).resolves.toBeDefined();
+
+        const ownTeam = createDbMock([[projectRow], [teamARow], teamAHasProjects]);
+        const ownTeamService = makeService(ownTeam.db);
+
+        await expect(ownTeamService.getOverview(1, makeUser({ teamId: 7, canSwitchTeams: false }), 5)).resolves.toBeDefined();
     });
 });
 
@@ -163,30 +210,30 @@ describe("ProjectDashboardService.getWorkOrders authorization", () => {
     });
 
     it("allows a same-team user", async () => {
-        const { db, select } = createDbMock([[projectRow], [{ name: "Team A" }], [workOrderRow]]);
+        const { db, select } = createDbMock([[projectRow], [teamARow], teamAHasProjects, [workOrderRow]]);
         const service = makeService(db);
 
         const result = await service.getWorkOrders(1, makeUser());
 
         expect(result.woBasicDetail).toEqual([workOrderRow]);
-        expect(select).toHaveBeenCalledTimes(3);
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
     it("denies a cross-team user before the work-order query", async () => {
-        const { db, select } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [{ name: "Team A" }]]);
+        const { db, select } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects]);
         const service = makeService(db);
 
         await expect(service.getWorkOrders(1, makeUser())).rejects.toThrow(ForbiddenException);
-        // Only the project lookup and the team lookup ran; no work-order query.
-        expect(select).toHaveBeenCalledTimes(2);
+        // Only the project lookup, team lookup and team-project check ran.
+        expect(select).toHaveBeenCalledTimes(3);
     });
 
-    it("allows the shared IT and BD project teams", async () => {
+    it("no longer shares IT and BD project teams", async () => {
         for (const teamName of ["IT", "BD"]) {
-            const { db } = createDbMock([[{ ...projectRow, teamName }], [{ name: "Team A" }], [workOrderRow]]);
+            const { db } = createDbMock([[{ ...projectRow, teamName }], [teamARow], teamAHasProjects]);
             const service = makeService(db);
 
-            await expect(service.getWorkOrders(1, makeUser())).resolves.toEqual({ woBasicDetail: [workOrderRow] });
+            await expect(service.getWorkOrders(1, makeUser())).rejects.toThrow(ForbiddenException);
         }
     });
 
@@ -224,32 +271,29 @@ describe("ProjectDashboardService.getImprests authorization", () => {
     });
 
     it("allows a same-team user", async () => {
-        const { db, select } = createDbMock([[projectRow], [{ name: "Team A" }], [imprestRow]]);
+        const { db, select } = createDbMock([[projectRow], [teamARow], teamAHasProjects, [imprestRow]]);
         const service = makeService(db);
 
         const result = await service.getImprests(1, makeUser());
 
         expect(result.imprests).toEqual([imprestRow]);
-        expect(select).toHaveBeenCalledTimes(3);
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
     it("denies a cross-team user before employee records are read", async () => {
-        const { db, select } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [{ name: "Team A" }]]);
+        const { db, select } = createDbMock([[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects]);
         const service = makeService(db);
 
         await expect(service.getImprests(1, makeUser())).rejects.toThrow(ForbiddenException);
-        expect(select).toHaveBeenCalledTimes(2);
+        expect(select).toHaveBeenCalledTimes(3);
     });
 
-    it("allows the shared IT and BD project teams", async () => {
+    it("no longer shares IT and BD project teams", async () => {
         for (const teamName of ["IT", "BD"]) {
-            const { db } = createDbMock([[{ ...projectRow, teamName }], [{ name: "Team A" }], [imprestRow]]);
+            const { db } = createDbMock([[{ ...projectRow, teamName }], [teamARow], teamAHasProjects]);
             const service = makeService(db);
 
-            await expect(service.getImprests(1, makeUser())).resolves.toEqual({
-                imprests: [imprestRow],
-                imprestSum: 150.5,
-            });
+            await expect(service.getImprests(1, makeUser())).rejects.toThrow(ForbiddenException);
         }
     });
 

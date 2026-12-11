@@ -76,7 +76,9 @@ function createService(db: any) {
     return { service, fileUploadService };
 }
 
-const projectRow = { teamName: "Team A" };
+const projectRow = { id: 1, teamName: "Team A" };
+const teamARow = { id: 7, name: "Team A" };
+const teamAHasProjects = [{ id: 1 }];
 
 const documentRow = {
     id: 5,
@@ -102,29 +104,29 @@ describe("ProjectClosureService.getDocuments authorization", () => {
     });
 
     it("allows a same-team user", async () => {
-        const { db, select } = createDbMock({ selects: [[projectRow], [{ name: "Team A" }], [documentRow]] });
+        const { db, select } = createDbMock({ selects: [[projectRow], [teamARow], teamAHasProjects, [documentRow]] });
         const { service } = createService(db);
 
         await expect(service.getDocuments(1, makeUser())).resolves.toEqual([documentRow]);
-        expect(select).toHaveBeenCalledTimes(3);
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
-    it("allows the shared IT and BD project teams", async () => {
+    it("no longer shares IT and BD project teams", async () => {
         for (const teamName of ["IT", "BD"]) {
-            const { db } = createDbMock({ selects: [[{ teamName }], [{ name: "Team A" }], [documentRow]] });
+            const { db } = createDbMock({ selects: [[{ ...projectRow, teamName }], [teamARow], teamAHasProjects] });
             const { service } = createService(db);
 
-            await expect(service.getDocuments(1, makeUser())).resolves.toEqual([documentRow]);
+            await expect(service.getDocuments(1, makeUser())).rejects.toThrow(ForbiddenException);
         }
     });
 
     it("denies a cross-team user before reading document records", async () => {
-        const { db, select } = createDbMock({ selects: [[{ teamName: "Team B" }], [{ name: "Team A" }]] });
+        const { db, select } = createDbMock({ selects: [[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects] });
         const { service } = createService(db);
 
         await expect(service.getDocuments(1, makeUser())).rejects.toThrow(ForbiddenException);
-        // Project lookup + team lookup only; no document query ran.
-        expect(select).toHaveBeenCalledTimes(2);
+        // Project lookup, team lookup and team-project check only; no document query ran.
+        expect(select).toHaveBeenCalledTimes(3);
     });
 
     it("denies when the user's team cannot be resolved", async () => {
@@ -148,7 +150,7 @@ describe("ProjectClosureService.addDocument authorization", () => {
     const dto = { documentName: "Site Photos", files: ["uploads/closure/a.pdf"] };
 
     it("rejects an unauthorized upload before any database write", async () => {
-        const { db, insert, update } = createDbMock({ selects: [[{ teamName: "Team B" }], [{ name: "Team A" }]] });
+        const { db, insert, update } = createDbMock({ selects: [[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects] });
         const { service } = createService(db);
 
         await expect(service.addDocument(1, dto, makeUser())).rejects.toThrow(ForbiddenException);
@@ -193,7 +195,7 @@ describe("ProjectClosureService.addDocument authorization", () => {
 
 describe("ProjectClosureService.deleteDocument authorization", () => {
     it("rejects an unauthorized deletion before any file or database deletion", async () => {
-        const { db, deleteFn } = createDbMock({ selects: [[{ teamName: "Team B" }], [{ name: "Team A" }]] });
+        const { db, deleteFn } = createDbMock({ selects: [[{ ...projectRow, teamName: "Team B" }], [teamARow], teamAHasProjects] });
         const { service, fileUploadService } = createService(db);
 
         await expect(service.deleteDocument(1, "Site Photos", makeUser())).rejects.toThrow(ForbiddenException);

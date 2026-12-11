@@ -16,6 +16,20 @@ test("project overview key matches the shared factory", () => {
     ]);
 });
 
+test("project overview keys include the selected team when present", () => {
+    assert.deepEqual(projectsDashboardKeys.overview(42, 5), [
+        "projects-dashboard",
+        "overview",
+        42,
+        5,
+    ]);
+    assert.deepEqual(projectsDashboardKeys.overview(42), [
+        "projects-dashboard",
+        "overview",
+        42,
+    ]);
+});
+
 test("project identifiers remain numbers in cache keys", () => {
     const key = projectsDashboardKeys.overview(7);
     assert.equal(key[2], 7);
