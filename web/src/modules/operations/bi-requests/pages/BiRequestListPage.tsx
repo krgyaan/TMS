@@ -33,9 +33,11 @@ const STATUS_TABS: Array<{ key: StatusGroup; label: string }> = [
     { key: "rejected", label: "Rejected" },
 ];
 
-const statusGroup = (status?: string | null): StatusGroup => {
+const statusGroup = (status: string | null | undefined, instrumentType: string): StatusGroup => {
     if (!status) return "new";
     if (status.includes("REJECTED")) return "rejected";
+    // For BG, "Format Accepted" is still pending (the BG itself isn't created yet).
+    if (instrumentType === "BG" && status === "ACCOUNTS_FORM_ACCEPTED") return "new";
     if (status === "PENDING") return "new";
     return "created";
 };
@@ -101,13 +103,13 @@ const BiRequestListPage: React.FC = () => {
     const statusCounts = useMemo(() => {
         const counts: Record<StatusGroup, number> = { new: 0, created: 0, rejected: 0 };
         rows.forEach((row) => {
-            counts[statusGroup(row.instrumentStatus)] += 1;
+            counts[statusGroup(row.instrumentStatus, row.instrumentType)] += 1;
         });
         return counts;
     }, [rows]);
 
     const rowsForStatus = useMemo(
-        () => rows.filter((row) => statusGroup(row.instrumentStatus) === statusTab),
+        () => rows.filter((row) => statusGroup(row.instrumentStatus, row.instrumentType) === statusTab),
         [rows, statusTab],
     );
 
@@ -215,7 +217,7 @@ const BiRequestListPage: React.FC = () => {
                 sortable: true,
                 filter: true,
                 width: 160,
-                valueGetter: (p) => formatInstrumentStatus(toInstrument(p.data)),
+                valueGetter: (p) => (p.data ? formatInstrumentStatus(toInstrument(p.data)) : "-"),
             },
             {
                 field: "requestedByName",
