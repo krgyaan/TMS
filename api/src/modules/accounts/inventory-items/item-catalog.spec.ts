@@ -5,22 +5,29 @@ import { validateCatalogItemValues } from "./item-catalog-validation";
 const category = "AC Accessories";
 const acExamples: [string, Record<string, string>, string][] = [
     ["Copper", { type: "Pipe", diameter: "12", thickness: "0.5", strength: "Hard" }, "CU/Pipe/H/0.5/12"],
-    ["Copper", { type: "Elbow", diameter: "12", thickness: "1", strength: "Soft" }, "CU/Elbow/S/1/12"],
+    ["Copper", { type: "Elbow", diameter: "12", thickness: "1" }, "CU/Elbow/1/12"],
     ["PVC Pipe", { type: "Pipe", diameter: "20", thickness: "40", strength: "Hard" }, "PVC/Pipe/H/40/20"],
     ["UPVC Pipe", { type: "Tee", diameter: "25", thickness: "50", strength: "Soft" }, "UPVC/Tee/S/50/25"],
     ["CPVC Pipe", { type: "Pipe", diameter: "32", thickness: "11", strength: "Hard" }, "CPVC/Pipe/H/11/32"],
     ["MS", { type: "Reducer", diameter: "40", thickness: "12", strength: "Soft" }, "MS/Reducer/S/12/40"],
+    ["Sleeve Insulation", { diameter: "25", thickness: "11", class: "O" }, "Sleeve Ins./O/25/11"],
     ["Sleeve Insulation", { diameter: "20", thickness: "10", class: "1" }, "Sleeve Ins./1/20/10"],
     ["Round Duct with Aluminium Foil", { construction: "Rigid", insulationStatus: "Insulated", insulationThickness: "25", diameter: "300" }, "RoundDuct/R/I/25"],
     ["GI Duct / MS Duct", { material: "GI", shape: "Rectangular", fabrication: "Factory", thickness: "24", coating: "120" }, "Duct/GI/Re/F/24G/120"],
     ["GI Sheet / MS Sheet", { material: "MS", width: "900 mm", coating: "120", thickness: "24" }, "Sheet/MS/900/120/24G"],
+    ["GI Sheet / MS Sheet", { material: "Aluminium", width: "1000 mm", coating: "20", thickness: "16" }, "Sheet/Al/1000/20/16G"],
+    ["GI Sheet / MS Sheet", { material: "Stainless Steel", width: "1200 mm", coating: "100", thickness: "18" }, "Sheet/SS/1200/100/18G"],
     ["Canvas", { type: "Roll" }, "Canvas/R"],
-    ["Nitrile Insulation Sheet / XLPE Insulation Sheet", { material: "Nitrile", coating: "Aluminium Foil", class: "1", thickness: "10" }, "Ins.Sheet/N/AF/1/10"],
+    ["Nitrile Insulation Sheet / XLPE Insulation Sheet", { material: "Nitrile", coating: "Plain", class: "O", thickness: "12" }, "Ins.Sheet/N/P/O/12"],
+    ["Nitrile Insulation Sheet / XLPE Insulation Sheet", { material: "XLPE", coating: "Aluminium Foil", class: "1", thickness: "25" }, "Ins.Sheet/X/AF/1/25"],
     ["Acoustic Insulation", { type: "Glasswool", thickness: "25" }, "AccousticIns./G/25"],
     ["Underdeck Insulation", { type: "Glasswool (Roll)", thickness: "50" }, "UnderdeckIns./Gr/50"],
     ["Aluminium Perforated Sheet", { thickness: "24" }, "AlP/24"],
     ["Tissue Paper", { thickness: "10" }, "Tissue/10"],
     ["AC Stand", { type: "Powder Coated", mounting: "Wall", size: "18" }, "ACStand/PC/W/18"],
+    ["AC Stand", { type: "Mild Steel", mounting: "Floor", size: "24" }, "ACStand/MS/F/24"],
+    ["AC Stand", { type: "Powder Coated", mounting: "Ceiling suspended", size: "36" }, "ACStand/PC/CS/36"],
+    ["AC Stand", { type: "Mild Steel", mounting: "Long Wall", size: "36" }, "ACStand/MS/LW/36"],
     ["Rubber Pad", { thickness: "3", size: "4" }, "RubberPad/3/4"],
 ];
 
@@ -87,10 +94,43 @@ describe("AC item catalog", () => {
         expect(getDefaultHsn("AC Accessories", "Copper", { type: "Elbow" })).toBe("74121000");
         expect(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "MS" })).toBe("72085290");
         expect(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "GI" })).toBe("72104900");
+        expect(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "Aluminium" })).toBe("76061200");
+        expect(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "Stainless Steel" })).toBeUndefined();
         expect(getDefaultHsn("Cables", "Cable")).toBe("85444999");
         expect(getDefaultHsn("Batteries", "Ni-Cd Battery")).toBe("85072000");
         expect(getDefaultHsn("Battery Accessories", "Helmet")).toBe("65061010");
         expect(generateTemplatedItemCode("Battery Accessories", "Helmet", {})).toBe("Helmet");
         expect(getDefaultHsn("HVAC", "Split AC")).toBeUndefined();
+    });
+
+    it("supports Impact Wrench and Impact Socket Wrench with 0..30mm socket validation", () => {
+        const instruments = "Testing & Measuring Instruments";
+        expect(generateTemplatedItemCode(instruments, "Impact Wrench", {})).toBe("ImpactWrench");
+        expect(getDefaultHsn(instruments, "Impact Wrench")).toBe("82041100");
+        expect(getAllowedUnits(instruments, "Impact Wrench")).toEqual(["Nos."]);
+        expect(getAllowedConversionPairs(instruments, "Impact Wrench")).toEqual([]);
+
+        expect(generateTemplatedItemCode(instruments, "Impact Socket Wrench", { size: "30" })).toBe("ImpactSocketWrench/30");
+        expect(generateTemplatedItemCode(instruments, "Impact Socket Wrench", { size: "0" })).toBe("ImpactSocketWrench/0");
+        expect(validateCatalogItemValues(instruments, "Impact Socket Wrench", undefined, { size: "0" })).toBeUndefined();
+        expect(validateCatalogItemValues(instruments, "Impact Socket Wrench", undefined, { size: "30" })).toBeUndefined();
+        expect(validateCatalogItemValues(instruments, "Impact Socket Wrench", undefined, { size: "31" })).toMatch(/at most 30/);
+        expect(validateCatalogItemValues(instruments, "Impact Socket Wrench", undefined, { size: "-1" })).toMatch(/must be a number/);
+        expect(getDefaultHsn(instruments, "Impact Socket Wrench")).toBe("82041100");
+        expect(getAllowedUnits(instruments, "Impact Socket Wrench")).toEqual(["Nos."]);
+        expect(getAllowedConversionPairs(instruments, "Impact Socket Wrench")).toEqual([]);
+    });
+
+    it("enforces updated AC units, conversions, and Copper fitting strength removal", () => {
+        expect(validateCatalogItemValues(category, "Copper", "Elbow", { type: "Elbow", diameter: "12", thickness: "1", strength: "Hard" })).toMatch(/not available/);
+        expect(getAllowedUnits(category, "Sleeve Insulation")).toEqual(["Nos."]);
+        expect(getAllowedConversionPairs(category, "Sleeve Insulation")).toEqual([{ from: "Nos.", to: "Mtr" }]);
+        expect(getAllowedUnits(category, "Round Duct with Aluminium Foil")).toEqual(["Mtrs."]);
+        expect(getAllowedUnits(category, "GI Duct / MS Duct")).toEqual(["Sq. Mtrs."]);
+        expect(getAllowedUnits(category, "GI Sheet / MS Sheet")).toEqual(["Pcs", "Sq. Mtr."]);
+        expect(getAllowedConversionPairs(category, "GI Sheet / MS Sheet")).toEqual([{ from: "Pcs", to: "Sq. Mtr." }, { from: "Sq. Mtr.", to: "Pcs" }]);
+        expect(getAllowedUnits(category, "Canvas")).toEqual(["RMtr."]);
+        expect(getAllowedConversionPairs(category, "Canvas")).toEqual([]);
+        expect(getAllowedUnits(category, "AC Stand")).toEqual(["Nos.", "Kgs."]);
     });
 });
