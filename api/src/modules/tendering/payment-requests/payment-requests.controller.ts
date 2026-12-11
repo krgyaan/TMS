@@ -91,6 +91,11 @@ export class PaymentRequestsController {
         return this.queryService.getByProject(projectId);
     }
 
+    @Get('project-bi-requests')
+    async findAllProjectBiRequests() {
+        return this.queryService.getAllProjectBiRequests();
+    }
+
     @Get('tenders/:tenderId/with-details')
     async findByTenderWithDetails(
         @Param('tenderId', ParseIntPipe) tenderId: number,

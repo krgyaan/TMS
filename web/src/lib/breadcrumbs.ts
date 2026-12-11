@@ -75,6 +75,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     "purchase-orders": "Purchase Orders",
     "vendor-work-orders": "Vendor Work Orders",
     "payment-requests": "Payment Requests",
+    "bi-requests": "BI Requests",
     "loan-advances": "Loan & Advances",
     "amc-services": "AMC Services",
     "amc-billing": "AMC Billing",
