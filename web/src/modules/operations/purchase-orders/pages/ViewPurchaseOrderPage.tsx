@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { usePurchaseOrderDetails, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
+import { usePurchaseOrderDetails } from "@/hooks/api/usePurchaseOrders";
 import { OrderViewPage } from "@/modules/operations/order-view/OrderViewPage";
 import { parseAttachments, type OrderViewData } from "@/modules/operations/order-view/orderView.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
@@ -71,7 +71,6 @@ const ViewPurchaseOrderPage = () => {
     const poId = Number(poIdParam);
 
     const { data, isLoading, isError, error } = usePurchaseOrderDetails(poId);
-    const { mutateAsync: submitTlApproval, isPending: isSubmittingTlApproval } = useSubmitPoTlApproval();
 
     return (
         <OrderViewPage
@@ -85,10 +84,6 @@ const ViewPurchaseOrderPage = () => {
             notFoundMessage="Purchase Order not found."
             loadErrorMessage="Failed to load Purchase Order"
             pdfUrl={(id, label) => purchaseOrderApi.getPurchaseOrderPdfUrl(id, label)}
-            onSubmitTlApproval={async (payload) => {
-                await submitTlApproval({ id: poId, data: payload });
-            }}
-            isSubmittingTlApproval={isSubmittingTlApproval}
         />
     );
 };

@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
+import { useVendorWorkOrderDetails } from "@/hooks/api/useVendorWorkOrders";
 import { OrderViewPage } from "@/modules/operations/order-view/OrderViewPage";
 import { parseAttachments, type OrderViewData } from "@/modules/operations/order-view/orderView.types";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
@@ -70,7 +70,6 @@ const ViewVendorWorkOrderPage = () => {
     const woId = Number(woIdParam);
 
     const { data, isLoading, isError, error } = useVendorWorkOrderDetails(woId);
-    const { mutateAsync: submitTlApproval, isPending: isSubmittingTlApproval } = useSubmitVwoTlApproval();
 
     return (
         <OrderViewPage
@@ -84,10 +83,6 @@ const ViewVendorWorkOrderPage = () => {
             notFoundMessage="Vendor Work Order not found."
             loadErrorMessage="Failed to load Vendor Work Order"
             pdfUrl={(id, label) => vendorWorkOrderApi.getPdfDownloadUrl(id, label)}
-            onSubmitTlApproval={async (payload) => {
-                await submitTlApproval({ id: woId, data: payload });
-            }}
-            isSubmittingTlApproval={isSubmittingTlApproval}
         />
     );
 };
