@@ -16,12 +16,29 @@ import { isAdminOrAbove } from "@/types/auth.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import { Eye, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     formatInstrumentStatus,
     type BiInstrumentRow,
     type BiRequestInstrumentRow,
 } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
+
+const BI_INSTRUMENT_TYPES = ["BG", "FDR", "DD"] as const;
+type InstrumentTab = "all" | (typeof BI_INSTRUMENT_TYPES)[number];
+
+type StatusGroup = "new" | "created" | "rejected";
+const STATUS_TABS: Array<{ key: StatusGroup; label: string }> = [
+    { key: "new", label: "New Requested" },
+    { key: "created", label: "Created" },
+    { key: "rejected", label: "Rejected" },
+];
+
+const statusGroup = (status?: string | null): StatusGroup => {
+    if (!status) return "new";
+    if (status.includes("REJECTED")) return "rejected";
+    if (status === "PENDING") return "new";
+    return "created";
+};
 
 const canApproveBg = (user: AuthUser | null) =>
     isAdminOrAbove(user?.role?.name) || user?.role?.name === "Team Leader";
@@ -35,33 +52,84 @@ const BiRequestListPage: React.FC = () => {
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
-    const [instrumentFilter, setInstrumentFilter] = useState<string>("all");
+
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const rawStatusTab = searchParams.get("tab");
+    const statusTab: StatusGroup = STATUS_TABS.some((tab) => tab.key === rawStatusTab)
+        ? (rawStatusTab as StatusGroup)
+        : "new";
+
+    const rawInstrumentTab = searchParams.get("subtab");
+    const instrumentTab: InstrumentTab = (BI_INSTRUMENT_TYPES as readonly string[]).includes(
+        rawInstrumentTab ?? "",
+    )
+        ? (rawInstrumentTab as InstrumentTab)
+        : "all";
+
+    const setTabParam = useCallback(
+        (key: "tab" | "subtab", value: string, defaultValue: string) => {
+            const next = new URLSearchParams(searchParams);
+            if (value === defaultValue) {
+                next.delete(key);
+            } else {
+                next.set(key, value);
+            }
+            setSearchParams(next, { replace: true });
+        },
+        [searchParams, setSearchParams],
+    );
+
+    const setStatusTab = useCallback(
+        (value: StatusGroup) => setTabParam("tab", value, "new"),
+        [setTabParam],
+    );
+
+    const setInstrumentTab = useCallback(
+        (value: InstrumentTab) => setTabParam("subtab", value, "all"),
+        [setTabParam],
+    );
 
     const rows = useMemo<BiRequestInstrumentRow[]>(
-        () => (data?.requests ?? []) as BiRequestInstrumentRow[],
+        () =>
+            ((data?.requests ?? []) as BiRequestInstrumentRow[]).filter((row) =>
+                (BI_INSTRUMENT_TYPES as readonly string[]).includes(row.instrumentType),
+            ),
         [data],
     );
 
-    const instrumentTypes = useMemo(() => {
-        const types = new Set<string>();
+    const statusCounts = useMemo(() => {
+        const counts: Record<StatusGroup, number> = { new: 0, created: 0, rejected: 0 };
         rows.forEach((row) => {
-            if (row.instrumentType) types.add(row.instrumentType);
-        });
-        return Array.from(types).sort();
-    }, [rows]);
-
-    const filteredRows = useMemo(() => {
-        if (instrumentFilter === "all") return rows;
-        return rows.filter((row) => row.instrumentType === instrumentFilter);
-    }, [rows, instrumentFilter]);
-
-    const filterCounts = useMemo(() => {
-        const counts: Record<string, number> = { all: rows.length };
-        instrumentTypes.forEach((type) => {
-            counts[type] = rows.filter((row) => row.instrumentType === type).length;
+            counts[statusGroup(row.instrumentStatus)] += 1;
         });
         return counts;
-    }, [rows, instrumentTypes]);
+    }, [rows]);
+
+    const rowsForStatus = useMemo(
+        () => rows.filter((row) => statusGroup(row.instrumentStatus) === statusTab),
+        [rows, statusTab],
+    );
+
+    const subTabCounts = useMemo(() => {
+        const counts: Record<InstrumentTab, number> = {
+            all: rowsForStatus.length,
+            BG: 0,
+            FDR: 0,
+            DD: 0,
+        };
+        rowsForStatus.forEach((row) => {
+            if (row.instrumentType === "BG") counts.BG += 1;
+            else if (row.instrumentType === "FDR") counts.FDR += 1;
+            else if (row.instrumentType === "DD") counts.DD += 1;
+        });
+        return counts;
+    }, [rowsForStatus]);
+
+    const filteredRows = useMemo(() => {
+        if (instrumentTab === "all") return rowsForStatus;
+        return rowsForStatus.filter((row) => row.instrumentType === instrumentTab);
+    }, [rowsForStatus, instrumentTab]);
 
     const toInstrument = (row: BiRequestInstrumentRow): BiInstrumentRow => ({
         id: row.instrumentId,
@@ -83,8 +151,7 @@ const BiRequestListPage: React.FC = () => {
             {
                 label: "BG Approval",
                 icon: <ShieldCheck className="h-4 w-4" />,
-                visible: (row) =>
-                    canApproveBg(user) && row.instrumentType === "BG",
+                visible: (row) => canApproveBg(user) && row.instrumentType === "BG",
                 onClick: (row) => {
                     if (row.instrumentType === "BG") {
                         navigate(paths.bi.bankGuaranteeApproval(row.instrumentId));
@@ -194,38 +261,59 @@ const BiRequestListPage: React.FC = () => {
                 <CardDescription>
                     {filteredRows.length} instrument{filteredRows.length !== 1 ? "s" : ""} found
                 </CardDescription>
-                <Tabs
-                    value={instrumentFilter}
-                    onValueChange={(value) => setInstrumentFilter(value)}
-                >
-                    <TabsList className="m-auto mb-0 flex-wrap">
-                        <TabsTrigger
-                            value="all"
-                            className="data-[state=active]:shadow-md flex items-center gap-1"
-                        >
-                            All
-                            <Badge variant="secondary" className="text-xs">
-                                {filterCounts.all}
-                            </Badge>
-                        </TabsTrigger>
-                        {instrumentTypes.map((type) => (
-                            <TabsTrigger
-                                key={type}
-                                value={type}
-                                className="data-[state=active]:shadow-md flex items-center gap-1"
-                            >
-                                {type}
-                                <Badge variant="secondary" className="text-xs">
-                                    {filterCounts[type] ?? 0}
-                                </Badge>
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
+                <div className="space-y-2">
+                    <Tabs
+                        value={statusTab}
+                        onValueChange={(value) => setStatusTab(value as StatusGroup)}
+                    >
+                        <TabsList className="m-auto mb-0">
+                            {STATUS_TABS.map((tab) => (
+                                <TabsTrigger
+                                    key={tab.key}
+                                    value={tab.key}
+                                    className="data-[state=active]:shadow-md flex items-center gap-1"
+                                >
+                                    {tab.label}
+                                    <Badge variant="secondary" className="text-xs">
+                                        {statusCounts[tab.key]}
+                                    </Badge>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                </div>
             </CardHeader>
             <CardContent className="pt-0">
-                <div className="flex justify-end">
-                    <div className="relative mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <Tabs
+                        value={instrumentTab}
+                        onValueChange={(value) => setInstrumentTab(value as InstrumentTab)}
+                    >
+                        <TabsList className="mb-0">
+                            <TabsTrigger
+                                value="all"
+                                className="data-[state=active]:shadow-md flex items-center gap-1"
+                            >
+                                All
+                                <Badge variant="secondary" className="text-xs">
+                                    {subTabCounts.all}
+                                </Badge>
+                            </TabsTrigger>
+                            {BI_INSTRUMENT_TYPES.map((type) => (
+                                <TabsTrigger
+                                    key={type}
+                                    value={type}
+                                    className="data-[state=active]:shadow-md flex items-center gap-1"
+                                >
+                                    {type}
+                                    <Badge variant="secondary" className="text-xs">
+                                        {subTabCounts[type]}
+                                    </Badge>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                    <div className="relative">
                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                             type="text"
