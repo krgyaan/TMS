@@ -56,6 +56,10 @@ class PaymentRequestsService extends BaseApiService {
         return this.get<any>(`/project/${projectId}`);
     }
 
+    async getProjectBiRequests() {
+        return this.get<any>(`/project-bi-requests`);
+    }
+
     async getInstrumentsByPaymentRequestId(paymentRequestId: number) {
         return this.get<any>(`/${paymentRequestId}/instruments`);
     }

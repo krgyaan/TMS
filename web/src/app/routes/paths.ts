@@ -153,6 +153,7 @@ export const paths = {
 
         projectListPage: "/operations/project-dashboard",
         projectListApi: "/projects/list",
+        biRequests: "/operations/bi-requests",
         projectDashboard: (id?: number) => id ? `/operations/project-dashboard/${id}` : "/operations/project-dashboard",
         projectShowPage: (id: number) => `/operations/project-dashboard/show/${id}`,
         projectRfqs: "/operations/project-rfqs",

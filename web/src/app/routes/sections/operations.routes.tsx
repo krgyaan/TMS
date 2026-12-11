@@ -62,6 +62,7 @@ const Operations_CreateBiBankGuarantee = lazy(() => import("@/modules/operations
 const Operations_CreateBiFdr = lazy(() => import("@/modules/operations/project-dashboard/pages/CreateBiFdrPage"));
 const Operations_CreateBiDemandDraft = lazy(() => import("@/modules/operations/project-dashboard/pages/CreateBiDemandDraftPage"));
 const Operations_BiRequestView = lazy(() => import("@/modules/operations/project-dashboard/pages/BiRequestViewPage"));
+const Operations_BiRequestList = lazy(() => import("@/modules/operations/bi-requests/pages/BiRequestListPage"));
 const Operations_ItemMaster = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemListPage"));
 const Operations_ItemMaster_Detail = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemShowPage"));
 
@@ -101,6 +102,7 @@ export default function OperationsRoutes() {
             <Route path="project-rfqs/:rfqId/edit" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}><Operations_ProjectRfqEdit /></RouteWrapper>} />
 
             <Route path="project-dashboard" element={<RouteWrapper><Operations_ProjectListPage /></RouteWrapper>} />
+            <Route path="bi-requests" element={<RouteWrapper permission={{ module: "ops.dashboard", action: "read" }}><Operations_BiRequestList /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId" element={<RouteWrapper><Operations_ProjectDashboard /></RouteWrapper>} />
             <Route path="project-dashboard/show/:id" element={<RouteWrapper><Operations_ProjectShowPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/purchase-order/create" element={<RouteWrapper><Operations_RaisePoFormPage /></RouteWrapper>} />
