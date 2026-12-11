@@ -15,20 +15,18 @@ import { getShortId } from "@/lib/id-utils";
 import type { PurchaseOrderRow } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { CheckCircle, Eye, FileUp, History, Lock, Search } from "lucide-react";
+import { Eye, FileUp, History, Lock, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 interface PurchaseOrderListPageProps {
     purchaseOrders?: PurchaseOrderRow[];
-    showApprovalAction?: boolean;
     search?: string;
     onSearchChange?: (value: string) => void;
 }
 
 const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
     purchaseOrders: propPurchaseOrders,
-    showApprovalAction,
     search: propSearch,
     onSearchChange: propOnSearchChange,
 }) => {
@@ -41,10 +39,10 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
     const debouncedSearch = useDebouncedSearch(search, 300);
 
     const isAccountsSection = location.pathname.includes("/accounts/");
-    const isApprovalEnabled = showApprovalAction ?? isAccountsSection;
-    const poModule = isAccountsSection ? "accounts.purchase-orders" : "ops.purchase-orders";
     const { canApprove, canClose } = useAuth();
-    const approvalAllowed = isApprovalEnabled && canApprove(poModule);
+    // TL and Accounts open the same approval page, so one permission check covers both.
+    const canViewApproval =
+        canApprove("ops.purchase-orders") || canApprove("accounts.purchase-orders");
     const closureAllowed = isAccountsSection && canClose("accounts.purchase-orders");
 
     const purchaseOrders = propPurchaseOrders ?? [];
@@ -59,11 +57,6 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
 
     const poActions: ActionItem<PurchaseOrderRow>[] = useMemo(() => {
         const actions: ActionItem<PurchaseOrderRow>[] = [
-            {
-                label: "Review PDF & Approve (TL)",
-                icon: <CheckCircle className="h-4 w-4" />,
-                onClick: (row) => navigate(`/operations/po/${row.id}/approval`),
-            },
             {
                 label: "Upload Invoice",
                 icon: <FileUp className="h-4 w-4" />,
@@ -82,10 +75,10 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             },
         ];
 
-        if (approvalAllowed) {
+        if (canViewApproval) {
             actions.unshift({
-                label: "PO Approval",
-                icon: <CheckCircle className="h-4 w-4" />,
+                label: "Review & Approve",
+                icon: <ShieldCheck className="h-4 w-4" />,
                 onClick: (row) => navigate(`/operations/po/${row.id}/approval`),
             });
         }
@@ -100,7 +93,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
         }
 
         return actions;
-    }, [navigate, approvalAllowed, closureAllowed]);
+    }, [navigate, canViewApproval, closureAllowed]);
 
     const poColumns = useMemo<ColDef<PurchaseOrderRow>[]>(() => [
         {

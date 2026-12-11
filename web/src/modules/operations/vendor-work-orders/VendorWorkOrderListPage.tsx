@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
-import { CheckCircle, Eye, FileUp, History, Search, Lock } from "lucide-react";
+import { Eye, FileUp, History, Search, Lock, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import DataTable from "@/components/ui/data-table";
@@ -21,14 +21,12 @@ import { OrderProgressCell } from "@/components/OrderProgressCell";
 
 interface VendorWorkOrderListPageProps {
     workOrders?: VendorWorkOrderRow[];
-    showApprovalAction?: boolean;
     search?: string;
     onSearchChange?: (value: string) => void;
 }
 
 const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
     workOrders: propWorkOrders,
-    showApprovalAction,
     search: propSearch,
     onSearchChange: propOnSearchChange,
 }) => {
@@ -39,12 +37,12 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
     const setSearch = propOnSearchChange ?? setInternalSearch;
     const debouncedSearch = useDebouncedSearch(search, 300);
 
-    const isApprovalEnabled = showApprovalAction ?? false;
     const location = useLocation();
     const isAccountsSection = location.pathname.includes("/accounts/");
-    const vwoModule = isAccountsSection ? "accounts.vendor-work-orders" : "ops.vendor-work-orders";
     const { canApprove, canClose } = useAuth();
-    const approvalAllowed = isApprovalEnabled && canApprove(vwoModule);
+    // TL and Accounts open the same approval page, so one permission check covers both.
+    const canViewApproval =
+        canApprove("ops.vendor-work-orders") || canApprove("accounts.vendor-work-orders");
     const closureAllowed = isAccountsSection && canClose("accounts.vendor-work-orders");
 
     const workOrders = propWorkOrders ?? [];
@@ -59,11 +57,6 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
 
     const woActions: ActionItem<VendorWorkOrderRow>[] = useMemo(() => {
         const actions: ActionItem<VendorWorkOrderRow>[] = [
-            {
-                label: "Review PDF & Approve (TL)",
-                icon: <CheckCircle className="h-4 w-4" />,
-                onClick: (row) => navigate(`/operations/wo/${row.id}/approval`),
-            },
             {
                 label: "Upload Invoice",
                 icon: <FileUp className="h-4 w-4" />,
@@ -82,10 +75,10 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             },
         ];
 
-        if (approvalAllowed) {
+        if (canViewApproval) {
             actions.unshift({
-                label: "VWO Approval",
-                icon: <CheckCircle className="h-4 w-4" />,
+                label: "Review & Approve",
+                icon: <ShieldCheck className="h-4 w-4" />,
                 onClick: (row) => navigate(`/operations/wo/${row.id}/approval`),
             });
         }
@@ -100,7 +93,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
         }
 
         return actions;
-    }, [navigate, approvalAllowed, closureAllowed]);
+    }, [navigate, canViewApproval, closureAllowed]);
 
     const woColumns = useMemo<ColDef<VendorWorkOrderRow>[]>(() => [
         {
