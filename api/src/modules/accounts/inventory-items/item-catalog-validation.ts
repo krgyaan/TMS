@@ -1,4 +1,4 @@
-import { fieldIsVisible, findCatalogItem } from "./item-catalog";
+import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog";
 
 const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
 
@@ -9,9 +9,9 @@ export const validateCatalogItemValues = (
     specifications: Record<string, string>,
     existingSpecificationKeys: string[] = [],
     allowMissingRequired = false,
-    existingSpecifications: Record<string, string> = {},
+    catalog: CatalogCategory[] = ITEM_CATALOG,
 ): string | undefined => {
-    const item = findCatalogItem(category, itemName);
+    const item = findCatalogItem(category, itemName, catalog);
     if (!item) return `Item "${itemName}" is not configured in category "${category}"`;
 
     if (item.legacyTypes?.length && itemType && !item.legacyTypes.includes(itemType)) {

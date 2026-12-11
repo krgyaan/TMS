@@ -180,7 +180,10 @@ export class PoApprovalService {
                 .update(purchaseOrders)
                 .set({
                     poApproved: false,
+                    tdsPercentage: null,
                     tdsSection: null,
+                    tdsAmount: null,
+                    amountAfterTds: null,
                     poApprovalRemark: remark || null,
                     updatedAt: new Date(),
                 })
@@ -398,8 +401,6 @@ export class PoApprovalService {
                     sellerName: po.sellerName,
                     grandTotal: round2(grandTotal).toFixed(2),
                     projectName: po.projectName,
-                    tdsPercentage: po.tdsPercentage ?? null,
-                    amountAfterTds: po.amountAfterTds ?? null,
                     tlStatus: 1,
                     tlComment: comment,
                     actedBy: user.id,

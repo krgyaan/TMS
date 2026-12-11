@@ -15,7 +15,7 @@ export interface ImprestTallyConfig {
 export const IMPREST_TALLY_CONFIG: ImprestTallyConfig = {
     employeePayableGroup: "Sundry Creditors",
     categoryLedgers: {},
-    blockedCategoryIds: [22, 8],
+    blockedCategoryIds: [8],
     employeeLedgers: {},
 };
 

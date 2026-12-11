@@ -38,6 +38,7 @@ export function BiOtherThanEmdRequestForm({ tenderId, requestIds, initialData, m
         const mapping: Record<string, string> = {
             BT: 'BANK_TRANSFER',
             POP: 'PORTAL',
+            SB: 'SURETY_BOND',
         };
         return mapping[mode] || mode;
     }

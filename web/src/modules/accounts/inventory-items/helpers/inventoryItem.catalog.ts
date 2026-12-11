@@ -169,7 +169,8 @@ export const ITEM_CATALOG: CatalogCategory[] = [...DC_ITEM_CATALOG, ...AC_ITEM_C
 
 export const UNIT_OPTIONS = ["Kg", "Kgs.", "Mtr", "Mtrs.", "Ft", "Length (3M)", "Length (6M)", "Nos.", "Pcs", "RMtr", "RMtr.", "Sq. Mtr.", "Sq. Mtrs.", "Litre", "Can", "Container", "Pair", "Pairs", "Set"] as const;
 export const DEFAULT_UNIT = "Nos.";
-export const findCatalogItem = (categoryName: string, itemName: string) => ITEM_CATALOG.find(category => category.name === categoryName)?.items.find(item => item.name === resolvedItemName(itemName));
+export const findCatalogItem = (categoryName: string, itemName: string, catalog: CatalogCategory[] = ITEM_CATALOG) =>
+    catalog.find(category => category.name === categoryName)?.items.find(item => item.name === resolvedItemName(itemName));
 const fixedUnits: Record<string, string[]> = {
     "Ni-Cd Battery": ["Nos."], "VRLA Battery": ["Nos."], "Flooded Lead-Acid (FLA) Battery": ["Nos."], ICC: ["Nos."], IPP: ["Nos."], "Vent Plug": ["Nos."],
     Electrolyte: ["Litre"], Shrouds: ["Nos."], "Cell Lifter": ["Nos."], "Battery Stand": ["Nos."], "Battery Terminal Box": ["Nos."],
@@ -179,25 +180,25 @@ const fixedUnits: Record<string, string[]> = {
     Washer: ["Nos."], Bolt: ["Nos."], Nut: ["Nos."], "Battery Charger": ["Nos."],
     "SPV (Solar Photovoltaic)": ["Nos."], "MC4 Connector (in Pairs)": ["Pair"], "Earthing Insulator": ["Nos."], Ferrule: ["Nos."],
 };
-export const getAllowedUnits = (categoryName: string, itemName: string, specifications: Record<string, string> = {}) => {
-    const item = findCatalogItem(categoryName, itemName);
+export const getAllowedUnits = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = ITEM_CATALOG) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
     if (item?.unitOptionsByField) {
         const [fieldKey, optionsByValue] = Object.entries(item.unitOptionsByField)[0] || [];
         return optionsByValue?.[specifications[fieldKey] || ""] || UNIT_OPTIONS;
     }
     return item?.unitOptions || fixedUnits[resolvedItemName(itemName)] || UNIT_OPTIONS;
 };
-export const getDefaultUnit = (categoryName: string, itemName: string, specifications: Record<string, string> = {}) => {
-    const item = findCatalogItem(categoryName, itemName);
+export const getDefaultUnit = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = ITEM_CATALOG) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
     if (item?.defaultUnitByField) {
         const [fieldKey, defaultsByValue] = Object.entries(item.defaultUnitByField)[0] || [];
         const configured = defaultsByValue?.[specifications[fieldKey] || ""];
         if (configured) return configured;
     }
-    return item?.defaultUnit || getAllowedUnits(categoryName, itemName, specifications)[0] || DEFAULT_UNIT;
+    return item?.defaultUnit || getAllowedUnits(categoryName, itemName, specifications, catalog)[0] || DEFAULT_UNIT;
 };
-export const getDefaultHsn = (categoryName: string, itemName: string, specifications: Record<string, string> = {}): string | undefined => {
-    const item = findCatalogItem(categoryName, itemName);
+export const getDefaultHsn = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = ITEM_CATALOG): string | undefined => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
     if (!item) return undefined;
     if (item.defaultHsnByField) {
         const [fieldKey, hsnByValue] = Object.entries(item.defaultHsnByField)[0] || [];
@@ -206,8 +207,8 @@ export const getDefaultHsn = (categoryName: string, itemName: string, specificat
     }
     return item.defaultHsn;
 };
-export const getConfiguredHsnCodes = (categoryName: string, itemName: string): string[] => {
-    const item = findCatalogItem(categoryName, itemName);
+export const getConfiguredHsnCodes = (categoryName: string, itemName: string, catalog: CatalogCategory[] = ITEM_CATALOG): string[] => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
     if (!item) return [];
     const codes = new Set<string>();
     if (item.defaultHsn) codes.add(item.defaultHsn);
@@ -218,8 +219,8 @@ export const getConfiguredHsnCodes = (categoryName: string, itemName: string): s
     }
     return [...codes];
 };
-export const getAllowedConversionPairs = (categoryName: string, itemName: string, specifications: Record<string, string> = {}) => {
-    const item = findCatalogItem(categoryName, itemName);
+export const getAllowedConversionPairs = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = ITEM_CATALOG) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
     if (!item) return undefined;
     if (item.conversionPairsByField) {
         const [fieldKey, pairsByValue] = Object.entries(item.conversionPairsByField)[0] || [];
@@ -227,9 +228,12 @@ export const getAllowedConversionPairs = (categoryName: string, itemName: string
     }
     return item.conversionPairs;
 };
-export const resolveCatalogItemByName = (name: string) => ITEM_CATALOG.flatMap(category => category.items).find(item => item.name === resolvedItemName(name));
-export const getItemMainCategory = (itemName: string, fallback?: string | null) => ITEM_CATALOG.find(category => category.items.some(item => item.name === resolvedItemName(itemName)))?.name || fallback || "AC Accessories";
-export const categoryForItem = (itemName: string) => ITEM_CATALOG.find(category => category.items.some(item => item.name === resolvedItemName(itemName)));
+export const resolveCatalogItemByName = (name: string, catalog: CatalogCategory[] = ITEM_CATALOG) =>
+    catalog.flatMap(category => category.items).find(item => item.name === resolvedItemName(name));
+export const getItemMainCategory = (itemName: string, fallback?: string | null, catalog: CatalogCategory[] = ITEM_CATALOG) =>
+    catalog.find(category => category.items.some(item => item.name === resolvedItemName(itemName)))?.name || fallback || "AC Accessories";
+export const categoryForItem = (itemName: string, catalog: CatalogCategory[] = ITEM_CATALOG) =>
+    catalog.find(category => category.items.some(item => item.name === resolvedItemName(itemName)));
 export const fieldIsVisible = (specifications: Record<string, string>, itemField: CatalogField) =>
     (!itemField.showWhen || specifications[itemField.showWhen.field] === itemField.showWhen.value)
     && (itemField.showWhenAll || []).every(condition => specifications[condition.field] === condition.value)

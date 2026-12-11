@@ -10,6 +10,7 @@ const methodPermission = (controller: Function, method: string) =>
 describe("Item Master API permission separation", () => {
     it.each([
         [AccountsInventoryItemsController, "list"],
+        [AccountsInventoryItemsController, "catalog"],
         [AccountsInventoryItemsController, "get"],
     ])("limits Accounts %s to read permission", (controller, method) => {
         expect(methodPermission(controller, method)).toEqual([{ module: "accounts.item-master", action: "read" }]);
@@ -17,13 +18,14 @@ describe("Item Master API permission separation", () => {
 
     it.each([
         [OperationsInventoryItemsController, "list"],
+        [OperationsInventoryItemsController, "catalog"],
         [OperationsInventoryItemsController, "get"],
     ])("limits Operations %s to read permission", (controller, method) => {
         expect(methodPermission(controller, method)).toEqual([{ module: "operations.item-master", action: "read" }]);
     });
 
     it.each([
-        ["list", "read"], ["conversionOptions", "read"], ["get", "read"],
+        ["list", "read"], ["catalog", "read"], ["conversionOptions", "read"], ["get", "read"],
         ["create", "create"], ["update", "update"], ["delete", "delete"],
     ])("protects Settings %s with master.item-master:%s", (method, action) => {
         expect(methodPermission(SettingsInventoryItemsController, method)).toEqual([{ module: "master.item-master", action }]);

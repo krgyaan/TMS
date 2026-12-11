@@ -29,17 +29,17 @@ export class ProjectDashboardController {
     }
 
     @Get(":id/overview")
-    getOverview(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getOverview(id);
+    getOverview(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getOverview(id, user);
     }
 
     @Get(":id/work-orders")
-    getWorkOrders(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getWorkOrders(id);
+    getWorkOrders(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getWorkOrders(id, user);
     }
 
     @Get(":id/imprests")
-    getImprests(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getImprests(id);
+    getImprests(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getImprests(id, user);
     }
 }

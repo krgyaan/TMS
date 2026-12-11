@@ -210,7 +210,15 @@ import { useTenderApproval } from '@/hooks/api/useTenderApprovals';
 import { compareRfqBatchOrder } from '@/modules/tendering/rfqs/helpers/rfqBatch';
 
 /** Local component for RFQ item with its responses (from RfqShowPage) */
-function RfqItemWithResponses({ rfq, index }: { rfq: Rfq; index: number }) {
+function RfqItemWithResponses({
+    rfq,
+    index,
+    responseHref,
+}: {
+    rfq: Rfq;
+    index: number;
+    responseHref?: (rfqId: number) => string;
+}) {
     const navigate = useNavigate();
     const { data: rfqResponsesData, isLoading: rfqResponsesLoading } = useRfqResponses(rfq.id);
     if (!rfq) return null;
@@ -267,7 +275,7 @@ function RfqItemWithResponses({ rfq, index }: { rfq: Rfq; index: number }) {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 text-[11px]"
-                                onClick={() => navigate(paths.tendering.rfqsResponseNew(rfq.id))}
+                                onClick={() => navigate((responseHref ?? paths.tendering.rfqsResponseNew)(rfq.id))}
                             >
                                 <Plus className="mr-1 h-3.5 w-3.5" />
                                 Record Response
@@ -311,13 +319,53 @@ function RfqItemWithResponses({ rfq, index }: { rfq: Rfq; index: number }) {
     );
 }
 
+/**
+ * Renders an ordered list of RFQ batches with their responses.
+ * Used by both the Tendering tender page and the Operations project dashboard.
+ */
+export function RfqList({
+    rfqs,
+    responseHref,
+    emptyMessage = 'No RFQ available yet.',
+}: {
+    rfqs: Rfq[] | undefined | null;
+    responseHref?: (rfqId: number) => string;
+    emptyMessage?: string;
+}) {
+    // Keep batch numbering consistent with buildRfqBatches (earliest createdAt, then ID).
+    const orderedRfqs = useMemo(() => [...(rfqs ?? [])].sort(compareRfqBatchOrder), [rfqs]);
+
+    if (orderedRfqs.length === 0) {
+        return (
+            <Card>
+                <CardContent className="pt-0">
+                    <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
+                        <FileText className="h-8 w-8 mb-2 opacity-50" />
+                        <p className="text-sm">{emptyMessage}</p>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            {orderedRfqs.map((rfq, index) => (
+                <RfqItemWithResponses
+                    key={rfq.id}
+                    rfq={rfq}
+                    index={index + 1}
+                    responseHref={responseHref}
+                />
+            ))}
+        </div>
+    );
+}
+
 /** Self-fetching section that renders multiple RFQs + Responses */
 export function RfqSection({ tenderId }: { tenderId: number | null }) {
     const { data: approvalData } = useTenderApproval(tenderId);
     const { data: rfqData, isLoading } = useRfqByTenderId(tenderId);
-
-    // Keep batch numbering consistent with buildRfqBatches (earliest createdAt, then ID).
-    const orderedRfqs = useMemo(() => [...(rfqData ?? [])].sort(compareRfqBatchOrder), [rfqData]);
 
     if (!approvalData?.rfqRequired) {
         return (
@@ -346,28 +394,5 @@ export function RfqSection({ tenderId }: { tenderId: number | null }) {
         );
     }
 
-    if (!rfqData || rfqData.length === 0) {
-        return (
-            <Card>
-                <CardContent className="pt-0">
-                    <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
-                        <FileText className="h-8 w-8 mb-2 opacity-50" />
-                        <p className="text-sm">No RFQ available for this tender yet.</p>
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    return (
-        <div className="space-y-4">
-            {orderedRfqs.map((rfq, index) => (
-                <RfqItemWithResponses
-                    key={rfq.id}
-                    rfq={rfq}
-                    index={index + 1}
-                />  
-            ))}
-        </div>
-    );
+    return <RfqList rfqs={rfqData} emptyMessage="No RFQ available for this tender yet." />;
 }

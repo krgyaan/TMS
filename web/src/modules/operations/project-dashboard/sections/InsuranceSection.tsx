@@ -3,14 +3,13 @@ import { createActionColumnRenderer } from "@/components/data-grid/renderers/Act
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useProjectInsurancePolicies } from "@/hooks/api/useProjectInsurance";
-import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { projectsDashboardKeys, useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { projectMasterService } from "@/services/api/projects-master.service";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -19,7 +18,7 @@ import type { InsurancePolicyRow } from "@/modules/insurance/helpers/insurance.t
 import type { ColDef } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { Eye, Plus, RefreshCcw } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -29,6 +28,13 @@ import {
     TOTAL_CATEGORIES,
     type InsuranceChecklistRow,
 } from "../helpers/projectInsurance.types";
+import { isBlockingOverviewError } from "../helpers/overviewDisplay";
+import {
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "../workspace/WorkspaceSectionState";
 
 const STATUS_BADGE_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline" | "success"> = {
     Active: "success",
@@ -60,15 +66,33 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
     const { user } = useAuth();
     const canToggle = user?.role?.name === "Admin" || user?.role?.name === "Super User";
 
-    const { data, isLoading } = useProjectInsurancePolicies(projectId ?? 0);
-    const { data: overview } = useProjectOverview(projectId!);
-    const insuranceRequired = overview?.project?.insuranceRequired ?? true;
-    const insuranceRequiredRemark = overview?.project?.insuranceRequiredRemark ?? "";
+    const { data, isLoading, isError, error, refetch } = useProjectInsurancePolicies(projectId ?? 0);
+    const {
+        data: overview,
+        isError: isOverviewError,
+        error: overviewError,
+    } = useProjectOverview(projectId!);
+    const overviewBlocking =
+        isOverviewError &&
+        (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking
+        ? true
+        : overview?.project?.insuranceRequired ?? true;
+    const insuranceRequiredRemark = overviewBlocking
+        ? ""
+        : overview?.project?.insuranceRequiredRemark ?? "";
 
     const [remarkOpen, setRemarkOpen] = useState(false);
     const [pendingValue, setPendingValue] = useState<boolean | null>(null);
     const [remark, setRemark] = useState(insuranceRequiredRemark);
     const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!overviewBlocking) return;
+        setRemarkOpen(false);
+        setPendingValue(null);
+        setRemark("");
+    }, [overviewBlocking]);
 
     const policies = useMemo(() => data ?? [], [data]);
 
@@ -85,7 +109,7 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                 insuranceRequired: true,
                 insuranceRequiredRemark: null,
             });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
+            await queryClient.invalidateQueries({ queryKey: projectsDashboardKeys.overview(projectId) });
             toast.success("Insurance requirement enabled");
         } catch {
             toast.error("Failed to update insurance requirement");
@@ -102,7 +126,7 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                 insuranceRequired: false,
                 insuranceRequiredRemark: remark || null,
             });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
+            await queryClient.invalidateQueries({ queryKey: projectsDashboardKeys.overview(projectId) });
             setRemarkOpen(false);
             setPendingValue(null);
             toast.success("Insurance requirement disabled");
@@ -275,55 +299,71 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={5} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Insurance"
+                description="Project insurance checklist and policies"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
             <CardHeader className="pb-4">
-                <div className="flex items-center justify-between gap-2">
-                    <div>
-                        <CardTitle className="text-base font-semibold">Insurance</CardTitle>
-                        <CardDescription>
-                            {coveredCount} of {TOTAL_CATEGORIES} insurance types covered
-                        </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        {canToggle && (
-                            <div className="flex items-center gap-2 border rounded-md px-3 py-1.5">
-                                <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-                                    WC Policy Required
-                                </span>
-                                <Switch
-                                    checked={insuranceRequired}
-                                    onCheckedChange={handleToggle}
-                                    disabled={saving}
-                                />
-                            </div>
-                        )}
-                        <Badge variant={coveredCount === TOTAL_CATEGORIES ? "success" : "secondary"}>
-                            {coveredCount}/{TOTAL_CATEGORIES}
-                        </Badge>
-                        <CardAction>
-                            <Button size="sm" variant="default" onClick={() => navigate(paths.operations.raiseProjectInsuranceForm(projectId))}>
+                <WorkspaceSectionHeader
+                    title="Insurance"
+                    description={`${coveredCount} of ${TOTAL_CATEGORIES} insurance types covered`}
+                    actions={
+                        <>
+                            {canToggle && (
+                                <div className="flex items-center gap-2 rounded-md border px-3 py-1.5">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        WC Policy Required
+                                    </span>
+                                    <Switch
+                                        checked={insuranceRequired}
+                                        onCheckedChange={handleToggle}
+                                        disabled={saving || overviewBlocking}
+                                    />
+                                </div>
+                            )}
+                            <Badge
+                                variant={
+                                    coveredCount === TOTAL_CATEGORIES
+                                        ? "success"
+                                        : "secondary"
+                                }
+                            >
+                                {coveredCount}/{TOTAL_CATEGORIES}
+                            </Badge>
+                            <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                    navigate(
+                                        paths.operations.raiseProjectInsuranceForm(
+                                            projectId,
+                                        ),
+                                    )
+                                }
+                            >
                                 <Plus className="mr-1.5 h-4 w-4" />
                                 Add Insurance
                             </Button>
-                        </CardAction>
-                    </div>
-                </div>
+                        </>
+                    }
+                />
             </CardHeader>
-            <CardContent className="pt-0">
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
                 <DataTable
                     data={checklistRows}
                     columnDefs={insuranceColumns}

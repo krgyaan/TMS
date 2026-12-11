@@ -45,7 +45,8 @@ const Dashboard = () => {
                             .filter(
                                 action =>
                                     (action.title !== "New Tender" || isTenderingTeam) &&
-                                    (action.title !== "New Work Order" || isAdmin || isSuperUser),
+                                    (action.title !== "New Work Order" || isAdmin || isSuperUser) &&
+                                    (!action.permission || canRead(action.permission)),
                             )
                             .map((action) => (
                             <QuickActionCard

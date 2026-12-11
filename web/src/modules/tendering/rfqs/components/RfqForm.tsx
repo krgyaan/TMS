@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type Resolver, type SubmitHandler, useForm, useFieldArray } from 'react-hook-form';
@@ -32,7 +32,7 @@ import { useCreateRfq, useRfqByTenderId, useUpdateRfq } from '@/hooks/api/useRfq
 // import { useRfqVendors } from '@/hooks/api/useRfqs';
 import { useVendorOrganizationsWithRelations } from '@/hooks/api/useVendorOrganizations';
 import { useRfqResponses } from '@/hooks/api/useRfqResponses';
-import type { Rfq, RfqDashboardRow } from '../helpers/rfq.types';
+import type { ProjectRfqContext, Rfq, RfqDashboardRow } from '../helpers/rfq.types';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/hooks/useFormatedDate';
 import { ItemCodeCombobox } from '@/components/inventory/ItemCodeCombobox';
@@ -82,23 +82,30 @@ const RfqFormSchema = z.object({
 type FormValues = z.infer<typeof RfqFormSchema>;
 
 interface RfqFormProps {
-    tenderData: RfqDashboardRow; // Contains tenderNo, tenderName, rfqTo, etc.
+    tenderData?: RfqDashboardRow; // Contains tenderNo, tenderName, rfqTo, etc.
+    projectContext?: ProjectRfqContext; // Operations mode
     initialData?: Rfq; // For Edit Mode
 }
 
-export function RfqForm({ tenderData, initialData }: RfqFormProps) {
+export function RfqForm({ tenderData, projectContext, initialData }: RfqFormProps) {
     const navigate = useNavigate();
     const createRfq = useCreateRfq();
     const updateRfq = useUpdateRfq();
     const params = useParams();
-    const tenderId = params.tenderId ? Number(params.tenderId) : null;
+    const isProjectRfq = !!projectContext;
+    const tenderId = params.tenderId
+        ? Number(params.tenderId)
+        : (tenderData?.tenderId ?? null);
 
     // const { data: allowedVendors, isLoading: isLoadingVendors } = useRfqVendors(tenderData.rfqTo);
     const { data: allVendorOrganizations, isLoading: isLoadingVendors, error: vendorOrgsError } = useVendorOrganizationsWithRelations(true);
-    const { data: rfqs } = useRfqByTenderId(tenderId);
+    const { data: tenderRfqs } = useRfqByTenderId(isProjectRfq ? null : tenderId);
+    const rfqs = isProjectRfq ? projectContext?.rfqs : tenderRfqs;
 
     const isEditMode = !!initialData;
-    const isSubmitting = createRfq.isPending || updateRfq.isPending;
+    const [projectSubmitting, setProjectSubmitting] = useState(false);
+    const isSubmitting = createRfq.isPending || updateRfq.isPending || projectSubmitting;
+    const contextDueDate = projectContext?.dueDate ?? tenderData?.dueDate;
 
     const latestRfq = useMemo(() => {
         if (!rfqs || rfqs.length === 0) return null;
@@ -110,7 +117,7 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
     const form = useForm<FormValues>({
         resolver: zodResolver(RfqFormSchema) as Resolver<FormValues>,
         defaultValues: {
-            dueDate: tenderData?.dueDate ? new Date(tenderData.dueDate) : undefined,
+            dueDate: contextDueDate ? new Date(contextDueDate) : undefined,
             items: [{ requirement: '', unit: '', qty: undefined, inventoryItemId: null, itemCode: '', hsnSac: '' }],
             vendorRows: [],
             docList: '',
@@ -139,18 +146,18 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
         name: "vendorRows"
     });
 
-    // Compute initial due date from tender data
+    // Compute initial due date from the tender/project data
     const initialDueDate = useMemo(() => {
-        if (!isEditMode && tenderData?.dueDate) {
-            if (tenderData.dueDate instanceof Date) {
-                return isNaN(tenderData.dueDate.getTime()) ? undefined : tenderData.dueDate;
-            } else if (typeof tenderData.dueDate === 'string') {
-                const date = new Date(tenderData.dueDate);
+        if (!isEditMode && contextDueDate) {
+            if (contextDueDate instanceof Date) {
+                return isNaN(contextDueDate.getTime()) ? undefined : contextDueDate;
+            } else if (typeof contextDueDate === 'string') {
+                const date = new Date(contextDueDate);
                 return isNaN(date.getTime()) ? undefined : date;
             }
         }
         return undefined;
-    }, [isEditMode, tenderData?.dueDate]);
+    }, [isEditMode, contextDueDate]);
 
     // Initialize due date from tender data when creating new RFQ
     useEffect(() => {
@@ -268,7 +275,6 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
         ];
 
         const payload = {
-            tenderId: tenderData.tenderId,
             dueDate: values.dueDate.toISOString(),
             docList: values.docList,
             requestedOrganization: uniqueOrgIds,
@@ -283,15 +289,27 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
         };
 
         try {
-            if (isEditMode && initialData) {
-                await updateRfq.mutateAsync({ id: initialData.id, data: payload });
-            } else {
-                await createRfq.mutateAsync(payload);
+            if (projectContext) {
+                setProjectSubmitting(true);
+                if (isEditMode && initialData) {
+                    await projectContext.update(initialData.id, payload);
+                } else {
+                    await projectContext.create({ ...payload, projectId: projectContext.projectId });
+                }
+            } else if (tenderData) {
+                const tenderPayload = { tenderId: tenderData.tenderId, ...payload };
+                if (isEditMode && initialData) {
+                    await updateRfq.mutateAsync({ id: initialData.id, data: tenderPayload });
+                } else {
+                    await createRfq.mutateAsync(tenderPayload);
+                }
             }
             // Navigate back
             navigate(-1);
         } catch (error) {
             console.error("Error submitting RFQ", error);
+        } finally {
+            setProjectSubmitting(false);
         }
     };
 
@@ -449,25 +467,48 @@ export function RfqForm({ tenderData, initialData }: RfqFormProps) {
                     <div className="space-y-1">
                         <CardTitle>{isEditMode ? 'Edit' : 'Create'} RFQ</CardTitle>
                         <CardDescription>
-                            Configure requirements and select vendors for this tender.
-                            {/* Tender Info Summary */}
+                            Configure requirements and select vendors for this {isProjectRfq ? 'project' : 'tender'}.
+                            {/* Tender / Project Info Summary */}
                             <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-sm bg-background p-3 rounded-md border">
-                                <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Number</span>
-                                    <span className="font-medium">{tenderData.tenderNo}</span>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Name</span>
-                                    <span className="font-medium">{tenderData.tenderName}</span>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Item Name</span>
-                                    <span className="font-medium">{tenderData.itemName}</span>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Due Date</span>
-                                    <span className="font-medium">{formatDateTime(tenderData.dueDate)}</span>
-                                </div>
+                                {isProjectRfq ? (
+                                    <>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Project Code</span>
+                                            <span className="font-medium">{projectContext?.projectCode || '—'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Project Name</span>
+                                            <span className="font-medium">{projectContext?.projectName || '—'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Team</span>
+                                            <span className="font-medium">{projectContext?.teamName || '—'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">RFQ Due Date</span>
+                                            <span className="font-medium">{contextDueDate ? formatDateTime(contextDueDate) : '—'}</span>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Number</span>
+                                            <span className="font-medium">{tenderData?.tenderNo}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Name</span>
+                                            <span className="font-medium">{tenderData?.tenderName}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Item Name</span>
+                                            <span className="font-medium">{tenderData?.itemName}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-muted-foreground block text-xs uppercase font-bold">Tender Due Date</span>
+                                            <span className="font-medium">{formatDateTime(tenderData?.dueDate)}</span>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </CardDescription>
                     </div>

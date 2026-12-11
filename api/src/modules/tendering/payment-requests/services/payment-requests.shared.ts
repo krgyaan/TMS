@@ -43,6 +43,7 @@ export const APPROVED_STATUSES = [
     BT_STATUSES.SETTLED_WITH_PROJECT,
     PORTAL_STATUSES.SETTLED_WITH_PROJECT,
     BG_STATUSES.BG_CREATED,
+    'BOND_CREATED',
     BG_STATUSES.FDR_DETAILS_CAPTURED,
     BG_STATUSES.FOLLOWUP_INITIATED,
     BG_STATUSES.EXTENSION_REQUESTED,
@@ -175,6 +176,10 @@ export function getTabSqlCondition(tab: string) {
                 tenderExistsAndAmountPositive,
                 or(
                     and(eq(paymentInstruments.action, 1), eq(paymentInstruments.status, 'ACCOUNTS_FORM_ACCEPTED')),
+                    and(
+                        eq(paymentInstruments.instrumentType, 'Surety Bond'),
+                        inArray(paymentInstruments.status, ['ACCOUNTS_FORM_ACCEPTED', 'BOND_CREATED'])
+                    ),
                     and(eq(paymentInstruments.action, 2), eq(paymentInstruments.status, 'FOLLOWUP_INITIATED'), inArray(paymentInstruments.instrumentType, ['DD', 'FDR', 'Cheque', 'Bank Transfer', 'Portal Payment'])),
                     and(
                         eq(paymentInstruments.instrumentType, 'BG'),
@@ -224,6 +229,7 @@ function deriveDisplayStatus(instrumentStatus: string | null): string {
     if (!instrumentStatus) return 'Pending';
     
     if (instrumentStatus === 'FOLLOWUP_INITIATED') return 'Followup';
+    if (instrumentStatus === 'BOND_CREATED') return 'Bond Created';
     if (APPROVED_STATUSES.some(s => instrumentStatus === s)) return 'Approved';
     if (RETURNED_STATUSES.some(s => instrumentStatus === s)) return 'Returned';
     if (instrumentStatus.includes('REJECTED')) return 'Rejected';
@@ -247,6 +253,8 @@ export function extractAmountFromDetails(mode: string, details: any): number {
         'CHEQUE': 'chequeAmount',
         'BANK_TRANSFER': 'btAmount',
         'PORTAL': 'portalAmount',
+        'SURETY_BOND': 'sbAmount',
+        'SB': 'sbAmount',
     };
     
     const amountKey = amountMap[mode];
