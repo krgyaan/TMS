@@ -36,7 +36,7 @@ export const validateCatalogItemValues = (
         if (itemName === "Torque Wrench" && itemField.key === "torqueRange" && (trimmed.length > 12 || !/^\d+(?:-\d+)?$/.test(trimmed))) return "Torque Range must be a number or number-number, up to 12 characters";
         if (itemName === "Battery Stand" && itemField.key === "colourCode" && trimmed && (trimmed.length > 12 || !/^[A-Za-z0-9 -]+$/.test(trimmed))) return "Colour Code must be at most 12 letters, numbers, spaces or hyphens";
         if (itemField.kind === "select" && !itemField.options?.some(option => option.value === trimmed)) {
-            const matchesLegacyStoredValue = existingSpecifications[itemField.key]?.trim() === trimmed;
+            const matchesLegacyStoredValue = existingSpecificationKeys[itemField.key]?.trim() === trimmed;
             if (!matchesLegacyStoredValue) return `${itemField.label} has an invalid option`;
         }
         if (itemField.kind === "number") {
