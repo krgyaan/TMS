@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, gt, inArray, or } from "drizzle-orm";
-import { readFile } from "fs/promises";
+import { access, readFile } from "fs/promises";
 import { join } from "path";
 
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import { users } from "@/db/schemas";
+import { tenderInfos, users } from "@/db/schemas";
 import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
@@ -83,7 +83,14 @@ interface VendorDocument {
     oeEmail: string | null;
     shipToName: string | null;
     shippingAddress: string | null;
+    sellerAddress: string | null;
+    terms: Array<{ field?: string | null; value?: string | null }>;
+    tenderNo: string | null;
+    tenderName: string | null;
     raisedBy: number | null;
+    requesterName: string | null;
+    requesterEmail: string | null;
+    requesterPhone: string | null;
     team: number | null;
     approved: boolean | null;
     /** Union of TL and Accounts choices, used for sending. */
@@ -170,6 +177,22 @@ export class VendorDispatchService {
                 throw new BadRequestException(`No PDF has been generated for this ${label} yet`);
             }
 
+            // Always use the newest stored version, and fail before any channel sends
+            // if that file is not on disk (otherwise the mail would go out unattached).
+            const pdfAbsolutePath = join(process.cwd(), "uploads", doc.pdfPath);
+            let pdfBase64: string | null = null;
+            try {
+                if (numbers.length > 0) {
+                    pdfBase64 = (await readFile(pdfAbsolutePath)).toString("base64");
+                } else {
+                    await access(pdfAbsolutePath);
+                }
+            } catch {
+                throw new BadRequestException(
+                    `The latest ${label} PDF is not available on the server. Regenerate the PDF and try again.`
+                );
+            }
+
             const fromUserId = doc.raisedBy ?? sentBy ?? null;
             if (fromUserId == null) {
                 throw new BadRequestException(`No sender found for this ${label}`);
@@ -204,36 +227,26 @@ export class VendorDispatchService {
                 }
             }
 
-            if (numbers.length > 0) {
-                let document: { base64: string; mimetype: string; filename: string; caption: string } | null = null;
-                try {
-                    const pdf = (await readFile(join(process.cwd(), "uploads", doc.pdfPath))).toString("base64");
-                    document = {
-                        base64: pdf,
-                        mimetype: "application/pdf",
-                        filename: this.pdfFilename(doc),
-                        caption: this.copyCaption(doc),
-                    };
-                } catch (error) {
-                    // The mail above may already be queued, so a missing PDF must not abort the result.
-                    result.failures.push(`whatsapp: could not read the ${label} PDF (${errorMessage(error)})`);
-                    this.logger.warn(`${label} #${id} vendor copy PDF could not be read: ${errorMessage(error)}`);
-                }
-                if (document) {
-                    for (const [index, number] of numbers.entries()) {
-                        if (index > 0) await wait(WHATSAPP_GAP_MS);
-                        try {
-                            await this.sendWhatsappDocument(number, document, {
-                                eventType,
-                                referenceType,
-                                referenceId: id,
-                                sentBy: sentBy ?? fromUserId,
-                                metadata: { docType },
-                            });
-                            result.whatsappSent += 1;
-                        } catch (error) {
-                            result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
-                        }
+            if (numbers.length > 0 && pdfBase64) {
+                const document = {
+                    base64: pdfBase64,
+                    mimetype: "application/pdf",
+                    filename: this.pdfFilename(doc),
+                    caption: this.copyCaption(doc),
+                };
+                for (const [index, number] of numbers.entries()) {
+                    if (index > 0) await wait(WHATSAPP_GAP_MS);
+                    try {
+                        await this.sendWhatsappDocument(number, document, {
+                            eventType,
+                            referenceType,
+                            referenceId: id,
+                            sentBy: sentBy ?? fromUserId,
+                            metadata: { docType },
+                        });
+                        result.whatsappSent += 1;
+                    } catch (error) {
+                        result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
                     }
                 }
             }
@@ -424,6 +437,8 @@ export class VendorDispatchService {
             })),
         ].sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
 
+        const pdfAvailable = await this.pdfExists(doc.pdfPath);
+
         return {
             docType,
             id,
@@ -437,7 +452,7 @@ export class VendorDispatchService {
             },
             // Rejection stays available after approval until money moves or a vendor invoice arrives.
             rejectBlockedReason: paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
-            pendingReason: this.pendingReason(doc),
+            pendingReason: this.pendingReason(doc, pdfAvailable),
             trail,
         };
     }
@@ -447,10 +462,20 @@ export class VendorDispatchService {
      * nothing to explain: the copy went out, Accounts has not approved the document
      * yet (the approval sends it), or no recipients were saved.
      */
-    private pendingReason(doc: VendorDocument): "no_pdf" | "not_sent" | null {
+    private pendingReason(doc: VendorDocument, pdfAvailable: boolean): "no_pdf" | "not_sent" | null {
         if (doc.copySentAt || doc.approved !== true) return null;
         if (doc.savedEmails.length === 0 && doc.savedNumbers.length === 0) return null;
-        return doc.pdfPath ? "not_sent" : "no_pdf";
+        return pdfAvailable ? "not_sent" : "no_pdf";
+    }
+
+    private async pdfExists(relativePath: string | null): Promise<boolean> {
+        if (!relativePath) return false;
+        try {
+            await access(join(process.cwd(), "uploads", relativePath));
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     // ---- Loading ----
@@ -473,6 +498,8 @@ export class VendorDispatchService {
 
             const emailStore = readRecipientStore(po.vendorSendEmails);
             const numberStore = readRecipientStore(po.vendorSendNumbers);
+            const creator = po.poRaisedBy != null ? await this.loadUser(po.poRaisedBy) : null;
+            const tender = po.tenderId != null ? await this.loadTender(po.tenderId) : null;
 
             return {
                 docType,
@@ -487,7 +514,14 @@ export class VendorDispatchService {
                 oeEmail: po.contactPersonEmail,
                 shipToName: po.shipToName,
                 shippingAddress: po.shippingAddress,
+                sellerAddress: po.sellerAddress,
+                terms: Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [],
+                tenderNo: tender?.tenderNo ?? null,
+                tenderName: tender?.tenderName ?? null,
                 raisedBy: po.poRaisedBy,
+                requesterName: creator?.name ?? po.contactPersonName,
+                requesterEmail: creator?.email ?? po.contactPersonEmail,
+                requesterPhone: creator?.mobile ?? po.contactPersonPhone,
                 team: po.team,
                 approved: po.poApproved,
                 savedEmails: recipientEmails(emailStore),
@@ -531,6 +565,8 @@ export class VendorDispatchService {
 
         const emailStore = readRecipientStore(wo.vendorSendEmails);
         const numberStore = readRecipientStore(wo.vendorSendNumbers);
+        const creator = wo.woRaisedBy != null ? await this.loadUser(wo.woRaisedBy) : null;
+        const tender = wo.tenderId != null ? await this.loadTender(wo.tenderId) : null;
 
         return {
             docType,
@@ -545,7 +581,14 @@ export class VendorDispatchService {
             oeEmail: wo.contactPersonEmail,
             shipToName: wo.shipToName,
             shippingAddress: wo.shippingAddress,
+            sellerAddress: wo.sellerAddress,
+            terms: Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [],
+            tenderNo: tender?.tenderNo ?? null,
+            tenderName: tender?.tenderName ?? null,
             raisedBy: wo.woRaisedBy,
+            requesterName: creator?.name ?? wo.contactPersonName,
+            requesterEmail: creator?.email ?? wo.contactPersonEmail,
+            requesterPhone: creator?.mobile ?? wo.contactPersonPhone,
             team: wo.team,
             approved: wo.woApproved,
             savedEmails: recipientEmails(emailStore),
@@ -571,6 +614,24 @@ export class VendorDispatchService {
                 totalAmount: charge.totalAmount,
             })),
         };
+    }
+
+    private async loadUser(userId: number) {
+        const [user] = await this.db
+            .select({ name: users.name, email: users.email, mobile: users.mobile })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+        return user ?? null;
+    }
+
+    private async loadTender(tenderId: number) {
+        const [tender] = await this.db
+            .select({ tenderNo: tenderInfos.tenderNo, tenderName: tenderInfos.tenderName })
+            .from(tenderInfos)
+            .where(eq(tenderInfos.id, tenderId))
+            .limit(1);
+        return tender ?? null;
     }
 
     private async loadPaymentRequest(docType: VendorDocType, id: number, paymentRequestId: number): Promise<PaymentRow> {
@@ -751,7 +812,17 @@ export class VendorDispatchService {
 
         return {
             ...this.documentHeader(doc),
+            docShortLabel: doc.docType === "po" ? "PO" : "WO",
             docDate: formatDate(doc.docDate),
+            tenderRef: [doc.tenderNo, doc.tenderName].filter(Boolean).join(" – "),
+            billingAddress: doc.sellerAddress?.trim() || "-",
+            shippingAddress:
+                [doc.shipToName, doc.shippingAddress].filter(value => !!value?.trim()).join(", ") || "-",
+            deliveryTime: this.termValue(doc.terms, ["Delivery Period", "Delivery Time"]),
+            paymentTerms: this.termValue(doc.terms, ["Payment Terms"]),
+            requesterName: doc.requesterName ?? "",
+            requesterEmail: doc.requesterEmail ?? "",
+            requesterPhone: doc.requesterPhone ?? "",
             items: doc.items.map(item => ({
                 description: item.description ?? "",
                 qty: Number(item.qty),
@@ -773,8 +844,18 @@ export class VendorDispatchService {
             totalGst: money(totalGst),
             grandTotal: money(grandTotal),
             shipToName: doc.shipToName ?? "",
-            shippingAddress: doc.shippingAddress ?? "",
         };
+    }
+
+    /** First non-empty terms entry matching one of the given field names. */
+    private termValue(terms: VendorDocument["terms"], fieldNames: string[]): string {
+        const wanted = fieldNames.map(name => name.toLowerCase());
+        const entry = terms.find(term => {
+            const field = String(term.field ?? "").trim().toLowerCase();
+            const value = String(term.value ?? "").trim();
+            return wanted.includes(field) && value !== "";
+        });
+        return String(entry?.value ?? "").trim() || "-";
     }
 
     private paymentData(doc: VendorDocument, payment: PaymentRow) {

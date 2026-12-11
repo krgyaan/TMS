@@ -1,4 +1,6 @@
 /// <reference types="jest" />
+import { mkdir, unlink, writeFile } from "fs/promises";
+import { join } from "path";
 import { BadRequestException } from "@nestjs/common";
 
 import { VendorDispatchService } from "./vendor-dispatch.service";
@@ -44,6 +46,17 @@ function createMockDb(selectQueue: any[][]) {
     return { db, updateCalls };
 }
 
+const TEST_PDF = "operations/po/__vendor_dispatch_test__.pdf";
+
+beforeAll(async () => {
+    await mkdir(join(process.cwd(), "uploads", "operations", "po"), { recursive: true });
+    await writeFile(join(process.cwd(), "uploads", TEST_PDF), "%PDF-1.4\n% test fixture\n");
+});
+
+afterAll(async () => {
+    await unlink(join(process.cwd(), "uploads", TEST_PDF)).catch(() => undefined);
+});
+
 const basePo = {
     id: 42,
     poNumber: "PO/42",
@@ -62,7 +75,7 @@ const basePo = {
     vendorSendEmails: ["v@x.com"],
     vendorSendNumbers: [],
     vendorCopySentAt: null,
-    generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: "operations/po/PO42.pdf", hash: "hash" } },
+    generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: TEST_PDF, hash: "hash" } },
 };
 
 const paymentRow = {
@@ -79,10 +92,12 @@ const paymentRow = {
 
 function build(selectQueue: any[][], poOverrides: Record<string, unknown> = {}) {
     const po = { ...basePo, ...poOverrides };
+    const creator = po.poRaisedBy != null ? [[{ name: "Creator Name", email: "creator@x.com", mobile: "9000000009" }]] : [];
     const { db, updateCalls } = createMockDb([
         [po], // loadDocument: PO
         [], // products
         [], // charges
+        ...creator, // requester
         ...selectQueue,
     ]);
     const notifications = { send: jest.fn().mockResolvedValue({ success: true, emailLogId: 1 }) };
@@ -134,7 +149,7 @@ describe("VendorDispatchService.sendCopy", () => {
             fromUserId: 99,
             to: [{ type: "emails", emails: ["v@x.com"] }],
             template: "vendor-document-copy",
-            attachments: { files: ["operations/po/PO42.pdf"] },
+            attachments: { files: [TEST_PDF] },
         });
         expect(request.data).not.toHaveProperty("tdsDeducted");
         expect(request.data).not.toHaveProperty("amountAfterTds");
@@ -153,6 +168,42 @@ describe("VendorDispatchService.sendCopy", () => {
         );
     });
 
+    it("fills the tender reference, billing address, terms and requester in the copy", async () => {
+        const { service, notifications } = build(
+            [
+                [{ tenderNo: "T/2026/1", tenderName: "Solar Tender" }], // tender lookup
+                [], // already-sent emails
+                [], // already-sent numbers
+                [{ team: 1, primaryTeamId: 1 }], // buildCc: creator team
+            ],
+            {
+                tenderId: 7,
+                sellerAddress: "Vendor Street 1",
+                shipToName: "Site",
+                shippingAddress: "Site Address",
+                termsAndConditions: [
+                    { field: "Delivery Period", value: "2 Weeks" },
+                    { field: "Payment Terms", value: "30% Advance" },
+                ],
+            },
+        );
+
+        await service.sendCopy("po", 42, 10);
+
+        const data = notifications.send.mock.calls[0][0].data;
+        expect(data).toMatchObject({
+            docShortLabel: "PO",
+            tenderRef: "T/2026/1 – Solar Tender",
+            billingAddress: "Vendor Street 1",
+            shippingAddress: "Site, Site Address",
+            deliveryTime: "2 Weeks",
+            paymentTerms: "30% Advance",
+            requesterName: "Creator Name",
+            requesterEmail: "creator@x.com",
+            requesterPhone: "9000000009",
+        });
+    });
+
     it("does not send again to recipients that already received the copy", async () => {
         const { service, notifications } = build([
             [{ toEmails: ["v@x.com"] }], // already-sent emails
@@ -163,21 +214,34 @@ describe("VendorDispatchService.sendCopy", () => {
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
-    it("reports a missing PDF instead of aborting the whole send", async () => {
+    it("attaches the newest PDF version", async () => {
         const { service, notifications } = build(
             [
                 [], // already-sent emails
                 [], // already-sent numbers
                 [{ team: 1, primaryTeamId: 1 }], // buildCc
             ],
-            { vendorSendEmails: [], vendorSendNumbers: ["919876543210"] },
+            {
+                generatedPdfVersions: {
+                    "v-2026-11-01_10-00-00": { path: "operations/po/old.pdf", hash: "old" },
+                    "v-2026-12-05_10-00-00": { path: TEST_PDF, hash: "new" },
+                },
+            },
         );
 
-        const result = await service.sendCopy("po", 42, 10);
+        await service.sendCopy("po", 42, 10);
 
-        expect(result.status).toBe("sent");
-        expect(result.whatsappSent).toBe(0);
-        expect(result.failures.join(" ")).toContain("could not read");
+        expect(notifications.send.mock.calls[0][0].attachments).toEqual({ files: [TEST_PDF] });
+    });
+
+    it("refuses to send when the latest PDF file is missing", async () => {
+        const { service, notifications } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
+            generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: "hash" } },
+        });
+
+        await expect(service.sendCopy("po", 42, 10)).rejects.toThrow(
+            /latest Purchase Order PDF is not available/,
+        );
         expect(notifications.send).not.toHaveBeenCalled();
     });
 });
@@ -195,6 +259,15 @@ describe("VendorDispatchService.getStatus", () => {
         const { service } = load({ poApproved: true });
 
         await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: "not_sent" });
+    });
+
+    it("reports no_pdf when the recorded PDF file is missing on disk", async () => {
+        const { service } = load({
+            poApproved: true,
+            generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: "x" } },
+        });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: "no_pdf" });
     });
 
     it("clears the reason once the copy is sent", async () => {
