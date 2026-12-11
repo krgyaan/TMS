@@ -41,6 +41,7 @@ export const paymentRequestsKey = {
     byTenderId: (tenderId: number) => [...paymentRequestsKey.byTender(), tenderId] as const,
     byProject: () => [...paymentRequestsKey.all, 'by-project'] as const,
     byProjectId: (projectId: number) => [...paymentRequestsKey.byProject(), projectId] as const,
+    allProjectBiRequests: () => [...paymentRequestsKey.all, 'project-bi-requests'] as const,
     tenderPaymentDetails: (tenderId: number) => ['tender', 'payment-details', tenderId] as const,
     instrumentDetails: (id: number) => [...paymentRequestsKey.all, 'instrument-details', id] as const,
     suretyBondDocuments: (instrumentId: number) => [...paymentRequestsKey.all, 'surety-bond-documents', instrumentId] as const,
@@ -147,6 +148,13 @@ export const useProjectBiRequests = (projectId: number) => {
         queryKey: paymentRequestsKey.byProjectId(projectId),
         queryFn: () => paymentRequestsService.getByProjectId(projectId),
         enabled: !!projectId,
+    });
+};
+
+export const useAllProjectBiRequests = () => {
+    return useQuery({
+        queryKey: paymentRequestsKey.allProjectBiRequests(),
+        queryFn: () => paymentRequestsService.getProjectBiRequests(),
     });
 };
 

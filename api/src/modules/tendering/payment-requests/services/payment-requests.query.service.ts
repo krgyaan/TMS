@@ -737,6 +737,102 @@ export class PaymentRequestsQueryService {
         };
     }
 
+    /**
+     * Global list of BI requests raised from the project dashboard.
+     * Mirrors getByProject() but aggregates every project and keeps only
+     * requests that carry at least one BI instrument (BG / FDR / DD).
+     */
+    async getAllProjectBiRequests() {
+        const requests = await this.db
+            .select({
+                id: paymentRequests.id,
+                tenderId: paymentRequests.tenderId,
+                projectId: paymentRequests.projectId,
+                type: paymentRequests.type,
+                tenderNo: paymentRequests.tenderNo,
+                projectName: paymentRequests.projectName,
+                dueDate: paymentRequests.dueDate,
+                requestedBy: paymentRequests.requestedBy,
+                requestedByName: users.name,
+                purpose: paymentRequests.purpose,
+                amountRequired: paymentRequests.amountRequired,
+                status: paymentRequests.status,
+                remarks: paymentRequests.remarks,
+                createdAt: paymentRequests.createdAt,
+                updatedAt: paymentRequests.updatedAt,
+            })
+            .from(paymentRequests)
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .where(sql`${paymentRequests.projectId} IS NOT NULL`)
+            .orderBy(desc(paymentRequests.createdAt));
+
+        if (requests.length === 0) return { requests: [] };
+
+        const prInstruments = await this.db
+            .select({
+                id: paymentInstruments.id,
+                requestId: paymentInstruments.requestId,
+                instrumentType: paymentInstruments.instrumentType,
+                purpose: paymentInstruments.purpose,
+                amount: paymentInstruments.amount,
+                favouring: paymentInstruments.favouring,
+                payableAt: paymentInstruments.payableAt,
+                courierAddress: paymentInstruments.courierAddress,
+                courierAddressJson: paymentInstruments.courierAddressJson,
+                courierDeadline: paymentInstruments.courierDeadline,
+                status: paymentInstruments.status,
+                isActive: paymentInstruments.isActive,
+                reqNo: paymentInstruments.reqNo,
+            })
+            .from(paymentInstruments)
+            .where(and(
+                inArray(paymentInstruments.requestId, requests.map(r => r.id)),
+                eq(paymentInstruments.isActive, true)
+            ));
+
+        const fdrInstrumentIds = prInstruments
+            .filter((instrument) => instrument.instrumentType === 'FDR')
+            .map((instrument) => instrument.id);
+
+        const fdrNoByInstrument = new Map<number, string | null>();
+        if (fdrInstrumentIds.length > 0) {
+            const fdrRows = await this.db
+                .select({
+                    instrumentId: instrumentFdrDetails.instrumentId,
+                    fdrNo: instrumentFdrDetails.fdrNo,
+                })
+                .from(instrumentFdrDetails)
+                .where(inArray(instrumentFdrDetails.instrumentId, fdrInstrumentIds));
+
+            fdrRows.forEach((row) => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
+        }
+
+        // Flatten to one row per active instrument so every instrument entry
+        // (BG, FDR, DD, Cheque, ...) is listed separately with its own
+        // purpose/amount/status instead of being collapsed into one request row.
+        return {
+            requests: requests.flatMap((req: any) =>
+                prInstruments
+                    .filter(i => i.requestId === req.id)
+                    .map(i => {
+                        const base = this.mapInstrumentBase(i);
+                        return {
+                            ...this.mapPaymentRequest(req),
+                            projectId: req.projectId,
+                            instrumentId: base.id,
+                            instrumentType: base.instrumentType,
+                            instrumentPurpose: req.purpose || base.purpose,
+                            instrumentAmount: base.amount,
+                            instrumentStatus: base.status,
+                            fdrNo: i.instrumentType === 'FDR'
+                                ? (fdrNoByInstrument.get(i.id) ?? null)
+                                : null,
+                        };
+                    }),
+            ),
+        };
+    }
+
     async findByTenderId(tenderId: number) {
         const requests = await this.db
             .select({
