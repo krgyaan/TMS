@@ -6,6 +6,7 @@ import { users } from '../../db/schemas/';
 import { projects } from '../../db/schemas/master/projects.schema';
 import { teams } from '../../db/schemas/master/teams.schema';
 import { instrumentBgDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '../../db/schemas/tendering/instrument-surety-bond-details.schema';
 import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
 import { OpenwaService } from '../../openwa/openwa.service';
 import { GROUPS, resolveTeamPoGroup } from '../../config/groups';
@@ -700,13 +701,123 @@ export class OperationNotificationService {
     ];
   }
 
-  private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
+  private async sendGroupWhatsApp(label: string, group: string, lines: string[]): Promise<void> {
     const text = lines.join('\n');
     if (process.env.OPENWA_DRY_RUN === 'true') {
-      this.logger.log(`[DRY_RUN] BG WhatsApp for instrument ${instrumentId}:\n${text}`);
+      this.logger.log(`[DRY_RUN] ${label}:\n${text}`);
       return;
     }
     await this.sendToTargets(text, { type: 'group', group });
+  }
+
+  private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
+    await this.sendGroupWhatsApp(`BG WhatsApp for instrument ${instrumentId}`, group, lines);
+  }
+
+  private async buildDirectSuretyBondActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/surety-bond/action/${instrumentId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'sb-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Surety Bond action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadSuretyBondWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        purpose: paymentInstruments.purpose,
+        requestId: paymentRequests.id,
+        requestType: paymentRequests.type,
+        requestPurpose: paymentRequests.purpose,
+        projectId: paymentRequests.projectId,
+        tenderId: paymentRequests.tenderId,
+        projectName: paymentRequests.projectName,
+        tenderNo: paymentRequests.tenderNo,
+        requestedByName: users.name,
+        tenderName: tenderInfos.tenderName,
+        totalCharges: instrumentSuretyBondDetails.totalCharges,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(tenderInfos, and(
+        eq(tenderInfos.id, paymentRequests.tenderId),
+        ne(paymentRequests.tenderId, 0),
+      ))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'Surety Bond'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`Surety Bond instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    // Old entries are not notified, mirroring the Surety Bond request email.
+    if (row.requestType === 'Old Entries') {
+      return null;
+    }
+
+    const url = await this.buildDirectSuretyBondActionAppUrl(instrumentId);
+    return { row, url };
+  }
+
+  private buildSuretyBondWhatsAppLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const rawPurpose = row.requestPurpose || row.purpose || 'EMD';
+    const purposeText = /pbg|performance/i.test(String(rawPurpose)) ? 'PBG' : 'EMD';
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+    const netPremium = row.totalCharges != null
+      ? Number(row.totalCharges).toLocaleString('en-IN')
+      : 'N/A';
+
+    return [
+      `Purpose: ${purposeText}`,
+      projectOrTender,
+      `Amount: ₹${amount}`,
+      `Net Premium: ₹${netPremium}`,
+    ];
+  }
+
+  async notifySuretyBondCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const lines: string[] = [
+        `*New Surety Bond Requested*`,
+        ...this.buildSuretyBondWhatsAppLines(ctx.row),
+        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond WhatsApp notification: ${err}`);
+    }
   }
 
   async notifyBgCreated(instrumentId: number): Promise<void> {

@@ -362,6 +362,7 @@ export class PaymentRequestsCommandService {
                             continue;
                         }
                         processedSuretyBondIds.add(instrument.id);
+                        await this.operationNotification.notifySuretyBondCreated(instrument.id);
                     }
 
                     if (mode === 'BG') {
