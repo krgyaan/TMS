@@ -3,8 +3,11 @@ import { and, asc, eq } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
+import { projects } from "@/db/schemas/master/projects.schema";
 import { projectClosureDocuments } from "@/db/schemas/operations/project-closure.schema";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { FileUploadService } from "@/modules/file-upload/file-upload.service";
+import { ProjectAccessService } from "./project-access.service";
 import type { AddProjectClosureDocumentDto } from "./dto/project-closure.dto";
 
 export const CLOSURE_DOCUMENT_CATEGORIES: Record<string, string[]> = {
@@ -26,10 +29,24 @@ for (const [category, documents] of Object.entries(CLOSURE_DOCUMENT_CATEGORIES))
 export class ProjectClosureService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly fileUploadService: FileUploadService
+        private readonly fileUploadService: FileUploadService,
+        private readonly projectAccess: ProjectAccessService
     ) {}
 
-    async getDocuments(projectId: number) {
+    /**
+     * Resolves the project and enforces the shared project access policy.
+     * Runs before any document read/write or file cleanup.
+     */
+    private async assertProjectAccess(projectId: number, user: ValidatedUser): Promise<void> {
+        const [project] = await this.db.select({ teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
+        if (!project) throw new NotFoundException("Project not found");
+
+        await this.projectAccess.assertProjectAccess(project.teamName, user);
+    }
+
+    async getDocuments(projectId: number, user: ValidatedUser) {
+        await this.assertProjectAccess(projectId, user);
+
         return this.db
             .select({
                 id: projectClosureDocuments.id,
@@ -48,7 +65,9 @@ export class ProjectClosureService {
             .orderBy(asc(projectClosureDocuments.category), asc(projectClosureDocuments.documentName));
     }
 
-    async addDocument(projectId: number, dto: AddProjectClosureDocumentDto, userId: number) {
+    async addDocument(projectId: number, dto: AddProjectClosureDocumentDto, user: ValidatedUser) {
+        await this.assertProjectAccess(projectId, user);
+
         const category = CLOSURE_DOCUMENT_TO_CATEGORY.get(dto.documentName);
         if (!category) {
             throw new BadRequestException(`Unknown closure document: ${dto.documentName}`);
@@ -77,13 +96,15 @@ export class ProjectClosureService {
                 category,
                 documentName: dto.documentName,
                 files: dto.files,
-                uploadedBy: userId,
+                uploadedBy: user.id,
             })
             .returning();
         return created;
     }
 
-    async deleteDocument(projectId: number, documentName: string) {
+    async deleteDocument(projectId: number, documentName: string, user: ValidatedUser) {
+        await this.assertProjectAccess(projectId, user);
+
         const [existing] = await this.db
             .select()
             .from(projectClosureDocuments)

@@ -16,7 +16,7 @@ const TEST_DATABASE_URL = process.env.PROCUREMENT_TEST_DATABASE_URL;
 const KEEP_FIXTURES = process.env.PROCUREMENT_TEST_KEEP_FIXTURES === "1";
 const describeDb = TEST_DATABASE_URL ? describe : describe.skip;
 
-const PROJECT_IDS = [9401, 9402, 9403, 9404, 9405, 9406, 9407, 9408, 9409, 9410, 9411, 9412, 9413, 9414];
+const PROJECT_IDS = [9401, 9402, 9403, 9404, 9405, 9406, 9407, 9408, 9409, 9410, 9411, 9412, 9413, 9414, 9415];
 
 describeDb("planned gp source selection (database)", () => {
     let pool: Pool;
@@ -51,7 +51,8 @@ describeDb("planned gp source selection (database)", () => {
                 (9411, 'GP Test', 1, false, 9410, 9411),
                 (9412, 'GP Test', 1, false, 9412, NULL),
                 (9413, 'GP Test', 1, false, NULL, NULL),
-                (9414, 'GP Test', 1, false, 9414, 9414)`
+                (9414, 'GP Test', 1, false, 9414, 9414),
+                (9415, 'GP Test', 1, false, 9403, NULL)`
         );
 
         await command(
@@ -242,6 +243,18 @@ describeDb("planned gp source selection (database)", () => {
         const result = await plannedFor(9412);
 
         expect(result.source).toBe("unavailable");
+        expect(result.unavailableReason).toBe("ambiguousWoAssociation");
+    });
+
+    it("never borrows a single tender-linked WO without a direct project link", async () => {
+        // Project 9415 shares tender 9403, which has exactly one WO (9403) but
+        // no approved costing detail. The WO is not proof of ownership, so no
+        // margin may be taken from it.
+        const result = await plannedFor(9415);
+
+        expect(result.source).toBe("unavailable");
+        expect(result.amount).toBeNull();
+        expect(result.marginPercentage).toBeNull();
         expect(result.unavailableReason).toBe("ambiguousWoAssociation");
     });
 

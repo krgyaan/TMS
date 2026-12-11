@@ -191,7 +191,7 @@ export interface PlannedGpContext {
  * Reuses the already-selected WO Basic Details record where possible and adds
  * at most two small queries: one aggregate over approved costing details for
  * the linked tender, and, only for legacy projects without a direct WO link,
- * one count to prove the tender-to-WO association is unambiguous.
+ * one count used to distinguish a missing WO from unverifiable ownership.
  */
 export async function getPlannedGp(db: DbInstance, context: PlannedGpContext): Promise<PlannedGpBreakdown> {
     const hasLinkedTender = context.projectTenderId !== null;
@@ -261,6 +261,10 @@ async function resolveWoFallback(
     }
 
     if (context.projectTenderId !== null) {
+        // A tender can be shared by several projects, so a tender-linked WO is
+        // not proof that the WO belongs to this project. The count is only used
+        // to distinguish "no WO at all" from "ownership cannot be established";
+        // the WO margin is never borrowed without a direct project->WO link.
         const result = await db.execute(sql`
             SELECT COUNT(*)::int AS total
             FROM wo_basic_details
@@ -268,15 +272,11 @@ async function resolveWoFallback(
         `);
         const total = Number(((result.rows ?? []) as unknown as WoCountRow[])[0]?.total ?? 0);
 
-        if (total === 0 || !basicDetail) {
+        if (total === 0) {
             return { margin: null, revenue: null, issue: "missingWoBasicDetails" };
         }
 
-        if (total > 1) {
-            return { margin: null, revenue: null, issue: "ambiguousWoAssociation" };
-        }
-
-        return { margin: basicDetail.grossMargin, revenue: basicDetail.receiptPreGst, issue: null };
+        return { margin: null, revenue: null, issue: "ambiguousWoAssociation" };
     }
 
     return { margin: null, revenue: null, issue: "missingWoBasicDetails" };
