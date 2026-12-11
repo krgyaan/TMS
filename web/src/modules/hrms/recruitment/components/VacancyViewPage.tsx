@@ -1,0 +1,306 @@
+import { memo, useMemo } from "react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    Edit,
+    FileText,
+    RefreshCw,
+    UserPlus,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { VACANCY_STAGE_BUCKETS } from "../constants";
+import type { Candidate, Vacancy } from "../types";
+import {
+    calculateDaysOpen,
+    formatDdMmYyyy,
+    formatSalaryRangeDisplay,
+    getVacancySeatSummary,
+} from "../utils";
+import { ActivityLogList } from "./ActivityLogList";
+import { StatusPill } from "./StatusPill";
+import type { VacancyDrawerState } from "./VacancyDrawerForms";
+
+interface VacancyViewPageProps {
+    vacancy: Vacancy;
+    candidates: Candidate[];
+    canManage: boolean;
+    onBack: () => void;
+    onOpenDrawer: (state: VacancyDrawerState) => void;
+    onAddCandidateForVacancy: (vacancyId: string) => void;
+    onNavigateToCandidatesWithFilter: (vacancyId: string, stageBucket: string) => void;
+    onAddNote: (note: string) => void;
+}
+
+/**
+ * Vacancy View Page (Section 5):
+ * Sections: Vacancy Details, Role Progress, Candidates by stage (Pruning, Called,
+ * HR Shortlisted, With Team Leader, With Director, Selected, Offered, Joined, Closed;
+ * each count links to the Candidates tab with that filter), Search Strings, Activity Log.
+ */
+export const VacancyViewPage = memo(function VacancyViewPage({
+    vacancy,
+    candidates,
+    canManage,
+    onBack,
+    onOpenDrawer,
+    onAddCandidateForVacancy,
+    onNavigateToCandidatesWithFilter,
+    onAddNote,
+}: VacancyViewPageProps) {
+    const { totalVacancyCandidates, stageCounts, seatSummary } = useMemo(() => {
+        const counts: Record<string, number> = {};
+        for (const bucket of VACANCY_STAGE_BUCKETS) {
+            counts[bucket] = 0;
+        }
+
+        let total = 0;
+        let joinedCount = 0;
+
+        for (const c of candidates) {
+            if (c.vacancyId !== vacancy.id) continue;
+            total += 1;
+            if (c.currentStatus === "Joined") {
+                joinedCount += 1;
+            }
+
+            if (c.isClosed && c.stageBucket !== "Joined") {
+                counts.Closed = (counts.Closed || 0) + 1;
+            }
+            if (c.stageBucket === "Called" || c.stageBucket === "Interested") {
+                counts.Called = (counts.Called || 0) + 1;
+            } else if (c.stageBucket in counts && c.stageBucket !== "Closed") {
+                counts[c.stageBucket] = (counts[c.stageBucket] || 0) + 1;
+            }
+        }
+
+        return {
+            totalVacancyCandidates: total,
+            stageCounts: counts,
+            seatSummary: getVacancySeatSummary(vacancy, joinedCount),
+        };
+    }, [candidates, vacancy]);
+
+    const daysOpen = useMemo(
+        () => calculateDaysOpen(vacancy.startDate, vacancy.status),
+        [vacancy.startDate, vacancy.status]
+    );
+    const canAddCandidate =
+        canManage && vacancy.status === "Active" && vacancy.jdStatus === "Finalized";
+
+    return (
+        <div className="rec-vacancy-view space-y-4">
+            {/* Top Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/20 p-3">
+                <div className="flex items-center gap-3">
+                    <Button variant="outline" size="sm" onClick={onBack}>
+                        <ArrowLeft className="mr-1.5 h-4 w-4" />
+                        Back to Vacancies
+                    </Button>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-primary">
+                                {vacancy.vacancyCode}
+                            </span>
+                            <h2 className="text-lg font-semibold">{vacancy.position}</h2>
+                            <StatusPill status={vacancy.status} />
+                            <StatusPill status={`JD: ${vacancy.jdStatus}`} />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            Function: <strong>{vacancy.functionName}</strong> · Location:{" "}
+                            <strong>{vacancy.location || "—"}</strong> · Reporting To:{" "}
+                            <strong>{vacancy.reportingTo}</strong>
+                        </p>
+                    </div>
+                </div>
+
+                {canManage && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpenDrawer({ type: "edit-vacancy", vacancy })}
+                        >
+                            <Edit className="mr-1.5 h-4 w-4" />
+                            Edit Vacancy
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpenDrawer({ type: "change-status", vacancy })}
+                        >
+                            <RefreshCw className="mr-1.5 h-4 w-4" />
+                            Change Status
+                        </Button>
+                        <Button
+                            size="sm"
+                            disabled={!canAddCandidate}
+                            onClick={() => onAddCandidateForVacancy(vacancy.id)}
+                            title={
+                                canAddCandidate
+                                    ? "Add candidate for this role"
+                                    : "Only Active vacancies with a Finalized JD can accept candidates"
+                            }
+                        >
+                            <UserPlus className="mr-1.5 h-4 w-4" />
+                            Add Candidate
+                        </Button>
+                    </div>
+                )}
+            </div>
+
+            {/* Section 8 Rule: A vacancy with all seats filled prompts HR to open Change Status and mark it Filled */}
+            {canManage && seatSummary.openSeats === 0 && vacancy.status !== "Filled" && (
+                <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            All seats for <strong>{vacancy.position}</strong> (
+                            {vacancy.vacancyCode}) are filled ({seatSummary.filledSeats} /{" "}
+                            {seatSummary.totalSeats}). Would you like to mark this vacancy as{" "}
+                            <strong>Filled</strong>?
+                        </span>
+                        <Button
+                            size="sm"
+                            onClick={() =>
+                                onOpenDrawer({
+                                    type: "change-status",
+                                    vacancy,
+                                    presetNewStatus: "Filled",
+                                })
+                            }
+                        >
+                            Mark as Filled
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {/* 1. Vacancy Details */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold">1. Vacancy Details</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">Start Date</div>
+                            <div className="mt-0.5 font-semibold">
+                                {formatDdMmYyyy(vacancy.startDate)}
+                            </div>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">Days Open</div>
+                            <div className="mt-0.5 font-semibold tabular-nums">
+                                {daysOpen} {daysOpen === 1 ? "day" : "days"}
+                            </div>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">
+                                Seats (Filled / Total)
+                            </div>
+                            <div className="mt-0.5 font-semibold tabular-nums">
+                                {seatSummary.filledSeats} / {seatSummary.totalSeats}
+                            </div>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">Salary Range</div>
+                            <div className="mt-0.5 font-semibold">
+                                {formatSalaryRangeDisplay(
+                                    vacancy.salaryMin,
+                                    vacancy.salaryMax,
+                                    vacancy.salaryPeriod,
+                                    vacancy.isSample
+                                )}
+                            </div>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">Assigned HR</div>
+                            <div className="mt-0.5 font-semibold">
+                                {vacancy.assignedHr || "Unassigned"}
+                            </div>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                            <div className="text-xs text-muted-foreground">JD Document</div>
+                            <div className="mt-0.5 flex items-center gap-1 truncate font-medium">
+                                {vacancy.jdFileName ? (
+                                    <>
+                                        <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
+                                        <span className="truncate font-mono text-xs">
+                                            {vacancy.jdFileName}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="text-muted-foreground">Not uploaded</span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                    {vacancy.statusReason && (
+                        <div className="mt-3 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+                            <strong>Last Status Reason ({vacancy.status}):</strong>{" "}
+                            {vacancy.statusReason}
+                            {vacancy.statusEffectiveDate &&
+                                ` (Effective: ${formatDdMmYyyy(vacancy.statusEffectiveDate)})`}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* 2. Candidates by Stage (clickable counts -> Candidates tab with filter) */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                        <CardTitle className="text-sm font-semibold">
+                            2. Candidates by Stage ({totalVacancyCandidates} Total)
+                        </CardTitle>
+                        <span className="text-xs text-muted-foreground">
+                            Click any stage card to open Candidates filtered by that stage
+                        </span>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
+                        {VACANCY_STAGE_BUCKETS.map(bucket => {
+                            const count = stageCounts[bucket] ?? 0;
+                            return (
+                                <button
+                                    key={bucket}
+                                    type="button"
+                                    onClick={() =>
+                                        onNavigateToCandidatesWithFilter(vacancy.id, bucket)
+                                    }
+                                    className="flex flex-col items-center justify-center rounded-md border bg-muted/20 p-2.5 text-center transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <span className="text-xl font-bold tabular-nums text-primary">
+                                        {count}
+                                    </span>
+                                    <span className="mt-1 text-[11px] font-medium leading-tight text-muted-foreground">
+                                        {bucket}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* 3. Chronology Log */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold">
+                        3. Chronology Log (Newest First · DD.MM.YY: Initials: Note)
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ActivityLogList
+                        logs={vacancy.activityLog}
+                        canAddNote={canManage}
+                        onAddNote={onAddNote}
+                    />
+                </CardContent>
+            </Card>
+        </div>
+    );
+});
