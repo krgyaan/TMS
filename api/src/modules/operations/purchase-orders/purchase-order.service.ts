@@ -345,15 +345,20 @@ export class PurchaseOrderService {
 
         const poNumber = await this.generatePONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
         this.logger.debug(`Work Order Basic Details: ${JSON.stringify(woBasic)}`);
-        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
+        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${tenderId}, team: ${woBasic?.team}`);
 
         const po = (
             await this.db
                 .insert(purchaseOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     poNumber,
                     poDate: body.poDate,
                     projectName: body.projectName,
@@ -1033,7 +1038,9 @@ export class PurchaseOrderService {
 
         const wasRejected = existingPO.poApproved === false;
         const isUnapproved = existingPO.poApproved !== true;
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1);
+        const [woBasic] = existingPO.tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1)
+            : [];
         this.logger.info(`Updating Purchase Order: ${body.poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
 
         const updatedPO = (

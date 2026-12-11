@@ -4,7 +4,7 @@ export interface TermRow {
 }
 
 export interface CreatePurchaseOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     poType?: string;

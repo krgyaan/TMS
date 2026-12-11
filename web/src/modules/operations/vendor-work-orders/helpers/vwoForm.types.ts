@@ -58,7 +58,7 @@ export interface SetVwoApprovalDTO {
 }
 
 export interface CreateVendorWorkOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     woDate: string;

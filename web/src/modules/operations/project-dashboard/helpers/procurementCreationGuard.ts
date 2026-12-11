@@ -2,29 +2,27 @@ import { getHttpStatus, isBlockingOverviewError } from "./overviewDisplay";
 
 /**
  * Why procurement creation (PO / VWO) must not be submitted right now.
- * `null` means the verified tender is available and submission is allowed.
+ * `null` means the project context is available and submission is allowed.
+ * A missing tender is NOT a block: orders may be created without a tender.
  */
 export type ProcurementCreationBlock =
     | "loading"
     | "unauthorized"
     | "notFound"
     | "error"
-    | "missingTender"
     | null;
 
 export interface ProcurementCreationState {
     isLoading: boolean;
     error: unknown;
     hasOverview: boolean;
-    tenderId: unknown;
 }
 
 /**
- * Only a positive integer tender id that came from the authorized Overview
- * response may be used. Anything else (missing, zero, negative, NaN, string)
- * is rejected — there is no fallback identifier.
+ * Returns the project's linked tender when it is a valid id, otherwise null.
+ * Tenderless projects are supported: no fabricated or default id is used.
  */
-export function resolveVerifiedTenderId(tenderId: unknown): number | null {
+export function getOptionalTenderId(tenderId: unknown): number | null {
     if (typeof tenderId !== "number") return null;
     if (!Number.isInteger(tenderId) || tenderId <= 0) return null;
     return tenderId;
@@ -35,7 +33,7 @@ export function resolveVerifiedTenderId(tenderId: unknown): number | null {
  * - authentication/authorization/not-found errors always block, even if a
  *   cached Overview payload is still present;
  * - a transient error may keep using already-loaded, authorized data;
- * - a missing/unverified tender always blocks.
+ * - a missing tender does not block, because tenderless orders are supported.
  */
 export function getProcurementCreationBlock(state: ProcurementCreationState): ProcurementCreationBlock {
     if (state.isLoading) return "loading";
@@ -45,8 +43,6 @@ export function getProcurementCreationBlock(state: ProcurementCreationState): Pr
     }
 
     if (!state.hasOverview) return "error";
-
-    if (resolveVerifiedTenderId(state.tenderId) === null) return "missingTender";
 
     return null;
 }

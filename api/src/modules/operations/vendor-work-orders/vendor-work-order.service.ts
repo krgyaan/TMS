@@ -123,13 +123,18 @@ export class VendorWorkOrderService {
 
         const woNumber = await this.generateWONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
 
         const wo = (
             await this.db
                 .insert(vendorWorkOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     woNumber,
                     woDate: body.woDate,
                     projectName: body.projectName,
