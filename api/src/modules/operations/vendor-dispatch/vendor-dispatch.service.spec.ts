@@ -235,14 +235,40 @@ describe("VendorDispatchService.sendCopy", () => {
     });
 
     it("refuses to send when the latest PDF file is missing", async () => {
-        const { service, notifications } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
+        const { service, notifications, openwa } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
             generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: "hash" } },
+            vendorSendEmails: ["v@x.com"],
+            vendorSendNumbers: ["919876543210"],
         });
 
         await expect(service.sendCopy("po", 42, 10)).rejects.toThrow(
             /latest Purchase Order PDF is not available/,
         );
         expect(notifications.send).not.toHaveBeenCalled();
+        expect(openwa.sendDocument).not.toHaveBeenCalled();
+    });
+
+    it("sends the copy on both mail and WhatsApp when the PDF exists", async () => {
+        const { service, notifications, openwa } = build(
+            [
+                [], // already-sent emails
+                [], // already-sent numbers
+                [{ team: 1, primaryTeamId: 1 }], // buildCc
+            ],
+            { vendorSendNumbers: ["919876543210"] },
+        );
+
+        const result = await service.sendCopy("po", 42, 10);
+
+        expect(result).toMatchObject({ status: "sent", emailSent: 1, whatsappSent: 1, failures: [] });
+        expect(notifications.send).toHaveBeenCalledTimes(1);
+        expect(notifications.send.mock.calls[0][0].attachments).toEqual({ files: [TEST_PDF] });
+        expect(openwa.sendDocument).toHaveBeenCalledTimes(1);
+        // Chat id depends on dev/prod resolution; the attachment is what matters.
+        expect(openwa.sendDocument.mock.calls[0][1]).toMatchObject({
+            mimetype: "application/pdf",
+            filename: "Purchase_Order_PO_42.pdf",
+        });
     });
 });
 
