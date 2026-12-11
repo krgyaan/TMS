@@ -807,25 +807,29 @@ export class PaymentRequestsQueryService {
             fdrRows.forEach((row) => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
         }
 
-        const BI_INSTRUMENT_TYPES = new Set(['BG', 'FDR', 'DD']);
-
+        // Flatten to one row per active instrument so every instrument entry
+        // (BG, FDR, DD, Cheque, ...) is listed separately with its own
+        // purpose/amount/status instead of being collapsed into one request row.
         return {
-            requests: requests
-                .map((req: any) => {
-                    const instruments = prInstruments
-                        .filter(i => i.requestId === req.id)
-                        .map(i => ({
-                            ...this.mapInstrumentBase(i),
-                            fdrNo: i.instrumentType === 'FDR' ? (fdrNoByInstrument.get(i.id) ?? null) : null,
-                        }));
-
-                    return {
-                        ...this.mapPaymentRequest(req),
-                        projectId: req.projectId,
-                        instruments,
-                    };
-                })
-                .filter(req => req.instruments.some(i => BI_INSTRUMENT_TYPES.has(i.instrumentType))),
+            requests: requests.flatMap((req: any) =>
+                prInstruments
+                    .filter(i => i.requestId === req.id)
+                    .map(i => {
+                        const base = this.mapInstrumentBase(i);
+                        return {
+                            ...this.mapPaymentRequest(req),
+                            projectId: req.projectId,
+                            instrumentId: base.id,
+                            instrumentType: base.instrumentType,
+                            instrumentPurpose: req.purpose || base.purpose,
+                            instrumentAmount: base.amount,
+                            instrumentStatus: base.status,
+                            fdrNo: i.instrumentType === 'FDR'
+                                ? (fdrNoByInstrument.get(i.id) ?? null)
+                                : null,
+                        };
+                    }),
+            ),
         };
     }
 

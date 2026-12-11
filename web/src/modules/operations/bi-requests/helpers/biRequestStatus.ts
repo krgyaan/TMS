@@ -20,6 +20,22 @@ export interface BiRequestRow {
     instruments: BiInstrumentRow[];
 }
 
+/** One flattened row per instrument (used by the global BI Requests list). */
+export interface BiRequestInstrumentRow {
+    id: number;
+    projectId: number | null;
+    tenderNo: string;
+    projectName: string | null;
+    requestedByName?: string | null;
+    createdAt: string | null;
+    instrumentId: number;
+    instrumentType: string;
+    instrumentPurpose: string | null;
+    instrumentAmount: string;
+    instrumentStatus: string;
+    fdrNo?: string | null;
+}
+
 export const BG_STATUS_LABELS: Record<string, string> = {
     PENDING: "Pending",
     ACCOUNTS_FORM_ACCEPTED: "Format Accepted",

@@ -19,15 +19,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     formatInstrumentStatus,
-    formatStatusLabel,
-    pickInstrument,
-    type BiRequestRow,
+    type BiInstrumentRow,
+    type BiRequestInstrumentRow,
 } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
-
-type InstrumentFilter = "all" | "BG" | "FDR" | "DD";
 
 const canApproveBg = (user: AuthUser | null) =>
     isAdminOrAbove(user?.role?.name) || user?.role?.name === "Team Leader";
+
+const rowKey = (row: BiRequestInstrumentRow) => `${row.id}-${row.instrumentId}`;
 
 const BiRequestListPage: React.FC = () => {
     const navigate = useNavigate();
@@ -36,31 +35,44 @@ const BiRequestListPage: React.FC = () => {
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
-    const [instrumentFilter, setInstrumentFilter] = useState<InstrumentFilter>("all");
+    const [instrumentFilter, setInstrumentFilter] = useState<string>("all");
 
-    const requests = useMemo<BiRequestRow[]>(
-        () => (data?.requests ?? []) as BiRequestRow[],
+    const rows = useMemo<BiRequestInstrumentRow[]>(
+        () => (data?.requests ?? []) as BiRequestInstrumentRow[],
         [data],
     );
 
-    const filteredRequests = useMemo(() => {
-        if (instrumentFilter === "all") return requests;
-        return requests.filter(
-            (row) => pickInstrument(row)?.instrumentType === instrumentFilter,
-        );
-    }, [requests, instrumentFilter]);
+    const instrumentTypes = useMemo(() => {
+        const types = new Set<string>();
+        rows.forEach((row) => {
+            if (row.instrumentType) types.add(row.instrumentType);
+        });
+        return Array.from(types).sort();
+    }, [rows]);
 
-    const filterCounts = useMemo(
-        () => ({
-            all: requests.length,
-            BG: requests.filter((row) => pickInstrument(row)?.instrumentType === "BG").length,
-            FDR: requests.filter((row) => pickInstrument(row)?.instrumentType === "FDR").length,
-            DD: requests.filter((row) => pickInstrument(row)?.instrumentType === "DD").length,
-        }),
-        [requests],
-    );
+    const filteredRows = useMemo(() => {
+        if (instrumentFilter === "all") return rows;
+        return rows.filter((row) => row.instrumentType === instrumentFilter);
+    }, [rows, instrumentFilter]);
 
-    const actions = useMemo<ActionItem<BiRequestRow>[]>(
+    const filterCounts = useMemo(() => {
+        const counts: Record<string, number> = { all: rows.length };
+        instrumentTypes.forEach((type) => {
+            counts[type] = rows.filter((row) => row.instrumentType === type).length;
+        });
+        return counts;
+    }, [rows, instrumentTypes]);
+
+    const toInstrument = (row: BiRequestInstrumentRow): BiInstrumentRow => ({
+        id: row.instrumentId,
+        instrumentType: row.instrumentType,
+        purpose: row.instrumentPurpose,
+        amount: row.instrumentAmount,
+        status: row.instrumentStatus,
+        fdrNo: row.fdrNo,
+    });
+
+    const actions = useMemo<ActionItem<BiRequestInstrumentRow>[]>(
         () => [
             {
                 label: "View Details",
@@ -72,11 +84,10 @@ const BiRequestListPage: React.FC = () => {
                 label: "BG Approval",
                 icon: <ShieldCheck className="h-4 w-4" />,
                 visible: (row) =>
-                    canApproveBg(user) && pickInstrument(row)?.instrumentType === "BG",
+                    canApproveBg(user) && row.instrumentType === "BG",
                 onClick: (row) => {
-                    const instrument = pickInstrument(row);
-                    if (instrument) {
-                        navigate(paths.bi.bankGuaranteeApproval(instrument.id));
+                    if (row.instrumentType === "BG") {
+                        navigate(paths.bi.bankGuaranteeApproval(row.instrumentId));
                     }
                 },
             },
@@ -84,7 +95,7 @@ const BiRequestListPage: React.FC = () => {
         [navigate, user],
     );
 
-    const columns = useMemo<ColDef<BiRequestRow>[]>(
+    const columns = useMemo<ColDef<BiRequestInstrumentRow>[]>(
         () => [
             {
                 field: "tenderNo",
@@ -93,7 +104,8 @@ const BiRequestListPage: React.FC = () => {
                 filter: true,
                 flex: 1,
                 minWidth: 160,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
+                    p.value || "-",
             },
             {
                 field: "projectName",
@@ -102,29 +114,33 @@ const BiRequestListPage: React.FC = () => {
                 filter: true,
                 flex: 1,
                 minWidth: 160,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
+                    p.value || "-",
             },
             {
+                field: "instrumentType",
                 headerName: "Instrument",
-                sortable: false,
-                filter: false,
+                sortable: true,
+                filter: true,
                 width: 130,
-                valueGetter: (p) => pickInstrument(p.data)?.instrumentType || "-",
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
+                    p.value || "-",
             },
             {
-                field: "purpose",
+                field: "instrumentPurpose",
                 headerName: "Purpose",
                 sortable: true,
                 filter: true,
                 width: 150,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
+                    p.value || "-",
             },
             {
-                field: "amountRequired",
+                field: "instrumentAmount",
                 headerName: "Amount",
                 sortable: true,
                 width: 140,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) =>
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
                     formatINR(Number(p.value || 0)),
             },
             {
@@ -132,12 +148,7 @@ const BiRequestListPage: React.FC = () => {
                 sortable: true,
                 filter: true,
                 width: 160,
-                valueGetter: (p) => {
-                    const instrument = pickInstrument(p.data);
-                    return instrument
-                        ? formatInstrumentStatus(instrument)
-                        : formatStatusLabel(p.data?.status);
-                },
+                valueGetter: (p) => formatInstrumentStatus(toInstrument(p.data)),
             },
             {
                 field: "requestedByName",
@@ -145,21 +156,22 @@ const BiRequestListPage: React.FC = () => {
                 sortable: true,
                 filter: true,
                 width: 160,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
+                    p.value || "-",
             },
             {
                 field: "createdAt",
                 headerName: "Request Date",
                 sortable: true,
                 width: 140,
-                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) =>
+                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
                     p.value ? new Date(p.value).toLocaleDateString() : "-",
             },
             {
                 headerName: "Actions",
                 filter: false,
                 sortable: false,
-                cellRenderer: createActionColumnRenderer<BiRequestRow>(actions),
+                cellRenderer: createActionColumnRenderer<BiRequestInstrumentRow>(actions),
                 width: 110,
                 pinned: "right" as "right" | "left",
             },
@@ -167,7 +179,7 @@ const BiRequestListPage: React.FC = () => {
         [actions],
     );
 
-    const onGridReady = useCallback((event: GridReadyEvent<BiRequestRow>) => {
+    const onGridReady = useCallback((event: GridReadyEvent<BiRequestInstrumentRow>) => {
         setGridApi(event.api);
     }, []);
 
@@ -180,22 +192,31 @@ const BiRequestListPage: React.FC = () => {
             <CardHeader className="pb-4">
                 <CardTitle className="text-base font-semibold">BI Requests</CardTitle>
                 <CardDescription>
-                    {filteredRequests.length} request{filteredRequests.length !== 1 ? "s" : ""} found
+                    {filteredRows.length} instrument{filteredRows.length !== 1 ? "s" : ""} found
                 </CardDescription>
                 <Tabs
                     value={instrumentFilter}
-                    onValueChange={(value) => setInstrumentFilter(value as InstrumentFilter)}
+                    onValueChange={(value) => setInstrumentFilter(value)}
                 >
-                    <TabsList className="m-auto mb-0">
-                        {(["all", "BG", "FDR", "DD"] as InstrumentFilter[]).map((value) => (
+                    <TabsList className="m-auto mb-0 flex-wrap">
+                        <TabsTrigger
+                            value="all"
+                            className="data-[state=active]:shadow-md flex items-center gap-1"
+                        >
+                            All
+                            <Badge variant="secondary" className="text-xs">
+                                {filterCounts.all}
+                            </Badge>
+                        </TabsTrigger>
+                        {instrumentTypes.map((type) => (
                             <TabsTrigger
-                                key={value}
-                                value={value}
+                                key={type}
+                                value={type}
                                 className="data-[state=active]:shadow-md flex items-center gap-1"
                             >
-                                {value === "all" ? "All" : value}
+                                {type}
                                 <Badge variant="secondary" className="text-xs">
-                                    {filterCounts[value]}
+                                    {filterCounts[type] ?? 0}
                                 </Badge>
                             </TabsTrigger>
                         ))}
@@ -219,10 +240,11 @@ const BiRequestListPage: React.FC = () => {
                     <Skeleton className="h-64 w-full rounded-lg" />
                 ) : (
                     <DataTable
-                        data={filteredRequests}
+                        data={filteredRows}
                         columnDefs={columns}
                         onGridReady={onGridReady}
                         gridOptions={{
+                            getRowId: (params) => rowKey(params.data),
                             pagination: true,
                             paginationPageSize: 20,
                             domLayout: "autoHeight",
