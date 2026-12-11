@@ -293,7 +293,7 @@ export function getPlannedGpSourceLabel(
     if (!plannedGp) return UNAVAILABLE_AMOUNT;
 
     if (plannedGp.source === "approvedCostingSheet") {
-        return "Approved costing sheet";
+        return "Costing Sheet";
     }
 
     if (plannedGp.source === "woBasicDetails") {

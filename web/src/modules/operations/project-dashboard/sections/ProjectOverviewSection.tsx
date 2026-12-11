@@ -194,7 +194,7 @@ function LdDetails({
 
             {hasTenderLd && (
                 <p className="text-sm text-muted-foreground">
-                    In Tender Info Sheet, LD is{" "}
+                    LD is{" "}
                     {infoSheet.ldRequired === "YES"
                         ? "applicable"
                         : "not applicable"}
@@ -207,22 +207,22 @@ function LdDetails({
                         {infoSheet.maxLdPercentage ?? "-"}%
                     </Badge>
                     Max LD.
+                        {hasWoWorkOrderLd && (
+                            <span className="text-sm text-muted-foreground">
+                                {" "}Start Date on{" "}
+                                <Badge variant="outline" className="mx-1">
+                                    {formatDate(woDetail.ldStartDate)}
+                                </Badge>
+                                and Max LD Date on{" "}
+                                <Badge variant="outline" className="mx-1">
+                                    {formatDate(woDetail.maxLdDate)}
+                                </Badge>
+                                .
+                            </span>
+                        )}
                 </p>
             )}
 
-            {hasWoWorkOrderLd && (
-                <p className="text-sm text-muted-foreground">
-                    Work Order has LD applicable with Start Date on{" "}
-                    <Badge variant="outline" className="mx-1">
-                        {formatDate(woDetail.ldStartDate)}
-                    </Badge>
-                    and Max LD Date on{" "}
-                    <Badge variant="outline" className="mx-1">
-                        {formatDate(woDetail.maxLdDate)}
-                    </Badge>
-                    .
-                </p>
-            )}
 
             {showLdStatus && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +234,7 @@ function LdDetails({
                                     : "destructive"
                             }
                         >
-                            Days remaining to LD start:{" "}
+                            LD starts in:{" "}
                             {ldStartRemaining > 0
                                 ? `${ldStartRemaining} days`
                                 : `Overdue ${Math.abs(ldStartRemaining)} days`}
@@ -246,7 +246,7 @@ function LdDetails({
                                 maxLdRemaining > 0 ? "success" : "destructive"
                             }
                         >
-                            Days remaining to Max LD:{" "}
+                            Max LD:{" "}
                             {maxLdRemaining > 0
                                 ? `${maxLdRemaining} days`
                                 : `Overdue ${Math.abs(maxLdRemaining)} days`}
@@ -274,10 +274,10 @@ function PlannedGpValue({
             title={sourceLabel}
         >
             <span className="font-mono tabular-nums text-foreground">
-                {percentage} · {sourceLabel}
+                {percentage}
             </span>
             <span className="text-xs tabular-nums text-muted-foreground">
-                {formatProjectAmount(plannedGp?.amount ?? null)}
+                {formatProjectAmount(plannedGp?.amount ?? null)} ({sourceLabel})
             </span>
         </div>
     );
@@ -355,9 +355,9 @@ function ProjectInformationCard({
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
                 <div className="overflow-x-auto">
-                    <Table className="min-w-[560px]">
+                    <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow className="bg-muted">
                                 <TableHead>Field</TableHead>
                                 <TableHead className="text-right">
                                     Amount
@@ -468,9 +468,9 @@ function BudgetBreakdownCard({
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
                 <div className="overflow-x-auto">
-                    <Table className="min-w-[720px]">
+                    <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow className="bg-muted">
                                 <TableHead>Type</TableHead>
                                 <TableHead className="text-right bg-green-400/20 dark:bg-green-400/10">
                                     Budget
@@ -785,7 +785,7 @@ export function ProjectOverviewSection({
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <ProjectInformationCard
                     tender={tender}
                     woBasicDetail={woBasicDetail}
@@ -794,10 +794,12 @@ export function ProjectOverviewSection({
                     hasWoBasicDetails={hasWoBasicDetails}
                     financials={financials}
                 />
-                <BudgetBreakdownCard
-                    woBasicDetail={woBasicDetail}
-                    financials={financials}
-                />
+                <div className="md:col-span-2">
+                    <BudgetBreakdownCard
+                        woBasicDetail={woBasicDetail}
+                        financials={financials}
+                    />
+                </div>
             </div>
         </div>
     );

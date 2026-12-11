@@ -696,7 +696,7 @@ test("renders the authoritative Planned GP amount and percentage", () => {
 
     assert.equal(formatProjectAmount(gp?.amount), "₹8,00,000.00");
     assert.equal(formatPlannedGpPercentage(gp?.marginPercentage), "16.00%");
-    assert.equal(getPlannedGpSourceLabel(gp), "Approved costing sheet");
+    assert.equal(getPlannedGpSourceLabel(gp), "Costing Sheet");
 });
 
 test("renders the WO Basic Details fallback and reason", () => {
