@@ -32,8 +32,11 @@ function eventLabel(eventType: string | null) {
 function copyRecipients(status: VendorDispatchStatus | undefined) {
     const emails = new Set<string>();
     const numbers = new Set<string>();
+    // Matches the API's send-once check: delivered, sandbox-suppressed or dry-run
+    // addresses are treated as already handled.
+    const delivered = (value: string | null) => value === "sent" || value === "test" || value === "skipped_dry_run";
     for (const entry of status?.trail ?? []) {
-        if (entry.status !== "sent" || !entry.eventType?.endsWith(".copy_sent")) continue;
+        if (!delivered(entry.status) || !entry.eventType?.endsWith(".copy_sent")) continue;
         for (const recipient of entry.recipients) {
             if (entry.channel === "email") emails.add(recipient.toLowerCase());
             else numbers.add(recipient);
@@ -61,6 +64,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
     const sendCopy = useSendVendorCopy();
     const [manualOpen, setManualOpen] = useState(false);
     const [manual, setManual] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
+    const docLabel = docType === "vwo" ? "Work Order" : "Purchase Order";
 
     const sent = useMemo(() => copyRecipients(status), [status]);
     if (!status) return null;
@@ -123,7 +127,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                     {!copySent && hasSaved && (
                         <Button size="sm" onClick={() => runSend()} disabled={sendCopy.isPending} className="gap-1.5">
                             {sendCopy.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                            Send PO copy now
+                            Send {docLabel} copy now
                         </Button>
                     )}
                     {!copySent && !hasSaved && (
@@ -165,7 +169,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
             <Dialog open={manualOpen} onOpenChange={open => !open && setManualOpen(false)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Send PO copy to vendor</DialogTitle>
+                        <DialogTitle>Send {docLabel} copy to vendor</DialogTitle>
                         <DialogDescription>Choose the emails and WhatsApp numbers to send the copy to. The choice is saved for later payment details.</DialogDescription>
                     </DialogHeader>
                     <VendorSendPicker
@@ -173,6 +177,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                         onChange={setManual}
                         emailOptions={emailOptions}
                         numberOptions={numberOptions}
+                        docLabel={docLabel}
                         disabled={sendCopy.isPending}
                         showToggle={false}
                     />

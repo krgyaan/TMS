@@ -12,6 +12,8 @@ interface VendorSendPickerProps {
     /** Contacts already saved on the PO/VWO (vendor contact person and seller email). */
     emailOptions: Array<string | null | undefined>;
     numberOptions: Array<string | null | undefined>;
+    /** Document name used in the question, e.g. "Purchase Order" or "Work Order". */
+    docLabel?: string;
     disabled?: boolean;
     /** Hide the Yes/No question when the caller has already decided to send. */
     showToggle?: boolean;
@@ -88,6 +90,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     onChange,
     emailOptions,
     numberOptions,
+    docLabel = "PO",
     disabled = false,
     showToggle = true,
 }) => {
@@ -135,7 +138,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
         <div className="space-y-3">
             {showToggle && (
                 <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Send PO copy to vendor?</Label>
+                    <Label className="text-xs font-medium">Send {docLabel} copy to vendor?</Label>
                     <div className="grid grid-cols-2 gap-2">
                         <Button
                             type="button"

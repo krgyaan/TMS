@@ -42,7 +42,8 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
     }, [payment?.id]);
 
     const copySent = !!status?.copySentAt;
-    const open = !!payment && !!docType && copySent;
+    const open = !!payment && !!docType;
+    const docLabel = docType === "vwo" ? "work order" : "purchase order";
 
     const gross = Number(payment?.amount ?? 0);
     const tds = Number(payment?.actualTdsDeducted ?? 0);
@@ -101,36 +102,48 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
                 )}
 
                 <div className="space-y-3">
-                    <div className="space-y-1.5">
-                        <p className="text-xs font-medium">Emails</p>
-                        {(status?.savedEmails ?? []).length === 0 && <p className="text-xs text-muted-foreground">No saved emails.</p>}
-                        {(status?.savedEmails ?? []).map(email => (
-                            <label key={email} className="flex cursor-pointer items-center gap-2 text-xs">
-                                <Checkbox checked={emails.includes(email)} onCheckedChange={() => setEmails(prev => toggle(prev, email))} />
-                                <span>{email}</span>
-                            </label>
-                        ))}
-                    </div>
-                    <div className="space-y-1.5">
-                        <p className="text-xs font-medium">WhatsApp numbers</p>
-                        {(status?.savedNumbers ?? []).length === 0 && <p className="text-xs text-muted-foreground">No saved numbers.</p>}
-                        {(status?.savedNumbers ?? []).map(number => (
-                            <label key={number} className="flex cursor-pointer items-center gap-2 text-xs">
-                                <Checkbox checked={numbers.includes(number)} onCheckedChange={() => setNumbers(prev => toggle(prev, number))} />
-                                <span>{formatWhatsappNumber(number)}</span>
-                            </label>
-                        ))}
-                    </div>
+                    {!status ? (
+                        <p className="text-xs text-muted-foreground">Checking the vendor copy…</p>
+                    ) : !copySent ? (
+                        <p className="text-xs text-muted-foreground">
+                            The vendor copy was not sent for this {docLabel}, so payment details cannot be sent to the vendor.
+                        </p>
+                    ) : (
+                        <>
+                            <div className="space-y-1.5">
+                                <p className="text-xs font-medium">Emails</p>
+                                {(status.savedEmails ?? []).length === 0 && <p className="text-xs text-muted-foreground">No saved emails.</p>}
+                                {(status.savedEmails ?? []).map(email => (
+                                    <label key={email} className="flex cursor-pointer items-center gap-2 text-xs">
+                                        <Checkbox checked={emails.includes(email)} onCheckedChange={() => setEmails(prev => toggle(prev, email))} />
+                                        <span>{email}</span>
+                                    </label>
+                                ))}
+                            </div>
+                            <div className="space-y-1.5">
+                                <p className="text-xs font-medium">WhatsApp numbers</p>
+                                {(status.savedNumbers ?? []).length === 0 && <p className="text-xs text-muted-foreground">No saved numbers.</p>}
+                                {(status.savedNumbers ?? []).map(number => (
+                                    <label key={number} className="flex cursor-pointer items-center gap-2 text-xs">
+                                        <Checkbox checked={numbers.includes(number)} onCheckedChange={() => setNumbers(prev => toggle(prev, number))} />
+                                        <span>{formatWhatsappNumber(number)}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </>
+                    )}
                 </div>
 
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>
-                        Skip
+                        {copySent ? "Skip" : "Close"}
                     </Button>
-                    <Button onClick={handleSend} disabled={sendPayment.isPending || emails.length + numbers.length === 0}>
-                        {sendPayment.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                        {sendPayment.isPending ? "Sending..." : "Send payment details"}
-                    </Button>
+                    {copySent && (
+                        <Button onClick={handleSend} disabled={sendPayment.isPending || emails.length + numbers.length === 0}>
+                            {sendPayment.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                            {sendPayment.isPending ? "Sending..." : "Send payment details"}
+                        </Button>
+                    )}
                 </DialogFooter>
             </DialogContent>
         </Dialog>

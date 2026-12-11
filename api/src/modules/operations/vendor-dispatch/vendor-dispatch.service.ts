@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { readFile } from "fs/promises";
 import { join } from "path";
 
@@ -25,6 +25,8 @@ import type { VendorDocType, VendorRecipients, VendorSendResult, VendorSendStatu
 const ACCOUNTS_MAILBOX = "accounts@volksenergie.in";
 const COMPANY_NAME = "Volks Energie Pvt. Ltd.";
 const WHATSAPP_GAP_MS = 1500;
+/** A queued mail counts as claimed while it is this fresh, so a double click cannot duplicate it. */
+const MAIL_CLAIM_WINDOW_MS = 15 * 60 * 1000;
 
 const DOC_CONFIG: Record<VendorDocType, { label: string; prefix: string; referenceType: string; domain: NotificationDomain }> = {
     po: { label: "Purchase Order", prefix: "po", referenceType: "purchase_order", domain: "purchase_order" },
@@ -191,26 +193,35 @@ export class VendorDispatchService {
             }
 
             if (numbers.length > 0) {
-                const pdf = (await readFile(join(process.cwd(), "uploads", doc.pdfPath))).toString("base64");
-                const document = {
-                    base64: pdf,
-                    mimetype: "application/pdf",
-                    filename: this.pdfFilename(doc),
-                    caption: this.copyCaption(doc),
-                };
-                for (const [index, number] of numbers.entries()) {
-                    if (index > 0) await wait(WHATSAPP_GAP_MS);
-                    try {
-                        await this.sendWhatsappDocument(number, document, {
-                            eventType,
-                            referenceType,
-                            referenceId: id,
-                            sentBy: sentBy ?? fromUserId,
-                            metadata: { docType },
-                        });
-                        result.whatsappSent += 1;
-                    } catch (error) {
-                        result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
+                let document: { base64: string; mimetype: string; filename: string; caption: string } | null = null;
+                try {
+                    const pdf = (await readFile(join(process.cwd(), "uploads", doc.pdfPath))).toString("base64");
+                    document = {
+                        base64: pdf,
+                        mimetype: "application/pdf",
+                        filename: this.pdfFilename(doc),
+                        caption: this.copyCaption(doc),
+                    };
+                } catch (error) {
+                    // The mail above may already be queued, so a missing PDF must not abort the result.
+                    result.failures.push(`whatsapp: could not read the ${label} PDF (${errorMessage(error)})`);
+                    this.logger.warn(`${label} #${id} vendor copy PDF could not be read: ${errorMessage(error)}`);
+                }
+                if (document) {
+                    for (const [index, number] of numbers.entries()) {
+                        if (index > 0) await wait(WHATSAPP_GAP_MS);
+                        try {
+                            await this.sendWhatsappDocument(number, document, {
+                                eventType,
+                                referenceType,
+                                referenceId: id,
+                                sentBy: sentBy ?? fromUserId,
+                                metadata: { docType },
+                            });
+                            result.whatsappSent += 1;
+                        } catch (error) {
+                            result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
+                        }
                     }
                 }
             }
@@ -255,6 +266,9 @@ export class VendorDispatchService {
 
     /** Payment details to the vendor, for a payment request that is already payment_done. */
     async sendPaymentDetails(docType: VendorDocType, id: number, input: PaymentDetailsRequest, sentBy: number): Promise<VendorSendResult> {
+        if (!input || typeof input !== "object") {
+            throw new BadRequestException("Payment details request is required");
+        }
         return this.withDocumentLock(docType, id, async () => {
             const doc = await this.loadDocument(docType, id);
             const { label, prefix, referenceType, domain } = DOC_CONFIG[docType];
@@ -264,8 +278,8 @@ export class VendorDispatchService {
             }
             const payment = await this.loadPaymentRequest(docType, id, input.paymentRequestId);
 
-            const emails = [...new Set(input.emails ?? [])];
-            const numbers = [...new Set(input.numbers ?? [])];
+            const emails = normalizeVendorEmails(input.emails);
+            const numbers = normalizeVendorNumbers(input.numbers);
             const unknownEmail = emails.find(email => !doc.savedEmails.includes(email));
             if (unknownEmail) {
                 throw new BadRequestException(`${unknownEmail} is not in the vendor's saved email list`);
@@ -527,17 +541,40 @@ export class VendorDispatchService {
         return payment;
     }
 
-    /** Addresses that already received this event successfully, so they are never sent twice. */
+    /**
+     * Addresses that already received this event, or whose send is still in
+     * flight. A queued mail is claimed for a short window so a double click
+     * cannot duplicate it; a crashed claim becomes retryable again.
+     */
     private async loadSentRecipients(docType: VendorDocType, id: number, eventType: string) {
         const { referenceType } = DOC_CONFIG[docType];
+        const claimedAfter = new Date(Date.now() - MAIL_CLAIM_WINDOW_MS);
         const emailRows = await this.db
             .select({ toEmails: emailLogs.toEmails })
             .from(emailLogs)
-            .where(and(eq(emailLogs.referenceType, referenceType), eq(emailLogs.referenceId, id), eq(emailLogs.eventType, eventType), eq(emailLogs.status, "sent")));
+            .where(
+                and(
+                    eq(emailLogs.referenceType, referenceType),
+                    eq(emailLogs.referenceId, id),
+                    eq(emailLogs.eventType, eventType),
+                    or(
+                        // `test` is the terminal sandbox status; `sent` is delivered.
+                        inArray(emailLogs.status, ["sent", "test"]),
+                        and(inArray(emailLogs.status, ["pending", "sending"]), gt(emailLogs.createdAt, claimedAfter)),
+                    ),
+                ),
+            );
         const numberRows = await this.db
             .select({ phone: whatsappLogs.recipientPhone })
             .from(whatsappLogs)
-            .where(and(eq(whatsappLogs.referenceType, referenceType), eq(whatsappLogs.referenceId, id), eq(whatsappLogs.eventType, eventType), eq(whatsappLogs.status, "sent")));
+            .where(
+                and(
+                    eq(whatsappLogs.referenceType, referenceType),
+                    eq(whatsappLogs.referenceId, id),
+                    eq(whatsappLogs.eventType, eventType),
+                    inArray(whatsappLogs.status, ["sent", "skipped_dry_run"]),
+                ),
+            );
 
         return {
             emails: new Set(emailRows.flatMap(row => row.toEmails ?? []).map(email => email.toLowerCase())),
@@ -611,21 +648,30 @@ export class VendorDispatchService {
         return Number.isInteger(raw) && raw > 0 ? raw : 13;
     }
 
-    /** Accounts mailbox plus the Admin and Team Leader of the creator's team (same pattern as the RFQ mail). */
+    /**
+     * Accounts mailbox plus the Admin and Team Leader of the creator's team (same pattern as
+     * the RFQ mail). Role resolution filters on `users.team`, while newer accounts may only
+     * have `primaryTeamId`, so both are included and de-duplicated.
+     */
     private async buildCc(raisedBy: number | null, team: number | null): Promise<RecipientSource[]> {
-        let teamId = team;
+        let teamIds: number[] = [];
         if (raisedBy != null) {
             const [creator] = await this.db
                 .select({ primaryTeamId: users.primaryTeamId, team: users.team })
                 .from(users)
                 .where(eq(users.id, raisedBy))
                 .limit(1);
-            teamId = creator?.primaryTeamId ?? creator?.team ?? team;
+            teamIds = [creator?.team, creator?.primaryTeamId]
+                .filter((value): value is number => value != null)
+                .map(value => Number(value));
+        }
+        if (teamIds.length === 0 && team != null) {
+            teamIds = [Number(team)];
         }
 
         const cc: RecipientSource[] = [{ type: "emails", emails: [ACCOUNTS_MAILBOX] }];
-        if (teamId != null) {
-            cc.push({ type: "role", role: "Admin", teamId: Number(teamId) }, { type: "role", role: "Team Leader", teamId: Number(teamId) });
+        for (const teamId of [...new Set(teamIds)]) {
+            cc.push({ type: "role", role: "Admin", teamId }, { type: "role", role: "Team Leader", teamId });
         }
         return cc;
     }

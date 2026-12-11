@@ -221,6 +221,9 @@ const OrderTlApprovalPage: React.FC = () => {
         return isSameTeamTl;
     }, [orderSummary, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
 
+    // Once the TL has approved, recipients are frozen; re-approving must not rewrite them.
+    const keepVendorRecipients = orderSummary?.tlStatus === 1;
+
     // Form state for the 3-button decision UI
     const [activeMode, setActiveMode] = useState<ApprovalActionMode>("approve");
     const [generalComment, setGeneralComment] = useState<string>("");
@@ -283,14 +286,14 @@ const OrderTlApprovalPage: React.FC = () => {
         let payload: SubmitTlApprovalPayload;
 
         if (activeMode === "approve") {
-            if (vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+            if (!keepVendorRecipients && vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
                 setFormError("Select or add at least one email or WhatsApp number, or choose No.");
                 return;
             }
             payload = {
                 tlStatus: 1,
                 tlComment: generalComment.trim() || undefined,
-                vendorSend,
+                ...(keepVendorRecipients ? {} : { vendorSend }),
             };
         } else if (activeMode === "reject") {
             if (selectedRejectKeys.length === 0) {
@@ -659,12 +662,13 @@ const OrderTlApprovalPage: React.FC = () => {
                                     </div>
                                 )}
 
-                                {activeMode === "approve" && (
+                                {activeMode === "approve" && !keepVendorRecipients && (
                                     <VendorSendPicker
                                         value={vendorSend}
                                         onChange={setVendorSend}
                                         emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
                                         numberOptions={[orderSummary.vendorContactPersonPhone]}
+                                        docLabel={orderLabel}
                                         disabled={isSubmitting}
                                     />
                                 )}

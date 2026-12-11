@@ -202,6 +202,8 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
         return isSameTeamTl;
     }, [onSubmitTlApproval, data, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
 
+    const vendorRecipientsLocked = data?.tlStatus === 1;
+
     const handleTlDecision = async (tlStatus: 1 | 2) => {
         if (!onSubmitTlApproval) return;
         const trimmedComment = tlCommentInput.trim();
@@ -211,7 +213,13 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
             );
             return;
         }
-        if (tlStatus === 1 && vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+        if (
+            tlStatus === 1 &&
+            !vendorRecipientsLocked &&
+            vendorSend.sendCopy &&
+            vendorSend.emails.length === 0 &&
+            vendorSend.numbers.length === 0
+        ) {
             setTlActionError("Select or add at least one email or WhatsApp number, or choose No.");
             return;
         }
@@ -220,7 +228,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
             await onSubmitTlApproval({
                 tlStatus,
                 tlComment: trimmedComment || undefined,
-                ...(tlStatus === 1 ? { vendorSend } : {}),
+                ...(tlStatus === 1 && !vendorRecipientsLocked ? { vendorSend } : {}),
             });
         } catch (err: any) {
             const msg = err?.response?.data?.message || err?.message || "Failed to save TL approval decision.";
@@ -355,13 +363,16 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     disabled={isSubmittingTlApproval}
                                 />
                             </div>
-                            <VendorSendPicker
-                                value={vendorSend}
-                                onChange={setVendorSend}
-                                emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
-                                numberOptions={[data.vendorContactPersonPhone]}
-                                disabled={isSubmittingTlApproval}
-                            />
+                            {!vendorRecipientsLocked && (
+                                <VendorSendPicker
+                                    value={vendorSend}
+                                    onChange={setVendorSend}
+                                    emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
+                                    numberOptions={[data.vendorContactPersonPhone]}
+                                    docLabel={type === "vwo" ? "Work Order" : "Purchase Order"}
+                                    disabled={isSubmittingTlApproval}
+                                />
+                            )}
                             {tlActionError && (
                                 <Alert variant="destructive" className="py-2">
                                     <AlertCircle className="h-4 w-4" />

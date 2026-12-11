@@ -53,10 +53,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [makerDoneAmount, setMakerDoneAmount] = useState("");
     const [paymentDoneRow, setPaymentDoneRow] = useState<PaymentRequestRow | null>(null);
     const [paymentDetailsId, setPaymentDetailsId] = useState<number | null>(null);
-    const paymentDetailsRow = useMemo(
-        () => (paymentDetailsId == null ? null : ((data as PaymentRequestRow[] | undefined) ?? []).find(row => row.id === paymentDetailsId) ?? null),
-        [data, paymentDetailsId]
-    );
+    const paymentDetailsRow = useMemo(() => {
+        if (paymentDetailsId == null) return null;
+        const row = ((data as PaymentRequestRow[] | undefined) ?? []).find(r => r.id === paymentDetailsId) ?? null;
+        // Wait for the refetch so the dialog shows the final amount, TDS and UTR.
+        return row?.status === "payment_done" ? row : null;
+    }, [data, paymentDetailsId]);
     const [utrNumber, setUtrNumber] = useState("");
     const [rejectRow, setRejectRow] = useState<PaymentRequestRow | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");

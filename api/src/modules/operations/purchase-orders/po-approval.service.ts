@@ -369,7 +369,10 @@ export class PoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
-        const vendorRecipients = tlStatus === 1 ? parseVendorSendInput(body?.vendorSend) : { emails: [], numbers: [] };
+        // Only rewrite recipients when the TL actually sent a choice; a re-approval
+        // without the picker must keep the saved recipients instead of clearing them.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -387,8 +390,12 @@ export class PoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
-                    vendorSendEmails: vendorRecipients.emails,
-                    vendorSendNumbers: vendorRecipients.numbers,
+                    ...(vendorRecipients
+                        ? {
+                              vendorSendEmails: vendorRecipients.emails,
+                              vendorSendNumbers: vendorRecipients.numbers,
+                          }
+                        : {}),
                     // If previously rejected by TL, clear poApproved=false so it moves to pending Accounts
                     ...(po.poApproved === false &&
                     (po.tlStatus === 2 || po.tlStatus === 3)
