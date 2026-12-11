@@ -72,6 +72,8 @@ export interface ApprovedProcurementBreakdown {
 export interface ProjectOverviewFinancials {
     approvedProcurement: ApprovedProcurementBreakdown;
     paymentDone?: PaymentDoneBreakdown;
+    invoiceReceived?: InvoiceReceivedBreakdown;
+    plannedGp?: PlannedGpBreakdown;
 }
 
 /* ── Phase 3: Payment Done contract ── */
@@ -95,21 +97,16 @@ export interface PaymentAmounts {
 
 export interface PaymentDoneBreakdown {
     byCategory: Partial<Record<PaymentDoneCategoryKey, PaymentAmounts>>;
-    approvedImprests: {
-        amount: string | null;
-        approvedImprestCount: number;
-    };
     totals: {
+        /** Sum of the visible included payment categories. */
         includedPaymentRequests: string | null;
-        approvedImprests: string | null;
+        /** Authoritative Budget Breakdown total: payment-only. */
         amount: string | null;
     };
     excluded: {
         nonOrderPayments: PaymentAmounts;
+        imprestRelatedPayments: PaymentAmounts;
         unresolvedAssociations: PaymentAmounts;
-    };
-    alreadyRepresented: {
-        imprestSettlementPayments: PaymentAmounts;
     };
 }
 
@@ -126,12 +123,6 @@ export function getPaymentTotals(
     return financials?.paymentDone?.totals ?? null;
 }
 
-export function getApprovedImprestAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentDoneBreakdown["approvedImprests"] | null {
-    return financials?.paymentDone?.approvedImprests ?? null;
-}
-
 export function getExcludedNonOrderPayments(
     financials: ProjectOverviewFinancials | null | undefined,
 ): PaymentAmounts | null {
@@ -144,13 +135,10 @@ export function getUnresolvedAssociations(
     return financials?.paymentDone?.excluded?.unresolvedAssociations ?? null;
 }
 
-export function getImprestSettlementPayments(
+export function getImprestRelatedPayments(
     financials: ProjectOverviewFinancials | null | undefined,
 ): PaymentAmounts | null {
-    return (
-        financials?.paymentDone?.alreadyRepresented
-            ?.imprestSettlementPayments ?? null
-    );
+    return financials?.paymentDone?.excluded?.imprestRelatedPayments ?? null;
 }
 
 /** Payment Done is a single amount per cell; it has no GST subline. */
@@ -179,13 +167,146 @@ export function hasUncategorisedPayments(
     return count > 0;
 }
 
-export function hasApprovedImprests(
+/* ── Phase 4: Invoice Received contract ── */
+
+export const INVOICE_CATEGORY_KEYS = [
+    "supply",
+    "service",
+    "freight",
+    "admin",
+    "buybackSale",
+    "uncategorised",
+] as const;
+
+export type InvoiceCategoryKey = (typeof INVOICE_CATEGORY_KEYS)[number];
+
+export interface InvoiceAmounts {
+    preGst: string | null;
+    gst: string | null;
+    total: string | null;
+    invoiceCount: number;
+}
+
+export interface InvoiceReceivedBreakdown {
+    byCategory: Partial<Record<InvoiceCategoryKey, InvoiceAmounts>>;
+    totals: InvoiceAmounts;
+    excluded: {
+        unresolvedAssociations: InvoiceAmounts;
+    };
+}
+
+export function getInvoiceAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+    category: InvoiceCategoryKey,
+): InvoiceAmounts | null {
+    return financials?.invoiceReceived?.byCategory?.[category] ?? null;
+}
+
+export function getInvoiceTotals(
+    financials: ProjectOverviewFinancials | null | undefined,
+): InvoiceAmounts | null {
+    return financials?.invoiceReceived?.totals ?? null;
+}
+
+export function getExcludedInvoiceAmounts(
+    financials: ProjectOverviewFinancials | null | undefined,
+): InvoiceAmounts | null {
+    return (
+        financials?.invoiceReceived?.excluded?.unresolvedAssociations ?? null
+    );
+}
+
+export function hasUncategorisedInvoices(
     financials: ProjectOverviewFinancials | null | undefined,
 ): boolean {
     const count =
-        financials?.paymentDone?.approvedImprests?.approvedImprestCount ?? 0;
+        financials?.invoiceReceived?.byCategory?.uncategorised?.invoiceCount ??
+        0;
 
     return count > 0;
+}
+
+/* ── Phase 5: Planned GP contract ── */
+
+export type PlannedGpSource =
+    | "approvedCostingSheet"
+    | "woBasicDetails"
+    | "unavailable";
+
+export type PlannedGpFallbackReason =
+    | "multipleApprovedCostingDetails"
+    | "noApprovedCostingDetails"
+    | "noLinkedTender"
+    | null;
+
+export type PlannedGpUnavailableReason =
+    | "missingWoBasicDetails"
+    | "ambiguousWoAssociation"
+    | "missingWoMargin"
+    | null;
+
+export interface PlannedGpBreakdown {
+    source: PlannedGpSource;
+    amount: string | null;
+    marginPercentage: string | null;
+    revenueBase: string | null;
+    approvedCostingDetailCount: number;
+    fallbackReason: PlannedGpFallbackReason;
+    unavailableReason: PlannedGpUnavailableReason;
+}
+
+export function getPlannedGp(
+    financials: ProjectOverviewFinancials | null | undefined,
+): PlannedGpBreakdown | null {
+    return financials?.plannedGp ?? null;
+}
+
+/** Display-only rounding; the backend amount already used the full margin. */
+export function formatPlannedGpPercentage(
+    value: string | null | undefined,
+): string {
+    if (value === null || value === undefined || value.trim() === "") {
+        return UNAVAILABLE_AMOUNT;
+    }
+
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return UNAVAILABLE_AMOUNT;
+
+    return `${numeric.toFixed(2)}%`;
+}
+
+const FALLBACK_REASON_LABELS: Record<string, string> = {
+    multipleApprovedCostingDetails: "multiple approved costing details",
+    noApprovedCostingDetails: "no approved costing details",
+    noLinkedTender: "no linked tender",
+};
+
+const UNAVAILABLE_REASON_LABELS: Record<string, string> = {
+    missingWoBasicDetails: "WO Basic Details unavailable",
+    ambiguousWoAssociation: "ambiguous WO association",
+    missingWoMargin: "stored WO margin unavailable",
+};
+
+export function getPlannedGpSourceLabel(
+    plannedGp: PlannedGpBreakdown | null | undefined,
+): string {
+    if (!plannedGp) return UNAVAILABLE_AMOUNT;
+
+    if (plannedGp.source === "approvedCostingSheet") {
+        return "Costing Sheet";
+    }
+
+    if (plannedGp.source === "woBasicDetails") {
+        const reason = plannedGp.fallbackReason
+            ? FALLBACK_REASON_LABELS[plannedGp.fallbackReason]
+            : null;
+        return reason ? `WO Basic Details — ${reason}` : "WO Basic Details";
+    }
+
+    const reason = plannedGp.unavailableReason
+        ? UNAVAILABLE_REASON_LABELS[plannedGp.unavailableReason]
+        : null;
+    return reason ? `Unavailable — ${reason}` : "Unavailable";
 }
 
 export function getProcurementAmounts(

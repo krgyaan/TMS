@@ -14,6 +14,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
+import { ProcurementCreationBlocked } from "@/modules/operations/project-dashboard/components/ProcurementCreationBlocked";
+import {
+    getProcurementCreationBlock,
+    resolveVerifiedTenderId,
+} from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
 import { useCreatePoParty, useCreatePurchaseOrder, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
 import { useSellerSelectOptions, useShipToSelectOptions } from "@/hooks/useSelectOptions";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
@@ -105,7 +110,13 @@ export default function CreatePurchaseOrderPage() {
 
     const { teamId } = useAuth();
 
-    const { data: overview, isLoading: isProjectLoading } = useProjectOverview(projectId);
+    const { data: overview, isLoading: isProjectLoading, error: overviewError, refetch: refetchOverview } = useProjectOverview(projectId);
+    const creationBlock = getProcurementCreationBlock({
+        isLoading: isProjectLoading,
+        error: overviewError,
+        hasOverview: Boolean(overview?.project?.id),
+        tenderId: overview?.tender?.id,
+    });
     const { hasWC, isLoading: isWCLoading } = useHasWCInsurance(projectId, overview?.project?.insuranceRequired ?? true);
     const createPOMutation = useCreatePurchaseOrder();
     const createPartyMutation = useCreatePoParty();
@@ -231,8 +242,15 @@ export default function CreatePurchaseOrderPage() {
     };
 
     const handleSubmit = async (values: PurchaseOrderFormValues) => {
+        const verifiedTenderId = resolveVerifiedTenderId(overview?.tender?.id);
+        if (verifiedTenderId === null) {
+            // Fail closed: never fabricate a tender association.
+            toast.error("Cannot create a purchase order: the project's tender information is unavailable.");
+            return;
+        }
+
         try {
-            const poData = mapFormToCreateDTO(values, overview?.tender?.id || 3613, projectId, overview?.project?.projectName);
+            const poData = mapFormToCreateDTO(values, verifiedTenderId, projectId, overview?.project?.projectName);
             const result = await createPOMutation.mutateAsync(poData);
             toast.success(`PO #${result.poNumber} has been created successfully.`);
             navigate(paths.operations.projectDashboard(projectId));
@@ -240,6 +258,27 @@ export default function CreatePurchaseOrderPage() {
             toast.error(error?.message || "Failed to create purchase order. Please try again.");
         }
     };
+
+    if (creationBlock === "loading") {
+        return (
+            <div className="container mx-auto py-6 max-w-6xl">
+                <FormSkeleton />
+            </div>
+        );
+    }
+
+    if (creationBlock) {
+        return (
+            <div className="container mx-auto py-6 max-w-6xl">
+                <ProcurementCreationBlocked
+                    reason={creationBlock}
+                    entityLabel="purchase order"
+                    onBack={() => navigate(paths.operations.projectDashboard(projectId))}
+                    onRetry={() => void refetchOverview()}
+                />
+            </div>
+        );
+    }
 
     if (showPreview) {
         return (
@@ -254,14 +293,6 @@ export default function CreatePurchaseOrderPage() {
                     teamMembers={activeTeamMembers}
                     teamId={teamId}
                 />
-            </div>
-        );
-    }
-
-    if (isProjectLoading) {
-        return (
-            <div className="container mx-auto py-6 max-w-6xl">
-                <FormSkeleton />
             </div>
         );
     }
