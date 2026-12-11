@@ -182,6 +182,40 @@ describe("VendorDispatchService.sendCopy", () => {
     });
 });
 
+describe("VendorDispatchService.getStatus", () => {
+    const load = (overrides: Record<string, unknown> = {}) => build([[], []], overrides);
+
+    it("reports no_pdf when recipients are saved but no PDF exists", async () => {
+        const { service } = load({ poApproved: true, generatedPdfVersions: {} });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: "no_pdf" });
+    });
+
+    it("reports not_sent when a PDF exists but the copy has not gone out", async () => {
+        const { service } = load({ poApproved: true });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: "not_sent" });
+    });
+
+    it("clears the reason once the copy is sent", async () => {
+        const { service } = load({ poApproved: true, vendorCopySentAt: new Date("2026-12-03T10:00:00Z") });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: null });
+    });
+
+    it("clears the reason before Accounts approval", async () => {
+        const { service } = load({ poApproved: false });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: null });
+    });
+
+    it("clears the reason when no recipients were saved", async () => {
+        const { service } = load({ poApproved: true, vendorSendEmails: [], vendorSendNumbers: [] });
+
+        await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: null });
+    });
+});
+
 describe("VendorDispatchService.sendPaymentDetails", () => {
     it("refuses payment details before the copy has been sent", async () => {
         const { service } = build([], { vendorCopySentAt: null });

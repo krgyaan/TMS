@@ -428,6 +428,11 @@ export class VendorWorkOrderService {
             total: rawTotal.totalAmount + extraChargesTotals.total,
             totalGst: rawTotal.totalGstAmt + extraChargesTotals.totalGst,
             totalWithGst: rawTotal.grandTotal + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = items.map(product => {

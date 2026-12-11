@@ -159,6 +159,7 @@ export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
     remark?: string;
+    vendorAdditions?: { emails: string[]; numbers: string[] };
 }
 
 export interface UpdatePurchaseOrderDTO {

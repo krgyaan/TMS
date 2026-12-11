@@ -14,6 +14,9 @@ interface VendorSendPickerProps {
     numberOptions: Array<string | null | undefined>;
     /** Document name used in the question, e.g. "Purchase Order" or "Work Order". */
     docLabel?: string;
+    /** Entries chosen by the Team Leader: always checked and cannot be removed. */
+    lockedEmails?: string[];
+    lockedNumbers?: string[];
     disabled?: boolean;
     /** Hide the Yes/No question when the caller has already decided to send. */
     showToggle?: boolean;
@@ -25,6 +28,7 @@ interface ContactGroupProps {
     label: string;
     choices: string[];
     selected: string[];
+    locked: string[];
     format: (value: string) => string;
     onToggle: (value: string) => void;
     input: string;
@@ -39,6 +43,7 @@ const ContactGroup: React.FC<ContactGroupProps> = ({
     label,
     choices,
     selected,
+    locked,
     format,
     onToggle,
     input,
@@ -52,16 +57,22 @@ const ContactGroup: React.FC<ContactGroupProps> = ({
         <Label className="text-xs font-medium">{label}</Label>
         <div className="space-y-1.5 rounded-md border border-border p-2.5">
             {choices.length === 0 && <p className="text-xs text-muted-foreground">None saved. Add one below.</p>}
-            {choices.map(choice => (
-                <label key={choice} className="flex cursor-pointer items-center gap-2 text-xs">
-                    <Checkbox
-                        checked={selected.includes(choice)}
-                        onCheckedChange={() => onToggle(choice)}
-                        disabled={disabled}
-                    />
-                    <span>{format(choice)}</span>
-                </label>
-            ))}
+            {choices.map(choice => {
+                const isLocked = locked.includes(choice);
+                return (
+                    <label key={choice} className="flex cursor-pointer items-center gap-2 text-xs">
+                        <Checkbox
+                            checked={isLocked || selected.includes(choice)}
+                            onCheckedChange={() => onToggle(choice)}
+                            disabled={disabled || isLocked}
+                        />
+                        <span>
+                            {format(choice)}
+                            {isLocked && <span className="text-muted-foreground"> · added by TL</span>}
+                        </span>
+                    </label>
+                );
+            })}
         </div>
         <div className="flex gap-2">
             <Input
@@ -91,6 +102,8 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     emailOptions,
     numberOptions,
     docLabel = "PO",
+    lockedEmails = [],
+    lockedNumbers = [],
     disabled = false,
     showToggle = true,
 }) => {
@@ -100,8 +113,8 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     const [numberInput, setNumberInput] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const emailChoices = uniqueStrings([...emailOptions.map(email => email?.trim().toLowerCase()), ...extraEmails]);
-    const numberChoices = uniqueStrings([...numberOptions.map(number => (number ? normalizeNumberInput(number) : null)), ...extraNumbers]);
+    const emailChoices = uniqueStrings([...lockedEmails, ...emailOptions.map(email => email?.trim().toLowerCase()), ...extraEmails]);
+    const numberChoices = uniqueStrings([...lockedNumbers, ...numberOptions.map(number => (number ? normalizeNumberInput(number) : null)), ...extraNumbers]);
 
     const setSendCopy = (sendCopy: boolean) =>
         onChange(sendCopy ? { ...value, sendCopy: true } : { sendCopy: false, emails: [], numbers: [] });
@@ -110,6 +123,10 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
         const email = normalizeEmailInput(emailInput);
         if (!email) {
             setError(`"${emailInput.trim()}" is not a valid email address`);
+            return;
+        }
+        if (lockedEmails.includes(email)) {
+            setError(`${email} was already added by the Team Leader`);
             return;
         }
         setExtraEmails(prev => uniqueStrings([...prev, email]));
@@ -124,6 +141,10 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
         const number = normalizeNumberInput(numberInput);
         if (!number) {
             setError(`"${numberInput.trim()}" is not a valid WhatsApp number`);
+            return;
+        }
+        if (lockedNumbers.includes(number)) {
+            setError(`${formatWhatsappNumber(number)} was already added by the Team Leader`);
             return;
         }
         setExtraNumbers(prev => uniqueStrings([...prev, number]));
@@ -176,6 +197,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
                         selected={value.emails}
                         format={email => email}
                         onToggle={email => onChange({ ...value, emails: toggleItem(value.emails, email) })}
+                        locked={lockedEmails}
                         input={emailInput}
                         onInputChange={setEmailInput}
                         onAdd={addEmail}
@@ -189,6 +211,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
                         selected={value.numbers}
                         format={formatWhatsappNumber}
                         onToggle={number => onChange({ ...value, numbers: toggleItem(value.numbers, number) })}
+                        locked={lockedNumbers}
                         input={numberInput}
                         onInputChange={setNumberInput}
                         onAdd={addNumber}

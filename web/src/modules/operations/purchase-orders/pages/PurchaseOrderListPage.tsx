@@ -18,7 +18,6 @@ import type { CustomCellRendererProps } from "ag-grid-react";
 import { CheckCircle, Eye, FileUp, History, Lock, Search } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { SetTdsDialog } from "../components/SetTdsDialog";
 
 interface PurchaseOrderListPageProps {
     purchaseOrders?: PurchaseOrderRow[];
@@ -40,7 +39,6 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
     const search = propSearch !== undefined ? propSearch : internalSearch;
     const setSearch = propOnSearchChange ?? setInternalSearch;
     const debouncedSearch = useDebouncedSearch(search, 300);
-    const [poApproval, setPoApproval] = useState<PurchaseOrderRow | null>(null);
 
     const isAccountsSection = location.pathname.includes("/accounts/");
     const isApprovalEnabled = showApprovalAction ?? isAccountsSection;
@@ -88,7 +86,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             actions.unshift({
                 label: "PO Approval",
                 icon: <CheckCircle className="h-4 w-4" />,
-                onClick: (row) => setPoApproval(row),
+                onClick: (row) => navigate(`/operations/po/${row.id}/approval`),
             });
         }
 
@@ -451,14 +449,6 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                     }}
                 />
             </CardContent>
-
-            {poApproval && (
-                <SetTdsDialog
-                    po={poApproval}
-                    open={!!poApproval}
-                    onClose={() => setPoApproval(null)}
-                />
-            )}
         </Card>
     );
 };

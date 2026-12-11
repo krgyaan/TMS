@@ -1,5 +1,8 @@
 import { BaseApiService } from "./base.service";
 
+/** Root React Query key for vendor dispatch data; shared without importing the hooks. */
+export const VENDOR_DISPATCH_QUERY_KEY = "vendor-dispatch";
+
 export type VendorDocType = "po" | "vwo";
 
 /** TL approval choice: whether to send the copy, and to which saved addresses. */
@@ -27,6 +30,16 @@ export interface VendorTrailEntry {
     createdAt: string | null;
 }
 
+export interface VendorRecipientStore {
+    tl: string[];
+    accounts: string[];
+}
+
+export interface VendorRecipientGroups {
+    tl: VendorRecipients;
+    accounts: VendorRecipients;
+}
+
 export interface VendorDispatchStatus {
     docType: VendorDocType;
     id: number;
@@ -34,6 +47,10 @@ export interface VendorDispatchStatus {
     copySentAt: string | null;
     savedEmails: string[];
     savedNumbers: string[];
+    /** Choices grouped by who added them: Team Leader vs Accounts. */
+    recipients: VendorRecipientGroups;
+    /** Why saved recipients have not been sent yet, or null when there is nothing to explain. */
+    pendingReason: "no_pdf" | "not_sent" | null;
     trail: VendorTrailEntry[];
 }
 

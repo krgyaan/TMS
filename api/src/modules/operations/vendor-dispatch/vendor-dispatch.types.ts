@@ -12,6 +12,22 @@ export interface VendorRecipients {
     numbers: string[];
 }
 
+/**
+ * Stored jsonb shape of one recipient column. `tl` holds the Team Leader's
+ * choices, `accounts` holds what Accounts added at Stage 2. Accounts can never
+ * remove a `tl` entry.
+ */
+export interface VendorRecipientStore {
+    tl: string[];
+    accounts: string[];
+}
+
+/** Raw Stage 2 additions accepted from the Accounts approval request. */
+export interface VendorRecipientAdditions {
+    emails?: unknown;
+    numbers?: unknown;
+}
+
 export type VendorSendStatus = "sent" | "nothing_to_send" | "already_sent";
 
 export interface VendorSendResult {

@@ -1,6 +1,7 @@
 import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { VENDOR_DISPATCH_QUERY_KEY } from "@/services/api/vendor-dispatch.api";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const purchaseOrderKeys = {
@@ -153,6 +154,8 @@ export const useSetTdsPercentage = () => {
             purchaseOrderApi.setTdsPercentage(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Accounts may have added recipients.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
         },
     });
 };
@@ -176,6 +179,8 @@ export const useSubmitPoTlApproval = () => {
         onSuccess: (_data, { id }) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.purchaseOrder(id) });
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Saved vendor recipients can change at re-approval.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
         },
     });
 };

@@ -734,6 +734,11 @@ export class PurchaseOrderService {
             total: itemTotals.total + extraChargesTotals.total,
             totalGst: itemTotals.totalGst + extraChargesTotals.totalGst,
             totalWithGst: itemTotals.totalWithGst + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = poProducts.map(product => {

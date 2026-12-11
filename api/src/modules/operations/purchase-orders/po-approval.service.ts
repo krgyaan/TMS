@@ -25,6 +25,15 @@ import {
 } from "@/modules/operations/operation-notification.service";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -58,7 +67,12 @@ export class PoApprovalService {
 
     async setTdsPercentage(
         id: number,
-        { approve, tdsPercentage, remark }: { approve: boolean; tdsPercentage?: number; remark?: string },
+        {
+            approve,
+            tdsPercentage,
+            remark,
+            vendorAdditions,
+        }: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const po = await this.db
@@ -91,6 +105,11 @@ export class PoApprovalService {
             const tdsAmt = (subtotal * tdsPercentage) / 100;
             const amountAfterTds = grandTotal - tdsAmt;
 
+            // Accounts may add recipients but never remove the TL's choices.
+            const additions = normalizeVendorAdditions(vendorAdditions);
+            const emailStore = mergeAccountEmails(readRecipientStore(po.vendorSendEmails), additions.emails);
+            const numberStore = mergeAccountNumbers(readRecipientStore(po.vendorSendNumbers), additions.numbers);
+
             const updated = await this.db
                 .update(purchaseOrders)
                 .set({
@@ -99,6 +118,8 @@ export class PoApprovalService {
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     poApproved: true,
                     poApprovalRemark: remark || null,
+                    vendorSendEmails: emailStore,
+                    vendorSendNumbers: numberStore,
                     updatedAt: new Date(),
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -187,6 +208,8 @@ export class PoApprovalService {
                 .set({
                     poApproved: false,
                     poApprovalRemark: remark || null,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(po.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(po.vendorSendNumbers)),
                     updatedAt: new Date(),
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -392,8 +415,14 @@ export class PoApprovalService {
                     tlFeedback,
                     ...(vendorRecipients
                         ? {
-                              vendorSendEmails: vendorRecipients.emails,
-                              vendorSendNumbers: vendorRecipients.numbers,
+                              vendorSendEmails: {
+                                  ...readRecipientStore(po.vendorSendEmails),
+                                  tl: vendorRecipients.emails,
+                              },
+                              vendorSendNumbers: {
+                                  ...readRecipientStore(po.vendorSendNumbers),
+                                  tl: vendorRecipients.numbers,
+                              },
                           }
                         : {}),
                     // If previously rejected by TL, clear poApproved=false so it moves to pending Accounts
@@ -441,8 +470,8 @@ export class PoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
-                    vendorSendEmails: [],
-                    vendorSendNumbers: [],
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     ...(po.poApproved === false && po.tlStatus === 2
                         ? { poApproved: null, poApprovalRemark: null }
                         : {}),
@@ -489,8 +518,8 @@ export class PoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
-                    vendorSendEmails: [],
-                    vendorSendNumbers: [],
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     poApproved: false,
                     poApprovalRemark: comment,
                     updatedAt: now,

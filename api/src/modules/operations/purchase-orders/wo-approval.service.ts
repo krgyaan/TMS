@@ -24,6 +24,15 @@ import {
 } from "@/modules/operations/operation-notification.service";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -38,7 +47,12 @@ export class WoApprovalService {
 
     async setVwoApproval(
         id: number,
-        { approve, tdsPercentage, remark }: { approve: boolean; tdsPercentage?: number; remark?: string },
+        {
+            approve,
+            tdsPercentage,
+            remark,
+            vendorAdditions,
+        }: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const wo = await this.db
@@ -71,6 +85,11 @@ export class WoApprovalService {
             const tdsAmt = (subtotal * tdsPercentage) / 100;
             const amountAfterTds = grandTotal - tdsAmt;
 
+            // Accounts may add recipients but never remove the TL's choices.
+            const additions = normalizeVendorAdditions(vendorAdditions);
+            const emailStore = mergeAccountEmails(readRecipientStore(wo.vendorSendEmails), additions.emails);
+            const numberStore = mergeAccountNumbers(readRecipientStore(wo.vendorSendNumbers), additions.numbers);
+
             const [updated] = await this.db
                 .update(vendorWorkOrders)
                 .set({
@@ -79,6 +98,8 @@ export class WoApprovalService {
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     woApproved: true,
                     woApprovalRemark: remark || null,
+                    vendorSendEmails: emailStore,
+                    vendorSendNumbers: numberStore,
                     updatedAt: sql`now()`,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -162,6 +183,8 @@ export class WoApprovalService {
                 .set({
                     woApproved: false,
                     woApprovalRemark: remark || null,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(wo.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(wo.vendorSendNumbers)),
                     updatedAt: sql`now()`,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -360,8 +383,14 @@ export class WoApprovalService {
                     tlFeedback,
                     ...(vendorRecipients
                         ? {
-                              vendorSendEmails: vendorRecipients.emails,
-                              vendorSendNumbers: vendorRecipients.numbers,
+                              vendorSendEmails: {
+                                  ...readRecipientStore(wo.vendorSendEmails),
+                                  tl: vendorRecipients.emails,
+                              },
+                              vendorSendNumbers: {
+                                  ...readRecipientStore(wo.vendorSendNumbers),
+                                  tl: vendorRecipients.numbers,
+                              },
                           }
                         : {}),
                     ...(wo.woApproved === false &&
@@ -408,8 +437,8 @@ export class WoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
-                    vendorSendEmails: [],
-                    vendorSendNumbers: [],
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     ...(wo.woApproved === false && wo.tlStatus === 2
                         ? { woApproved: null, woApprovalRemark: null }
                         : {}),
@@ -456,8 +485,8 @@ export class WoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
-                    vendorSendEmails: [],
-                    vendorSendNumbers: [],
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     woApproved: false,
                     woApprovalRemark: comment,
                     updatedAt: now,

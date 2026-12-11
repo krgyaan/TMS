@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
 import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { VENDOR_DISPATCH_QUERY_KEY } from "@/services/api/vendor-dispatch.api";
 import type { CreateVendorWorkOrderDTO, SetVwoApprovalDTO, UpdateVendorWorkOrderDTO } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
 
 export const vwoKeys = {
@@ -30,6 +31,8 @@ export function useSetVwoApproval() {
             vendorWorkOrderApi.setApproval(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
+            // Accounts may have added recipients.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
         },
     });
 }
@@ -53,6 +56,8 @@ export function useSubmitVwoTlApproval() {
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders", variables.id] });
+            // Saved vendor recipients can change at re-approval.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
         },
     });
 }

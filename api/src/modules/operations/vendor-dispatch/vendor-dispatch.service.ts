@@ -20,7 +20,14 @@ import { NotificationsDispatcher } from "@/modules/notifications/notifications.d
 import { OpenwaService, type WhatsappSendContext } from "@/openwa/openwa.service";
 
 import { normalizeVendorEmails, normalizeVendorNumbers } from "./vendor-contacts.util";
-import type { VendorDocType, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
+import type { VendorDocType, VendorRecipientStore, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
+import {
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    readRecipientStore,
+    recipientEmails,
+    recipientNumbers,
+} from "./vendor-recipients.util";
 
 const ACCOUNTS_MAILBOX = "accounts@volksenergie.in";
 const COMPANY_NAME = "Volks Energie Pvt. Ltd.";
@@ -78,8 +85,12 @@ interface VendorDocument {
     raisedBy: number | null;
     team: number | null;
     approved: boolean | null;
+    /** Union of TL and Accounts choices, used for sending. */
     savedEmails: string[];
     savedNumbers: string[];
+    /** The two groups as stored, so a writer can update only its own group. */
+    recipientEmails: VendorRecipientStore;
+    recipientNumbers: VendorRecipientStore;
     copySentAt: Date | null;
     pdfPath: string | null;
     items: LineItem[];
@@ -258,7 +269,7 @@ export class VendorDispatchService {
             if (recipients.emails.length === 0 && recipients.numbers.length === 0) {
                 throw new BadRequestException("Add at least one email or WhatsApp number");
             }
-            await this.saveRecipients(docType, id, recipients);
+            await this.saveRecipients(docType, id, recipients, doc);
         }
 
         return this.sendCopy(docType, id, sentBy);
@@ -409,8 +420,24 @@ export class VendorDispatchService {
             copySentAt: doc.copySentAt,
             savedEmails: doc.savedEmails,
             savedNumbers: doc.savedNumbers,
+            recipients: {
+                tl: { emails: doc.recipientEmails.tl, numbers: doc.recipientNumbers.tl },
+                accounts: { emails: doc.recipientEmails.accounts, numbers: doc.recipientNumbers.accounts },
+            },
+            pendingReason: this.pendingReason(doc),
             trail,
         };
+    }
+
+    /**
+     * Why a saved recipient set has not been dispatched yet. `null` means there is
+     * nothing to explain: the copy went out, Accounts has not approved the document
+     * yet (the approval sends it), or no recipients were saved.
+     */
+    private pendingReason(doc: VendorDocument): "no_pdf" | "not_sent" | null {
+        if (doc.copySentAt || doc.approved !== true) return null;
+        if (doc.savedEmails.length === 0 && doc.savedNumbers.length === 0) return null;
+        return doc.pdfPath ? "not_sent" : "no_pdf";
     }
 
     // ---- Loading ----
@@ -431,6 +458,9 @@ export class VendorDispatchService {
                 .where(eq(orderExtraCharges.purchaseOrderId, id))
                 .orderBy(asc(orderExtraCharges.id));
 
+            const emailStore = readRecipientStore(po.vendorSendEmails);
+            const numberStore = readRecipientStore(po.vendorSendNumbers);
+
             return {
                 docType,
                 id,
@@ -447,8 +477,10 @@ export class VendorDispatchService {
                 raisedBy: po.poRaisedBy,
                 team: po.team,
                 approved: po.poApproved,
-                savedEmails: po.vendorSendEmails ?? [],
-                savedNumbers: po.vendorSendNumbers ?? [],
+                savedEmails: recipientEmails(emailStore),
+                savedNumbers: recipientNumbers(numberStore),
+                recipientEmails: emailStore,
+                recipientNumbers: numberStore,
                 copySentAt: po.vendorCopySentAt,
                 pdfPath: latestPdfPath(po.generatedPdfVersions),
                 items: products.map(product => ({
@@ -484,6 +516,9 @@ export class VendorDispatchService {
             .where(eq(orderExtraCharges.vendorWorkOrderId, id))
             .orderBy(asc(orderExtraCharges.id));
 
+        const emailStore = readRecipientStore(wo.vendorSendEmails);
+        const numberStore = readRecipientStore(wo.vendorSendNumbers);
+
         return {
             docType,
             id,
@@ -500,8 +535,10 @@ export class VendorDispatchService {
             raisedBy: wo.woRaisedBy,
             team: wo.team,
             approved: wo.woApproved,
-            savedEmails: wo.vendorSendEmails ?? [],
-            savedNumbers: wo.vendorSendNumbers ?? [],
+            savedEmails: recipientEmails(emailStore),
+            savedNumbers: recipientNumbers(numberStore),
+            recipientEmails: emailStore,
+            recipientNumbers: numberStore,
             copySentAt: wo.vendorCopySentAt,
             pdfPath: latestPdfPath(wo.generatedPdfVersions),
             items: items.map(item => ({
@@ -584,16 +621,19 @@ export class VendorDispatchService {
 
     // ---- Writes ----
 
-    private async saveRecipients(docType: VendorDocType, id: number, recipients: VendorRecipients) {
+    private async saveRecipients(docType: VendorDocType, id: number, recipients: VendorRecipients, doc: VendorDocument) {
+        // Manual recipients join the Accounts group; TL choices are never overwritten.
+        const emails = mergeAccountEmails(doc.recipientEmails, recipients.emails);
+        const numbers = mergeAccountNumbers(doc.recipientNumbers, recipients.numbers);
         if (docType === "po") {
             await this.db
                 .update(purchaseOrders)
-                .set({ vendorSendEmails: recipients.emails, vendorSendNumbers: recipients.numbers, updatedAt: new Date() })
+                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
                 .where(eq(purchaseOrders.id, id));
         } else {
             await this.db
                 .update(vendorWorkOrders)
-                .set({ vendorSendEmails: recipients.emails, vendorSendNumbers: recipients.numbers, updatedAt: new Date() })
+                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
                 .where(eq(vendorWorkOrders.id, id));
         }
     }

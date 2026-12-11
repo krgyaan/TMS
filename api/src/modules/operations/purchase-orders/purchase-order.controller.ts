@@ -245,21 +245,21 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
+    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
         return this.poApprovalService.setTdsPercentage(id, body, user?.id);
     }
 
     @Put("wo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
+    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
+    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 

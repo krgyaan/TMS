@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { vendorDispatchApi, type VendorDocType } from "@/services/api/vendor-dispatch.api";
+import { VENDOR_DISPATCH_QUERY_KEY, vendorDispatchApi, type VendorDocType } from "@/services/api/vendor-dispatch.api";
 import { purchaseOrderKeys } from "./usePurchaseOrders";
 import { vwoKeys } from "./useVendorWorkOrders";
 
 export const vendorDispatchKeys = {
-    all: ["vendor-dispatch"] as const,
-    status: (docType: VendorDocType, id: number) => ["vendor-dispatch", docType, id] as const,
+    all: [VENDOR_DISPATCH_QUERY_KEY] as const,
+    status: (docType: VendorDocType, id: number) => [VENDOR_DISPATCH_QUERY_KEY, docType, id] as const,
 };
 
 export function useVendorDispatchStatus(docType: VendorDocType, id: number, enabled = true) {

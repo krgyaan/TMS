@@ -123,6 +123,14 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                     <p className="text-xs text-muted-foreground">The Team Leader did not choose any vendor recipients.</p>
                 )}
 
+                {!copySent && hasSaved && status.pendingReason && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                        {status.pendingReason === "no_pdf"
+                            ? `Not sent: the ${docLabel} PDF has not been generated, so the copy cannot go out. Ask an admin to regenerate the PDF, then press Send now.`
+                            : "Not sent yet. Press Send now to retry."}
+                    </p>
+                )}
+
                 <div className="flex flex-wrap gap-2">
                     {!copySent && hasSaved && (
                         <Button size="sm" onClick={() => runSend()} disabled={sendCopy.isPending} className="gap-1.5">

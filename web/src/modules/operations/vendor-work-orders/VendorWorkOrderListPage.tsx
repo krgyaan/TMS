@@ -17,7 +17,6 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
 import { useAuth } from "@/contexts/AuthContext";
 import type { VendorWorkOrderRow } from "./helpers/vwoForm.types";
-import { SetVwoApprovalDialog } from "./components/SetVwoApprovalDialog";
 import { OrderProgressCell } from "@/components/OrderProgressCell";
 
 interface VendorWorkOrderListPageProps {
@@ -39,7 +38,6 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
     const search = propSearch !== undefined ? propSearch : internalSearch;
     const setSearch = propOnSearchChange ?? setInternalSearch;
     const debouncedSearch = useDebouncedSearch(search, 300);
-    const [vwoApproval, setVwoApproval] = useState<VendorWorkOrderRow | null>(null);
 
     const isApprovalEnabled = showApprovalAction ?? false;
     const location = useLocation();
@@ -88,7 +86,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             actions.unshift({
                 label: "VWO Approval",
                 icon: <CheckCircle className="h-4 w-4" />,
-                onClick: (row) => setVwoApproval(row),
+                onClick: (row) => navigate(`/operations/wo/${row.id}/approval`),
             });
         }
 
@@ -430,14 +428,6 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                     }}
                 />
             </CardContent>
-
-            {vwoApproval && (
-                <SetVwoApprovalDialog
-                    vwo={vwoApproval}
-                    open={!!vwoApproval}
-                    onClose={() => setVwoApproval(null)}
-                />
-            )}
         </Card>
     );
 };

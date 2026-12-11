@@ -53,6 +53,7 @@ export interface SetVwoApprovalDTO {
     approve: boolean;
     tdsPercentage?: number;
     remark?: string;
+    vendorAdditions?: { emails: string[]; numbers: string[] };
 }
 
 export interface CreateVendorWorkOrderDTO {

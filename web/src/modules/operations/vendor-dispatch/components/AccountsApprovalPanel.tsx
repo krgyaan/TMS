@@ -1,0 +1,224 @@
+import React, { useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import SelectField from "@/components/form/SelectField";
+import { formatINR } from "@/hooks/useINRFormatter";
+import type { VendorDispatchStatus, VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { VendorSendPicker } from "./VendorSendPicker";
+import { TDS_RATES, parsePercentage } from "../tdsRates";
+
+export interface AccountsApprovalPayload {
+    approve: boolean;
+    tdsPercentage?: number;
+    remark?: string;
+    vendorAdditions: { emails: string[]; numbers: string[] };
+}
+
+interface AccountsApprovalPanelProps {
+    docLabel: string;
+    number: string;
+    itemsTaxable: number;
+    itemsGst: number;
+    extraChargesTaxable: number;
+    extraChargesGst: number;
+    grandTotal: number;
+    status: VendorDispatchStatus | undefined;
+    contactEmails: Array<string | null | undefined>;
+    contactNumbers: Array<string | null | undefined>;
+    isPending: boolean;
+    onSubmit: (payload: AccountsApprovalPayload) => Promise<void>;
+}
+
+const errorText = (err: unknown) => {
+    const e = err as { response?: { data?: { message?: string | string[] } }; message?: string } | null;
+    const msg = e?.response?.data?.message || e?.message || "Failed to save the Accounts decision.";
+    return Array.isArray(msg) ? msg.join(", ") : String(msg);
+};
+
+/**
+ * Stage 2 approval, shown on the same page as the TL review. Accounts can add
+ * recipients but cannot remove the ones the Team Leader chose.
+ */
+export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
+    docLabel,
+    number,
+    itemsTaxable,
+    itemsGst,
+    extraChargesTaxable,
+    extraChargesGst,
+    grandTotal,
+    status,
+    contactEmails,
+    contactNumbers,
+    isPending,
+    onSubmit,
+}) => {
+    const [action, setAction] = useState<"approve" | "reject">("approve");
+    const [remark, setRemark] = useState("");
+    const [additions, setAdditions] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
+    const [error, setError] = useState<string | null>(null);
+
+    const form = useForm<{ tdsRate: string }>({ defaultValues: { tdsRate: "" } });
+    const selectedRate = form.watch("tdsRate");
+    const isReject = action === "reject";
+    const tdsPercentage = selectedRate ? parsePercentage(selectedRate) : 0;
+    const tdsAmount = (itemsTaxable * tdsPercentage) / 100;
+    const amountAfterTds = grandTotal - tdsAmount;
+    const selectOptions = useMemo(() => TDS_RATES.map(rate => ({ value: rate.value, label: rate.label })), []);
+    const canSave = isReject ? remark.trim().length > 0 : Boolean(selectedRate);
+
+    const handleSave = async () => {
+        if (!canSave || isPending) return;
+        setError(null);
+        try {
+            await onSubmit({
+                approve: !isReject,
+                tdsPercentage: isReject ? undefined : tdsPercentage,
+                remark: remark.trim() || undefined,
+                vendorAdditions: { emails: additions.emails, numbers: additions.numbers },
+            });
+        } catch (err) {
+            setError(errorText(err));
+        }
+    };
+
+    return (
+        <Card className="border-primary/30 shadow-sm">
+            <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <ShieldCheck className="h-5 w-5 text-primary" />
+                    Accounts Approval (Stage 2)
+                </CardTitle>
+                <CardDescription className="text-xs">
+                    Review the {docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.
+                </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+                <RadioGroup value={action} onValueChange={v => setAction(v as "approve" | "reject")} className="flex gap-6">
+                    <div className="flex items-center gap-2">
+                        <RadioGroupItem value="approve" id="accounts-approve" />
+                        <Label htmlFor="accounts-approve">Approve</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <RadioGroupItem value="reject" id="accounts-reject" />
+                        <Label htmlFor="accounts-reject">Reject</Label>
+                    </div>
+                </RadioGroup>
+
+                {!isReject && (
+                    <Form {...form}>
+                        <SelectField
+                            control={form.control}
+                            name="tdsRate"
+                            label="TDS Section"
+                            options={selectOptions}
+                            placeholder="Select TDS rate"
+                        />
+                    </Form>
+                )}
+
+                {!isReject && selectedRate && (
+                    <div className="space-y-2 rounded-md border border-border p-3 text-sm">
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Items Total (Pre-GST)</span>
+                            <span>{formatINR(itemsTaxable)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Other Charges (Pre-GST)</span>
+                            <span>{formatINR(extraChargesTaxable)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">GST Amount</span>
+                            <span>{formatINR(itemsGst)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Other Charges GST</span>
+                            <span>{formatINR(extraChargesGst)}</span>
+                        </div>
+                        <div className="flex justify-between font-medium">
+                            <span>Grand Total</span>
+                            <span>{formatINR(grandTotal)}</span>
+                        </div>
+
+                        <Separator />
+
+                        <div className="flex justify-between text-destructive">
+                            <span>TDS {TDS_RATES.find(rate => rate.value === selectedRate)?.label}</span>
+                            <span>- {formatINR(tdsAmount)}</span>
+                        </div>
+                        <div className="flex justify-between text-base font-semibold">
+                            <span>Amount After TDS</span>
+                            <span>{formatINR(amountAfterTds)}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            This amount is the maximum limit for raising payment requests against this {docLabel}.
+                        </p>
+                    </div>
+                )}
+
+                <div className="space-y-1">
+                    <p className="text-xs font-medium">Vendor recipients</p>
+                    <p className="text-xs text-muted-foreground">
+                        {number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers here;
+                        they are saved with the approval and the copy goes out on approval.
+                    </p>
+                    <VendorSendPicker
+                        value={additions}
+                        onChange={setAdditions}
+                        emailOptions={contactEmails}
+                        numberOptions={contactNumbers}
+                        docLabel={docLabel}
+                        lockedEmails={status?.recipients.tl.emails ?? []}
+                        lockedNumbers={status?.recipients.tl.numbers ?? []}
+                        disabled={isPending}
+                        showToggle={false}
+                    />
+                </div>
+
+                <div className="space-y-1.5">
+                    <Label htmlFor="accounts-remark" className="text-xs font-medium">
+                        {isReject ? "Rejection Remark *" : "Remark (Optional)"}
+                    </Label>
+                    <Textarea
+                        id="accounts-remark"
+                        rows={3}
+                        value={remark}
+                        onChange={e => {
+                            setRemark(e.target.value);
+                            if (error) setError(null);
+                        }}
+                        placeholder={isReject ? "Reason for rejecting the order" : "Additional notes for the vendor or team"}
+                        disabled={isPending}
+                    />
+                </div>
+
+                {error && (
+                    <Alert variant="destructive" className="py-2">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription className="text-xs">{error}</AlertDescription>
+                    </Alert>
+                )}
+
+                <Button
+                    type="button"
+                    className="w-full gap-1.5"
+                    variant={isReject ? "destructive" : "default"}
+                    disabled={!canSave || isPending}
+                    onClick={handleSave}
+                >
+                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                    {isPending ? "Saving..." : isReject ? "Reject & Save" : "Approve & Save"}
+                </Button>
+            </CardContent>
+        </Card>
+    );
+};

@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
+import { useVendorDispatchStatus } from "@/hooks/api/useVendorDispatch";
 import { PaymentRequestDetailDialog } from "@/modules/operations/payment-requests/components/PaymentRequestDetailDialog";
 import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 import { VendorSendPicker } from "@/modules/operations/vendor-dispatch/components/VendorSendPicker";
@@ -16,7 +17,7 @@ import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { round2 } from "@/utils/money";
 import { AlertCircle, ArrowLeft, Calculator, CheckCircle2, ExternalLink, Eye, FileText, Loader2, ShieldCheck, XCircle } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { OrderType, OrderViewData } from "./orderView.types";
 
@@ -202,7 +203,27 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
         return isSameTeamTl;
     }, [onSubmitTlApproval, data, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
 
-    const vendorRecipientsLocked = data?.tlStatus === 1;
+    // Saved recipients are pre-filled when the TL re-opens an already approved order.
+    const vendorStatusQuery = useVendorDispatchStatus(type, canTlApprove ? (data?.id ?? 0) : 0);
+    const prefilledVendorFor = useRef<number | null>(null);
+
+    useEffect(() => {
+        setVendorSend({ sendCopy: false, emails: [], numbers: [] });
+        prefilledVendorFor.current = null;
+    }, [data?.id]);
+
+    useEffect(() => {
+        if (!data || data.tlStatus !== 1) {
+            prefilledVendorFor.current = null;
+            return;
+        }
+        if (prefilledVendorFor.current === data.id) return;
+        const saved = vendorStatusQuery.data;
+        if (!saved) return;
+        prefilledVendorFor.current = data.id;
+        if (saved.recipients.tl.emails.length === 0 && saved.recipients.tl.numbers.length === 0) return;
+        setVendorSend({ sendCopy: true, emails: saved.recipients.tl.emails, numbers: saved.recipients.tl.numbers });
+    }, [data, vendorStatusQuery.data]);
 
     const handleTlDecision = async (tlStatus: 1 | 2) => {
         if (!onSubmitTlApproval) return;
@@ -213,13 +234,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
             );
             return;
         }
-        if (
-            tlStatus === 1 &&
-            !vendorRecipientsLocked &&
-            vendorSend.sendCopy &&
-            vendorSend.emails.length === 0 &&
-            vendorSend.numbers.length === 0
-        ) {
+        if (tlStatus === 1 && vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
             setTlActionError("Select or add at least one email or WhatsApp number, or choose No.");
             return;
         }
@@ -228,7 +243,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
             await onSubmitTlApproval({
                 tlStatus,
                 tlComment: trimmedComment || undefined,
-                ...(tlStatus === 1 && !vendorRecipientsLocked ? { vendorSend } : {}),
+                ...(tlStatus === 1 ? { vendorSend } : {}),
             });
         } catch (err: any) {
             const msg = err?.response?.data?.message || err?.message || "Failed to save TL approval decision.";
@@ -363,16 +378,14 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     disabled={isSubmittingTlApproval}
                                 />
                             </div>
-                            {!vendorRecipientsLocked && (
-                                <VendorSendPicker
-                                    value={vendorSend}
-                                    onChange={setVendorSend}
-                                    emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
-                                    numberOptions={[data.vendorContactPersonPhone]}
-                                    docLabel={type === "vwo" ? "Work Order" : "Purchase Order"}
-                                    disabled={isSubmittingTlApproval}
-                                />
-                            )}
+                            <VendorSendPicker
+                                value={vendorSend}
+                                onChange={setVendorSend}
+                                emailOptions={[data.vendorContactPersonEmail, data.sellerEmail]}
+                                numberOptions={[data.vendorContactPersonPhone]}
+                                docLabel={type === "vwo" ? "Work Order" : "Purchase Order"}
+                                disabled={isSubmittingTlApproval}
+                            />
                             {tlActionError && (
                                 <Alert variant="destructive" className="py-2">
                                     <AlertCircle className="h-4 w-4" />
