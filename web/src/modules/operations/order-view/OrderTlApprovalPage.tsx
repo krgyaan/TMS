@@ -229,7 +229,8 @@ const OrderTlApprovalPage: React.FC = () => {
     const accountsModule = normalizedType === "po" ? "accounts.purchase-orders" : "accounts.vendor-work-orders";
     const canAccountsApprove = canApprove(accountsModule);
     const tlStageAvailable = canTlApprove && orderSummary?.approved !== true;
-    const accountsStageAvailable = canAccountsApprove && orderSummary?.tlStatus === 1 && orderSummary?.approved !== true;
+    // Accounts keeps the panel after approval so it can still reject, until a payment or invoice locks it.
+    const accountsStageAvailable = canAccountsApprove && orderSummary?.tlStatus === 1;
     const [stage, setStage] = useState<"tl" | "accounts">("tl");
     const isSavingAccounts = normalizedType === "po" ? isSavingPoTds : isSavingVwo;
 
@@ -678,6 +679,8 @@ const OrderTlApprovalPage: React.FC = () => {
                                     status={vendorStatusQuery.data}
                                     contactEmails={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
                                     contactNumbers={[orderSummary.vendorContactPersonPhone]}
+                                    approved={orderSummary.approved === true}
+                                    rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
                                     isPending={isSavingAccounts}
                                     onSubmit={submitAccountsApproval}
                                 />

@@ -35,6 +35,11 @@ export interface VendorRecipientStore {
     accounts: string[];
 }
 
+export interface VendorRecipients {
+    emails: string[];
+    numbers: string[];
+}
+
 export interface VendorRecipientGroups {
     tl: VendorRecipients;
     accounts: VendorRecipients;
@@ -51,6 +56,8 @@ export interface VendorDispatchStatus {
     recipients: VendorRecipientGroups;
     /** Why saved recipients have not been sent yet, or null when there is nothing to explain. */
     pendingReason: "no_pdf" | "not_sent" | null;
+    /** Why Accounts can no longer reject, or null when rejection is allowed. */
+    rejectBlockedReason: "payment_done" | "invoice_received" | null;
     trail: VendorTrailEntry[];
 }
 

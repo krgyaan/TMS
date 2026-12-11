@@ -86,6 +86,7 @@ describe("WoApprovalService.submitTlApproval", () => {
         const notifications = {
             notifyVwoTlDecision: jest.fn().mockResolvedValue(undefined),
             notifyVwoApproved: jest.fn().mockResolvedValue(undefined),
+            notifyVwoRejected: jest.fn().mockResolvedValue(undefined),
             notifyNewPaymentRequest: jest.fn().mockResolvedValue(undefined),
         };
         const vendorDispatch = {
@@ -426,5 +427,51 @@ describe("WoApprovalService.submitTlApproval", () => {
             vendorSendEmails: { tl: ["tl@x.com"], accounts: ["accounts@x.com"] },
             vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
         });
+    });
+
+    it("allows Accounts rejection after approval and never sends to the vendor", async () => {
+        const vwoWithTl = {
+            ...baseVwo,
+            tlStatus: 1,
+            woApproved: true,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: ["added@x.com"] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
+        };
+        const { service, updateCalls, vendorDispatch } = buildService(
+            [[vwoWithTl], [], [], items],
+            { ...vwoWithTl, woApproved: false }
+        );
+
+        await service.setVwoApproval(77, { approve: false, remark: "Rates too high" }, 62);
+
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+        expect(updateCalls[0].payload).toMatchObject({
+            woApproved: false,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: [] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: [] },
+        });
+        expect(updateCalls[0].payload).not.toHaveProperty("vendorCopySentAt");
+    });
+
+    it("blocks Accounts rejection once a payment is marked done", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [{ id: 9 }]]);
+
+        await expect(
+            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
+        ).rejects.toThrow(/payment has been marked done/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+    });
+
+    it("blocks Accounts rejection once an invoice is received", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [], [{ id: 5 }]]);
+
+        await expect(
+            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
+        ).rejects.toThrow(/invoice has been received/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
 });

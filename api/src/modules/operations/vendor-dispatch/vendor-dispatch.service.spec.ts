@@ -214,6 +214,17 @@ describe("VendorDispatchService.getStatus", () => {
 
         await expect(service.getStatus("po", 42)).resolves.toMatchObject({ pendingReason: null });
     });
+
+    it("reports why Accounts rejection is blocked", async () => {
+        const paid = build([[], [], [{ id: 1 }], []], { poApproved: true });
+        await expect(paid.service.getStatus("po", 42)).resolves.toMatchObject({ rejectBlockedReason: "payment_done" });
+
+        const invoiced = build([[], [], [], [{ id: 2 }]], { poApproved: true });
+        await expect(invoiced.service.getStatus("po", 42)).resolves.toMatchObject({ rejectBlockedReason: "invoice_received" });
+
+        const clear = load({ poApproved: true });
+        await expect(clear.service.getStatus("po", 42)).resolves.toMatchObject({ rejectBlockedReason: null });
+    });
 });
 
 describe("VendorDispatchService.sendPaymentDetails", () => {

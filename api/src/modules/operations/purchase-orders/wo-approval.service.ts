@@ -14,6 +14,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
@@ -178,6 +179,29 @@ export class WoApprovalService {
 
             return updated;
         } else {
+            // Rejection is allowed even after approval, but not once money has moved or a
+            // vendor invoice is on record.
+            const [paid] = await this.db
+                .select({ id: paymentRequests.id })
+                .from(paymentRequests)
+                .where(
+                    and(
+                        eq(paymentRequests.vendorWorkOrderId, id),
+                        eq(paymentRequests.status, "payment_done")
+                    )
+                )
+                .limit(1);
+            if (paid) {
+                throw new BadRequestException("Cannot reject this Work Order after a payment has been marked done.");
+            }
+            const [invoice] = await this.db
+                .select({ id: purchaseInvoices.id })
+                .from(purchaseInvoices)
+                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
+                .limit(1);
+            if (invoice) {
+                throw new BadRequestException("Cannot reject this Work Order after an invoice has been received.");
+            }
             const [updated] = await this.db
                 .update(vendorWorkOrders)
                 .set({

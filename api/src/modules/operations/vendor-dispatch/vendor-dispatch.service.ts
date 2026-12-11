@@ -10,6 +10,7 @@ import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
@@ -359,8 +360,12 @@ export class VendorDispatchService {
         const doc = await this.loadDocument(docType, id);
         const { prefix, referenceType } = DOC_CONFIG[docType];
         const eventTypes = [`${prefix}.copy_sent`, `${prefix}.payment_sent`];
+        const paymentDocFilter =
+            docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
+        const invoiceDocFilter =
+            docType === "po" ? eq(purchaseInvoices.purchaseOrderId, id) : eq(purchaseInvoices.vendorWorkOrderId, id);
 
-        const [emailRows, whatsappRows] = await Promise.all([
+        const [emailRows, whatsappRows, paidRows, invoiceRows] = await Promise.all([
             this.db
                 .select({
                     eventType: emailLogs.eventType,
@@ -388,6 +393,12 @@ export class VendorDispatchService {
                 .from(whatsappLogs)
                 .where(and(eq(whatsappLogs.referenceType, referenceType), eq(whatsappLogs.referenceId, id), inArray(whatsappLogs.eventType, eventTypes)))
                 .orderBy(desc(whatsappLogs.createdAt)),
+            this.db
+                .select({ id: paymentRequests.id })
+                .from(paymentRequests)
+                .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
+                .limit(1),
+            this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
         ]);
 
         const trail = [
@@ -424,6 +435,8 @@ export class VendorDispatchService {
                 tl: { emails: doc.recipientEmails.tl, numbers: doc.recipientNumbers.tl },
                 accounts: { emails: doc.recipientEmails.accounts, numbers: doc.recipientNumbers.accounts },
             },
+            // Rejection stays available after approval until money moves or a vendor invoice arrives.
+            rejectBlockedReason: paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
             pendingReason: this.pendingReason(doc),
             trail,
         };

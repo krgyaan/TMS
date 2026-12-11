@@ -86,6 +86,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const notifications = {
             notifyPoTlDecision: jest.fn().mockResolvedValue(undefined),
             notifyPoApproved: jest.fn().mockResolvedValue(undefined),
+            notifyPoRejected: jest.fn().mockResolvedValue(undefined),
             notifyNewPaymentRequest: jest.fn().mockResolvedValue(undefined),
         };
         const vendorDispatch = {
@@ -473,5 +474,51 @@ describe("PoApprovalService.submitTlApproval", () => {
             vendorSendEmails: { tl: ["tl@x.com"], accounts: ["accounts@x.com"] },
             vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
         });
+    });
+
+    it("allows Accounts rejection after approval and never sends to the vendor", async () => {
+        const poWithTl = {
+            ...basePo,
+            tlStatus: 1,
+            poApproved: true,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: ["added@x.com"] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
+        };
+        const { service, updateCalls, vendorDispatch } = buildService(
+            [[poWithTl], [], [], products],
+            { ...poWithTl, poApproved: false }
+        );
+
+        await service.setTdsPercentage(42, { approve: false, remark: "Rates too high" }, 33);
+
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+        expect(updateCalls[0].payload).toMatchObject({
+            poApproved: false,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: [] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: [] },
+        });
+        expect(updateCalls[0].payload).not.toHaveProperty("vendorCopySentAt");
+    });
+
+    it("blocks Accounts rejection once a payment is marked done", async () => {
+        const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [{ id: 9 }]]);
+
+        await expect(
+            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
+        ).rejects.toThrow(/payment has been marked done/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+    });
+
+    it("blocks Accounts rejection once an invoice is received", async () => {
+        const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [], [{ id: 5 }]]);
+
+        await expect(
+            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
+        ).rejects.toThrow(/invoice has been received/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
 });
