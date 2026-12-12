@@ -1002,6 +1002,25 @@ export class OperationNotificationService {
     return fallbackUrl;
   }
 
+  private async buildDirectFdrDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/fdr/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'fdr-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short FDR details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
   private async loadFdrWhatsAppContext(instrumentId: number) {
     const [row] = await this.db
       .select({
@@ -1080,6 +1099,66 @@ export class OperationNotificationService {
       await this.sendGroupWhatsApp(`FDR WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
     } catch (err) {
       this.logger.warn(`Failed to send FDR WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyFdrAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*FDR Accepted* @${data.actorName}`
+        : `*FDR Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectFdrDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR accepted WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR accepted notification: ${err}`);
+    }
+  }
+
+  async notifyFdrAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*FDR Rejected* @${data.actorName}`
+        : `*FDR Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectFdrDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR rejected WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR rejected notification: ${err}`);
     }
   }
 
