@@ -41,8 +41,8 @@ export interface InventoryItemsResponse {
     meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
-export type InventoryItemPayload = Omit<InventoryItem, "id" | "itemCode" | "deletedAt" | "createdAt" | "updatedAt" | "conversion" | "conversionUnit" | "conversionFactor" | "teamId" | "createdBy" | "updatedBy">
-    & { itemGroup?: string | null; conversionUnit?: string | null; conversionFactor?: string | null; createdBy?: never; updatedBy?: never };
+export type InventoryItemPayload = Omit<InventoryItem, "id" | "itemCode" | "deletedAt" | "createdAt" | "updatedAt" | "conversion" | "conversionUnit" | "conversionFactor" | "teamId" | "createdBy" | "updatedBy" | "makeBrand">
+    & { itemGroup?: string | null; makeBrand?: string | null; conversionUnit?: string | null; conversionFactor?: string | null; createdBy?: never; updatedBy?: never };
 
 /** Minimal item-master projection returned by the line-item picker lookup. */
 export interface InventoryItemLookup {
