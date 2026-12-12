@@ -18,6 +18,7 @@ import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
+import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
@@ -30,6 +31,7 @@ export class SuretyBondService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly notificationService: PaymentRequestsNotificationService,
+        private readonly operationNotification: OperationNotificationService,
     ) {}
 
     private deriveExpiry(bondEndDate: Date | string | null): string {
@@ -664,6 +666,29 @@ export class SuretyBondService {
                     `Failed to send Surety Bond accounts ${decision} email for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
                 ),
             );
+
+        if (decision === 'Accepted') {
+            void this.operationNotification
+                .notifySuretyBondAccountsApproved(instrumentId, {
+                    actorName: user?.name ?? null,
+                })
+                .catch((error) =>
+                    this.logger.error(
+                        `Failed to send Surety Bond accepted WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                    ),
+                );
+        } else {
+            void this.operationNotification
+                .notifySuretyBondAccountsRejected(instrumentId, {
+                    actorName: user?.name ?? null,
+                    remarks: reason,
+                })
+                .catch((error) =>
+                    this.logger.error(
+                        `Failed to send Surety Bond rejected WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                    ),
+                );
+        }
 
         return { status: toStatus };
     }

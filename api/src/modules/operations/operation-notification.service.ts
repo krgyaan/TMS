@@ -5,7 +5,8 @@ import type { DbInstance } from '../../db';
 import { users } from '../../db/schemas/';
 import { projects } from '../../db/schemas/master/projects.schema';
 import { teams } from '../../db/schemas/master/teams.schema';
-import { instrumentBgDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
+import { instrumentBgDetails, instrumentDdDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '../../db/schemas/tendering/instrument-surety-bond-details.schema';
 import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
 import { OpenwaService } from '../../openwa/openwa.service';
 import { GROUPS, resolveTeamPoGroup } from '../../config/groups';
@@ -33,6 +34,36 @@ const formatBgPurposeLabel = (value?: string | null): string => {
   if (!raw) return 'N/A';
   return BG_PURPOSE_LABELS[raw.toUpperCase()] ?? raw;
 };
+
+const FDR_PURPOSE_LABELS: Record<string, string> = {
+  EMD: 'EMD',
+  SECURITY_DEPOSIT: 'Security Deposit',
+  BANK_GUARANTEE: 'Bank Guarantee',
+  OTHER_SECURITY: 'Other Security',
+  PAYABLE: 'Other Payment',
+  OTHER_PAYMENT: 'Other Payment',
+  FINANCIAL: 'Financial',
+  COUNTER_GUARANTEE: 'Counter Guarantee',
+  PERFORMANCE: 'Performance BG',
+  PERFORMANCE_BG: 'Performance BG',
+};
+
+const formatFdrPurposeLabel = (value?: string | null, fallback = 'Other Payment'): string => {
+  const raw = value?.trim();
+  if (!raw) return fallback;
+  const mapped = FDR_PURPOSE_LABELS[raw.toUpperCase()];
+  if (mapped) return mapped;
+  return raw
+    .toLowerCase()
+    .split(/[_\s]+/)
+    .filter((word) => word.length > 0)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+// DD purposes share most labels with FDR, so reuse the same formatter.
+const formatDdPurposeLabel = (value?: string | null, fallback = 'Other Payment'): string =>
+  formatFdrPurposeLabel(value, fallback);
 
 
 export interface PaymentRequestNotificationData {
@@ -695,8 +726,702 @@ export class OperationNotificationService {
     ];
   }
 
+  private async sendGroupWhatsApp(label: string, group: string, lines: string[]): Promise<void> {
+    const text = lines.join('\n');
+    if (process.env.OPENWA_DRY_RUN === 'true') {
+      this.logger.log(`[DRY_RUN] ${label}:\n${text}`);
+      return;
+    }
+    await this.sendToTargets(text, { type: 'group', group });
+  }
+
   private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
-    await this.sendToTargets(lines.join('\n'), { type: 'group', group });
+    await this.sendGroupWhatsApp(`BG WhatsApp for instrument ${instrumentId}`, group, lines);
+  }
+
+  private async buildDirectSuretyBondActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/surety-bond/action/${instrumentId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'sb-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Surety Bond action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async buildDirectSuretyBondDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/surety-bond/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'sb-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Surety Bond details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadSuretyBondWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        purpose: paymentInstruments.purpose,
+        requestId: paymentRequests.id,
+        requestType: paymentRequests.type,
+        requestPurpose: paymentRequests.purpose,
+        projectId: paymentRequests.projectId,
+        tenderId: paymentRequests.tenderId,
+        projectName: paymentRequests.projectName,
+        tenderNo: paymentRequests.tenderNo,
+        requestedByName: users.name,
+        tenderName: tenderInfos.tenderName,
+        totalCharges: instrumentSuretyBondDetails.totalCharges,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentSuretyBondDetails, eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(tenderInfos, and(
+        eq(tenderInfos.id, paymentRequests.tenderId),
+        ne(paymentRequests.tenderId, 0),
+      ))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'Surety Bond'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`Surety Bond instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    // Old entries are not notified, mirroring the Surety Bond request email.
+    if (row.requestType === 'Old Entries') {
+      return null;
+    }
+
+    const url = await this.buildDirectSuretyBondActionAppUrl(instrumentId);
+    return { row, url };
+  }
+
+  private buildSuretyBondWhatsAppLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const rawPurpose = row.requestPurpose || row.purpose || 'EMD';
+    const purposeText = /pbg|performance/i.test(String(rawPurpose)) ? 'PBG' : 'EMD';
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+    const netPremium = row.totalCharges != null
+      ? Number(row.totalCharges).toLocaleString('en-IN')
+      : 'N/A';
+
+    return [
+      `Purpose: ${purposeText}`,
+      projectOrTender,
+      `Amount: ₹${amount}`,
+      `Net Premium: ₹${netPremium}`,
+    ];
+  }
+
+  async notifySuretyBondCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const lines: string[] = [
+        `*New Surety Bond Requested*`,
+        ...this.buildSuretyBondWhatsAppLines(ctx.row),
+        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifySuretyBondUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*Surety Bond Updated* @${data.updatedByName}`
+        : `*Surety Bond Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond updated WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond updated notification: ${err}`);
+    }
+  }
+
+  private buildSuretyBondDecisionLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const rawPurpose = row.requestPurpose || row.purpose || 'EMD';
+    const purposeText = /pbg|performance/i.test(String(rawPurpose)) ? 'PBG' : 'EMD';
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+
+    return [
+      `Purpose: ${purposeText}`,
+      projectOrTender,
+      `Amount: ₹${amount}`,
+    ];
+  }
+
+  async notifySuretyBondAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*Surety Bond Accepted* @${data.actorName}`
+        : `*Surety Bond Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondDecisionLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectSuretyBondDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond accepted WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond accepted notification: ${err}`);
+    }
+  }
+
+  async notifySuretyBondAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*Surety Bond Rejected* @${data.actorName}`
+        : `*Surety Bond Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondDecisionLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectSuretyBondDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond rejected WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond rejected notification: ${err}`);
+    }
+  }
+
+  private async resolveRequestTeamIdFromTenderOrProject(row: { tenderId?: number | null; projectId?: number | null }): Promise<number | null> {
+    // Team is derived from the tender, then the project. Never from the requester.
+    if (row.tenderId && Number(row.tenderId) > 0) {
+      const [tender] = await this.db
+        .select({ team: tenderInfos.team })
+        .from(tenderInfos)
+        .where(eq(tenderInfos.id, Number(row.tenderId)))
+        .limit(1);
+      if (tender?.team) return tender.team;
+    }
+
+    if (row.projectId) {
+      const [project] = await this.db
+        .select({ teamName: projects.teamName })
+        .from(projects)
+        .where(eq(projects.id, Number(row.projectId)))
+        .limit(1);
+      if (project?.teamName) {
+        const [team] = await this.db
+          .select({ id: teams.id })
+          .from(teams)
+          .where(eq(teams.name, project.teamName))
+          .limit(1);
+        if (team) return team.id;
+      }
+    }
+
+    return null;
+  }
+
+  private resolveFdrGroup(teamId: number | null): string | null {
+    if (teamId === 1) return GROUPS.ACFDR;
+    if (teamId === 2) return GROUPS.DCFDR;
+    return null;
+  }
+
+  private async buildDirectFdrActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/fdr/action/${instrumentId}?section=accounts-form`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'fdr-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short FDR action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async buildDirectFdrDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/fdr/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'fdr-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short FDR details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadFdrWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        favouring: paymentInstruments.favouring,
+        requestId: paymentRequests.id,
+        tenderId: paymentRequests.tenderId,
+        projectId: paymentRequests.projectId,
+        projectName: paymentRequests.projectName,
+        tenderNo: paymentRequests.tenderNo,
+        requestedByName: users.name,
+        tenderName: tenderInfos.tenderName,
+        fdrPurpose: instrumentFdrDetails.fdrPurpose,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(tenderInfos, and(
+        eq(tenderInfos.id, paymentRequests.tenderId),
+        ne(paymentRequests.tenderId, 0),
+      ))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'FDR'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`FDR instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    const teamId = await this.resolveRequestTeamIdFromTenderOrProject(row);
+    const group = this.resolveFdrGroup(teamId);
+    if (!group) {
+      this.logger.warn(`No FDR WhatsApp group mapped for team ${teamId ?? 'unknown'} — skipping instrument ${instrumentId}`);
+      return null;
+    }
+
+    const url = await this.buildDirectFdrActionAppUrl(instrumentId);
+    return { row, group, url };
+  }
+
+  private buildFdrWhatsAppLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+
+    return [
+      `Purpose: ${formatFdrPurposeLabel(row.fdrPurpose)}`,
+      projectOrTender,
+      `Beneficiary: ${row.favouring || 'N/A'}`,
+      `Amount: ₹${amount}`,
+    ];
+  }
+
+  async notifyFdrCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const lines: string[] = [
+        `*New FDR Requested*`,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyFdrUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*FDR Updated* @${data.updatedByName}`
+        : `*FDR Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR updated WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR updated notification: ${err}`);
+    }
+  }
+
+  async notifyFdrAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*FDR Accepted* @${data.actorName}`
+        : `*FDR Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectFdrDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR accepted WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR accepted notification: ${err}`);
+    }
+  }
+
+  async notifyFdrAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*FDR Rejected* @${data.actorName}`
+        : `*FDR Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectFdrDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR rejected WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR rejected notification: ${err}`);
+    }
+  }
+
+  private resolveDdGroup(teamId: number | null): string | null {
+    if (teamId === 1) return GROUPS.ACDD;
+    if (teamId === 2) return GROUPS.DCDD;
+    return null;
+  }
+
+  private async buildDirectDdActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/demand-draft/action/${instrumentId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'dd-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short DD action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async buildDirectDdDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/demand-draft/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'dd-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short DD details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadDdWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        favouring: paymentInstruments.favouring,
+        instrumentPurpose: paymentInstruments.purpose,
+        requestId: paymentRequests.id,
+        tenderId: paymentRequests.tenderId,
+        projectId: paymentRequests.projectId,
+        projectName: paymentRequests.projectName,
+        tenderNo: paymentRequests.tenderNo,
+        requestedByName: users.name,
+        tenderName: tenderInfos.tenderName,
+        ddPurpose: instrumentDdDetails.ddPurpose,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentDdDetails, eq(instrumentDdDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(tenderInfos, and(
+        eq(tenderInfos.id, paymentRequests.tenderId),
+        ne(paymentRequests.tenderId, 0),
+      ))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'DD'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`DD instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    const teamId = await this.resolveRequestTeamIdFromTenderOrProject(row);
+    const group = this.resolveDdGroup(teamId);
+    if (!group) {
+      this.logger.warn(`No DD WhatsApp group mapped for team ${teamId ?? 'unknown'} — skipping instrument ${instrumentId}`);
+      return null;
+    }
+
+    const url = await this.buildDirectDdActionAppUrl(instrumentId);
+    return { row, group, url };
+  }
+
+  private buildDdWhatsAppLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+
+    return [
+      `Purpose: ${formatDdPurposeLabel(row.instrumentPurpose || row.ddPurpose)}`,
+      projectOrTender,
+      `Beneficiary: ${row.favouring || 'N/A'}`,
+      `Amount: ₹${amount}`,
+    ];
+  }
+
+  async notifyDdCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const lines: string[] = [
+        `*New DD Requested*`,
+        ...this.buildDdWhatsAppLines(ctx.row),
+        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyDdUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*DD Updated* @${data.updatedByName}`
+        : `*DD Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD updated WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD updated notification: ${err}`);
+    }
+  }
+
+  async notifyDdAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*DD Accepted* @${data.actorName}`
+        : `*DD Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectDdDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD accepted WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD accepted notification: ${err}`);
+    }
+  }
+
+  async notifyDdAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*DD Rejected* @${data.actorName}`
+        : `*DD Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectDdDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD rejected WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD rejected notification: ${err}`);
+    }
   }
 
   async notifyBgCreated(instrumentId: number): Promise<void> {
