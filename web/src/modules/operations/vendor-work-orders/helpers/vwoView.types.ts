@@ -40,6 +40,8 @@ export interface VendorWorkOrderView {
     tlComment?: string | null;
     tlFeedback?: any | null;
     creatorTeamId?: number | null;
+    /** Server-computed: may the current user submit Stage 1 (TL/Admin) approval? */
+    canTlApprove?: boolean;
     category?: string;
     accessoriesPackagingListAttachments?: string;
     purchaseInvoices: VwoPurchaseInvoice[];
@@ -95,4 +97,8 @@ export interface VwoTotal {
     total: number;
     totalGst: number;
     totalWithGst: number;
+    itemsTaxable?: number;
+    itemsGst?: number;
+    extraChargesTaxable?: number;
+    extraChargesGst?: number;
 }

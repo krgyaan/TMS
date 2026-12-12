@@ -14,6 +14,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
@@ -22,7 +23,20 @@ import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
 } from "@/modules/operations/operation-notification.service";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
+
+import { evaluateStage1Approval } from "./stage1-approval.policy";
 
 @Injectable()
 export class WoApprovalService {
@@ -30,92 +44,185 @@ export class WoApprovalService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly notifications: OperationNotificationService,
-        private readonly cashFlowService?: CashFlowService
+        private readonly cashFlowService?: CashFlowService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     async setVwoApproval(
         id: number,
-        { approve, tdsPercentage, tdsSection, remark }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string },
+        {
+            approve,
+            tdsPercentage,
+            tdsSection,
+            remark,
+            vendorAdditions,
+        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
-        const wo = await this.db
-            .select()
-            .from(vendorWorkOrders)
-            .where(eq(vendorWorkOrders.id, id))
-            .then(rows => rows[0]);
-        if (!wo) throw new NotFoundException("Vendor Work Order not found");
-
-        if (approve) {
-            if (wo.tlStatus !== 1) {
-                throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve");
-            }
-            if (tdsPercentage == null || tdsPercentage < 0) {
-                throw new BadRequestException("TDS percentage is required when approving");
-            }
-
-            const items = await this.db
+        const outcome = await this.db.transaction(async tx => {
+            // Serialize with payment completion, which also locks this row FOR UPDATE.
+            const [wo] = await tx
                 .select()
-                .from(vendorWorkOrderItems)
-                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+                .from(vendorWorkOrders)
+                .where(eq(vendorWorkOrders.id, id))
+                .for("update");
+            if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
-            const subtotal = items.reduce((acc, item) => acc + Number(item.taxableAmount), 0);
-            const charges = await this.db
-                .select()
-                .from(orderExtraCharges)
-                .where(eq(orderExtraCharges.vendorWorkOrderId, id));
-            const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
-            const grandTotal = items.reduce((acc, item) => acc + Number(item.totalAmount), 0) + chargesTotal;
-            const tdsAmt = (subtotal * tdsPercentage) / 100;
-            const amountAfterTds = grandTotal - tdsAmt;
+            if (approve) {
+                if (wo.tlStatus !== 1) {
+                    throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve");
+                }
+                if (tdsPercentage == null || tdsPercentage < 0) {
+                    throw new BadRequestException("TDS percentage is required when approving");
+                }
+                const approvedTdsPercentage = Number(tdsPercentage);
 
-            const [updated] = await this.db
+                const items = await tx
+                    .select()
+                    .from(vendorWorkOrderItems)
+                    .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+
+                const subtotal = items.reduce((acc, item) => acc + Number(item.taxableAmount), 0);
+                const charges = await tx
+                    .select()
+                    .from(orderExtraCharges)
+                    .where(eq(orderExtraCharges.vendorWorkOrderId, id));
+                const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
+                const grandTotal = items.reduce((acc, item) => acc + Number(item.totalAmount), 0) + chargesTotal;
+                const tdsAmt = (subtotal * approvedTdsPercentage) / 100;
+                const amountAfterTds = grandTotal - tdsAmt;
+
+                // Accounts may add recipients but never remove the TL's choices.
+                // Once the first copy has gone out the recipient list is locked;
+                // TDS-only corrections remain allowed.
+                const additions = normalizeVendorAdditions(vendorAdditions);
+                if ((additions.emails.length > 0 || additions.numbers.length > 0) && wo.vendorCopySentAt != null) {
+                    throw new BadRequestException(
+                        "Recipients are locked once the Work Order copy has been sent"
+                    );
+                }
+                const emailStore = mergeAccountEmails(readRecipientStore(wo.vendorSendEmails), additions.emails);
+                const numberStore = mergeAccountNumbers(readRecipientStore(wo.vendorSendNumbers), additions.numbers);
+
+                const [updated] = await tx
+                    .update(vendorWorkOrders)
+                    .set({
+                        tdsPercentage: approvedTdsPercentage.toString(),
+                        tdsSection: tdsSection?.toString(),
+                        tdsAmount: round2(tdsAmt).toFixed(2),
+                        amountAfterTds: round2(amountAfterTds).toFixed(2),
+                        woApproved: true,
+                        woApprovalRemark: remark || null,
+                        vendorSendEmails: emailStore,
+                        vendorSendNumbers: numberStore,
+                        updatedAt: sql`now()`,
+                    })
+                    .where(eq(vendorWorkOrders.id, id))
+                    .returning();
+
+                const pendingPrs = await tx
+                    .select({
+                        id: paymentRequests.id,
+                        requestNo: paymentRequests.requestNo,
+                        amount: paymentRequests.amount,
+                        partyName: paymentRequests.partyName,
+                        portalLink: paymentRequests.portalLink,
+                        paymentAgainst: paymentRequests.paymentAgainst,
+                        requestedBy: paymentRequests.requestedBy,
+                    })
+                    .from(paymentRequests)
+                    .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+
+                if (pendingPrs.length > 0) {
+                    await tx
+                        .update(paymentRequests)
+                        .set({ status: "pending", tdsPercentage: approvedTdsPercentage.toString(), updatedAt: new Date() })
+                        .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+                }
+
+                return {
+                    kind: "approved" as const,
+                    wo,
+                    updated,
+                    pendingPrs,
+                    grandTotal,
+                    tdsAmt,
+                    amountAfterTds,
+                    tdsPercentage: approvedTdsPercentage,
+                };
+            }
+
+            // Rejection is allowed even after approval, but not once money has moved or a
+            // vendor invoice is on record. Both checks run after the parent row lock so a
+            // concurrent payment completion cannot slip in between.
+            const [paid] = await tx
+                .select({ id: paymentRequests.id })
+                .from(paymentRequests)
+                .where(
+                    and(
+                        eq(paymentRequests.vendorWorkOrderId, id),
+                        eq(paymentRequests.status, "payment_done")
+                    )
+                )
+                .limit(1);
+            if (paid) {
+                throw new BadRequestException("Cannot reject this Work Order after a payment has been marked done.");
+            }
+            const [invoice] = await tx
+                .select({ id: purchaseInvoices.id })
+                .from(purchaseInvoices)
+                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
+                .limit(1);
+            if (invoice) {
+                throw new BadRequestException("Cannot reject this Work Order after an invoice has been received.");
+            }
+            const [updated] = await tx
                 .update(vendorWorkOrders)
                 .set({
-                    tdsPercentage: tdsPercentage.toString(),
-                    tdsSection: tdsSection?.toString(),
-                    tdsAmount: round2(tdsAmt).toFixed(2),
-                    amountAfterTds: round2(amountAfterTds).toFixed(2),
-                    woApproved: true,
+                    woApproved: false,
+                    tdsSection: null,
                     woApprovalRemark: remark || null,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(wo.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(wo.vendorSendNumbers)),
                     updatedAt: sql`now()`,
                 })
                 .where(eq(vendorWorkOrders.id, id))
                 .returning();
 
-            this.logger.info(`VWO approved #${id}: ${tdsPercentage}%, TDS Amount: ${tdsAmt}, After TDS: ${amountAfterTds}`);
+            const rejectedCount = await tx
+                .update(paymentRequests)
+                .set({ status: "rejected", rejectionReason: remark || "VWO Rejected", updatedAt: new Date() })
+                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
+                .returning({ id: paymentRequests.id });
 
-            const pendingPrs = await this.db
-                .select({
-                    id: paymentRequests.id,
-                    requestNo: paymentRequests.requestNo,
-                    amount: paymentRequests.amount,
-                    partyName: paymentRequests.partyName,
-                    portalLink: paymentRequests.portalLink,
-                    paymentAgainst: paymentRequests.paymentAgainst,
-                    requestedBy: paymentRequests.requestedBy,
-                })
-                .from(paymentRequests)
-                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+            const rejectItems = await tx
+                .select()
+                .from(vendorWorkOrderItems)
+                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+            const rejectGrandTotal = rejectItems.reduce((acc, item) => acc + Number(item.totalAmount), 0);
+
+            return { kind: "rejected" as const, wo, updated, rejectedCount, rejectGrandTotal };
+        });
+
+        if (outcome.kind === "approved") {
+            const { wo, updated, pendingPrs, grandTotal, tdsAmt, amountAfterTds, tdsPercentage: approvedTdsPercentage } = outcome;
+
+            this.logger.info(`VWO approved #${id}: ${approvedTdsPercentage}%, TDS Amount: ${tdsAmt}, After TDS: ${amountAfterTds}`);
+
+            for (const pr of pendingPrs) {
+                this.notifications
+                    .notifyNewPaymentRequest({
+                        requestNo: pr.requestNo ?? "",
+                        amount: pr.amount ?? 0,
+                        partyName: pr.partyName ?? null,
+                        portalLink: pr.portalLink ?? null,
+                        requestedBy: pr.requestedBy ?? 0,
+                        category: pr.paymentAgainst ?? "",
+                    })
+                    .catch(err => this.logger.warn(`WhatsApp notification failed for PR #${pr.id}: ${err}`));
+            }
 
             if (pendingPrs.length > 0) {
-                await this.db
-                    .update(paymentRequests)
-                    .set({ status: "pending", tdsPercentage: tdsPercentage.toString(), updatedAt: new Date() })
-                    .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
-
-                for (const pr of pendingPrs) {
-                    this.notifications
-                        .notifyNewPaymentRequest({
-                            requestNo: pr.requestNo ?? "",
-                            amount: pr.amount ?? 0,
-                            partyName: pr.partyName ?? null,
-                            portalLink: pr.portalLink ?? null,
-                            requestedBy: pr.requestedBy ?? 0,
-                            category: pr.paymentAgainst ?? "",
-                        })
-                        .catch(err => this.logger.warn(`WhatsApp notification failed for PR #${pr.id}: ${err}`));
-                }
-
                 this.logger.info(`Bulk updated ${pendingPrs.length} payment requests from po_approval_pending to pending for VWO #${id}`);
             }
 
@@ -125,11 +232,15 @@ export class WoApprovalService {
                     woNumber: wo.woNumber ?? `#${id}`,
                     sellerName: wo.sellerName,
                     grandTotal: round2(grandTotal).toFixed(2),
-                    tdsPercentage: tdsPercentage.toString(),
+                    tdsPercentage: approvedTdsPercentage.toString(),
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     approvedBy: userId ?? 0,
                 })
                 .catch(err => this.logger.warn(`WhatsApp VWO approval notification failed: ${err}`));
+
+            this.vendorDispatch
+                ?.sendCopy("vwo", id, userId)
+                .catch(err => this.logger.warn(`Vendor VWO copy dispatch failed for VWO #${id}: ${err}`));
 
             if (wo.projectId && this.cashFlowService) {
                 await this.cashFlowService
@@ -141,57 +252,34 @@ export class WoApprovalService {
                         referenceType: "vendor_work_order",
                         referenceId: wo.id,
                         referenceNo: wo.woNumber ?? `VWO #${wo.id}`,
-                        tdsPercentage: tdsPercentage.toString(),
+                        tdsPercentage: approvedTdsPercentage.toString(),
                         tdsAmount: round2(tdsAmt).toFixed(2),
-                        remark: `VWO approved with TDS @ ${tdsPercentage}%`,
+                        remark: `VWO approved with TDS @ ${approvedTdsPercentage}%`,
                         createdBy: userId ?? 0,
                     })
                     .catch(err => this.logger.warn(`Cash flow creation failed for VWO approval #${wo.id}: ${err}`));
             }
 
             return updated;
-        } else {
-            const [updated] = await this.db
-                .update(vendorWorkOrders)
-                .set({
-                    woApproved: false,
-                    tdsSection: null,
-                    woApprovalRemark: remark || null,
-                    updatedAt: sql`now()`,
-                })
-                .where(eq(vendorWorkOrders.id, id))
-                .returning();
-
-            const rejectedCount = await this.db
-                .update(paymentRequests)
-                .set({ status: "rejected", rejectionReason: remark || "VWO Rejected", updatedAt: new Date() })
-                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
-                .returning({ id: paymentRequests.id });
-
-            if (rejectedCount.length > 0) {
-                this.logger.info(`Bulk rejected ${rejectedCount.length} payment requests for rejected VWO #${id}`);
-            }
-
-            const rejectItems = await this.db
-                .select()
-                .from(vendorWorkOrderItems)
-                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
-            const rejectGrandTotal = rejectItems.reduce((acc, item) => acc + Number(item.totalAmount), 0);
-
-            this.notifications
-                .notifyVwoRejected({
-                    vendorWorkOrderId: id,
-                    woNumber: wo.woNumber ?? `#${id}`,
-                    sellerName: wo.sellerName,
-                    grandTotal: rejectGrandTotal.toString(),
-                    remark: remark || null,
-                    rejectedBy: userId ?? 0,
-                })
-                .catch(err => this.logger.warn(`WhatsApp VWO rejection notification failed: ${err}`));
-
-            this.logger.info(`VWO rejected #${id}: ${remark || "no remark"}`);
-            return updated;
         }
+
+        if (outcome.rejectedCount.length > 0) {
+            this.logger.info(`Bulk rejected ${outcome.rejectedCount.length} payment requests for rejected VWO #${id}`);
+        }
+
+        this.notifications
+            .notifyVwoRejected({
+                vendorWorkOrderId: id,
+                woNumber: outcome.wo.woNumber ?? `#${id}`,
+                sellerName: outcome.wo.sellerName,
+                grandTotal: outcome.rejectGrandTotal.toString(),
+                remark: remark || null,
+                rejectedBy: userId ?? 0,
+            })
+            .catch(err => this.logger.warn(`WhatsApp VWO rejection notification failed: ${err}`));
+
+        this.logger.info(`VWO rejected #${id}: ${remark || "no remark"}`);
+        return outcome.updated;
     }
 
     async submitTlApproval(
@@ -282,11 +370,13 @@ export class WoApprovalService {
 
         // Resolve creatorTeamId: COALESCE(creator.primary_team_id, creator.team, wo.team)
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [creator] = await this.db
                 .select({
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy))
@@ -298,20 +388,26 @@ export class WoApprovalService {
                     : creator?.team != null
                       ? Number(creator.team)
                       : creatorTeamId;
+            raiserRoleId =
+                creator?.roleId != null ? Number(creator.roleId) : null;
         }
 
-        const roleId = Number(user.roleId);
-        const isSuperOrAdmin = roleId === 1 || roleId === 2;
-        const isSameTeamTl =
-            roleId === 3 &&
-            user.teamId != null &&
-            creatorTeamId != null &&
-            Number(user.teamId) === Number(creatorTeamId);
+        const decision = evaluateStage1Approval(
+            {
+                id: user.id,
+                roleId: user.roleId,
+                roleName: user.role,
+                teamId: user.teamId,
+            },
+            {
+                raisedById: wo.woRaisedBy,
+                raiserRoleId,
+                creatorTeamId,
+            }
+        );
 
-        if (!isSuperOrAdmin && !isSameTeamTl) {
-            throw new ForbiddenException(
-                "Only Super User, Admin, or the creator's Team Leader can perform Stage 1 TL approval on this Work Order"
-            );
+        if (!decision.allowed) {
+            throw new ForbiddenException(decision.message);
         }
 
         const items = await this.db
@@ -332,6 +428,10 @@ export class WoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
+        // Only rewrite recipients when the TL actually sent a choice; a re-approval
+        // without the picker must keep the saved recipients instead of clearing them.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -349,6 +449,18 @@ export class WoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
+                    ...(vendorRecipients
+                        ? {
+                              vendorSendEmails: {
+                                  ...readRecipientStore(wo.vendorSendEmails),
+                                  tl: vendorRecipients.emails,
+                              },
+                              vendorSendNumbers: {
+                                  ...readRecipientStore(wo.vendorSendNumbers),
+                                  tl: vendorRecipients.numbers,
+                              },
+                          }
+                        : {}),
                     ...(wo.woApproved === false &&
                     (wo.tlStatus === 2 || wo.tlStatus === 3)
                         ? { woApproved: null, woApprovalRemark: null }
@@ -395,6 +507,8 @@ export class WoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     ...(wo.woApproved === false && wo.tlStatus === 2
                         ? { woApproved: null, woApprovalRemark: null }
                         : {}),
@@ -441,6 +555,8 @@ export class WoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     woApproved: false,
                     woApprovalRemark: comment,
                     updatedAt: now,

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DbInstance } from "@/db";
@@ -30,6 +30,9 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
+
+import { evaluateStage1Approval } from "./stage1-approval.policy";
 
 @Injectable()
 export class PurchaseOrderService {
@@ -489,49 +492,7 @@ export class PurchaseOrderService {
     }
 
     private computePOHash(po: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            poDate: po.poDate,
-            poNumber: po.poNumber,
-            projectName: po.projectName,
-            sellerName: po.sellerName,
-            sellerAddress: po.sellerAddress,
-            sellerGstNo: po.sellerGstNo,
-            sellerPanNo: po.sellerPanNo,
-            sellerMsmeNo: po.sellerMsmeNo,
-            sellerCinNo: po.sellerCinNo,
-            shipToName: po.shipToName,
-            shippingAddress: po.shippingAddress,
-            shipToGst: po.shipToGst,
-            shipToPan: po.shipToPan,
-            contactPersonName: po.contactPersonName,
-            contactPersonPhone: po.contactPersonPhone,
-            contactPersonEmail: po.contactPersonEmail,
-            vendorContactPersonName: po.vendorContactPersonName,
-            vendorContactPersonPhone: po.vendorContactPersonPhone,
-            vendorContactPersonEmail: po.vendorContactPersonEmail,
-            quotationNo: po.quotationNo,
-            quotationDate: po.quotationDate,
-            termsAndConditions: po.termsAndConditions,
-            team: po.team,
-            certRecipient: po.certRecipient,
-            certRecipients: po.certRecipients,
-            remarks: po.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                unit: p.unit,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computePurchaseOrderContentHash(po, products, extraCharges);
     }
 
     private async generatePdfForPO(po: any, products: any[]): Promise<{ generated: boolean; version?: string }> {
@@ -719,7 +680,7 @@ export class PurchaseOrderService {
         return updated ?? po;
     }
 
-    async getPurchaseOrder(id: number) {
+    async getPurchaseOrder(id: number, actor?: ValidatedUser) {
         this.logger.debug("PO details called");
         const po = (await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)))[0];
         if (!po) throw new NotFoundException("Purchase Order not found");
@@ -742,6 +703,11 @@ export class PurchaseOrderService {
             total: itemTotals.total + extraChargesTotals.total,
             totalGst: itemTotals.totalGst + extraChargesTotals.totalGst,
             totalWithGst: itemTotals.totalWithGst + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = poProducts.map(product => {
@@ -759,12 +725,14 @@ export class PurchaseOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = po.team != null ? Number(po.team) : null;
+        let raiserRoleId: number | null = null;
         if (po.poRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, po.poRaisedBy));
@@ -775,6 +743,10 @@ export class PurchaseOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -811,6 +783,21 @@ export class PurchaseOrderService {
         return {
             ...po,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: po.poRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,

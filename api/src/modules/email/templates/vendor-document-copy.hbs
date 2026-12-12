@@ -1,0 +1,32 @@
+<div>
+    <p>Dear Sir/Madam,</p>
+    <p>
+        This is with reference to the below-mentioned tender. Please find attached the {{data.docLabel}} ({{data.docShortLabel}}) for your reference and necessary action.
+    </p>
+
+    {{#if data.tenderRef}}
+        <p><b>Tender Ref.:</b> {{data.tenderRef}}</p>
+    {{/if}}
+
+    <p><b>{{data.docLabel}} Details:</b></p>
+    <ul>
+        <li><b>{{data.docShortLabel}} No.:</b> {{data.docNo}}</li>
+        <li><b>Billing Address:</b> {{data.billingAddress}}</li>
+        <li><b>Shipping Address:</b> {{data.shippingAddress}}</li>
+        <li><b>Delivery Time:</b> {{data.deliveryTime}}</li>
+        <li><b>Payment Terms:</b> {{data.paymentTerms}}</li>
+    </ul>
+
+    <p>You are requested to acknowledge receipt of the {{data.docLabel}} and initiate the necessary actions for execution of the order as specified in the attached {{data.docLabel}}.</p>
+    <p>Kindly confirm receipt of this email and ensure compliance with all the requirements mentioned in the {{data.docShortLabel}}.</p>
+    <br />
+    <div>
+        <b>Regards,</b>
+        <br />
+        {{data.requesterName}}
+        <br />
+        {{data.requesterEmail}} | {{data.requesterPhone}}
+        <br />
+        {{data.companyName}}
+    </div>
+</div>

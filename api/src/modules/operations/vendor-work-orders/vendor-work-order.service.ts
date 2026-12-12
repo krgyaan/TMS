@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { and, eq, like, desc, asc, sql, inArray, isNull, isNotNull, ne, or, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { rename, readFile } from "node:fs/promises";
 
@@ -32,6 +32,9 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
+
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 
 @Injectable()
 export class VendorWorkOrderService {
@@ -394,7 +397,7 @@ export class VendorWorkOrderService {
         return this.getById(id);
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const wo = await this.db
             .select()
             .from(vendorWorkOrders)
@@ -435,6 +438,11 @@ export class VendorWorkOrderService {
             total: rawTotal.totalAmount + extraChargesTotals.total,
             totalGst: rawTotal.totalGstAmt + extraChargesTotals.totalGst,
             totalWithGst: rawTotal.grandTotal + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = items.map(product => {
@@ -451,12 +459,14 @@ export class VendorWorkOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy));
@@ -467,6 +477,10 @@ export class VendorWorkOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -503,6 +517,21 @@ export class VendorWorkOrderService {
         return {
             ...wo,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: wo.woRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,
@@ -1801,46 +1830,7 @@ export class VendorWorkOrderService {
     }
 
     private computeWOHash(wo: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            woDate: wo.woDate,
-            woNumber: wo.woNumber,
-            projectName: wo.projectName,
-            sellerName: wo.sellerName,
-            sellerAddress: wo.sellerAddress,
-            sellerGstNo: wo.sellerGstNo,
-            sellerPanNo: wo.sellerPanNo,
-            sellerMsmeNo: wo.sellerMsmeNo,
-            sellerCinNo: wo.sellerCinNo,
-            shipToName: wo.shipToName,
-            shippingAddress: wo.shippingAddress,
-            shipToGst: wo.shipToGst,
-            shipToPan: wo.shipToPan,
-            contactPersonName: wo.contactPersonName,
-            contactPersonPhone: wo.contactPersonPhone,
-            contactPersonEmail: wo.contactPersonEmail,
-            vendorContactPersonName: wo.vendorContactPersonName,
-            vendorContactPersonPhone: wo.vendorContactPersonPhone,
-            vendorContactPersonEmail: wo.vendorContactPersonEmail,
-            termsAndConditions: wo.termsAndConditions,
-            team: wo.team,
-            certRecipient: wo.certRecipient,
-            certRecipients: wo.certRecipients,
-            remarks: wo.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computeVendorWorkOrderContentHash(wo, products, extraCharges);
     }
 
     private async generatePdfForWO(wo: any, products: any[]): Promise<{ generated: boolean; version?: string }> {

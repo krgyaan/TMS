@@ -3,6 +3,7 @@ import { vendorOrganizations } from "@/db/schemas/vendors/vendor-organizations.s
 import { vendorGsts } from "@/db/schemas/vendors/vendor-gsts.schema";
 import { vendors } from "@/db/schemas/vendors/vendors.schema";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
+import type { VendorRecipientStore } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
 
 export const vendorWorkOrders = pgTable(
     "vendor_work_orders",
@@ -58,6 +59,10 @@ export const vendorWorkOrders = pgTable(
         closedAt: timestamp("closed_at", { withTimezone: true }),
         closedBy: bigint("closed_by", { mode: "number" }),
         closureNote: text("closure_note"),
+        // Vendor copy recipients: jsonb groups chosen by the TL and (Stage 2) Accounts.
+        vendorSendEmails: jsonb("vendor_send_emails").$type<VendorRecipientStore>().notNull().default({ tl: [], accounts: [] }),
+        vendorSendNumbers: jsonb("vendor_send_numbers").$type<VendorRecipientStore>().notNull().default({ tl: [], accounts: [] }),
+        vendorCopySentAt: timestamp("vendor_copy_sent_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         generatedPdfVersions: jsonb("generated_pdf_versions").notNull().default({}),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
