@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DbInstance } from "@/db";
@@ -30,6 +30,7 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
 @Injectable()
 export class PurchaseOrderService {
@@ -489,49 +490,7 @@ export class PurchaseOrderService {
     }
 
     private computePOHash(po: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            poDate: po.poDate,
-            poNumber: po.poNumber,
-            projectName: po.projectName,
-            sellerName: po.sellerName,
-            sellerAddress: po.sellerAddress,
-            sellerGstNo: po.sellerGstNo,
-            sellerPanNo: po.sellerPanNo,
-            sellerMsmeNo: po.sellerMsmeNo,
-            sellerCinNo: po.sellerCinNo,
-            shipToName: po.shipToName,
-            shippingAddress: po.shippingAddress,
-            shipToGst: po.shipToGst,
-            shipToPan: po.shipToPan,
-            contactPersonName: po.contactPersonName,
-            contactPersonPhone: po.contactPersonPhone,
-            contactPersonEmail: po.contactPersonEmail,
-            vendorContactPersonName: po.vendorContactPersonName,
-            vendorContactPersonPhone: po.vendorContactPersonPhone,
-            vendorContactPersonEmail: po.vendorContactPersonEmail,
-            quotationNo: po.quotationNo,
-            quotationDate: po.quotationDate,
-            termsAndConditions: po.termsAndConditions,
-            team: po.team,
-            certRecipient: po.certRecipient,
-            certRecipients: po.certRecipients,
-            remarks: po.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                unit: p.unit,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computePurchaseOrderContentHash(po, products, extraCharges);
     }
 
     private async generatePdfForPO(po: any, products: any[]): Promise<{ generated: boolean; version?: string }> {

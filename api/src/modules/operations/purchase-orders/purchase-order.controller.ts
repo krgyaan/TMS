@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query, Res, Patch, UseGuards } from "@nestjs/common";
+import { ZodValidationPipe } from "nestjs-zod";
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
@@ -14,6 +15,7 @@ import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notific
 import { PurchaseOrderService } from "./purchase-order.service";
 import { PoApprovalService } from "./po-approval.service";
 import { WoApprovalService } from "./wo-approval.service";
+import { SetDocumentApprovalSchema, type SetDocumentApprovalDto } from "./dto/set-document-approval.dto";
 
 // This controller serves both the /accounts and the /operations section (the
 // `section` query param picks which rows come back), so a permission has to
@@ -245,21 +247,21 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
+    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.poApprovalService.setTdsPercentage(id, body, user?.id);
     }
 
     @Put("wo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
+    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string; vendorAdditions?: { emails?: unknown; numbers?: unknown } }, @CurrentUser() user: ValidatedUser) {
+    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 
