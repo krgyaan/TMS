@@ -5,7 +5,7 @@ import type { DbInstance } from '../../db';
 import { users } from '../../db/schemas/';
 import { projects } from '../../db/schemas/master/projects.schema';
 import { teams } from '../../db/schemas/master/teams.schema';
-import { instrumentBgDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
+import { instrumentBgDetails, instrumentDdDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
 import { instrumentSuretyBondDetails } from '../../db/schemas/tendering/instrument-surety-bond-details.schema';
 import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
 import { OpenwaService } from '../../openwa/openwa.service';
@@ -61,6 +61,10 @@ const formatFdrPurposeLabel = (value?: string | null, fallback = 'Other Payment'
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 };
+
+// DD purposes share most labels with FDR, so reuse the same formatter.
+const formatDdPurposeLabel = (value?: string | null, fallback = 'Other Payment'): string =>
+  formatFdrPurposeLabel(value, fallback);
 
 
 export interface PaymentRequestNotificationData {
@@ -846,7 +850,7 @@ export class OperationNotificationService {
     }
   }
 
-  private async resolveFdrTeamId(row: { tenderId?: number | null; projectId?: number | null }): Promise<number | null> {
+  private async resolveRequestTeamIdFromTenderOrProject(row: { tenderId?: number | null; projectId?: number | null }): Promise<number | null> {
     // Team is derived from the tender, then the project. Never from the requester.
     if (row.tenderId && Number(row.tenderId) > 0) {
       const [tender] = await this.db
@@ -934,7 +938,7 @@ export class OperationNotificationService {
       return null;
     }
 
-    const teamId = await this.resolveFdrTeamId(row);
+    const teamId = await this.resolveRequestTeamIdFromTenderOrProject(row);
     const group = this.resolveFdrGroup(teamId);
     if (!group) {
       this.logger.warn(`No FDR WhatsApp group mapped for team ${teamId ?? 'unknown'} — skipping instrument ${instrumentId}`);
@@ -979,6 +983,113 @@ export class OperationNotificationService {
       await this.sendGroupWhatsApp(`FDR WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
     } catch (err) {
       this.logger.warn(`Failed to send FDR WhatsApp notification: ${err}`);
+    }
+  }
+
+  private resolveDdGroup(teamId: number | null): string | null {
+    if (teamId === 1) return GROUPS.ACDD;
+    if (teamId === 2) return GROUPS.DCDD;
+    return null;
+  }
+
+  private async buildDirectDdActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/demand-draft/action/${instrumentId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'dd-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short DD action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadDdWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        favouring: paymentInstruments.favouring,
+        instrumentPurpose: paymentInstruments.purpose,
+        requestId: paymentRequests.id,
+        tenderId: paymentRequests.tenderId,
+        projectId: paymentRequests.projectId,
+        projectName: paymentRequests.projectName,
+        tenderNo: paymentRequests.tenderNo,
+        requestedByName: users.name,
+        tenderName: tenderInfos.tenderName,
+        ddPurpose: instrumentDdDetails.ddPurpose,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentDdDetails, eq(instrumentDdDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(tenderInfos, and(
+        eq(tenderInfos.id, paymentRequests.tenderId),
+        ne(paymentRequests.tenderId, 0),
+      ))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'DD'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`DD instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    const teamId = await this.resolveRequestTeamIdFromTenderOrProject(row);
+    const group = this.resolveDdGroup(teamId);
+    if (!group) {
+      this.logger.warn(`No DD WhatsApp group mapped for team ${teamId ?? 'unknown'} — skipping instrument ${instrumentId}`);
+      return null;
+    }
+
+    const url = await this.buildDirectDdActionAppUrl(instrumentId);
+    return { row, group, url };
+  }
+
+  private buildDdWhatsAppLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+
+    return [
+      `Purpose: ${formatDdPurposeLabel(row.instrumentPurpose || row.ddPurpose)}`,
+      projectOrTender,
+      `Beneficiary: ${row.favouring || 'N/A'}`,
+      `Amount: ₹${amount}`,
+    ];
+  }
+
+  async notifyDdCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const lines: string[] = [
+        `*New DD Requested*`,
+        ...this.buildDdWhatsAppLines(ctx.row),
+        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD WhatsApp notification: ${err}`);
     }
   }
 

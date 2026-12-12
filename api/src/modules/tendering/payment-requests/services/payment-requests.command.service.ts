@@ -352,6 +352,7 @@ export class PaymentRequestsCommandService {
                     const mode = instrument.instrumentType;
 
                     if (!isAutoCreatedCheque && mode === 'DD') {
+                        await this.operationNotification.notifyDdCreated(instrument.id);
                         continue;
                     }
 
