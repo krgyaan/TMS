@@ -6,6 +6,7 @@ import { FollowUpService } from '@/modules/follow-up/follow-up.service';
 import type { CreateFollowUpDto } from '@/modules/follow-up/dto';
 import { CHEQUE_STATUSES, DD_STATUSES } from '@/modules/tendering/payment-requests/constants/payment-request-statuses';
 import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
+import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
 import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
 import { wrapPaginatedResponse } from '@/utils/responseWrapper';
 import type { DbInstance } from '@db';
@@ -26,6 +27,7 @@ export class DemandDraftService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly followUpService: FollowUpService,
         private readonly notificationService: PaymentRequestsNotificationService,
+        private readonly operationNotification: OperationNotificationService,
     ) {
         this.logger = this.appLogger.withContext(DemandDraftService.name);
     }
@@ -631,6 +633,39 @@ export class DemandDraftService {
                 await this.notificationService.sendDdCreatedMail(instrumentId, body, user);
             } catch (error) {
                 this.logger.error(`Failed to send DD created email for instrument ${instrumentId}:`, error);
+            }
+        }
+
+        if (body.action === 'accounts-form' && (body.dd_req === 'Accepted' || body.dd_req === 'Rejected')) {
+            const decisionStatus = body.dd_req === 'Accepted'
+                ? DD_STATUSES.ACCOUNTS_FORM_ACCEPTED
+                : DD_STATUSES.ACCOUNTS_FORM_REJECTED;
+
+            // Only notify when the decision actually changes the status, so
+            // re-saving the same accounts form does not resend the message.
+            if (instrument.status !== decisionStatus) {
+                if (body.dd_req === 'Accepted') {
+                    void this.operationNotification
+                        .notifyDdAccountsApproved(instrumentId, {
+                            actorName: user?.name ?? null,
+                        })
+                        .catch((error) =>
+                            this.logger.error(
+                                `Failed to send DD accepted WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                            ),
+                        );
+                } else {
+                    void this.operationNotification
+                        .notifyDdAccountsRejected(instrumentId, {
+                            actorName: user?.name ?? null,
+                            remarks: body.reason_req || null,
+                        })
+                        .catch((error) =>
+                            this.logger.error(
+                                `Failed to send DD rejected WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                            ),
+                        );
+                }
             }
         }
 

@@ -1187,6 +1187,25 @@ export class OperationNotificationService {
     return fallbackUrl;
   }
 
+  private async buildDirectDdDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/demand-draft/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'dd-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short DD details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
   private async loadDdWhatsAppContext(instrumentId: number) {
     const [row] = await this.db
       .select({
@@ -1266,6 +1285,66 @@ export class OperationNotificationService {
       await this.sendGroupWhatsApp(`DD WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
     } catch (err) {
       this.logger.warn(`Failed to send DD WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyDdAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*DD Accepted* @${data.actorName}`
+        : `*DD Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectDdDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD accepted WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD accepted notification: ${err}`);
+    }
+  }
+
+  async notifyDdAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*DD Rejected* @${data.actorName}`
+        : `*DD Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectDdDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD rejected WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD rejected notification: ${err}`);
     }
   }
 
