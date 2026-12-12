@@ -15,9 +15,13 @@ export interface VendorSendPayload {
 export interface VendorSendResult {
     status: "sent" | "nothing_to_send" | "already_sent";
     emailSent: number;
+    emailQueued: number;
     whatsappSent: number;
     failures: string[];
 }
+
+/** Vendor dispatch can wait on several sequential WhatsApp sends. */
+const DISPATCH_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface VendorTrailEntry {
     channel: "email" | "whatsapp";
@@ -72,7 +76,7 @@ class VendorDispatchApiService extends BaseApiService {
 
     /** Empty body sends to the saved addresses that have not received the copy yet (also used for resend). */
     async sendCopy(docType: VendorDocType, id: number, body?: { emails?: string[]; numbers?: string[] }): Promise<VendorSendResult> {
-        return this.post<VendorSendResult>(`/${docType}/${id}/copy`, body ?? {});
+        return this.post<VendorSendResult>(`/${docType}/${id}/copy`, body ?? {}, { timeout: DISPATCH_TIMEOUT_MS });
     }
 
     async sendPaymentDetails(
@@ -80,7 +84,7 @@ class VendorDispatchApiService extends BaseApiService {
         id: number,
         body: { paymentRequestId: number; emails: string[]; numbers: string[] }
     ): Promise<VendorSendResult> {
-        return this.post<VendorSendResult>(`/${docType}/${id}/payment`, body);
+        return this.post<VendorSendResult>(`/${docType}/${id}/payment`, body, { timeout: DISPATCH_TIMEOUT_MS });
     }
 }
 

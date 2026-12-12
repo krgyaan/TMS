@@ -35,6 +35,8 @@ interface AccountsApprovalPanelProps {
     contactNumbers: Array<string | null | undefined>;
     /** True when Accounts has already approved this document. */
     approved: boolean;
+    /** TL approval state; Accounts may only reject until this is 1. */
+    tlStatus: number;
     /** Rejection is blocked once a payment is done or an invoice is received. */
     rejectBlockedReason?: "payment_done" | "invoice_received" | null;
     isPending: boolean;
@@ -63,11 +65,13 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     contactEmails,
     contactNumbers,
     approved,
+    tlStatus,
     rejectBlockedReason,
     isPending,
     onSubmit,
 }) => {
-    const [action, setAction] = useState<"approve" | "reject">(approved ? "reject" : "approve");
+    const tlApproved = tlStatus === 1;
+    const [action, setAction] = useState<"approve" | "reject">(tlApproved ? "approve" : "reject");
     const [remark, setRemark] = useState("");
     const [additions, setAdditions] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
     const [error, setError] = useState<string | null>(null);
@@ -75,16 +79,19 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     const form = useForm<{ tdsRate: string }>({ defaultValues: { tdsRate: "" } });
     const selectedRate = form.watch("tdsRate");
     const isReject = action === "reject";
+    const copyLocked = Boolean(status?.copySentAt);
     const tdsPercentage = selectedRate ? parsePercentage(selectedRate) : 0;
     const tdsAmount = (itemsTaxable * tdsPercentage) / 100;
     const amountAfterTds = grandTotal - tdsAmount;
     const selectOptions = useMemo(() => TDS_RATES.map(rate => ({ value: rate.value, label: rate.label })), []);
     const rejectBlocked = isReject && Boolean(rejectBlockedReason);
-    const canSave = isReject ? remark.trim().length > 0 && !rejectBlocked : Boolean(selectedRate);
+    const canSave = isReject
+        ? remark.trim().length > 0 && !rejectBlocked
+        : tlApproved && Boolean(selectedRate);
 
     useEffect(() => {
-        setAction(approved ? "reject" : "approve");
-    }, [approved]);
+        setAction(tlApproved ? "approve" : "reject");
+    }, [approved, tlApproved]);
 
     const blockedMessage =
         rejectBlockedReason === "payment_done"
@@ -116,24 +123,33 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     Accounts Approval (Stage 2)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                    {approved
-                        ? `This ${docLabel} is already approved. It can still be rejected until a payment is done or an invoice is received.`
-                        : `Review the ${docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.`}
+                    {!tlApproved
+                        ? `TL approval is still pending for this ${docLabel}; Accounts can only reject it at this stage.`
+                        : approved
+                          ? `This ${docLabel} is already approved. You can correct the TDS rate or reject it until a payment is done or an invoice is received.`
+                          : `Review the ${docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.`}
                 </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-4">
-                {!approved && (
+                {tlApproved ? (
                     <RadioGroup value={action} onValueChange={v => setAction(v as "approve" | "reject")} className="flex gap-6">
                         <div className="flex items-center gap-2">
                             <RadioGroupItem value="approve" id="accounts-approve" />
-                            <Label htmlFor="accounts-approve">Approve</Label>
+                            <Label htmlFor="accounts-approve">{approved ? "Correct TDS" : "Approve"}</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <RadioGroupItem value="reject" id="accounts-reject" />
                             <Label htmlFor="accounts-reject">Reject</Label>
                         </div>
                     </RadioGroup>
+                ) : (
+                    <Alert className="py-2">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription className="text-xs">
+                            Approval becomes available after the Team Leader approves this {docLabel}.
+                        </AlertDescription>
+                    </Alert>
                 )}
 
                 {blockedMessage && (
@@ -198,8 +214,9 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     <div className="space-y-1">
                         <p className="text-xs font-medium">Vendor recipients</p>
                         <p className="text-xs text-muted-foreground">
-                            {number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers here;
-                            they are saved with the approval and the copy goes out on approval.
+                            {copyLocked
+                                ? `${number}: recipients are locked because the vendor copy has already been sent.`
+                                : `${number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers here; they are saved with the approval and the copy goes out on approval.`}
                         </p>
                         <VendorSendPicker
                             value={additions}
@@ -209,7 +226,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                             docLabel={docLabel}
                             lockedEmails={status?.recipients.tl.emails ?? []}
                             lockedNumbers={status?.recipients.tl.numbers ?? []}
-                            disabled={isPending}
+                            disabled={isPending || copyLocked}
                             showToggle={false}
                         />
                     </div>
@@ -247,7 +264,13 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     onClick={handleSave}
                 >
                     {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                    {isPending ? "Saving..." : isReject ? "Reject & Save" : "Approve & Save"}
+                    {isPending
+                        ? "Saving..."
+                        : isReject
+                          ? "Reject & Save"
+                          : approved
+                            ? "Correct TDS & Save"
+                            : "Approve & Save"}
                 </Button>
             </CardContent>
         </Card>

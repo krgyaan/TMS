@@ -4,6 +4,7 @@ import { join } from "path";
 import { BadRequestException } from "@nestjs/common";
 
 import { VendorDispatchService } from "./vendor-dispatch.service";
+import { computePurchaseOrderContentHash } from "./vendor-document-hash.util";
 
 // Keep the Gmail client (and its ESM-only `uuid` dependency) out of this unit test.
 jest.mock("@/modules/notifications/notifications.dispatcher.service", () => ({
@@ -75,9 +76,10 @@ const basePo = {
     vendorSendEmails: ["v@x.com"],
     vendorSendNumbers: [],
     vendorCopySentAt: null,
-    generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: TEST_PDF, hash: "hash" } },
+    generatedPdfVersions: {
+        "v-2026-12-01_10-00-00": { path: TEST_PDF, hash: "" },
+    },
 };
-
 const paymentRow = {
     id: 7,
     requestNo: "PR/7",
@@ -92,6 +94,14 @@ const paymentRow = {
 
 function build(selectQueue: any[][], poOverrides: Record<string, unknown> = {}) {
     const po = { ...basePo, ...poOverrides };
+    if (!poOverrides.generatedPdfVersions) {
+        po.generatedPdfVersions = {
+            "v-2026-12-01_10-00-00": {
+                path: TEST_PDF,
+                hash: computePurchaseOrderContentHash(po, [], []),
+            },
+        };
+    }
     const creator = po.poRaisedBy != null ? [[{ name: "Creator Name", email: "creator@x.com", mobile: "9000000009" }]] : [];
     const { db, updateCalls } = createMockDb([
         [po], // loadDocument: PO
@@ -124,13 +134,14 @@ describe("VendorDispatchService.sendCopy", () => {
         await expect(service.sendCopy("po", 42, 10)).resolves.toEqual({
             status: "nothing_to_send",
             emailSent: 0,
+            emailQueued: 0,
             whatsappSent: 0,
             failures: [],
         });
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
-    it("mails the vendor copy from the creator without TDS, then stamps the send time", async () => {
+    it("queues the vendor copy from the creator without TDS and does not stamp delivery yet", async () => {
         const { service, notifications, updateCalls } = build([
             [], // already-sent emails
             [], // already-sent numbers
@@ -139,7 +150,7 @@ describe("VendorDispatchService.sendCopy", () => {
 
         const result = await service.sendCopy("po", 42, 10);
 
-        expect(result).toEqual({ status: "sent", emailSent: 1, whatsappSent: 0, failures: [] });
+        expect(result).toEqual({ status: "sent", emailSent: 0, emailQueued: 1, whatsappSent: 0, failures: [] });
         expect(notifications.send).toHaveBeenCalledTimes(1);
         const request = notifications.send.mock.calls[0][0];
         expect(request).toMatchObject({
@@ -163,7 +174,8 @@ describe("VendorDispatchService.sendCopy", () => {
                 { type: "role", role: "Team Leader", teamId: 3 },
             ]),
         );
-        expect(updateCalls).toEqual(
+        // Queue acceptance is not confirmed delivery, so vendorCopySentAt stays null.
+        expect(updateCalls).not.toEqual(
             expect.arrayContaining([expect.objectContaining({ vendorCopySentAt: expect.any(Date) })]),
         );
     });
@@ -214,7 +226,7 @@ describe("VendorDispatchService.sendCopy", () => {
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
-    it("attaches the newest PDF version", async () => {
+    it("attaches the PDF matching the current document content, not merely the newest label", async () => {
         const { service, notifications } = build(
             [
                 [], // already-sent emails
@@ -223,8 +235,8 @@ describe("VendorDispatchService.sendCopy", () => {
             ],
             {
                 generatedPdfVersions: {
-                    "v-2026-11-01_10-00-00": { path: "operations/po/old.pdf", hash: "old" },
-                    "v-2026-12-05_10-00-00": { path: TEST_PDF, hash: "new" },
+                    "v-2026-12-05_10-00-00": { path: "operations/po/newer-but-stale.pdf", hash: "stale" },
+                    "v-2026-11-01_10-00-00": { path: TEST_PDF, hash: computePurchaseOrderContentHash(basePo, [], []) },
                 },
             },
         );
@@ -236,7 +248,9 @@ describe("VendorDispatchService.sendCopy", () => {
 
     it("refuses to send when the latest PDF file is missing", async () => {
         const { service, notifications, openwa } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
-            generatedPdfVersions: { "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: "hash" } },
+            generatedPdfVersions: {
+                "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: computePurchaseOrderContentHash(basePo, [], []) },
+            },
             vendorSendEmails: ["v@x.com"],
             vendorSendNumbers: ["919876543210"],
         });
@@ -260,7 +274,7 @@ describe("VendorDispatchService.sendCopy", () => {
 
         const result = await service.sendCopy("po", 42, 10);
 
-        expect(result).toMatchObject({ status: "sent", emailSent: 1, whatsappSent: 1, failures: [] });
+        expect(result).toMatchObject({ status: "sent", emailSent: 0, emailQueued: 1, whatsappSent: 1, failures: [] });
         expect(notifications.send).toHaveBeenCalledTimes(1);
         expect(notifications.send.mock.calls[0][0].attachments).toEqual({ files: [TEST_PDF] });
         expect(openwa.sendDocument).toHaveBeenCalledTimes(1);
@@ -336,7 +350,7 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
     });
 
     it("only allows saved vendor addresses", async () => {
-        const { service, notifications } = build([[paymentRow]], {
+        const { service, notifications } = build([[paymentRow], []], {
             vendorCopySentAt: new Date("2026-12-02T10:00:00Z"),
         });
 
@@ -350,6 +364,7 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
         const { service, notifications } = build(
             [
                 [paymentRow], // loadPaymentRequest
+                [], // payment completion cash flow
                 [{ team: 1, primaryTeamId: 1 }], // buildCc
             ],
             { vendorCopySentAt: new Date("2026-12-02T10:00:00Z") },
@@ -362,7 +377,7 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
             10,
         );
 
-        expect(result).toEqual({ status: "sent", emailSent: 1, whatsappSent: 0, failures: [] });
+        expect(result).toEqual({ status: "sent", emailSent: 0, emailQueued: 1, whatsappSent: 0, failures: [] });
         const request = notifications.send.mock.calls[0][0];
         expect(request).toMatchObject({
             eventType: "po.payment_sent",

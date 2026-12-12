@@ -30,7 +30,7 @@ export function useSendVendorCopy() {
     return useMutation({
         mutationFn: ({ docType, id, body }: { docType: VendorDocType; id: number; body?: { emails?: string[]; numbers?: string[] } }) =>
             vendorDispatchApi.sendCopy(docType, id, body),
-        onSuccess: (_data, { docType, id }) => invalidateDocument(queryClient, docType, id),
+        onSettled: (_data, _error, { docType, id }) => invalidateDocument(queryClient, docType, id),
     });
 }
 
@@ -46,6 +46,6 @@ export function useSendVendorPayment() {
             id: number;
             body: { paymentRequestId: number; emails: string[]; numbers: string[] };
         }) => vendorDispatchApi.sendPaymentDetails(docType, id, body),
-        onSuccess: (_data, { docType, id }) => invalidateDocument(queryClient, docType, id),
+        onSettled: (_data, _error, { docType, id }) => invalidateDocument(queryClient, docType, id),
     });
 }

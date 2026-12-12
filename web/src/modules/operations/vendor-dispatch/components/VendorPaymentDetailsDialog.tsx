@@ -30,7 +30,7 @@ const errorText = (err: unknown) => {
 export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProps> = ({ payment, onClose }) => {
     const docType: VendorDocType | null = payment?.purchaseOrderId ? "po" : payment?.vendorWorkOrderId ? "vwo" : null;
     const docId = (docType === "po" ? payment?.purchaseOrderId : payment?.vendorWorkOrderId) ?? 0;
-    const { data: status } = useVendorDispatchStatus(docType ?? "po", docId, !!payment && !!docType);
+    const { data: status, isLoading, isError, refetch } = useVendorDispatchStatus(docType ?? "po", docId, !!payment && !!docType);
     const sendPayment = useSendVendorPayment();
 
     const [emails, setEmails] = useState<string[]>([]);
@@ -60,7 +60,10 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
             if (result.failures.length > 0) {
                 toast.error(`Payment details: ${result.failures.join("; ")}`);
             } else {
-                toast.success(`Payment details sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).`);
+                const queued = result.emailQueued > 0 ? ` ${result.emailQueued} email(s) queued for delivery.` : "";
+                toast.success(
+                    `Payment details sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).${queued}`
+                );
             }
             onClose();
         } catch (err) {
@@ -102,7 +105,14 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
                 )}
 
                 <div className="space-y-3">
-                    {!status ? (
+                    {isError && !status ? (
+                        <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 p-3 text-xs">
+                            <span className="text-destructive">Could not load the vendor dispatch status.</span>
+                            <Button size="sm" variant="outline" onClick={() => refetch()}>
+                                Retry
+                            </Button>
+                        </div>
+                    ) : isLoading || !status ? (
                         <p className="text-xs text-muted-foreground">Checking the vendor copy…</p>
                     ) : !copySent ? (
                         <p className="text-xs text-muted-foreground">

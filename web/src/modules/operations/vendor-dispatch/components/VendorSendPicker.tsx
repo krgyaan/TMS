@@ -113,8 +113,18 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     const [numberInput, setNumberInput] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const emailChoices = uniqueStrings([...lockedEmails, ...emailOptions.map(email => email?.trim().toLowerCase()), ...extraEmails]);
-    const numberChoices = uniqueStrings([...lockedNumbers, ...numberOptions.map(number => (number ? normalizeNumberInput(number) : null)), ...extraNumbers]);
+    const emailChoices = uniqueStrings([
+        ...lockedEmails,
+        ...emailOptions.map(email => email?.trim().toLowerCase()),
+        ...value.emails.map(normalizeEmailInput),
+        ...extraEmails,
+    ]);
+    const numberChoices = uniqueStrings([
+        ...lockedNumbers,
+        ...numberOptions.map(number => (number ? normalizeNumberInput(number) : null)),
+        ...value.numbers.map(normalizeNumberInput),
+        ...extraNumbers,
+    ]);
 
     const setSendCopy = (sendCopy: boolean) =>
         onChange(sendCopy ? { ...value, sendCopy: true } : { sendCopy: false, emails: [], numbers: [] });

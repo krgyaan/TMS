@@ -32,7 +32,10 @@ export type VendorSendStatus = "sent" | "nothing_to_send" | "already_sent";
 
 export interface VendorSendResult {
     status: VendorSendStatus;
+    /** Confirmed delivered emails only; queue acceptance is reported in emailQueued. */
     emailSent: number;
+    /** Emails accepted by the mail queue but not yet confirmed as delivered. */
+    emailQueued: number;
     whatsappSent: number;
     failures: string[];
 }

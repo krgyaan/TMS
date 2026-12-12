@@ -32,9 +32,8 @@ function eventLabel(eventType: string | null) {
 function copyRecipients(status: VendorDispatchStatus | undefined) {
     const emails = new Set<string>();
     const numbers = new Set<string>();
-    // Matches the API's send-once check: delivered, sandbox-suppressed or dry-run
-    // addresses are treated as already handled.
-    const delivered = (value: string | null) => value === "sent" || value === "test" || value === "skipped_dry_run";
+    // Matches the API's send-once check: simulated outcomes stay pending/retryable.
+    const delivered = (value: string | null) => value === "sent" || value === "delivery_unknown";
     for (const entry of status?.trail ?? []) {
         if (!delivered(entry.status) || !entry.eventType?.endsWith(".copy_sent")) continue;
         for (const recipient of entry.recipients) {
@@ -48,7 +47,10 @@ function copyRecipients(status: VendorDispatchStatus | undefined) {
 function summarize(result: VendorSendResult): string {
     if (result.status === "nothing_to_send") return "No vendor recipients are saved for this document.";
     if (result.status === "already_sent") return "The copy has already been sent to every saved recipient.";
-    const parts = [`Sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).`];
+    const parts = [
+        `Sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).`,
+        ...(result.emailQueued > 0 ? [`${result.emailQueued} email(s) queued for delivery.`] : []),
+    ];
     if (result.failures.length > 0) parts.push(`${result.failures.length} failed: ${result.failures.join("; ")}`);
     return parts.join(" ");
 }
@@ -60,14 +62,36 @@ const errorText = (err: unknown) => {
 };
 
 export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, emailOptions, numberOptions }) => {
-    const { data: status } = useVendorDispatchStatus(docType, id);
+    const { data: status, isLoading, isError, refetch } = useVendorDispatchStatus(docType, id);
     const sendCopy = useSendVendorCopy();
     const [manualOpen, setManualOpen] = useState(false);
     const [manual, setManual] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
     const docLabel = docType === "vwo" ? "Work Order" : "Purchase Order";
 
     const sent = useMemo(() => copyRecipients(status), [status]);
-    if (!status) return null;
+
+    if (isError && !status) {
+        return (
+            <Card>
+                <CardContent className="flex items-center justify-between gap-3 py-4 text-sm">
+                    <span className="text-destructive">Could not load the vendor dispatch status.</span>
+                    <Button size="sm" variant="outline" onClick={() => refetch()}>
+                        Retry
+                    </Button>
+                </CardContent>
+            </Card>
+        );
+    }
+    if (isLoading || !status) {
+        return (
+            <Card>
+                <CardContent className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Checking the vendor dispatch status…
+                </CardContent>
+            </Card>
+        );
+    }
 
     const savedEmails = status.savedEmails;
     const savedNumbers = status.savedNumbers;

@@ -10,6 +10,7 @@ import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { projectCashFlows } from "@/db/schemas/operations/project-cash-flows.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
@@ -21,6 +22,7 @@ import { NotificationsDispatcher } from "@/modules/notifications/notifications.d
 import { OpenwaService, type WhatsappSendContext } from "@/openwa/openwa.service";
 
 import { normalizeVendorEmails, normalizeVendorNumbers } from "./vendor-contacts.util";
+import { computePurchaseOrderContentHash, computeVendorWorkOrderContentHash } from "./vendor-document-hash.util";
 import type { VendorDocType, VendorRecipientStore, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
 import {
     mergeAccountEmails,
@@ -105,7 +107,7 @@ interface VendorDocument {
     charges: ChargeLine[];
 }
 
-type PaymentRow = typeof paymentRequests.$inferSelect;
+type PaymentRow = typeof paymentRequests.$inferSelect & { paymentCompletedAt: Date | null };
 
 const money = (value: string | number | null | undefined) =>
     Number(value ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -122,20 +124,11 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/** Mirrors parseLabelDate in purchase-order.service: "v-original" is the oldest version. */
-function labelTime(label: string): number {
-    if (label === "v-original") return 0;
-    const match = label.match(/^v-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/);
-    if (!match) return 0;
-    const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-    return new Date(year, month - 1, day, hour, minute, second).getTime();
-}
-
-function latestPdfPath(versions: unknown): string | null {
-    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string }>).filter(([, entry]) => !!entry?.path);
-    if (entries.length === 0) return null;
-    entries.sort((a, b) => labelTime(b[0]) - labelTime(a[0]));
-    return entries[0][1].path ?? null;
+/** Selects the PDF whose content hash matches the current document, not merely the newest label. */
+function pdfPathForHash(versions: unknown, contentHash: string): string | null {
+    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string; hash?: string }>);
+    const match = entries.find(([, entry]) => entry?.path && entry.hash === contentHash);
+    return match?.[1].path ?? null;
 }
 
 @Injectable()
@@ -155,110 +148,128 @@ export class VendorDispatchService {
      * Safe to call again: already-sent addresses are skipped.
      */
     async sendCopy(docType: VendorDocType, id: number, sentBy?: number | null): Promise<VendorSendResult> {
-        return this.withDocumentLock(docType, id, async () => {
-            const doc = await this.loadDocument(docType, id);
-            const { label, prefix, referenceType, domain } = DOC_CONFIG[docType];
+        return this.withDocumentLock(docType, id, () => this.sendCopyLocked(docType, id, sentBy));
+    }
 
-            if (doc.approved !== true) {
-                throw new BadRequestException(`${label} must be approved by Accounts before it is sent to the vendor`);
-            }
-            if (doc.savedEmails.length === 0 && doc.savedNumbers.length === 0) {
-                return this.result("nothing_to_send");
-            }
+    private async sendCopyLocked(docType: VendorDocType, id: number, sentBy?: number | null): Promise<VendorSendResult> {
+        const doc = await this.loadDocument(docType, id);
+        const { label, prefix, referenceType, domain } = DOC_CONFIG[docType];
 
-            const eventType = `${prefix}.copy_sent`;
-            const sent = await this.loadSentRecipients(docType, id, eventType);
-            const emails = doc.savedEmails.filter(email => !sent.emails.has(email));
-            const numbers = doc.savedNumbers.filter(number => !sent.numbers.has(number));
-            if (emails.length === 0 && numbers.length === 0) {
-                return this.result("already_sent");
-            }
-            if (!doc.pdfPath) {
-                throw new BadRequestException(`No PDF has been generated for this ${label} yet`);
-            }
+        if (doc.approved !== true) {
+            throw new BadRequestException(`${label} must be approved by Accounts before it is sent to the vendor`);
+        }
 
-            // Always use the newest stored version, and fail before any channel sends
-            // if that file is not on disk (otherwise the mail would go out unattached).
-            const pdfAbsolutePath = join(process.cwd(), "uploads", doc.pdfPath);
-            let pdfBase64: string | null = null;
-            try {
-                if (numbers.length > 0) {
-                    pdfBase64 = (await readFile(pdfAbsolutePath)).toString("base64");
-                } else {
-                    await access(pdfAbsolutePath);
-                }
-            } catch {
-                throw new BadRequestException(
-                    `The latest ${label} PDF is not available on the server. Regenerate the PDF and try again.`
-                );
-            }
+        const eventType = `${prefix}.copy_sent`;
 
-            const fromUserId = doc.raisedBy ?? sentBy ?? null;
-            if (fromUserId == null) {
-                throw new BadRequestException(`No sender found for this ${label}`);
-            }
+        if (doc.savedEmails.length === 0 && doc.savedNumbers.length === 0) {
+            return this.result("nothing_to_send");
+        }
 
-            const result = this.result("sent");
-            const cc = await this.buildCc(doc.raisedBy, doc.team);
+        const sent = await this.loadSentRecipients(docType, id, eventType);
 
-            if (emails.length > 0) {
-                try {
-                    const emailResult = await this.notifications.send({
-                        channel: "email",
-                        domain,
-                        referenceId: id,
-                        eventType,
-                        fromUserId,
-                        to: [{ type: "emails", emails }],
-                        cc,
-                        subject: this.copySubject(doc),
-                        template: "vendor-document-copy",
-                        data: this.copyData(doc),
-                        attachments: { files: [doc.pdfPath] },
-                    });
-                    if (emailResult.success) {
-                        result.emailSent = emails.length;
-                        await this.supersedeFailedEmails(referenceType, id, eventType);
-                    } else {
-                        result.failures.push(`email: ${emailResult.error ?? "send failed"}`);
-                    }
-                } catch (error) {
-                    result.failures.push(`email: ${errorMessage(error)}`);
-                }
-            }
-
-            if (numbers.length > 0 && pdfBase64) {
-                const document = {
-                    base64: pdfBase64,
-                    mimetype: "application/pdf",
-                    filename: this.pdfFilename(doc),
-                    caption: this.copyCaption(doc),
-                };
-                for (const [index, number] of numbers.entries()) {
-                    if (index > 0) await wait(WHATSAPP_GAP_MS);
-                    try {
-                        await this.sendWhatsappDocument(number, document, {
-                            eventType,
-                            referenceType,
-                            referenceId: id,
-                            sentBy: sentBy ?? fromUserId,
-                            metadata: { docType },
-                        });
-                        result.whatsappSent += 1;
-                    } catch (error) {
-                        result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
-                    }
-                }
-            }
-
-            if (result.emailSent + result.whatsappSent > 0 && doc.copySentAt === null) {
+        // If the provider delivered but stamping the document failed, recover the
+        // copy-sent marker from confirmed delivery rows before deciding it is done.
+        if (doc.copySentAt === null) {
+            const allEmailsConfirmed = doc.savedEmails.every(email => sent.confirmedEmails.has(email));
+            const allNumbersConfirmed = doc.savedNumbers.every(number => sent.confirmedNumbers.has(number));
+            if (allEmailsConfirmed && allNumbersConfirmed) {
                 await this.markCopySent(docType, id);
+                doc.copySentAt = new Date();
             }
-            if (result.failures.length > 0) {
-                this.logger.warn(`${label} #${id} vendor copy had failures: ${result.failures.join("; ")}`);
+        }
+
+        const emails = doc.savedEmails.filter(email => !sent.emails.has(email));
+        const numbers = doc.savedNumbers.filter(number => !sent.numbers.has(number));
+        if (emails.length === 0 && numbers.length === 0) {
+            return this.result("already_sent");
+        }
+        if (!doc.pdfPath) {
+            throw new BadRequestException(`No PDF has been generated for this ${label} yet`);
+        }
+
+        // Use the PDF whose content hash matches the current document, and fail before
+        // any channel sends if that file is not on disk.
+        const pdfAbsolutePath = join(process.cwd(), "uploads", doc.pdfPath);
+        let pdfBase64: string | null = null;
+        try {
+            if (numbers.length > 0) {
+                pdfBase64 = (await readFile(pdfAbsolutePath)).toString("base64");
+            } else {
+                await access(pdfAbsolutePath);
             }
-            return result;
-        });
+        } catch {
+            throw new BadRequestException(
+                `The latest ${label} PDF is not available on the server. Regenerate the PDF and try again.`
+            );
+        }
+
+        const fromUserId = doc.raisedBy ?? sentBy ?? null;
+        if (fromUserId == null) {
+            throw new BadRequestException(`No sender found for this ${label}`);
+        }
+
+        const result = this.result("sent");
+        const cc = await this.buildCc(doc.raisedBy, doc.team);
+
+        if (emails.length > 0) {
+            try {
+                const emailResult = await this.notifications.send({
+                    channel: "email",
+                    domain,
+                    referenceId: id,
+                    eventType,
+                    fromUserId,
+                    to: [{ type: "emails", emails }],
+                    cc,
+                    subject: this.copySubject(doc),
+                    template: "vendor-document-copy",
+                    data: this.copyData(doc),
+                    attachments: { files: [doc.pdfPath] },
+                });
+                if (emailResult.success) {
+                    // Queue acceptance is not delivery; only confirmed email_logs rows
+                    // count towards emailSent and marking the copy as sent.
+                    result.emailQueued = emails.length;
+                    await this.supersedeFailedEmails(referenceType, id, eventType);
+                } else {
+                    result.failures.push(`email: ${emailResult.error ?? "send failed"}`);
+                }
+            } catch (error) {
+                result.failures.push(`email: ${errorMessage(error)}`);
+            }
+        }
+
+        if (numbers.length > 0 && pdfBase64) {
+            const document = {
+                base64: pdfBase64,
+                mimetype: "application/pdf",
+                filename: this.pdfFilename(doc),
+                caption: this.copyCaption(doc),
+            };
+            for (const [index, number] of numbers.entries()) {
+                if (index > 0) await wait(WHATSAPP_GAP_MS);
+                try {
+                    const delivery = await this.sendWhatsappDocument(number, document, {
+                        eventType,
+                        referenceType,
+                        referenceId: id,
+                        sentBy: sentBy ?? fromUserId,
+                        metadata: { docType },
+                    });
+                    if (!delivery.simulated) result.whatsappSent += 1;
+                } catch (error) {
+                    result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
+                }
+            }
+        }
+
+        if (result.emailSent + result.whatsappSent > 0 && doc.copySentAt === null) {
+            await this.markCopySent(docType, id);
+        }
+        if (result.failures.length > 0) {
+            this.logger.warn(`${label} #${id} vendor copy had failures: ${result.failures.join("; ")}`);
+        }
+        return result;
     }
 
     /**
@@ -266,27 +277,29 @@ export class VendorDispatchService {
      * New recipients are accepted only until the first copy has gone out.
      */
     async submitCopy(docType: VendorDocType, id: number, input: CopyRequest | undefined, sentBy: number): Promise<VendorSendResult> {
-        const emailList = input?.emails;
-        const numberList = input?.numbers;
-        const hasRecipients =
-            (Array.isArray(emailList) && emailList.length > 0) || (Array.isArray(numberList) && numberList.length > 0);
+        return this.withDocumentLock(docType, id, async () => {
+            const emailList = input?.emails;
+            const numberList = input?.numbers;
+            const hasRecipients =
+                (Array.isArray(emailList) && emailList.length > 0) || (Array.isArray(numberList) && numberList.length > 0);
 
-        if (hasRecipients) {
-            const doc = await this.loadDocument(docType, id);
-            if (doc.copySentAt) {
-                throw new BadRequestException(`Recipients are locked once the ${DOC_CONFIG[docType].label} copy has been sent`);
+            if (hasRecipients) {
+                const doc = await this.loadDocument(docType, id);
+                if (doc.copySentAt) {
+                    throw new BadRequestException(`Recipients are locked once the ${DOC_CONFIG[docType].label} copy has been sent`);
+                }
+                const recipients: VendorRecipients = {
+                    emails: normalizeVendorEmails(emailList),
+                    numbers: normalizeVendorNumbers(numberList),
+                };
+                if (recipients.emails.length === 0 && recipients.numbers.length === 0) {
+                    throw new BadRequestException("Add at least one email or WhatsApp number");
+                }
+                await this.saveRecipients(docType, id, recipients, doc);
             }
-            const recipients: VendorRecipients = {
-                emails: normalizeVendorEmails(emailList),
-                numbers: normalizeVendorNumbers(numberList),
-            };
-            if (recipients.emails.length === 0 && recipients.numbers.length === 0) {
-                throw new BadRequestException("Add at least one email or WhatsApp number");
-            }
-            await this.saveRecipients(docType, id, recipients, doc);
-        }
 
-        return this.sendCopy(docType, id, sentBy);
+            return this.sendCopyLocked(docType, id, sentBy);
+        });
     }
 
     /** Payment details to the vendor, for a payment request that is already payment_done. */
@@ -336,7 +349,7 @@ export class VendorDispatchService {
                         data: this.paymentData(doc, payment),
                     });
                     if (emailResult.success) {
-                        result.emailSent = emails.length;
+                        result.emailQueued = emails.length;
                     } else {
                         result.failures.push(`email: ${emailResult.error ?? "send failed"}`);
                     }
@@ -350,14 +363,14 @@ export class VendorDispatchService {
                 for (const [index, number] of numbers.entries()) {
                     if (index > 0) await wait(WHATSAPP_GAP_MS);
                     try {
-                        await this.sendWhatsappText(number, text, {
+                        const delivery = await this.sendWhatsappText(number, text, {
                             eventType,
                             referenceType,
                             referenceId: id,
                             sentBy,
                             metadata: { docType, paymentRequestId: payment.id },
                         });
-                        result.whatsappSent += 1;
+                        if (!delivery.simulated) result.whatsappSent += 1;
                     } catch (error) {
                         result.failures.push(`whatsapp ${number}: ${errorMessage(error)}`);
                     }
@@ -372,7 +385,8 @@ export class VendorDispatchService {
     async getStatus(docType: VendorDocType, id: number) {
         const doc = await this.loadDocument(docType, id);
         const { prefix, referenceType } = DOC_CONFIG[docType];
-        const eventTypes = [`${prefix}.copy_sent`, `${prefix}.payment_sent`];
+        const copyEventType = `${prefix}.copy_sent`;
+        const eventTypes = [copyEventType, `${prefix}.payment_sent`];
         const paymentDocFilter =
             docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
         const invoiceDocFilter =
@@ -413,6 +427,33 @@ export class VendorDispatchService {
                 .limit(1),
             this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
         ]);
+
+        // A read reconciles a delivery that completed after the send response.
+        if (!doc.copySentAt && (doc.savedEmails.length > 0 || doc.savedNumbers.length > 0)) {
+            const confirmedEmails = new Set(
+                emailRows
+                    .filter(row => row.eventType === copyEventType && row.status === "sent")
+                    .flatMap(row => row.toEmails ?? [])
+                    .map(email => email.toLowerCase())
+            );
+            const confirmedNumbers = new Set(
+                whatsappRows
+                    .filter(
+                        row =>
+                            row.eventType === copyEventType &&
+                            (row.status === "sent" || row.status === "delivery_unknown")
+                    )
+                    .map(row => row.recipientPhone)
+                    .filter((phone): phone is string => !!phone)
+            );
+            if (
+                doc.savedEmails.every(email => confirmedEmails.has(email)) &&
+                doc.savedNumbers.every(number => confirmedNumbers.has(number))
+            ) {
+                await this.markCopySent(docType, id);
+                doc.copySentAt = new Date();
+            }
+        }
 
         const trail = [
             ...emailRows.map(row => ({
@@ -500,6 +541,7 @@ export class VendorDispatchService {
             const numberStore = readRecipientStore(po.vendorSendNumbers);
             const creator = po.poRaisedBy != null ? await this.loadUser(po.poRaisedBy) : null;
             const tender = po.tenderId != null ? await this.loadTender(po.tenderId) : null;
+            const contentHash = computePurchaseOrderContentHash(po, products, charges);
 
             return {
                 docType,
@@ -529,7 +571,7 @@ export class VendorDispatchService {
                 recipientEmails: emailStore,
                 recipientNumbers: numberStore,
                 copySentAt: po.vendorCopySentAt,
-                pdfPath: latestPdfPath(po.generatedPdfVersions),
+                pdfPath: pdfPathForHash(po.generatedPdfVersions, contentHash),
                 items: products.map(product => ({
                     description: product.description,
                     unit: product.unit,
@@ -567,6 +609,7 @@ export class VendorDispatchService {
         const numberStore = readRecipientStore(wo.vendorSendNumbers);
         const creator = wo.woRaisedBy != null ? await this.loadUser(wo.woRaisedBy) : null;
         const tender = wo.tenderId != null ? await this.loadTender(wo.tenderId) : null;
+        const contentHash = computeVendorWorkOrderContentHash(wo, items, charges);
 
         return {
             docType,
@@ -596,7 +639,7 @@ export class VendorDispatchService {
             recipientEmails: emailStore,
             recipientNumbers: numberStore,
             copySentAt: wo.vendorCopySentAt,
-            pdfPath: latestPdfPath(wo.generatedPdfVersions),
+            pdfPath: pdfPathForHash(wo.generatedPdfVersions, contentHash),
             items: items.map(item => ({
                 description: item.description,
                 unit: null,
@@ -649,47 +692,81 @@ export class VendorDispatchService {
         if (payment.status !== "payment_done") {
             throw new BadRequestException("Payment details can be sent only after the payment is marked done");
         }
-        return payment;
+
+        // Resolve the actual payment-completion timestamp; updatedAt changes when
+        // invoice/UTR fields are edited later.
+        const [flow] = await this.db
+            .select({ createdAt: projectCashFlows.createdAt })
+            .from(projectCashFlows)
+            .where(
+                and(
+                    eq(projectCashFlows.referenceType, "payment_request"),
+                    eq(projectCashFlows.referenceId, payment.id),
+                    eq(projectCashFlows.eventType, "payment_paid")
+                )
+            )
+            .orderBy(desc(projectCashFlows.createdAt))
+            .limit(1);
+
+        return { ...payment, paymentCompletedAt: flow?.createdAt ?? payment.updatedAt };
     }
 
     /**
      * Addresses that already received this event, or whose send is still in
-     * flight. A queued mail is claimed for a short window so a double click
-     * cannot duplicate it; a crashed claim becomes retryable again.
+     * flight. Simulated outcomes (`test`, `skipped_dry_run`) are audit-only and
+     * remain retryable. A queued mail is claimed for a short window so a double
+     * click cannot duplicate it; a crashed claim becomes retryable again.
      */
-    private async loadSentRecipients(docType: VendorDocType, id: number, eventType: string) {
+    private async loadSentRecipients(
+        docType: VendorDocType,
+        id: number,
+        eventType: string,
+        includeClaims = true
+    ) {
         const { referenceType } = DOC_CONFIG[docType];
         const claimedAfter = new Date(Date.now() - MAIL_CLAIM_WINDOW_MS);
         const emailRows = await this.db
-            .select({ toEmails: emailLogs.toEmails })
+            .select({ toEmails: emailLogs.toEmails, status: emailLogs.status })
             .from(emailLogs)
             .where(
                 and(
                     eq(emailLogs.referenceType, referenceType),
                     eq(emailLogs.referenceId, id),
                     eq(emailLogs.eventType, eventType),
-                    or(
-                        // `test` is the terminal sandbox status; `sent` is delivered.
-                        inArray(emailLogs.status, ["sent", "test"]),
-                        and(inArray(emailLogs.status, ["pending", "sending"]), gt(emailLogs.createdAt, claimedAfter)),
-                    ),
-                ),
+                    includeClaims
+                        ? or(
+                              eq(emailLogs.status, "sent"),
+                              and(inArray(emailLogs.status, ["pending", "sending"]), gt(emailLogs.createdAt, claimedAfter))
+                          )
+                        : eq(emailLogs.status, "sent"),
+                )
             );
         const numberRows = await this.db
-            .select({ phone: whatsappLogs.recipientPhone })
+            .select({ phone: whatsappLogs.recipientPhone, status: whatsappLogs.status })
             .from(whatsappLogs)
             .where(
                 and(
                     eq(whatsappLogs.referenceType, referenceType),
                     eq(whatsappLogs.referenceId, id),
                     eq(whatsappLogs.eventType, eventType),
-                    inArray(whatsappLogs.status, ["sent", "skipped_dry_run"]),
-                ),
+                    includeClaims
+                        ? inArray(whatsappLogs.status, ["sent", "delivery_unknown", "sending"])
+                        : inArray(whatsappLogs.status, ["sent", "delivery_unknown"]),
+                )
             );
 
+        const emailSet = (rows: typeof emailRows) =>
+            new Set(rows.flatMap(row => row.toEmails ?? []).map(email => email.toLowerCase()));
+        const numberSet = (rows: typeof numberRows) =>
+            new Set(rows.map(row => row.phone).filter((phone): phone is string => !!phone));
+
         return {
-            emails: new Set(emailRows.flatMap(row => row.toEmails ?? []).map(email => email.toLowerCase())),
-            numbers: new Set(numberRows.map(row => row.phone).filter((phone): phone is string => !!phone)),
+            emails: emailSet(emailRows),
+            numbers: numberSet(numberRows),
+            confirmedEmails: emailSet(emailRows.filter(row => row.status === "sent")),
+            confirmedNumbers: numberSet(
+                numberRows.filter(row => row.status === "sent" || row.status === "delivery_unknown")
+            ),
         };
     }
 
@@ -737,12 +814,12 @@ export class VendorDispatchService {
         ctx: Omit<WhatsappSendContext, "recipientPhone">,
     ) {
         const chatId = await this.resolveWhatsappChat(number);
-        await this.openwa.sendDocument(chatId, document, { ...ctx, recipientPhone: number });
+        return this.openwa.sendDocument(chatId, document, { ...ctx, recipientPhone: number });
     }
 
     private async sendWhatsappText(number: string, text: string, ctx: Omit<WhatsappSendContext, "recipientPhone">) {
         const chatId = await this.resolveWhatsappChat(number);
-        await this.openwa.sendText(chatId, text, undefined, { ...ctx, recipientPhone: number });
+        return this.openwa.sendText(chatId, text, undefined, { ...ctx, recipientPhone: number });
     }
 
     /** In development every WhatsApp message goes to the dev user, like the email override. */
@@ -865,7 +942,7 @@ export class VendorDispatchService {
             ...this.documentHeader(doc),
             paymentRequestId: payment.id,
             paymentRequestNo: payment.requestNo ?? `PR #${payment.id}`,
-            paymentDate: formatDate(payment.updatedAt),
+            paymentDate: formatDate(payment.paymentCompletedAt),
             utr: payment.utrNumber ?? "-",
             grossAmount: money(gross),
             tdsDeducted: money(tds),
@@ -910,7 +987,7 @@ export class VendorDispatchService {
     // ---- Helpers ----
 
     private result(status: VendorSendStatus): VendorSendResult {
-        return { status, emailSent: 0, whatsappSent: 0, failures: [] };
+        return { status, emailSent: 0, emailQueued: 0, whatsappSent: 0, failures: [] };
     }
 
     /** One vendor send per document at a time, so a double click cannot send twice. */
