@@ -869,6 +869,33 @@ export class OperationNotificationService {
     }
   }
 
+  async notifySuretyBondUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*Surety Bond Updated* @${data.updatedByName}`
+        : `*Surety Bond Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond updated WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond updated notification: ${err}`);
+    }
+  }
+
   private buildSuretyBondDecisionLines(row: any): string[] {
     const isProject = Number(row.projectId) > 0;
     const projectOrTender = isProject
@@ -1102,6 +1129,33 @@ export class OperationNotificationService {
     }
   }
 
+  async notifyFdrUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadFdrWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*FDR Updated* @${data.updatedByName}`
+        : `*FDR Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildFdrWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`FDR updated WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send FDR updated notification: ${err}`);
+    }
+  }
+
   async notifyFdrAccountsApproved(
     instrumentId: number,
     data: { actorName?: string | null } = {},
@@ -1285,6 +1339,33 @@ export class OperationNotificationService {
       await this.sendGroupWhatsApp(`DD WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
     } catch (err) {
       this.logger.warn(`Failed to send DD WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyDdUpdated(
+    instrumentId: number,
+    data: { updatedByName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadDdWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.updatedByName
+        ? `*DD Updated* @${data.updatedByName}`
+        : `*DD Updated*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildDdWhatsAppLines(ctx.row),
+      ];
+
+      if (ctx.url) {
+        lines.push(`Review & Approve: ${ctx.url}`);
+      }
+
+      await this.sendGroupWhatsApp(`DD updated WhatsApp for instrument ${instrumentId}`, ctx.group, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send DD updated notification: ${err}`);
     }
   }
 

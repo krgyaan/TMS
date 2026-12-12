@@ -507,6 +507,18 @@ export class PaymentRequestsCommandService {
                 await this.operationNotification.notifyBgUpdated(instrument.id, {
                     updatedByName: user?.name ?? null,
                 });
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                await this.operationNotification.notifySuretyBondUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'FDR') {
+                await this.operationNotification.notifyFdrUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'DD') {
+                await this.operationNotification.notifyDdUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
             }
         }
 
