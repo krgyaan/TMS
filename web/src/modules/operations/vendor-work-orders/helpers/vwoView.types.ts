@@ -95,4 +95,8 @@ export interface VwoTotal {
     total: number;
     totalGst: number;
     totalWithGst: number;
+    itemsTaxable?: number;
+    itemsGst?: number;
+    extraChargesTaxable?: number;
+    extraChargesGst?: number;
 }

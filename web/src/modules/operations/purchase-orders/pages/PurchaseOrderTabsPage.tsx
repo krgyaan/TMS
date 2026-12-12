@@ -14,7 +14,6 @@ interface TabConfig {
     label: string;
     icon: React.ReactNode;
     status: string | undefined;
-    showApproval: boolean;
 }
 
 const PurchaseOrderTabsPage: React.FC = () => {
@@ -26,17 +25,17 @@ const PurchaseOrderTabsPage: React.FC = () => {
 
     const tabsConfig: TabConfig[] = isAccounts
         ? [
-            { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending", showApproval: true },
-            { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved", showApproval: true },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected", showApproval: true },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed", showApproval: false },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending", showApproval: false },
+            { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
+            { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
+            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
+            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
+            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
           ]
         : [
-            { key: "new", label: "New", icon: <Sparkles className="h-4 w-4" />, status: "new", showApproval: false },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected", showApproval: false },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed", showApproval: false },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending", showApproval: false },
+            { key: "new", label: "New", icon: <Sparkles className="h-4 w-4" />, status: "new" },
+            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
+            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
+            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
           ];
 
     const defaultTab: PoTab = isAccounts ? "pending" : "new";
@@ -76,7 +75,6 @@ const PurchaseOrderTabsPage: React.FC = () => {
                     {activeTab === tab.key && (
                         <PurchaseOrderListPage
                             purchaseOrders={purchaseOrders}
-                            showApprovalAction={tab.showApproval}
                             search={search}
                             onSearchChange={setSearch}
                         />

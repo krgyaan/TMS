@@ -77,6 +77,7 @@ export interface SubmitTlApprovalPayload {
     tlComment?: string;
     rejectionFields?: TlRejectFieldFeedback[];
     editFields?: TlEditFieldFeedback[];
+    vendorSend?: { sendCopy: boolean; emails: string[]; numbers: string[] };
 }
 
 export interface OrderViewData {

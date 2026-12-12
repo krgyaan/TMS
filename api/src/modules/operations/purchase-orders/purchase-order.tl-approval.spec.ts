@@ -3,6 +3,11 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { PoApprovalService } from "./po-approval.service";
 
+// Stubbed to keep the Gmail client (and its ESM-only `uuid` dependency) out of this unit test.
+jest.mock("@/modules/operations/vendor-dispatch/vendor-dispatch.service", () => ({
+    VendorDispatchService: class VendorDispatchService {},
+}));
+
 function createMockSelectChain(rows: any[]) {
     const chain: any = {
         from: jest.fn(() => chain),
@@ -80,13 +85,21 @@ describe("PoApprovalService.submitTlApproval", () => {
         const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
         const notifications = {
             notifyPoTlDecision: jest.fn().mockResolvedValue(undefined),
+            notifyPoApproved: jest.fn().mockResolvedValue(undefined),
+            notifyPoRejected: jest.fn().mockResolvedValue(undefined),
+            notifyNewPaymentRequest: jest.fn().mockResolvedValue(undefined),
+        };
+        const vendorDispatch = {
+            sendCopy: jest.fn().mockResolvedValue({ status: "sent", emailSent: 0, whatsappSent: 0, failures: [] }),
         };
         const service = new PoApprovalService(
             db,
             logger as any,
-            notifications as any
+            notifications as any,
+            undefined,
+            vendorDispatch as any
         );
-        return { service, db, updateCalls, notifications };
+        return { service, db, updateCalls, notifications, vendorDispatch };
     }
 
     it("allows Super User (roleId = 1) to approve a PO and triggers notifyPoTlDecision", async () => {
@@ -384,5 +397,128 @@ describe("PoApprovalService.submitTlApproval", () => {
         await expect(
             service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, 33)
         ).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
+    });
+
+    it("captures the TL's vendor recipients without sending anything", async () => {
+        const updatedPo = { ...basePo, tlStatus: 1 };
+        const { service, updateCalls, vendorDispatch } = buildService(
+            [[basePo], [{ primaryTeamId: 1, team: 1 }], products, extraCharges],
+            updatedPo
+        );
+
+        await service.submitTlApproval(
+            42,
+            {
+                tlStatus: 1,
+                vendorSend: { sendCopy: true, emails: ["V@X.com"], numbers: ["9876543210"] },
+            },
+            makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
+        );
+
+        expect(updateCalls[0].payload).toMatchObject({
+            vendorSendEmails: { tl: ["v@x.com"], accounts: [] },
+            vendorSendNumbers: { tl: ["919876543210"], accounts: [] },
+        });
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+    });
+
+    it("keeps the saved recipients when a re-approval omits vendorSend", async () => {
+        const approvedByTl = { ...basePo, tlStatus: 1 };
+        const { service, updateCalls } = buildService(
+            [[approvedByTl], [{ primaryTeamId: 1, team: 1 }], products, extraCharges],
+            approvedByTl
+        );
+
+        await service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }));
+
+        expect(updateCalls[0].payload).not.toHaveProperty("vendorSendEmails");
+        expect(updateCalls[0].payload).not.toHaveProperty("vendorSendNumbers");
+    });
+
+    it("dispatches the vendor copy when Accounts approves", async () => {
+        const approvedPo = { ...basePo, tlStatus: 1, poApproved: true, tdsPercentage: "2" };
+        const { service, vendorDispatch } = buildService(
+            [[{ ...basePo, tlStatus: 1 }], products, extraCharges, [], []],
+            approvedPo
+        );
+
+        await service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, 33);
+
+        expect(vendorDispatch.sendCopy).toHaveBeenCalledWith("po", 42, 33);
+    });
+
+    it("adds Accounts recipients without touching the Team Leader group", async () => {
+        const poWithTl = {
+            ...basePo,
+            tlStatus: 1,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: [] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: [] },
+        };
+        const approvedPo = { ...poWithTl, poApproved: true };
+        const { service, updateCalls } = buildService([[poWithTl], products, extraCharges, [], []], approvedPo);
+
+        await service.setTdsPercentage(
+            42,
+            {
+                approve: true,
+                tdsPercentage: 2,
+                vendorAdditions: {
+                    emails: ["accounts@x.com", "TL@x.com"],
+                    numbers: ["919000000001", "919000000002"],
+                },
+            },
+            33
+        );
+
+        expect(updateCalls[0].payload).toMatchObject({
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: ["accounts@x.com"] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
+        });
+    });
+
+    it("allows Accounts rejection after approval and never sends to the vendor", async () => {
+        const poWithTl = {
+            ...basePo,
+            tlStatus: 1,
+            poApproved: true,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: ["added@x.com"] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
+        };
+        const { service, updateCalls, vendorDispatch } = buildService(
+            [[poWithTl], [], [], products],
+            { ...poWithTl, poApproved: false }
+        );
+
+        await service.setTdsPercentage(42, { approve: false, remark: "Rates too high" }, 33);
+
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+        expect(updateCalls[0].payload).toMatchObject({
+            poApproved: false,
+            vendorSendEmails: { tl: ["tl@x.com"], accounts: [] },
+            vendorSendNumbers: { tl: ["919000000001"], accounts: [] },
+        });
+        expect(updateCalls[0].payload).not.toHaveProperty("vendorCopySentAt");
+    });
+
+    it("blocks Accounts rejection once a payment is marked done", async () => {
+        const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [{ id: 9 }]]);
+
+        await expect(
+            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
+        ).rejects.toThrow(/payment has been marked done/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+    });
+
+    it("blocks Accounts rejection once an invoice is received", async () => {
+        const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
+        const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [], [{ id: 5 }]]);
+
+        await expect(
+            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
+        ).rejects.toThrow(/invoice has been received/);
+        expect(updateCalls).toHaveLength(0);
+        expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
 });

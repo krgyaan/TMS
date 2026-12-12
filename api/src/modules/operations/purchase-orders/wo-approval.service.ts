@@ -14,6 +14,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
@@ -22,6 +23,17 @@ import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
 } from "@/modules/operations/operation-notification.service";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -30,12 +42,19 @@ export class WoApprovalService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly notifications: OperationNotificationService,
-        private readonly cashFlowService?: CashFlowService
+        private readonly cashFlowService?: CashFlowService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     async setVwoApproval(
         id: number,
-        { approve, tdsPercentage, tdsSection, remark }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string },
+        {
+            approve,
+            tdsPercentage,
+            tdsSection,
+            remark,
+            vendorAdditions,
+        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const wo = await this.db
@@ -68,6 +87,11 @@ export class WoApprovalService {
             const tdsAmt = (subtotal * tdsPercentage) / 100;
             const amountAfterTds = grandTotal - tdsAmt;
 
+            // Accounts may add recipients but never remove the TL's choices.
+            const additions = normalizeVendorAdditions(vendorAdditions);
+            const emailStore = mergeAccountEmails(readRecipientStore(wo.vendorSendEmails), additions.emails);
+            const numberStore = mergeAccountNumbers(readRecipientStore(wo.vendorSendNumbers), additions.numbers);
+
             const [updated] = await this.db
                 .update(vendorWorkOrders)
                 .set({
@@ -77,6 +101,8 @@ export class WoApprovalService {
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     woApproved: true,
                     woApprovalRemark: remark || null,
+                    vendorSendEmails: emailStore,
+                    vendorSendNumbers: numberStore,
                     updatedAt: sql`now()`,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -131,6 +157,10 @@ export class WoApprovalService {
                 })
                 .catch(err => this.logger.warn(`WhatsApp VWO approval notification failed: ${err}`));
 
+            this.vendorDispatch
+                ?.sendCopy("vwo", id, userId)
+                .catch(err => this.logger.warn(`Vendor VWO copy dispatch failed for VWO #${id}: ${err}`));
+
             if (wo.projectId && this.cashFlowService) {
                 await this.cashFlowService
                     .create({
@@ -151,12 +181,37 @@ export class WoApprovalService {
 
             return updated;
         } else {
+            // Rejection is allowed even after approval, but not once money has moved or a
+            // vendor invoice is on record.
+            const [paid] = await this.db
+                .select({ id: paymentRequests.id })
+                .from(paymentRequests)
+                .where(
+                    and(
+                        eq(paymentRequests.vendorWorkOrderId, id),
+                        eq(paymentRequests.status, "payment_done")
+                    )
+                )
+                .limit(1);
+            if (paid) {
+                throw new BadRequestException("Cannot reject this Work Order after a payment has been marked done.");
+            }
+            const [invoice] = await this.db
+                .select({ id: purchaseInvoices.id })
+                .from(purchaseInvoices)
+                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
+                .limit(1);
+            if (invoice) {
+                throw new BadRequestException("Cannot reject this Work Order after an invoice has been received.");
+            }
             const [updated] = await this.db
                 .update(vendorWorkOrders)
                 .set({
                     woApproved: false,
                     tdsSection: null,
                     woApprovalRemark: remark || null,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(wo.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(wo.vendorSendNumbers)),
                     updatedAt: sql`now()`,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -332,6 +387,10 @@ export class WoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
+        // Only rewrite recipients when the TL actually sent a choice; a re-approval
+        // without the picker must keep the saved recipients instead of clearing them.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -349,6 +408,18 @@ export class WoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
+                    ...(vendorRecipients
+                        ? {
+                              vendorSendEmails: {
+                                  ...readRecipientStore(wo.vendorSendEmails),
+                                  tl: vendorRecipients.emails,
+                              },
+                              vendorSendNumbers: {
+                                  ...readRecipientStore(wo.vendorSendNumbers),
+                                  tl: vendorRecipients.numbers,
+                              },
+                          }
+                        : {}),
                     ...(wo.woApproved === false &&
                     (wo.tlStatus === 2 || wo.tlStatus === 3)
                         ? { woApproved: null, woApprovalRemark: null }
@@ -395,6 +466,8 @@ export class WoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     ...(wo.woApproved === false && wo.tlStatus === 2
                         ? { woApproved: null, woApprovalRemark: null }
                         : {}),
@@ -441,6 +514,8 @@ export class WoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     woApproved: false,
                     woApprovalRemark: comment,
                     updatedAt: now,

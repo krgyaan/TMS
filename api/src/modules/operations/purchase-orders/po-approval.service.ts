@@ -14,6 +14,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
 import { paymentRequests } from "@/db/schemas/operations";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
@@ -23,6 +24,17 @@ import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
 } from "@/modules/operations/operation-notification.service";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
 @Injectable()
@@ -31,7 +43,8 @@ export class PoApprovalService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly notifications: OperationNotificationService,
-        private readonly cashFlowService?: CashFlowService
+        private readonly cashFlowService?: CashFlowService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     private getTotalProductValues(products: any[]) {
@@ -55,7 +68,13 @@ export class PoApprovalService {
 
     async setTdsPercentage(
         id: number,
-        { approve, tdsPercentage, tdsSection, remark }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string },
+        {
+            approve,
+            tdsPercentage,
+            tdsSection,
+            remark,
+            vendorAdditions,
+        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
         userId?: number
     ) {
         const po = await this.db
@@ -88,6 +107,11 @@ export class PoApprovalService {
             const tdsAmt = (subtotal * tdsPercentage) / 100;
             const amountAfterTds = grandTotal - tdsAmt;
 
+            // Accounts may add recipients but never remove the TL's choices.
+            const additions = normalizeVendorAdditions(vendorAdditions);
+            const emailStore = mergeAccountEmails(readRecipientStore(po.vendorSendEmails), additions.emails);
+            const numberStore = mergeAccountNumbers(readRecipientStore(po.vendorSendNumbers), additions.numbers);
+
             const updated = await this.db
                 .update(purchaseOrders)
                 .set({
@@ -97,6 +121,8 @@ export class PoApprovalService {
                     amountAfterTds: round2(amountAfterTds).toFixed(2),
                     poApproved: true,
                     poApprovalRemark: remark || null,
+                    vendorSendEmails: emailStore,
+                    vendorSendNumbers: numberStore,
                     updatedAt: new Date(),
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -154,6 +180,10 @@ export class PoApprovalService {
                 })
                 .catch(err => this.logger.warn(`WhatsApp PO approval notification failed: ${err}`));
 
+            this.vendorDispatch
+                ?.sendCopy("po", id, userId)
+                .catch(err => this.logger.warn(`Vendor PO copy dispatch failed for PO #${id}: ${err}`));
+
             this.logger.info(`TDS approved for PO #${id}: ${tdsPercentage}%, TDS Amount: ${tdsAmt}, After TDS: ${amountAfterTds}`);
 
             if (po.projectId && this.cashFlowService) {
@@ -176,6 +206,24 @@ export class PoApprovalService {
 
             return updated;
         } else {
+            // Rejection is allowed even after approval, but not once money has moved or a
+            // vendor invoice is on record.
+            const [paid] = await this.db
+                .select({ id: paymentRequests.id })
+                .from(paymentRequests)
+                .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "payment_done")))
+                .limit(1);
+            if (paid) {
+                throw new BadRequestException("Cannot reject this Purchase Order after a payment has been marked done.");
+            }
+            const [invoice] = await this.db
+                .select({ id: purchaseInvoices.id })
+                .from(purchaseInvoices)
+                .where(eq(purchaseInvoices.purchaseOrderId, id))
+                .limit(1);
+            if (invoice) {
+                throw new BadRequestException("Cannot reject this Purchase Order after an invoice has been received.");
+            }
             const [updated] = await this.db
                 .update(purchaseOrders)
                 .set({
@@ -185,6 +233,8 @@ export class PoApprovalService {
                     tdsAmount: null,
                     amountAfterTds: null,
                     poApprovalRemark: remark || null,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(po.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(po.vendorSendNumbers)),
                     updatedAt: new Date(),
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -367,6 +417,10 @@ export class PoApprovalService {
         );
         const grandTotal = itemsGrandTotal + chargesTotal;
 
+        // Only rewrite recipients when the TL actually sent a choice; a re-approval
+        // without the picker must keep the saved recipients instead of clearing them.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -384,6 +438,18 @@ export class PoApprovalService {
                     tlStatus: 1,
                     tlComment: comment,
                     tlFeedback,
+                    ...(vendorRecipients
+                        ? {
+                              vendorSendEmails: {
+                                  ...readRecipientStore(po.vendorSendEmails),
+                                  tl: vendorRecipients.emails,
+                              },
+                              vendorSendNumbers: {
+                                  ...readRecipientStore(po.vendorSendNumbers),
+                                  tl: vendorRecipients.numbers,
+                              },
+                          }
+                        : {}),
                     // If previously rejected by TL, clear poApproved=false so it moves to pending Accounts
                     ...(po.poApproved === false &&
                     (po.tlStatus === 2 || po.tlStatus === 3)
@@ -429,6 +495,8 @@ export class PoApprovalService {
                     tlStatus: 3,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     ...(po.poApproved === false && po.tlStatus === 2
                         ? { poApproved: null, poApprovalRemark: null }
                         : {}),
@@ -475,6 +543,8 @@ export class PoApprovalService {
                     tlStatus: 2,
                     tlComment: comment,
                     tlFeedback,
+                    vendorSendEmails: emptyRecipientStore(),
+                    vendorSendNumbers: emptyRecipientStore(),
                     poApproved: false,
                     poApprovalRemark: comment,
                     updatedAt: now,

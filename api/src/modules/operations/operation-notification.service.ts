@@ -9,10 +9,9 @@ import { instrumentBgDetails, paymentInstruments, paymentRequests } from '../../
 import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
 import { OpenwaService } from '../../openwa/openwa.service';
 import { GROUPS, resolveTeamPoGroup } from '../../config/groups';
-import { openwaConfig } from '../../config/openwa.config';
-import type { ConfigType } from '@nestjs/config';
 import { WhatsappJidResolver } from '../notifications/helpers/whatsapp-jid.resolver';
 import { PublicLinkService } from '../public-notifications/public-link.service';
+import type { VendorSendInput } from './vendor-dispatch/vendor-dispatch.types';
 
 // Accounts approver (Sunil) tagged when a TL approves a PO / WO
 const ACCOUNTS_APPROVER_USER_ID = 42;
@@ -102,6 +101,8 @@ export interface SubmitTlApprovalDto {
   tlComment?: string;
   rejectionFields?: TlRejectFieldFeedback[];
   editFields?: TlEditFieldFeedback[];
+  /** Only used with tlStatus 1: whether to send the PO/VWO copy to the vendor after Accounts approves. */
+  vendorSend?: VendorSendInput;
 }
 
 export interface PoCreatedNotificationData {
@@ -332,7 +333,6 @@ export class OperationNotificationService {
   constructor(
     private readonly openwa: OpenwaService,
     @Inject(DRIZZLE) private readonly db: DbInstance,
-    @Inject(openwaConfig.KEY) private readonly config: ConfigType<typeof openwaConfig>,
     private readonly jidResolver: WhatsappJidResolver,
     private readonly publicLink: PublicLinkService,
   ) {}
@@ -351,16 +351,7 @@ export class OperationNotificationService {
     return null;
   }
 
-  private async sendToTargets(
-    text: string,
-    target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' },
-    mentions?: string[],
-  ): Promise<void> {
-    if (this.config.OPENWA_DRY_RUN) {
-      this.logger.log(`[DRY_RUN] WhatsApp notification:\n${text}`);
-      return;
-    }
-
+  private async sendToTargets(text: string, target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' }): Promise<void> {
     switch (target.type) {
       case 'group': {
         if (mentions && mentions.length > 0) {
@@ -701,12 +692,7 @@ export class OperationNotificationService {
   }
 
   private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
-    const text = lines.join('\n');
-    if (process.env.OPENWA_DRY_RUN === 'true') {
-      this.logger.log(`[DRY_RUN] BG WhatsApp for instrument ${instrumentId}:\n${text}`);
-      return;
-    }
-    await this.sendToTargets(text, { type: 'group', group });
+    await this.sendToTargets(lines.join('\n'), { type: 'group', group });
   }
 
   async notifyBgCreated(instrumentId: number): Promise<void> {
