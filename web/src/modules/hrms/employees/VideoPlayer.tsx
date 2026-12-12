@@ -26,10 +26,10 @@ export interface VideoPlayerCourse {
 
 const getCategoryStyle = (category: string) => {
     const styles: Record<string, { bg: string; text: string; border: string; icon: string }> = {
-        "Tendering": { bg: "bg-orange-500/10", text: "text-orange-600", border: "border-orange-500/20", icon: "📋" },
-        "Operations": { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500/20", icon: "⚙️" },
-        "Onboarding": { bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500/20", icon: "🎯" },
-        "Compliance": { bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500/20", icon: "🛡️" },
+        Tendering: { bg: "bg-orange-500/10", text: "text-orange-600", border: "border-orange-500/20", icon: "📋" },
+        Operations: { bg: "bg-emerald-500/10", text: "text-emerald-600", border: "border-emerald-500/20", icon: "⚙️" },
+        Onboarding: { bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500/20", icon: "🎯" },
+        Compliance: { bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500/20", icon: "🛡️" },
     };
     return styles[category] || { bg: "bg-gray-500/10", text: "text-gray-600", border: "border-gray-500/20", icon: "📄" };
 };
@@ -42,7 +42,7 @@ interface VideoPlayerViewProps {
 
 export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoPlayerViewProps) => {
     const [currentVideo, setCurrentVideo] = useState<VideoPlayerCourse>(activeVideo);
-    
+
     // Fetch comments and reactions for active video
     const { data: activeVideoComments = [] } = useVideoComments(currentVideo.id, !!currentVideo.id);
     const { data: activeVideoReactions = { helpful: 0, important: 0, confusing: 0, myReaction: null } } = useVideoReactions(currentVideo.id, !!currentVideo.id);
@@ -55,7 +55,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
     const [commentText, setCommentText] = useState("");
     const [replyTextMap, setReplyTextMap] = useState<Record<number, string>>({});
     const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
-    
+
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const lastPingTimeRef = useRef<number>(0);
     const lastGoodTimeRef = useRef<number>(0);
@@ -74,7 +74,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
         }
         if (video.duration) {
             const currentPct = Math.min(100, Math.round((video.currentTime / video.duration) * 100));
-            
+
             if (currentPct !== currentVideo.progress && currentPct <= 100) {
                 setCurrentVideo(prev => ({ ...prev, progress: currentPct }));
             }
@@ -91,7 +91,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                     videoId: currentVideo.id,
                     lastPositionSecs: Math.round(video.currentTime),
                     totalWatchSecs: Math.round(Math.max(1, elapsedSinceLastPing / 1000)),
-                    completionPct: currentPct
+                    completionPct: currentPct,
                 });
 
                 if (currentPct >= threshold && Number(currentVideo?.progress) < threshold) {
@@ -137,22 +137,28 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
     const handleAddComment = (e: React.FormEvent) => {
         e.preventDefault();
         if (!commentText.trim()) return;
-        addCommentMutation.mutate({ body: commentText }, {
-            onSuccess: () => {
-                setCommentText("");
+        addCommentMutation.mutate(
+            { body: commentText },
+            {
+                onSuccess: () => {
+                    setCommentText("");
+                },
             }
-        });
+        );
     };
 
     const handleAddReply = (commentId: number) => {
         const replyText = replyTextMap[commentId];
         if (!replyText?.trim()) return;
-        addCommentMutation.mutate({ body: replyText, parentCommentId: commentId }, {
-            onSuccess: () => {
-                setReplyTextMap(prev => ({ ...prev, [commentId]: "" }));
-                setActiveReplyId(null);
+        addCommentMutation.mutate(
+            { body: replyText, parentCommentId: commentId },
+            {
+                onSuccess: () => {
+                    setReplyTextMap(prev => ({ ...prev, [commentId]: "" }));
+                    setActiveReplyId(null);
+                },
             }
-        });
+        );
     };
 
     const handleReaction = (reactionType: "helpful" | "important" | "confusing") => {
@@ -164,26 +170,10 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
     };
 
     return (
-        <motion.div
-            key="player-view"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-            className="space-y-6"
-        >
+        <motion.div key="player-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} className="space-y-6">
             {/* Top Navigation Bar */}
-            <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="flex items-center justify-between"
-            >
-                <Button
-                    variant="ghost"
-                    onClick={onBack}
-                    className="border border-border/30 bg-card/50 backdrop-blur-xl hover:bg-accent rounded-xl group h-10 px-4"
-                >
+            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="flex items-center justify-between">
+                <Button variant="ghost" onClick={onBack} className="border border-border/30 bg-card/50 backdrop-blur-xl hover:bg-accent rounded-xl group h-10 px-4">
                     <ArrowLeft className="h-4 w-4 mr-2 group-hover:-translate-x-0.5 transition-transform" />
                     <span className="text-sm font-semibold">Back to Dashboard</span>
                 </Button>
@@ -191,9 +181,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                     <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
                         <GraduationCap className="h-3.5 w-3.5 text-primary" />
                     </div>
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">
-                        Training Platform
-                    </span>
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Training Platform</span>
                 </div>
             </motion.div>
 
@@ -212,7 +200,11 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                         <div className="relative w-full aspect-video rounded-2xl bg-black border border-border/30 overflow-hidden shadow-2xl shadow-black/20">
                             <video
                                 ref={videoRef}
-                                src={currentVideo.videoUrl?.startsWith('http') ? currentVideo.videoUrl : `${import.meta.env.VITE_API_URL || '/api/v1'}/hrms/training/${currentVideo.id}/stream`}
+                                src={
+                                    currentVideo.videoUrl?.startsWith("http")
+                                        ? currentVideo.videoUrl
+                                        : `${import.meta.env.VITE_API_URL || "/api/v1"}/hrms/training/${currentVideo.id}/stream`
+                                }
                                 controls
                                 className="w-full h-full object-contain"
                                 onTimeUpdate={handleTimeUpdate}
@@ -224,11 +216,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                     </div>
 
                     {/* Video Info Card */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.25 }}
-                    >
+                    <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
                         <Card className="border border-border/25 bg-card/40 backdrop-blur-xl rounded-2xl shadow-lg overflow-hidden">
                             <CardContent className="p-6 space-y-5">
                                 {/* Title Section */}
@@ -255,12 +243,8 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                                 {currentVideo.duration}
                                             </Badge>
                                         </div>
-                                        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
-                                            {currentVideo.title}
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                                            {currentVideo.description}
-                                        </p>
+                                        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">{currentVideo.title}</h2>
+                                        <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">{currentVideo.description}</p>
                                     </div>
                                 </div>
 
@@ -269,9 +253,27 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                     {(() => {
                                         const r = activeVideoReactions || { helpful: 0, important: 0, confusing: 0, myReaction: null };
                                         const reactions = [
-                                            { type: "helpful" as const, label: "Helpful", icon: ThumbsUp, count: r.helpful, activeColor: "bg-blue-500 text-white border-blue-500 shadow-blue-500/25" },
-                                            { type: "important" as const, label: "Key Info", icon: Lightbulb, count: r.important, activeColor: "bg-amber-500 text-white border-amber-500 shadow-amber-500/25" },
-                                            { type: "confusing" as const, label: "Confusing", icon: HelpCircle, count: r.confusing, activeColor: "bg-rose-500 text-white border-rose-500 shadow-rose-500/25" },
+                                            {
+                                                type: "helpful" as const,
+                                                label: "Helpful",
+                                                icon: ThumbsUp,
+                                                count: r.helpful,
+                                                activeColor: "bg-blue-500 text-white border-blue-500 shadow-blue-500/25",
+                                            },
+                                            {
+                                                type: "important" as const,
+                                                label: "Key Info",
+                                                icon: Lightbulb,
+                                                count: r.important,
+                                                activeColor: "bg-amber-500 text-white border-amber-500 shadow-amber-500/25",
+                                            },
+                                            {
+                                                type: "confusing" as const,
+                                                label: "Confusing",
+                                                icon: HelpCircle,
+                                                count: r.confusing,
+                                                activeColor: "bg-rose-500 text-white border-rose-500 shadow-rose-500/25",
+                                            },
                                         ];
                                         return reactions.map(rx => (
                                             <motion.div key={rx.type} whileTap={{ scale: 0.95 }}>
@@ -288,10 +290,12 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                                 >
                                                     <rx.icon className="h-3.5 w-3.5" />
                                                     {rx.label}
-                                                    <span className={cn(
-                                                        "ml-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md",
-                                                        r.myReaction === rx.type ? "bg-white/20" : "bg-muted/50"
-                                                    )}>
+                                                    <span
+                                                        className={cn(
+                                                            "ml-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md",
+                                                            r.myReaction === rx.type ? "bg-white/20" : "bg-muted/50"
+                                                        )}
+                                                    >
                                                         {rx.count}
                                                     </span>
                                                 </Button>
@@ -304,10 +308,12 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                 <div className="space-y-3 pt-4 border-t border-border/20">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <div className={cn(
-                                                "h-7 w-7 rounded-lg flex items-center justify-center",
-                                                (currentVideo.progress || 0) >= 90 ? "bg-emerald-500/10" : "bg-primary/10"
-                                            )}>
+                                            <div
+                                                className={cn(
+                                                    "h-7 w-7 rounded-lg flex items-center justify-center",
+                                                    (currentVideo.progress || 0) >= 90 ? "bg-emerald-500/10" : "bg-primary/10"
+                                                )}
+                                            >
                                                 {(currentVideo.progress || 0) >= 90 ? (
                                                     <Trophy className="h-3.5 w-3.5 text-emerald-500" />
                                                 ) : (
@@ -316,10 +322,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                             </div>
                                             <span className="text-xs font-bold">Your Progress</span>
                                         </div>
-                                        <span className={cn(
-                                            "text-sm font-extrabold",
-                                            (currentVideo.progress || 0) >= 90 ? "text-emerald-500" : "text-foreground"
-                                        )}>
+                                        <span className={cn("text-sm font-extrabold", (currentVideo.progress || 0) >= 90 ? "text-emerald-500" : "text-foreground")}>
                                             {currentVideo.progress || 0}%
                                         </span>
                                     </div>
@@ -328,7 +331,9 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                             value={currentVideo.progress || 0}
                                             className={cn(
                                                 "h-2.5 rounded-full",
-                                                (currentVideo.progress || 0) >= 90 ? "[&>div]:bg-linear-to-r [&>div]:from-emerald-500 [&>div]:to-emerald-400" : "[&>div]:bg-linear-to-r [&>div]:from-primary [&>div]:to-primary/80"
+                                                (currentVideo.progress || 0) >= 90
+                                                    ? "[&>div]:bg-linear-to-r [&>div]:from-emerald-500 [&>div]:to-emerald-400"
+                                                    : "[&>div]:bg-linear-to-r [&>div]:from-primary [&>div]:to-primary/80"
                                             )}
                                         />
                                     </div>
@@ -351,9 +356,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                         </div>
                         <div>
                             <h3 className="font-bold text-sm">Discussion</h3>
-                            <p className="text-[10px] text-muted-foreground">
-                                {activeVideoComments.length} comments
-                            </p>
+                            <p className="text-[10px] text-muted-foreground">{activeVideoComments.length} comments</p>
                         </div>
                     </div>
 
@@ -366,7 +369,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                             <Input
                                 placeholder="Share your thoughts..."
                                 value={commentText}
-                                onChange={(e) => setCommentText(e.target.value)}
+                                onChange={e => setCommentText(e.target.value)}
                                 className="bg-background/50 border-border/30 rounded-xl h-9 text-xs focus-visible:ring-primary/40 flex-1"
                             />
                             <motion.div whileTap={{ scale: 0.9 }}>
@@ -394,13 +397,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                             </div>
                         ) : (
                             activeVideoComments.map((comment, ci) => (
-                                <motion.div
-                                    key={comment.id}
-                                    initial={{ opacity: 0, y: 10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: ci * 0.05 }}
-                                    className="space-y-2"
-                                >
+                                <motion.div key={comment.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: ci * 0.05 }} className="space-y-2">
                                     {/* Parent Comment */}
                                     <div className="bg-background/40 border border-border/15 p-3.5 rounded-xl space-y-2 hover:border-border/30 transition-colors">
                                         <div className="flex items-center gap-2.5">
@@ -442,7 +439,7 @@ export const VideoPlayerView = ({ activeVideo, onBack, isAdmin = false }: VideoP
                                                         <Input
                                                             placeholder="Write a reply..."
                                                             value={replyTextMap[comment.id] || ""}
-                                                            onChange={(e) => setReplyTextMap({ ...replyTextMap, [comment.id]: e.target.value })}
+                                                            onChange={e => setReplyTextMap({ ...replyTextMap, [comment.id]: e.target.value })}
                                                             className="bg-background/60 border-border/30 h-8 text-[11px] rounded-lg focus-visible:ring-primary/40 flex-1"
                                                             autoFocus
                                                         />

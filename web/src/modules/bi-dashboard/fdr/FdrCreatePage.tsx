@@ -1,4 +1,4 @@
-import { FdrRequestForm } from './components/FdrRequestForm';
+import { FdrRequestForm } from "./components/FdrRequestForm";
 
 export default function FdrCreatePage() {
     return <FdrRequestForm />;

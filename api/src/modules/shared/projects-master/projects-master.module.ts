@@ -10,4 +10,4 @@ import { ProjectsMasterService } from "./projects-master.service";
     providers: [ProjectsMasterService],
     exports: [ProjectsMasterService],
 })
-export class ProjectsMasterModule { }
+export class ProjectsMasterModule {}

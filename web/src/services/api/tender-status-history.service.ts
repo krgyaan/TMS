@@ -1,9 +1,9 @@
-import { BaseApiService } from './base.service';
-import type { TenderStatusHistoryEntry } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import { BaseApiService } from "./base.service";
+import type { TenderStatusHistoryEntry } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 class TenderStatusHistoryService extends BaseApiService {
     constructor() {
-        super('/tender-status-history');
+        super("/tender-status-history");
     }
 
     async getByTender(tenderId: number): Promise<TenderStatusHistoryEntry[]> {

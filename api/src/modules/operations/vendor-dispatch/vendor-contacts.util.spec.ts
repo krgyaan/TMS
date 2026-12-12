@@ -1,13 +1,7 @@
 /// <reference types="jest" />
 import { BadRequestException } from "@nestjs/common";
 
-import {
-    normalizeVendorEmails,
-    normalizeVendorNumber,
-    normalizeVendorNumbers,
-    parseVendorDocType,
-    parseVendorSendInput,
-} from "./vendor-contacts.util";
+import { normalizeVendorEmails, normalizeVendorNumber, normalizeVendorNumbers, parseVendorDocType, parseVendorSendInput } from "./vendor-contacts.util";
 
 describe("vendor-contacts.util", () => {
     it("accepts only po and vwo document types", () => {
@@ -48,7 +42,7 @@ describe("vendor-contacts.util", () => {
                 sendCopy: true,
                 emails: ["V@X.com", "v@x.com"],
                 numbers: ["9876543210"],
-            }),
+            })
         ).toEqual({ emails: ["v@x.com"], numbers: ["919876543210"] });
     });
 

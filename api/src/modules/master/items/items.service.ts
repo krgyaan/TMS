@@ -1,18 +1,14 @@
-﻿import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, isNull } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import {
-    items,
-    type Item,
-    type NewItem
-} from '@db/schemas/master/items.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { itemHeadings } from '@db/schemas/master/item-headings.schema';
+﻿import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, isNull } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { items, type Item, type NewItem } from "@db/schemas/master/items.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { itemHeadings } from "@db/schemas/master/item-headings.schema";
 
 @Injectable()
 export class ItemsService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     /**
      * Get all items with team and heading data
@@ -78,10 +74,7 @@ export class ItemsService {
     }
 
     async create(data: NewItem): Promise<Item> {
-        const rows = await this.db
-            .insert(items)
-            .values(data)
-            .returning();
+        const rows = await this.db.insert(items).values(data).returning();
         return rows[0];
     }
 
@@ -99,10 +92,7 @@ export class ItemsService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(items)
-            .where(eq(items.id, id))
-            .returning();
+        const result = await this.db.delete(items).where(eq(items.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException(`Item with ID ${id} not found`);

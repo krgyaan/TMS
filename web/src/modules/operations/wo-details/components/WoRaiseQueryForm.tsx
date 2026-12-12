@@ -1,27 +1,27 @@
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useEffect, useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { Textarea } from '@/components/ui/textarea';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { SelectField } from '@/components/form/SelectField';
-import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { Plus, Trash2, Save, AlertCircle, ArrowLeft } from 'lucide-react';
-import { usePotentialRecipients, useCreateBulkWoQueries } from '@/hooks/api/useWoQueries';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useCurrentUser } from '@/hooks/api/useAuth';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { toast } from 'sonner';
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { SelectField } from "@/components/form/SelectField";
+import { MultiSelectField } from "@/components/form/MultiSelectField";
+import { Plus, Trash2, Save, AlertCircle, ArrowLeft } from "lucide-react";
+import { usePotentialRecipients, useCreateBulkWoQueries } from "@/hooks/api/useWoQueries";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useCurrentUser } from "@/hooks/api/useAuth";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { toast } from "sonner";
 
 const QueryItemSchema = z.object({
-    queryTo: z.enum(['TE', 'OE', 'BOTH']),
-    queryToUserIds: z.array(z.string()).min(1, 'Please select at least one recipient'),
-    queryText: z.string().min(1, 'Query text is required'),
+    queryTo: z.enum(["TE", "OE", "BOTH"]),
+    queryToUserIds: z.array(z.string()).min(1, "Please select at least one recipient"),
+    queryText: z.string().min(1, "Query text is required"),
 });
 
 const RaiseQuerySchema = z.object({
@@ -43,18 +43,18 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
     const form = useForm<RaiseQueryValues>({
         resolver: zodResolver(RaiseQuerySchema),
         defaultValues: {
-            queries: [{ queryTo: 'OE', queryToUserIds: [], queryText: '' }],
+            queries: [{ queryTo: "OE", queryToUserIds: [], queryText: "" }],
         },
     });
 
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: 'queries',
+        name: "queries",
     });
 
     const queriesWatch = useWatch({
         control: form.control,
-        name: 'queries',
+        name: "queries",
     });
 
     const prevQueriesToRef = useRef<string[]>([]);
@@ -78,23 +78,26 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
     const onSubmit = (values: RaiseQueryValues) => {
         if (!user?.id) return;
 
-        createBulkQueries({
-            woDetailsId,
-            queryBy: user.id,
-            queries: values.queries.map(q => ({
-                queryTo: q.queryTo,
-                queryToUserIds: q.queryToUserIds.map(Number),
-                queryText: q.queryText,
-            })),
-        }, {
-            onSuccess: () => {
-                toast.success("Queries raised successfully");
-                navigate(paths.operations.woAcceptancePage(woDetailsId));
+        createBulkQueries(
+            {
+                woDetailsId,
+                queryBy: user.id,
+                queries: values.queries.map(q => ({
+                    queryTo: q.queryTo,
+                    queryToUserIds: q.queryToUserIds.map(Number),
+                    queryText: q.queryText,
+                })),
             },
-            onError: (err: any) => {
-                toast.error(err?.message || "Failed to raise queries");
+            {
+                onSuccess: () => {
+                    toast.success("Queries raised successfully");
+                    navigate(paths.operations.woAcceptancePage(woDetailsId));
+                },
+                onError: (err: any) => {
+                    toast.error(err?.message || "Failed to raise queries");
+                },
             }
-        });
+        );
     };
 
     if (loadingRecipients) {
@@ -113,9 +116,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        Failed to load potential recipients. Please refresh the page.
-                    </AlertDescription>
+                    <AlertDescription>Failed to load potential recipients. Please refresh the page.</AlertDescription>
                 </Alert>
             </div>
         );
@@ -126,23 +127,32 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
 
         let options: { value: string; label: string }[] = [];
 
-        if (queryTo === 'OE' || queryTo === 'BOTH') {
-            options = [...options, ...recipients.oeRecipients.map(r => ({
-                value: String(r.id),
-                label: `${r.name} (${r.email}) - OE`,
-            }))];
+        if (queryTo === "OE" || queryTo === "BOTH") {
+            options = [
+                ...options,
+                ...recipients.oeRecipients.map(r => ({
+                    value: String(r.id),
+                    label: `${r.name} (${r.email}) - OE`,
+                })),
+            ];
         }
 
-        if (queryTo === 'TE' || queryTo === 'BOTH') {
-            options = [...options, ...recipients.teRecipients.map(r => ({
-                value: String(r.id),
-                label: `${r.name} (${r.email}) - TE`,
-            }))];
+        if (queryTo === "TE" || queryTo === "BOTH") {
+            options = [
+                ...options,
+                ...recipients.teRecipients.map(r => ({
+                    value: String(r.id),
+                    label: `${r.name} (${r.email}) - TE`,
+                })),
+            ];
 
-            options = [...options, ...recipients.tlRecipients.map(r => ({
-                value: String(r.id),
-                label: `${r.name} (${r.email}) - TL`,
-            }))];
+            options = [
+                ...options,
+                ...recipients.tlRecipients.map(r => ({
+                    value: String(r.id),
+                    label: `${r.name} (${r.email}) - TL`,
+                })),
+            ];
         }
 
         return options;
@@ -154,9 +164,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle className="text-2xl font-bold">Raise Clarification Query</CardTitle>
-                        <CardDescription className="mt-2 text-base">
-                            Submit queries to the Tendering (TE) or Operations (OE) teams regarding this Work Order.
-                        </CardDescription>
+                        <CardDescription className="mt-2 text-base">Submit queries to the Tendering (TE) or Operations (OE) teams regarding this Work Order.</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -198,9 +206,9 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                                             label="Raise Query To"
                                             placeholder="Select target team"
                                             options={[
-                                                { value: 'OE', label: 'OE (Operations Executive)' },
-                                                { value: 'TE', label: 'TE (Tendering Executive)' },
-                                                { value: 'BOTH', label: 'Both' },
+                                                { value: "OE", label: "OE (Operations Executive)" },
+                                                { value: "TE", label: "TE (Tendering Executive)" },
+                                                { value: "BOTH", label: "Both" },
                                             ]}
                                         />
 
@@ -215,7 +223,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
 
                                     <div className="mt-6">
                                         <FieldWrapper control={form.control} name={`queries.${index}.queryText` as any} label="What is your Query?">
-                                            {(field) => (
+                                            {field => (
                                                 <Textarea
                                                     placeholder="Type your query details here..."
                                                     className="min-h-[120px] resize-none border-input focus:ring-primary/20 bg-muted/5"
@@ -238,7 +246,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                                 variant="outline"
                                 size="sm"
                                 className="w-full sm:w-auto flex items-center gap-2 border-primary/20 hover:bg-primary/5 text-primary font-medium"
-                                onClick={() => append({ queryTo: 'OE', queryToUserIds: [], queryText: '' })}
+                                onClick={() => append({ queryTo: "OE", queryToUserIds: [], queryText: "" })}
                             >
                                 <Plus className="h-4 w-4" />
                                 Add Another Query
@@ -246,13 +254,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                         </div>
 
                         <div className="flex justify-end gap-3 pt-6 border-t border-border/60">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={submitting}
-                                className="min-w-[100px]"
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={submitting} className="min-w-[100px]">
                                 Cancel
                             </Button>
                             <Button
@@ -266,11 +268,7 @@ export const WoRaiseQueryForm = ({ woDetailsId }: WoRaiseQueryFormProps) => {
                             >
                                 Reset
                             </Button>
-                            <Button
-                                type="submit"
-                                className="bg-orange-500 hover:bg-orange-600 text-white min-w-[160px] shadow-lg shadow-orange-500/20"
-                                disabled={submitting}
-                            >
+                            <Button type="submit" className="bg-orange-500 hover:bg-orange-600 text-white min-w-[160px] shadow-lg shadow-orange-500/20" disabled={submitting}>
                                 {submitting ? (
                                     <span className="flex items-center gap-2">
                                         <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

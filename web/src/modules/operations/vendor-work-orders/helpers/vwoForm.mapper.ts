@@ -6,12 +6,7 @@ export function formatDateForInput(date: Date | string): string {
     return d.toISOString().split("T")[0];
 }
 
-export function mapVwoFormToCreateDTO(
-    values: VendorWorkOrderFormValues,
-    tenderId: number | null,
-    projectId?: number,
-    projectName?: string,
-): CreateVendorWorkOrderDTO {
+export function mapVwoFormToCreateDTO(values: VendorWorkOrderFormValues, tenderId: number | null, projectId?: number, projectName?: string): CreateVendorWorkOrderDTO {
     return {
         tenderId,
         projectId,
@@ -58,9 +53,7 @@ export function mapVwoFormToCreateDTO(
     };
 }
 
-export function mapVwoFormToUpdateDTO(
-    values: VendorWorkOrderFormValues,
-): UpdateVendorWorkOrderDTO {
+export function mapVwoFormToUpdateDTO(values: VendorWorkOrderFormValues): UpdateVendorWorkOrderDTO {
     return {
         woDate: values.woDate,
         category: values.category || undefined,

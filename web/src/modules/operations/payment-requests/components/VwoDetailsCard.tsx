@@ -56,23 +56,14 @@ export const VwoDetailsCard: React.FC<VwoDetailsCardProps> = ({ vwo, requestAmou
                     <span>Remaining:</span>
                     <span>{formatINR(remaining)}</span>
                 </div>
-                {isExhausted && (
-                    <p className="text-destructive text-xs font-medium mt-1">
-                        No remaining balance available for this Work Order
-                    </p>
-                )}
+                {isExhausted && <p className="text-destructive text-xs font-medium mt-1">No remaining balance available for this Work Order</p>}
                 {exceedsRemaining && (
                     <p className="text-destructive text-xs font-medium mt-1">
                         Requested amount ({formatINR(requestAmount!)}) exceeds remaining balance ({formatINR(remaining)})
                     </p>
                 )}
                 <div className="pt-2">
-                    <a
-                        href={vendorWorkOrderApi.getPdfDownloadUrl(vwo.id)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 underline text-xs"
-                    >
+                    <a href={vendorWorkOrderApi.getPdfDownloadUrl(vwo.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline text-xs">
                         View Latest VWO PDF
                     </a>
                 </div>

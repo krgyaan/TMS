@@ -1,13 +1,4 @@
-import {
-    pgTable,
-    bigserial,
-    bigint,
-    varchar,
-    text,
-    timestamp,
-    boolean,
-    numeric,
-} from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, text, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { leads } from "./leads.schema";
 import { happyCalling } from "./happy-calling.schema";
 import { tenderInfos } from "../tendering/tenders.schema";

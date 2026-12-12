@@ -1,7 +1,7 @@
-import { computeGemChargesBreakdown, gemBreakdownToDbColumns } from './gem-charges.helper';
+import { computeGemChargesBreakdown, gemBreakdownToDbColumns } from "./gem-charges.helper";
 
-describe('computeGemChargesBreakdown', () => {
-    it('computes GST @ 18% and TDS @ 2% on the pre-GST amount', () => {
+describe("computeGemChargesBreakdown", () => {
+    it("computes GST @ 18% and TDS @ 2% on the pre-GST amount", () => {
         expect(computeGemChargesBreakdown(100000)).toEqual({
             preGst: 100000,
             gstAmount: 18000,
@@ -11,7 +11,7 @@ describe('computeGemChargesBreakdown', () => {
         });
     });
 
-    it('rounds each derived line to two decimals', () => {
+    it("rounds each derived line to two decimals", () => {
         expect(computeGemChargesBreakdown(1234.56)).toEqual({
             preGst: 1234.56,
             gstAmount: 222.22,
@@ -21,24 +21,24 @@ describe('computeGemChargesBreakdown', () => {
         });
     });
 
-    it('treats zero, null and undefined as zero', () => {
+    it("treats zero, null and undefined as zero", () => {
         const expected = { preGst: 0, gstAmount: 0, totalPayable: 0, tdsAmount: 0, netPayable: 0 };
         expect(computeGemChargesBreakdown(0)).toEqual(expected);
         expect(computeGemChargesBreakdown(null)).toEqual(expected);
         expect(computeGemChargesBreakdown(undefined)).toEqual(expected);
     });
 
-    it('never returns negative values for negative input', () => {
+    it("never returns negative values for negative input", () => {
         expect(computeGemChargesBreakdown(-500).preGst).toBe(0);
     });
 
-    it('formats DB column values as numeric strings', () => {
+    it("formats DB column values as numeric strings", () => {
         expect(gemBreakdownToDbColumns(100)).toEqual({
-            gemChargesPreGstAmount: '100.00',
-            gemChargesGstAmount: '18.00',
-            gemChargesTotalPayable: '118.00',
-            gemChargesTdsAmount: '2.00',
-            gemChargesNetPayable: '116.00',
+            gemChargesPreGstAmount: "100.00",
+            gemChargesGstAmount: "18.00",
+            gemChargesTotalPayable: "118.00",
+            gemChargesTdsAmount: "2.00",
+            gemChargesNetPayable: "116.00",
         });
     });
 });

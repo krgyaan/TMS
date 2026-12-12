@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 import ChecklistForm, { type ChecklistFormData } from "@/modules/accounts/task-checklist/components/ChecklistForm";
 import { useChecklist, useUpdateChecklist } from "@/modules/accounts/task-checklist/task-checklist.hooks";
-import { useGetTeamMembers } from "@/hooks/api/useUsers"; 
+import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { paths } from "@/app/routes/paths";
 
 const ChecklistEdit: React.FC = () => {
@@ -87,12 +87,7 @@ const ChecklistEdit: React.FC = () => {
         <div className="container mx-auto py-6 space-y-6">
             {/* Header */}
             <div className="flex items-center space-x-4">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(paths.accounts.taskChecklists)}
-                    className="flex items-center space-x-2"
-                >
+                <Button variant="outline" size="sm" onClick={() => navigate(paths.accounts.taskChecklists)} className="flex items-center space-x-2">
                     <ArrowLeft className="h-4 w-4" />
                     <span>Back</span>
                 </Button>

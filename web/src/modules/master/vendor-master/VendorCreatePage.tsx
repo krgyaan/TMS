@@ -1,14 +1,14 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form } from '@/components/ui/form';
-import { useCreateVendorOrganization, useVendorOrganizations } from '@/hooks/api/useVendorOrganizations';
-import { useAuth } from '@/contexts/AuthContext';
-import { OrgFormSchema, type OrgFormValues } from './helpers/vendorForm.schema';
-import { vendorAreaBase, vendorPermissionModule } from './vendorAreaPath';
-import { VendorOrgFields } from './components/VendorOrgFields';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form } from "@/components/ui/form";
+import { useCreateVendorOrganization, useVendorOrganizations } from "@/hooks/api/useVendorOrganizations";
+import { useAuth } from "@/contexts/AuthContext";
+import { OrgFormSchema, type OrgFormValues } from "./helpers/vendorForm.schema";
+import { vendorAreaBase, vendorPermissionModule } from "./vendorAreaPath";
+import { VendorOrgFields } from "./components/VendorOrgFields";
 
 const CreateVendorPage = () => {
     const navigate = useNavigate();
@@ -22,17 +22,17 @@ const CreateVendorPage = () => {
     const form = useForm<OrgFormValues>({
         resolver: zodResolver(OrgFormSchema),
         defaultValues: {
-            name: '',
-            category: '',
-            msme: '',
+            name: "",
+            category: "",
+            msme: "",
             msmeSize: undefined,
             msmeType: undefined,
-            majorActivity: '',
+            majorActivity: "",
             registrationType: undefined,
             creditPeriodDays: undefined,
             creditAmount: undefined,
-            pan: '',
-            address: '',
+            pan: "",
+            address: "",
             status: true,
         },
     });
@@ -41,7 +41,7 @@ const CreateVendorPage = () => {
         const name = values.name.trim().toLowerCase();
 
         if (organizations?.some(org => org.name.trim().toLowerCase() === name)) {
-            form.setError('name', { message: 'Organization name already exists' });
+            form.setError("name", { message: "Organization name already exists" });
             return;
         }
 
@@ -58,9 +58,7 @@ const CreateVendorPage = () => {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Create Vendor Organization</h1>
-                    <p className="text-muted-foreground mt-2">
-                        Create the organisation first, then add GSTs, accounts, persons, and files on the edit page.
-                    </p>
+                    <p className="text-muted-foreground mt-2">Create the organisation first, then add GSTs, accounts, persons, and files on the edit page.</p>
                 </div>
                 <Button variant="outline" onClick={() => navigate(basePath)}>
                     Cancel
@@ -84,7 +82,7 @@ const CreateVendorPage = () => {
                         </Button>
                         {canCreate(permissionModule) && (
                             <Button type="submit" disabled={createOrg.isPending}>
-                                {createOrg.isPending ? 'Creating...' : 'Create Organization'}
+                                {createOrg.isPending ? "Creating..." : "Create Organization"}
                             </Button>
                         )}
                     </div>

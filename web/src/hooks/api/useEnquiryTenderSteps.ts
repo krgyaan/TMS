@@ -21,27 +21,19 @@ export interface EnquiryTenderStep {
     status: StepStatus;
 }
 
-export type EnquiryTenderSourceType = 'lead' | 'enquiry' | 'happy_calling';
+export type EnquiryTenderSourceType = "lead" | "enquiry" | "happy_calling";
 
-export function useEnquiryTenderSteps({
-    tenderId,
-    enquiryId,
-    sourceType = 'lead',
-}: {
-    tenderId: number | null;
-    enquiryId: number | null;
-    sourceType?: EnquiryTenderSourceType;
-}) {
+export function useEnquiryTenderSteps({ tenderId, enquiryId, sourceType = "lead" }: { tenderId: number | null; enquiryId: number | null; sourceType?: EnquiryTenderSourceType }) {
     const { data: enquiry, isLoading: lEnquiry } = useLeadEnquiry(enquiryId);
-    const leadId = sourceType === 'happy_calling' ? null : (enquiry?.leadId ?? null);
-    const happyCallingId = sourceType === 'happy_calling' ? (enquiry?.happyCallingId ?? null) : null;
+    const leadId = sourceType === "happy_calling" ? null : (enquiry?.leadId ?? null);
+    const happyCallingId = sourceType === "happy_calling" ? (enquiry?.happyCallingId ?? null) : null;
     const siteVisitRequired = enquiry?.siteVisitRequired === true;
 
     const { data: lead, isLoading: lLead } = useLead(leadId);
     const { data: happyCalling, isLoading: lHappyCalling } = useHappyCalling(happyCallingId);
     const { data: leadFollowups, isLoading: lLeadFollowups } = useLeadFollowups({
-        sourceType: sourceType === 'happy_calling' ? 'happy_calling' : 'lead',
-        sourceId: sourceType === 'happy_calling' ? (happyCallingId ?? 0) : (leadId ?? 0),
+        sourceType: sourceType === "happy_calling" ? "happy_calling" : "lead",
+        sourceId: sourceType === "happy_calling" ? (happyCallingId ?? 0) : (leadId ?? 0),
     });
     const { data: enquiryFollowups, isLoading: lEnquiryFollowups } = useLeadFollowups({
         sourceType: "enquiry",
@@ -51,7 +43,7 @@ export function useEnquiryTenderSteps({
 
     const { steps: tenderSteps } = useTenderStepStatuses(tenderId);
 
-    const tenderStepMap = new Map(tenderSteps.map((s) => [s.id, s]));
+    const tenderStepMap = new Map(tenderSteps.map(s => [s.id, s]));
     const hiddenTenderSteps = new Set(["emd-fees"]);
 
     const combined: EnquiryTenderStep[] = [];
@@ -71,7 +63,7 @@ export function useEnquiryTenderSteps({
         });
     };
 
-    if (sourceType === 'happy_calling') {
+    if (sourceType === "happy_calling") {
         combined.push({
             id: "happy-calling-details",
             label: "Happy Calling",

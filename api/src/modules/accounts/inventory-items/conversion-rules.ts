@@ -1,7 +1,7 @@
 import { UNIT_OPTIONS } from "./item-catalog";
 
 export { UNIT_OPTIONS };
-export type Unit = typeof UNIT_OPTIONS[number];
+export type Unit = (typeof UNIT_OPTIONS)[number];
 
 type ConversionRule = {
     from: Unit;
@@ -27,8 +27,7 @@ export const CONVERSION_RULES: ConversionRule[] = [
     { from: "Can", to: "Litre", factor: null },
 ];
 
-export const getConversionRule = (from: string, to: string) =>
-    CONVERSION_RULES.find(rule => rule.from === from && rule.to === to);
+export const getConversionRule = (from: string, to: string) => CONVERSION_RULES.find(rule => rule.from === from && rule.to === to);
 
 export const conversionLabel = (from: Unit, to: Unit) => `${from} -> ${to}`;
 
@@ -54,9 +53,12 @@ const parseWidthMillimetres = (specifications: Record<string, string>) => {
 };
 
 export const getConversionOptions = (from: string, specifications: Record<string, string>, allowedPairs?: { from: string; to: string }[]): ConversionOption[] => {
-    const width = (from === "RMtr" || from === "Sq. Mtr." || from === "Pcs") ? parseWidthMillimetres(specifications) : undefined;
+    const width = from === "RMtr" || from === "Sq. Mtr." || from === "Pcs" ? parseWidthMillimetres(specifications) : undefined;
     const rules = CONVERSION_RULES.filter(rule => rule.from === from && (!allowedPairs || allowedPairs.some(pair => pair.from === rule.from && pair.to === rule.to)));
-    const configuredRules = allowedPairs?.filter(pair => pair.from === from && !rules.some(rule => rule.to === pair.to)).map(pair => ({ from: pair.from as Unit, to: pair.to as Unit, factor: null })) || [];
+    const configuredRules =
+        allowedPairs
+            ?.filter(pair => pair.from === from && !rules.some(rule => rule.to === pair.to))
+            .map(pair => ({ from: pair.from as Unit, to: pair.to as Unit, factor: null })) || [];
     return [...rules, ...configuredRules].map(rule => {
         if (rule.factor !== null) return { to: rule.to, factor: rule.factor, factorMode: "fixed" };
         if (width !== undefined) {
@@ -100,7 +102,7 @@ export const resolveConversion = (
     to: string | null | undefined,
     factor: unknown,
     specifications: Record<string, string>,
-    allowedPairs?: { from: string; to: string }[],
+    allowedPairs?: { from: string; to: string }[]
 ): ConversionResolution => {
     if (!to) {
         if (factor !== undefined && factor !== null && factor !== "") {

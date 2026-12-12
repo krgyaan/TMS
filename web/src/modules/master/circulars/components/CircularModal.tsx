@@ -130,7 +130,9 @@ export const CircularModal = ({ open, onOpenChange, circular, onSuccess }: Circu
                         </div>
                         <div className="space-y-1 flex-1">
                             <DialogTitle className="text-lg">{isEdit ? "Edit Circular" : "Upload New Circular"}</DialogTitle>
-                            <DialogDescription className="text-sm">{isEdit ? "Update the details or file for this circular" : "Add a new document notice to the portal"}</DialogDescription>
+                            <DialogDescription className="text-sm">
+                                {isEdit ? "Update the details or file for this circular" : "Add a new document notice to the portal"}
+                            </DialogDescription>
                         </div>
                         {isEdit && circular && (
                             <Badge variant="secondary" className="font-mono text-xs shrink-0">
@@ -186,12 +188,7 @@ export const CircularModal = ({ open, onOpenChange, circular, onSuccess }: Circu
                                     Circular Document
                                     {!isEdit && <span className="text-destructive">*</span>}
                                 </Label>
-                                <FileUploader
-                                    context="circulars"
-                                    value={files}
-                                    onChange={setFiles}
-                                    disabled={saving}
-                                />
+                                <FileUploader context="circulars" value={files} onChange={setFiles} disabled={saving} />
                                 {isEdit && circular && files.length === 0 && (
                                     <div className="text-xs text-muted-foreground truncate">
                                         Current: <span className="font-mono">{circular.file.split("/").pop()}</span>
@@ -213,11 +210,7 @@ export const CircularModal = ({ open, onOpenChange, circular, onSuccess }: Circu
                                                 <span className="text-destructive">*</span>
                                             </FormLabel>
                                             <FormControl>
-                                                <Input
-                                                    type="date"
-                                                    className="h-10"
-                                                    {...field}
-                                                />
+                                                <Input type="date" className="h-10" {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -235,11 +228,7 @@ export const CircularModal = ({ open, onOpenChange, circular, onSuccess }: Circu
                                                 <span className="text-destructive">*</span>
                                             </FormLabel>
                                             <FormControl>
-                                                <Input
-                                                    type="date"
-                                                    className="h-10"
-                                                    {...field}
-                                                />
+                                                <Input type="date" className="h-10" {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

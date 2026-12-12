@@ -1,9 +1,9 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { DRIZZLE } from '@db/database.module';
-import { users, userProfiles, roles, teams } from '@/db/schemas';
-import { RecipientSource } from './dto/send-email.dto';
-import { and, eq } from 'drizzle-orm';
-import type { DbInstance } from '@/db';
+import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { DRIZZLE } from "@db/database.module";
+import { users, userProfiles, roles, teams } from "@/db/schemas";
+import { RecipientSource } from "./dto/send-email.dto";
+import { and, eq } from "drizzle-orm";
+import type { DbInstance } from "@/db";
 
 @Injectable()
 export class RecipientResolver implements OnModuleInit {
@@ -11,7 +11,7 @@ export class RecipientResolver implements OnModuleInit {
     private roleCache = new Map<string, number>();
     private teamNameCache = new Map<number, string>();
 
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async onModuleInit() {
         await this.loadCaches();
@@ -23,14 +23,14 @@ export class RecipientResolver implements OnModuleInit {
     private async loadCaches() {
         try {
             const allRoles = await this.db.select().from(roles);
-            allRoles.forEach((r) => this.roleCache.set(r.name, r.id));
+            allRoles.forEach(r => this.roleCache.set(r.name, r.id));
 
             const allTeams = await this.db.select().from(teams);
-            allTeams.forEach((t) => this.teamNameCache.set(t.id, t.name));
+            allTeams.forEach(t => this.teamNameCache.set(t.id, t.name));
 
             this.logger.log(`Loaded ${allRoles.length} roles, ${allTeams.length} teams`);
         } catch (error) {
-            this.logger.error('Failed to load caches:', {error});
+            this.logger.error("Failed to load caches:", { error });
         }
     }
 
@@ -38,14 +38,14 @@ export class RecipientResolver implements OnModuleInit {
      * Get team name by ID
      */
     getTeamName(teamId: number): string {
-        return this.teamNameCache.get(teamId) || 'Unknown';
+        return this.teamNameCache.get(teamId) || "Unknown";
     }
 
     /**
      * Resolve multiple sources to email array
      */
     async resolveAll(sources: RecipientSource[]): Promise<string[]> {
-        const results = await Promise.all(sources.map((s) => this.resolve(s)));
+        const results = await Promise.all(sources.map(s => this.resolve(s)));
         const emails = results.flat();
         return [...new Set(emails)]; // Remove duplicates
     }
@@ -55,14 +55,14 @@ export class RecipientResolver implements OnModuleInit {
      */
     async resolve(source: RecipientSource): Promise<string[]> {
         switch (source.type) {
-            case 'user':
+            case "user":
                 return this.getEmailByUserId(source.userId);
 
-            case 'role':
+            case "role":
                 return this.getEmailsByRole(source.role, source.teamId);
 
-            case 'emails':
-                return source.emails.filter((e) => this.isValidEmail(e));
+            case "emails":
+                return source.emails.filter(e => this.isValidEmail(e));
 
             default:
                 return [];
@@ -86,11 +86,7 @@ export class RecipientResolver implements OnModuleInit {
      * Get user info by ID
      */
     async getUserById(userId: number): Promise<{ email: string; name: string } | null> {
-        const result = await this.db
-            .select({ email: users.email, name: users.name })
-            .from(users)
-            .where(eq(users.id, userId))
-            .limit(1);
+        const result = await this.db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
         return result.length > 0 ? result[0] : null;
     }
 
@@ -99,7 +95,7 @@ export class RecipientResolver implements OnModuleInit {
      */
     async getEmailsByRole(roleName: string, teamId: number): Promise<string[]> {
         // Debug: Log role cache contents
-        this.logger.debug(`Looking up role: "${roleName}" in cache. Available roles: ${Array.from(this.roleCache.keys()).join(', ')}`);
+        this.logger.debug(`Looking up role: "${roleName}" in cache. Available roles: ${Array.from(this.roleCache.keys()).join(", ")}`);
 
         const roleId = this.roleCache.get(roleName);
         if (!roleId) {
@@ -119,19 +115,13 @@ export class RecipientResolver implements OnModuleInit {
                 const result = await this.db
                     .select({ email: users.email })
                     .from(users)
-                    .where(
-                        and(
-                            eq(users.roleId, foundRoleId),
-                            eq(users.team, teamId),
-                            eq(users.isActive, true),
-                        ),
-                    );
+                    .where(and(eq(users.roleId, foundRoleId), eq(users.team, teamId), eq(users.isActive, true)));
 
                 this.logger.debug(`getEmailsByRole "${roleName}" (matched "${foundRoleName}") teamId ${teamId}: Found ${result.length} users`);
-                return result.map((r) => r.email);
+                return result.map(r => r.email);
             }
 
-            this.logger.warn(`Role not found: "${roleName}". Available roles: ${Array.from(this.roleCache.keys()).join(', ')}`);
+            this.logger.warn(`Role not found: "${roleName}". Available roles: ${Array.from(this.roleCache.keys()).join(", ")}`);
             return [];
         }
 
@@ -141,23 +131,17 @@ export class RecipientResolver implements OnModuleInit {
         const result = await this.db
             .select({ email: users.email })
             .from(users)
-            .where(
-                and(
-                    eq(users.roleId, roleId),
-                    eq(users.team, teamId),
-                    eq(users.isActive, true),
-                ),
-            );
+            .where(and(eq(users.roleId, roleId), eq(users.team, teamId), eq(users.isActive, true)));
 
-        this.logger.debug(`getEmailsByRole "${roleName}" teamId ${teamId}: Found ${result.length} users: ${result.map(r => r.email).join(', ') || 'none'}`);
-        return result.map((r) => r.email);
+        this.logger.debug(`getEmailsByRole "${roleName}" teamId ${teamId}: Found ${result.length} users: ${result.map(r => r.email).join(", ") || "none"}`);
+        return result.map(r => r.email);
     }
 
     /**
      * Get team leader email
      */
     async getTeamLeader(teamId: number): Promise<string | null> {
-        const emails = await this.getEmailsByRole('Team Leader', teamId);
+        const emails = await this.getEmailsByRole("Team Leader", teamId);
         return emails[0] || null;
     }
 
@@ -165,7 +149,7 @@ export class RecipientResolver implements OnModuleInit {
      * Get team admin email
      */
     async getTeamAdmin(teamId: number): Promise<string | null> {
-        const emails = await this.getEmailsByRole('Admin', teamId);
+        const emails = await this.getEmailsByRole("Admin", teamId);
         return emails[0] || null;
     }
 
@@ -173,7 +157,7 @@ export class RecipientResolver implements OnModuleInit {
      * Get team coordinator email
      */
     async getTeamCoordinator(teamId: number): Promise<string | null> {
-        const emails = await this.getEmailsByRole('Coordinator', teamId);
+        const emails = await this.getEmailsByRole("Coordinator", teamId);
         return emails[0] || null;
     }
 
@@ -184,13 +168,10 @@ export class RecipientResolver implements OnModuleInit {
         // Find accounts team ID
         let accountsTeamId: number | undefined;
         this.teamNameCache.forEach((name, id) => {
-            if (name === 'Accounts') accountsTeamId = id;
+            if (name === "Accounts") accountsTeamId = id;
         });
 
-        const [tenderAdmin, accountsAdmin] = await Promise.all([
-            this.getTeamAdmin(tenderTeamId),
-            accountsTeamId ? this.getTeamAdmin(accountsTeamId) : null,
-        ]);
+        const [tenderAdmin, accountsAdmin] = await Promise.all([this.getTeamAdmin(tenderTeamId), accountsTeamId ? this.getTeamAdmin(accountsTeamId) : null]);
 
         const admins: string[] = [];
         if (tenderAdmin) admins.push(tenderAdmin);

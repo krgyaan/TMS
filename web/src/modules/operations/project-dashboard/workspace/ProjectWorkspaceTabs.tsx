@@ -3,11 +3,7 @@ import { Banknote, ClipboardList, FileText, Folder, Hammer, LayoutDashboard, Pac
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import {
-    getWorkspaceSections,
-    type WorkspaceSection,
-    type WorkspaceTab,
-} from "./workspaceNavigation";
+import { getWorkspaceSections, type WorkspaceSection, type WorkspaceTab } from "./workspaceNavigation";
 
 interface PrimaryTabMeta {
     id: WorkspaceTab;
@@ -24,10 +20,7 @@ const PRIMARY_TABS: PrimaryTabMeta[] = [
     { id: "closure", label: "Closure", icon: Folder },
 ];
 
-const SECTION_META: Record<
-    WorkspaceSection,
-    { label: string; icon: LucideIcon }
-> = {
+const SECTION_META: Record<WorkspaceSection, { label: string; icon: LucideIcon }> = {
     po: { label: "Purchase Orders", icon: FileText },
     vwo: { label: "Vendor Work Orders", icon: Hammer },
     rfq: { label: "RFQs", icon: ClipboardList },
@@ -53,15 +46,7 @@ interface ProjectWorkspaceTabsProps {
  * navigation levels, so there are no competing `top-0` elements. Content is
  * supplied by the page and is mounted only for the active tab/section.
  */
-export function ProjectWorkspaceTabs({
-    tab,
-    section,
-    canReadRfq,
-    onSelectTab,
-    onSelectSection,
-    header,
-    children,
-}: ProjectWorkspaceTabsProps) {
+export function ProjectWorkspaceTabs({ tab, section, canReadRfq, onSelectTab, onSelectSection, header, children }: ProjectWorkspaceTabsProps) {
     const sections = getWorkspaceSections(tab, canReadRfq);
     const activeSection = section ?? sections[0];
     const shellRef = useRef<HTMLDivElement>(null);
@@ -85,52 +70,29 @@ export function ProjectWorkspaceTabs({
 
     return (
         <div className="space-y-4">
-            <div
-                ref={shellRef}
-                className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-2 pt-2"
-            >
+            <div ref={shellRef} className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-2 pt-2">
                 {header}
 
                 <div className="mt-2 space-y-2">
                     <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1">
                         <Tabs value={tab} onValueChange={handleTabChange}>
-                            <TabsList
-                                className="w-max min-w-full justify-start gap-1"
-                                aria-label="Project workspace sections"
-                            >
-                                {PRIMARY_TABS.map(
-                                    ({ id, label, icon: Icon }) => (
-                                        <TabsTrigger
-                                            key={id}
-                                            value={id}
-                                            className="flex-none gap-1.5 px-3 data-[state=active]:text-primary dark:data-[state=active]:text-primary"
-                                        >
-                                            <Icon className="h-4 w-4" />
-                                            <span className="text-sm font-medium">
-                                                {label}
-                                            </span>
-                                        </TabsTrigger>
-                                    ),
-                                )}
+                            <TabsList className="w-max min-w-full justify-start gap-1" aria-label="Project workspace sections">
+                                {PRIMARY_TABS.map(({ id, label, icon: Icon }) => (
+                                    <TabsTrigger key={id} value={id} className="flex-none gap-1.5 px-3 data-[state=active]:text-primary dark:data-[state=active]:text-primary">
+                                        <Icon className="h-4 w-4" />
+                                        <span className="text-sm font-medium">{label}</span>
+                                    </TabsTrigger>
+                                ))}
                             </TabsList>
                         </Tabs>
                     </div>
 
                     {sections.length > 0 && activeSection && (
                         <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1">
-                            <Tabs
-                                value={activeSection}
-                                onValueChange={handleSectionChange}
-                            >
-                                <TabsList
-                                    className="w-max justify-start gap-1"
-                                    aria-label="Project workspace secondary sections"
-                                >
+                            <Tabs value={activeSection} onValueChange={handleSectionChange}>
+                                <TabsList className="w-max justify-start gap-1" aria-label="Project workspace secondary sections">
                                     {sections.map(sectionId => {
-                                        const {
-                                            label,
-                                            icon: Icon,
-                                        } = SECTION_META[sectionId];
+                                        const { label, icon: Icon } = SECTION_META[sectionId];
 
                                         return (
                                             <TabsTrigger
@@ -139,9 +101,7 @@ export function ProjectWorkspaceTabs({
                                                 className="flex-none gap-1.5 px-3 data-[state=active]:text-primary dark:data-[state=active]:text-primary"
                                             >
                                                 <Icon className="h-3.5 w-3.5" />
-                                                <span className="text-sm">
-                                                    {label}
-                                                </span>
+                                                <span className="text-sm">{label}</span>
                                             </TabsTrigger>
                                         );
                                     })}

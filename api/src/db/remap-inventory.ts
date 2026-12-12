@@ -46,19 +46,13 @@ async function main() {
             .where(eq(warehouses.type, "ho_main"))
             .then(rows => rows[0]);
 
-        const projectsWithStock = await db
-            .select({ projectId: inventory.projectId })
-            .from(inventory)
-            .groupBy(inventory.projectId);
+        const projectsWithStock = await db.select({ projectId: inventory.projectId }).from(inventory).groupBy(inventory.projectId);
 
         for (const p of projectsWithStock) {
             await ensureProjectWarehouses(db, p.projectId);
         }
 
-        const vwoMovements = await db
-            .select({ id: inventoryMovements.id })
-            .from(inventoryMovements)
-            .where(eq(inventoryMovements.movementType, "vwo_approval"));
+        const vwoMovements = await db.select({ id: inventoryMovements.id }).from(inventoryMovements).where(eq(inventoryMovements.movementType, "vwo_approval"));
 
         const orphanRows = await db
             .select({ id: inventory.id })
@@ -105,7 +99,11 @@ async function main() {
 
         const assignedTypes: Record<string, number> = {};
         for (const a of assignments.values()) {
-            const w = await db.select({ type: warehouses.type }).from(warehouses).where(eq(warehouses.id, a.warehouseId)).then(r => r[0]);
+            const w = await db
+                .select({ type: warehouses.type })
+                .from(warehouses)
+                .where(eq(warehouses.id, a.warehouseId))
+                .then(r => r[0]);
             assignedTypes[w?.type ?? "unknown"] = (assignedTypes[w?.type ?? "unknown"] ?? 0) + 1;
         }
 
@@ -130,9 +128,7 @@ async function main() {
             const orphans = await tx
                 .select({ id: inventory.id })
                 .from(inventory)
-                .where(
-                    sql`${inventory.id} NOT IN (SELECT COALESCE(inventory_id, 0) FROM inventory_movements)`
-                );
+                .where(sql`${inventory.id} NOT IN (SELECT COALESCE(inventory_id, 0) FROM inventory_movements)`);
             for (const r of orphans) {
                 await tx.delete(inventory).where(eq(inventory.id, r.id));
             }
@@ -146,7 +142,10 @@ async function main() {
                 await tx.update(inventory).set({ warehouseId: a.warehouseId }).where(eq(inventory.id, inventoryId));
             }
 
-            const unassigned = await tx.select().from(inventory).where(sql`${inventory.warehouseId} IS NULL`);
+            const unassigned = await tx
+                .select()
+                .from(inventory)
+                .where(sql`${inventory.warehouseId} IS NULL`);
             for (const inv of unassigned) {
                 const w = inv.projectId === HO_PROJECT_ID ? hoMain.id : (await ensureProjectWarehouses(tx, inv.projectId)).projectLocation.id;
                 await tx.update(inventory).set({ warehouseId: w }).where(eq(inventory.id, inv.id));

@@ -51,7 +51,7 @@ const PartyViewDialog: React.FC<PartyViewDialogProps> = ({ party, open, onClose 
     if (!party) return null;
 
     return (
-        <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={open} onOpenChange={open => !open && onClose()}>
             <DialogContent className="sm:max-w-[500px]">
                 <DialogHeader>
                     <DialogTitle>Party Details: {party.name}</DialogTitle>
@@ -100,7 +100,9 @@ const PartyViewDialog: React.FC<PartyViewDialogProps> = ({ party, open, onClose 
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Close
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -130,8 +132,7 @@ const VendorMasterListPage: React.FC = () => {
     const createBeneficiaryMutation = useCreateBeneficiary();
     const updateBeneficiaryMutation = useUpdateBeneficiary();
 
-    const parties: VendorMasterRow[] = (partiesData as VendorMasterRow[] | undefined)
-        ?.filter((p) => p.type === "seller") ?? [];
+    const parties: VendorMasterRow[] = (partiesData as VendorMasterRow[] | undefined)?.filter(p => p.type === "seller") ?? [];
 
     const beneficiaries: Beneficiary[] = (beneficiariesData as Beneficiary[] | undefined) ?? [];
 
@@ -213,187 +214,190 @@ const VendorMasterListPage: React.FC = () => {
             {
                 label: "View Details",
                 icon: <Eye className="h-4 w-4" />,
-                onClick: (row) => setViewParty(row),
+                onClick: row => setViewParty(row),
             },
             {
                 label: "Edit",
                 icon: <Edit className="h-4 w-4" />,
-                onClick: (row) => setEditParty(row),
+                onClick: row => setEditParty(row),
             },
             {
                 label: "Deactivate",
                 icon: <Trash2 className="h-4 w-4" />,
-                onClick: (row) => handleToggleActive(row),
-                visible: (row) => row.isActive,
+                onClick: row => handleToggleActive(row),
+                visible: row => row.isActive,
                 className: "text-destructive",
             },
             {
                 label: "Activate",
                 icon: <Trash2 className="h-4 w-4" />,
-                onClick: (row) => handleToggleActive(row),
-                visible: (row) => !row.isActive,
+                onClick: row => handleToggleActive(row),
+                visible: row => !row.isActive,
             },
         ];
         return actions;
     }, [handleToggleActive]);
 
-    const partyColumns = useMemo<ColDef<VendorMasterRow>[]>(() => [
-        {
-            field: "name",
-            headerName: "Party Name",
-            sortable: true,
-            filter: true,
-            width: 150
-        },
-        {
-            field: "alias",
-            headerName: "Alias",
-            sortable: true,
-            filter: true,
-            width: 120,
-            valueGetter: (p: { data?: VendorMasterRow }) => (p.data?.source === "party" ? p.data?.alias || "" : ""),
-        },
-        {
-            field: "email",
-            headerName: "Email",
-            sortable: true,
-            filter: true,
-            width: 200
-        },
-        {
-            field: "contactPerson",
-            headerName: "Contact Person",
-            sortable: true,
-            filter: true,
-            width: 160
-        },
-        {
-            field: "mobileNumber",
-            headerName: "Mobile",
-            sortable: true,
-            filter: true,
-            width: 150,
-            valueGetter: (p: { data?: VendorMasterRow }) => p.data?.mobileNumber || p.data?.mobile || "",
-        },
-        {
-            field: "gstNo",
-            headerName: "GST",
-            sortable: true,
-            filter: true,
-            width: 150
-        },
-        {
-            field: "pan",
-            headerName: "PAN",
-            sortable: true,
-            filter: true,
-            width: 120
-        },
-        {
-            field: "msme",
-            headerName: "MSME",
-            sortable: true,
-            filter: true,
-            width: 130
-        },
-        {
-            field: "isActive",
-            headerName: "Status",
-            sortable: true,
-            filter: true,
-            width: 90,
-            cellRenderer: (p: CustomCellRendererProps<VendorMasterRow>) => {
-                const val = p.value;
-                return (
-                    <Badge variant={val ? "default" : "secondary"} className="gap-1 cursor-pointer">
-                        {val ? "Active" : "Inactive"}
-                    </Badge>
-                );
+    const partyColumns = useMemo<ColDef<VendorMasterRow>[]>(
+        () => [
+            {
+                field: "name",
+                headerName: "Party Name",
+                sortable: true,
+                filter: true,
+                width: 150,
             },
-        },
-        {
-            headerName: "Actions",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer<VendorMasterRow>(partyActions),
-            width: 120,
-            pinned: "right",
-        },
-    ], [navigate, partyActions]);
-
-    const beneficiaryActions: ActionItem<Beneficiary>[] = useMemo(() => [
-        {
-            label: "View Details",
-            icon: <Eye className="h-4 w-4" />,
-            onClick: (row) => setViewBeneficiary(row),
-        },
-        {
-            label: "Edit",
-            icon: <Edit className="h-4 w-4" />,
-            onClick: (row) => {
-                setEditBeneficiary(row);
-                setIsBeneficiaryFormOpen(true);
+            {
+                field: "alias",
+                headerName: "Alias",
+                sortable: true,
+                filter: true,
+                width: 120,
+                valueGetter: (p: { data?: VendorMasterRow }) => (p.data?.source === "party" ? p.data?.alias || "" : ""),
             },
-        },
-    ], []);
+            {
+                field: "email",
+                headerName: "Email",
+                sortable: true,
+                filter: true,
+                width: 200,
+            },
+            {
+                field: "contactPerson",
+                headerName: "Contact Person",
+                sortable: true,
+                filter: true,
+                width: 160,
+            },
+            {
+                field: "mobileNumber",
+                headerName: "Mobile",
+                sortable: true,
+                filter: true,
+                width: 150,
+                valueGetter: (p: { data?: VendorMasterRow }) => p.data?.mobileNumber || p.data?.mobile || "",
+            },
+            {
+                field: "gstNo",
+                headerName: "GST",
+                sortable: true,
+                filter: true,
+                width: 150,
+            },
+            {
+                field: "pan",
+                headerName: "PAN",
+                sortable: true,
+                filter: true,
+                width: 120,
+            },
+            {
+                field: "msme",
+                headerName: "MSME",
+                sortable: true,
+                filter: true,
+                width: 130,
+            },
+            {
+                field: "isActive",
+                headerName: "Status",
+                sortable: true,
+                filter: true,
+                width: 90,
+                cellRenderer: (p: CustomCellRendererProps<VendorMasterRow>) => {
+                    const val = p.value;
+                    return (
+                        <Badge variant={val ? "default" : "secondary"} className="gap-1 cursor-pointer">
+                            {val ? "Active" : "Inactive"}
+                        </Badge>
+                    );
+                },
+            },
+            {
+                headerName: "Actions",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer<VendorMasterRow>(partyActions),
+                width: 120,
+                pinned: "right",
+            },
+        ],
+        [navigate, partyActions]
+    );
 
-    const beneficiaryColumns = useMemo<ColDef<Beneficiary>[]>(() => [
-        {
-            field: "name",
-            headerName: "Beneficiary Name",
-            sortable: true,
-            filter: true,
-            width: 200
-        },
-        {
-            field: "accountNumber",
-            headerName: "Account Number",
-            sortable: true,
-            filter: true,
-            width: 180
-        },
-        {
-            field: "ifsc",
-            headerName: "IFSC",
-            sortable: true,
-            filter: true,
-            width: 130
-        },
-        {
-            field: "bankName",
-            headerName: "Bank Name",
-            sortable: true,
-            filter: true,
-            width: 200
-        },
-        {
-            field: "createdAt",
-            headerName: "Created At",
-            sortable: true,
-            filter: true,
-            width: 140,
-            valueFormatter: (p) => (p.value ? formatDate(p.value) : "-"),
-        },
-        {
-            headerName: "Actions",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer<Beneficiary>(beneficiaryActions),
-            width: 120,
-            pinned: "right",
-        },
-    ], [beneficiaryActions]);
+    const beneficiaryActions: ActionItem<Beneficiary>[] = useMemo(
+        () => [
+            {
+                label: "View Details",
+                icon: <Eye className="h-4 w-4" />,
+                onClick: row => setViewBeneficiary(row),
+            },
+            {
+                label: "Edit",
+                icon: <Edit className="h-4 w-4" />,
+                onClick: row => {
+                    setEditBeneficiary(row);
+                    setIsBeneficiaryFormOpen(true);
+                },
+            },
+        ],
+        []
+    );
+
+    const beneficiaryColumns = useMemo<ColDef<Beneficiary>[]>(
+        () => [
+            {
+                field: "name",
+                headerName: "Beneficiary Name",
+                sortable: true,
+                filter: true,
+                width: 200,
+            },
+            {
+                field: "accountNumber",
+                headerName: "Account Number",
+                sortable: true,
+                filter: true,
+                width: 180,
+            },
+            {
+                field: "ifsc",
+                headerName: "IFSC",
+                sortable: true,
+                filter: true,
+                width: 130,
+            },
+            {
+                field: "bankName",
+                headerName: "Bank Name",
+                sortable: true,
+                filter: true,
+                width: 200,
+            },
+            {
+                field: "createdAt",
+                headerName: "Created At",
+                sortable: true,
+                filter: true,
+                width: 140,
+                valueFormatter: p => (p.value ? formatDate(p.value) : "-"),
+            },
+            {
+                headerName: "Actions",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer<Beneficiary>(beneficiaryActions),
+                width: 120,
+                pinned: "right",
+            },
+        ],
+        [beneficiaryActions]
+    );
 
     const searchBox = (
         <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="text"
-                placeholder="Search by name, email, contact, mobile..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 w-64"
-            />
+            <Input type="text" placeholder="Search by name, email, contact, mobile..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
         </div>
     );
 
@@ -404,7 +408,7 @@ const VendorMasterListPage: React.FC = () => {
                 <CardDescription>Manage vendor/seller parties and project payment beneficiaries.</CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
-                <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "vendors" | "beneficiaries")}>
+                <Tabs value={activeTab} onValueChange={value => setActiveTab(value as "vendors" | "beneficiaries")}>
                     <TabsList className="m-auto">
                         <TabsTrigger value="vendors">Vendors</TabsTrigger>
                         <TabsTrigger value="beneficiaries" className="flex items-center gap-1">
@@ -416,9 +420,7 @@ const VendorMasterListPage: React.FC = () => {
                     <TabsContent value="vendors" className="m-0">
                         {activeTab === "vendors" && (
                             <>
-                                <div className="flex justify-end mb-4">
-                                    {searchBox}
-                                </div>
+                                <div className="flex justify-end mb-4">{searchBox}</div>
                                 {isPartiesLoading ? (
                                     <div className="py-8 text-center text-sm text-muted-foreground">Loading vendors...</div>
                                 ) : (
@@ -474,20 +476,16 @@ const VendorMasterListPage: React.FC = () => {
                 </Tabs>
             </CardContent>
 
-            {viewParty && (
-                <PartyViewDialog
-                    party={viewParty}
-                    open={!!viewParty}
-                    onClose={() => setViewParty(null)}
-                />
-            )}
+            {viewParty && <PartyViewDialog party={viewParty} open={!!viewParty} onClose={() => setViewParty(null)} />}
 
             {editParty && (
                 <PartyFormDialog
                     title="Edit Party"
                     description="Update party information"
                     open={!!editParty}
-                    onOpenChange={(open) => { if (!open) setEditParty(null); }}
+                    onOpenChange={open => {
+                        if (!open) setEditParty(null);
+                    }}
                     onSubmit={handleEditSubmit}
                     isLoading={updateMutation.isPending}
                     showAlias={editParty.source === "party"}
@@ -505,17 +503,11 @@ const VendorMasterListPage: React.FC = () => {
                 />
             )}
 
-            {viewBeneficiary && (
-                <BeneficiaryViewDialog
-                    beneficiary={viewBeneficiary}
-                    open={!!viewBeneficiary}
-                    onClose={() => setViewBeneficiary(null)}
-                />
-            )}
+            {viewBeneficiary && <BeneficiaryViewDialog beneficiary={viewBeneficiary} open={!!viewBeneficiary} onClose={() => setViewBeneficiary(null)} />}
 
             <BeneficiaryFormDialog
                 open={isBeneficiaryFormOpen}
-                onOpenChange={(open) => {
+                onOpenChange={open => {
                     if (!open) {
                         setEditBeneficiary(null);
                         setIsBeneficiaryFormOpen(false);
@@ -524,16 +516,18 @@ const VendorMasterListPage: React.FC = () => {
                 onSubmit={handleBeneficiarySubmit}
                 isLoading={createBeneficiaryMutation.isPending || updateBeneficiaryMutation.isPending}
                 title={editBeneficiary ? "Edit Beneficiary" : "Add Beneficiary"}
-                description={editBeneficiary
-                    ? "Update beneficiary bank account information"
-                    : "Add a beneficiary to use as the payment receiving bank account."}
-                initialValues={editBeneficiary ? {
-                    name: editBeneficiary.name || "",
-                    userId: editBeneficiary.userId ?? null,
-                    accountNumber: editBeneficiary.accountNumber || "",
-                    ifsc: editBeneficiary.ifsc || "",
-                    bankName: editBeneficiary.bankName || "",
-                } : undefined}
+                description={editBeneficiary ? "Update beneficiary bank account information" : "Add a beneficiary to use as the payment receiving bank account."}
+                initialValues={
+                    editBeneficiary
+                        ? {
+                              name: editBeneficiary.name || "",
+                              userId: editBeneficiary.userId ?? null,
+                              accountNumber: editBeneficiary.accountNumber || "",
+                              ifsc: editBeneficiary.ifsc || "",
+                              bankName: editBeneficiary.bankName || "",
+                          }
+                        : undefined
+                }
             />
         </Card>
     );

@@ -13,9 +13,7 @@ class CustomerService extends BaseApiService {
     }
 
     async getAll(search?: string): Promise<CustomerComplaintListItem[]> {
-        return this.get<CustomerComplaintListItem[]>(
-            search ? `?search=${encodeURIComponent(search)}` : "",
-        );
+        return this.get<CustomerComplaintListItem[]>(search ? `?search=${encodeURIComponent(search)}` : "");
     }
 
     async getById(id: number): Promise<CustomerComplaintDetail> {

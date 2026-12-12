@@ -1,33 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { ExtractionPreviewPanel } from './ExtractionPreviewPanel';
-import { realDualDocData } from './realExtractionData';
-import { extractFieldIndicators, populateFormFromExtraction } from '../helpers/tenderInfoSheet.autoExtract';
-import { AiIndicatorsContext, AiFieldIndicator } from '@/components/form/AiIndicatorsContext';
-import { Sparkles, Layers, FileText, CheckCircle2, CheckSquare, RefreshCw } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { pbgFormOptions, sdFormOptions, paymentModeOptions, type TenderInfoSheetFormValues } from '../helpers/tenderInfoSheet.types';
+import React, { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { ExtractionPreviewPanel } from "./ExtractionPreviewPanel";
+import { realDualDocData } from "./realExtractionData";
+import { extractFieldIndicators, populateFormFromExtraction } from "../helpers/tenderInfoSheet.autoExtract";
+import { AiIndicatorsContext, AiFieldIndicator } from "@/components/form/AiIndicatorsContext";
+import { Sparkles, Layers, FileText, CheckCircle2, CheckSquare, RefreshCw } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { MultiSelectField } from "@/components/form/MultiSelectField";
+import { pbgFormOptions, sdFormOptions, paymentModeOptions, type TenderInfoSheetFormValues } from "../helpers/tenderInfoSheet.types";
 
 export default function ExtractionPreviewDemoPage() {
-    const [activeTab, setActiveTab] = useState<'badges' | 'dropdowns' | 'split'>('dropdowns');
+    const [activeTab, setActiveTab] = useState<"badges" | "dropdowns" | "split">("dropdowns");
 
     // Build real indicators using extractFieldIndicators
-    const indicators = extractFieldIndicators(
-        realDualDocData.fields as any,
-        realDualDocData.missing_fields
-    );
+    const indicators = extractFieldIndicators(realDualDocData.fields as any, realDualDocData.missing_fields);
 
     const form = useForm<TenderInfoSheetFormValues>({
         defaultValues: {
             pbgForm: [],
             sdForm: [],
             emdModes: [],
-            pbgRequired: 'YES',
-            sdRequired: 'YES',
-            emdRequired: 'YES',
+            pbgRequired: "YES",
+            sdRequired: "YES",
+            emdRequired: "YES",
         },
     });
 
@@ -37,8 +34,8 @@ export default function ExtractionPreviewDemoPage() {
 
     const gailNoidaDocs = JSON.stringify({
         schemaVersion: 1,
-        mainTender: '/sample-tender.pdf',
-        atc: ['/sample-tender.pdf'],
+        mainTender: "/sample-tender.pdf",
+        atc: ["/sample-tender.pdf"],
         boq: null,
         otherDocuments: [],
     });
@@ -54,12 +51,8 @@ export default function ExtractionPreviewDemoPage() {
                                 <Sparkles className="h-4 w-4" />
                                 Interactive Citation Badges Environment
                             </div>
-                            <h1 className="text-2xl font-bold tracking-tight text-slate-100 mt-1">
-                                Form Field Confidence & Citation Badges
-                            </h1>
-                            <p className="text-sm text-slate-400 mt-1">
-                                Real unmocked extraction from GAIL Noida NIT + ATC. Click any badge to open its source citation popover.
-                            </p>
+                            <h1 className="text-2xl font-bold tracking-tight text-slate-100 mt-1">Form Field Confidence & Citation Badges</h1>
+                            <p className="text-sm text-slate-400 mt-1">Real unmocked extraction from GAIL Noida NIT + ATC. Click any badge to open its source citation popover.</p>
                         </div>
 
                         {/* View Switcher */}
@@ -67,11 +60,9 @@ export default function ExtractionPreviewDemoPage() {
                             <button
                                 type="button"
                                 id="tab-dropdowns"
-                                onClick={() => setActiveTab('dropdowns')}
+                                onClick={() => setActiveTab("dropdowns")}
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                    activeTab === 'dropdowns'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                                    activeTab === "dropdowns" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                                 }`}
                             >
                                 <CheckSquare className="h-3.5 w-3.5" />
@@ -81,11 +72,9 @@ export default function ExtractionPreviewDemoPage() {
                             <button
                                 type="button"
                                 id="tab-badges"
-                                onClick={() => setActiveTab('badges')}
+                                onClick={() => setActiveTab("badges")}
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                    activeTab === 'badges'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                                    activeTab === "badges" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                                 }`}
                             >
                                 <FileText className="h-3.5 w-3.5" />
@@ -95,11 +84,9 @@ export default function ExtractionPreviewDemoPage() {
                             <button
                                 type="button"
                                 id="tab-split"
-                                onClick={() => setActiveTab('split')}
+                                onClick={() => setActiveTab("split")}
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                    activeTab === 'split'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                                    activeTab === "split" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                                 }`}
                             >
                                 <Layers className="h-3.5 w-3.5" />
@@ -109,7 +96,7 @@ export default function ExtractionPreviewDemoPage() {
                     </div>
 
                     {/* Tab 0: Batch 1 Dropdowns Verification */}
-                    {activeTab === 'dropdowns' && (
+                    {activeTab === "dropdowns" && (
                         <div className="space-y-4">
                             <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-sm">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-slate-800/80 pb-4">
@@ -119,7 +106,9 @@ export default function ExtractionPreviewDemoPage() {
                                             Batch 1 Enum Dropdowns Verification (PBG Mode, SD Mode, EMD Mode)
                                         </h3>
                                         <p className="text-xs text-slate-400 mt-1">
-                                            Demonstrates normalized option codes (<code className="text-indigo-300">PBG</code>, <code className="text-indigo-300">BG</code>, <code className="text-indigo-300">DD</code>, <code className="text-indigo-300">FDR</code>, etc.) properly matching and populating frontend multi-select chips with human-readable labels.
+                                            Demonstrates normalized option codes (<code className="text-indigo-300">PBG</code>, <code className="text-indigo-300">BG</code>,{" "}
+                                            <code className="text-indigo-300">DD</code>, <code className="text-indigo-300">FDR</code>, etc.) properly matching and populating
+                                            frontend multi-select chips with human-readable labels.
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
@@ -141,9 +130,9 @@ export default function ExtractionPreviewDemoPage() {
                                             variant="secondary"
                                             className="h-8 text-xs bg-indigo-600 hover:bg-indigo-500 text-white"
                                             onClick={() => {
-                                                form.setValue('pbgForm', ['PBG', 'DD', 'FDR', 'SB']);
-                                                form.setValue('sdForm', ['PBG', 'DD']);
-                                                form.setValue('emdModes', ['BG', 'DD', 'BANK_TRANSFER', 'PORTAL']);
+                                                form.setValue("pbgForm", ["PBG", "DD", "FDR", "SB"]);
+                                                form.setValue("sdForm", ["PBG", "DD"]);
+                                                form.setValue("emdModes", ["BG", "DD", "BANK_TRANSFER", "PORTAL"]);
                                             }}
                                         >
                                             Select All Test Codes
@@ -163,7 +152,7 @@ export default function ExtractionPreviewDemoPage() {
                                                 control={form.control}
                                                 name="pbgForm"
                                                 label="PBG (in form of)"
-                                                options={pbgFormOptions.map((o) => ({
+                                                options={pbgFormOptions.map(o => ({
                                                     value: String(o.value),
                                                     label: o.label,
                                                 }))}
@@ -171,9 +160,7 @@ export default function ExtractionPreviewDemoPage() {
                                             />
                                             <div className="p-2.5 rounded bg-slate-900 border border-slate-800/80 text-[11px] text-slate-400 space-y-1">
                                                 <div className="text-slate-300 font-medium">Selected Codes (form value):</div>
-                                                <div className="font-mono text-indigo-300">
-                                                    {JSON.stringify(form.watch('pbgForm') || [])}
-                                                </div>
+                                                <div className="font-mono text-indigo-300">{JSON.stringify(form.watch("pbgForm") || [])}</div>
                                                 <div className="text-[10px] text-slate-500">
                                                     Source: &quot;Bank Guarantee&quot; normalized to &quot;PBG&quot; &rarr; displays &quot;Performance Bank Guarantee&quot; chip.
                                                 </div>
@@ -190,7 +177,7 @@ export default function ExtractionPreviewDemoPage() {
                                                 control={form.control}
                                                 name="sdForm"
                                                 label="SD (in form of)"
-                                                options={sdFormOptions.map((o) => ({
+                                                options={sdFormOptions.map(o => ({
                                                     value: String(o.value),
                                                     label: o.label,
                                                 }))}
@@ -198,12 +185,8 @@ export default function ExtractionPreviewDemoPage() {
                                             />
                                             <div className="p-2.5 rounded bg-slate-900 border border-slate-800/80 text-[11px] text-slate-400 space-y-1">
                                                 <div className="text-slate-300 font-medium">Selected Codes (form value):</div>
-                                                <div className="font-mono text-indigo-300">
-                                                    {JSON.stringify(form.watch('sdForm') || [])}
-                                                </div>
-                                                <div className="text-[10px] text-slate-500">
-                                                    Shares identical declarative mapping table with PBG Mode.
-                                                </div>
+                                                <div className="font-mono text-indigo-300">{JSON.stringify(form.watch("sdForm") || [])}</div>
+                                                <div className="text-[10px] text-slate-500">Shares identical declarative mapping table with PBG Mode.</div>
                                             </div>
                                         </div>
 
@@ -217,7 +200,7 @@ export default function ExtractionPreviewDemoPage() {
                                                 control={form.control}
                                                 name="emdModes"
                                                 label="EMD Mode"
-                                                options={paymentModeOptions.map((o) => ({
+                                                options={paymentModeOptions.map(o => ({
                                                     value: String(o.value),
                                                     label: o.label,
                                                 }))}
@@ -225,9 +208,7 @@ export default function ExtractionPreviewDemoPage() {
                                             />
                                             <div className="p-2.5 rounded bg-slate-900 border border-slate-800/80 text-[11px] text-slate-400 space-y-1">
                                                 <div className="text-slate-300 font-medium">Selected Codes (form value):</div>
-                                                <div className="font-mono text-indigo-300">
-                                                    {JSON.stringify(form.watch('emdModes') || [])}
-                                                </div>
+                                                <div className="font-mono text-indigo-300">{JSON.stringify(form.watch("emdModes") || [])}</div>
                                                 <div className="text-[10px] text-slate-500">
                                                     Uses &quot;BG&quot; (Bank Guarantee) rather than &quot;PBG&quot; to match EMD options.
                                                 </div>
@@ -240,7 +221,7 @@ export default function ExtractionPreviewDemoPage() {
                     )}
 
                     {/* Tab 1: Form Field Badges */}
-                    {activeTab === 'badges' && (
+                    {activeTab === "badges" && (
                         <div className="space-y-4">
                             <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-sm">
                                 <h3 className="font-semibold text-slate-200 text-sm mb-1 flex items-center gap-2">
@@ -257,18 +238,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 PBG Percentage (%)
-                                                <AiFieldIndicator indicator={indicators['pbgPercentage']} />
+                                                <AiFieldIndicator indicator={indicators["pbgPercentage"]} />
                                             </label>
                                             <span className="text-[10px] text-amber-400 font-mono">has_conflict: true</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            value="5"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            Conflict between Main Tender (5%) and ATC (3%). Click badge to view comparison.
-                                        </p>
+                                        <Input readOnly value="5" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono" />
+                                        <p className="text-[10px] text-slate-500">Conflict between Main Tender (5%) and ATC (3%). Click badge to view comparison.</p>
                                     </div>
 
                                     {/* 2. High Confidence Field with Citation (EMD Amount) */}
@@ -276,18 +251,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 EMD Amount (₹)
-                                                <AiFieldIndicator indicator={indicators['emdAmount']} />
+                                                <AiFieldIndicator indicator={indicators["emdAmount"]} />
                                             </label>
                                             <span className="text-[10px] text-emerald-400 font-mono">Page 5</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            value="2,00,000"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            High confidence citation from Page 5 with multi-schedule summation.
-                                        </p>
+                                        <Input readOnly value="2,00,000" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono" />
+                                        <p className="text-[10px] text-slate-500">High confidence citation from Page 5 with multi-schedule summation.</p>
                                     </div>
 
                                     {/* 3. AI Fallback Field without Page Citation (orderValue1) */}
@@ -295,18 +264,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 Past Order Value 1 (Single Order)
-                                                <AiFieldIndicator indicator={indicators['orderValue1']} />
+                                                <AiFieldIndicator indicator={indicators["orderValue1"]} />
                                             </label>
                                             <span className="text-[10px] text-purple-400 font-mono">No direct citation</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            value="80% of Estimated Tender Value"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            AI-resolved reasoning across tender clauses without a single direct page quote.
-                                        </p>
+                                        <Input readOnly value="80% of Estimated Tender Value" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono" />
+                                        <p className="text-[10px] text-slate-500">AI-resolved reasoning across tender clauses without a single direct page quote.</p>
                                     </div>
 
                                     {/* 4. Missing in PDF Field (tenderFeeAmount) */}
@@ -314,18 +277,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 Tender Fee Amount (₹)
-                                                <AiFieldIndicator indicator={indicators['tenderFeeAmount']} />
+                                                <AiFieldIndicator indicator={indicators["tenderFeeAmount"]} />
                                             </label>
                                             <span className="text-[10px] text-red-400 font-mono">Not found</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            placeholder="—"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-400 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            Missing in uploaded document; requires manual entry.
-                                        </p>
+                                        <Input readOnly placeholder="—" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-400 font-mono" />
+                                        <p className="text-[10px] text-slate-500">Missing in uploaded document; requires manual entry.</p>
                                     </div>
 
                                     {/* 5. ATC Overridden Field (deliveryTimeSupply) */}
@@ -333,18 +290,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 Delivery Time (Supply)
-                                                <AiFieldIndicator indicator={indicators['deliveryTimeSupply']} />
+                                                <AiFieldIndicator indicator={indicators["deliveryTimeSupply"]} />
                                             </label>
                                             <span className="text-[10px] text-emerald-400 font-mono">ATC Sourced</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            value="15 Days"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            Overridden by buyer ATC document clause with citation.
-                                        </p>
+                                        <Input readOnly value="15 Days" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono" />
+                                        <p className="text-[10px] text-slate-500">Overridden by buyer ATC document clause with citation.</p>
                                     </div>
 
                                     {/* 6. Net Worth Value (AI Fallback) */}
@@ -352,18 +303,12 @@ export default function ExtractionPreviewDemoPage() {
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-medium text-slate-200 flex items-center">
                                                 Net Worth Criteria
-                                                <AiFieldIndicator indicator={indicators['netWorthCriteria']} />
+                                                <AiFieldIndicator indicator={indicators["netWorthCriteria"]} />
                                             </label>
                                             <span className="text-[10px] text-purple-400 font-mono">AI Fallback</span>
                                         </div>
-                                        <Input
-                                            readOnly
-                                            value="Positive Net Worth required"
-                                            className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono"
-                                        />
-                                        <p className="text-[10px] text-slate-500">
-                                            AI-resolved BEC requirement without direct quote.
-                                        </p>
+                                        <Input readOnly value="Positive Net Worth required" className="h-8 text-xs bg-slate-950 border-slate-800 text-slate-200 font-mono" />
+                                        <p className="text-[10px] text-slate-500">AI-resolved BEC requirement without direct quote.</p>
                                     </div>
                                 </div>
                             </div>
@@ -371,7 +316,7 @@ export default function ExtractionPreviewDemoPage() {
                     )}
 
                     {/* Tab 2: Split-Screen Panel */}
-                    {activeTab === 'split' && (
+                    {activeTab === "split" && (
                         <ExtractionPreviewPanel
                             fields={realDualDocData.fields as any}
                             selfClassifiedAtc={false}

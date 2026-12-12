@@ -33,30 +33,32 @@ const StatusPage = () => {
         status: null,
     });
 
-    const statusActions = ([
-        {
-            label: "View",
-            onClick: row => setViewState({ open: true, status: row }),
-        },
-        {
-            label: "Edit",
-            onClick: row => setDrawerState({ open: true, status: row }),
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (!confirm(`Delete status "${row.name}"?`)) {
-                    return;
-                }
-                try {
-                    await deleteStatus.mutateAsync(row.id);
-                } catch (err) {
-                    console.error("Delete failed", err);
-                }
+    const statusActions = (
+        [
+            {
+                label: "View",
+                onClick: row => setViewState({ open: true, status: row }),
             },
-        },
-    ] as ActionItem<Status>[]).filter(action => canWriteMasterData || action.label === "View");
+            {
+                label: "Edit",
+                onClick: row => setDrawerState({ open: true, status: row }),
+            },
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (!confirm(`Delete status "${row.name}"?`)) {
+                        return;
+                    }
+                    try {
+                        await deleteStatus.mutateAsync(row.id);
+                    } catch (err) {
+                        console.error("Delete failed", err);
+                    }
+                },
+            },
+        ] as ActionItem<Status>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const colDefs: ColDef<Status>[] = [
         { field: "id", headerName: "ID", width: 80 },

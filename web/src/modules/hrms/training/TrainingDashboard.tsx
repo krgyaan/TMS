@@ -54,30 +54,27 @@ const TrainingDashboard = () => {
             isPublished: v.isPublished,
             reactions: (v as any).reactions || { helpful: 0, important: 0, confusing: 0 },
             thumbnailPath: v.thumbnailPath,
-            videoUrl: v.videoUrl ?? ""
+            videoUrl: v.videoUrl ?? "",
         }));
     }, [rawVideos, progressList]);
 
-    const kpis = useMemo(() => ({
-        totalCourses: videos.length,
-        totalViews: videos.reduce((acc, v) => acc + v.views, 0),
-        avgCompletion: progressList.length > 0
-            ? Math.round(progressList.reduce((acc, p) => acc + p.progress, 0) / progressList.length)
-            : 0,
-        activeLearners: new Set(progressList.map(p => p.userName)).size,
-    }), [videos, progressList]);
+    const kpis = useMemo(
+        () => ({
+            totalCourses: videos.length,
+            totalViews: videos.reduce((acc, v) => acc + v.views, 0),
+            avgCompletion: progressList.length > 0 ? Math.round(progressList.reduce((acc, p) => acc + p.progress, 0) / progressList.length) : 0,
+            activeLearners: new Set(progressList.map(p => p.userName)).size,
+        }),
+        [videos, progressList]
+    );
 
     const filteredVideos = useMemo(() => {
-        return videos.filter(v =>
-            v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            v.category.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+        return videos.filter(v => v.title.toLowerCase().includes(searchQuery.toLowerCase()) || v.category.toLowerCase().includes(searchQuery.toLowerCase()));
     }, [videos, searchQuery]);
 
     const groupedProgress = useMemo(() => {
         const filtered = progressList.filter(p => {
-            const matchesSearch = p.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                p.videoTitle.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesSearch = p.userName.toLowerCase().includes(searchQuery.toLowerCase()) || p.videoTitle.toLowerCase().includes(searchQuery.toLowerCase());
             const matchesDept = deptFilter === "All" || p.dept === deptFilter;
             return matchesSearch && matchesDept;
         });
@@ -108,17 +105,11 @@ const TrainingDashboard = () => {
     };
 
     const toggleUserAccordion = (userName: string) => {
-        setExpandedUsers(prev => prev.includes(userName) ? prev.filter(u => u !== userName) : [...prev, userName]);
+        setExpandedUsers(prev => (prev.includes(userName) ? prev.filter(u => u !== userName) : [...prev, userName]));
     };
 
     if (previewVideo) {
-        return (
-            <VideoPlayerView
-                activeVideo={previewVideo}
-                onBack={() => setPreviewVideo(null)}
-                isAdmin={true}
-            />
-        );
+        return <VideoPlayerView activeVideo={previewVideo} onBack={() => setPreviewVideo(null)} isAdmin={true} />;
     }
 
     return (
@@ -135,18 +126,11 @@ const TrainingDashboard = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button
-                        onClick={() => navigate(paths.hrms.uploadVideo)}
-                        className="rounded-lg px-5 py-2.5 flex items-center gap-2"
-                    >
+                    <Button onClick={() => navigate(paths.hrms.uploadVideo)} className="rounded-lg px-5 py-2.5 flex items-center gap-2">
                         <Plus className="h-4 w-4" />
                         Upload Video
                     </Button>
-                    <Button
-                        onClick={() => navigate(paths.hrms.assignCourse)}
-                        variant="outline"
-                        className="rounded-lg px-5 py-2.5 flex items-center gap-2"
-                    >
+                    <Button onClick={() => navigate(paths.hrms.assignCourse)} variant="outline" className="rounded-lg px-5 py-2.5 flex items-center gap-2">
                         <UserPlus className="h-4 w-4" />
                         Assign Course
                     </Button>
@@ -159,7 +143,7 @@ const TrainingDashboard = () => {
                 {/* Tabs */}
                 <div className="my-5">
                     <div className="flex-none m-auto mb-4">
-                        <Tabs value={currentTab} onValueChange={(value) => setActiveTab(value as TrainingTab)} className="w-full m-auto">
+                        <Tabs value={currentTab} onValueChange={value => setActiveTab(value as TrainingTab)} className="w-full m-auto">
                             <div className="flex-none m-auto mb-4">
                                 <TabsList>
                                     <TabsTrigger value="courses" className="rounded-lg font-semibold text-sm py-2.5">

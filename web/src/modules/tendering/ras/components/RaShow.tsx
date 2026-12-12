@@ -1,13 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Gavel, CheckCircle2, XCircle, Clock } from 'lucide-react';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import type { RaDashboardRow } from '../helpers/reverseAuction.types';
-import { fileUploadService } from '@/services/api/file-upload.service';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Gavel, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import type { RaDashboardRow } from "../helpers/reverseAuction.types";
+import { fileUploadService } from "@/services/api/file-upload.service";
 
-import { useReverseAuctionByTender } from '@/hooks/api/useReverseAuctions';
+import { useReverseAuctionByTender } from "@/hooks/api/useReverseAuctions";
 
 interface RaShowProps {
     ra?: RaDashboardRow & {
@@ -30,31 +30,26 @@ interface RaShowProps {
 
 const getStatusVariant = (status: string): string => {
     switch (status) {
-        case 'Under Evaluation':
-            return 'secondary';
-        case 'RA Scheduled':
-            return 'info';
-        case 'RA Started':
-            return 'warning';
-        case 'RA Ended':
-            return 'outline';
-        case 'Won':
-            return 'success';
-        case 'Lost':
-        case 'Lost - H1 Elimination':
-        case 'Disqualified':
-            return 'destructive';
+        case "Under Evaluation":
+            return "secondary";
+        case "RA Scheduled":
+            return "info";
+        case "RA Started":
+            return "warning";
+        case "RA Ended":
+            return "outline";
+        case "Won":
+            return "success";
+        case "Lost":
+        case "Lost - H1 Elimination":
+        case "Disqualified":
+            return "destructive";
         default:
-            return 'secondary';
+            return "secondary";
     }
 };
 
-export function RaShow({
-    ra: initialRa,
-    tenderId,
-    isLoading: initialLoading = false,
-    className = '',
-}: RaShowProps) {
+export function RaShow({ ra: initialRa, tenderId, isLoading: initialLoading = false, className = "" }: RaShowProps) {
     const { data: fetchedRa, isLoading: fetchLoading } = useReverseAuctionByTender(tenderId ?? 0);
 
     const ra = initialRa || fetchedRa;
@@ -81,20 +76,18 @@ export function RaShow({
         return (
             <Card className={className}>
                 <CardContent className="p-8">
-                    <div className="flex items-center justify-center text-muted-foreground">
-                        No Reverse Auction data found.
-                    </div>
+                    <div className="flex items-center justify-center text-muted-foreground">No Reverse Auction data found.</div>
                 </CardContent>
             </Card>
         );
     }
 
-    const isQualified = ra.technicallyQualified === 'Yes';
-    const isDisqualified = ra.technicallyQualified === 'No';
+    const isQualified = ra.technicallyQualified === "Yes";
+    const isDisqualified = ra.technicallyQualified === "No";
     const hasResult = !!ra.raResult;
 
-    const raStatus = 'raStatus' in ra ? ra.raStatus : ra.status;
-    const tenderStatus = 'tenderStatus' in ra ? ra.tenderStatus : ra.status;
+    const raStatus = "raStatus" in ra ? ra.raStatus : ra.status;
+    const tenderStatus = "tenderStatus" in ra ? ra.tenderStatus : ra.status;
 
     return (
         <Card className={className}>
@@ -115,61 +108,29 @@ export function RaShow({
                                 </td>
                             </tr>
                             <tr className="hover:bg-muted/30 transition-colors">
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground w-1/4">
-                                    Tender No
-                                </td>
-                                <td className="px-4 py-3 text-sm font-semibold w-1/4">
-                                    {ra.tenderNo || '—'}
-                                </td>
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground w-1/4">
-                                    Tender Name
-                                </td>
-                                <td className="px-4 py-3 text-sm w-1/4">
-                                    {ra.tenderName || '—'}
-                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground w-1/4">Tender No</td>
+                                <td className="px-4 py-3 text-sm font-semibold w-1/4">{ra.tenderNo || "—"}</td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground w-1/4">Tender Name</td>
+                                <td className="px-4 py-3 text-sm w-1/4">{ra.tenderName || "—"}</td>
                             </tr>
                             <tr className="hover:bg-muted/30 transition-colors">
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Team Member
-                                </td>
-                                <td className="px-4 py-3 text-sm">
-                                    {ra.teamMemberName || '—'}
-                                </td>
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Item
-                                </td>
-                                <td className="px-4 py-3 text-sm">
-                                    {ra.itemName || '—'}
-                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Team Member</td>
+                                <td className="px-4 py-3 text-sm">{ra.teamMemberName || "—"}</td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Item</td>
+                                <td className="px-4 py-3 text-sm">{ra.itemName || "—"}</td>
                             </tr>
                             <tr className="hover:bg-muted/30 transition-colors">
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Bid Submission Date
-                                </td>
-                                <td className="px-4 py-3 text-sm">
-                                    {ra.bidSubmissionDate ? formatDateTime(ra.bidSubmissionDate) : '—'}
-                                </td>
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Tender Value
-                                </td>
-                                <td className="px-4 py-3 text-sm font-semibold">
-                                    {ra.tenderValue ? formatINR(parseFloat(ra.tenderValue)) : '—'}
-                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Bid Submission Date</td>
+                                <td className="px-4 py-3 text-sm">{ra.bidSubmissionDate ? formatDateTime(ra.bidSubmissionDate) : "—"}</td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Tender Value</td>
+                                <td className="px-4 py-3 text-sm font-semibold">{ra.tenderValue ? formatINR(parseFloat(ra.tenderValue)) : "—"}</td>
                             </tr>
                             <tr className="hover:bg-muted/30 transition-colors">
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Tender Status
-                                </td>
-                                <td className="px-4 py-3 text-sm">
-                                    {tenderStatus || '—'}
-                                </td>
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    RA Status
-                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Tender Status</td>
+                                <td className="px-4 py-3 text-sm">{tenderStatus || "—"}</td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA Status</td>
                                 <td className="px-4 py-3">
-                                    <Badge variant={getStatusVariant(raStatus) as any}>
-                                        {raStatus}
-                                    </Badge>
+                                    <Badge variant={getStatusVariant(raStatus) as any}>{raStatus}</Badge>
                                 </td>
                             </tr>
 
@@ -180,9 +141,7 @@ export function RaShow({
                                 </td>
                             </tr>
                             <tr className="hover:bg-muted/30 transition-colors">
-                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                    Technically Qualified
-                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Technically Qualified</td>
                                 <td className="px-4 py-3" colSpan={3}>
                                     {isQualified ? (
                                         <Badge variant="success" className="gap-1">
@@ -204,9 +163,7 @@ export function RaShow({
                             </tr>
                             {isDisqualified && ra.disqualificationReason && (
                                 <tr className="hover:bg-muted/30 transition-colors">
-                                    <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                        Disqualification Reason
-                                    </td>
+                                    <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Disqualification Reason</td>
                                     <td className="px-4 py-3 text-sm break-words" colSpan={3}>
                                         {ra.disqualificationReason}
                                     </td>
@@ -222,15 +179,9 @@ export function RaShow({
                                         </td>
                                     </tr>
                                     <tr className="hover:bg-muted/30 transition-colors">
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            Number of Qualified Parties
-                                        </td>
-                                        <td className="px-4 py-3 text-sm">
-                                            {ra.qualifiedPartiesCount || '—'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            Qualified Parties Names
-                                        </td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Number of Qualified Parties</td>
+                                        <td className="px-4 py-3 text-sm">{ra.qualifiedPartiesCount || "—"}</td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Qualified Parties Names</td>
                                         <td className="px-4 py-3 text-sm">
                                             {ra.qualifiedPartiesNames && ra.qualifiedPartiesNames.length > 0 ? (
                                                 <div className="flex flex-wrap gap-1">
@@ -241,7 +192,7 @@ export function RaShow({
                                                     ))}
                                                 </div>
                                             ) : (
-                                                '—'
+                                                "—"
                                             )}
                                         </td>
                                     </tr>
@@ -257,18 +208,10 @@ export function RaShow({
                                         </td>
                                     </tr>
                                     <tr className="hover:bg-muted/30 transition-colors">
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            RA Start Time
-                                        </td>
-                                        <td className="px-4 py-3 text-sm">
-                                            {ra.raStartTime ? formatDateTime(ra.raStartTime) : '—'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            RA End Time
-                                        </td>
-                                        <td className="px-4 py-3 text-sm">
-                                            {ra.raEndTime ? formatDateTime(ra.raEndTime) : '—'}
-                                        </td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA Start Time</td>
+                                        <td className="px-4 py-3 text-sm">{ra.raStartTime ? formatDateTime(ra.raStartTime) : "—"}</td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA End Time</td>
+                                        <td className="px-4 py-3 text-sm">{ra.raEndTime ? formatDateTime(ra.raEndTime) : "—"}</td>
                                     </tr>
                                 </>
                             )}
@@ -282,50 +225,30 @@ export function RaShow({
                                         </td>
                                     </tr>
                                     <tr className="hover:bg-muted/30 transition-colors">
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            Result
-                                        </td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Result</td>
                                         <td className="px-4 py-3">
                                             <Badge
                                                 variant={
-                                                    ra.raResult === 'Won'
-                                                        ? 'success'
-                                                        : ra.raResult === 'Lost' || ra.raResult === 'H1 Elimination'
-                                                        ? 'destructive'
-                                                        : 'secondary'
+                                                    ra.raResult === "Won" ? "success" : ra.raResult === "Lost" || ra.raResult === "H1 Elimination" ? "destructive" : "secondary"
                                                 }
                                             >
                                                 {ra.raResult}
                                             </Badge>
                                         </td>
-                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                            VE L1 at Start
-                                        </td>
-                                        <td className="px-4 py-3 text-sm">
-                                            {ra.veL1AtStart || '—'}
-                                        </td>
+                                        <td className="px-4 py-3 text-sm font-medium text-muted-foreground">VE L1 at Start</td>
+                                        <td className="px-4 py-3 text-sm">{ra.veL1AtStart || "—"}</td>
                                     </tr>
                                     {(ra.raStartPrice || ra.raClosePrice) && (
                                         <tr className="hover:bg-muted/30 transition-colors">
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                RA Start Price
-                                            </td>
-                                            <td className="px-4 py-3 text-sm font-semibold">
-                                                {ra.raStartPrice ? formatINR(parseFloat(ra.raStartPrice)) : '—'}
-                                            </td>
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                RA Close Price
-                                            </td>
-                                            <td className="px-4 py-3 text-sm font-semibold">
-                                                {ra.raClosePrice ? formatINR(parseFloat(ra.raClosePrice)) : '—'}
-                                            </td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA Start Price</td>
+                                            <td className="px-4 py-3 text-sm font-semibold">{ra.raStartPrice ? formatINR(parseFloat(ra.raStartPrice)) : "—"}</td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA Close Price</td>
+                                            <td className="px-4 py-3 text-sm font-semibold">{ra.raClosePrice ? formatINR(parseFloat(ra.raClosePrice)) : "—"}</td>
                                         </tr>
                                     )}
                                     {ra.raCloseTime && (
                                         <tr className="hover:bg-muted/30 transition-colors">
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                RA Close Time
-                                            </td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">RA Close Time</td>
                                             <td className="px-4 py-3 text-sm" colSpan={3}>
                                                 {formatDateTime(ra.raCloseTime)}
                                             </td>
@@ -335,9 +258,7 @@ export function RaShow({
                             )}
 
                             {/* Screenshots */}
-                            {(ra.screenshotQualifiedParties ||
-                                ra.screenshotDecrements ||
-                                ra.finalResultScreenshot) && (
+                            {(ra.screenshotQualifiedParties || ra.screenshotDecrements || ra.finalResultScreenshot) && (
                                 <>
                                     <tr className="bg-muted/50">
                                         <td colSpan={4} className="px-4 py-3 font-semibold text-sm">
@@ -346,9 +267,7 @@ export function RaShow({
                                     </tr>
                                     {ra.screenshotQualifiedParties && (
                                         <tr className="hover:bg-muted/30 transition-colors">
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                Qualified Parties Screenshot
-                                            </td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Qualified Parties Screenshot</td>
                                             <td className="px-4 py-3 text-sm" colSpan={3}>
                                                 <a
                                                     href={fileUploadService.getFileUrl(ra.screenshotQualifiedParties)}
@@ -363,9 +282,7 @@ export function RaShow({
                                     )}
                                     {ra.screenshotDecrements && (
                                         <tr className="hover:bg-muted/30 transition-colors">
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                Decrements Screenshot
-                                            </td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Decrements Screenshot</td>
                                             <td className="px-4 py-3 text-sm" colSpan={3}>
                                                 <a
                                                     href={fileUploadService.getFileUrl(ra.screenshotDecrements)}
@@ -380,9 +297,7 @@ export function RaShow({
                                     )}
                                     {ra.finalResultScreenshot && (
                                         <tr className="hover:bg-muted/30 transition-colors">
-                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
-                                                Final Result Screenshot
-                                            </td>
+                                            <td className="px-4 py-3 text-sm font-medium text-muted-foreground">Final Result Screenshot</td>
                                             <td className="px-4 py-3 text-sm" colSpan={3}>
                                                 <a
                                                     href={fileUploadService.getFileUrl(ra.finalResultScreenshot)}

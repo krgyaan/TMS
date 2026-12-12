@@ -49,7 +49,7 @@ const AssignCoursePage = () => {
                 views: progressList.filter(p => p.videoTitle === v.title).length,
                 status: v.status,
             })),
-        [rawVideos, progressList],
+        [rawVideos, progressList]
     );
 
     const employees = useMemo<EmployeeRow[]>(
@@ -61,7 +61,7 @@ const AssignCoursePage = () => {
                 designation: e.designation || "Staff",
                 avatar: getInitials(e.name).slice(0, 2),
             })),
-        [dbEmployees],
+        [dbEmployees]
     );
 
     const readyVideos = useMemo(() => videos.filter(v => v.status === "ready"), [videos]);
@@ -74,19 +74,19 @@ const AssignCoursePage = () => {
                 searchText: video.category,
                 sublabel: (
                     <span className="flex items-center gap-2 flex-wrap">
-                        <Badge className={`text-[8px] font-bold px-1.5 py-0 rounded-md border ${getCategoryColor(video.category)}`}>
-                            {video.category}
-                        </Badge>
+                        <Badge className={`text-[8px] font-bold px-1.5 py-0 rounded-md border ${getCategoryColor(video.category)}`}>{video.category}</Badge>
                         <span className="flex items-center gap-1">
-                            <Clock className="h-2 w-2" />{video.duration}
+                            <Clock className="h-2 w-2" />
+                            {video.duration}
                         </span>
                         <span className="flex items-center gap-1">
-                            <Eye className="h-2 w-2" />{video.views} views
+                            <Eye className="h-2 w-2" />
+                            {video.views} views
                         </span>
                     </span>
                 ),
             })),
-        [readyVideos],
+        [readyVideos]
     );
 
     const employeeOptions = useMemo<MultiSelectOption[]>(
@@ -104,17 +104,23 @@ const AssignCoursePage = () => {
                     </span>
                 ),
             })),
-        [employees],
+        [employees]
     );
 
     const handleToggleEmployee = (id: number) => {
-        setSelectedEmployeeIds(prev => prev.includes(id) ? prev.filter(empId => empId !== id) : [...prev, id]);
+        setSelectedEmployeeIds(prev => (prev.includes(id) ? prev.filter(empId => empId !== id) : [...prev, id]));
     };
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        if (selectedVideoIds.length === 0) { toast.error("Please select at least one course."); return; }
-        if (selectedEmployeeIds.length === 0) { toast.error("Please select at least one employee."); return; }
+        if (selectedVideoIds.length === 0) {
+            toast.error("Please select at least one course.");
+            return;
+        }
+        if (selectedEmployeeIds.length === 0) {
+            toast.error("Please select at least one employee.");
+            return;
+        }
 
         assignMutation.mutate(
             { videoIds: selectedVideoIds, userIds: selectedEmployeeIds },
@@ -124,7 +130,7 @@ const AssignCoursePage = () => {
                     setSelectedVideoIds([]);
                     setSelectedEmployeeIds([]);
                 },
-            },
+            }
         );
     };
 
@@ -142,11 +148,7 @@ const AssignCoursePage = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button
-                        variant="outline"
-                        onClick={() => navigate(paths.hrms.trainingDashboard)}
-                        className="rounded-lg px-5 py-2.5 flex items-center gap-2"
-                    >
+                    <Button variant="outline" onClick={() => navigate(paths.hrms.trainingDashboard)} className="rounded-lg px-5 py-2.5 flex items-center gap-2">
                         <ArrowLeft className="h-4 w-4" />
                         Back to Training
                     </Button>
@@ -158,22 +160,16 @@ const AssignCoursePage = () => {
                 <div className="flex items-center gap-3 mb-6">
                     <div className="flex items-center gap-1.5 border px-3 py-1.5 rounded-xl">
                         <Film className="h-3 w-3 text-primary" />
-                        <span className="text-[10px] font-bold text-muted-foreground">
-                            {readyVideos.length} courses available
-                        </span>
+                        <span className="text-[10px] font-bold text-muted-foreground">{readyVideos.length} courses available</span>
                     </div>
                     <div className="flex items-center gap-1.5 border px-3 py-1.5 rounded-xl">
                         <Users className="h-3 w-3 text-violet-500" />
-                        <span className="text-[10px] font-bold text-muted-foreground">
-                            {employees.length} team members
-                        </span>
+                        <span className="text-[10px] font-bold text-muted-foreground">{employees.length} team members</span>
                     </div>
                     {selectedEmployeeIds.length > 0 && (
                         <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/15 px-3 py-1.5 rounded-xl">
                             <CheckCircle2 className="h-3 w-3 text-primary" />
-                            <span className="text-[10px] font-bold text-primary">
-                                {selectedEmployeeIds.length} selected
-                            </span>
+                            <span className="text-[10px] font-bold text-primary">{selectedEmployeeIds.length} selected</span>
                         </div>
                     )}
                 </div>
@@ -186,139 +182,131 @@ const AssignCoursePage = () => {
                 ) : (
                     <form onSubmit={handleSubmit} className="space-y-5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 items-start">
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-3">
-                                <Label className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
-                                    <Video className="h-3 w-3" />
-                                    Select Training Courses
-                                    <span className="text-destructive">*</span>
-                                </Label>
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-3">
+                                    <Label className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
+                                        <Video className="h-3 w-3" />
+                                        Select Training Courses
+                                        <span className="text-destructive">*</span>
+                                    </Label>
+                                    {selectedVideoIds.length > 0 && <span className="text-[10px] font-bold text-primary">{selectedVideoIds.length} selected</span>}
+                                </div>
+
+                                <MultiSelectDropdown
+                                    options={courseOptions}
+                                    value={selectedVideoIds}
+                                    onChange={setSelectedVideoIds}
+                                    placeholder="Select training courses..."
+                                    searchPlaceholder="Search courses by title or category..."
+                                    emptyText="No ready courses available to assign."
+                                    selectedNoun="course"
+                                    disabled={readyVideos.length === 0}
+                                />
+
                                 {selectedVideoIds.length > 0 && (
-                                    <span className="text-[10px] font-bold text-primary">
-                                        {selectedVideoIds.length} selected
-                                    </span>
+                                    <div className="bg-primary/[0.03] border border-primary/10 rounded-xl p-3">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Selected Courses</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedVideoIds([])}
+                                                className="text-[9px] text-muted-foreground hover:text-primary font-semibold underline underline-offset-2"
+                                            >
+                                                Clear all
+                                            </button>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1">
+                                            {selectedVideoIds.map(id => {
+                                                const course = videos.find(v => v.id === id);
+                                                if (!course) return null;
+                                                return (
+                                                    <Badge
+                                                        key={id}
+                                                        className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1 cursor-default"
+                                                    >
+                                                        <span className="h-4 w-4 rounded bg-primary/20 flex items-center justify-center">
+                                                            <Film className="h-2 w-2" />
+                                                        </span>
+                                                        {course.title}
+                                                        <button
+                                                            type="button"
+                                                            onClick={e => {
+                                                                e.stopPropagation();
+                                                                setSelectedVideoIds(prev => prev.filter(vId => vId !== id));
+                                                            }}
+                                                            className="hover:text-destructive transition-colors"
+                                                        >
+                                                            <X className="h-2 w-2" />
+                                                        </button>
+                                                    </Badge>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
                                 )}
                             </div>
 
-                            <MultiSelectDropdown
-                                options={courseOptions}
-                                value={selectedVideoIds}
-                                onChange={setSelectedVideoIds}
-                                placeholder="Select training courses..."
-                                searchPlaceholder="Search courses by title or category..."
-                                emptyText="No ready courses available to assign."
-                                selectedNoun="course"
-                                disabled={readyVideos.length === 0}
-                            />
-
-                            {selectedVideoIds.length > 0 && (
-                                <div className="bg-primary/[0.03] border border-primary/10 rounded-xl p-3">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                                            Selected Courses
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedVideoIds([])}
-                                            className="text-[9px] text-muted-foreground hover:text-primary font-semibold underline underline-offset-2"
-                                        >
-                                            Clear all
-                                        </button>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1">
-                                        {selectedVideoIds.map(id => {
-                                            const course = videos.find(v => v.id === id);
-                                            if (!course) return null;
-                                            return (
-                                                <Badge
-                                                    key={id}
-                                                    className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1 cursor-default"
-                                                >
-                                                    <span className="h-4 w-4 rounded bg-primary/20 flex items-center justify-center">
-                                                        <Film className="h-2 w-2" />
-                                                    </span>
-                                                    {course.title}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => { e.stopPropagation(); setSelectedVideoIds(prev => prev.filter(vId => vId !== id)); }}
-                                                        className="hover:text-destructive transition-colors"
-                                                    >
-                                                        <X className="h-2 w-2" />
-                                                    </button>
-                                                </Badge>
-                                            );
-                                        })}
-                                    </div>
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-3">
+                                    <Label className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
+                                        <Users className="h-3 w-3" />
+                                        Select Team Members
+                                        <span className="text-destructive">*</span>
+                                    </Label>
+                                    {selectedEmployeeIds.length > 0 && <span className="text-[10px] font-bold text-primary">{selectedEmployeeIds.length} selected</span>}
                                 </div>
-                            )}
-                        </div>
 
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-3">
-                                <Label className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
-                                    <Users className="h-3 w-3" />
-                                    Select Team Members
-                                    <span className="text-destructive">*</span>
-                                </Label>
+                                <MultiSelectDropdown
+                                    options={employeeOptions}
+                                    value={selectedEmployeeIds}
+                                    onChange={setSelectedEmployeeIds}
+                                    placeholder="Select team members..."
+                                    searchPlaceholder="Search by name, department or designation..."
+                                    emptyText="No team members found."
+                                    selectedNoun="member"
+                                    disabled={employees.length === 0}
+                                />
+
                                 {selectedEmployeeIds.length > 0 && (
-                                    <span className="text-[10px] font-bold text-primary">
-                                        {selectedEmployeeIds.length} selected
-                                    </span>
+                                    <div className="bg-primary/[0.03] border border-primary/10 rounded-xl p-3">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Selected Members</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedEmployeeIds([])}
+                                                className="text-[9px] text-muted-foreground hover:text-primary font-semibold underline underline-offset-2"
+                                            >
+                                                Clear all
+                                            </button>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1">
+                                            {selectedEmployeeIds.map(id => {
+                                                const emp = employees.find(e => e.id === id);
+                                                if (!emp) return null;
+                                                return (
+                                                    <Badge
+                                                        key={id}
+                                                        className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1 cursor-default"
+                                                    >
+                                                        <span className="h-4 w-4 rounded bg-primary/20 flex items-center justify-center text-[7px] font-bold">{emp.avatar}</span>
+                                                        {emp.name}
+                                                        <button
+                                                            type="button"
+                                                            onClick={e => {
+                                                                e.stopPropagation();
+                                                                handleToggleEmployee(id);
+                                                            }}
+                                                            className="hover:text-destructive transition-colors"
+                                                        >
+                                                            <X className="h-2 w-2" />
+                                                        </button>
+                                                    </Badge>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
                                 )}
                             </div>
-
-                            <MultiSelectDropdown
-                                options={employeeOptions}
-                                value={selectedEmployeeIds}
-                                onChange={setSelectedEmployeeIds}
-                                placeholder="Select team members..."
-                                searchPlaceholder="Search by name, department or designation..."
-                                emptyText="No team members found."
-                                selectedNoun="member"
-                                disabled={employees.length === 0}
-                            />
-
-{selectedEmployeeIds.length > 0 && (
-                                <div className="bg-primary/[0.03] border border-primary/10 rounded-xl p-3">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                                            Selected Members
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedEmployeeIds([])}
-                                            className="text-[9px] text-muted-foreground hover:text-primary font-semibold underline underline-offset-2"
-                                        >
-                                            Clear all
-                                        </button>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1">
-                                        {selectedEmployeeIds.map(id => {
-                                            const emp = employees.find(e => e.id === id);
-                                            if (!emp) return null;
-                                            return (
-                                                <Badge
-                                                    key={id}
-                                                    className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1 cursor-default"
-                                                >
-                                                    <span className="h-4 w-4 rounded bg-primary/20 flex items-center justify-center text-[7px] font-bold">
-                                                        {emp.avatar}
-                                                    </span>
-                                                    {emp.name}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => { e.stopPropagation(); handleToggleEmployee(id); }}
-                                                        className="hover:text-destructive transition-colors"
-                                                    >
-                                                        <X className="h-2 w-2" />
-                                                    </button>
-                                                </Badge>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
                         </div>
 
                         <div className="flex items-center justify-between pt-3 border-t">
@@ -326,19 +314,13 @@ const AssignCoursePage = () => {
                                 {!selectedVideoIds.length && !selectedEmployeeIds.length
                                     ? "Select courses and team members to assign"
                                     : !selectedVideoIds.length
-                                        ? "Select at least one course"
-                                        : selectedEmployeeIds.length === 0
-                                            ? "Select at least one team member"
-                                            : `Ready to assign ${selectedVideoIds.length} course${selectedVideoIds.length > 1 ? "s" : ""} to ${selectedEmployeeIds.length} member${selectedEmployeeIds.length > 1 ? "s" : ""}`
-                                }
+                                      ? "Select at least one course"
+                                      : selectedEmployeeIds.length === 0
+                                        ? "Select at least one team member"
+                                        : `Ready to assign ${selectedVideoIds.length} course${selectedVideoIds.length > 1 ? "s" : ""} to ${selectedEmployeeIds.length} member${selectedEmployeeIds.length > 1 ? "s" : ""}`}
                             </p>
                             <div className="flex items-center gap-3">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => navigate(paths.hrms.trainingDashboard)}
-                                    className="rounded-xl h-10 px-5 text-sm font-semibold"
-                                >
+                                <Button type="button" variant="ghost" onClick={() => navigate(paths.hrms.trainingDashboard)} className="rounded-xl h-10 px-5 text-sm font-semibold">
                                     Cancel
                                 </Button>
                                 <Button

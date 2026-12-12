@@ -1,7 +1,7 @@
 import { useParams } from "react-router-dom";
-import { useWoContactsByBasicDetail } from '@/hooks/api/useWoContacts';
-import { useKickoffMeetingByWoId } from '@/hooks/api/useKickoffMeeting';
-import { useWoDetailById } from '@/hooks/api/useWoDetails';
+import { useWoContactsByBasicDetail } from "@/hooks/api/useWoContacts";
+import { useKickoffMeetingByWoId } from "@/hooks/api/useKickoffMeeting";
+import { useWoDetailById } from "@/hooks/api/useWoDetails";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WoKickoffMeeting } from "./components/KickOffForm";
 
@@ -25,14 +25,7 @@ const KickOffCreatePage = () => {
         );
     }
 
-    return (
-        <WoKickoffMeeting
-            kickoffData={kickoffData}
-            woContactsData={woContactsData}
-            woDetailId={woDetailId}
-            woBasicDetailId={woBasicDetailId!}
-        />
-    );
+    return <WoKickoffMeeting kickoffData={kickoffData} woContactsData={woContactsData} woDetailId={woDetailId} woBasicDetailId={woBasicDetailId!} />;
 };
 
 export default KickOffCreatePage;

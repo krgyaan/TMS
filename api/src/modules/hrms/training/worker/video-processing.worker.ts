@@ -14,7 +14,6 @@ import * as path from "path";
 import * as fs from "fs";
 import { startHeartbeat } from "@/infra/queue/worker-heartbeat";
 
-
 @Injectable()
 export class VideoProcessingWorker implements OnModuleInit {
     constructor(
@@ -24,8 +23,8 @@ export class VideoProcessingWorker implements OnModuleInit {
     ) {}
 
     onModuleInit() {
-        const host = this.configService.get<string>('redis.host');
-        const port = this.configService.get<number>('redis.port');
+        const host = this.configService.get<string>("redis.host");
+        const port = this.configService.get<number>("redis.port");
 
         startHeartbeat({ key: "worker:video-processing", host, port, queue: "video-processing-queue" });
 
@@ -94,7 +93,9 @@ export class VideoProcessingWorker implements OnModuleInit {
                         });
                         try {
                             fs.unlinkSync(processedPath);
-                        } catch { /* ignore */ }
+                        } catch {
+                            /* ignore */
+                        }
                     }
 
                     // ── Generate thumbnail ─────────────────────────────────────────
@@ -105,17 +106,14 @@ export class VideoProcessingWorker implements OnModuleInit {
 
                     const thumbnailFilename = `thumb-${videoId}-${Date.now()}.jpg`;
                     // Capture frame at 10% of video duration (min 2s), but never past the end
-                    const seekTime = Math.min(
-                        Math.max(2, Math.floor(durationSeconds * 0.1)),
-                        Math.max(0, durationSeconds - 1),
-                    );
+                    const seekTime = Math.min(Math.max(2, Math.floor(durationSeconds * 0.1)), Math.max(0, durationSeconds - 1));
                     const sourcePath = normalizedPath || filepath;
 
                     await new Promise<void>((resolveThumb, rejectThumb) => {
                         ffmpeg(sourcePath)
                             .seekInput(seekTime)
                             .frames(1)
-                            .size("640x?")      // 640px wide, keep aspect ratio
+                            .size("640x?") // 640px wide, keep aspect ratio
                             .output(path.join(thumbnailDir, thumbnailFilename))
                             .on("end", () => resolveThumb())
                             .on("error", (err: Error) => rejectThumb(err))
@@ -135,9 +133,7 @@ export class VideoProcessingWorker implements OnModuleInit {
                             thumbnailPath,
                             status: "ready",
                             updatedAt: new Date(),
-                            ...(normalizedPath && normalizedSize !== undefined
-                                ? { filepath: normalizedPath, filename: processedFilename, filesize: normalizedSize }
-                                : {}),
+                            ...(normalizedPath && normalizedSize !== undefined ? { filepath: normalizedPath, filename: processedFilename, filesize: normalizedSize } : {}),
                         })
                         .where(eq(trainingVideos.id, videoId));
 

@@ -27,12 +27,7 @@ export default function LeadEditPage() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
                     Lead not found or failed to load.
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="ml-4"
-                        onClick={() => navigate(paths.crm.happyCalling)}
-                    >
+                    <Button variant="outline" size="sm" className="ml-4" onClick={() => navigate(paths.crm.happyCalling)}>
                         Back to List
                     </Button>
                 </AlertDescription>

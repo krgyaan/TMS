@@ -1,32 +1,12 @@
 import { memo, useCallback, useState } from "react";
-import {
-    ArrowLeft,
-    Calendar,
-    CheckCircle2,
-    Edit,
-    FileText,
-    Lock,
-    MessageSquare,
-    PhoneCall,
-    RotateCcw,
-    Star,
-    XCircle,
-} from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Edit, FileText, Lock, MessageSquare, PhoneCall, RotateCcw, Star, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { canViewStageFeedback } from "../permissions";
-import type {
-    Candidate,
-    RecruitmentRole,
-    Referral,
-    Vacancy,
-} from "../types";
-import {
-    formatAmountOrPlaceholder,
-    formatDdMmYyyy,
-} from "../utils";
+import type { Candidate, RecruitmentRole, Referral, Vacancy } from "../types";
+import { formatAmountOrPlaceholder, formatDdMmYyyy } from "../utils";
 import { ActivityLogList } from "./ActivityLogList";
 import type { CandidateStageDrawerState } from "./CandidateStageDrawers";
 import type { CandidateStepperDrawerState } from "./CandidateStepperDrawer";
@@ -69,10 +49,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
     const [showReopenInput, setShowReopenInput] = useState(false);
     const [reopenReason, setReopenReason] = useState("");
 
-    const canSeeScreeningFeedback = canViewStageFeedback(
-        activeRole,
-        "Screening"
-    );
+    const canSeeScreeningFeedback = canViewStageFeedback(activeRole, "Screening");
 
     const handleConfirmReopen = useCallback(
         (e: React.FormEvent) => {
@@ -96,12 +73,8 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                     </Button>
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-bold text-primary">
-                                {candidate.candidateCode}
-                            </span>
-                            <h2 className="text-lg font-semibold">
-                                {candidate.candidateName}
-                            </h2>
+                            <span className="font-mono text-sm font-bold text-primary">{candidate.candidateCode}</span>
+                            <h2 className="text-lg font-semibold">{candidate.candidateName}</h2>
                             <StatusPill status={candidate.currentStatus} />
                             {candidate.isClosed && (
                                 <Badge variant="destructive" className="text-[10px]">
@@ -115,14 +88,8 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                             )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Applied Role:{" "}
-                            <strong>
-                                {vacancy
-                                    ? `${vacancy.vacancyCode} — ${candidate.appliedRole}`
-                                    : candidate.appliedRole}
-                            </strong>{" "}
-                            · Source: <strong>{candidate.source}</strong> · Next Action:{" "}
-                            <strong>{candidate.nextAction}</strong>
+                            Applied Role: <strong>{vacancy ? `${vacancy.vacancyCode} — ${candidate.appliedRole}` : candidate.appliedRole}</strong> · Source:{" "}
+                            <strong>{candidate.source}</strong> · Next Action: <strong>{candidate.nextAction}</strong>
                         </p>
                     </div>
                 </div>
@@ -172,11 +139,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                                 <PhoneCall className="mr-1.5 h-4 w-4" />
                                 Log Call (Step 3)
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => onSendWhatsApp(candidate)}
-                            >
+                            <Button size="sm" variant="secondary" onClick={() => onSendWhatsApp(candidate)}>
                                 <MessageSquare className="mr-1.5 h-4 w-4" />
                                 Send WhatsApp
                             </Button>
@@ -184,11 +147,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                     )}
 
                     {canManage && candidate.isClosed && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowReopenInput(v => !v)}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => setShowReopenInput(v => !v)}>
                             <RotateCcw className="mr-1.5 h-4 w-4" />
                             Reopen Candidate
                         </Button>
@@ -197,10 +156,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             </div>
 
             {showReopenInput && (
-                <form
-                    onSubmit={handleConfirmReopen}
-                    className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-3"
-                >
+                <form onSubmit={handleConfirmReopen} className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-3">
                     <Input
                         className="flex-1"
                         value={reopenReason}
@@ -211,12 +167,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                     <Button type="submit" size="sm" disabled={!reopenReason.trim()}>
                         Confirm Reopen
                     </Button>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowReopenInput(false)}
-                    >
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setShowReopenInput(false)}>
                         Cancel
                     </Button>
                 </form>
@@ -225,9 +176,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             {/* Quick Stage Flow Actions (Steps 4 to 10) */}
             {!candidate.isClosed && onOpenStageDrawer && activeRole !== "Leadership" && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/15 px-3.5 py-2.5">
-                    <span className="text-xs font-semibold text-muted-foreground">
-                        Recruitment Pipeline Steps (4–10):
-                    </span>
+                    <span className="text-xs font-semibold text-muted-foreground">Recruitment Pipeline Steps (4–10):</span>
                     <div className="flex flex-wrap items-center gap-1.5">
                         {activeRole === "HR" && (
                             <Button
@@ -307,24 +256,23 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                                 >
                                     Step 8: Joining &amp; Docs
                                 </Button>
-                                {candidate.source === "Employee Referral" &&
-                                    referral && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 text-xs"
-                                            onClick={() =>
-                                                onOpenStageDrawer({
-                                                    type: "step-9-referral",
-                                                    referral,
-                                                    candidate,
-                                                })
-                                            }
-                                        >
-                                            Step 9: Referral
-                                        </Button>
-                                    )}
+                                {candidate.source === "Employee Referral" && referral && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-xs"
+                                        onClick={() =>
+                                            onOpenStageDrawer({
+                                                type: "step-9-referral",
+                                                referral,
+                                                candidate,
+                                            })
+                                        }
+                                    >
+                                        Step 9: Referral
+                                    </Button>
+                                )}
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -349,106 +297,59 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            1. Candidate Profile &amp; CV
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">1. Candidate Profile &amp; CV</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Contact No. (WhatsApp)
-                                </div>
-                                <div className="mt-0.5 font-mono font-semibold">
-                                    {candidate.contactNo}
-                                </div>
+                                <div className="text-xs text-muted-foreground">Contact No. (WhatsApp)</div>
+                                <div className="mt-0.5 font-mono font-semibold">{candidate.contactNo}</div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
                                 <div className="text-xs text-muted-foreground">Email</div>
-                                <div className="mt-0.5 truncate font-medium">
-                                    {candidate.email}
+                                <div className="mt-0.5 truncate font-medium">{candidate.email}</div>
+                            </div>
+                            <div className="rounded-md border bg-muted/20 p-2.5">
+                                <div className="text-xs text-muted-foreground">Date Added</div>
+                                <div className="mt-0.5 font-semibold">{formatDdMmYyyy(candidate.startDate)}</div>
+                            </div>
+                            <div className="rounded-md border bg-muted/20 p-2.5">
+                                <div className="text-xs text-muted-foreground">Employer &amp; Designation</div>
+                                <div className="mt-0.5 font-semibold">{candidate.designation}</div>
+                                <div className="text-xs text-muted-foreground">
+                                    {candidate.employer} {candidate.companyTurnover ? `(T.O.: ${candidate.companyTurnover})` : ""}
                                 </div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Date Added
-                                </div>
-                                <div className="mt-0.5 font-semibold">
-                                    {formatDdMmYyyy(candidate.startDate)}
-                                </div>
+                                <div className="text-xs text-muted-foreground">Experience &amp; Education</div>
+                                <div className="mt-0.5 font-semibold">{candidate.experience} Years</div>
+                                <div className="text-xs text-muted-foreground">{candidate.education || "—"}</div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Employer &amp; Designation
-                                </div>
-                                <div className="mt-0.5 font-semibold">
-                                    {candidate.designation}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                    {candidate.employer}{" "}
-                                    {candidate.companyTurnover
-                                        ? `(T.O.: ${candidate.companyTurnover})`
-                                        : ""}
-                                </div>
+                                <div className="text-xs text-muted-foreground">Annual Salary</div>
+                                <div className="mt-0.5 font-semibold">{formatAmountOrPlaceholder(candidate.annualSalary, candidate.isSample)}</div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Experience &amp; Education
-                                </div>
-                                <div className="mt-0.5 font-semibold">
-                                    {candidate.experience} Years
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                    {candidate.education || "—"}
-                                </div>
-                            </div>
-                            <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Annual Salary
-                                </div>
-                                <div className="mt-0.5 font-semibold">
-                                    {formatAmountOrPlaceholder(
-                                        candidate.annualSalary,
-                                        candidate.isSample
-                                    )}
-                                </div>
-                            </div>
-                            <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Current / Preferred Location
-                                </div>
+                                <div className="text-xs text-muted-foreground">Current / Preferred Location</div>
                                 <div className="mt-0.5 font-medium">
-                                    {candidate.currentLocation} →{" "}
-                                    {candidate.preferredLocation}
+                                    {candidate.currentLocation} → {candidate.preferredLocation}
                                 </div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    Source &amp; Referrer
-                                </div>
-                                <div className="mt-0.5 font-medium">
-                                    {candidate.source}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                    Referrer: {candidate.referrer}
-                                </div>
+                                <div className="text-xs text-muted-foreground">Source &amp; Referrer</div>
+                                <div className="mt-0.5 font-medium">{candidate.source}</div>
+                                <div className="text-xs text-muted-foreground">Referrer: {candidate.referrer}</div>
                             </div>
                             <div className="rounded-md border bg-muted/20 p-2.5">
-                                <div className="text-xs text-muted-foreground">
-                                    CV Document
-                                </div>
+                                <div className="text-xs text-muted-foreground">CV Document</div>
                                 <div className="mt-0.5 flex items-center gap-1.5 truncate">
                                     {candidate.cvFileName ? (
                                         <>
                                             <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
-                                            <span className="truncate font-mono text-xs font-medium">
-                                                {candidate.cvFileName}
-                                            </span>
+                                            <span className="truncate font-mono text-xs font-medium">{candidate.cvFileName}</span>
                                         </>
                                     ) : (
-                                        <span className="text-muted-foreground">
-                                            No CV attached
-                                        </span>
+                                        <span className="text-muted-foreground">No CV attached</span>
                                     )}
                                 </div>
                             </div>
@@ -459,48 +360,30 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                 {/* 2. Screening Scores (Role-gated per Section 6) */}
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            2. Screening &amp; Relevance Scores
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">2. Screening &amp; Relevance Scores</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {!canSeeScreeningFeedback ? (
                             <div className="flex items-center gap-2 rounded-md border border-dashed p-4 text-xs text-muted-foreground">
                                 <Lock className="h-4 w-4 shrink-0" />
-                                <span>
-                                    Screening ratings and remarks are visible only to HR.
-                                </span>
+                                <span>Screening ratings and remarks are visible only to HR.</span>
                             </div>
                         ) : !candidate.screening ? (
-                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
-                                Profile not yet scored in Step 2.
-                            </div>
+                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">Profile not yet scored in Step 2.</div>
                         ) : (
                             <div className="space-y-3 text-sm">
                                 <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2.5">
-                                    <span className="text-xs text-muted-foreground">
-                                        Overall Relevance Score
-                                    </span>
-                                    <span className="text-lg font-bold tabular-nums text-primary">
-                                        {candidate.screening.overallScore.toFixed(1)} / 5.0
-                                    </span>
+                                    <span className="text-xs text-muted-foreground">Overall Relevance Score</span>
+                                    <span className="text-lg font-bold tabular-nums text-primary">{candidate.screening.overallScore.toFixed(1)} / 5.0</span>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                                     <div className="rounded border p-2">
-                                        <div className="text-muted-foreground">
-                                            Primary Relevance
-                                        </div>
-                                        <div className="mt-0.5 font-semibold">
-                                            {candidate.screening.primaryRelevance} / 5
-                                        </div>
+                                        <div className="text-muted-foreground">Primary Relevance</div>
+                                        <div className="mt-0.5 font-semibold">{candidate.screening.primaryRelevance} / 5</div>
                                     </div>
                                     <div className="rounded border p-2">
-                                        <div className="text-muted-foreground">
-                                            Secondary Relevance
-                                        </div>
-                                        <div className="mt-0.5 font-semibold">
-                                            {candidate.screening.secondaryRelevance} / 5
-                                        </div>
+                                        <div className="text-muted-foreground">Secondary Relevance</div>
+                                        <div className="mt-0.5 font-semibold">{candidate.screening.secondaryRelevance} / 5</div>
                                     </div>
                                 </div>
                                 <div className="flex items-center justify-between text-xs">
@@ -515,9 +398,7 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                                 )}
                                 {candidate.screening.rejectionReason && (
                                     <div className="rounded border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-destructive">
-                                        <span className="font-semibold">
-                                            Rejection Reason:{" "}
-                                        </span>
+                                        <span className="font-semibold">Rejection Reason: </span>
                                         {candidate.screening.rejectionReason}
                                     </div>
                                 )}
@@ -531,73 +412,39 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            3. Screening Call History ({candidate.callLogs.length})
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">3. Screening Call History ({candidate.callLogs.length})</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {candidate.callLogs.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
-                                No screening calls logged yet.
-                            </div>
+                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">No screening calls logged yet.</div>
                         ) : (
                             <div className="space-y-2.5">
                                 {candidate.callLogs.map(call => (
-                                    <div
-                                        key={call.id}
-                                        className="rounded-md border bg-muted/15 p-3 text-xs space-y-1.5"
-                                    >
+                                    <div key={call.id} className="rounded-md border bg-muted/15 p-3 text-xs space-y-1.5">
                                         <div className="flex items-center justify-between">
-                                            <span className="font-semibold">
-                                                {formatDdMmYyyy(call.callDate)}
-                                            </span>
+                                            <span className="font-semibold">{formatDdMmYyyy(call.callDate)}</span>
                                             <StatusPill status={call.outcome} />
                                         </div>
-                                        {canSeeScreeningFeedback && call.remarks && (
-                                            <p className="text-muted-foreground">
-                                                {call.remarks}
-                                            </p>
+                                        {canSeeScreeningFeedback && call.remarks && <p className="text-muted-foreground">{call.remarks}</p>}
+                                        {call.outcome === "Call Back" && call.callbackDate && (
+                                            <div className="flex items-center gap-1.5 text-primary font-medium">
+                                                <Calendar className="h-3.5 w-3.5" />
+                                                Callback: {formatDdMmYyyy(call.callbackDate)} at {call.callbackTime || "11:00"}
+                                            </div>
                                         )}
-                                        {call.outcome === "Call Back" &&
-                                            call.callbackDate && (
-                                                <div className="flex items-center gap-1.5 text-primary font-medium">
-                                                    <Calendar className="h-3.5 w-3.5" />
-                                                    Callback:{" "}
-                                                    {formatDdMmYyyy(call.callbackDate)} at{" "}
-                                                    {call.callbackTime || "11:00"}
-                                                </div>
-                                            )}
                                         {call.outcome === "Interested" && (
                                             <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-muted-foreground">
                                                 <div>
-                                                    Current Salary:{" "}
-                                                    <strong>
-                                                        {formatAmountOrPlaceholder(
-                                                            call.currentSalary,
-                                                            candidate.isSample
-                                                        )}
-                                                    </strong>
+                                                    Current Salary: <strong>{formatAmountOrPlaceholder(call.currentSalary, candidate.isSample)}</strong>
                                                 </div>
                                                 <div>
-                                                    Expected Salary:{" "}
-                                                    <strong>
-                                                        {formatAmountOrPlaceholder(
-                                                            call.expectedSalary,
-                                                            candidate.isSample
-                                                        )}
-                                                    </strong>
+                                                    Expected Salary: <strong>{formatAmountOrPlaceholder(call.expectedSalary, candidate.isSample)}</strong>
                                                 </div>
                                                 <div>
-                                                    Notice:{" "}
-                                                    <strong>
-                                                        {call.noticePeriod || "—"}
-                                                    </strong>
+                                                    Notice: <strong>{call.noticePeriod || "—"}</strong>
                                                 </div>
                                                 <div>
-                                                    Reason:{" "}
-                                                    <strong>
-                                                        {call.reasonForChange || "—"}
-                                                    </strong>
+                                                    Reason: <strong>{call.reasonForChange || "—"}</strong>
                                                 </div>
                                             </div>
                                         )}
@@ -611,112 +458,74 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
                 {/* 4. Each Interview Round (Ratings & remarks visible only to HR and people in that stage) */}
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            4. Interview Rounds ({candidate.interviews.length})
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">4. Interview Rounds ({candidate.interviews.length})</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {candidate.interviews.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
-                                No interview rounds scheduled yet.
-                            </div>
+                            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">No interview rounds scheduled yet.</div>
                         ) : (
                             <div className="space-y-2.5">
                                 {candidate.interviews.map(int => {
-                                    const canSeeRoundFeedback = canViewStageFeedback(
-                                        activeRole,
-                                        int.round
-                                    );
-                                    const decision =
-                                        int.hrRecommendation ||
-                                        int.technicalRecommendation ||
-                                        int.directorDecision;
+                                    const canSeeRoundFeedback = canViewStageFeedback(activeRole, int.round);
+                                    const decision = int.hrRecommendation || int.technicalRecommendation || int.directorDecision;
 
                                     return (
-                                        <div
-                                            key={int.id}
-                                            className="rounded-md border bg-muted/15 p-3 text-xs space-y-1.5"
-                                        >
+                                        <div key={int.id} className="rounded-md border bg-muted/15 p-3 text-xs space-y-1.5">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <div>
                                                     <Badge variant="outline" className="mr-1.5">
                                                         {int.round} Round
                                                     </Badge>
                                                     <span className="font-semibold">
-                                                        {formatDdMmYyyy(int.interviewDate)}{" "}
-                                                        at {int.interviewTime}
+                                                        {formatDdMmYyyy(int.interviewDate)} at {int.interviewTime}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-1.5">
                                                     <StatusPill status={int.status} />
-                                                    {decision && (
-                                                        <StatusPill status={decision} />
-                                                    )}
+                                                    {decision && <StatusPill status={decision} />}
                                                 </div>
                                             </div>
                                             <div className="text-muted-foreground">
-                                                Interviewer:{" "}
-                                                <strong className="text-foreground">
-                                                    {int.interviewer}
-                                                </strong>{" "}
-                                                · Mode: {int.mode || "Offline"}
+                                                Interviewer: <strong className="text-foreground">{int.interviewer}</strong> · Mode: {int.mode || "Offline"}
                                             </div>
 
                                             {!canSeeRoundFeedback ? (
                                                 <div className="flex items-center gap-1.5 rounded border border-dashed px-2.5 py-1.5 text-[11px] text-muted-foreground">
                                                     <Lock className="h-3.5 w-3.5" />
-                                                    Ratings and remarks restricted to HR and{" "}
-                                                    {int.round} stage interviewer.
+                                                    Ratings and remarks restricted to HR and {int.round} stage interviewer.
                                                 </div>
                                             ) : (
                                                 <>
                                                     {int.round === "Technical" ? (
                                                         <div className="grid grid-cols-3 gap-2 pt-1">
                                                             <div className="rounded border bg-background p-1.5">
-                                                                <span className="text-muted-foreground">
-                                                                    Technical:
-                                                                </span>{" "}
+                                                                <span className="text-muted-foreground">Technical:</span>{" "}
                                                                 <strong>
                                                                     {int.technicalRating ?? "—"}
                                                                     /5
                                                                 </strong>
                                                             </div>
                                                             <div className="rounded border bg-background p-1.5">
-                                                                <span className="text-muted-foreground">
-                                                                    Comm:
-                                                                </span>{" "}
+                                                                <span className="text-muted-foreground">Comm:</span>{" "}
                                                                 <strong>
-                                                                    {int.communicationRating ??
-                                                                        "—"}
+                                                                    {int.communicationRating ?? "—"}
                                                                     /5
                                                                 </strong>
                                                             </div>
                                                             <div className="rounded border bg-background p-1.5">
-                                                                <span className="text-muted-foreground">
-                                                                    Domain:
-                                                                </span>{" "}
+                                                                <span className="text-muted-foreground">Domain:</span>{" "}
                                                                 <strong>
-                                                                    {int.domainKnowledgeRating ??
-                                                                        "—"}
+                                                                    {int.domainKnowledgeRating ?? "—"}
                                                                     /5
                                                                 </strong>
                                                             </div>
                                                         </div>
                                                     ) : (
                                                         <div className="pt-0.5">
-                                                            Overall Rating:{" "}
-                                                            <strong>
-                                                                {int.overallRating
-                                                                    ? `${int.overallRating} / 5`
-                                                                    : "Pending"}
-                                                            </strong>
+                                                            Overall Rating: <strong>{int.overallRating ? `${int.overallRating} / 5` : "Pending"}</strong>
                                                         </div>
                                                     )}
-                                                    {int.remarks && (
-                                                        <p className="rounded border bg-background p-2 text-muted-foreground">
-                                                            {int.remarks}
-                                                        </p>
-                                                    )}
+                                                    {int.remarks && <p className="rounded border bg-background p-2 text-muted-foreground">{int.remarks}</p>}
                                                 </>
                                             )}
                                         </div>
@@ -732,77 +541,41 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            5. Offer &amp; Joining
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">5. Offer &amp; Joining</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3 text-xs">
                         {!candidate.offer ? (
-                            <div className="rounded-md border border-dashed p-3 text-center text-muted-foreground">
-                                No offer letter released yet.
-                            </div>
+                            <div className="rounded-md border border-dashed p-3 text-center text-muted-foreground">No offer letter released yet.</div>
                         ) : (
                             <div className="rounded-md border bg-muted/20 p-3 space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                    <span className="font-semibold">
-                                        {candidate.offer.offeredPosition}
-                                    </span>
-                                    <StatusPill
-                                        status={candidate.offer.candidateResponse}
-                                    />
+                                    <span className="font-semibold">{candidate.offer.offeredPosition}</span>
+                                    <StatusPill status={candidate.offer.candidateResponse} />
                                 </div>
                                 <div>
-                                    Offered Salary:{" "}
-                                    <strong>
-                                        {formatAmountOrPlaceholder(
-                                            candidate.offer.offeredSalary,
-                                            candidate.isSample
-                                        )}
-                                    </strong>
+                                    Offered Salary: <strong>{formatAmountOrPlaceholder(candidate.offer.offeredSalary, candidate.isSample)}</strong>
                                 </div>
                                 <div>
-                                    Joining Date:{" "}
-                                    <strong>
-                                        {formatDdMmYyyy(candidate.offer.joiningDate)}
-                                    </strong>{" "}
-                                    · Expiry:{" "}
-                                    {formatDdMmYyyy(candidate.offer.offerExpiryDate)}
+                                    Joining Date: <strong>{formatDdMmYyyy(candidate.offer.joiningDate)}</strong> · Expiry: {formatDdMmYyyy(candidate.offer.offerExpiryDate)}
                                 </div>
-                                {candidate.offer.offerLetterFileName && (
-                                    <div className="font-mono text-[11px] text-primary">
-                                        {candidate.offer.offerLetterFileName}
-                                    </div>
-                                )}
+                                {candidate.offer.offerLetterFileName && <div className="font-mono text-[11px] text-primary">{candidate.offer.offerLetterFileName}</div>}
                             </div>
                         )}
 
                         {candidate.joining && (
                             <div className="rounded-md border bg-muted/20 p-3 space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="font-mono font-bold text-primary">
-                                        {candidate.joining.employeeId}
-                                    </span>
+                                    <span className="font-mono font-bold text-primary">{candidate.joining.employeeId}</span>
                                     <StatusPill status={candidate.joining.joiningStatus} />
                                 </div>
                                 <div>
-                                    Dept: <strong>{candidate.joining.department}</strong> ·
-                                    Manager:{" "}
-                                    <strong>{candidate.joining.reportingManager}</strong>
+                                    Dept: <strong>{candidate.joining.department}</strong> · Manager: <strong>{candidate.joining.reportingManager}</strong>
                                 </div>
                                 <div className="space-y-1 pt-1">
-                                    <div className="font-semibold text-muted-foreground">
-                                        Documents Checklist:
-                                    </div>
+                                    <div className="font-semibold text-muted-foreground">Documents Checklist:</div>
                                     {candidate.joining.documentsSubmitted.map(doc => (
-                                        <div
-                                            key={doc.key}
-                                            className="flex items-center gap-1.5"
-                                        >
-                                            {doc.submitted ? (
-                                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                            ) : (
-                                                <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
-                                            )}
+                                        <div key={doc.key} className="flex items-center gap-1.5">
+                                            {doc.submitted ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
                                             <span>{doc.label}</span>
                                         </div>
                                     ))}
@@ -814,52 +587,31 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
 
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            6. Referral Status
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">6. Referral Status</CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs">
                         {candidate.source !== "Employee Referral" || !referral ? (
                             <div className="rounded-md border border-dashed p-4 text-center text-muted-foreground">
-                                Not an Employee Referral candidate (Source:{" "}
-                                {candidate.source}).
+                                Not an Employee Referral candidate (Source: {candidate.source}).
                             </div>
                         ) : (
                             <div className="rounded-md border bg-muted/20 p-3 space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="font-semibold">
-                                        Referrer: {referral.referrer}
-                                    </span>
+                                    <span className="font-semibold">Referrer: {referral.referrer}</span>
                                     <StatusPill status={referral.paymentStatus} />
                                 </div>
                                 <div>
-                                    Referral Amount:{" "}
-                                    <strong>
-                                        {formatAmountOrPlaceholder(
-                                            referral.referralAmount,
-                                            referral.isSample
-                                        )}
-                                    </strong>
+                                    Referral Amount: <strong>{formatAmountOrPlaceholder(referral.referralAmount, referral.isSample)}</strong>
                                 </div>
                                 <div>
-                                    Payment Due Date (Joining + 90d):{" "}
-                                    <strong>
-                                        {formatDdMmYyyy(referral.paymentDueDate)}
-                                    </strong>
+                                    Payment Due Date (Joining + 90d): <strong>{formatDdMmYyyy(referral.paymentDueDate)}</strong>
                                 </div>
                                 {referral.paymentDate && (
                                     <div>
-                                        Paid On:{" "}
-                                        <strong>
-                                            {formatDdMmYyyy(referral.paymentDate)}
-                                        </strong>
+                                        Paid On: <strong>{formatDdMmYyyy(referral.paymentDate)}</strong>
                                     </div>
                                 )}
-                                {referral.remarks && (
-                                    <p className="text-muted-foreground">
-                                        {referral.remarks}
-                                    </p>
-                                )}
+                                {referral.remarks && <p className="text-muted-foreground">{referral.remarks}</p>}
                             </div>
                         )}
                     </CardContent>
@@ -867,34 +619,21 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
 
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-semibold">
-                            7. Messages Sent ({candidate.messagesSent.length})
-                        </CardTitle>
+                        <CardTitle className="text-sm font-semibold">7. Messages Sent ({candidate.messagesSent.length})</CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs">
                         {candidate.messagesSent.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-4 text-center text-muted-foreground">
-                                No WhatsApp or Email messages sent yet.
-                            </div>
+                            <div className="rounded-md border border-dashed p-4 text-center text-muted-foreground">No WhatsApp or Email messages sent yet.</div>
                         ) : (
                             <div className="space-y-2">
                                 {candidate.messagesSent.map(msg => (
-                                    <div
-                                        key={msg.id}
-                                        className="rounded border bg-muted/15 p-2.5 space-y-1"
-                                    >
+                                    <div key={msg.id} className="rounded border bg-muted/15 p-2.5 space-y-1">
                                         <div className="flex items-center justify-between">
                                             <Badge variant="outline">{msg.channel}</Badge>
-                                            <span className="text-[11px] text-muted-foreground">
-                                                {formatDdMmYyyy(msg.sentAt)}
-                                            </span>
+                                            <span className="text-[11px] text-muted-foreground">{formatDdMmYyyy(msg.sentAt)}</span>
                                         </div>
-                                        <div className="font-semibold">
-                                            {msg.templateTitle}
-                                        </div>
-                                        <p className="text-muted-foreground line-clamp-3">
-                                            {msg.body}
-                                        </p>
+                                        <div className="font-semibold">{msg.templateTitle}</div>
+                                        <p className="text-muted-foreground line-clamp-3">{msg.body}</p>
                                     </div>
                                 ))}
                             </div>
@@ -906,16 +645,10 @@ export const CandidateDetailPage = memo(function CandidateDetailPage({
             {/* 8. Activity Log */}
             <Card>
                 <CardHeader className="pb-3">
-                    <CardTitle className="text-sm font-semibold">
-                        8. Activity Log (Newest First · DD.MM.YY: Initials: Note)
-                    </CardTitle>
+                    <CardTitle className="text-sm font-semibold">8. Activity Log (Newest First · DD.MM.YY: Initials: Note)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <ActivityLogList
-                        logs={candidate.activityLog}
-                        canAddNote={canManage && !candidate.isClosed}
-                        onAddNote={onAddNote}
-                    />
+                    <ActivityLogList logs={candidate.activityLog} canAddNote={canManage && !candidate.isClosed} onAddNote={onAddNote} />
                 </CardContent>
             </Card>
         </div>

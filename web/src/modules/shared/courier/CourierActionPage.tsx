@@ -62,9 +62,7 @@ const CourierActionPage = () => {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    {error ? "Failed to load courier details" : "Courier not found"}
-                </AlertDescription>
+                <AlertDescription>{error ? "Failed to load courier details" : "Courier not found"}</AlertDescription>
                 <Button size="sm" variant="outline" onClick={() => navigate(paths.shared.couriers)}>
                     Back to Couriers
                 </Button>
@@ -92,11 +90,7 @@ const CourierActionPage = () => {
                 </div>
             </CardHeader>
             <CardContent>
-                <CourierStatusForm
-                    courier={courier}
-                    onSuccess={() => navigate(paths.shared.courierView(courier.id))}
-                    onCancel={() => navigate(-1)}
-                />
+                <CourierStatusForm courier={courier} onSuccess={() => navigate(paths.shared.courierView(courier.id))} onCancel={() => navigate(-1)} />
             </CardContent>
         </Card>
     );

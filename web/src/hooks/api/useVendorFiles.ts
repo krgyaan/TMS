@@ -1,15 +1,15 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { vendorApi } from '@/services/api';
-import type { CreateVendorFileDto, UpdateVendorFileDto } from '@/types/api.types';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { vendorApi } from "@/services/api";
+import type { CreateVendorFileDto, UpdateVendorFileDto } from "@/types/api.types";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
 
 export const vendorFilesKey = {
-    all: ['vendorFiles'] as const,
-    lists: () => [...vendorFilesKey.all, 'list'] as const,
-    details: () => [...vendorFilesKey.all, 'detail'] as const,
+    all: ["vendorFiles"] as const,
+    lists: () => [...vendorFilesKey.all, "list"] as const,
+    details: () => [...vendorFilesKey.all, "detail"] as const,
     detail: (id: number) => [...vendorFilesKey.details(), id] as const,
-    byOrg: (orgId: number) => [...vendorFilesKey.all, 'org', orgId] as const,
+    byOrg: (orgId: number) => [...vendorFilesKey.all, "org", orgId] as const,
 };
 
 export const useVendorFiles = () => {
@@ -42,9 +42,9 @@ export const useCreateVendorFile = () => {
         mutationFn: (data: CreateVendorFileDto) => vendorApi.createVendorFile(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: vendorFilesKey.lists() });
-            toast.success('Vendor File created successfully');
+            toast.success("Vendor File created successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -54,14 +54,13 @@ export const useUpdateVendorFile = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateVendorFileDto }) =>
-            vendorApi.updateVendorFile(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateVendorFileDto }) => vendorApi.updateVendorFile(id, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: vendorFilesKey.lists() });
             queryClient.invalidateQueries({ queryKey: vendorFilesKey.detail(variables.id) });
-            toast.success('Vendor File updated successfully');
+            toast.success("Vendor File updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -74,9 +73,9 @@ export const useDeleteVendorFile = () => {
         mutationFn: (id: number) => vendorApi.deleteVendorFile(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: vendorFilesKey.lists() });
-            toast.success('Vendor File deleted successfully');
+            toast.success("Vendor File deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

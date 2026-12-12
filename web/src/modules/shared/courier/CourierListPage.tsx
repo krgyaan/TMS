@@ -5,11 +5,7 @@ import { AlertCircle, Eye, FileEdit, FileX2, Pencil, Plus, Search, Trash } from 
 import { paths } from "@/app/routes/paths";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
-import {
-    useCourierDashboard,
-    useCourierDashboardCounts,
-    useDeleteCourier,
-} from "@/hooks/api/useCourier";
+import { useCourierDashboard, useCourierDashboardCounts, useDeleteCourier } from "@/hooks/api/useCourier";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -31,21 +27,11 @@ const CourierListPage = () => {
     const isPrivileged = isCourierPrivileged(role, teamId);
     const deleteMutation = useDeleteCourier();
 
-    const {
-        activeTab,
-        setActiveTab,
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState<CourierTab>({
-        storageKey: "shared-couriers",
-        defaultTab: "pending",
-    });
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } =
+        usePersistentTableState<CourierTab>({
+            storageKey: "shared-couriers",
+            defaultTab: "pending",
+        });
 
     const queryParams = useMemo(
         () => ({
@@ -101,10 +87,7 @@ const CourierListPage = () => {
         ];
     }, [deleteMutation, isPrivileged, navigate]);
 
-    const columnDefs = useMemo(
-        () => createCourierColumns({ activeTab, actions: courierActions }),
-        [activeTab, courierActions]
-    );
+    const columnDefs = useMemo(() => createCourierColumns({ activeTab, actions: courierActions }), [activeTab, courierActions]);
 
     if (isLoading && !apiResponse) {
         return (
@@ -160,11 +143,7 @@ const CourierListPage = () => {
                 <Tabs value={activeTab} onValueChange={value => setActiveTab(value as CourierTab)}>
                     <TabsList className="m-auto mb-4 flex flex-wrap">
                         {COURIER_TABS.map(tab => (
-                            <TabsTrigger
-                                key={tab.key}
-                                value={tab.key}
-                                className="flex items-center gap-1 data-[state=active]:shadow-md"
-                            >
+                            <TabsTrigger key={tab.key} value={tab.key} className="flex items-center gap-1 data-[state=active]:shadow-md">
                                 <span className="text-sm font-semibold">{tab.label}</span>
                                 {(counts?.[tab.key] ?? 0) > 0 && (
                                     <Badge variant="secondary" className="text-xs">
@@ -178,13 +157,7 @@ const CourierListPage = () => {
                     <div className="flex items-center justify-end gap-4 px-6 pb-4">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search couriers..."
-                                value={search}
-                                onChange={event => setSearch(event.target.value)}
-                                className="w-64 pl-8"
-                            />
+                            <Input type="text" placeholder="Search couriers..." value={search} onChange={event => setSearch(event.target.value)} className="w-64 pl-8" />
                         </div>
                     </div>
 
@@ -196,9 +169,7 @@ const CourierListPage = () => {
                                         <div className="flex h-64 flex-col items-center justify-center text-muted-foreground">
                                             <FileX2 className="mb-4 h-12 w-12" />
                                             <p className="text-lg font-medium">No {tab.label.toLowerCase()} couriers</p>
-                                            <p className="mt-2 text-sm">
-                                                Courier requests matching this tab will appear here
-                                            </p>
+                                            <p className="mt-2 text-sm">Courier requests matching this tab will appear here</p>
                                         </div>
                                     ) : (
                                         <DataTable<CourierDashboardRow>
@@ -220,8 +191,7 @@ const CourierListPage = () => {
                                                     resizable: true,
                                                 },
                                                 onSortChanged: handleSortChanged,
-                                                overlayNoRowsTemplate:
-                                                    '<span style="padding: 10px; text-align: center;">No couriers found</span>',
+                                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No couriers found</span>',
                                             }}
                                         />
                                     )}

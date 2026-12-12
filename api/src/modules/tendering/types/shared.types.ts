@@ -20,7 +20,7 @@ export type BaseFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 };
 
 /**
@@ -112,14 +112,14 @@ export type TenderForApproval = {
 
 // TENDER RESULT TYPES
 
-export type ResultDashboardType = 'result-awaited' | 'won' | 'lost' | 'disqualified';
+export type ResultDashboardType = "result-awaited" | "won" | "lost" | "disqualified";
 
 export type ResultDashboardFilters = {
     tab?: ResultDashboardType;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 

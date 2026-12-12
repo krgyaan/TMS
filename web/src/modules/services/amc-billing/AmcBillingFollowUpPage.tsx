@@ -70,11 +70,7 @@ const AmcBillingFollowUpPage = () => {
         if (!billing) return;
 
         // Priority: orgAcronym → orgName → projectName
-        const orgName =
-            billing.amc?.orgAcronym ||
-            billing.amc?.orgName ||
-            billing.amc?.projectName ||
-            "";
+        const orgName = billing.amc?.orgAcronym || billing.amc?.orgName || billing.amc?.projectName || "";
 
         if (orgName && !form.getValues("organisation_name")) {
             form.setValue("organisation_name", orgName);
@@ -89,7 +85,7 @@ const AmcBillingFollowUpPage = () => {
                     designation: "",
                     phone: c.mobile ?? "",
                     email: c.email ?? "",
-                })),
+                }))
             );
         }
     }, [billing, form]);
@@ -100,11 +96,7 @@ const AmcBillingFollowUpPage = () => {
         if (!billing) return;
 
         const teamArea =
-            AREAS.find(
-                a =>
-                    a.name.toLowerCase().replace(/\s+/g, "") ===
-                    (billing.amc?.teamName ?? "").toLowerCase().replace(/\s+/g, ""),
-            )?.name ?? billing.amc?.teamName ?? "";
+            AREAS.find(a => a.name.toLowerCase().replace(/\s+/g, "") === (billing.amc?.teamName ?? "").toLowerCase().replace(/\s+/g, ""))?.name ?? billing.amc?.teamName ?? "";
 
         const payload: CreateFollowUpDto = {
             area: teamArea,
@@ -174,20 +166,17 @@ const AmcBillingFollowUpPage = () => {
                 <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
                     {billing.amc?.orgAcronym && (
                         <span>
-                            <span className="font-medium text-foreground">Acronym:</span>{" "}
-                            {billing.amc.orgAcronym}
+                            <span className="font-medium text-foreground">Acronym:</span> {billing.amc.orgAcronym}
                         </span>
                     )}
                     {billing.amc?.orgName && (
                         <span>
-                            <span className="font-medium text-foreground">Organisation:</span>{" "}
-                            {billing.amc.orgName}
+                            <span className="font-medium text-foreground">Organisation:</span> {billing.amc.orgName}
                         </span>
                     )}
                     {billing.amc?.projectName && (
                         <span>
-                            <span className="font-medium text-foreground">Project:</span>{" "}
-                            {billing.amc.projectName}
+                            <span className="font-medium text-foreground">Project:</span> {billing.amc.projectName}
                         </span>
                     )}
                 </div>
@@ -195,50 +184,23 @@ const AmcBillingFollowUpPage = () => {
 
             <CardContent>
                 <Form {...form}>
-                    <form
-                        onSubmit={form.handleSubmit(handleSubmit)}
-                        className="space-y-6"
-                    >
+                    <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                         <div className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="organisation_name"
-                                    label="Organisation Name"
-                                >
-                                    {field => (
-                                        <Input
-                                            {...field}
-                                            placeholder="Enter organisation name"
-                                        />
-                                    )}
+                                <FieldWrapper control={form.control} name="organisation_name" label="Organisation Name">
+                                    {field => <Input {...field} placeholder="Enter organisation name" />}
                                 </FieldWrapper>
                             </div>
 
                             <div>
-                                <ContactPersonForm
-                                    control={form.control}
-                                    name="contacts"
-                                />
+                                <ContactPersonForm control={form.control} name="contacts" />
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="followup_start_date"
-                                    label="Follow-up Start Date"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper control={form.control} name="followup_start_date" label="Follow-up Start Date">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
-                                <FollowUpFrequencySelect
-                                    control={form.control}
-                                    name="frequency"
-                                />
+                                <FollowUpFrequencySelect control={form.control} name="frequency" />
                             </div>
 
                             <div className="pt-4 border-t">
@@ -258,12 +220,7 @@ const AmcBillingFollowUpPage = () => {
                         </div>
 
                         <div className="flex justify-end gap-4 pt-4 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>

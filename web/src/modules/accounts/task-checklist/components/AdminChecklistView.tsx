@@ -50,22 +50,12 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
 
     return (
         <div className="space-y-6">
-                        <>
+            <>
                 <div className="space-y-6">
                     {/* Stats Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <StatsCard
-                            title="Total Tasks"
-                            value={totalTasks}
-                            icon={<ListTodo className="h-6 w-6 text-muted-foreground" />}
-                            description="All checklist tasks"
-                        />
-                        <StatsCard
-                            title="Assigned Users"
-                            value={totalUsers}
-                            icon={<Users className="h-6 w-6 text-muted-foreground" />}
-                            description="Users with tasks"
-                        />
+                        <StatsCard title="Total Tasks" value={totalTasks} icon={<ListTodo className="h-6 w-6 text-muted-foreground" />} description="All checklist tasks" />
+                        <StatsCard title="Assigned Users" value={totalUsers} icon={<Users className="h-6 w-6 text-muted-foreground" />} description="Users with tasks" />
                         <StatsCard
                             title="Groups"
                             value={Object.keys(groupedChecklists).length}
@@ -80,9 +70,7 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                                 <div>
                                     <CardTitle>Account Checklists</CardTitle>
-                                    <CardDescription className="mt-1">
-                                        Manage account checklist tasks and assignments
-                                    </CardDescription>
+                                    <CardDescription className="mt-1">Manage account checklist tasks and assignments</CardDescription>
                                 </div>
                                 {canCreateChecklist && (
                                     <Button onClick={() => navigate(paths.accounts.taskChecklistsCreate)}>
@@ -98,7 +86,7 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                             <div className="mb-6">
                                 <SearchInput
                                     value={adminSearch}
-                                    onChange={(value) => {
+                                    onChange={value => {
                                         setAdminSearch(value);
                                         setAdminCurrentPage(1);
                                     }}
@@ -131,7 +119,7 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                                                                 </div>
                                                                 <span className="font-medium">{responsibleName}</span>
                                                                 <Badge variant="secondary">
-                                                                    {checklists.length} {checklists.length === 1 ? 'Task' : 'Tasks'}
+                                                                    {checklists.length} {checklists.length === 1 ? "Task" : "Tasks"}
                                                                 </Badge>
                                                             </div>
                                                         </AccordionTrigger>
@@ -139,7 +127,7 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            onClick={(e) => {
+                                                            onClick={e => {
                                                                 e.stopPropagation();
                                                                 navigate(paths.accounts.taskChecklistsReport(Number(responsibleId)));
                                                             }}
@@ -174,7 +162,7 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                                             totalItems={Object.keys(filteredAdminData).length}
                                             itemsPerPage={adminItemsPerPage}
                                             onPageChange={setAdminCurrentPage}
-                                            onItemsPerPageChange={(items) => {
+                                            onItemsPerPageChange={items => {
                                                 setAdminItemsPerPage(items);
                                                 setAdminCurrentPage(1);
                                             }}
@@ -185,7 +173,6 @@ const AdminChecklistView: React.FC<AdminChecklistViewProps> = ({
                         </CardContent>
                     </Card>
                 </div>
-
             </>
         </div>
     );

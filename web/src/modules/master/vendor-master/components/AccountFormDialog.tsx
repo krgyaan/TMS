@@ -51,9 +51,12 @@ export const AccountFormDialog = ({ orgId, open, onOpenChange, initial, siblings
         }
 
         if (initial?.id) {
-            updateAccount.mutate({ id: initial.id, data: toUpdateAccountDto(values) }, {
-                onSuccess: () => onSaved({ ...initial, ...values }),
-            });
+            updateAccount.mutate(
+                { id: initial.id, data: toUpdateAccountDto(values) },
+                {
+                    onSuccess: () => onSaved({ ...initial, ...values }),
+                }
+            );
         } else if (orgId) {
             createAccount.mutate(toCreateAccountDto(values, orgId), {
                 onSuccess: created => onSaved(accountApiToForm(created)),

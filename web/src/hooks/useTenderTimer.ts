@@ -1,10 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
-import type { TenderTimer } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import { useState, useEffect, useCallback } from "react";
+import type { TenderTimer } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 export const useTenderTimer = (tenderId: number, initialData?: TenderTimer) => {
-    const [timerData, setTimerData] = useState<TenderTimer | null>(
-        initialData || null
-    );
+    const [timerData, setTimerData] = useState<TenderTimer | null>(initialData || null);
     const [isLoading, setIsLoading] = useState(!initialData);
     const [error, setError] = useState<string | null>(null);
 
@@ -22,8 +20,8 @@ export const useTenderTimer = (tenderId: number, initialData?: TenderTimer) => {
             const data = await response.json();
             setTimerData(data);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to fetch timer');
-            console.error('Error fetching timer:', err);
+            setError(err instanceof Error ? err.message : "Failed to fetch timer");
+            console.error("Error fetching timer:", err);
         } finally {
             setIsLoading(false);
         }
@@ -51,8 +49,8 @@ export const useTenderTimer = (tenderId: number, initialData?: TenderTimer) => {
         refreshTimer: fetchTimer,
         hasTimer: timerData?.hasTimer || false,
         remainingSeconds: timerData?.remainingSeconds || 0,
-        status: timerData?.status || 'NOT_STARTED',
-        stepName: timerData?.stepName || '',
-        stepKey: timerData?.stepKey || ''
+        status: timerData?.status || "NOT_STARTED",
+        stepName: timerData?.stepName || "",
+        stepKey: timerData?.stepKey || "",
     };
 };

@@ -40,11 +40,7 @@ export class VendorDispatchPermissionGuard implements CanActivate {
         );
 
         if (!allowed) {
-            throw new ForbiddenException(
-                `Missing required permission. Required one of: ${checks
-                    .map(check => `${check.module}:${check.action}`)
-                    .join(", ")}`
-            );
+            throw new ForbiddenException(`Missing required permission. Required one of: ${checks.map(check => `${check.module}:${check.action}`).join(", ")}`);
         }
         return true;
     }

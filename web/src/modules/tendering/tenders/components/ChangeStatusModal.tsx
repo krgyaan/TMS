@@ -16,8 +16,8 @@ import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ChangeStatusFormSchema = z.object({
-    status: z.coerce.number().int().positive('Status must be selected'),
-    comment: z.string().min(10, 'Comment must be at least 10 characters'),
+    status: z.coerce.number().int().positive("Status must be selected"),
+    comment: z.string().min(10, "Comment must be at least 10 characters"),
 });
 
 type ChangeStatusFormValues = z.infer<typeof ChangeStatusFormSchema>;
@@ -35,9 +35,7 @@ export const ChangeStatusModal = ({ open, onOpenChange, tenderId, currentStatus,
     const updateStatus = useUpdateTenderStatus();
 
     const statusOptions = useMemo<SelectOption[]>(
-        () => statuses
-            .filter((s: any) => !currentStatus || s.id !== currentStatus)
-            .map((s: any) => ({ id: String(s.id), name: s.name })),
+        () => statuses.filter((s: any) => !currentStatus || s.id !== currentStatus).map((s: any) => ({ id: String(s.id), name: s.name })),
         [statuses, currentStatus]
     );
 
@@ -86,19 +84,12 @@ export const ChangeStatusModal = ({ open, onOpenChange, tenderId, currentStatus,
                 {/* Header */}
                 <DialogHeader className="px-6 pt-6 pb-4">
                     <div className="flex items-start gap-4">
-                        <div
-                            className={cn(
-                                "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-                                "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-                            )}
-                        >
+                        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400")}>
                             <RefreshCw className="h-5 w-5" />
                         </div>
                         <div className="space-y-1 flex-1">
                             <DialogTitle className="text-lg">Change Tender Status</DialogTitle>
-                            <DialogDescription className="text-sm">
-                                Update the status of this tender and provide a comment explaining the change
-                            </DialogDescription>
+                            <DialogDescription className="text-sm">Update the status of this tender and provide a comment explaining the change</DialogDescription>
                         </div>
                     </div>
                 </DialogHeader>
@@ -119,13 +110,7 @@ export const ChangeStatusModal = ({ open, onOpenChange, tenderId, currentStatus,
                         <form id="change-status-form" onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
                             {/* Status Selection */}
                             <div className="space-y-2">
-                                <SelectField
-                                    control={form.control}
-                                    name="status"
-                                    label="Select New Status"
-                                    options={statusOptions}
-                                    placeholder="Select a status"
-                                />
+                                <SelectField control={form.control} name="status" label="Select New Status" options={statusOptions} placeholder="Select a status" />
                             </div>
 
                             {/* Comment Field */}
@@ -142,16 +127,11 @@ export const ChangeStatusModal = ({ open, onOpenChange, tenderId, currentStatus,
                                                 {...field}
                                                 placeholder="Enter a comment explaining the status change (minimum 10 characters)..."
                                                 rows={4}
-                                                className={cn(
-                                                    "min-h-[100px]",
-                                                    form.formState.errors.comment && "border-destructive focus-visible:ring-destructive"
-                                                )}
+                                                className={cn("min-h-[100px]", form.formState.errors.comment && "border-destructive focus-visible:ring-destructive")}
                                             />
                                         </FormControl>
                                         <FormMessage />
-                                        <p className="text-xs text-muted-foreground">
-                                            {field.value?.length || 0} / 10 minimum characters
-                                        </p>
+                                        <p className="text-xs text-muted-foreground">{field.value?.length || 0} / 10 minimum characters</p>
                                     </FormItem>
                                 )}
                             />

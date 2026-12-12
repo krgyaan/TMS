@@ -26,9 +26,7 @@ const WAREHOUSE_TABS: { value: InventoryWarehouseFilter; label: string }[] = [
     { value: "ho_depot", label: "In VEPL HO" },
 ];
 
-export const InventorySection: React.FC<InventorySectionProps> = ({
-    projectId,
-}) => {
+export const InventorySection: React.FC<InventorySectionProps> = ({ projectId }) => {
     const navigate = useNavigate();
     const [showZero, setShowZero] = useState(false);
     const [warehouseTab, setWarehouseTab] = useState<InventoryWarehouseFilter>("all");
@@ -43,9 +41,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
                 sortable: false,
                 filter: false,
                 maxWidth: 70,
-                cellRenderer: (p: CustomCellRendererProps<InventoryItem>) => (
-                    <span>{(p.node?.rowIndex ?? -1) + 1}</span>
-                ),
+                cellRenderer: (p: CustomCellRendererProps<InventoryItem>) => <span>{(p.node?.rowIndex ?? -1) + 1}</span>,
             },
             {
                 field: "itemName",
@@ -65,15 +61,15 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
                 filter: true,
                 maxWidth: 100,
                 cellRenderer: (p: CustomCellRendererProps<InventoryItem>) => (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span>{getShortId(p.data?.sourcePoNumber)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>{p.data?.sourcePoNumber}</TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            ),
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>{getShortId(p.data?.sourcePoNumber)}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>{p.data?.sourcePoNumber}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                ),
             },
             {
                 field: "warehouseType",
@@ -82,29 +78,28 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
                 filter: true,
                 width: 170,
                 cellRenderer: (p: CustomCellRendererProps<InventoryItem>) => {
-                    return warehouseTypeLabel(p.data?.warehouseType)
-                }
+                    return warehouseTypeLabel(p.data?.warehouseType);
+                },
             },
             {
                 field: "qty",
                 headerName: "Qty",
                 sortable: true,
-                width: 70
+                width: 70,
             },
             {
                 field: "remainingQty",
                 headerName: "Available",
                 sortable: true,
-                width: 70
+                width: 70,
             },
             {
                 field: "price",
                 headerName: "Price",
                 sortable: true,
                 width: 100,
-                valueFormatter: (p: ValueFormatterParams<InventoryItem>) =>
-                    formatINR(p.value || 0),
-            }
+                valueFormatter: (p: ValueFormatterParams<InventoryItem>) => formatINR(p.value || 0),
+            },
         ],
         []
     );
@@ -130,28 +125,14 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <div className="w-full">
                     <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            Project Inventory
-                        </CardTitle>
+                        <CardTitle className="text-base font-semibold">Project Inventory</CardTitle>
                         <CardAction className="flex gap-2">
-                            <Button
-                                variant="outline"
-                                onClick={() => navigate(paths.accounts.inventory)}
-                                className="gap-2"
-                            >
+                            <Button variant="outline" onClick={() => navigate(paths.accounts.inventory)} className="gap-2">
                                 <ArrowLeft className="h-4 w-4" />
                                 All Inventories
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setShowZero(!showZero)}
-                            >
-                                {showZero ? (
-                                    <EyeOff className="mr-1.5 h-4 w-4" />
-                                ) : (
-                                    <Eye className="mr-1.5 h-4 w-4" />
-                                )}
+                            <Button size="sm" variant="outline" onClick={() => setShowZero(!showZero)}>
+                                {showZero ? <EyeOff className="mr-1.5 h-4 w-4" /> : <Eye className="mr-1.5 h-4 w-4" />}
                                 {showZero ? "Hide Zero" : "Show Zero"}
                             </Button>
                         </CardAction>
@@ -160,9 +141,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
                         {"Total: "}
                         {inventoryItems.length} item
                         {inventoryItems.length !== 1 ? "s" : ""} in stock
-                        {warehouseTab !== "all"
-                            ? ` — ${WAREHOUSE_TABS.find(t => t.value === warehouseTab)?.label}`
-                            : ""}
+                        {warehouseTab !== "all" ? ` — ${WAREHOUSE_TABS.find(t => t.value === warehouseTab)?.label}` : ""}
                     </CardDescription>
                 </div>
             </CardHeader>
@@ -189,7 +168,6 @@ export const InventorySection: React.FC<InventorySectionProps> = ({
         </Card>
     );
 };
-
 
 function warehouseTypeLabel(type: string | null | undefined): React.ReactNode {
     switch (type) {

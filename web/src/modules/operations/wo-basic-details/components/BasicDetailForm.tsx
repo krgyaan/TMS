@@ -47,11 +47,9 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     // Edit routes do not carry ?tenderId, so the tender reference must come
     // from the loaded record. Without this, every edit was treated as a
     // non-tender WO and exposed Team/Org/Item/Location fields.
-    const existingTenderId = mode === "edit" ? existingData?.tenderId ?? null : null;
+    const existingTenderId = mode === "edit" ? (existingData?.tenderId ?? null) : null;
     const isNonTender = mode === "edit" ? !existingTenderId : !urlTenderId;
-    const effectiveTenderId = mode === "edit"
-        ? existingTenderId
-        : urlTenderId ? Number(urlTenderId) : null;
+    const effectiveTenderId = mode === "edit" ? existingTenderId : urlTenderId ? Number(urlTenderId) : null;
     const returnTo = (location.state as { from?: string } | null)?.from;
     const createMutation = useCreateWoBasicDetail();
     const updateMutation = useUpdateWoBasicDetail();
@@ -90,13 +88,9 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     const watchOrderType = form.watch("orderType");
     const watchPoReceivedStatus = form.watch("poReceivedStatus");
 
-    const { data: existingOrders = [] } = useWoBasicDetailsByTender(
-        mode === "create" && !isNonTender ? effectiveTenderId ?? 0 : 0,
-    );
-    const hasExistingOrders =
-        mode === "create" && !isNonTender && existingOrders.length > 0;
-    const nextOrderSequence =
-        existingOrders.reduce((max, order) => Math.max(max, order.orderSequence ?? 0), 0) + 1;
+    const { data: existingOrders = [] } = useWoBasicDetailsByTender(mode === "create" && !isNonTender ? (effectiveTenderId ?? 0) : 0);
+    const hasExistingOrders = mode === "create" && !isNonTender && existingOrders.length > 0;
+    const nextOrderSequence = existingOrders.reduce((max, order) => Math.max(max, order.orderSequence ?? 0), 0) + 1;
 
     useEffect(() => {
         if (hasExistingOrders && form.getValues("orderType") === "single") {
@@ -111,10 +105,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     const watchBudgetFreight = form.watch("budgetFreight");
     const watchBudgetAdmin = form.watch("budgetAdmin");
     const watchBudgetBuybackSale = form.watch("budgetBuybackSale");
-    const gemChargesBreakdown = useMemo(
-        () => computeGemChargesBreakdown(watchGemChargesAmount),
-        [watchGemChargesAmount],
-    );
+    const gemChargesBreakdown = useMemo(() => computeGemChargesBreakdown(watchGemChargesAmount), [watchGemChargesAmount]);
 
     const tenderId = watchTenderId ? Number(watchTenderId) : null;
     const { data: prefillData } = useWoBasicDetailPrefill(isNonTender ? null : tenderId);
@@ -167,16 +158,13 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     const { projectCode: derivedCode, projectName: derivedName } = useMemo(() => {
         const orderType = watchOrderType ?? "single";
         const sequence = hasExistingOrders ? nextOrderSequence : 1;
-        const orderSuffix =
-            sequence <= 1 ? "" :
-            orderType === "repeat" ? `(R${sequence})` :
-            orderType === "multiple" ? `(P${sequence})` : "";
+        const orderSuffix = sequence <= 1 ? "" : orderType === "repeat" ? `(R${sequence})` : orderType === "multiple" ? `(P${sequence})` : "";
         const woSuffix = watchWoNumber ? String(watchWoNumber).slice(-4) : "";
         const yearSegment = watchWoDate ? getFinancialYear(watchWoDate instanceof Date ? watchWoDate : new Date(watchWoDate)) : "";
 
         if (!isNonTender) {
             if (!prefillData) return { projectCode: "", projectName: "" };
-            const teamName = teamArray.find((team) => team.id === prefillData.team)?.name || "";
+            const teamName = teamArray.find(team => team.id === prefillData.team)?.name || "";
             const orgName = prefillData.organizationAcronym || "";
             const itemName = prefillData.itemName || "";
             const locName = prefillData.locationName || "";
@@ -202,7 +190,23 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
             projectCode: orderSuffix ? `${baseCode} ${orderSuffix}` : baseCode,
             projectName: orderSuffix ? `${baseName} ${orderSuffix}` : baseName,
         };
-    }, [isNonTender, prefillData, watchWoNumber, watchWoDate, watchTeamId, watchOrganizationId, watchItemId, watchLocationId, teamOptions, organizationOptions, itemOptions, locationOptions, watchOrderType, hasExistingOrders, nextOrderSequence]);
+    }, [
+        isNonTender,
+        prefillData,
+        watchWoNumber,
+        watchWoDate,
+        watchTeamId,
+        watchOrganizationId,
+        watchItemId,
+        watchLocationId,
+        teamOptions,
+        organizationOptions,
+        itemOptions,
+        locationOptions,
+        watchOrderType,
+        hasExistingOrders,
+        nextOrderSequence,
+    ]);
 
     useEffect(() => {
         // Only auto-derive project identifiers for new records; edits keep the
@@ -241,7 +245,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
         "Costing Sheet",
         "TQ",
         "RA and Result details",
-        "Corrigendum"
+        "Corrigendum",
     ];
 
     useEffect(() => {
@@ -252,14 +256,16 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
 
     useEffect(() => {
         if (mode === "create" && !isNonTender && tenderClients.length > 0 && contacts.length === 0) {
-            setContacts(tenderClients.map((c: any) => ({
-                name: c.clientName,
-                designation: c.clientDesignation,
-                phones: c.clientMobile ? [c.clientMobile] : [""],
-                email: c.clientEmail,
-                organization: "",
-                departments: "",
-            })));
+            setContacts(
+                tenderClients.map((c: any) => ({
+                    name: c.clientName,
+                    designation: c.clientDesignation,
+                    phones: c.clientMobile ? [c.clientMobile] : [""],
+                    email: c.clientEmail,
+                    organization: "",
+                    departments: "",
+                }))
+            );
         }
     }, [mode, isNonTender, tenderClients, contacts.length]);
 
@@ -305,11 +311,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
         setContacts(newContacts);
     };
 
-    const isSubmitting =
-        createMutation.isPending ||
-        updateMutation.isPending ||
-        bulkCreateContacts.isPending ||
-        deleteAllContacts.isPending;
+    const isSubmitting = createMutation.isPending || updateMutation.isPending || bulkCreateContacts.isPending || deleteAllContacts.isPending;
 
     const handleSubmit: SubmitHandler<WoBasicDetailFormValues> = async values => {
         if (isNonTender && !values.teamId) {
@@ -337,7 +339,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                             email: c.email || undefined,
                             organization: c.organization || undefined,
                             departments: c.departments || undefined,
-                        }))
+                        })),
                     });
                 }
             } else if (existingData?.id) {
@@ -355,7 +357,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                             email: c.email || undefined,
                             organization: c.organization || undefined,
                             departments: c.departments || undefined,
-                        }))
+                        })),
                     });
                 }
             }
@@ -377,8 +379,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     }, [watchBudgetSupply, watchBudgetService, watchBudgetFreight, watchBudgetAdmin, watchBudgetBuybackSale, watchGemChargesAmount]);
 
     const hasBreakdownValues = useMemo(() => {
-        return [watchBudgetSupply, watchBudgetService, watchBudgetFreight, watchBudgetAdmin, watchBudgetBuybackSale]
-            .some(value => Number(value || 0) > 0);
+        return [watchBudgetSupply, watchBudgetService, watchBudgetFreight, watchBudgetAdmin, watchBudgetBuybackSale].some(value => Number(value || 0) > 0);
     }, [watchBudgetSupply, watchBudgetService, watchBudgetFreight, watchBudgetAdmin, watchBudgetBuybackSale]);
 
     useEffect(() => {
@@ -388,13 +389,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     }, [showBreakdown, hasBreakdownValues, breakdownTotal, form]);
 
     const step1Fields = useMemo<Array<keyof WoBasicDetailFormValues>>(() => {
-        const fields: Array<keyof WoBasicDetailFormValues> = [
-            "woNumber",
-            "woDate",
-            "woValuePreGst",
-            "woValueGstAmt",
-            "woDraft",
-        ];
+        const fields: Array<keyof WoBasicDetailFormValues> = ["woNumber", "woDate", "woValuePreGst", "woValueGstAmt", "woDraft"];
         if (isNonTender) {
             fields.push("teamId", "organizationId", "itemId", "locationId");
         }
@@ -411,9 +406,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
     };
 
     const handleInvalidSubmit = () => {
-        const hasStep1Error = step1Fields.some(field =>
-            Boolean((form.formState.errors as Record<string, unknown>)[field as string]),
-        );
+        const hasStep1Error = step1Fields.some(field => Boolean((form.formState.errors as Record<string, unknown>)[field as string]));
         if (hasStep1Error) setCurrentStep(1);
     };
 
@@ -424,11 +417,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {mode === "create"
-                                ? isNonTender ? "Create Non-Tender Basic Details" : "Create Basic Details"
-                                : "Edit Basic Details"}
-                        </CardTitle>
+                        <CardTitle>{mode === "create" ? (isNonTender ? "Create Non-Tender Basic Details" : "Create Basic Details") : "Edit Basic Details"}</CardTitle>
                         <CardDescription className="mt-2">
                             {mode === "create"
                                 ? isNonTender
@@ -466,522 +455,467 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                 <Form {...form}>
                     <form onSubmit={submitForm} className="space-y-8">
                         {currentStep === 1 && (
-                        <>
-                        {/* Non-tender: Team/Org/Item/Location selects */}
-                        {isNonTender && (
                             <>
-                                <div>
-                                    <h3 className="text-lg font-semibold mb-4">Team & Client Details</h3>
-                                    <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
-                                        <SelectField
-                                            control={form.control}
-                                            name="teamId"
-                                            label="Team"
-                                            options={teamOptions}
-                                            placeholder="Select Team"
-                                        />
-                                        <SelectField
-                                            control={form.control}
-                                            name="organizationId"
-                                            label="Organization"
-                                            options={organizationOptions}
-                                            placeholder="Select Organization"
-                                        />
-                                        <SelectField
-                                            control={form.control}
-                                            name="itemId"
-                                            label="Item"
-                                            options={itemOptions}
-                                            placeholder="Select Item"
-                                        />
-                                        <SelectField
-                                            control={form.control}
-                                            name="locationId"
-                                            label="Location"
-                                            options={locationOptions}
-                                            placeholder="Select Location"
-                                        />
-                                    </div>
-                                </div>
-                                <Separator />
-                            </>
-                        )}
+                                {/* Non-tender: Team/Org/Item/Location selects */}
+                                {isNonTender && (
+                                    <>
+                                        <div>
+                                            <h3 className="text-lg font-semibold mb-4">Team & Client Details</h3>
+                                            <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
+                                                <SelectField control={form.control} name="teamId" label="Team" options={teamOptions} placeholder="Select Team" />
+                                                <SelectField
+                                                    control={form.control}
+                                                    name="organizationId"
+                                                    label="Organization"
+                                                    options={organizationOptions}
+                                                    placeholder="Select Organization"
+                                                />
+                                                <SelectField control={form.control} name="itemId" label="Item" options={itemOptions} placeholder="Select Item" />
+                                                <SelectField control={form.control} name="locationId" label="Location" options={locationOptions} placeholder="Select Location" />
+                                            </div>
+                                        </div>
+                                        <Separator />
+                                    </>
+                                )}
 
-                        {/* WO Basic Info */}
-                        <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
-                            {/* Order Type: only eligible when linked to a tender */}
-                            {!isNonTender && (
-                                <div className="space-y-1">
+                                {/* WO Basic Info */}
+                                <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
+                                    {/* Order Type: only eligible when linked to a tender */}
+                                    {!isNonTender && (
+                                        <div className="space-y-1">
+                                            <SelectField
+                                                control={form.control}
+                                                name="orderType"
+                                                label="Order Type"
+                                                options={
+                                                    hasExistingOrders
+                                                        ? [
+                                                              { value: "repeat", label: `Repeat (R${nextOrderSequence})` },
+                                                              { value: "multiple", label: `Multiple — separate (P${nextOrderSequence})` },
+                                                          ]
+                                                        : [
+                                                              { value: "single", label: "Single" },
+                                                              { value: "repeat", label: "Repeat (R1)" },
+                                                              { value: "multiple", label: "Multiple — separate (P1)" },
+                                                          ]
+                                                }
+                                                placeholder={hasExistingOrders ? "Select type" : "Single"}
+                                                disabled={mode === "edit"}
+                                            />
+                                            <p className="px-1 text-xs text-muted-foreground">
+                                                {hasExistingOrders
+                                                    ? `This tender already has ${existingOrders.length} order(s). New order: #${nextOrderSequence}.`
+                                                    : "Choose how this won tender will be tracked."}
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <SelectField
                                         control={form.control}
-                                        name="orderType"
-                                        label="Order Type"
-                                        options={
-                                            hasExistingOrders
-                                                ? [
-                                                    { value: "repeat", label: `Repeat (R${nextOrderSequence})` },
-                                                    { value: "multiple", label: `Multiple — separate (P${nextOrderSequence})` },
-                                                ]
-                                                : [
-                                                    { value: "single", label: "Single" },
-                                                    { value: "repeat", label: "Repeat (R1)" },
-                                                    { value: "multiple", label: "Multiple — separate (P1)" },
-                                                ]
-                                        }
-                                        placeholder={hasExistingOrders ? "Select type" : "Single"}
-                                        disabled={mode === "edit"}
+                                        name="orderNature"
+                                        label="Order Nature *"
+                                        options={[
+                                            { value: "supply", label: "Supply" },
+                                            { value: "service", label: "Service" },
+                                            { value: "sitc", label: "SITC" },
+                                        ]}
+                                        placeholder="Select order nature"
                                     />
-                                    <p className="px-1 text-xs text-muted-foreground">
-                                        {hasExistingOrders
-                                            ? `This tender already has ${existingOrders.length} order(s). New order: #${nextOrderSequence}.`
-                                            : "Choose how this won tender will be tracked."}
-                                    </p>
-                                </div>
-                            )}
 
-                            <SelectField
-                                control={form.control}
-                                name="orderNature"
-                                label="Order Nature *"
-                                options={[
-                                    { value: "supply", label: "Supply" },
-                                    { value: "service", label: "Service" },
-                                    { value: "sitc", label: "SITC" },
-                                ]}
-                                placeholder="Select order nature"
-                            />
+                                    <SelectField
+                                        control={form.control}
+                                        name="poReceivedStatus"
+                                        label="PO Received *"
+                                        options={[
+                                            { value: "received", label: "Received" },
+                                            { value: "not_received", label: "Not Received" },
+                                            { value: "not_applicable", label: "Not Applicable" },
+                                        ]}
+                                        placeholder="Select PO status"
+                                    />
 
-                            <SelectField
-                                control={form.control}
-                                name="poReceivedStatus"
-                                label="PO Received *"
-                                options={[
-                                    { value: "received", label: "Received" },
-                                    { value: "not_received", label: "Not Received" },
-                                    { value: "not_applicable", label: "Not Applicable" },
-                                ]}
-                                placeholder="Select PO status"
-                            />
-
-                            {watchPoReceivedStatus === "received" && (
-                                <FieldWrapper control={form.control} name="sapPoUpload" label="Upload SAP PO *">
-                                    {field => (
-                                        <FileUploader
-                                            context="sap-po"
-                                            value={field.value ?? []}
-                                            onChange={paths => field.onChange(paths)}
-                                            disabled={isSubmitting}
-                                        />
+                                    {watchPoReceivedStatus === "received" && (
+                                        <FieldWrapper control={form.control} name="sapPoUpload" label="Upload SAP PO *">
+                                            {field => <FileUploader context="sap-po" value={field.value ?? []} onChange={paths => field.onChange(paths)} disabled={isSubmitting} />}
+                                        </FieldWrapper>
                                     )}
-                                </FieldWrapper>
-                            )}
 
-                            <FieldWrapper control={form.control} name="woNumber" label="WO Number">
-                                {field => <Input {...field} placeholder="WO Number" value={field.value || ""} onChange={e => field.onChange(e.target.value)} />}
-                            </FieldWrapper>
+                                    <FieldWrapper control={form.control} name="woNumber" label="WO Number">
+                                        {field => <Input {...field} placeholder="WO Number" value={field.value || ""} onChange={e => field.onChange(e.target.value)} />}
+                                    </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woDate" label="WO Date">
-                                {field => (
-                                    <DateInput
-                                        {...field}
-                                        value={field.value instanceof Date ? field.value.toISOString().split('T')[0] : field.value}
-                                        onChange={(val) => field.onChange(val ? new Date(val) : null)}
-                                    />
-                                )}
-                            </FieldWrapper>
+                                    <FieldWrapper control={form.control} name="woDate" label="WO Date">
+                                        {field => (
+                                            <DateInput
+                                                {...field}
+                                                value={field.value instanceof Date ? field.value.toISOString().split("T")[0] : field.value}
+                                                onChange={val => field.onChange(val ? new Date(val) : null)}
+                                            />
+                                        )}
+                                    </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woValuePreGst" label="WO Value (Pre-GST)">
-                                {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                            </FieldWrapper>
+                                    <FieldWrapper control={form.control} name="woValuePreGst" label="WO Value (Pre-GST)">
+                                        {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                    </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woValueGstAmt" label="WO Value (GST Amt.)">
-                                {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                            </FieldWrapper>
+                                    <FieldWrapper control={form.control} name="woValueGstAmt" label="WO Value (GST Amt.)">
+                                        {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                    </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/Draft WO">
-                                {field => (
-                                    <FileUploader
-                                        context="wo-draft"
-                                        value={field.value ?? []}
-                                        onChange={paths => field.onChange(paths)}
-                                        disabled={isSubmitting}
-                                    />
-                                )}
-                            </FieldWrapper>
-                            <div className="md:col-span-2 p-2">
-                                <div className="space-y-1">
-                                    <span className="text-muted-foreground">Project Code</span>
-                                    <p className="font-mono font-semibold text-primary">
-                                        {form.watch("projectCode") || "---"}
-                                    </p>
+                                    <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/Draft WO">
+                                        {field => <FileUploader context="wo-draft" value={field.value ?? []} onChange={paths => field.onChange(paths)} disabled={isSubmitting} />}
+                                    </FieldWrapper>
+                                    <div className="md:col-span-2 p-2">
+                                        <div className="space-y-1">
+                                            <span className="text-muted-foreground">Project Code</span>
+                                            <p className="font-mono font-semibold text-primary">{form.watch("projectCode") || "---"}</p>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <span className="text-muted-foreground">Project Name</span>
+                                            <p className="font-semibold text-primary">{form.watch("projectName") || "---"}</p>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="space-y-1">
-                                    <span className="text-muted-foreground">Project Name</span>
-                                    <p className="font-semibold text-primary">
-                                        {form.watch("projectName") || "---"}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-6 border-t">
-                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
-                                Cancel
-                            </Button>
-                            <Button type="button" variant="ghost" onClick={() => goToStep(2, true)} disabled={isSubmitting}>
-                                <SkipForward className="mr-2 h-4 w-4" />
-                                Skip to costs
-                            </Button>
-                            <Button type="button" onClick={() => goToStep(2)} disabled={isSubmitting}>
-                                Next: Costs
-                                <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                        </div>
-                        </>
+                                <div className="flex flex-wrap items-center justify-end gap-2 pt-6 border-t">
+                                    <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
+                                        Cancel
+                                    </Button>
+                                    <Button type="button" variant="ghost" onClick={() => goToStep(2, true)} disabled={isSubmitting}>
+                                        <SkipForward className="mr-2 h-4 w-4" />
+                                        Skip to costs
+                                    </Button>
+                                    <Button type="button" onClick={() => goToStep(2)} disabled={isSubmitting}>
+                                        Next: Costs
+                                        <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </>
                         )}
 
                         {currentStep === 2 && (
-                        <>
-                        {/* Checklist - optional, collapsed */}
-                        {!isNonTender && (
                             <>
+                                {/* Checklist - optional, collapsed */}
+                                {!isNonTender && (
+                                    <>
+                                        <div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowChecklist(value => !value)}
+                                                className="flex w-full items-center justify-between rounded-lg border bg-muted/30 px-4 py-3 text-left"
+                                            >
+                                                <span className="flex items-center gap-2 text-sm font-semibold">
+                                                    <Check className="h-4 w-4 text-orange-500" />
+                                                    Checklist confirmation from TE
+                                                </span>
+                                                <Badge variant="secondary">
+                                                    {Object.values(form.watch("tmsDocuments") || {}).filter(Boolean).length}/{tmsDocList.length}
+                                                </Badge>
+                                            </button>
+                                            {showChecklist && (
+                                                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-lg border">
+                                                    {tmsDocList.map(doc => (
+                                                        <div key={doc} className="flex items-center space-x-2">
+                                                            <FieldWrapper control={form.control} name={`tmsDocuments.${doc}`} label="">
+                                                                {field => (
+                                                                    <div className="flex items-center space-x-2">
+                                                                        <Checkbox id={doc} checked={field.value || false} onCheckedChange={field.onChange} />
+                                                                        <Label htmlFor={doc} className="text-sm cursor-pointer whitespace-nowrap overflow-hidden text-ellipsis">
+                                                                            {doc}
+                                                                        </Label>
+                                                                    </div>
+                                                                )}
+                                                            </FieldWrapper>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Separator />
+                                    </>
+                                )}
+
+                                {/* Pricing */}
+                                <div>
+                                    <h3 className="text-lg font-semibold flex items-center gap-2 mb-2">
+                                        <TrendingUp className="h-5 w-5 text-orange-500" />
+                                        Pricing Details
+                                    </h3>
+                                    <p className="mb-4 text-sm text-muted-foreground">Prefilled from the costing sheet when available. Adjust only if needed.</p>
+                                    <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
+                                        <FieldWrapper control={form.control} name="budgetPreGst" label="Budget (Pre-GST)">
+                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name="receiptPreGst" label="Receipt (Pre-GST)">
+                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name="finalPrice" label="Final Price">
+                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                        </FieldWrapper>
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-medium">Gross Margin</p>
+                                            <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-semibold">
+                                                {Number(watchBudget) > 0 && Number(watchReceipt) > 0
+                                                    ? `${(((Number(watchReceipt) - Number(watchBudget)) / Number(watchReceipt)) * 100).toFixed(2)}%`
+                                                    : "—"}
+                                            </div>
+                                            <p className="text-[11px] text-muted-foreground">Auto-calculated from receipt and budget</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <Separator />
+
+                                {/* Contact Details */}
                                 <div>
                                     <button
                                         type="button"
-                                        onClick={() => setShowChecklist((value) => !value)}
-                                        className="flex w-full items-center justify-between rounded-lg border bg-muted/30 px-4 py-3 text-left"
+                                        onClick={() => setShowContacts(value => !value)}
+                                        className="mb-3 flex w-full items-center justify-between rounded-lg border bg-muted/30 px-4 py-3 text-left"
                                     >
                                         <span className="flex items-center gap-2 text-sm font-semibold">
-                                            <Check className="h-4 w-4 text-orange-500" />
-                                            Checklist confirmation from TE
+                                            <Plus className="h-4 w-4 text-orange-500" />
+                                            Contact Details
                                         </span>
-                                        <Badge variant="secondary">
-                                            {Object.values(form.watch("tmsDocuments") || {}).filter(Boolean).length}/{tmsDocList.length}
-                                        </Badge>
+                                        <Badge variant="secondary">{contacts.length} contact(s)</Badge>
                                     </button>
-                                    {showChecklist && (
-                                        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-lg border">
-                                            {tmsDocList.map((doc) => (
-                                                <div key={doc} className="flex items-center space-x-2">
-                                                    <FieldWrapper control={form.control} name={`tmsDocuments.${doc}`} label="">
-                                                        {field => (
-                                                            <div className="flex items-center space-x-2">
-                                                                <Checkbox
-                                                                    id={doc}
-                                                                    checked={field.value || false}
-                                                                    onCheckedChange={field.onChange}
-                                                                />
-                                                                <Label htmlFor={doc} className="text-sm cursor-pointer whitespace-nowrap overflow-hidden text-ellipsis">
-                                                                    {doc}
-                                                                </Label>
-                                                            </div>
+                                    {showContacts && (
+                                        <>
+                                            <div className="border rounded-lg overflow-hidden">
+                                                <table className="w-full text-sm">
+                                                    <thead className="bg-muted">
+                                                        <tr>
+                                                            <th className="p-3 text-left">Name</th>
+                                                            <th className="p-3 text-left">Designation</th>
+                                                            <th className="p-3 text-left">Phone Numbers</th>
+                                                            <th className="p-3 text-left">Email</th>
+                                                            <th className="p-3 text-left w-10">Actions</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y">
+                                                        {contacts.map((contact: any, idx: number) => (
+                                                            <tr key={idx}>
+                                                                <td className="p-2">
+                                                                    <Input
+                                                                        value={contact.name || ""}
+                                                                        onChange={e => handleUpdateContact(idx, "name", e.target.value)}
+                                                                        placeholder="Name"
+                                                                        className="h-8 text-xs"
+                                                                    />
+                                                                </td>
+                                                                <td className="p-2">
+                                                                    <Input
+                                                                        value={contact.designation || ""}
+                                                                        onChange={e => handleUpdateContact(idx, "designation", e.target.value)}
+                                                                        placeholder="Designation"
+                                                                        className="h-8 text-xs"
+                                                                    />
+                                                                </td>
+                                                                <td className="p-2">
+                                                                    <div className="space-y-2">
+                                                                        {(contact.phones ?? (contact.phone ? [contact.phone] : [""])).map((phone: string, phoneIdx: number) => (
+                                                                            <div key={phoneIdx} className="flex items-center gap-1">
+                                                                                <Input
+                                                                                    value={phone || ""}
+                                                                                    onChange={e => handleUpdateContactPhone(idx, phoneIdx, e.target.value)}
+                                                                                    placeholder={phoneIdx === 0 ? "Primary phone" : "Additional phone"}
+                                                                                    className="h-8 text-xs"
+                                                                                />
+                                                                                {(contact.phones?.length ?? 1) > 1 && (
+                                                                                    <Button
+                                                                                        type="button"
+                                                                                        variant="ghost"
+                                                                                        size="icon"
+                                                                                        className="h-7 w-7"
+                                                                                        onClick={() => handleRemoveContactPhone(idx, phoneIdx)}
+                                                                                    >
+                                                                                        <Trash2 className="h-3 w-3" />
+                                                                                    </Button>
+                                                                                )}
+                                                                            </div>
+                                                                        ))}
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="link"
+                                                                            size="sm"
+                                                                            className="h-auto p-0 text-xs"
+                                                                            onClick={() => handleAddContactPhone(idx)}
+                                                                        >
+                                                                            + Add number
+                                                                        </Button>
+                                                                    </div>
+                                                                </td>
+                                                                <td className="p-2">
+                                                                    <Input
+                                                                        value={contact.email || ""}
+                                                                        onChange={e => handleUpdateContact(idx, "email", e.target.value)}
+                                                                        placeholder="Email"
+                                                                        className="h-8 text-xs"
+                                                                        type="email"
+                                                                    />
+                                                                </td>
+                                                                <td className="p-2">
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        type="button"
+                                                                        onClick={() => handleRemoveContact(idx)}
+                                                                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                                                    >
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                        {contacts.length === 0 && (
+                                                            <tr>
+                                                                <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                                                                    No contacts available. Add one using the button below.
+                                                                </td>
+                                                            </tr>
                                                         )}
-                                                    </FieldWrapper>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <Button type="button" variant="outline" size="sm" className="mt-4" onClick={handleAddContact}>
+                                                <Plus className="h-4 w-4 mr-2" />
+                                                Add Custom Contact
+                                            </Button>
+                                        </>
+                                    )}
+                                </div>
+
+                                <Separator />
+
+                                {/* Budget & GeM charges */}
+                                <div className="space-y-4">
+                                    <h3 className="text-lg font-semibold flex items-center gap-2">
+                                        <Calculator className="h-5 w-5 text-orange-500" />
+                                        Budget & GeM Charges
+                                    </h3>
+
+                                    <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
+                                        <SelectField control={form.control} name="requestGemCharges" label="Request GeM charges payment" options={YES_NO_OPTIONS} placeholder="" />
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="gemChargesAmount"
+                                            label={prefillData?.isGemTender ? "GeM Charges (Pre-GST) *" : "GeM Charges (Pre-GST)"}
+                                        >
+                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value ?? ""} />}
+                                        </FieldWrapper>
+                                    </div>
+
+                                    {prefillData?.isGemTender && (
+                                        <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+                                            <Info className="h-4 w-4" />
+                                            <AlertTitle>This tender was bid on GeM</AlertTitle>
+                                            <AlertDescription>GeM charges are required. Enter 0 if there were no GeM charges.</AlertDescription>
+                                        </Alert>
+                                    )}
+
+                                    {watchPaymentConsent === "true" && (
+                                        <div className="space-y-3 rounded-lg border p-4">
+                                            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start">
+                                                <FieldWrapper control={form.control} name="gemChargesPortalLink" label="Portal Link">
+                                                    {field => <Input {...field} placeholder="Enter portal payment link..." value={field.value || ""} />}
+                                                </FieldWrapper>
+                                                <FieldWrapper control={form.control} name="gemChargesInvoice" label="Invoice" className="col-span-2">
+                                                    {field => <FileUploader context="wo-draft" value={field.value ?? []} onChange={paths => field.onChange(paths)} />}
+                                                </FieldWrapper>
+                                            </div>
+                                            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 p-4 rounded-lg border">
+                                                <div className="space-y-1">
+                                                    <p className="text-sm text-muted-foreground">GST @ {GEM_GST_RATE}%</p>
+                                                    <p>{formatINR(gemChargesBreakdown.gstAmount)}</p>
                                                 </div>
-                                            ))}
+                                                <div className="space-y-1">
+                                                    <p className="text-sm text-muted-foreground">Total Payable</p>
+                                                    <p>{formatINR(gemChargesBreakdown.totalPayable)}</p>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <p className="text-sm text-muted-foreground">TDS @ {GEM_TDS_RATE}%</p>
+                                                    <p className="text-destructive">-{formatINR(gemChargesBreakdown.tdsAmount)}</p>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <p className="text-sm text-muted-foreground">Net Payable</p>
+                                                    <p className="text-emerald-600">{formatINR(gemChargesBreakdown.netPayable)}</p>
+                                                </div>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                The maker request will be auto-created for the Net Payable amount ({formatINR(gemChargesBreakdown.netPayable)}).
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <Button type="button" variant="ghost" size="sm" onClick={() => setShowBreakdown(value => !value)}>
+                                        {showBreakdown ? "Hide" : "Show"} detailed budget breakdown
+                                    </Button>
+
+                                    {showBreakdown && (
+                                        <div className="space-y-3 rounded-lg border p-4">
+                                            <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
+                                                <FieldWrapper control={form.control} name="budgetSupply" label="Supply (pre GST)">
+                                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                                </FieldWrapper>
+                                                <FieldWrapper control={form.control} name="budgetService" label="Service (pre GST)">
+                                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                                </FieldWrapper>
+                                                <FieldWrapper control={form.control} name="budgetFreight" label="Freight (pre GST)">
+                                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                                </FieldWrapper>
+                                                <FieldWrapper control={form.control} name="budgetAdmin" label="Admin/Misc. (pre GST)">
+                                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                                </FieldWrapper>
+                                                <FieldWrapper control={form.control} name="budgetBuybackSale" label="Buyback Sale (pre GST)">
+                                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
+                                                </FieldWrapper>
+                                            </div>
+                                            <div className="flex justify-end">
+                                                <div className="rounded-lg border bg-muted/30 p-3">
+                                                    <p className="text-sm text-muted-foreground">Calculated budget</p>
+                                                    <p className="text-lg font-bold">₹{breakdownTotal.toLocaleString()}</p>
+                                                </div>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">When breakdown values are entered, the Budget (Pre-GST) field is updated automatically.</p>
                                         </div>
                                     )}
                                 </div>
+
                                 <Separator />
-                            </>
-                        )}
 
-                        {/* Pricing */}
-                        <div>
-                            <h3 className="text-lg font-semibold flex items-center gap-2 mb-2">
-                                <TrendingUp className="h-5 w-5 text-orange-500" />
-                                Pricing Details
-                            </h3>
-                            <p className="mb-4 text-sm text-muted-foreground">
-                                Prefilled from the costing sheet when available. Adjust only if needed.
-                            </p>
-                            <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
-                                <FieldWrapper control={form.control} name="budgetPreGst" label="Budget (Pre-GST)">
-                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                </FieldWrapper>
-                                <FieldWrapper control={form.control} name="receiptPreGst" label="Receipt (Pre-GST)">
-                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                </FieldWrapper>
-                                <FieldWrapper control={form.control} name="finalPrice" label="Final Price">
-                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                </FieldWrapper>
-                                <div className="space-y-1">
-                                    <p className="text-sm font-medium">Gross Margin</p>
-                                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-semibold">
-                                        {Number(watchBudget) > 0 && Number(watchReceipt) > 0
-                                            ? `${(((Number(watchReceipt) - Number(watchBudget)) / Number(watchReceipt)) * 100).toFixed(2)}%`
-                                            : "—"}
-                                    </div>
-                                    <p className="text-[11px] text-muted-foreground">Auto-calculated from receipt and budget</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Contact Details */}
-                        <div>
-                            <button
-                                type="button"
-                                onClick={() => setShowContacts((value) => !value)}
-                                className="mb-3 flex w-full items-center justify-between rounded-lg border bg-muted/30 px-4 py-3 text-left"
-                            >
-                                <span className="flex items-center gap-2 text-sm font-semibold">
-                                    <Plus className="h-4 w-4 text-orange-500" />
-                                    Contact Details
-                                </span>
-                                <Badge variant="secondary">{contacts.length} contact(s)</Badge>
-                            </button>
-                            {showContacts && (
-                            <>
-                            <div className="border rounded-lg overflow-hidden">
-                                <table className="w-full text-sm">
-                                    <thead className="bg-muted">
-                                        <tr>
-                                            <th className="p-3 text-left">Name</th>
-                                            <th className="p-3 text-left">Designation</th>
-                                            <th className="p-3 text-left">Phone Numbers</th>
-                                            <th className="p-3 text-left">Email</th>
-                                            <th className="p-3 text-left w-10">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y">
-                                        {contacts.map((contact: any, idx: number) => (
-                                            <tr key={idx}>
-                                                <td className="p-2">
-                                                    <Input
-                                                        value={contact.name || ""}
-                                                        onChange={(e) => handleUpdateContact(idx, "name", e.target.value)}
-                                                        placeholder="Name"
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <Input
-                                                        value={contact.designation || ""}
-                                                        onChange={(e) => handleUpdateContact(idx, "designation", e.target.value)}
-                                                        placeholder="Designation"
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <div className="space-y-2">
-                                                        {(contact.phones ?? (contact.phone ? [contact.phone] : [""])).map((phone: string, phoneIdx: number) => (
-                                                            <div key={phoneIdx} className="flex items-center gap-1">
-                                                                <Input
-                                                                    value={phone || ""}
-                                                                    onChange={(e) => handleUpdateContactPhone(idx, phoneIdx, e.target.value)}
-                                                                    placeholder={phoneIdx === 0 ? "Primary phone" : "Additional phone"}
-                                                                    className="h-8 text-xs"
-                                                                />
-                                                                {(contact.phones?.length ?? 1) > 1 && (
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="h-7 w-7"
-                                                                        onClick={() => handleRemoveContactPhone(idx, phoneIdx)}
-                                                                    >
-                                                                        <Trash2 className="h-3 w-3" />
-                                                                    </Button>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                        <Button
-                                                            type="button"
-                                                            variant="link"
-                                                            size="sm"
-                                                            className="h-auto p-0 text-xs"
-                                                            onClick={() => handleAddContactPhone(idx)}
-                                                        >
-                                                            + Add number
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                                <td className="p-2">
-                                                    <Input
-                                                        value={contact.email || ""}
-                                                        onChange={(e) => handleUpdateContact(idx, "email", e.target.value)}
-                                                        placeholder="Email"
-                                                        className="h-8 text-xs"
-                                                        type="email"
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        type="button"
-                                                        onClick={() => handleRemoveContact(idx)}
-                                                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                        {contacts.length === 0 && (
-                                            <tr>
-                                                <td colSpan={5} className="p-4 text-center text-muted-foreground">
-                                                    No contacts available. Add one using the button below.
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="mt-4"
-                                onClick={handleAddContact}
-                            >
-                                <Plus className="h-4 w-4 mr-2" />
-                                Add Custom Contact
-                            </Button>
-                            </>
-                            )}
-                        </div>
-
-                        <Separator />
-
-                        {/* Budget & GeM charges */}
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold flex items-center gap-2">
-                                <Calculator className="h-5 w-5 text-orange-500" />
-                                Budget & GeM Charges
-                            </h3>
-
-                            <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
-                                <SelectField
-                                    control={form.control}
-                                    name="requestGemCharges"
-                                    label="Request GeM charges payment"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder=""
-                                />
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="gemChargesAmount"
-                                    label={prefillData?.isGemTender ? "GeM Charges (Pre-GST) *" : "GeM Charges (Pre-GST)"}
-                                >
-                                    {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value ?? ""} />}
-                                </FieldWrapper>
-                            </div>
-
-                            {prefillData?.isGemTender && (
-                                <Alert className="border-amber-200 bg-amber-50 text-amber-900">
-                                    <Info className="h-4 w-4" />
-                                    <AlertTitle>This tender was bid on GeM</AlertTitle>
-                                    <AlertDescription>
-                                        GeM charges are required. Enter 0 if there were no GeM charges.
-                                    </AlertDescription>
-                                </Alert>
-                            )}
-
-                            {watchPaymentConsent === "true" && (
-                                <div className="space-y-3 rounded-lg border p-4">
-                                    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start">
-                                        <FieldWrapper control={form.control} name="gemChargesPortalLink" label="Portal Link">
-                                            {field => <Input {...field} placeholder="Enter portal payment link..." value={field.value || ""} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="gemChargesInvoice" label="Invoice" className="col-span-2">
-                                            {field => (
-                                                <FileUploader
-                                                    context="wo-draft"
-                                                    value={field.value ?? []}
-                                                    onChange={paths => field.onChange(paths)}
-                                                />
-                                            )}
-                                        </FieldWrapper>
-                                    </div>
-                                    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 p-4 rounded-lg border">
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">GST @ {GEM_GST_RATE}%</p>
-                                            <p>{formatINR(gemChargesBreakdown.gstAmount)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Total Payable</p>
-                                            <p>{formatINR(gemChargesBreakdown.totalPayable)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">TDS @ {GEM_TDS_RATE}%</p>
-                                            <p className="text-destructive">-{formatINR(gemChargesBreakdown.tdsAmount)}</p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm text-muted-foreground">Net Payable</p>
-                                            <p className="text-emerald-600">{formatINR(gemChargesBreakdown.netPayable)}</p>
-                                        </div>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        The maker request will be auto-created for the Net Payable amount ({formatINR(gemChargesBreakdown.netPayable)}).
+                                {/* Review */}
+                                <div className="space-y-1 rounded-lg border bg-muted/30 p-4 text-sm">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Review</p>
+                                    <p>
+                                        <span className="text-muted-foreground">Project:</span> {form.watch("projectCode") || "—"} · {form.watch("projectName") || "—"}
+                                    </p>
+                                    <p>
+                                        <span className="text-muted-foreground">Work order:</span> {form.watch("woNumber") || "—"}
+                                    </p>
+                                    <p>
+                                        <span className="text-muted-foreground">Order type:</span> {watchOrderType || "single"}
+                                    </p>
+                                    <p>
+                                        <span className="text-muted-foreground">GeM charges:</span> {watchGemChargesAmount ?? 0}
+                                        {watchPaymentConsent === "true" ? " (payment request)" : ""}
                                     </p>
                                 </div>
-                            )}
 
-                            <Button type="button" variant="ghost" size="sm" onClick={() => setShowBreakdown((value) => !value)}>
-                                {showBreakdown ? "Hide" : "Show"} detailed budget breakdown
-                            </Button>
-
-                            {showBreakdown && (
-                                <div className="space-y-3 rounded-lg border p-4">
-                                    <div className="grid gap-4 grid-cols-1 md:grid-cols-3 lg:grid-cols-4 items-start">
-                                        <FieldWrapper control={form.control} name="budgetSupply" label="Supply (pre GST)">
-                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="budgetService" label="Service (pre GST)">
-                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="budgetFreight" label="Freight (pre GST)">
-                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="budgetAdmin" label="Admin/Misc. (pre GST)">
-                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                        </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="budgetBuybackSale" label="Buyback Sale (pre GST)">
-                                            {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
-                                        </FieldWrapper>
-                                    </div>
-                                    <div className="flex justify-end">
-                                        <div className="rounded-lg border bg-muted/30 p-3">
-                                            <p className="text-sm text-muted-foreground">Calculated budget</p>
-                                            <p className="text-lg font-bold">₹{breakdownTotal.toLocaleString()}</p>
-                                        </div>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        When breakdown values are entered, the Budget (Pre-GST) field is updated automatically.
-                                    </p>
+                                <div className="flex flex-wrap justify-end gap-2 pt-6 border-t">
+                                    <Button type="button" variant="outline" onClick={() => goToStep(1, true)} disabled={isSubmitting}>
+                                        <ArrowLeft className="mr-2 h-4 w-4" />
+                                        Back
+                                    </Button>
+                                    <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
+                                        Reset
+                                    </Button>
+                                    <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white">
+                                        {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
+                                        <Save className="mr-2 h-4 w-4" />
+                                        Submit
+                                    </Button>
                                 </div>
-                            )}
-                        </div>
-
-                        <Separator />
-
-                        {/* Review */}
-                        <div className="space-y-1 rounded-lg border bg-muted/30 p-4 text-sm">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Review</p>
-                            <p><span className="text-muted-foreground">Project:</span> {form.watch("projectCode") || "—"} · {form.watch("projectName") || "—"}</p>
-                            <p><span className="text-muted-foreground">Work order:</span> {form.watch("woNumber") || "—"}</p>
-                            <p><span className="text-muted-foreground">Order type:</span> {watchOrderType || "single"}</p>
-                            <p><span className="text-muted-foreground">GeM charges:</span> {watchGemChargesAmount ?? 0}{watchPaymentConsent === "true" ? " (payment request)" : ""}</p>
-                        </div>
-
-                        <div className="flex flex-wrap justify-end gap-2 pt-6 border-t">
-                            <Button type="button" variant="outline" onClick={() => goToStep(1, true)} disabled={isSubmitting}>
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back
-                            </Button>
-                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
-                                Reset
-                            </Button>
-                            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white">
-                                {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
-                                <Save className="mr-2 h-4 w-4" />
-                                Submit
-                            </Button>
-                        </div>
-                        </>
+                            </>
                         )}
                     </form>
                 </Form>

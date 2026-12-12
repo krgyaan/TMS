@@ -10,7 +10,7 @@ import { toast } from "sonner";
 export const useSubmitSignup = () => {
     return useMutation<SignupResponse, Error, SignupPayload>({
         mutationFn: (data: SignupPayload) => onboardingApiService.submitSignup(data),
-        onSuccess: (response) => {
+        onSuccess: response => {
             toast.success(response.message || "Registration submitted successfully!");
         },
         onError: (error: any) => {

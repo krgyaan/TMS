@@ -1,14 +1,8 @@
-import { useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
-import { Plus } from 'lucide-react';
-import { RolesContent, type RolesContentHandle } from './RolesContent';
+import { useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Plus } from "lucide-react";
+import { RolesContent, type RolesContentHandle } from "./RolesContent";
 
 type RolesDrawerProps = {
     open: boolean;

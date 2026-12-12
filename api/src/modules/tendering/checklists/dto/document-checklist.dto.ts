@@ -1,8 +1,5 @@
-import { z } from 'zod';
-import {
-    bigintField,
-    jsonbField,
-} from '@/utils/zod-schema-generator';
+import { z } from "zod";
+import { bigintField, jsonbField } from "@/utils/zod-schema-generator";
 
 /**
  * Extra Document Schema - Based on extraDocuments JSONB field
@@ -18,7 +15,7 @@ export type ExtraDocumentDto = z.infer<typeof ExtraDocumentSchema>;
  * Create Document Checklist Schema - Based on tenderDocumentChecklists table
  */
 export const CreateDocumentChecklistSchema = z.object({
-    tenderId: bigintField().positive('Tender ID must be positive'),
+    tenderId: bigintField().positive("Tender ID must be positive"),
     selectedDocuments: z.array(z.string()).optional(),
     extraDocuments: z.array(ExtraDocumentSchema).optional(),
 });

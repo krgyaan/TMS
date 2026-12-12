@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { TenderInformationFormSchema } from './tenderInfoSheet.schema';
+import { z } from "zod";
+import { TenderInformationFormSchema } from "./tenderInfoSheet.schema";
 
 // Form Values Type (inferred from Zod schema)
 export type TenderInfoSheetFormValues = z.infer<typeof TenderInformationFormSchema>;
@@ -9,7 +9,7 @@ export interface TenderClientDto {
     clientName: string;
     clientDesignation: string | null;
     clientMobile: string | null;
-    
+
     clientEmail: string | null;
 }
 
@@ -24,29 +24,29 @@ export interface TenderClient {
 
 // Save/Update DTO - what we send to API
 export interface SaveTenderInfoSheetDto {
-    oemExperience: 'YES' | 'NO' | null;
+    oemExperience: "YES" | "NO" | null;
     tenderValue: number | null;
 
-    teRecommendation: 'YES' | 'NO';
+    teRecommendation: "YES" | "NO";
     teRejectionReason: number | null;
     teRejectionRemarks: string | null;
 
-    processingFeeRequired: 'YES' | 'NO' | null;
+    processingFeeRequired: "YES" | "NO" | null;
     processingFeeModes: string[] | null;
     processingFeeAmount: number | null;
 
-    tenderFeeRequired: 'YES' | 'NO' | null;
+    tenderFeeRequired: "YES" | "NO" | null;
     tenderFeeModes: string[] | null;
     tenderFeeAmount: number | null;
 
-    emdRequired: 'YES' | 'NO' | 'EXEMPT' | null;
+    emdRequired: "YES" | "NO" | "EXEMPT" | null;
     emdModes: string[] | null;
     emdAmount: number | null;
 
     bidValidityDays: number | null;
     commercialEvaluation: string | null;
     mafRequired: string | null;
-    reverseAuctionApplicable: 'YES' | 'NO' | null;
+    reverseAuctionApplicable: "YES" | "NO" | null;
 
     paymentTermsSupply: number | null;
     paymentTermsInstallation: number | null;
@@ -55,21 +55,21 @@ export interface SaveTenderInfoSheetDto {
     deliveryTimeInstallationInclusive: boolean;
     deliveryTimeInstallationDays: number | null;
 
-    pbgRequired: 'YES' | 'NO' | null;
+    pbgRequired: "YES" | "NO" | null;
     pbgMode: string[] | null;
     pbgPercentage: number | null;
     pbgDurationMonths: number | null;
 
-    sdRequired: 'YES' | 'NO' | null;
+    sdRequired: "YES" | "NO" | null;
     sdMode: string[] | null;
     sdPercentage: number | null;
     sdDurationMonths: number | null;
 
-    ldRequired: 'YES' | 'NO' | null;
+    ldRequired: "YES" | "NO" | null;
     ldPercentagePerWeek: number | null;
     maxLdPercentage: number | null;
 
-    physicalDocsRequired: 'YES' | 'NO' | null;
+    physicalDocsRequired: "YES" | "NO" | null;
     physicalDocType: string | null;
     physicalDocsDeadline: string | null;
     preBidMeeting: string | null;
@@ -77,7 +77,7 @@ export interface SaveTenderInfoSheetDto {
     sampleSubmission: string | null;
 
     techEligibilityAge: number | null;
-    workValueType: 'WORKS_VALUES' | 'CUSTOM' | null;
+    workValueType: "WORKS_VALUES" | "CUSTOM" | null;
     orderValue1: number | null;
     orderValue2: number | null;
     orderValue3: number | null;
@@ -103,10 +103,10 @@ export interface SaveTenderInfoSheetDto {
     courierCity: string | null;
     courierState: string | null;
     courierPincode: string | null;
-    
-    clientDetailsPresent: 'YES' | 'NO' | null;
-    customerInContact: 'YES' | 'NO' | null;
-    courierDetailsPresent: 'YES' | 'NO' | null;
+
+    clientDetailsPresent: "YES" | "NO" | null;
+    customerInContact: "YES" | "NO" | null;
+    courierDetailsPresent: "YES" | "NO" | null;
 
     clients: TenderClientDto[];
 
@@ -119,19 +119,19 @@ export interface TenderInfoSheetResponse {
     id: number;
     tenderId: number;
 
-    teRecommendation: 'YES' | 'NO';
+    teRecommendation: "YES" | "NO";
     teRejectionReason: number | null;
     teRejectionRemarks: string | null;
 
-    processingFeeRequired: 'YES' | 'NO' | null;
+    processingFeeRequired: "YES" | "NO" | null;
     processingFeeMode: string[] | null;
     processingFeeAmount: string | number | null;
 
-    tenderFeeRequired: 'YES' | 'NO' | null;
+    tenderFeeRequired: "YES" | "NO" | null;
     tenderFeeMode: string[] | null;
     tenderFeeAmount: string | number | null;
 
-    emdRequired: 'YES' | 'NO' | 'EXEMPT' | null;
+    emdRequired: "YES" | "NO" | "EXEMPT" | null;
     emdMode: string[] | null;
     emdAmount: string | number | null;
 
@@ -140,7 +140,7 @@ export interface TenderInfoSheetResponse {
     bidValidityDays: number | null;
     commercialEvaluation: string | null;
     mafRequired: string | null;
-    reverseAuctionApplicable: 'YES' | 'NO' | null;
+    reverseAuctionApplicable: "YES" | "NO" | null;
 
     paymentTermsSupply: number | null;
     paymentTermsInstallation: number | null;
@@ -149,21 +149,21 @@ export interface TenderInfoSheetResponse {
     deliveryTimeInstallationInclusive: boolean | null;
     deliveryTimeInstallationDays: number | null;
 
-    pbgRequired: 'YES' | 'NO' | null;
+    pbgRequired: "YES" | "NO" | null;
     pbgMode: string[] | null;
     pbgPercentage: string | number | null;
     pbgDurationMonths: number | null;
 
-    sdRequired: 'YES' | 'NO' | null;
+    sdRequired: "YES" | "NO" | null;
     sdMode: string[] | null;
     sdPercentage: string | number | null;
     sdDurationMonths: number | null;
 
-    ldRequired: 'YES' | 'NO' | null;
+    ldRequired: "YES" | "NO" | null;
     ldPercentagePerWeek: string | number | null;
     maxLdPercentage: string | number | null;
 
-    physicalDocsRequired: 'YES' | 'NO' | null;
+    physicalDocsRequired: "YES" | "NO" | null;
     physicalDocType: string | null | undefined;
     physicalDocsDeadline: string | Date | null;
     preBidMeeting: string | null;
@@ -171,8 +171,8 @@ export interface TenderInfoSheetResponse {
     sampleSubmission: string | null;
 
     techEligibilityAge: number | null;
-    oemExperience: 'YES' | 'NO' | null;
-    workValueType: 'WORKS_VALUES' | 'CUSTOM' | null;
+    oemExperience: "YES" | "NO" | null;
+    workValueType: "WORKS_VALUES" | "CUSTOM" | null;
     orderValue1: string | number | null;
     orderValue2: string | number | null;
     orderValue3: string | number | null;
@@ -199,9 +199,9 @@ export interface TenderInfoSheetResponse {
     courierState: string | null;
     courierPincode: string | null;
 
-    clientDetailsPresent: 'YES' | 'NO' | null;
-    customerInContact: 'YES' | 'NO' | null;
-    courierDetailsPresent: 'YES' | 'NO' | null;
+    clientDetailsPresent: "YES" | "NO" | null;
+    customerInContact: "YES" | "NO" | null;
+    courierDetailsPresent: "YES" | "NO" | null;
 
     clients: Array<{
         id?: number;
@@ -234,40 +234,40 @@ export type TenderInfoSheet = TenderInfoSheetResponse;
 
 // Work Value Type Options
 export const workValueTypeOptions = [
-    { value: 'WORKS_VALUES', label: 'Works Values' },
-    { value: 'CUSTOM', label: 'Custom' },
+    { value: "WORKS_VALUES", label: "Works Values" },
+    { value: "CUSTOM", label: "Custom" },
 ] as const;
 
 export const yesNoOptions = [
-    { value: 'YES', label: 'Yes' },
-    { value: 'NO', label: 'No' },
+    { value: "YES", label: "Yes" },
+    { value: "NO", label: "No" },
 ];
 
 export const emdRequiredOptions = [
-    { value: 'YES', label: 'Yes' },
-    { value: 'NO', label: 'No' },
-    { value: 'EXEMPT', label: 'Exempt' },
+    { value: "YES", label: "Yes" },
+    { value: "NO", label: "No" },
+    { value: "EXEMPT", label: "Exempt" },
 ];
 
 export const processingFeeOptions = [
     { value: "DD", label: "Demand Draft" },
-    { value: 'PORTAL', label: 'Pay on Portal' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: "PORTAL", label: "Pay on Portal" },
+    { value: "BANK_TRANSFER", label: "Bank Transfer" },
 ];
 
 export const tenderFeeOptions = [
     { value: "DD", label: "Demand Draft" },
-    { value: 'PORTAL', label: 'Pay on Portal' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: "PORTAL", label: "Pay on Portal" },
+    { value: "BANK_TRANSFER", label: "Bank Transfer" },
 ];
 
 export const paymentModeOptions = [
-    { value: 'DD', label: 'Demand Draft' },
-    { value: 'PORTAL', label: 'Pay on Portal' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'FDR', label: 'Fixed Deposit Receipt' },
-    { value: 'BG', label: 'Bank Guarantee' },
-    { value: 'SB', label: 'Surety Bond' },
+    { value: "DD", label: "Demand Draft" },
+    { value: "PORTAL", label: "Pay on Portal" },
+    { value: "BANK_TRANSFER", label: "Bank Transfer" },
+    { value: "FDR", label: "Fixed Deposit Receipt" },
+    { value: "BG", label: "Bank Guarantee" },
+    { value: "SB", label: "Surety Bond" },
 ];
 
 export const paymentTermsOptions = Array.from({ length: 21 }, (_, i) => ({
@@ -277,39 +277,39 @@ export const paymentTermsOptions = Array.from({ length: 21 }, (_, i) => ({
 
 export const bidValidityOptions = Array.from({ length: 367 }, (_, i) => ({
     value: i,
-    label: `${i} ${i === 1 ? 'day' : 'days'}`,
+    label: `${i} ${i === 1 ? "day" : "days"}`,
 }));
 
 export const commercialEvaluationOptions = [
-    { value: 'ITEM_WISE_GST_INCLUSIVE', label: 'Item Wise GST Inclusive' },
-    { value: 'ITEM_WISE_PRE_GST', label: 'Item Wise Pre GST' },
-    { value: 'OVERALL_GST_INCLUSIVE', label: 'Overall GST Inclusive' },
-    { value: 'OVERALL_PRE_GST', label: 'Overall Pre GST' },
+    { value: "ITEM_WISE_GST_INCLUSIVE", label: "Item Wise GST Inclusive" },
+    { value: "ITEM_WISE_PRE_GST", label: "Item Wise Pre GST" },
+    { value: "OVERALL_GST_INCLUSIVE", label: "Overall GST Inclusive" },
+    { value: "OVERALL_PRE_GST", label: "Overall Pre GST" },
 ];
 
 export const mafRequiredOptions = [
-    { value: 'YES_GENERAL', label: 'Yes - General' },
-    { value: 'YES_PROJECT_SPECIFIC', label: 'Yes - Project Specific' },
-    { value: 'NO', label: 'No' },
+    { value: "YES_GENERAL", label: "Yes - General" },
+    { value: "YES_PROJECT_SPECIFIC", label: "Yes - Project Specific" },
+    { value: "NO", label: "No" },
 ];
 
 export const pbgFormOptions = [
-    { value: 'DD', label: 'DD/Deduction' },
-    { value: 'FDR', label: 'Fixed Deposit Receipt' },
-    { value: 'PBG', label: 'Performance Bank Guarantee' },
-    { value: 'SB', label: 'Surety Bond' },
+    { value: "DD", label: "DD/Deduction" },
+    { value: "FDR", label: "Fixed Deposit Receipt" },
+    { value: "PBG", label: "Performance Bank Guarantee" },
+    { value: "SB", label: "Surety Bond" },
 ];
 
 export const sdFormOptions = [
-    { value: 'DD', label: 'DD/Deduction' },
-    { value: 'FDR', label: 'Fixed Deposit Receipt' },
-    { value: 'PBG', label: 'Performance Bank Guarantee' },
-    { value: 'SB', label: 'Surety Bond' },
+    { value: "DD", label: "DD/Deduction" },
+    { value: "FDR", label: "Fixed Deposit Receipt" },
+    { value: "PBG", label: "Performance Bank Guarantee" },
+    { value: "SB", label: "Surety Bond" },
 ];
 
 export const pbgDurationOptions = Array.from({ length: 121 }, (_, i) => ({
     value: i,
-    label: `${i} ${i === 1 ? 'month' : 'months'}`,
+    label: `${i} ${i === 1 ? "month" : "months"}`,
 }));
 
 export const ldPerWeekOptions = Array.from({ length: 11 }, (_, i) => ({
@@ -323,41 +323,39 @@ export const maxLdOptions = Array.from({ length: 21 }, (_, i) => ({
 }));
 
 export const physicalDocTypeOptions = [
-    { value: 'ONLY_EMD', label: 'Only EMD' },
-    { value: 'ONLY_OTHER_DOCUMENT', label: 'Only Other Document' },
-    { value: 'EMD_AND_OTHER_DOCUMENTS', label: 'EMD + Other Documents' },
+    { value: "ONLY_EMD", label: "Only EMD" },
+    { value: "ONLY_OTHER_DOCUMENT", label: "Only Other Document" },
+    { value: "EMD_AND_OTHER_DOCUMENTS", label: "EMD + Other Documents" },
 ];
 
 export const aatOptions = [
-    { value: 'NOT_APPLICABLE', label: 'Not Applicable' },
-    { value: 'AMOUNT', label: 'Amount' },
+    { value: "NOT_APPLICABLE", label: "Not Applicable" },
+    { value: "AMOUNT", label: "Amount" },
 ];
 
 export const scOptions = [
-    { value: 'NOT_APPLICABLE', label: 'Not Applicable' },
-    { value: 'AMOUNT', label: 'Amount' },
+    { value: "NOT_APPLICABLE", label: "Not Applicable" },
+    { value: "AMOUNT", label: "Amount" },
 ];
 
 export const wcOptions = [
-    { value: 'NOT_APPLICABLE', label: 'Not Applicable' },
-    { value: 'POSITIVE', label: 'Positive' },
-    { value: 'AMOUNT', label: 'Amount' },
+    { value: "NOT_APPLICABLE", label: "Not Applicable" },
+    { value: "POSITIVE", label: "Positive" },
+    { value: "AMOUNT", label: "Amount" },
 ];
 
 export const nwOptions = [
-    { value: 'NOT_APPLICABLE', label: 'Not Applicable' },
-    { value: 'POSITIVE', label: 'Positive' },
-    { value: 'AMOUNT', label: 'Amount' },
+    { value: "NOT_APPLICABLE", label: "Not Applicable" },
+    { value: "POSITIVE", label: "Positive" },
+    { value: "AMOUNT", label: "Amount" },
 ];
 
-
-
 export const dummyPqcDocuments = [
-    { value: '1', label: 'Company Registration Certificate' },
-    { value: '2', label: 'GST Certificate' },
-    { value: '3', label: 'PAN Card' },
-    { value: '4', label: 'Partnership Deed / MOA & AOA' },
-    { value: '5', label: 'Authorized Signatory List' },
-    { value: '6', label: 'Power of Attorney' },
-    { value: '7', label: 'MSME Certificate (if applicable)' },
+    { value: "1", label: "Company Registration Certificate" },
+    { value: "2", label: "GST Certificate" },
+    { value: "3", label: "PAN Card" },
+    { value: "4", label: "Partnership Deed / MOA & AOA" },
+    { value: "5", label: "Authorized Signatory List" },
+    { value: "6", label: "Power of Attorney" },
+    { value: "7", label: "MSME Certificate (if applicable)" },
 ];

@@ -67,10 +67,7 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
     const getFinancialYear = (date: Date): string => {
         const year = date.getFullYear();
         const month = date.getMonth() + 1;
-        const f =
-            month >= 4
-                ? year.toString().slice(-2)
-                : (year - 1).toString().slice(-2);
+        const f = month >= 4 ? year.toString().slice(-2) : (year - 1).toString().slice(-2);
         const next = (parseInt(f, 10) + 1).toString().padStart(2, "0");
         return `${f}${next}`;
     };
@@ -95,10 +92,8 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
             const teamName = watchTeamName;
 
             // Use String() for consistent comparison
-            const organisationName =
-                organizationOptions.find(o => String(o.id) === String(watchOrganisationId))?.name ?? "";
-            const itemName =
-                itemOptions.find(i => String(i.id) === String(watchItemId))?.name ?? "";
+            const organisationName = organizationOptions.find(o => String(o.id) === String(watchOrganisationId))?.name ?? "";
+            const itemName = itemOptions.find(i => String(i.id) === String(watchItemId))?.name ?? "";
             const locationOption = locationOptions.find(l => String(l.id) === String(watchLocationId));
             const locationCode = locationOption?.name ?? "";
             const locationName = locationOption?.name ?? "";
@@ -113,13 +108,7 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
 
             const poSuffix = (watchPoNo ?? "").toString().slice(-4);
 
-            const hasAllCore =
-                !!teamName &&
-                !!organisationName &&
-                !!itemName &&
-                !!locationCode &&
-                !!yearSegment &&
-                !!poSuffix;
+            const hasAllCore = !!teamName && !!organisationName && !!itemName && !!locationCode && !!yearSegment && !!poSuffix;
 
             if (!hasAllCore) {
                 return { projectCodePreview: "", projectNamePreview: "" };
@@ -132,17 +121,7 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
         } catch {
             return { projectCodePreview: "", projectNamePreview: "" };
         }
-    }, [
-        organizationOptions,
-        itemOptions,
-        locationOptions,
-        watchTeamName,
-        watchOrganisationId,
-        watchItemId,
-        watchLocationId,
-        watchPoNo,
-        watchPoDate,
-    ]);
+    }, [organizationOptions, itemOptions, locationOptions, watchTeamName, watchOrganisationId, watchItemId, watchLocationId, watchPoNo, watchPoDate]);
 
     // ✅ FIX: Sync preview values to form
     useEffect(() => {
@@ -178,14 +157,8 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {mode === "create" ? "Create" : "Edit"} Project
-                        </CardTitle>
-                        <CardDescription className="mt-2">
-                            {mode === "create"
-                                ? "Create a new project entry"
-                                : "Update project information"}
-                        </CardDescription>
+                        <CardTitle>{mode === "create" ? "Create" : "Edit"} Project</CardTitle>
+                        <CardDescription className="mt-2">{mode === "create" ? "Create a new project entry" : "Update project information"}</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -198,111 +171,33 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
                         <div className="grid gap-4 md:grid-cols-3 items-start">
-                            <SelectField
-                                control={form.control}
-                                name="teamName"
-                                label="Team"
-                                options={teamOptions}
-                                placeholder="Select Team"
-                            />
-                            <SelectField
-                                control={form.control}
-                                name="organisationId"
-                                label="Organization"
-                                options={organizationOptions}
-                                placeholder="Select Organization"
-                            />
-                            <SelectField
-                                control={form.control}
-                                name="itemId"
-                                label="Item"
-                                options={itemOptions}
-                                placeholder="Select Item"
-                            />
-                            <SelectField
-                                control={form.control}
-                                name="locationId"
-                                label="Location"
-                                options={locationOptions}
-                                placeholder="Select Location"
-                            />
+                            <SelectField control={form.control} name="teamName" label="Team" options={teamOptions} placeholder="Select Team" />
+                            <SelectField control={form.control} name="organisationId" label="Organization" options={organizationOptions} placeholder="Select Organization" />
+                            <SelectField control={form.control} name="itemId" label="Item" options={itemOptions} placeholder="Select Item" />
+                            <SelectField control={form.control} name="locationId" label="Location" options={locationOptions} placeholder="Select Location" />
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="poNo"
-                                label="PO Number"
-                            >
-                                {field => (
-                                    <Input
-                                        {...field}
-                                        placeholder="PO Number"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="poNo" label="PO Number">
+                                {field => <Input {...field} placeholder="PO Number" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="poDate"
-                                label="PO Date"
-                            >
-                                {field => (
-                                    <DateInput
-                                        {...field}
-                                        placeholder="dd-mm-yyyy"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="poDate" label="PO Date">
+                                {field => <DateInput {...field} placeholder="dd-mm-yyyy" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="performanceDate"
-                                label="Performance Date"
-                            >
-                                {field => (
-                                    <DateInput
-                                        {...field}
-                                        placeholder="dd-mm-yyyy"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="performanceDate" label="Performance Date">
+                                {field => <DateInput {...field} placeholder="dd-mm-yyyy" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="completionDate"
-                                label="Completion Date"
-                            >
-                                {field => (
-                                    <DateInput
-                                        {...field}
-                                        placeholder="dd-mm-yyyy"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="completionDate" label="Completion Date">
+                                {field => <DateInput {...field} placeholder="dd-mm-yyyy" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="sapPoDate"
-                                label="SAP PO Date"
-                            >
-                                {field => (
-                                    <DateInput
-                                        {...field}
-                                        placeholder="dd-mm-yyyy"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="sapPoDate" label="SAP PO Date">
+                                {field => <DateInput {...field} placeholder="dd-mm-yyyy" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="sapPoNo"
-                                label="SAP PO Number"
-                            >
-                                {field => (
-                                    <Input
-                                        {...field}
-                                        placeholder="SAP PO number"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="sapPoNo" label="SAP PO Number">
+                                {field => <Input {...field} placeholder="SAP PO number" />}
                             </FieldWrapper>
 
                             {/* ✅ FIX: Make these read-only and use form values */}
@@ -312,52 +207,18 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
                                 label="Project Code"
                                 description="Auto-generated from team, PO, organization, item, and location"
                             >
-                                {field => (
-                                    <Input
-                                        {...field}
-                                        placeholder="Project Code"
-                                        readOnly
-                                        className="bg-muted"
-                                    />
-                                )}
+                                {field => <Input {...field} placeholder="Project Code" readOnly className="bg-muted" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="projectName"
-                                label="Project Name"
-                                description="Auto-generated from organization, item, and location"
-                            >
-                                {field => (
-                                    <Input
-                                        {...field}
-                                        placeholder="Project Name"
-                                        readOnly
-                                        className="bg-muted"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="projectName" label="Project Name" description="Auto-generated from organization, item, and location">
+                                {field => <Input {...field} placeholder="Project Name" readOnly className="bg-muted" />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="poUpload"
-                                label="Upload PO"
-                            >
-                                {field => (
-                                    <FileUploader
-                                        context="pqr-po"
-                                        value={field.value ?? []}
-                                        onChange={paths => field.onChange(paths)}
-                                        disabled={isSubmitting}
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="poUpload" label="Upload PO">
+                                {field => <FileUploader context="pqr-po" value={field.value ?? []} onChange={paths => field.onChange(paths)} disabled={isSubmitting} />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="performanceProof"
-                                label="Performance Certificate"
-                            >
+                            <FieldWrapper control={form.control} name="performanceProof" label="Performance Certificate">
                                 {field => (
                                     <FileUploader
                                         context="pqr-performance-certificate"
@@ -368,44 +229,19 @@ export function MasterProjectForm({ mode, existingData }: MasterProjectFormProps
                                 )}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="completionProof"
-                                label="Completion Document"
-                            >
-                                {field => (
-                                    <FileUploader
-                                        context="pqr-completion"
-                                        value={field.value ?? []}
-                                        onChange={paths => field.onChange(paths)}
-                                        disabled={isSubmitting}
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="completionProof" label="Completion Document">
+                                {field => <FileUploader context="pqr-completion" value={field.value ?? []} onChange={paths => field.onChange(paths)} disabled={isSubmitting} />}
                             </FieldWrapper>
                         </div>
 
                         <div className="flex justify-end gap-2 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset(initialValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className="bg-orange-500 hover:bg-orange-600 text-white"
-                            >
+                            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white">
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
                                 Submit

@@ -1,23 +1,15 @@
-import {
-    Injectable,
-    CanActivate,
-    ExecutionContext,
-    ForbiddenException,
-} from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import { ROLES_KEY } from '@/modules/auth/decorators/roles.decorator';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { ROLE_HIERARCHY, type RoleName } from '@/common/constants/roles.constant';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { ROLES_KEY } from "@/modules/auth/decorators/roles.decorator";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { ROLE_HIERARCHY, type RoleName } from "@/common/constants/roles.constant";
 
 @Injectable()
 export class RolesGuard implements CanActivate {
-    constructor(private reflector: Reflector) { }
+    constructor(private reflector: Reflector) {}
 
     canActivate(context: ExecutionContext): boolean {
-        const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-            context.getHandler(),
-            context.getClass(),
-        ]);
+        const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [context.getHandler(), context.getClass()]);
 
         // No roles required
         if (!requiredRoles || requiredRoles.length === 0) {
@@ -28,13 +20,13 @@ export class RolesGuard implements CanActivate {
         const user = request.user as ValidatedUser;
 
         if (!user) {
-            throw new ForbiddenException('Not authenticated');
+            throw new ForbiddenException("Not authenticated");
         }
 
         const userRole = user.role;
 
         if (!userRole) {
-            throw new ForbiddenException('User has no assigned role');
+            throw new ForbiddenException("User has no assigned role");
         }
 
         // Direct role match
@@ -52,8 +44,6 @@ export class RolesGuard implements CanActivate {
             }
         }
 
-        throw new ForbiddenException(
-            `Access denied. Required: ${requiredRoles.join(' or ')}. Your role: ${userRole}`
-        );
+        throw new ForbiddenException(`Access denied. Required: ${requiredRoles.join(" or ")}. Your role: ${userRole}`);
     }
 }

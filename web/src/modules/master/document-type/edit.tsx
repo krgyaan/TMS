@@ -1,7 +1,5 @@
 const EditDocumentTypePage = () => {
-    return (
-        <div></div>
-    )
-}
+    return <div></div>;
+};
 
-export default EditDocumentTypePage
+export default EditDocumentTypePage;

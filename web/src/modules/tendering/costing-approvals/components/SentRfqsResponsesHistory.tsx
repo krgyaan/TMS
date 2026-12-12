@@ -1,29 +1,23 @@
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { useRfqByTenderId } from '@/hooks/api/useRfqs';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import RfqResponsesViewer from './RfqResponsesViewer';
-import {
-    AlertCircle, Building2, Calendar, Clock, ExternalLink, FileText, MessageCircleOff, Paperclip,
-} from 'lucide-react';
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useRfqByTenderId } from "@/hooks/api/useRfqs";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import RfqResponsesViewer from "./RfqResponsesViewer";
+import { AlertCircle, Building2, Calendar, Clock, ExternalLink, FileText, MessageCircleOff, Paperclip } from "lucide-react";
 
 export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { tenderId: number; rfqRequired?: string | null }) {
-    console.log({rfqRequired})
-    const { data: rfqs, isLoading: isLoadingRfqData, error } = useRfqByTenderId(
-        rfqRequired === 'no' ? null : tenderId
-    );
+    console.log({ rfqRequired });
+    const { data: rfqs, isLoading: isLoadingRfqData, error } = useRfqByTenderId(rfqRequired === "no" ? null : tenderId);
 
-    if (rfqRequired === 'no') {
+    if (rfqRequired === "no") {
         return (
             <Card className="border border-muted shadow-sm bg-background">
                 <CardHeader className="border-b border-muted bg-muted/10 pb-4">
                     <div className="flex items-center justify-between">
-                        <CardDescription>
-                            RFQs were not required for this tender by the approving authority.
-                        </CardDescription>
+                        <CardDescription>RFQs were not required for this tender by the approving authority.</CardDescription>
                         <Badge variant="secondary" className="text-[10px] font-medium px-2.5 py-0.5 shadow-none">
                             Not Required
                         </Badge>
@@ -61,9 +55,7 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
                         <MessageCircleOff className="h-4 w-4 text-muted-foreground" />
                         Sent RFQs & Responses History
                     </CardTitle>
-                    <CardDescription>
-                        No RFQs have been sent for this tender yet.
-                    </CardDescription>
+                    <CardDescription>No RFQs have been sent for this tender yet.</CardDescription>
                 </CardHeader>
                 {error && (
                     <CardContent className="p-4">
@@ -93,18 +85,18 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
                     <div className="flex items-center gap-2">
                         {rfqRequired && (
                             <Badge variant="outline" className="text-[10px] font-medium px-2.5 py-0.5 shadow-none">
-                                {rfqRequired === 'yes' ? 'Required' : 'Not Required'}
+                                {rfqRequired === "yes" ? "Required" : "Not Required"}
                             </Badge>
                         )}
                         <Badge className="bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 text-xs font-semibold px-2.5 py-0.5 rounded-full shadow-none">
-                            {rfqs.length} {rfqs.length === 1 ? 'RFQ' : 'RFQs'} Sent
+                            {rfqs.length} {rfqs.length === 1 ? "RFQ" : "RFQs"} Sent
                         </Badge>
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="p-0 bg-card">
                 <Accordion type="single" collapsible className="w-full">
-                    {rfqs.map((rfq) => (
+                    {rfqs.map(rfq => (
                         <AccordionItem key={rfq.id} value={String(rfq.id)} className="border-b border-muted last:border-b-0">
                             <AccordionTrigger className="hover:bg-muted/50 transition-all py-3.5 px-6 hover:no-underline [&[data-state=open]]:bg-muted/30">
                                 <div className="flex flex-col md:flex-row md:items-center justify-between w-full pr-4 text-left gap-2 text-[11px]">
@@ -116,12 +108,19 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[10px] font-medium shadow-none">
-                                            <FileText className="h-3 w-3 mr-1 text-primary inline" /> {rfq.items.length} {rfq.items.length === 1 ? 'Item' : 'Items'}
+                                            <FileText className="h-3 w-3 mr-1 text-primary inline" /> {rfq.items.length} {rfq.items.length === 1 ? "Item" : "Items"}
                                         </Badge>
-                                        <Badge variant="outline" className="bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20 text-[10px] font-medium shadow-none">
-                                            <Building2 className="h-3 w-3 mr-1 text-violet-500 inline" /> {rfq.vendorOrganizations?.length || 0} Org{rfq.vendorOrganizations?.length === 1 ? '' : 's'}
+                                        <Badge
+                                            variant="outline"
+                                            className="bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20 text-[10px] font-medium shadow-none"
+                                        >
+                                            <Building2 className="h-3 w-3 mr-1 text-violet-500 inline" /> {rfq.vendorOrganizations?.length || 0} Org
+                                            {rfq.vendorOrganizations?.length === 1 ? "" : "s"}
                                         </Badge>
-                                        <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 text-[10px] font-medium shadow-none">
+                                        <Badge
+                                            variant="outline"
+                                            className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 text-[10px] font-medium shadow-none"
+                                        >
                                             <Calendar className="h-3 w-3 mr-1 text-amber-500 inline" /> Due: {formatDateTime(rfq.dueDate)}
                                         </Badge>
                                     </div>
@@ -146,10 +145,13 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
                                                     </thead>
                                                     <tbody>
                                                         {rfq.items.map((item, idx) => (
-                                                            <tr key={item.id || idx} className="border-b border-muted last:border-0 hover:bg-muted/30 transition-colors text-foreground">
+                                                            <tr
+                                                                key={item.id || idx}
+                                                                className="border-b border-muted last:border-0 hover:bg-muted/30 transition-colors text-foreground"
+                                                            >
                                                                 <td className="p-2 pl-3 font-medium">{item.requirement}</td>
-                                                                <td className="p-2 text-muted-foreground">{item.unit || '-'}</td>
-                                                                <td className="p-2 text-right pr-3 font-semibold text-foreground">{item.qty || '0'}</td>
+                                                                <td className="p-2 text-muted-foreground">{item.unit || "-"}</td>
+                                                                <td className="p-2 text-right pr-3 font-semibold text-foreground">{item.qty || "0"}</td>
                                                             </tr>
                                                         ))}
                                                     </tbody>
@@ -166,7 +168,7 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
                                                 {rfq.documents && rfq.documents.length > 0 ? (
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                                         {rfq.documents.map((doc, idx) => {
-                                                            const filename = doc.path.split('/').pop() || 'Document';
+                                                            const filename = doc.path.split("/").pop() || "Document";
                                                             return (
                                                                 <a
                                                                     key={doc.id || idx}
@@ -190,9 +192,7 @@ export default function SentRfqsResponsesHistory({ tenderId, rfqRequired }: { te
 
                                             {rfq.docList && (
                                                 <div>
-                                                    <h4 className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">
-                                                        Additional Instructions
-                                                    </h4>
+                                                    <h4 className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">Additional Instructions</h4>
                                                     <p className="text-[11px] text-foreground p-2.5 border border-dashed border-muted rounded bg-muted/20 leading-relaxed whitespace-pre-line">
                                                         {rfq.docList}
                                                     </p>

@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { LeadType, CreateLeadTypeDto, UpdateLeadTypeDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { LeadType, CreateLeadTypeDto, UpdateLeadTypeDto } from "@/types/api.types";
 
 class LeadTypesService extends BaseApiService {
     constructor() {
-        super('/lead-types');
+        super("/lead-types");
     }
 
     async getAll(): Promise<LeadType[]> {
-        return this.get<LeadType[]>('');
+        return this.get<LeadType[]>("");
     }
 
     async getById(id: number): Promise<LeadType> {
@@ -15,7 +15,7 @@ class LeadTypesService extends BaseApiService {
     }
 
     async create(data: CreateLeadTypeDto): Promise<LeadType> {
-        return this.post<LeadType>('', data);
+        return this.post<LeadType>("", data);
     }
 
     async update(id: number, data: UpdateLeadTypeDto): Promise<LeadType> {

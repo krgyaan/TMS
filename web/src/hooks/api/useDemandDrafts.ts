@@ -1,30 +1,28 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { demandDraftsService } from '@/services/api/demand-drafts.service';
-import type { DemandDraftDashboardRow, DemandDraftDashboardCounts, DashboardFilters } from '@/modules/bi-dashboard/demand-draft/helpers/demandDraft.types';
-import type { PaginatedResult } from '@/types/api.types';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { demandDraftsService } from "@/services/api/demand-drafts.service";
+import type { DemandDraftDashboardRow, DemandDraftDashboardCounts, DashboardFilters } from "@/modules/bi-dashboard/demand-draft/helpers/demandDraft.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const demandDraftsKey = {
-    all: ['demand-drafts'] as const,
-    lists: () => [...demandDraftsKey.all, 'list'] as const,
+    all: ["demand-drafts"] as const,
+    lists: () => [...demandDraftsKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...demandDraftsKey.lists(), { filters }] as const,
-    details: () => [...demandDraftsKey.all, 'detail'] as const,
+    details: () => [...demandDraftsKey.all, "detail"] as const,
     detail: (id: number) => [...demandDraftsKey.details(), id] as const,
-    counts: () => [...demandDraftsKey.all, 'counts'] as const,
-    actionForm: (id: number) => [...demandDraftsKey.all, 'action-form', id] as const,
-    followup: (id: number) => [...demandDraftsKey.all, 'followup', id] as const,
+    counts: () => [...demandDraftsKey.all, "counts"] as const,
+    actionForm: (id: number) => [...demandDraftsKey.all, "action-form", id] as const,
+    followup: (id: number) => [...demandDraftsKey.all, "followup", id] as const,
 };
 
-export const useDemandDraftDashboard = (
-    filters?: DashboardFilters
-) => {
+export const useDemandDraftDashboard = (filters?: DashboardFilters) => {
     const params: DashboardFilters = {
         ...filters,
     };
 
-    const queryKeyFilters = { 
-        tab: filters?.tab, 
-        page: filters?.page, 
-        limit: filters?.limit, 
+    const queryKeyFilters = {
+        tab: filters?.tab,
+        page: filters?.page,
+        limit: filters?.limit,
         search: filters?.search,
         sortBy: filters?.sortBy,
         sortOrder: filters?.sortOrder,
@@ -37,8 +35,8 @@ export const useDemandDraftDashboard = (
             const result = await demandDraftsService.getAll(params);
             return result;
         },
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -99,8 +97,7 @@ export const useUpdateDemandDraftAction = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            demandDraftsService.updateAction(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => demandDraftsService.updateAction(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: demandDraftsKey.all });
             queryClient.invalidateQueries({ queryKey: demandDraftsKey.counts() });

@@ -12,7 +12,7 @@ import { roles } from "@db/schemas/auth/roles.schema";
 import { permissions } from "@db/schemas/auth/permissions.schema";
 import { teams } from "@db/schemas/master/teams.schema";
 
-const subTeams = aliasedTable(teams, 'sub_teams');
+const subTeams = aliasedTable(teams, "sub_teams");
 import { RoleName, DataScope, getDataScope, canSwitchTeams } from "@/common/constants/roles.constant";
 import { PermissionService } from "@/modules/auth/services/permission.service";
 import { oauthAccounts } from "@/db/schemas";
@@ -29,8 +29,8 @@ export type UserProfileSummary = {
     employeeCode?: string | null;
     designationId?: number | null;
     primaryTeamId?: number | null;
-    profilePhoto : string | null;
-    googlePhoto : string | null;
+    profilePhoto: string | null;
+    googlePhoto: string | null;
     oldTeamId?: number | null;
     altEmail?: string | null;
     aadharNumber?: string | null;
@@ -79,7 +79,7 @@ export type UserAuthInfo = {
 export class UsersService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly permissionService: PermissionService,
+        private readonly permissionService: PermissionService
     ) {}
 
     // UPDATED: Include role in base query
@@ -137,7 +137,7 @@ export class UsersService {
                 // Role fields (NEW)
                 roleId: roles.id,
                 roleName: roles.name,
-                googlePhoto : oauthAccounts.avatar
+                googlePhoto: oauthAccounts.avatar,
             })
             .from(users)
             .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
@@ -241,7 +241,7 @@ export class UsersService {
                 primaryTeamId: sql<number | null>`COALESCE(${users.primaryTeamId}, ${users.team})::int`,
                 oldTeamId: users.team,
                 permissionModule: permissions.module,
-                permissionAction : permissions.action,
+                permissionAction: permissions.action,
             })
             .from(users)
             .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
@@ -250,37 +250,26 @@ export class UsersService {
             .leftJoin(permissions, eq(permissions.id, userPermissions.permissionId))
             .where(and(eq(users.id, userId), isNull(users.deletedAt)));
 
-            if (!rows.length) return null;
+        if (!rows.length) return null;
 
-            const base = rows[0];
+        const base = rows[0];
 
-            // ✅ Build permission strings: "module:action"
-            const permissionsList = [
-                ...new Set(
-                    rows
-                        .filter(
-                            (row) =>
-                                row.permissionModule !== null &&
-                                row.permissionAction !== null
-                        )
-                        .map(
-                            (row) =>
-                                `${row.permissionModule}:${row.permissionAction}`
-                        )
-                ),
-            ];
+        // ✅ Build permission strings: "module:action"
+        const permissionsList = [
+            ...new Set(rows.filter(row => row.permissionModule !== null && row.permissionAction !== null).map(row => `${row.permissionModule}:${row.permissionAction}`)),
+        ];
 
-            return {
-                userId: base.userId,
-                email: base.email,
-                roleName: base.roleName,
-                roleId: base.roleId,
-                primaryTeamId: base.primaryTeamId,
-                oldTeamId: base.oldTeamId,
-                dataScope: getDataScope(base.roleName ?? ""),
-                canSwitchTeams: canSwitchTeams(base.roleName ?? ""),
-                permissions: permissionsList,
-            };
+        return {
+            userId: base.userId,
+            email: base.email,
+            roleName: base.roleName,
+            roleId: base.roleId,
+            primaryTeamId: base.primaryTeamId,
+            oldTeamId: base.oldTeamId,
+            dataScope: getDataScope(base.roleName ?? ""),
+            canSwitchTeams: canSwitchTeams(base.roleName ?? ""),
+            permissions: permissionsList,
+        };
     }
 
     async assignRole(userId: number, roleId: number): Promise<void> {
@@ -305,11 +294,7 @@ export class UsersService {
             .where(and(eq(users.id, userId), isNull(users.deletedAt)))
             .limit(1);
         if (!user?.roleId) return null;
-        const [role] = await this.db
-            .select({ id: roles.id, name: roles.name })
-            .from(roles)
-            .where(eq(roles.id, user.roleId))
-            .limit(1);
+        const [role] = await this.db.select({ id: roles.id, name: roles.name }).from(roles).where(eq(roles.id, user.roleId)).limit(1);
         return role ?? null;
     }
 
@@ -333,7 +318,7 @@ export class UsersService {
             throw new NotFoundException("One or more permissions not found");
         }
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             // Delete ALL existing user permissions (full replace)
             await tx.delete(userPermissions).where(eq(userPermissions.userId, userId));
 
@@ -468,16 +453,14 @@ export class UsersService {
 
     async generateEmployeeCode(tx?: any): Promise<string> {
         const db = tx || this.db;
-        const [result] = await db
-            .select({ maxCode: sql<string>`MAX(employee_code)` })
-            .from(userProfiles);
+        const [result] = await db.select({ maxCode: sql<string>`MAX(employee_code)` }).from(userProfiles);
         const maxCode = result?.maxCode;
         let num = 0;
         if (maxCode) {
-            num = parseInt(maxCode.replace('VE', ''), 10);
+            num = parseInt(maxCode.replace("VE", ""), 10);
             if (isNaN(num)) num = 0;
         }
-        return `VE${String(num + 1).padStart(3, '0')}`;
+        return `VE${String(num + 1).padStart(3, "0")}`;
     }
 
     async createWithDetails(data: {
@@ -496,13 +479,9 @@ export class UsersService {
             throw new Error("Password is required");
         }
 
-        return this.db.transaction(async (tx) => {
-            let username = data.username || data.email.split('@')[0];
-            const existing = await tx
-                .select({ id: users.id })
-                .from(users)
-                .where(eq(users.username, username))
-                .limit(1);
+        return this.db.transaction(async tx => {
+            let username = data.username || data.email.split("@")[0];
+            const existing = await tx.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1);
             if (existing.length > 0) {
                 username = `${username}_${Math.floor(Math.random() * 1000)}`;
             }
@@ -513,7 +492,7 @@ export class UsersService {
             const primaryTeamId = data.teamId;
             const team = data.subTeamId ?? data.teamId;
 
-            const [user] = await tx
+            const [user] = (await tx
                 .insert(users)
                 .values({
                     name: `${data.firstName} ${data.lastName}`.trim(),
@@ -526,7 +505,7 @@ export class UsersService {
                     roleId: data.roleId,
                     isActive: data.isActive ?? true,
                 })
-                .returning() as unknown as User[];
+                .returning()) as unknown as User[];
 
             await tx.insert(userProfiles).values({
                 userId: user.id,
@@ -556,7 +535,7 @@ export class UsersService {
         data: Partial<Pick<NewUser, "name" | "username" | "email" | "mobile" | "password" | "isActive" | "roleId">> & {
             teamId?: number;
             subTeamId?: number | null;
-        },
+        }
     ): Promise<User> {
         const { teamId, subTeamId, ...rest } = data;
         const updatePayload: Partial<NewUser> = {
@@ -682,7 +661,7 @@ export class UsersService {
             conditions.push(eq(users.team, teamId));
         }
 
-        const result = await this.db
+        const result = (await this.db
             .select({
                 id: users.id,
                 name: users.name,
@@ -692,7 +671,7 @@ export class UsersService {
                 isActive: users.isActive,
             })
             .from(users)
-            .where(and(...conditions)) as User[];
+            .where(and(...conditions))) as User[];
 
         return result;
     }
@@ -712,12 +691,8 @@ export class UsersService {
     }
 
     async findUsersOfOps(teamId?: number) {
-       // users.team = 3, user is active, not deleted
-        const conditions = [
-            eq(users.team, 3),
-            isNull(users.deletedAt),
-            eq(users.isActive, true),
-        ];
+        // users.team = 3, user is active, not deleted
+        const conditions = [eq(users.team, 3), isNull(users.deletedAt), eq(users.isActive, true)];
 
         // If a specific team is provided, also filter by users.primaryTeamId
         if (teamId !== undefined) {

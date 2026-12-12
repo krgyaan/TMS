@@ -1,67 +1,67 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import { useMemo, useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { CustomCellRendererProps } from 'ag-grid-react';
-import type { ColDef, SortChangedEvent } from 'ag-grid-community';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, Edit, PhoneCall, FileX2, Search, RefreshCw, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { useClientDirectories, useSyncAllClientDirectory, useDeleteClientDirectory } from '@/hooks/api/useClientDirectory';
-import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
-import type { ClientDirectoryRow } from '@/modules/shared/client-directory/helpers/client-directory.types';
-import { ClientDirectoryModal } from '@/modules/shared/client-directory/components/ClientDirectoryModal';
-import { ClientDirectoryViewModal } from '@/modules/shared/client-directory/components/ClientDirectoryViewModal';
-import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal';
-import { paths } from '@/app/routes/paths';
-import { useAuth } from '@/contexts/AuthContext';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import { useMemo, useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import type { CustomCellRendererProps } from "ag-grid-react";
+import type { ColDef, SortChangedEvent } from "ag-grid-community";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, Edit, PhoneCall, FileX2, Search, RefreshCw, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useClientDirectories, useSyncAllClientDirectory, useDeleteClientDirectory } from "@/hooks/api/useClientDirectory";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import type { ClientDirectoryRow } from "@/modules/shared/client-directory/helpers/client-directory.types";
+import { ClientDirectoryModal } from "@/modules/shared/client-directory/components/ClientDirectoryModal";
+import { ClientDirectoryViewModal } from "@/modules/shared/client-directory/components/ClientDirectoryViewModal";
+import { ConfirmDeleteModal } from "@/components/ui/ConfirmDeleteModal";
+import { paths } from "@/app/routes/paths";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ClientDirectoryListPage = () => {
     const navigate = useNavigate();
     const { canCreate, canUpdate, canDelete } = useAuth();
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
-    const [sortModel, setSortModel] = useState<{ colId: string; sort: 'asc' | 'desc' }[]>([]);
-    const [search, setSearch] = useState('');
+    const [sortModel, setSortModel] = useState<{ colId: string; sort: "asc" | "desc" }[]>([]);
+    const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
 
     const syncMutation = useSyncAllClientDirectory();
     const deleteMutation = useDeleteClientDirectory();
 
     useEffect(() => {
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
+        setPagination(p => ({ ...p, pageIndex: 0 }));
     }, [debouncedSearch]);
 
     const handleSortChanged = useCallback((event: SortChangedEvent<ClientDirectoryRow>) => {
         const next = event.api
             .getColumnState()
-            .filter((col) => col.sort)
-            .map((col) => ({ colId: col.colId, sort: col.sort as 'asc' | 'desc' }));
+            .filter(col => col.sort)
+            .map(col => ({ colId: col.colId, sort: col.sort as "asc" | "desc" }));
         setSortModel(next);
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
+        setPagination(p => ({ ...p, pageIndex: 0 }));
     }, []);
 
     const handlePageSizeChange = useCallback((newPageSize: number) => {
         setPagination({ pageIndex: 0, pageSize: newPageSize });
     }, []);
 
-    const { data: apiResponse, isLoading: loading, error, refetch } = useClientDirectories(
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+        refetch,
+    } = useClientDirectories(
         {
             page: pagination.pageIndex + 1,
             limit: pagination.pageSize,
             search: debouncedSearch || undefined,
         },
-        { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort },
+        { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
     );
 
     const rows = apiResponse?.data ?? [];
@@ -83,63 +83,63 @@ const ClientDirectoryListPage = () => {
     const clientActions: ActionItem<ClientDirectoryRow>[] = useMemo(
         () => [
             {
-                label: 'View',
-                onClick: (row) => setViewState({ open: true, record: row }),
+                label: "View",
+                onClick: row => setViewState({ open: true, record: row }),
                 icon: <Eye className="h-4 w-4" />,
             },
             {
-                label: 'Edit',
-                onClick: (row) => setModalState({ open: true, recordId: row.id }),
+                label: "Edit",
+                onClick: row => setModalState({ open: true, recordId: row.id }),
                 icon: <Edit className="h-4 w-4" />,
-                visible: () => canUpdate('shared.client-directory'),
+                visible: () => canUpdate("shared.client-directory"),
             },
             {
-                label: 'Happy Calling',
-                onClick: (row) => navigate(paths.crm.happyCallingCreate(row.id)),
+                label: "Happy Calling",
+                onClick: row => navigate(paths.crm.happyCallingCreate(row.id)),
                 icon: <PhoneCall className="h-4 w-4" />,
-                visible: () => canCreate('crm.happy_calling'),
+                visible: () => canCreate("crm.happy_calling"),
             },
             {
-                label: 'Delete',
-                onClick: (row) => setDeleteState({ open: true, record: row }),
+                label: "Delete",
+                onClick: row => setDeleteState({ open: true, record: row }),
                 icon: <Trash2 className="h-4 w-4 text-red-500" />,
-                visible: () => canDelete('shared.client-directory'),
+                visible: () => canDelete("shared.client-directory"),
             },
         ],
-        [navigate, setDeleteState, canUpdate, canCreate, canDelete],
+        [navigate, setDeleteState, canUpdate, canCreate, canDelete]
     );
 
     const colDefs = useMemo<ColDef<ClientDirectoryRow>[]>(
         () => [
             {
-                field: 'name',
-                colId: 'name',
-                headerName: 'Name',
+                field: "name",
+                colId: "name",
+                headerName: "Name",
                 flex: 1.5,
                 minWidth: 160,
-                valueGetter: (params) => params.data?.name ?? '—',
+                valueGetter: params => params.data?.name ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'designation',
-                colId: 'designation',
-                headerName: 'Designation',
+                field: "designation",
+                colId: "designation",
+                headerName: "Designation",
                 flex: 1.2,
                 minWidth: 140,
-                valueGetter: (params) => params.data?.designation ?? '—',
+                valueGetter: params => params.data?.designation ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                colId: 'address',
-                headerName: 'Address (Personal/Official)',
+                colId: "address",
+                headerName: "Address (Personal/Official)",
                 flex: 1.8,
                 minWidth: 200,
-                cellStyle: { display: 'flex', alignItems: 'center', justifyContent: 'flex-start' },
-                valueGetter: (params) => {
+                cellStyle: { display: "flex", alignItems: "center", justifyContent: "flex-start" },
+                valueGetter: params => {
                     const address = params.data?.address;
-                    return [address?.personal, address?.official].filter(Boolean).join(' | ');
+                    return [address?.personal, address?.official].filter(Boolean).join(" | ");
                 },
                 cellRenderer: (params: CustomCellRendererProps<ClientDirectoryRow>) => {
                     const address = params.data?.address;
@@ -151,15 +151,11 @@ const ClientDirectoryListPage = () => {
                         <TooltipProvider delayDuration={100}>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <span className="cursor-help text-xs truncate block w-full">
-                                        {firstAddress}
-                                    </span>
+                                    <span className="cursor-help text-xs truncate block w-full">{firstAddress}</span>
                                 </TooltipTrigger>
                                 <TooltipContent side="top" className="p-2 w-fit max-w-xs">
                                     <div className="flex flex-col gap-1 text-[10px]">
-                                        <div className="flex items-center gap-1 font-bold text-white border-b border-border/50 pb-0.5">
-                                            Address Details
-                                        </div>
+                                        <div className="flex items-center gap-1 font-bold text-white border-b border-border/50 pb-0.5">Address Details</div>
                                         {address.personal && (
                                             <p>
                                                 <span className="text-white">Personal:</span> {address.personal}
@@ -180,59 +176,57 @@ const ClientDirectoryListPage = () => {
                 filter: true,
             },
             {
-                field: 'email',
-                colId: 'email',
-                headerName: 'Email',
+                field: "email",
+                colId: "email",
+                headerName: "Email",
                 flex: 1.5,
                 minWidth: 180,
-                valueGetter: (params) => params.data?.email ?? '—',
+                valueGetter: params => params.data?.email ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'phone',
-                colId: 'phone',
-                headerName: 'Phone',
+                field: "phone",
+                colId: "phone",
+                headerName: "Phone",
                 flex: 1,
                 minWidth: 130,
-                valueGetter: (params) => params.data?.phone ?? '—',
+                valueGetter: params => params.data?.phone ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'organization',
-                colId: 'organization',
-                headerName: 'Organization',
+                field: "organization",
+                colId: "organization",
+                headerName: "Organization",
                 flex: 1.5,
                 minWidth: 160,
-                valueGetter: (params) => params.data?.organization ?? '—',
+                valueGetter: params => params.data?.organization ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'giftingTier',
-                colId: 'giftingTier',
-                headerName: 'Gifting Tier',
+                field: "giftingTier",
+                colId: "giftingTier",
+                headerName: "Gifting Tier",
                 width: 110,
-                valueGetter: (params) => params.data?.giftingTier ?? '—',
+                valueGetter: params => params.data?.giftingTier ?? "—",
                 cellRenderer: (params: CustomCellRendererProps<ClientDirectoryRow>) => {
                     const tier = params.data?.giftingTier;
-                    return tier
-                        ? <Badge variant="secondary">{tier}</Badge>
-                        : <span className="text-muted-foreground">—</span>;
+                    return tier ? <Badge variant="secondary">{tier}</Badge> : <span className="text-muted-foreground">—</span>;
                 },
                 sortable: true,
                 filter: true,
             },
             {
-                colId: 'remarks',
-                headerName: 'Remarks',
+                colId: "remarks",
+                headerName: "Remarks",
                 flex: 1.5,
                 minWidth: 160,
-                cellStyle: { display: 'flex', alignItems: 'center', justifyContent: 'flex-start' },
-                valueGetter: (params) => {
+                cellStyle: { display: "flex", alignItems: "center", justifyContent: "flex-start" },
+                valueGetter: params => {
                     const remarks = params.data?.remarks ?? [];
-                    return remarks.map((r) => r.text).join(' | ');
+                    return remarks.map(r => r.text).join(" | ");
                 },
                 cellRenderer: (params: CustomCellRendererProps<ClientDirectoryRow>) => {
                     const remarks = params.data?.remarks ?? [];
@@ -244,15 +238,11 @@ const ClientDirectoryListPage = () => {
                         <TooltipProvider delayDuration={100}>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <span className="cursor-help text-xs truncate block w-full">
-                                        {lastRemark}
-                                    </span>
+                                    <span className="cursor-help text-xs truncate block w-full">{lastRemark}</span>
                                 </TooltipTrigger>
                                 <TooltipContent side="top" className="p-2 w-fit max-w-xs">
                                     <div className="flex flex-col gap-1 text-[10px]">
-                                        <div className="flex items-center gap-1 font-bold text-white border-b border-border/50 pb-0.5">
-                                            All Remarks ({remarks.length})
-                                        </div>
+                                        <div className="flex items-center gap-1 font-bold text-white border-b border-border/50 pb-0.5">All Remarks ({remarks.length})</div>
                                         {remarks.map((remark, i) => (
                                             <p key={i}>
                                                 <span className="text-white">{i + 1}.</span> {remark.text}
@@ -268,15 +258,15 @@ const ClientDirectoryListPage = () => {
                 filter: true,
             },
             {
-                headerName: 'Actions',
+                headerName: "Actions",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(clientActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 100,
             },
         ],
-        [clientActions],
+        [clientActions]
     );
 
     if (loading) {
@@ -304,9 +294,7 @@ const ClientDirectoryListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load client directory. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load client directory. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -320,11 +308,9 @@ const ClientDirectoryListPage = () => {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Client Directory</CardTitle>
-                            <CardDescription className="mt-2">
-                                View and manage client contacts from across the system
-                            </CardDescription>
+                            <CardDescription className="mt-2">View and manage client contacts from across the system</CardDescription>
                         </div>
-                        {canCreate('shared.client-directory') && (
+                        {canCreate("shared.client-directory") && (
                             <Button onClick={() => setModalState({ open: true, recordId: null })}>
                                 <Plus className="mr-2 h-4 w-4" /> Add Contact
                             </Button>
@@ -333,15 +319,10 @@ const ClientDirectoryListPage = () => {
                 </CardHeader>
                 <CardContent className="px-0">
                     <div className="flex justify-between items-center gap-4 px-6 pb-4">
-                        {canUpdate('shared.client-directory') && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => syncMutation.mutate()}
-                                disabled={syncMutation.isPending}
-                            >
-                                <RefreshCw className={`mr-2 h-4 w-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-                                {syncMutation.isPending ? 'Syncing...' : 'Sync All Contacts'}
+                        {canUpdate("shared.client-directory") && (
+                            <Button variant="outline" size="sm" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending}>
+                                <RefreshCw className={`mr-2 h-4 w-4 ${syncMutation.isPending ? "animate-spin" : ""}`} />
+                                {syncMutation.isPending ? "Syncing..." : "Sync All Contacts"}
                             </Button>
                         )}
                         <div className="relative flex-1 max-w-sm">
@@ -350,7 +331,7 @@ const ClientDirectoryListPage = () => {
                                 type="text"
                                 placeholder="Search by name, email, phone, organization..."
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={e => setSearch(e.target.value)}
                                 className="pl-8"
                             />
                         </div>
@@ -359,9 +340,7 @@ const ClientDirectoryListPage = () => {
                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                             <FileX2 className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No contacts found</p>
-                            <p className="text-sm mt-2">
-                                Contacts will appear here when they are captured from info sheets, physical docs, or follow-ups.
-                            </p>
+                            <p className="text-sm mt-2">Contacts will appear here when they are captured from info sheets, physical docs, or follow-ups.</p>
                         </div>
                     ) : (
                         <DataTable<ClientDirectoryRow>
@@ -383,30 +362,20 @@ const ClientDirectoryListPage = () => {
                                     resizable: true,
                                 },
                                 onSortChanged: handleSortChanged,
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No contacts found</span>',
+                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No contacts found</span>',
                             }}
                         />
                     )}
                 </CardContent>
             </Card>
 
-            <ClientDirectoryModal
-                open={modalState.open}
-                onOpenChange={(open) => setModalState((s) => ({ ...s, open }))}
-                recordId={modalState.recordId}
-                onSuccess={refetch}
-            />
+            <ClientDirectoryModal open={modalState.open} onOpenChange={open => setModalState(s => ({ ...s, open }))} recordId={modalState.recordId} onSuccess={refetch} />
 
-            <ClientDirectoryViewModal
-                open={viewState.open}
-                onOpenChange={(open) => setViewState((s) => ({ ...s, open }))}
-                record={viewState.record}
-            />
+            <ClientDirectoryViewModal open={viewState.open} onOpenChange={open => setViewState(s => ({ ...s, open }))} record={viewState.record} />
 
             <ConfirmDeleteModal
                 open={deleteState.open}
-                onOpenChange={(open) => setDeleteState((s) => ({ ...s, open }))}
+                onOpenChange={open => setDeleteState(s => ({ ...s, open }))}
                 itemName={deleteState.record?.name}
                 onConfirm={async () => {
                     if (deleteState.record) {

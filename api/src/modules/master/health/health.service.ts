@@ -45,7 +45,7 @@ export class HealthService implements OnApplicationBootstrap {
         @Inject("VIDEO_PROCESSING_QUEUE") private readonly videoProcessingQueue: Queue,
         @Inject("GENERIC_QUEUE") private readonly genericQueue: Queue,
         private readonly claudeUsageService: ClaudeUsageService,
-        private readonly configService: ConfigService,
+        private readonly configService: ConfigService
     ) {}
 
     async onApplicationBootstrap(): Promise<void> {
@@ -53,7 +53,7 @@ export class HealthService implements OnApplicationBootstrap {
     }
 
     async verifyRequiredTablesStartup(): Promise<{ missingTables: string[]; existingTables: string[] }> {
-        const requiredTables = ['tender_extractions', 'claude_token_usage'];
+        const requiredTables = ["tender_extractions", "claude_token_usage"];
         try {
             const result = await this.db.execute<{ table_name: string }>(sql`
                 SELECT table_name 
@@ -64,15 +64,15 @@ export class HealthService implements OnApplicationBootstrap {
 
             const rows = Array.isArray(result) ? result : (result as any)?.rows || [];
             const existing = new Set<string>(rows.map((r: any) => String(r.table_name)));
-            const missing = requiredTables.filter((t) => !existing.has(t));
+            const missing = requiredTables.filter(t => !existing.has(t));
 
             if (missing.length > 0) {
                 this.logger.error(
-                    `[CRITICAL DATABASE INTEGRITY ERROR] Required table(s) missing from database: [${missing.join(', ')}]. ` +
-                    `Auto-extraction result persistence and Claude token usage tracking WILL FAIL until database migrations are applied!`,
+                    `[CRITICAL DATABASE INTEGRITY ERROR] Required table(s) missing from database: [${missing.join(", ")}]. ` +
+                        `Auto-extraction result persistence and Claude token usage tracking WILL FAIL until database migrations are applied!`
                 );
             } else {
-                this.logger.log(`[DatabaseIntegrity] Required AI extraction tables verified: [${requiredTables.join(', ')}]`);
+                this.logger.log(`[DatabaseIntegrity] Required AI extraction tables verified: [${requiredTables.join(", ")}]`);
             }
 
             return {
@@ -127,25 +127,22 @@ export class HealthService implements OnApplicationBootstrap {
      * Verifies connectivity to VOLKS_AI_SERVICE_URL and returns only status and latency.
      */
     async checkVolksAi(): Promise<{ status: "healthy" | "unhealthy"; latencyMs?: number }> {
-        const serviceUrl =
-            this.configService.get<string>('volksAi.serviceUrl') ||
-            this.configService.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
-            'http://localhost:8001';
-        const endpoint = `${serviceUrl.replace(/\/+$/, '')}/health`;
+        const serviceUrl = this.configService.get<string>("volksAi.serviceUrl") || this.configService.get<string>("volksAi.VOLKS_AI_SERVICE_URL") || "http://localhost:8001";
+        const endpoint = `${serviceUrl.replace(/\/+$/, "")}/health`;
         const startTime = Date.now();
 
         try {
             const res = await fetch(endpoint, {
-                method: 'GET',
+                method: "GET",
                 signal: AbortSignal.timeout(5000),
             });
             const latencyMs = Date.now() - startTime;
             if (res.ok) {
-                return { status: 'healthy', latencyMs };
+                return { status: "healthy", latencyMs };
             }
-            return { status: 'unhealthy', latencyMs };
+            return { status: "unhealthy", latencyMs };
         } catch {
-            return { status: 'unhealthy' };
+            return { status: "unhealthy" };
         }
     }
 
@@ -167,7 +164,6 @@ export class HealthService implements OnApplicationBootstrap {
             };
         }
     }
-
 
     private checkApi(): HealthResult {
         const startedAt = new Date().toISOString();
@@ -193,9 +189,9 @@ export class HealthService implements OnApplicationBootstrap {
                     status: "degraded",
                     data: {
                         latencyMs: Date.now() - startedAt,
-                        error: `Required database table(s) missing: ${tableCheck.missingTables.join(', ')}`,
+                        error: `Required database table(s) missing: ${tableCheck.missingTables.join(", ")}`,
                         missingTables: tableCheck.missingTables,
-                        requiredTables: ['tender_extractions', 'claude_token_usage'],
+                        requiredTables: ["tender_extractions", "claude_token_usage"],
                     },
                 };
             }
@@ -216,7 +212,7 @@ export class HealthService implements OnApplicationBootstrap {
     }
 
     private async checkRedis(): Promise<HealthResult> {
-        if (!this.redis || this.redis.status !== 'ready') {
+        if (!this.redis || this.redis.status !== "ready") {
             return { status: "down", data: { error: "redis connection unavailable" } };
         }
         try {
@@ -234,7 +230,7 @@ export class HealthService implements OnApplicationBootstrap {
     }
 
     private async checkQueues(): Promise<HealthResult> {
-        if (!this.redis || this.redis.status !== 'ready') {
+        if (!this.redis || this.redis.status !== "ready") {
             const details: Record<string, { status: string; error: string }> = {};
             for (const def of QUEUE_DEFINITIONS) {
                 details[def.key] = { status: "down", error: "redis connection unavailable" };
@@ -269,7 +265,7 @@ export class HealthService implements OnApplicationBootstrap {
     }
 
     private async checkWorkers(): Promise<HealthResult> {
-        if (!this.redis || this.redis.status !== 'ready') {
+        if (!this.redis || this.redis.status !== "ready") {
             const details: Record<string, { status: string; error: string }> = {};
             for (const key of Object.keys(WORKER_KEYS)) {
                 details[key] = { status: "down", error: "redis connection unavailable" };

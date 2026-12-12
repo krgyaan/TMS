@@ -36,8 +36,7 @@ const ImprestVoucherList: React.FC = () => {
     });
 
     const fyParam = searchParams.get("fy");
-    const fyFromUrl: "all" | number | undefined =
-        fyParam === null ? undefined : fyParam === "all" ? "all" : Number(fyParam);
+    const fyFromUrl: "all" | number | undefined = fyParam === null ? undefined : fyParam === "all" ? "all" : Number(fyParam);
     const effectiveFY = typeof fyFromUrl === "number" && !Number.isNaN(fyFromUrl) ? fyFromUrl : undefined;
 
     const { data, isLoading } = useImprestVoucherList(queryUserId, {
@@ -76,18 +75,12 @@ const ImprestVoucherList: React.FC = () => {
                 cellRenderer: (p: { data: ImprestVoucherRow }) => {
                     return (
                         <div className="flex flex-col gap-1 py-2">
-                            <span className="text-xs text-wrap text-emerald-400">
-                                Week: {p.data.week}
-                            </span>
-                            <span className="text-xs text-wrap">
-                                {formatDate(p.data.validFrom)} to
-                            </span>
-                            <span className="text-xs text-wrap">
-                                {formatDate(p.data.validTo)}
-                            </span>
+                            <span className="text-xs text-wrap text-emerald-400">Week: {p.data.week}</span>
+                            <span className="text-xs text-wrap">{formatDate(p.data.validFrom)} to</span>
+                            <span className="text-xs text-wrap">{formatDate(p.data.validTo)}</span>
                         </div>
                     );
-                }
+                },
             },
             {
                 field: "amount",
@@ -103,11 +96,7 @@ const ImprestVoucherList: React.FC = () => {
 
                     return (
                         <div className="flex flex-col gap-1 py-2">
-                            {p.value ? (
-                                <Badge variant='success'>Approved</Badge>
-                            ) : (
-                                <Badge variant='destructive'>Pending</Badge>
-                            )}
+                            {p.value ? <Badge variant="success">Approved</Badge> : <Badge variant="destructive">Pending</Badge>}
 
                             {remark && <div className="text-xs text-muted-foreground font-semibold text-wrap py-2">{remark}</div>}
                         </div>
@@ -123,11 +112,7 @@ const ImprestVoucherList: React.FC = () => {
 
                     return (
                         <div className="flex flex-col gap-1 py-2">
-                            {p.value ? (
-                                <Badge variant='success'>Approved</Badge>
-                            ) : (
-                                <Badge variant='destructive'>Pending</Badge>
-                            )}
+                            {p.value ? <Badge variant="success">Approved</Badge> : <Badge variant="destructive">Pending</Badge>}
                             {remark && <div className="text-xs text-muted-foreground font-semibold text-wrap py-2">{remark}</div>}
                         </div>
                     );
@@ -166,12 +151,7 @@ const ImprestVoucherList: React.FC = () => {
                 <div className="flex items-center justify-between">
                     <CardTitle>{queryUserId ? `${userDetails?.name ?? ""}'s Vouchers` : "Imprest Vouchers"}</CardTitle>
                     <div className="flex items-center gap-3">
-                        <Input
-                            placeholder="Search vouchers..."
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            className="w-64"
-                        />
+                        <Input placeholder="Search vouchers..." value={search} onChange={e => setSearch(e.target.value)} className="w-64" />
                         <Select value={String(selectValue)} onValueChange={handleFyChange}>
                             <SelectTrigger className="w-[180px]">
                                 <SelectValue placeholder="Filter by Year" />

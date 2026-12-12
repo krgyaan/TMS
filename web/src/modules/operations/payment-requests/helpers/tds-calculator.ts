@@ -1,7 +1,7 @@
 import { round2 } from "@/utils/money";
 
 export function calculateTds(amount: number, tdsPercentage: number): { tdsAmount: number; netPayable: number } {
-    const tdsAmount = Math.round((amount * tdsPercentage) / 100 * 100) / 100;
+    const tdsAmount = Math.round(((amount * tdsPercentage) / 100) * 100) / 100;
     const netPayable = Math.round((amount - tdsAmount) * 100) / 100;
     return { tdsAmount, netPayable };
 }
@@ -66,9 +66,7 @@ export interface TdsRowLike {
 export function computeRowTdsDisplay(row: TdsRowLike): TdsDisplayResult {
     const isPo = row.purchaseOrderId != null;
     const documentCap = isPo ? Number(row.poTdsAmount ?? 0) : Number(row.vwoTdsAmount ?? 0);
-    const documentPct = isPo
-        ? Number(row.poTdsPercentage ?? row.tdsPercentage ?? 0)
-        : Number(row.vwoTdsPercentage ?? row.tdsPercentage ?? 0);
+    const documentPct = isPo ? Number(row.poTdsPercentage ?? row.tdsPercentage ?? 0) : Number(row.vwoTdsPercentage ?? row.tdsPercentage ?? 0);
 
     return computeTdsDisplay({
         amount: Number(row.amount ?? 0),

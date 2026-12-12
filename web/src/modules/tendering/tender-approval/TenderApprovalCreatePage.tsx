@@ -1,9 +1,9 @@
-import { useParams } from 'react-router-dom';
-import { TenderApprovalForm } from './components/TenderApprovalForm';
-import { useTender } from '@/hooks/api/useTenders';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { useTenderApproval } from '@/hooks/api/useTenderApprovals';
-import type { TenderWithRelations } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import { useParams } from "react-router-dom";
+import { TenderApprovalForm } from "./components/TenderApprovalForm";
+import { useTender } from "@/hooks/api/useTenders";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { useTenderApproval } from "@/hooks/api/useTenderApprovals";
+import type { TenderWithRelations } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 export default function TenderApprovalCreatePage() {
     const { tenderId } = useParams<{ tenderId: string }>();
@@ -15,11 +15,5 @@ export default function TenderApprovalCreatePage() {
 
     const isPageLoading = isTenderLoading || isInfoSheetLoading || isApprovalLoading;
 
-    return (
-        <TenderApprovalForm
-            tenderId={id}
-            relationships={{ ...tender, infoSheet, approval} as unknown as TenderWithRelations}
-            isLoading={isPageLoading}
-        />
-    );
+    return <TenderApprovalForm tenderId={id} relationships={{ ...tender, infoSheet, approval } as unknown as TenderWithRelations} isLoading={isPageLoading} />;
 }

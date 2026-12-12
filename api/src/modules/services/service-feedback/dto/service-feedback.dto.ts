@@ -3,13 +3,7 @@ import { z } from "zod";
 export const CreateServiceFeedbackSchema = z.object({
     complaintId: z.number().int().positive(),
     problemResolved: z.enum(["0", "1"]),
-    satisfaction: z
-        .number({ coerce: true })
-        .int()
-        .min(1, "Minimum rating is 1")
-        .max(5, "Maximum rating is 5")
-        .optional()
-        .nullable(),
+    satisfaction: z.number({ coerce: true }).int().min(1, "Minimum rating is 1").max(5, "Maximum rating is 5").optional().nullable(),
     suggestions: z.string().min(1).optional().nullable(),
 });
 

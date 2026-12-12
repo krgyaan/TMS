@@ -8,8 +8,7 @@ import { toast } from "sonner";
 export const amcServicesKeys = {
     all: ["amc-services"] as const,
     lists: () => [...amcServicesKeys.all, "list"] as const,
-    list: (amcId?: number, siteId?: number) =>
-        [...amcServicesKeys.lists(), { amcId, siteId }] as const,
+    list: (amcId?: number, siteId?: number) => [...amcServicesKeys.lists(), { amcId, siteId }] as const,
     details: () => [...amcServicesKeys.all, "detail"] as const,
     detail: (id: number) => [...amcServicesKeys.details(), id] as const,
 };
@@ -32,8 +31,7 @@ export const useAmcService = (id: number) => {
 export const useAmcServiceFileUpload = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, field, path }: { id: number; field: ServicePathField; path: string }) =>
-            amcServicesService.uploadFile(id, field, path),
+        mutationFn: ({ id, field, path }: { id: number; field: ServicePathField; path: string }) => amcServicesService.uploadFile(id, field, path),
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: amcServicesKeys.lists() });
             queryClient.invalidateQueries({ queryKey: amcServicesKeys.detail(variables.id) });

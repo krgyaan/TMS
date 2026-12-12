@@ -67,14 +67,14 @@ export const useCourier = (id: number) => {
 };
 
 export const useCourierSelectOptions = (selectedId?: string) => {
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState("");
     const debouncedQuery = useDebouncedSearch(query, 300);
     const { data, isLoading } = useCourierDashboard({
         search: debouncedQuery || undefined,
         page: 1,
         limit: 20,
-        sortBy: 'createdAt',
-        sortOrder: 'desc',
+        sortBy: "createdAt",
+        sortOrder: "desc",
     });
 
     const parsedSelectedId = selectedId ? Number(selectedId) : 0;
@@ -83,16 +83,12 @@ export const useCourierSelectOptions = (selectedId?: string) => {
 
     const options = useMemo(() => {
         const rows = data?.data ?? [];
-        const all = selectedCourier && !rows.some((row) => row.id === selectedCourier.id)
-            ? [selectedCourier, ...rows]
-            : rows;
+        const all = selectedCourier && !rows.some(row => row.id === selectedCourier.id) ? [selectedCourier, ...rows] : rows;
 
-        return all.map((c) => ({
+        return all.map(c => ({
             id: String(c.id),
             name: `${c.id} - ${c.toOrg} - ${c.toName}`,
-            keywords: [c.toOrg, c.toName, c.toAddr, c.toPin, c.toMobile, c.courierProvider, c.docketNo, c.trackingNumber]
-                .filter(Boolean)
-                .join(' '),
+            keywords: [c.toOrg, c.toName, c.toAddr, c.toPin, c.toMobile, c.courierProvider, c.docketNo, c.trackingNumber].filter(Boolean).join(" "),
         }));
     }, [data, selectedCourier]);
 
@@ -111,8 +107,7 @@ export const useCreateCourier = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ data, filenames }: { data: CreateCourierInput; filenames?: string[] }) =>
-            courierService.create({ data, filenames }),
+        mutationFn: ({ data, filenames }: { data: CreateCourierInput; filenames?: string[] }) => courierService.create({ data, filenames }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: courierKeys.all });
             toast.success("Courier request created successfully");

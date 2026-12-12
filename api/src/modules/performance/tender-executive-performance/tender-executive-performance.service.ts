@@ -225,30 +225,32 @@ export class TenderExecutiveService {
         };
     }
 
-  async getStagePerformance(query: PerformanceQueryDto): Promise<StagePerformance[]> {
-    const { userId, fromDate, toDate } = query;
+    async getStagePerformance(query: PerformanceQueryDto): Promise<StagePerformance[]> {
+        const { userId, fromDate, toDate } = query;
 
-    const activeStages = getExecutiveStages();
+        const activeStages = getExecutiveStages();
 
-    const period = istDayBounds(fromDate.toISOString().slice(0, 10), toDate.toISOString().slice(0, 10));
-    const periodEnd = period.end;
-    const periodStart = period.start;
+        const period = istDayBounds(fromDate.toISOString().slice(0, 10), toDate.toISOString().slice(0, 10));
+        const periodEnd = period.end;
+        const periodStart = period.start;
 
-    const existedByPeriod = (row?: { createdAt?: Date | string | null } | null) => {
-        if (!row) return false;
-        if (!row.createdAt) return true;
-        return new Date(row.createdAt) <= periodEnd;
-    };
+        const existedByPeriod = (row?: { createdAt?: Date | string | null } | null) => {
+            if (!row) return false;
+            if (!row.createdAt) return true;
+            return new Date(row.createdAt) <= periodEnd;
+        };
 
-    const fromDay = fromDate.toISOString().slice(0, 10);
-    const toDay = toDate.toISOString().slice(0, 10);
-    const fromTz = `'${period.start.toISOString()}'`;
-    const toTz = `'${period.end.toISOString()}'`;
-    const toUtc = toTz;
-    const fromLocal = `(DATE '${fromDay}' + TIME '00:00:00')`;
-    const toLocal = `(DATE '${toDay}' + TIME '23:59:59.999')`;
+        const fromDay = fromDate.toISOString().slice(0, 10);
+        const toDay = toDate.toISOString().slice(0, 10);
+        const fromTz = `'${period.start.toISOString()}'`;
+        const toTz = `'${period.end.toISOString()}'`;
+        const toUtc = toTz;
+        const fromLocal = `(DATE '${fromDay}' + TIME '00:00:00')`;
+        const toLocal = `(DATE '${toDay}' + TIME '23:59:59.999')`;
 
-    const tenders = (await this.db.execute(sql.raw(`
+        const tenders = (
+            await this.db.execute(
+                sql.raw(`
         SELECT DISTINCT ti.*,
             ti.tender_no   AS "tenderNo",
             ti.tender_name AS "tenderName",
@@ -271,32 +273,36 @@ export class TenderExecutiveService {
             OR EXISTS (SELECT 1 FROM timers t WHERE t.entity_id = ti.id AND t.entity_type = 'TENDER' AND t.stage IN ('tender_info_sheet','rfq_sent','emd_requested','physical_docs','document_checklist','costing_sheets','bid_submission') AND t.ended_at BETWEEN ${fromTz} AND ${toTz})
             OR NOT EXISTS (SELECT 1 FROM tender_information x WHERE x.tender_id = ti.id AND x.created_at <= ${toLocal})
         )
-    `))).rows as TenderInfo[];
+    `)
+            )
+        ).rows as TenderInfo[];
 
-    if (tenders.length === 0) return [];
+        if (tenders.length === 0) return [];
 
-    const tenderIds = tenders.map(t => t.id);
+        const tenderIds = tenders.map(t => t.id);
 
-    const timerNames = activeStages.filter(s => s.type === "timer" && s.timerName).map(s => s.timerName!);
+        const timerNames = activeStages.filter(s => s.type === "timer" && s.timerName).map(s => s.timerName!);
 
-    const timers = await this.db
-        .select()
-        .from(timerTrackers)
-        .where(and(inArray(timerTrackers.entityId, tenderIds), inArray(timerTrackers.stage, timerNames)));
+        const timers = await this.db
+            .select()
+            .from(timerTrackers)
+            .where(and(inArray(timerTrackers.entityId, tenderIds), inArray(timerTrackers.stage, timerNames)));
 
-    const timerMap = new Map<string, (typeof timers)[number]>();
-    for (const t of timers) {
-        timerMap.set(`${t.entityId}:${t.stage}`, t);
-    }
+        const timerMap = new Map<string, (typeof timers)[number]>();
+        for (const t of timers) {
+            timerMap.set(`${t.entityId}:${t.stage}`, t);
+        }
 
-    const artifactFlags = (key: string, table: string, alias: string, columnExpr: string, from: string, to: string, extra = "") => `
+        const artifactFlags = (key: string, table: string, alias: string, columnExpr: string, from: string, to: string, extra = "") => `
         EXISTS (SELECT 1 FROM ${table} ${alias} WHERE ${alias}.tender_id = ti.id ${extra}) AS "${key}Exists",
         EXISTS (SELECT 1 FROM ${table} ${alias} WHERE ${alias}.tender_id = ti.id ${extra} AND ${columnExpr} BETWEEN ${from} AND ${to}) AS "${key}In",
         EXISTS (SELECT 1 FROM ${table} ${alias} WHERE ${alias}.tender_id = ti.id ${extra} AND ${columnExpr} <= ${to}) AS "${key}ByEnd"`;
 
-    type ArtifactRow = Record<string, string | number | boolean | null> & { id: number };
+        type ArtifactRow = Record<string, string | number | boolean | null> & { id: number };
 
-    const artifactRows = (await this.db.execute(sql.raw(`
+        const artifactRows = (
+            await this.db.execute(
+                sql.raw(`
         SELECT
             ti.id,
             st.tender_category AS "tenderCategory",
@@ -336,224 +342,236 @@ export class TenderExecutiveService {
         FROM tender_infos ti
         LEFT JOIN statuses st ON st.id = ti.status
         WHERE ti.id IN (${tenderIds.join(",")})
-    `))).rows as ArtifactRow[];
+    `)
+            )
+        ).rows as ArtifactRow[];
 
-    const artifactMap = new Map<number, TenderFacts>();
+        const artifactMap = new Map<number, TenderFacts>();
 
-    const ARTIFACT_STAGE: Record<string, string> = {
-        tender_info_sheet: "info",
-        rfq_sent: "rfq",
-        emd_requested: "emd",
-        physical_docs: "phys",
-        document_checklist: "chk",
-        costing_sheets: "cost",
-        bid_submission: "bid",
-    };
-
-    for (const row of artifactRows) {
-        const facts: TenderFacts = {
-            tenderCategory: factString(row.tenderCategory),
-            isEnquiry: Boolean(row.isEnquiry),
-            tlApproved: Boolean(row.tlApproved),
-            approvedByEnd: Boolean(row.approvedByEnd),
-            missedBeforeStart: Boolean(row.missedBeforeStart),
-            missedInPeriod: Boolean(row.missedInPeriod),
-            isMissed: Boolean(row.isMissed),
-            rfqRequired: factString(row.rfqRequired),
-            emdRequired: factString(row.emdRequired),
-            physicalDocsRequired: factString(row.physicalDocsRequired),
-            physicalDocType: factString(row.physicalDocType),
-            activeInPeriod: Boolean(row.activeInPeriod),
-            infoFilledAt: row.infoFilledAt ? new Date(row.infoFilledAt as string) : null,
-            rfqSentAt: row.rfqSentAt ? new Date(row.rfqSentAt as string) : null,
-            physicalDocsSentAt: row.physicalDocsSentAt ? new Date(row.physicalDocsSentAt as string) : null,
-            checklistSubmittedAt: row.checklistSubmittedAt ? new Date(row.checklistSubmittedAt as string) : null,
-            costingSubmittedAt: row.costingSubmittedAt ? new Date(row.costingSubmittedAt as string) : null,
-            costingApproved: Boolean(row.costingApproved),
-            bidSubmittedAt: row.bidSubmittedAt ? new Date(row.bidSubmittedAt as string) : null,
+        const ARTIFACT_STAGE: Record<string, string> = {
+            tender_info_sheet: "info",
+            rfq_sent: "rfq",
+            emd_requested: "emd",
+            physical_docs: "phys",
+            document_checklist: "chk",
+            costing_sheets: "cost",
+            bid_submission: "bid",
         };
 
-        for (const [stageKey, key] of Object.entries(ARTIFACT_STAGE)) {
-            facts[stageKey] = { exists: Boolean(row[`${key}Exists`]), inPeriod: Boolean(row[`${key}In`]), byEnd: Boolean(row[`${key}ByEnd`]) };
+        for (const row of artifactRows) {
+            const facts: TenderFacts = {
+                tenderCategory: factString(row.tenderCategory),
+                isEnquiry: Boolean(row.isEnquiry),
+                tlApproved: Boolean(row.tlApproved),
+                approvedByEnd: Boolean(row.approvedByEnd),
+                missedBeforeStart: Boolean(row.missedBeforeStart),
+                missedInPeriod: Boolean(row.missedInPeriod),
+                isMissed: Boolean(row.isMissed),
+                rfqRequired: factString(row.rfqRequired),
+                emdRequired: factString(row.emdRequired),
+                physicalDocsRequired: factString(row.physicalDocsRequired),
+                physicalDocType: factString(row.physicalDocType),
+                activeInPeriod: Boolean(row.activeInPeriod),
+                infoFilledAt: row.infoFilledAt ? new Date(row.infoFilledAt as string) : null,
+                rfqSentAt: row.rfqSentAt ? new Date(row.rfqSentAt as string) : null,
+                physicalDocsSentAt: row.physicalDocsSentAt ? new Date(row.physicalDocsSentAt as string) : null,
+                checklistSubmittedAt: row.checklistSubmittedAt ? new Date(row.checklistSubmittedAt as string) : null,
+                costingSubmittedAt: row.costingSubmittedAt ? new Date(row.costingSubmittedAt as string) : null,
+                costingApproved: Boolean(row.costingApproved),
+                bidSubmittedAt: row.bidSubmittedAt ? new Date(row.bidSubmittedAt as string) : null,
+            };
+
+            for (const [stageKey, key] of Object.entries(ARTIFACT_STAGE)) {
+                facts[stageKey] = { exists: Boolean(row[`${key}Exists`]), inPeriod: Boolean(row[`${key}In`]), byEnd: Boolean(row[`${key}ByEnd`]) };
+            }
+
+            artifactMap.set(Number(row.id), facts);
         }
 
-        artifactMap.set(Number(row.id), facts);
-    }
+        const resultsRows = await this.db.select().from(tenderResults).where(inArray(tenderResults.tenderId, tenderIds));
+        const resultMap = new Map<number, (typeof resultsRows)[number]>();
+        resultsRows.forEach(r => resultMap.set(Number(r.tenderId), r));
 
-    const resultsRows = await this.db.select().from(tenderResults).where(inArray(tenderResults.tenderId, tenderIds));
-    const resultMap = new Map<number, (typeof resultsRows)[number]>();
-    resultsRows.forEach(r => resultMap.set(Number(r.tenderId), r));
+        const tqs = await this.db.select().from(tenderQueries).where(inArray(tenderQueries.tenderId, tenderIds));
+        const tqMap = new Map<number, (typeof tqs)[number]>();
+        tqs.forEach(tq => tqMap.set(Number(tq.tenderId), tq));
 
-    const tqs = await this.db.select().from(tenderQueries).where(inArray(tenderQueries.tenderId, tenderIds));
-    const tqMap = new Map<number, (typeof tqs)[number]>();
-    tqs.forEach(tq => tqMap.set(Number(tq.tenderId), tq));
+        const raResults = await this.db.select().from(reverseAuctions).where(inArray(reverseAuctions.tenderId, tenderIds));
+        const raMap = new Map<number, (typeof raResults)[number]>();
+        raResults.forEach(ra => raMap.set(Number(ra.tenderId), ra));
 
-    const raResults = await this.db.select().from(reverseAuctions).where(inArray(reverseAuctions.tenderId, tenderIds));
-    const raMap = new Map<number, (typeof raResults)[number]>();
-    raResults.forEach(ra => raMap.set(Number(ra.tenderId), ra));
+        const output: StagePerformance[] = [];
 
-    const output: StagePerformance[] = [];
+        for (const tender of tenders) {
+            const bucket = mapStatusToKpi(Number(tender.status));
+            const hasBid = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(bucket);
+            const facts = artifactMap.get(tender.id);
 
-    for (const tender of tenders) {
-        const bucket = mapStatusToKpi(Number(tender.status));
-        const hasBid = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(bucket);
-        const facts = artifactMap.get(tender.id);
+            for (const stage of activeStages) {
+                let applicable = false;
+                let hidden = false;
+                let completed = false;
+                let onTime: boolean | null = null;
+                let startTime: Date | null = null;
+                let endTime: Date | null = null;
+                let resolvedDeadline: Date | null = null;
 
-        for (const stage of activeStages) {
-            let applicable = false;
-            let hidden = false;
-            let completed = false;
-            let onTime: boolean | null = null;
-            let startTime: Date | null = null;
-            let endTime: Date | null = null;
-            let resolvedDeadline: Date | null = null;
+                const infoFilledAt = facts?.infoFilledAt instanceof Date ? (facts.infoFilledAt as Date) : null;
+                const gatedStage = GATED_STAGES.has(stage.stageKey);
+                const infoFilledInPeriod = infoFilledAt !== null && infoFilledAt >= periodStart && infoFilledAt <= periodEnd;
 
-            const infoFilledAt = facts?.infoFilledAt instanceof Date ? (facts.infoFilledAt as Date) : null;
-            const gatedStage = GATED_STAGES.has(stage.stageKey);
-            const infoFilledInPeriod = infoFilledAt !== null && infoFilledAt >= periodStart && infoFilledAt <= periodEnd;
-
-            if (gatedStage && !infoFilledInPeriod) {
-                continue;
-            }
-
-            if (stage.stageKey === "document_checklist" && (facts?.isEnquiry || !facts?.tlApproved || infoFilledAt === null)) {
-                continue;
-            }
-
-            if (stage.stageKey === "costing_sheets" && !facts?.tlApproved) {
-                continue;
-            }
-
-            if (stage.stageKey === "bid_submission") {
-                if (!facts?.tlApproved) {
+                if (gatedStage && !infoFilledInPeriod) {
                     continue;
                 }
 
-                const bidSubmittedAtGate = facts?.bidSubmittedAt instanceof Date ? (facts.bidSubmittedAt as Date) : null;
-
-                if (!bidSubmittedAtGate && !facts?.isMissed && !facts?.costingApproved) {
-                    continue;
-                }
-            }
-
-            const timerRow = stage.type === "timer" && stage.timerName ? timerMap.get(`${tender.id}:${stage.timerName}`) : undefined;
-            const tenderForGate = { ...tender, rfqRequired: facts?.rfqRequired ?? null, emdRequired: facts?.emdRequired ?? null, physicalDocsRequired: facts?.physicalDocsRequired ?? null };
-
-            if (stage.stageKey === "tender_info_sheet") {
-                const computedDeadline = stage.resolveDeadline(tender);
-                resolvedDeadline = computedDeadline ? new Date(computedDeadline) : null;
-                const approvalCompleted = facts?.tlApproved === true;
-
-                completed = infoFilledAt !== null && infoFilledAt >= periodStart && infoFilledAt <= periodEnd;
-
-                if (completed) {
-                    applicable = true;
-                    startTime = tender.createdAt ? new Date(tender.createdAt) : null;
-                    endTime = infoFilledAt;
-                    onTime = resolvedDeadline !== null ? (infoFilledAt as Date) <= resolvedDeadline : null;
-                } else if (infoFilledAt !== null && infoFilledAt < periodStart) {
-                    applicable = false;
-                } else if (approvalCompleted) {
-                    applicable = false;
-                } else {
-                    applicable = Number(tender.status) === 1;
-                    startTime = tender.createdAt ? new Date(tender.createdAt) : null;
-                    endTime = null;
-                    onTime = applicable && resolvedDeadline !== null && periodEnd > resolvedDeadline ? false : null;
-                }
-            } else if (stage.type === "timer") {
-                const deadlineAt = timerDeadline(timerRow, stage, tender);
-                resolvedDeadline = deadlineAt;
-                const startedAt = timerRow?.startedAt ? new Date(timerRow.startedAt) : null;
-                const timerEndedAt = timerRow?.endedAt ? new Date(timerRow.endedAt) : null;
-                const rfqSentAt = facts?.rfqSentAt instanceof Date ? (facts.rfqSentAt as Date) : null;
-                const physicalDocsSentAt = facts?.physicalDocsSentAt instanceof Date ? (facts.physicalDocsSentAt as Date) : null;
-                const checklistSubmittedAt = facts?.checklistSubmittedAt instanceof Date ? (facts.checklistSubmittedAt as Date) : null;
-                const costingSubmittedAt = facts?.costingSubmittedAt instanceof Date ? (facts.costingSubmittedAt as Date) : null;
-                const bidSubmittedAt = facts?.bidSubmittedAt instanceof Date ? (facts.bidSubmittedAt as Date) : null;
-
-                const endedAt = stage.stageKey === "rfq_sent" ? (rfqSentAt ?? timerEndedAt)
-                              : stage.stageKey === "physical_docs" ? (physicalDocsSentAt ?? timerEndedAt)
-                              : stage.stageKey === "document_checklist" ? (checklistSubmittedAt ?? timerEndedAt)
-                              : stage.stageKey === "costing_sheets" ? (costingSubmittedAt ?? timerEndedAt)
-                              : stage.stageKey === "bid_submission" ? (bidSubmittedAt ?? timerEndedAt)
-                              : timerEndedAt;
-
-                let na = false;
-
-                if (stage.stageKey === "rfq_sent") {
-                    const rfqRequiredRaw = facts?.rfqRequired;
-                    const rfqRequiredYes = rfqRequiredRaw === "yes" || rfqRequiredRaw === "Yes" || rfqRequiredRaw === "YES";
-                    na = gatedStage && !rfqRequiredYes;
-                } else if (stage.stageKey === "physical_docs") {
-                    const physicalDocsRequiredRaw = facts?.physicalDocsRequired;
-                    const physicalDocsRequiredYes = physicalDocsRequiredRaw === "Yes" || physicalDocsRequiredRaw === "YES";
-                    const physicalDocType = facts?.physicalDocType;
-                    const physicalDocTypeOk = physicalDocType !== "ONLY_EMD";
-                    na = gatedStage && !(physicalDocsRequiredYes && physicalDocTypeOk);
-                } else if (stage.stageKey === "emd_requested") {
-                    const rawFlag = facts?.emdRequired;
-                    const flagSpecified = typeof rawFlag === "string" && rawFlag.trim().length > 0;
-                    const flagOk = !gatedStage || !flagSpecified || (stage.isApplicable ? stage.isApplicable(tenderForGate) : false);
-                    na = gatedStage && flagSpecified && !flagOk;
-                } else if (stage.stageKey === "document_checklist") {
-                    na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
-                } else if (stage.stageKey === "costing_sheets") {
-                    na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
-                } else if (stage.stageKey === "bid_submission") {
-                    na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
-                }
-
-                const closedInPeriod = endedAt !== null && endedAt >= periodStart && endedAt <= periodEnd;
-                const completedBeforeStart = endedAt !== null && endedAt < periodStart;
-
-                if (gatedStage && completedBeforeStart) {
+                if (stage.stageKey === "document_checklist" && (facts?.isEnquiry || !facts?.tlApproved || infoFilledAt === null)) {
                     continue;
                 }
 
-                if (na) {
-                    applicable = false;
-                } else if (completedBeforeStart) {
-                    applicable = false;
-                } else {
-                    applicable = true;
-                    completed = closedInPeriod;
-                    startTime = startedAt;
-                    endTime = closedInPeriod ? endedAt : null;
-                    onTime = closedInPeriod
-                        ? deadlineAt !== null ? (endedAt as Date) <= deadlineAt : null
-                        : deadlineAt !== null && periodEnd > deadlineAt ? false : null;
+                if (stage.stageKey === "costing_sheets" && !facts?.tlApproved) {
+                    continue;
                 }
-            } else if (stage.stageKey === "tq" || stage.stageKey === "ra" || stage.stageKey === "result") {
-                const source = (stage.stageKey === "tq" ? tqMap.get(tender.id) : stage.stageKey === "ra" ? raMap.get(tender.id) : resultMap.get(tender.id)) as { createdAt?: Date | string | null } | undefined;
-                const createdAt = source?.createdAt ? new Date(source.createdAt) : null;
-                const createdInPeriod = createdAt !== null && createdAt >= periodStart && createdAt <= periodEnd;
-                applicable = stage.stageKey === "result" ? hasBid : existedByPeriod(source);
-                completed = applicable && Boolean(source) && createdInPeriod;
-                if (applicable && createdAt !== null && createdAt < periodStart) applicable = false;
-                startTime = createdAt;
-                endTime = completed ? createdAt : null;
-                onTime = null;
-            }
 
-            output.push({
-                tenderId: tender.id,
-                tenderNo: tender.tenderNo ?? null,
-                tenderName: tender.tenderName ?? null,
-                stageKey: stage.stageKey,
-                applicable,
-                hidden,
-                completed,
-                onTime,
-                startTime,
-                endTime: completed ? endTime : null,
-                deadline: stage.stageKey === "tender_info_sheet" ? resolvedDeadline : timerDeadline(timerRow, stage, tender),
-            });
+                if (stage.stageKey === "bid_submission") {
+                    if (!facts?.tlApproved) {
+                        continue;
+                    }
+
+                    const bidSubmittedAtGate = facts?.bidSubmittedAt instanceof Date ? (facts.bidSubmittedAt as Date) : null;
+
+                    if (!bidSubmittedAtGate && !facts?.isMissed && !facts?.costingApproved) {
+                        continue;
+                    }
+                }
+
+                const timerRow = stage.type === "timer" && stage.timerName ? timerMap.get(`${tender.id}:${stage.timerName}`) : undefined;
+                const tenderForGate = {
+                    ...tender,
+                    rfqRequired: facts?.rfqRequired ?? null,
+                    emdRequired: facts?.emdRequired ?? null,
+                    physicalDocsRequired: facts?.physicalDocsRequired ?? null,
+                };
+
+                if (stage.stageKey === "tender_info_sheet") {
+                    const computedDeadline = stage.resolveDeadline(tender);
+                    resolvedDeadline = computedDeadline ? new Date(computedDeadline) : null;
+                    const approvalCompleted = facts?.tlApproved === true;
+
+                    completed = infoFilledAt !== null && infoFilledAt >= periodStart && infoFilledAt <= periodEnd;
+
+                    if (completed) {
+                        applicable = true;
+                        startTime = tender.createdAt ? new Date(tender.createdAt) : null;
+                        endTime = infoFilledAt;
+                        onTime = resolvedDeadline !== null ? (infoFilledAt as Date) <= resolvedDeadline : null;
+                    } else if (infoFilledAt !== null && infoFilledAt < periodStart) {
+                        applicable = false;
+                    } else if (approvalCompleted) {
+                        applicable = false;
+                    } else {
+                        applicable = Number(tender.status) === 1;
+                        startTime = tender.createdAt ? new Date(tender.createdAt) : null;
+                        endTime = null;
+                        onTime = applicable && resolvedDeadline !== null && periodEnd > resolvedDeadline ? false : null;
+                    }
+                } else if (stage.type === "timer") {
+                    const deadlineAt = timerDeadline(timerRow, stage, tender);
+                    resolvedDeadline = deadlineAt;
+                    const startedAt = timerRow?.startedAt ? new Date(timerRow.startedAt) : null;
+                    const timerEndedAt = timerRow?.endedAt ? new Date(timerRow.endedAt) : null;
+                    const rfqSentAt = facts?.rfqSentAt instanceof Date ? (facts.rfqSentAt as Date) : null;
+                    const physicalDocsSentAt = facts?.physicalDocsSentAt instanceof Date ? (facts.physicalDocsSentAt as Date) : null;
+                    const checklistSubmittedAt = facts?.checklistSubmittedAt instanceof Date ? (facts.checklistSubmittedAt as Date) : null;
+                    const costingSubmittedAt = facts?.costingSubmittedAt instanceof Date ? (facts.costingSubmittedAt as Date) : null;
+                    const bidSubmittedAt = facts?.bidSubmittedAt instanceof Date ? (facts.bidSubmittedAt as Date) : null;
+
+                    const endedAt =
+                        stage.stageKey === "rfq_sent"
+                            ? (rfqSentAt ?? timerEndedAt)
+                            : stage.stageKey === "physical_docs"
+                              ? (physicalDocsSentAt ?? timerEndedAt)
+                              : stage.stageKey === "document_checklist"
+                                ? (checklistSubmittedAt ?? timerEndedAt)
+                                : stage.stageKey === "costing_sheets"
+                                  ? (costingSubmittedAt ?? timerEndedAt)
+                                  : stage.stageKey === "bid_submission"
+                                    ? (bidSubmittedAt ?? timerEndedAt)
+                                    : timerEndedAt;
+
+                    let na = false;
+
+                    if (stage.stageKey === "rfq_sent") {
+                        const rfqRequiredRaw = facts?.rfqRequired;
+                        const rfqRequiredYes = rfqRequiredRaw === "yes" || rfqRequiredRaw === "Yes" || rfqRequiredRaw === "YES";
+                        na = gatedStage && !rfqRequiredYes;
+                    } else if (stage.stageKey === "physical_docs") {
+                        const physicalDocsRequiredRaw = facts?.physicalDocsRequired;
+                        const physicalDocsRequiredYes = physicalDocsRequiredRaw === "Yes" || physicalDocsRequiredRaw === "YES";
+                        const physicalDocType = facts?.physicalDocType;
+                        const physicalDocTypeOk = physicalDocType !== "ONLY_EMD";
+                        na = gatedStage && !(physicalDocsRequiredYes && physicalDocTypeOk);
+                    } else if (stage.stageKey === "emd_requested") {
+                        const rawFlag = facts?.emdRequired;
+                        const flagSpecified = typeof rawFlag === "string" && rawFlag.trim().length > 0;
+                        const flagOk = !gatedStage || !flagSpecified || (stage.isApplicable ? stage.isApplicable(tenderForGate) : false);
+                        na = gatedStage && flagSpecified && !flagOk;
+                    } else if (stage.stageKey === "document_checklist") {
+                        na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
+                    } else if (stage.stageKey === "costing_sheets") {
+                        na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
+                    } else if (stage.stageKey === "bid_submission") {
+                        na = Boolean(facts?.isMissed) || facts?.tenderCategory === "lost";
+                    }
+
+                    const closedInPeriod = endedAt !== null && endedAt >= periodStart && endedAt <= periodEnd;
+                    const completedBeforeStart = endedAt !== null && endedAt < periodStart;
+
+                    if (gatedStage && completedBeforeStart) {
+                        continue;
+                    }
+
+                    if (na) {
+                        applicable = false;
+                    } else if (completedBeforeStart) {
+                        applicable = false;
+                    } else {
+                        applicable = true;
+                        completed = closedInPeriod;
+                        startTime = startedAt;
+                        endTime = closedInPeriod ? endedAt : null;
+                        onTime = closedInPeriod ? (deadlineAt !== null ? (endedAt as Date) <= deadlineAt : null) : deadlineAt !== null && periodEnd > deadlineAt ? false : null;
+                    }
+                } else if (stage.stageKey === "tq" || stage.stageKey === "ra" || stage.stageKey === "result") {
+                    const source = (stage.stageKey === "tq" ? tqMap.get(tender.id) : stage.stageKey === "ra" ? raMap.get(tender.id) : resultMap.get(tender.id)) as
+                        { createdAt?: Date | string | null } | undefined;
+                    const createdAt = source?.createdAt ? new Date(source.createdAt) : null;
+                    const createdInPeriod = createdAt !== null && createdAt >= periodStart && createdAt <= periodEnd;
+                    applicable = stage.stageKey === "result" ? hasBid : existedByPeriod(source);
+                    completed = applicable && Boolean(source) && createdInPeriod;
+                    if (applicable && createdAt !== null && createdAt < periodStart) applicable = false;
+                    startTime = createdAt;
+                    endTime = completed ? createdAt : null;
+                    onTime = null;
+                }
+
+                output.push({
+                    tenderId: tender.id,
+                    tenderNo: tender.tenderNo ?? null,
+                    tenderName: tender.tenderName ?? null,
+                    stageKey: stage.stageKey,
+                    applicable,
+                    hidden,
+                    completed,
+                    onTime,
+                    startTime,
+                    endTime: completed ? endTime : null,
+                    deadline: stage.stageKey === "tender_info_sheet" ? resolvedDeadline : timerDeadline(timerRow, stage, tender),
+                });
+            }
         }
-    }
 
-    return output;
-}
+        return output;
+    }
 
     async getSummary(query: PerformanceQueryDto) {
         const stagePerformances = await this.getStagePerformance(query);
@@ -618,14 +636,7 @@ export class TenderExecutiveService {
         const tenders = await this.db
             .select()
             .from(tenderInfos)
-            .where(
-                and(
-                    eq(tenderInfos.teamMember, userId),
-                    eq(tenderInfos.deleteStatus, 0),
-                    gte(tenderInfos.createdAt, period.start),
-                    lte(tenderInfos.createdAt, period.end)
-                )
-            );
+            .where(and(eq(tenderInfos.teamMember, userId), eq(tenderInfos.deleteStatus, 0), gte(tenderInfos.createdAt, period.start), lte(tenderInfos.createdAt, period.end)));
 
         const counters = {
             allocated: 0,
@@ -727,16 +738,18 @@ export class TenderExecutiveService {
         return { ...counters, tendersByKpi };
     }
 
-   async getStageMatrix(query: PerformanceQueryDto) {
-    const stages = (await this.getStagePerformance(query)).filter(s => !MATRIX_STAGE_EXCLUSIONS.has(s.stageKey));
+    async getStageMatrix(query: PerformanceQueryDto) {
+        const stages = (await this.getStagePerformance(query)).filter(s => !MATRIX_STAGE_EXCLUSIONS.has(s.stageKey));
 
-    const periodEnd = istDayBounds(query.fromDate.toISOString().slice(0, 10), query.toDate.toISOString().slice(0, 10)).end;
+        const periodEnd = istDayBounds(query.fromDate.toISOString().slice(0, 10), query.toDate.toISOString().slice(0, 10)).end;
 
-    const stageTenderIds = Array.from(new Set(stages.map(s => s.tenderId)));
-    const tenderDetails = new Map<number, { value: number; status: string | null }>();
+        const stageTenderIds = Array.from(new Set(stages.map(s => s.tenderId)));
+        const tenderDetails = new Map<number, { value: number; status: string | null }>();
 
-    if (stageTenderIds.length) {
-        const detailRows = (await this.db.execute(sql.raw(`
+        if (stageTenderIds.length) {
+            const detailRows = (
+                await this.db.execute(
+                    sql.raw(`
             SELECT
                 ti.id,
                 ti.gst_values AS "value",
@@ -744,171 +757,173 @@ export class TenderExecutiveService {
             FROM tender_infos ti
             LEFT JOIN statuses s ON s.id = ti.status
             WHERE ti.id IN (${stageTenderIds.join(",")})
-        `))).rows as any[];
+        `)
+                )
+            ).rows as any[];
 
-        for (const row of detailRows) {
-            tenderDetails.set(Number(row.id), { value: Number(row.value ?? 0), status: row.status ?? null });
-        }
-    }
-
-    const stageKeys = getExecutiveStages()
-        .map(s => s.stageKey)
-        .filter(k => !MATRIX_STAGE_EXCLUSIONS.has(k));
-
-    const counters = new Map<
-        string,
-        {
-            done: number;
-            onTime: number;
-            late: number;
-            pending: number;
-            notApplicable: number;
-            drilldown: {
-                done: any[];
-                onTime: any[];
-                late: any[];
-                pending: any[];
-                notApplicable: any[];
-            };
-        }
-    >();
-
-    for (const key of stageKeys) {
-        counters.set(key, {
-            done: 0,
-            onTime: 0,
-            late: 0,
-            pending: 0,
-            notApplicable: 0,
-            drilldown: {
-                done: [],
-                onTime: [],
-                late: [],
-                pending: [],
-                notApplicable: [],
-            },
-        });
-    }
-
-    for (const stage of stages) {
-        const counter = counters.get(stage.stageKey);
-
-        if (!counter) {
-            continue;
-        }
-
-        const tenderMeta: StageDrilldownItem = {
-            value: tenderDetails.get(stage.tenderId)?.value ?? 0,
-            status: tenderDetails.get(stage.tenderId)?.status ?? null,
-            tenderId: stage.tenderId,
-            stageKey: stage.stageKey,
-            tenderNo: stage.tenderNo,
-            tenderName: stage.tenderName,
-            deadline: stage.deadline ?? null,
-            completedAt: stage.endTime ?? null,
-            daysOverdue: null,
-            meta: {},
-        };
-
-        switch (stage.stageKey) {
-            case "emd_requested":
-                tenderMeta.meta = {
-                    emdStatus: stage.completed ? "Paid" : "Pending",
-                };
-                break;
-
-            case "ra":
-                tenderMeta.meta = {
-                    raApplicable: stage.applicable,
-                    raCompleted: stage.completed,
-                };
-                break;
-
-            case "tq":
-                tenderMeta.meta = {
-                    tqRaised: stage.applicable,
-                    tqCompleted: stage.completed,
-                };
-                break;
-
-            case "result":
-                tenderMeta.meta = {
-                    resultStatus: stage.completed ? "Declared" : "Awaited",
-                };
-                break;
-
-            default:
-                tenderMeta.meta = {};
-        }
-
-        const gated = GATED_STAGES.has(stage.stageKey);
-
-        if (!stage.applicable) {
-            if (gated) {
-                counter.notApplicable++;
-                counter.drilldown.notApplicable.push(tenderMeta);
+            for (const row of detailRows) {
+                tenderDetails.set(Number(row.id), { value: Number(row.value ?? 0), status: row.status ?? null });
             }
-            continue;
         }
 
-        if (!stage.completed) {
-            counter.pending++;
-            counter.drilldown.pending.push(tenderMeta);
-            continue;
+        const stageKeys = getExecutiveStages()
+            .map(s => s.stageKey)
+            .filter(k => !MATRIX_STAGE_EXCLUSIONS.has(k));
+
+        const counters = new Map<
+            string,
+            {
+                done: number;
+                onTime: number;
+                late: number;
+                pending: number;
+                notApplicable: number;
+                drilldown: {
+                    done: any[];
+                    onTime: any[];
+                    late: any[];
+                    pending: any[];
+                    notApplicable: any[];
+                };
+            }
+        >();
+
+        for (const key of stageKeys) {
+            counters.set(key, {
+                done: 0,
+                onTime: 0,
+                late: 0,
+                pending: 0,
+                notApplicable: 0,
+                drilldown: {
+                    done: [],
+                    onTime: [],
+                    late: [],
+                    pending: [],
+                    notApplicable: [],
+                },
+            });
         }
 
-        counter.done++;
-        counter.drilldown.done.push(tenderMeta);
+        for (const stage of stages) {
+            const counter = counters.get(stage.stageKey);
 
-        if (stage.onTime === true) {
-            counter.onTime++;
-            counter.drilldown.onTime.push(tenderMeta);
+            if (!counter) {
+                continue;
+            }
+
+            const tenderMeta: StageDrilldownItem = {
+                value: tenderDetails.get(stage.tenderId)?.value ?? 0,
+                status: tenderDetails.get(stage.tenderId)?.status ?? null,
+                tenderId: stage.tenderId,
+                stageKey: stage.stageKey,
+                tenderNo: stage.tenderNo,
+                tenderName: stage.tenderName,
+                deadline: stage.deadline ?? null,
+                completedAt: stage.endTime ?? null,
+                daysOverdue: null,
+                meta: {},
+            };
+
+            switch (stage.stageKey) {
+                case "emd_requested":
+                    tenderMeta.meta = {
+                        emdStatus: stage.completed ? "Paid" : "Pending",
+                    };
+                    break;
+
+                case "ra":
+                    tenderMeta.meta = {
+                        raApplicable: stage.applicable,
+                        raCompleted: stage.completed,
+                    };
+                    break;
+
+                case "tq":
+                    tenderMeta.meta = {
+                        tqRaised: stage.applicable,
+                        tqCompleted: stage.completed,
+                    };
+                    break;
+
+                case "result":
+                    tenderMeta.meta = {
+                        resultStatus: stage.completed ? "Declared" : "Awaited",
+                    };
+                    break;
+
+                default:
+                    tenderMeta.meta = {};
+            }
+
+            const gated = GATED_STAGES.has(stage.stageKey);
+
+            if (!stage.applicable) {
+                if (gated) {
+                    counter.notApplicable++;
+                    counter.drilldown.notApplicable.push(tenderMeta);
+                }
+                continue;
+            }
+
+            if (!stage.completed) {
+                counter.pending++;
+                counter.drilldown.pending.push(tenderMeta);
+                continue;
+            }
+
+            counter.done++;
+            counter.drilldown.done.push(tenderMeta);
+
+            if (stage.onTime === true) {
+                counter.onTime++;
+                counter.drilldown.onTime.push(tenderMeta);
+            }
+
+            if (stage.onTime === false) {
+                counter.late++;
+                counter.drilldown.late.push(tenderMeta);
+            }
         }
 
-        if (stage.onTime === false) {
-            counter.late++;
-            counter.drilldown.late.push(tenderMeta);
-        }
+        const rows = [
+            {
+                key: "done",
+                label: "Done",
+                data: stageKeys.map(k => counters.get(k)!.done),
+                drilldown: stageKeys.map(k => counters.get(k)!.drilldown.done),
+            },
+            {
+                key: "onTime",
+                label: "On Time",
+                data: stageKeys.map(k => counters.get(k)!.onTime),
+                drilldown: stageKeys.map(k => counters.get(k)!.drilldown.onTime),
+            },
+            {
+                key: "late",
+                label: "Late",
+                data: stageKeys.map(k => counters.get(k)!.late),
+                drilldown: stageKeys.map(k => counters.get(k)!.drilldown.late),
+            },
+            {
+                key: "pending",
+                label: "Pending",
+                data: stageKeys.map(k => counters.get(k)!.pending),
+                drilldown: stageKeys.map(k => counters.get(k)!.drilldown.pending),
+            },
+            {
+                key: "notApplicable",
+                label: "Not Applicable",
+                data: stageKeys.map(k => counters.get(k)!.notApplicable),
+                drilldown: stageKeys.map(k => counters.get(k)!.drilldown.notApplicable),
+            },
+        ];
+
+        return {
+            stages: stageKeys,
+            rows,
+        };
     }
-
-    const rows = [
-        {
-            key: "done",
-            label: "Done",
-            data: stageKeys.map(k => counters.get(k)!.done),
-            drilldown: stageKeys.map(k => counters.get(k)!.drilldown.done),
-        },
-        {
-            key: "onTime",
-            label: "On Time",
-            data: stageKeys.map(k => counters.get(k)!.onTime),
-            drilldown: stageKeys.map(k => counters.get(k)!.drilldown.onTime),
-        },
-        {
-            key: "late",
-            label: "Late",
-            data: stageKeys.map(k => counters.get(k)!.late),
-            drilldown: stageKeys.map(k => counters.get(k)!.drilldown.late),
-        },
-        {
-            key: "pending",
-            label: "Pending",
-            data: stageKeys.map(k => counters.get(k)!.pending),
-            drilldown: stageKeys.map(k => counters.get(k)!.drilldown.pending),
-        },
-        {
-            key: "notApplicable",
-            label: "Not Applicable",
-            data: stageKeys.map(k => counters.get(k)!.notApplicable),
-            drilldown: stageKeys.map(k => counters.get(k)!.drilldown.notApplicable),
-        },
-    ];
-
-    return {
-        stages: stageKeys,
-        rows,
-    };
-}
 
     async getTenderList(query: TenderListQuery) {
         const { userId, fromDate, toDate, kpi } = query;
@@ -1034,267 +1049,264 @@ export class TenderExecutiveService {
     }
 
     async getStageBacklog(query: StageBacklogQueryDto) {
-    const from = new Date(`${query.fromDate}T00:00:00.000Z`);
-    const to = new Date(`${query.toDate}T23:59:59.999Z`);
+        const from = new Date(`${query.fromDate}T00:00:00.000Z`);
+        const to = new Date(`${query.toDate}T23:59:59.999Z`);
 
-    const conditions = [eq(tenderInfos.deleteStatus, 0), between(tenderInfos.createdAt, new Date("2000-01-01"), to)];
+        const conditions = [eq(tenderInfos.deleteStatus, 0), between(tenderInfos.createdAt, new Date("2000-01-01"), to)];
 
-    if (query.view === "user" && query.userId) {
-        conditions.push(eq(tenderInfos.teamMember, query.userId));
-    }
+        if (query.view === "user" && query.userId) {
+            conditions.push(eq(tenderInfos.teamMember, query.userId));
+        }
 
-    if (query.view === "team" && query.teamId) {
-        conditions.push(eq(tenderInfos.team, query.teamId));
-    }
+        if (query.view === "team" && query.teamId) {
+            conditions.push(eq(tenderInfos.team, query.teamId));
+        }
 
-    const tenders = await this.db
-        .select()
-        .from(tenderInfos)
-        .where(and(...conditions));
+        const tenders = await this.db
+            .select()
+            .from(tenderInfos)
+            .where(and(...conditions));
 
-    if (!tenders.length) return [];
+        if (!tenders.length) return [];
 
-    const stageMatrix =
-        query.view === "user" && query.userId
-            ? await this.getStagePerformance({
-                  userId: query.userId,
-                  fromDate: from,
-                  toDate: to,
-              })
-            : query.view === "team" && query.teamId
-              ? await this.getStagePerformanceForTeamAggregated(query.teamId, from, to)
-              : [];
+        const stageMatrix =
+            query.view === "user" && query.userId
+                ? await this.getStagePerformance({
+                      userId: query.userId,
+                      fromDate: from,
+                      toDate: to,
+                  })
+                : query.view === "team" && query.teamId
+                  ? await this.getStagePerformanceForTeamAggregated(query.teamId, from, to)
+                  : [];
 
-    const stageMatrixMap = new Map<string, StagePerformance>();
-    for (const row of stageMatrix) {
-        stageMatrixMap.set(`${row.tenderId}:${row.stageKey}`, row);
-    }
+        const stageMatrixMap = new Map<string, StagePerformance>();
+        for (const row of stageMatrix) {
+            stageMatrixMap.set(`${row.tenderId}:${row.stageKey}`, row);
+        }
 
-    return STAGE_BACKLOG_CONFIG.map(stage => {
-        const metrics = {
-            opening: { count: 0, value: 0, drilldown: [] as any[] },
-            current: { count: 0, value: 0, drilldown: [] as any[] },
-            completed: { count: 0, value: 0, drilldown: [] as any[] },
-            pending: { count: 0, value: 0, drilldown: [] as any[] },
-        };
-
-        for (const tender of tenders) {
-            const bucket = mapStatusToKpi(Number(tender.status));
-
-            if (TERMINAL_KPI.includes(bucket)) {
-                continue;
-            }
-
-            const matrixRow = stageMatrixMap.get(`${tender.id}:${stage.stageKey}`);
-            const startedInStageMatrix = Boolean(matrixRow);
-
-            const isOldTender = tender.createdAt < from || !startedInStageMatrix;
-
-            const value = Number(tender.gstValues ?? 0);
-
-            const meta = {
-                tenderId: tender.id,
-                tenderNo: tender.tenderNo ?? null,
-                tenderName: tender.tenderName ?? null,
-                value,
-                status: bucket,
-                deadline: matrixRow?.deadline ?? null,
+        return STAGE_BACKLOG_CONFIG.map(stage => {
+            const metrics = {
+                opening: { count: 0, value: 0, drilldown: [] as any[] },
+                current: { count: 0, value: 0, drilldown: [] as any[] },
+                completed: { count: 0, value: 0, drilldown: [] as any[] },
+                pending: { count: 0, value: 0, drilldown: [] as any[] },
             };
 
-            if (isOldTender) {
-                const applicable = stage.isApplicable?.(tender) ?? true;
+            for (const tender of tenders) {
+                const bucket = mapStatusToKpi(Number(tender.status));
 
-                const completedByStatus = STAGE_BACKLOG_KPI_RANK[bucket] >= STAGE_BACKLOG_KPI_RANK[stage.autoCompleteAfter];
-
-                if (applicable && !completedByStatus) {
-                    metrics.opening.count++;
-                    metrics.opening.value += value;
-                    metrics.opening.drilldown.push(meta);
-                }
-                continue;
-            }
-
-            if (!isOldTender) {
-                const state = classifyStage(matrixRow);
-
-                if (state === "NOT_APPLICABLE") {
+                if (TERMINAL_KPI.includes(bucket)) {
                     continue;
                 }
 
-                metrics.current.count++;
-                metrics.current.value += value;
-                metrics.current.drilldown.push(meta);
+                const matrixRow = stageMatrixMap.get(`${tender.id}:${stage.stageKey}`);
+                const startedInStageMatrix = Boolean(matrixRow);
 
-                if (state === "DONE") {
-                    metrics.completed.count++;
-                    metrics.completed.value += value;
-                    metrics.completed.drilldown.push(meta);
+                const isOldTender = tender.createdAt < from || !startedInStageMatrix;
+
+                const value = Number(tender.gstValues ?? 0);
+
+                const meta = {
+                    tenderId: tender.id,
+                    tenderNo: tender.tenderNo ?? null,
+                    tenderName: tender.tenderName ?? null,
+                    value,
+                    status: bucket,
+                    deadline: matrixRow?.deadline ?? null,
+                };
+
+                if (isOldTender) {
+                    const applicable = stage.isApplicable?.(tender) ?? true;
+
+                    const completedByStatus = STAGE_BACKLOG_KPI_RANK[bucket] >= STAGE_BACKLOG_KPI_RANK[stage.autoCompleteAfter];
+
+                    if (applicable && !completedByStatus) {
+                        metrics.opening.count++;
+                        metrics.opening.value += value;
+                        metrics.opening.drilldown.push(meta);
+                    }
+                    continue;
                 }
 
-                if (state === "PENDING") {
-                    metrics.pending.count++;
-                    metrics.pending.value += value;
-                    metrics.pending.drilldown.push(meta);
-                }
-            }
-        }
+                if (!isOldTender) {
+                    const state = classifyStage(matrixRow);
 
-        return {
-            stageKey: stage.stageKey,
-            label: stage.label,
-            metrics,
-        };
-    });
-}
+                    if (state === "NOT_APPLICABLE") {
+                        continue;
+                    }
 
-    private async evaluateStagePerformance(tenders: TenderInfo[], mode: "user" | "team", userId?: number): Promise<StagePerformance[]> {
-    const activeStages = getExecutiveStages();
-    const tenderIds = tenders.map(t => t.id);
+                    metrics.current.count++;
+                    metrics.current.value += value;
+                    metrics.current.drilldown.push(meta);
 
-    if (!tenderIds.length) return [];
+                    if (state === "DONE") {
+                        metrics.completed.count++;
+                        metrics.completed.value += value;
+                        metrics.completed.drilldown.push(meta);
+                    }
 
-    const enquiryTenderRows = await this.db
-        .select({ tenderId: leadEnquiries.tenderId })
-        .from(leadEnquiries)
-        .where(inArray(leadEnquiries.tenderId, tenderIds));
-    const enquiryTenderIds = new Set(enquiryTenderRows.map(row => Number(row.tenderId)));
-
-    let timerMap = new Map<string, any>();
-
-    const timerNames = activeStages.filter(s => s.type === "timer" && s.timerName).map(s => s.timerName!);
-
-    const timerConditions = [inArray(timerTrackers.entityId, tenderIds), inArray(timerTrackers.stage, timerNames)];
-
-    if (mode === "user" && userId) {
-        timerConditions.push(eq(timerTrackers.createdByUserId, userId));
-    }
-
-    const timers = await this.db
-        .select()
-        .from(timerTrackers)
-        .where(and(...timerConditions));
-
-    timers.forEach(t => {
-        timerMap.set(`${t.entityId}:${t.stage}`, t);
-    });
-
-    const [resultsRows, tqs, raResults, infoRows] = await Promise.all([
-        this.db.select().from(tenderResults).where(inArray(tenderResults.tenderId, tenderIds)),
-        this.db.select().from(tenderQueries).where(inArray(tenderQueries.tenderId, tenderIds)),
-        this.db.select().from(reverseAuctions).where(inArray(reverseAuctions.tenderId, tenderIds)),
-        this.db
-            .select({
-                tenderId: tenderInformation.tenderId,
-                createdAt: tenderInformation.createdAt,
-                emdRequired: tenderInformation.emdRequired,
-                physicalDocsRequired: tenderInformation.physicalDocsRequired,
-                physicalDocType: tenderInformation.physicalDocType,
-            })
-            .from(tenderInformation)
-            .where(inArray(tenderInformation.tenderId, tenderIds)),
-    ]);
-
-    const resultMap = new Map(resultsRows.map(r => [Number(r.tenderId), r]));
-    const tqMap = new Map(tqs.map(tq => [Number(tq.tenderId), tq]));
-    const raMap = new Map(raResults.map(ra => [Number(ra.tenderId), ra]));
-    const infoMap = new Map(infoRows.map(row => [row.tenderId, row]));
-
-    const output: StagePerformance[] = [];
-
-    for (const tender of tenders) {
-        const info = infoMap.get(tender.id);
-        const infoFilledAt = info?.createdAt ?? null;
-
-        const facts = {
-            ...tender,
-            infoFilledAt,
-            emdRequired: info?.emdRequired ?? null,
-            physicalDocsRequired: info?.physicalDocsRequired ?? null,
-            physicalDocType: info?.physicalDocType ?? null,
-        };
-
-        for (const stage of activeStages) {
-            const bucket = mapStatusToKpi(Number(tender.status));
-            const hasBid = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(bucket);
-
-            // Enquiry tenders are exempt from the document-checklist stage.
-            if (stage.stageKey === "document_checklist" && enquiryTenderIds.has(Number(tender.id))) {
-                continue;
-            }
-
-            if (GATED_STAGES.has(stage.stageKey) && infoFilledAt === null) {
-                continue;
-            }
-
-            let applicable: boolean;
-
-            if (GATED_STAGES.has(stage.stageKey)) {
-                applicable = stage.isApplicable(facts);
-            } else if (stage.stageKey === "tq") {
-                applicable = tqMap.has(tender.id);
-            } else if (stage.stageKey === "result") {
-                applicable = hasBid;
-            } else {
-                applicable = stage.isApplicable(facts);
-            }
-
-            let completed = false;
-            let onTime: boolean | null = null;
-            let startTime: Date | null = null;
-            let endTime: Date | null = null;
-            const deadline = stage.resolveDeadline(facts);
-
-            if (applicable && stage.stageKey === "tender_info_sheet") {
-                endTime = infoFilledAt;
-                completed = infoFilledAt !== null;
-                if (completed && deadline) {
-                    onTime = endTime! <= deadline;
-                }
-            } else if (applicable && mode === "user" && stage.type === "timer" && stage.timerName) {
-                const timer = timerMap.get(`${tender.id}:${stage.timerName}`);
-                if (timer) {
-                    startTime = timer.startedAt;
-                    endTime = timer.endedAt ?? null;
-
-                    if (timer.status === "completed") {
-                        completed = true;
-                        onTime = deadline ? endTime! <= deadline : null;
-                    } else {
-                        onTime = deadline && new Date() > deadline ? false : null;
+                    if (state === "PENDING") {
+                        metrics.pending.count++;
+                        metrics.pending.value += value;
+                        metrics.pending.drilldown.push(meta);
                     }
                 }
             }
 
-            if (applicable && stage.type === "existence") {
-                if (stage.stageKey === "result") {
-                    completed = Boolean(resultMap.get(tender.id)?.status);
-                }
-                if (stage.stageKey === "ra") {
-                    completed = raMap.has(tender.id);
-                }
-                if (stage.stageKey === "tq") {
-                    completed = tqMap.has(tender.id);
-                }
-                onTime = null;
-            }
-
-            output.push({
-                tenderId: tender.id,
-                tenderNo: tender.tenderNo ?? null,
-                tenderName: tender.tenderName ?? null,
+            return {
                 stageKey: stage.stageKey,
-                applicable,
-                completed,
-                onTime,
-                startTime,
-                endTime,
-                deadline,
-            });
-        }
+                label: stage.label,
+                metrics,
+            };
+        });
     }
 
-    return output;
-}
+    private async evaluateStagePerformance(tenders: TenderInfo[], mode: "user" | "team", userId?: number): Promise<StagePerformance[]> {
+        const activeStages = getExecutiveStages();
+        const tenderIds = tenders.map(t => t.id);
+
+        if (!tenderIds.length) return [];
+
+        const enquiryTenderRows = await this.db.select({ tenderId: leadEnquiries.tenderId }).from(leadEnquiries).where(inArray(leadEnquiries.tenderId, tenderIds));
+        const enquiryTenderIds = new Set(enquiryTenderRows.map(row => Number(row.tenderId)));
+
+        let timerMap = new Map<string, any>();
+
+        const timerNames = activeStages.filter(s => s.type === "timer" && s.timerName).map(s => s.timerName!);
+
+        const timerConditions = [inArray(timerTrackers.entityId, tenderIds), inArray(timerTrackers.stage, timerNames)];
+
+        if (mode === "user" && userId) {
+            timerConditions.push(eq(timerTrackers.createdByUserId, userId));
+        }
+
+        const timers = await this.db
+            .select()
+            .from(timerTrackers)
+            .where(and(...timerConditions));
+
+        timers.forEach(t => {
+            timerMap.set(`${t.entityId}:${t.stage}`, t);
+        });
+
+        const [resultsRows, tqs, raResults, infoRows] = await Promise.all([
+            this.db.select().from(tenderResults).where(inArray(tenderResults.tenderId, tenderIds)),
+            this.db.select().from(tenderQueries).where(inArray(tenderQueries.tenderId, tenderIds)),
+            this.db.select().from(reverseAuctions).where(inArray(reverseAuctions.tenderId, tenderIds)),
+            this.db
+                .select({
+                    tenderId: tenderInformation.tenderId,
+                    createdAt: tenderInformation.createdAt,
+                    emdRequired: tenderInformation.emdRequired,
+                    physicalDocsRequired: tenderInformation.physicalDocsRequired,
+                    physicalDocType: tenderInformation.physicalDocType,
+                })
+                .from(tenderInformation)
+                .where(inArray(tenderInformation.tenderId, tenderIds)),
+        ]);
+
+        const resultMap = new Map(resultsRows.map(r => [Number(r.tenderId), r]));
+        const tqMap = new Map(tqs.map(tq => [Number(tq.tenderId), tq]));
+        const raMap = new Map(raResults.map(ra => [Number(ra.tenderId), ra]));
+        const infoMap = new Map(infoRows.map(row => [row.tenderId, row]));
+
+        const output: StagePerformance[] = [];
+
+        for (const tender of tenders) {
+            const info = infoMap.get(tender.id);
+            const infoFilledAt = info?.createdAt ?? null;
+
+            const facts = {
+                ...tender,
+                infoFilledAt,
+                emdRequired: info?.emdRequired ?? null,
+                physicalDocsRequired: info?.physicalDocsRequired ?? null,
+                physicalDocType: info?.physicalDocType ?? null,
+            };
+
+            for (const stage of activeStages) {
+                const bucket = mapStatusToKpi(Number(tender.status));
+                const hasBid = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(bucket);
+
+                // Enquiry tenders are exempt from the document-checklist stage.
+                if (stage.stageKey === "document_checklist" && enquiryTenderIds.has(Number(tender.id))) {
+                    continue;
+                }
+
+                if (GATED_STAGES.has(stage.stageKey) && infoFilledAt === null) {
+                    continue;
+                }
+
+                let applicable: boolean;
+
+                if (GATED_STAGES.has(stage.stageKey)) {
+                    applicable = stage.isApplicable(facts);
+                } else if (stage.stageKey === "tq") {
+                    applicable = tqMap.has(tender.id);
+                } else if (stage.stageKey === "result") {
+                    applicable = hasBid;
+                } else {
+                    applicable = stage.isApplicable(facts);
+                }
+
+                let completed = false;
+                let onTime: boolean | null = null;
+                let startTime: Date | null = null;
+                let endTime: Date | null = null;
+                const deadline = stage.resolveDeadline(facts);
+
+                if (applicable && stage.stageKey === "tender_info_sheet") {
+                    endTime = infoFilledAt;
+                    completed = infoFilledAt !== null;
+                    if (completed && deadline) {
+                        onTime = endTime! <= deadline;
+                    }
+                } else if (applicable && mode === "user" && stage.type === "timer" && stage.timerName) {
+                    const timer = timerMap.get(`${tender.id}:${stage.timerName}`);
+                    if (timer) {
+                        startTime = timer.startedAt;
+                        endTime = timer.endedAt ?? null;
+
+                        if (timer.status === "completed") {
+                            completed = true;
+                            onTime = deadline ? endTime! <= deadline : null;
+                        } else {
+                            onTime = deadline && new Date() > deadline ? false : null;
+                        }
+                    }
+                }
+
+                if (applicable && stage.type === "existence") {
+                    if (stage.stageKey === "result") {
+                        completed = Boolean(resultMap.get(tender.id)?.status);
+                    }
+                    if (stage.stageKey === "ra") {
+                        completed = raMap.has(tender.id);
+                    }
+                    if (stage.stageKey === "tq") {
+                        completed = tqMap.has(tender.id);
+                    }
+                    onTime = null;
+                }
+
+                output.push({
+                    tenderId: tender.id,
+                    tenderNo: tender.tenderNo ?? null,
+                    tenderName: tender.tenderName ?? null,
+                    stageKey: stage.stageKey,
+                    applicable,
+                    completed,
+                    onTime,
+                    startTime,
+                    endTime,
+                    deadline,
+                });
+            }
+        }
+
+        return output;
+    }
 
     async getStagePerformanceForTeamAggregated(teamId: number, fromDate: Date, toDate: Date): Promise<StagePerformance[]> {
         const teamUsers = await this.db.select({ id: users.id }).from(users).where(eq(users.team, teamId));
@@ -1419,8 +1431,7 @@ export class TenderExecutiveService {
         const dnb = [8, 9, 10, 11, 12, 13, 14, 15, 16, 31, 32, 34, 35, 36];
         const disqualified = [33, 39, 41];
         const excludedStatuses = [...dnb, ...disqualified];
-        const resolvedResultStatuses =
-            "'won','lost','disqualified','cancelled','lost - h1 elimination'";
+        const resolvedResultStatuses = "'won','lost','disqualified','cancelled','lost - h1 elimination'";
         const receivedResultStatuses = "'won','lost','cancelled','lost - h1 elimination'";
 
         const assignedOpening = await exec(`
@@ -2106,11 +2117,7 @@ export class TenderExecutiveService {
             if (state === "LOCKED") {
                 this.add(result.closing, meta);
 
-                if (
-                    r.resultDeclaredAt &&
-                    !weWonTender &&
-                    new Date(r.resultDeclaredAt.getTime() + EMD_OVERDUE_GRACE_DAYS * 86400000) < to
-                ) {
+                if (r.resultDeclaredAt && !weWonTender && new Date(r.resultDeclaredAt.getTime() + EMD_OVERDUE_GRACE_DAYS * 86400000) < to) {
                     this.add(result.overdue, meta);
                 }
             }
@@ -2443,4 +2450,3 @@ export class TenderExecutiveService {
         };
     }
 }
-

@@ -1,4 +1,4 @@
-import type { BiddingRequirementsAnalysisResult } from './documentChecklist.types';
+import type { BiddingRequirementsAnalysisResult } from "./documentChecklist.types";
 
 export interface SuggestionPanelInput {
     /** Result of the page-load cache-only read (null = never analysed, undefined = not loaded yet). */
@@ -7,7 +7,7 @@ export interface SuggestionPanelInput {
     /** Result of an analysis the user ran in this session, if any. */
     fresh?: BiddingRequirementsAnalysisResult | undefined;
     analyzing: boolean;
-    status?: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+    status?: "idle" | "pending" | "running" | "done" | "failed";
     error?: string | null;
     failed?: boolean;
 }
@@ -28,7 +28,7 @@ export interface SuggestionPanelState {
     /** True when analysis has failed. */
     failed: boolean;
     /** Current status string: idle | pending | running | done | failed. */
-    status: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+    status: "idle" | "pending" | "running" | "done" | "failed";
     /** Error message if failed. */
     error: string | null;
 }
@@ -49,18 +49,18 @@ export function resolveSuggestionPanel({
 }: SuggestionPanelInput): SuggestionPanelState {
     const analysis = fresh ?? cached ?? null;
     const checkingCache = cacheLoading && !analysis;
-    const isAnalyzing = analyzing || inputStatus === 'running' || inputStatus === 'pending';
-    const hasFailed = Boolean(inputFailed || inputError || inputStatus === 'failed');
+    const isAnalyzing = analyzing || inputStatus === "running" || inputStatus === "pending";
+    const hasFailed = Boolean(inputFailed || inputError || inputStatus === "failed");
 
-    let status: 'idle' | 'pending' | 'running' | 'done' | 'failed' = 'idle';
+    let status: "idle" | "pending" | "running" | "done" | "failed" = "idle";
     if (analysis) {
-        status = 'done';
+        status = "done";
     } else if (isAnalyzing) {
-        status = inputStatus === 'pending' ? 'pending' : 'running';
+        status = inputStatus === "pending" ? "pending" : "running";
     } else if (hasFailed) {
-        status = 'failed';
+        status = "failed";
     } else {
-        status = 'idle';
+        status = "idle";
     }
 
     const notAnalysedYet = !analysis && !checkingCache && !isAnalyzing && !hasFailed;

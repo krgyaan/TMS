@@ -8,10 +8,10 @@ export interface QueueCounts {
 }
 
 export interface QueueRates {
-    completionRate: number;  // 0-100%
-    failureRate: number;     // 0-100%
-    averageProcessingTime: number;  // ms
-    throughput: number;      // jobs/min
+    completionRate: number; // 0-100%
+    failureRate: number; // 0-100%
+    averageProcessingTime: number; // ms
+    throughput: number; // jobs/min
 }
 
 export interface QueueStats {
@@ -19,7 +19,7 @@ export interface QueueStats {
     displayName: string;
     counts: QueueCounts;
     rates: QueueRates;
-    health: 'healthy' | 'degraded' | 'critical';
+    health: "healthy" | "degraded" | "critical";
     lastActivity: Date;
     isPaused: boolean;
     isProcessing: boolean;
@@ -34,11 +34,11 @@ export interface QueueStatsResponse {
         totalFailed: number;
         criticalQueues: number;
         degradedQueues: number;
-        healthScore: number;  // 0-100
+        healthScore: number; // 0-100
     };
 }
 
-export type JobState = 'failed' | 'completed' | 'active' | 'waiting' | 'delayed' | 'paused';
+export type JobState = "failed" | "completed" | "active" | "waiting" | "delayed" | "paused";
 
 export interface Job {
     id: string;

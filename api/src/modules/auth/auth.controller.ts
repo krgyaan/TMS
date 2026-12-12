@@ -44,7 +44,7 @@ export class AuthController {
     constructor(
         private readonly authService: AuthService,
         private readonly configService: ConfigService
-    ) { }
+    ) {}
 
     @Public()
     @Post("login")
@@ -168,12 +168,10 @@ export class AuthController {
                 isNoAccount
                     ? "No account found for this Google account. Please register first."
                     : error instanceof BadRequestException
-                        ? error.message
-                        : `Google OAuth callback failed: ${error instanceof Error ? error.message : "Unknown error occurred"}`
+                      ? error.message
+                      : `Google OAuth callback failed: ${error instanceof Error ? error.message : "Unknown error occurred"}`
             );
-            const emailParam = isNoAccount
-                ? `&errorCode=NO_ACCOUNT_FOUND&email=${encodeURIComponent(errorBody?.email ?? "")}`
-                : "";
+            const emailParam = isNoAccount ? `&errorCode=NO_ACCOUNT_FOUND&email=${encodeURIComponent(errorBody?.email ?? "")}` : "";
 
             return res.redirect(`${frontendBaseUrl}/auth/google/callback?error=${errorMessage}${emailParam}`);
         }

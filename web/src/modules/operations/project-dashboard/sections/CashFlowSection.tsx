@@ -31,9 +31,9 @@ const EVENT_TYPE_LABELS: Record<string, { label: string | ((row: any) => string)
     refund_received: { label: "Refund Received", className: "bg-pink-100 text-pink-800" },
     write_off: { label: "Write Off", className: "bg-red-100 text-red-800" },
     adjustment: { label: "Adjustment", className: "bg-gray-100 text-gray-800" },
-    emd_outflow: { 
-        label: (row) => Number(row.amount) === 0 ? "EMD Voided" : "EMD Outflow", 
-        className: (row) => Number(row.amount) === 0 ? "bg-gray-100 text-gray-600" : "bg-amber-100 text-amber-800" 
+    emd_outflow: {
+        label: row => (Number(row.amount) === 0 ? "EMD Voided" : "EMD Outflow"),
+        className: row => (Number(row.amount) === 0 ? "bg-gray-100 text-gray-600" : "bg-amber-100 text-amber-800"),
     },
 };
 
@@ -43,97 +43,89 @@ const DIRECTION_CLASSES: Record<string, string> = {
     adjustment: "bg-orange-100 text-orange-800",
 };
 
-export const CashFlowSection: React.FC<CashFlowSectionProps> = ({
-    projectId,
-}) => {
+export const CashFlowSection: React.FC<CashFlowSectionProps> = ({ projectId }) => {
     const { data: cashFlows = [], isLoading: flowsLoading } = useProjectCashFlows(projectId!);
     const { data: summary, isLoading: summaryLoading } = useProjectCashFlowSummary(projectId!);
 
     const loading = flowsLoading || summaryLoading;
 
-    const summaryCards = useMemo(() => [
-        { title: "Total Inflow", value: summary?.totalInflow ?? 0},
-        { title: "Total Outflow", value: summary?.totalOutflow ?? 0},
-        { title: "Total TDS", value: summary?.totalTds ?? 0},
-        { title: "Total GST", value: summary?.totalGst ?? 0},
-        { title: "Net Cash Flow", value: summary?.netCashFlow ?? 0},
-    ], [summary]);
+    const summaryCards = useMemo(
+        () => [
+            { title: "Total Inflow", value: summary?.totalInflow ?? 0 },
+            { title: "Total Outflow", value: summary?.totalOutflow ?? 0 },
+            { title: "Total TDS", value: summary?.totalTds ?? 0 },
+            { title: "Total GST", value: summary?.totalGst ?? 0 },
+            { title: "Net Cash Flow", value: summary?.netCashFlow ?? 0 },
+        ],
+        [summary]
+    );
 
-    const columns = useMemo<ColDef[]>(() => [
-        {
-            field: "eventType",
-            headerName: "Event Type",
-            sortable: true,
-            filter: true,
-            width: 180,
-            cellRenderer: (p: CustomCellRendererProps) => {
-                const event = p.value || "";
-                const rowData = p.data || {};
-                const config = EVENT_TYPE_LABELS[event] || { label: event, className: "bg-gray-100 text-gray-800" };
-                const label = typeof config.label === "function" ? config.label(rowData) : config.label;
-                const className = typeof config.className === "function" ? config.className(rowData) : config.className;
-                return (
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${className}`}>
-                        {label}
-                    </span>
-                );
+    const columns = useMemo<ColDef[]>(
+        () => [
+            {
+                field: "eventType",
+                headerName: "Event Type",
+                sortable: true,
+                filter: true,
+                width: 180,
+                cellRenderer: (p: CustomCellRendererProps) => {
+                    const event = p.value || "";
+                    const rowData = p.data || {};
+                    const config = EVENT_TYPE_LABELS[event] || { label: event, className: "bg-gray-100 text-gray-800" };
+                    const label = typeof config.label === "function" ? config.label(rowData) : config.label;
+                    const className = typeof config.className === "function" ? config.className(rowData) : config.className;
+                    return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${className}`}>{label}</span>;
+                },
             },
-        },
-        {
-            field: "amount",
-            headerName: "Amount",
-            sortable: true,
-            width: 140,
-            valueFormatter: (p: ValueFormatterParams) => formatINR(p.value),
-        },
-        {
-            field: "direction",
-            headerName: "Direction",
-            sortable: true,
-            filter: true,
-            width: 120,
-            cellRenderer: (p: CustomCellRendererProps) => {
-                const dir = p.value || "";
-                const className = DIRECTION_CLASSES[dir] || "bg-gray-100 text-gray-800";
-                return (
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${className}`}>
-                        {dir}
-                    </span>
-                );
+            {
+                field: "amount",
+                headerName: "Amount",
+                sortable: true,
+                width: 140,
+                valueFormatter: (p: ValueFormatterParams) => formatINR(p.value),
             },
-        },
-        {
-            field: "referenceType",
-            headerName: "Ref Type",
-            sortable: true,
-            filter: true,
-            width: 140,
-            cellRenderer: (p: CustomCellRendererProps) => (
-                <span className="capitalize">{p.value || "-"}</span>
-            ),
-        },
-        {
-            field: "referenceNo",
-            headerName: "Ref No",
-            sortable: true,
-            filter: true,
-            width: 160,
-            cellRenderer: (p: CustomCellRendererProps) => (
-                <span className="font-mono text-sm">{p.value || "-"}</span>
-            ),
-        },
-        {
-            field: "createdAt",
-            headerName: "Date",
-            sortable: true,
-            width: 120,
-            valueFormatter: (p: ValueFormatterParams) => {
-                if (!p.value) return "-";
-                const date = new Date(p.value);
-                return formatDate(date);
+            {
+                field: "direction",
+                headerName: "Direction",
+                sortable: true,
+                filter: true,
+                width: 120,
+                cellRenderer: (p: CustomCellRendererProps) => {
+                    const dir = p.value || "";
+                    const className = DIRECTION_CLASSES[dir] || "bg-gray-100 text-gray-800";
+                    return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${className}`}>{dir}</span>;
+                },
             },
-        },
-    ], []);
+            {
+                field: "referenceType",
+                headerName: "Ref Type",
+                sortable: true,
+                filter: true,
+                width: 140,
+                cellRenderer: (p: CustomCellRendererProps) => <span className="capitalize">{p.value || "-"}</span>,
+            },
+            {
+                field: "referenceNo",
+                headerName: "Ref No",
+                sortable: true,
+                filter: true,
+                width: 160,
+                cellRenderer: (p: CustomCellRendererProps) => <span className="font-mono text-sm">{p.value || "-"}</span>,
+            },
+            {
+                field: "createdAt",
+                headerName: "Date",
+                sortable: true,
+                width: 120,
+                valueFormatter: (p: ValueFormatterParams) => {
+                    if (!p.value) return "-";
+                    const date = new Date(p.value);
+                    return formatDate(date);
+                },
+            },
+        ],
+        []
+    );
 
     if (!projectId) return null;
 
@@ -174,7 +166,9 @@ export const CashFlowSection: React.FC<CashFlowSectionProps> = ({
         <Card>
             <CardHeader className="pb-4">
                 <CardTitle className="text-base font-semibold">Cash Flow</CardTitle>
-                <CardDescription>{cashFlows.length} entr{cashFlows.length !== 1 ? 'ies' : 'y'} found</CardDescription>
+                <CardDescription>
+                    {cashFlows.length} entr{cashFlows.length !== 1 ? "ies" : "y"} found
+                </CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">

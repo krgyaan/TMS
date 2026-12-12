@@ -1,5 +1,5 @@
-import { useFdrMailPreview } from '@/hooks/api/useFdrs';
-import { fileUploadService } from '@/services/api/file-upload.service';
+import { useFdrMailPreview } from "@/hooks/api/useFdrs";
+import { fileUploadService } from "@/services/api/file-upload.service";
 
 interface FdrMailAttachmentPreviewProps {
     instrumentId: number;
@@ -8,7 +8,7 @@ interface FdrMailAttachmentPreviewProps {
 }
 
 const fileName = (path: string): string => {
-    const name = path.split('/').pop() || path;
+    const name = path.split("/").pop() || path;
     try {
         return decodeURIComponent(name);
     } catch {
@@ -34,12 +34,7 @@ export function FdrMailAttachmentPreview({ instrumentId, stage, files }: FdrMail
                             {attachments.map((attachment, index) => (
                                 <li key={`${attachment.path}-${index}`}>
                                     <span>{attachment.label}: </span>
-                                    <a
-                                        href={fileUploadService.getFileUrl(attachment.path)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-blue-600 underline"
-                                    >
+                                    <a href={fileUploadService.getFileUrl(attachment.path)} target="_blank" rel="noreferrer" className="text-blue-600 underline">
                                         {fileName(attachment.path)}
                                     </a>
                                 </li>
@@ -51,7 +46,7 @@ export function FdrMailAttachmentPreview({ instrumentId, stage, files }: FdrMail
                     {missing.length > 0 && (
                         <p className="mt-2 text-muted-foreground">
                             <span className="font-medium">Missing: </span>
-                            {missing.join(', ')}
+                            {missing.join(", ")}
                         </p>
                     )}
                 </>

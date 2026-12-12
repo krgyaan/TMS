@@ -22,10 +22,7 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
     const policyDocument = (watch("policyDocument") as string[] | undefined) ?? [];
     const lrCopy = (watch("lrCopy") as string[] | undefined) ?? [];
 
-    const typeOptions = useMemo(
-        () => INSURANCE_TYPE_OPTIONS.filter(o => !disabledTypes?.includes(o.id)),
-        [disabledTypes]
-    );
+    const typeOptions = useMemo(() => INSURANCE_TYPE_OPTIONS.filter(o => !disabledTypes?.includes(o.id)), [disabledTypes]);
 
     return (
         <div className="border rounded-lg border-dashed p-4 space-y-4">
@@ -34,7 +31,11 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                 <SelectField
                     control={control}
                     name="insuranceType"
-                    label={<>Insurance Type <span className="text-destructive">*</span></>}
+                    label={
+                        <>
+                            Insurance Type <span className="text-destructive">*</span>
+                        </>
+                    }
                     placeholder="-- Select Insurance Type --"
                     options={typeOptions}
                 />
@@ -58,23 +59,37 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                         />
                     )}
                 </FieldWrapper>
-                <FieldWrapper control={control} name="startDate" label={<>Start Date <span className="text-destructive">*</span></>}>
-                    {field => (
-                        <DateInput
-                            value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")}
-                            onChange={field.onChange}
-                        />
-                    )}
+                <FieldWrapper
+                    control={control}
+                    name="startDate"
+                    label={
+                        <>
+                            Start Date <span className="text-destructive">*</span>
+                        </>
+                    }
+                >
+                    {field => <DateInput value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")} onChange={field.onChange} />}
                 </FieldWrapper>
-                <FieldWrapper control={control} name="endDate" label={<>End Date <span className="text-destructive">*</span></>}>
-                    {field => (
-                        <DateInput
-                            value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")}
-                            onChange={field.onChange}
-                        />
-                    )}
+                <FieldWrapper
+                    control={control}
+                    name="endDate"
+                    label={
+                        <>
+                            End Date <span className="text-destructive">*</span>
+                        </>
+                    }
+                >
+                    {field => <DateInput value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")} onChange={field.onChange} />}
                 </FieldWrapper>
-                <FieldWrapper control={control} name="sumAssured" label={<>Value / Sum Assured <span className="text-destructive">*</span></>}>
+                <FieldWrapper
+                    control={control}
+                    name="sumAssured"
+                    label={
+                        <>
+                            Value / Sum Assured <span className="text-destructive">*</span>
+                        </>
+                    }
+                >
                     {field => <NumberInput placeholder="Sum Assured" value={field.value} onChange={field.onChange} />}
                 </FieldWrapper>
 
@@ -86,20 +101,20 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                         <FieldWrapper control={control} name="manpowerNames" label="Names of Manpowers Covered">
                             {field => (
                                 <textarea
-                                className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                placeholder="Names of manpowers covered"
-                                {...field}
-                                value={field.value ?? ""}
+                                    className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                    placeholder="Names of manpowers covered"
+                                    {...field}
+                                    value={field.value ?? ""}
                                 />
                             )}
                         </FieldWrapper>
                         <FieldWrapper control={control} name="location" label="Location">
                             {field => (
                                 <input
-                                className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                placeholder="Location"
-                                {...field}
-                                value={field.value ?? ""}
+                                    className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                    placeholder="Location"
+                                    {...field}
+                                    value={field.value ?? ""}
                                 />
                             )}
                         </FieldWrapper>
@@ -111,20 +126,20 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                         <FieldWrapper control={control} name="location" label="Warehouse Location">
                             {field => (
                                 <input
-                                className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                placeholder="Warehouse Location"
-                                {...field}
-                                value={field.value ?? ""}
+                                    className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                    placeholder="Warehouse Location"
+                                    {...field}
+                                    value={field.value ?? ""}
                                 />
                             )}
                         </FieldWrapper>
                         <FieldWrapper control={control} name="itemsCovered" label="Items Covered">
                             {field => (
                                 <textarea
-                                className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                placeholder="Items covered"
-                                {...field}
-                                value={field.value ?? ""}
+                                    className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                    placeholder="Items covered"
+                                    {...field}
+                                    value={field.value ?? ""}
                                 />
                             )}
                         </FieldWrapper>
@@ -136,10 +151,10 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                         <FieldWrapper control={control} name="location" label="Location">
                             {field => (
                                 <input
-                                className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                                placeholder="Location"
-                                {...field}
-                                value={field.value ?? ""}
+                                    className="border-input placeholder:text-muted-foreground h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                    placeholder="Location"
+                                    {...field}
+                                    value={field.value ?? ""}
                                 />
                             )}
                         </FieldWrapper>
@@ -147,21 +162,15 @@ export function InsuranceDetailsForm({ disabledTypes }: InsuranceDetailsFormProp
                 )}
 
                 <div className="space-y-2">
-                    <Label>Upload Policy <span className="text-destructive">*</span></Label>
-                    <FileUploader
-                        context={INSURANCES_CONTEXT}
-                        value={policyDocument}
-                        onChange={v => setValue("policyDocument", v, { shouldValidate: true })}
-                        />
+                    <Label>
+                        Upload Policy <span className="text-destructive">*</span>
+                    </Label>
+                    <FileUploader context={INSURANCES_CONTEXT} value={policyDocument} onChange={v => setValue("policyDocument", v, { shouldValidate: true })} />
                 </div>
                 {insuranceType === "Transit" && (
                     <div className="space-y-2">
                         <Label>LR Copy</Label>
-                        <FileUploader
-                            context={INSURANCES_CONTEXT}
-                            value={lrCopy}
-                            onChange={v => setValue("lrCopy", v, { shouldValidate: true })}
-                        />
+                        <FileUploader context={INSURANCES_CONTEXT} value={lrCopy} onChange={v => setValue("lrCopy", v, { shouldValidate: true })} />
                     </div>
                 )}
             </div>

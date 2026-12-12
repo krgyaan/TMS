@@ -1,28 +1,21 @@
-import { Injectable, NotFoundException, Inject, Logger } from '@nestjs/common';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { leadFollowups, type NewLeadFollowup, type LeadFollowup } from '@db/schemas/crm/lead-followups.schema';
-import { leadContacts, type NewLeadContact } from '@db/schemas/crm/lead-contacts.schema';
-import { couriers } from '@db/schemas/shared/couriers.schema';
-import { leads } from '@db/schemas/crm/leads.schema';
-import { happyCalling } from '@db/schemas/crm/happy-calling.schema';
-import { leadEnquiries } from '@db/schemas/crm/lead-enquiries.schema';
-import { tenderClients } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import { eq, desc, sql, and, isNotNull, lte } from 'drizzle-orm';
-import { EmailService } from '@/modules/email/email.service';
-import type { SendEmailOptions } from '@/modules/email/dto/send-email.dto';
+import { Injectable, NotFoundException, Inject, Logger } from "@nestjs/common";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { leadFollowups, type NewLeadFollowup, type LeadFollowup } from "@db/schemas/crm/lead-followups.schema";
+import { leadContacts, type NewLeadContact } from "@db/schemas/crm/lead-contacts.schema";
+import { couriers } from "@db/schemas/shared/couriers.schema";
+import { leads } from "@db/schemas/crm/leads.schema";
+import { happyCalling } from "@db/schemas/crm/happy-calling.schema";
+import { leadEnquiries } from "@db/schemas/crm/lead-enquiries.schema";
+import { tenderClients } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { eq, desc, sql, and, isNotNull, lte } from "drizzle-orm";
+import { EmailService } from "@/modules/email/email.service";
+import type { SendEmailOptions } from "@/modules/email/dto/send-email.dto";
 
-import type {
-    CreateFollowupDto,
-    LetterFollowupDto,
-    CallFollowupDto,
-    VisitFollowupDto,
-    ContactDto,
-    MailFollowupDto,
-} from './dto/leadfollowup.dto';
+import type { CreateFollowupDto, LetterFollowupDto, CallFollowupDto, VisitFollowupDto, ContactDto, MailFollowupDto } from "./dto/leadfollowup.dto";
 
-export type FollowupSourceType = 'lead' | 'happy_calling' | 'enquiry';
+export type FollowupSourceType = "lead" | "happy_calling" | "enquiry";
 
 @Injectable()
 export class LeadFollowupsService {
@@ -30,62 +23,47 @@ export class LeadFollowupsService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly emailService: EmailService,
+        private readonly emailService: EmailService
     ) {}
 
     // ─── Mail helpers ─────────────────────────────────────────────────
 
     private escapeHtml(text: string): string {
-        return text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
     private textToHtml(text: string): string {
-        return this.escapeHtml(text).replace(/\r?\n/g, '<br />');
+        return this.escapeHtml(text).replace(/\r?\n/g, "<br />");
     }
 
     private async resolveRecipientEmails(sourceType: FollowupSourceType, sourceId: number): Promise<string[]> {
         const emails = new Set<string>();
         const push = (email?: string | null) => {
-            const e = (email ?? '').trim();
+            const e = (email ?? "").trim();
             if (e) emails.add(e);
         };
 
-        if (sourceType === 'lead') {
+        if (sourceType === "lead") {
             const [row] = await this.db.select({ email: leads.email }).from(leads).where(eq(leads.id, sourceId)).limit(1);
             push(row?.email);
             return [...emails];
         }
 
-        if (sourceType === 'happy_calling') {
+        if (sourceType === "happy_calling") {
             const [row] = await this.db.select({ email: happyCalling.email }).from(happyCalling).where(eq(happyCalling.id, sourceId)).limit(1);
             push(row?.email);
             return [...emails];
         }
 
         // Enquiry → all enquiry contacts + tender info-sheet clients
-        const contacts = await this.db
-            .select({ email: leadContacts.email })
-            .from(leadContacts)
-            .where(eq(leadContacts.enquiryId, sourceId));
-        contacts.forEach((c) => push(c.email));
+        const contacts = await this.db.select({ email: leadContacts.email }).from(leadContacts).where(eq(leadContacts.enquiryId, sourceId));
+        contacts.forEach(c => push(c.email));
 
-        const [enquiryRow] = await this.db
-            .select({ tenderId: leadEnquiries.tenderId })
-            .from(leadEnquiries)
-            .where(eq(leadEnquiries.id, sourceId))
-            .limit(1);
+        const [enquiryRow] = await this.db.select({ tenderId: leadEnquiries.tenderId }).from(leadEnquiries).where(eq(leadEnquiries.id, sourceId)).limit(1);
 
         if (enquiryRow?.tenderId) {
-            const clients = await this.db
-                .select({ email: tenderClients.clientEmail })
-                .from(tenderClients)
-                .where(eq(tenderClients.tenderId, enquiryRow.tenderId));
-            clients.forEach((c) => push(c.email));
+            const clients = await this.db.select({ email: tenderClients.clientEmail }).from(tenderClients).where(eq(tenderClients.tenderId, enquiryRow.tenderId));
+            clients.forEach(c => push(c.email));
         }
 
         return [...emails];
@@ -100,28 +78,26 @@ export class LeadFollowupsService {
         attachments?: string[];
         recipientEmails: string[];
     }): Promise<{ success: boolean; emailLogId?: number; error?: string }> {
-        const emails = [...new Set(options.recipientEmails.map((e) => e.trim()).filter(Boolean))];
+        const emails = [...new Set(options.recipientEmails.map(e => e.trim()).filter(Boolean))];
         if (emails.length === 0) {
             this.logger.warn(`Lead follow-up mail skipped: no recipient email for ${options.sourceType}:${options.sourceId}`);
-            return { success: false, error: 'No recipient email found.' };
+            return { success: false, error: "No recipient email found." };
         }
 
         const sendOptions: SendEmailOptions = {
             referenceType: options.sourceType,
             referenceId: options.sourceId,
-            eventType: 'lead_followup_mail',
+            eventType: "lead_followup_mail",
             fromUserId: options.fromUserId,
-            to: [{ type: 'emails', emails }],
+            to: [{ type: "emails", emails }],
             subject: options.subject,
-            template: 'lead-followup-mail',
+            template: "lead-followup-mail",
             data: {
                 subject: options.subject,
                 sentAt: new Date().toISOString(),
                 body: options.htmlBody,
             },
-            attachments: options.attachments && options.attachments.length > 0
-                ? { files: options.attachments }
-                : undefined,
+            attachments: options.attachments && options.attachments.length > 0 ? { files: options.attachments } : undefined,
         };
 
         return this.emailService.send(sendOptions);
@@ -130,13 +106,13 @@ export class LeadFollowupsService {
     private computeNextFollowupDate(from: Date, frequency: string): Date {
         const next = new Date(from);
         switch (frequency) {
-            case 'daily':
+            case "daily":
                 next.setDate(next.getDate() + 1);
                 break;
-            case 'weekly':
+            case "weekly":
                 next.setDate(next.getDate() + 7);
                 break;
-            case 'monthly':
+            case "monthly":
                 next.setMonth(next.getMonth() + 1);
                 break;
             default:
@@ -148,43 +124,31 @@ export class LeadFollowupsService {
     // ─── Resolve which id column + entity to verify ───────────────────
 
     private sourceCondition(sourceType: FollowupSourceType, sourceId: number) {
-        if (sourceType === 'happy_calling') {
-            return and(eq(leadFollowups.sourceType, 'happy_calling'), eq(leadFollowups.happyCallingId, sourceId));
+        if (sourceType === "happy_calling") {
+            return and(eq(leadFollowups.sourceType, "happy_calling"), eq(leadFollowups.happyCallingId, sourceId));
         }
-        if (sourceType === 'enquiry') {
-            return and(eq(leadFollowups.sourceType, 'enquiry'), eq(leadFollowups.enquiryId, sourceId));
+        if (sourceType === "enquiry") {
+            return and(eq(leadFollowups.sourceType, "enquiry"), eq(leadFollowups.enquiryId, sourceId));
         }
-        return and(eq(leadFollowups.sourceType, 'lead'), eq(leadFollowups.leadId, sourceId));
+        return and(eq(leadFollowups.sourceType, "lead"), eq(leadFollowups.leadId, sourceId));
     }
 
     private async verifySource(sourceType: FollowupSourceType, sourceId: number) {
-        if (sourceType === 'happy_calling') {
-            const row = await this.db
-                .select({ id: happyCalling.id })
-                .from(happyCalling)
-                .where(eq(happyCalling.id, sourceId))
-                .limit(1);
+        if (sourceType === "happy_calling") {
+            const row = await this.db.select({ id: happyCalling.id }).from(happyCalling).where(eq(happyCalling.id, sourceId)).limit(1);
             if (!row[0]) {
                 throw new NotFoundException(`Happy calling entry with ID ${sourceId} not found`);
             }
             return;
         }
-        if (sourceType === 'enquiry') {
-            const row = await this.db
-                .select({ id: leadEnquiries.id })
-                .from(leadEnquiries)
-                .where(eq(leadEnquiries.id, sourceId))
-                .limit(1);
+        if (sourceType === "enquiry") {
+            const row = await this.db.select({ id: leadEnquiries.id }).from(leadEnquiries).where(eq(leadEnquiries.id, sourceId)).limit(1);
             if (!row[0]) {
                 throw new NotFoundException(`Lead enquiry with ID ${sourceId} not found`);
             }
             return;
         }
-        const lead = await this.db
-            .select({ id: leads.id })
-            .from(leads)
-            .where(eq(leads.id, sourceId))
-            .limit(1);
+        const lead = await this.db.select({ id: leads.id }).from(leads).where(eq(leads.id, sourceId)).limit(1);
         if (!lead[0]) {
             throw new NotFoundException(`Lead with ID ${sourceId} not found`);
         }
@@ -205,7 +169,7 @@ export class LeadFollowupsService {
 
         // For each followup, fetch related data
         const result = await Promise.all(
-            followups.map(async (row) => {
+            followups.map(async row => {
                 // ── CHANGED: added `courier: null` initialization ──
                 const followup: any = {
                     ...row.followup,
@@ -215,28 +179,15 @@ export class LeadFollowupsService {
                 };
 
                 // Fetch contacts for call/visit (unchanged)
-                if (
-                    row.followup.type === 'call' ||
-                    row.followup.type === 'visit'
-                ) {
-                    const contacts = await this.db
-                        .select()
-                        .from(leadContacts)
-                        .where(eq(leadContacts.followupId, row.followup.id));
+                if (row.followup.type === "call" || row.followup.type === "visit") {
+                    const contacts = await this.db.select().from(leadContacts).where(eq(leadContacts.followupId, row.followup.id));
 
                     followup.contacts = contacts;
                 }
 
                 // ── CHANGED: fetch and embed courier data for letter type ──
-                if (
-                    row.followup.type === 'letter' &&
-                    row.followup.courierId
-                ) {
-                    const [courierData] = await this.db
-                        .select()
-                        .from(couriers)
-                        .where(eq(couriers.id, row.followup.courierId))
-                        .limit(1);
+                if (row.followup.type === "letter" && row.followup.courierId) {
+                    const [courierData] = await this.db.select().from(couriers).where(eq(couriers.id, row.followup.courierId)).limit(1);
 
                     if (courierData) {
                         // Drizzle already maps snake_case columns to camelCase
@@ -281,20 +232,13 @@ export class LeadFollowupsService {
         };
 
         // Fetch contacts if call/visit (unchanged)
-        if (row.followup.type === 'call' || row.followup.type === 'visit') {
-            followup.contacts = await this.db
-                .select()
-                .from(leadContacts)
-                .where(eq(leadContacts.followupId, id));
+        if (row.followup.type === "call" || row.followup.type === "visit") {
+            followup.contacts = await this.db.select().from(leadContacts).where(eq(leadContacts.followupId, id));
         }
 
         // ── CHANGED: fetch and embed courier data for letter type ──
-        if (row.followup.type === 'letter' && row.followup.courierId) {
-            const [courierData] = await this.db
-                .select()
-                .from(couriers)
-                .where(eq(couriers.id, row.followup.courierId))
-                .limit(1);
+        if (row.followup.type === "letter" && row.followup.courierId) {
+            const [courierData] = await this.db.select().from(couriers).where(eq(couriers.id, row.followup.courierId)).limit(1);
 
             if (courierData) {
                 followup.courier = courierData;
@@ -307,20 +251,14 @@ export class LeadFollowupsService {
     // ─── Create Followup ──────────────────────────────────────────────
     // ── UNCHANGED ────────────────────────────────────────────────────
 
-    async create(
-        sourceType: FollowupSourceType,
-        sourceId: number,
-        data: CreateFollowupDto,
-        createdBy: number,
-    ) {
+    async create(sourceType: FollowupSourceType, sourceId: number, data: CreateFollowupDto, createdBy: number) {
         await this.verifySource(sourceType, sourceId);
 
-        return this.db.transaction(async (tx) => {
-
+        return this.db.transaction(async tx => {
             let courierId: number | null = null;
 
             // ── Handle Letter: link existing courier or create a courier ──
-            if (data.type === 'letter') {
+            if (data.type === "letter") {
                 const letterData = data as LetterFollowupDto;
 
                 if (letterData.courierId) {
@@ -351,120 +289,97 @@ export class LeadFollowupsService {
 
             const followupPayload: NewLeadFollowup = {
                 sourceType,
-                ...(sourceType === 'happy_calling'
-                    ? { happyCallingId: sourceId }
-                    : sourceType === 'enquiry'
-                        ? { enquiryId: sourceId }
-                        : { leadId: sourceId }),
+                ...(sourceType === "happy_calling" ? { happyCallingId: sourceId } : sourceType === "enquiry" ? { enquiryId: sourceId } : { leadId: sourceId }),
                 type: data.type,
                 createdBy,
                 courierId,
             };
 
             // Common fields
-            if ('body' in data)              followupPayload.body = data.body;
-            if ('veResponsibility' in data)  followupPayload.veResponsibility = data.veResponsibility ?? null;
-            if ('attachments' in data)       followupPayload.attachments = data.attachments ?? [];
-            if ('nextFollowupDate' in data)  followupPayload.nextFollowupDate = data.nextFollowupDate ? new Date(data.nextFollowupDate) : null;
-            if ('frequency' in data)         followupPayload.frequency = data.frequency ?? null;
+            if ("body" in data) followupPayload.body = data.body;
+            if ("veResponsibility" in data) followupPayload.veResponsibility = data.veResponsibility ?? null;
+            if ("attachments" in data) followupPayload.attachments = data.attachments ?? [];
+            if ("nextFollowupDate" in data) followupPayload.nextFollowupDate = data.nextFollowupDate ? new Date(data.nextFollowupDate) : null;
+            if ("frequency" in data) followupPayload.frequency = data.frequency ?? null;
 
             // ── Mail-specific fields ───────────────────────────────────
-            if (data.type === 'mail') {
+            if (data.type === "mail") {
                 const mailData = data as MailFollowupDto;
                 followupPayload.subject = mailData.subject;
-                followupPayload.status = 'active';
+                followupPayload.status = "active";
             }
 
             // ── Insert followup ───────────────────────────────────────
 
-            const [followup] = await tx
-                .insert(leadFollowups)
-                .values(followupPayload)
-                .returning();
+            const [followup] = await tx.insert(leadFollowups).values(followupPayload).returning();
 
             // ── Handle Contacts (Call/Visit) ──────────────────────────
 
-            if (
-                (data.type === 'call' || data.type === 'visit') &&
-                'contacts' in data &&
-                (data as CallFollowupDto | VisitFollowupDto).contacts.length > 0
-            ) {
-                const contactSource = data.type === 'call'
-                    ? 'call_followup'
-                    : 'visit_followup';
+            if ((data.type === "call" || data.type === "visit") && "contacts" in data && (data as CallFollowupDto | VisitFollowupDto).contacts.length > 0) {
+                const contactSource = data.type === "call" ? "call_followup" : "visit_followup";
 
-                const contactsPayload: NewLeadContact[] = (data as CallFollowupDto | VisitFollowupDto)
-                    .contacts
-                    .map((contact: ContactDto) => ({
-                        ...(sourceType === 'happy_calling' || sourceType === 'enquiry'
-                            ? { leadId: null }
-                            : { leadId: sourceId }),
-                        followupId: followup.id,
-                        name: contact.name,
-                        designation: contact.designation ?? null,
-                        phone: contact.phone ?? null,
-                        email: contact.email ?? null,
-                        source: contactSource,
-                    }));
+                const contactsPayload: NewLeadContact[] = (data as CallFollowupDto | VisitFollowupDto).contacts.map((contact: ContactDto) => ({
+                    ...(sourceType === "happy_calling" || sourceType === "enquiry" ? { leadId: null } : { leadId: sourceId }),
+                    followupId: followup.id,
+                    name: contact.name,
+                    designation: contact.designation ?? null,
+                    phone: contact.phone ?? null,
+                    email: contact.email ?? null,
+                    source: contactSource,
+                }));
 
                 await tx.insert(leadContacts).values(contactsPayload);
             }
 
             // ── Update lead counters (only for lead source) ───────────
 
-            if (sourceType === 'lead') {
+            if (sourceType === "lead") {
                 const leadUpdate: any = {
                     updatedAt: new Date(),
                     recentFollowUp: data.type,
                 };
 
                 switch (data.type) {
-                    case 'mail':
+                    case "mail":
                         leadUpdate.mailFollowupCount = sql`${leads.mailFollowupCount} + 1`;
-                        leadUpdate.lastMailSentAt    = new Date();
+                        leadUpdate.lastMailSentAt = new Date();
                         break;
-                    case 'call':
+                    case "call":
                         leadUpdate.callFollowupCount = sql`${leads.callFollowupCount} + 1`;
-                        leadUpdate.lastCallAt         = new Date();
+                        leadUpdate.lastCallAt = new Date();
                         break;
-                    case 'visit':
+                    case "visit":
                         leadUpdate.visitFollowupCount = sql`${leads.visitFollowupCount} + 1`;
-                        leadUpdate.lastVisitAt         = new Date();
+                        leadUpdate.lastVisitAt = new Date();
                         break;
-                    case 'letter':
-                        leadUpdate.letterSentCount   = sql`${leads.letterSentCount} + 1`;
-                        leadUpdate.lastLetterSentAt  = new Date();
+                    case "letter":
+                        leadUpdate.letterSentCount = sql`${leads.letterSentCount} + 1`;
+                        leadUpdate.lastLetterSentAt = new Date();
                         break;
-                    case 'whatsapp':
+                    case "whatsapp":
                         leadUpdate.whatsappFollowupCount = sql`${leads.whatsappFollowupCount} + 1`;
-                        leadUpdate.lastWhatsappSentAt    = new Date();
+                        leadUpdate.lastWhatsappSentAt = new Date();
                         break;
                 }
 
-                await tx
-                    .update(leads)
-                    .set(leadUpdate)
-                    .where(eq(leads.id, sourceId));
+                await tx.update(leads).set(leadUpdate).where(eq(leads.id, sourceId));
             }
 
             // ── Update happy calling status (happy_calling source) ─────
 
-            if (sourceType === 'happy_calling') {
+            if (sourceType === "happy_calling") {
                 const statusMap: Record<string, string> = {
-                    mail: 'Mail',
-                    call: 'Call',
-                    visit: 'Visit',
-                    letter: 'Letter',
-                    whatsapp: 'Whatsapp',
+                    mail: "Mail",
+                    call: "Call",
+                    visit: "Visit",
+                    letter: "Letter",
+                    whatsapp: "Whatsapp",
                 };
                 const happyCallingUpdate: Record<string, unknown> = {
                     status: statusMap[data.type] ?? data.type,
                     updatedAt: new Date(),
                 };
-                await tx
-                    .update(happyCalling)
-                    .set(happyCallingUpdate)
-                    .where(eq(happyCalling.id, sourceId));
+                await tx.update(happyCalling).set(happyCallingUpdate).where(eq(happyCalling.id, sourceId));
             }
 
             return followup;
@@ -474,19 +389,15 @@ export class LeadFollowupsService {
     // ─── Update Followup ──────────────────────────────────────────────
     // ── UNCHANGED ────────────────────────────────────────────────────
 
-    async update(
-        id: number,
-        data: CreateFollowupDto,
-        updatedBy: number,
-    ): Promise<any> {
+    async update(id: number, data: CreateFollowupDto, updatedBy: number): Promise<any> {
         // Get existing followup
         const existingFollowup = await this.findById(id);
 
-        return this.db.transaction(async (tx) => {
+        return this.db.transaction(async tx => {
             let courierId = existingFollowup.courierId;
 
             // Handle Letter: link existing courier or create a new courier
-            if (data.type === 'letter') {
+            if (data.type === "letter") {
                 const letterData = data as LetterFollowupDto;
 
                 if (letterData.courierId) {
@@ -519,48 +430,36 @@ export class LeadFollowupsService {
                 updatedAt: new Date(),
             };
 
-            if ('body' in data)             updatePayload.body = data.body;
-            if ('veResponsibility' in data) updatePayload.veResponsibility = data.veResponsibility ?? null;
-            if ('attachments' in data)      updatePayload.attachments = data.attachments ?? [];
-            if ('nextFollowupDate' in data) updatePayload.nextFollowupDate = data.nextFollowupDate ? new Date(data.nextFollowupDate) : null;
-            if ('frequency' in data)        updatePayload.frequency = data.frequency ?? null;
+            if ("body" in data) updatePayload.body = data.body;
+            if ("veResponsibility" in data) updatePayload.veResponsibility = data.veResponsibility ?? null;
+            if ("attachments" in data) updatePayload.attachments = data.attachments ?? [];
+            if ("nextFollowupDate" in data) updatePayload.nextFollowupDate = data.nextFollowupDate ? new Date(data.nextFollowupDate) : null;
+            if ("frequency" in data) updatePayload.frequency = data.frequency ?? null;
 
             // Mail-specific fields
-            if (data.type === 'mail') {
+            if (data.type === "mail") {
                 const mailData = data as MailFollowupDto;
                 if (mailData.subject) updatePayload.subject = mailData.subject;
             }
 
             // Update followup
-            const [updatedFollowup] = await tx
-                .update(leadFollowups)
-                .set(updatePayload)
-                .where(eq(leadFollowups.id, id))
-                .returning();
+            const [updatedFollowup] = await tx.update(leadFollowups).set(updatePayload).where(eq(leadFollowups.id, id)).returning();
 
             // Update contacts for call/visit only when contacts are explicitly provided
-            if (
-                (data.type === 'call' || data.type === 'visit') &&
-                'contacts' in data &&
-                (data as CallFollowupDto | VisitFollowupDto).contacts.length > 0
-            ) {
+            if ((data.type === "call" || data.type === "visit") && "contacts" in data && (data as CallFollowupDto | VisitFollowupDto).contacts.length > 0) {
                 // Delete old contacts
-                await tx
-                    .delete(leadContacts)
-                    .where(eq(leadContacts.followupId, id));
+                await tx.delete(leadContacts).where(eq(leadContacts.followupId, id));
 
-                const contactSource = data.type === 'call' ? 'call_followup' : 'visit_followup';
-                const contactsPayload: NewLeadContact[] = (data as CallFollowupDto | VisitFollowupDto)
-                    .contacts
-                    .map((contact: ContactDto) => ({
-                        leadId: updatedFollowup.leadId ?? null,
-                        followupId: id,
-                        name: contact.name,
-                        designation: contact.designation ?? null,
-                        phone: contact.phone ?? null,
-                        email: contact.email ?? null,
-                        source: contactSource,
-                    }));
+                const contactSource = data.type === "call" ? "call_followup" : "visit_followup";
+                const contactsPayload: NewLeadContact[] = (data as CallFollowupDto | VisitFollowupDto).contacts.map((contact: ContactDto) => ({
+                    leadId: updatedFollowup.leadId ?? null,
+                    followupId: id,
+                    name: contact.name,
+                    designation: contact.designation ?? null,
+                    phone: contact.phone ?? null,
+                    email: contact.email ?? null,
+                    source: contactSource,
+                }));
 
                 await tx.insert(leadContacts).values(contactsPayload);
             }
@@ -575,35 +474,31 @@ export class LeadFollowupsService {
     async delete(id: number): Promise<void> {
         const followup = await this.findById(id);
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             // Delete related contacts
-            await tx
-                .delete(leadContacts)
-                .where(eq(leadContacts.followupId, id));
+            await tx.delete(leadContacts).where(eq(leadContacts.followupId, id));
 
             // Delete followup
-            await tx
-                .delete(leadFollowups)
-                .where(eq(leadFollowups.id, id));
+            await tx.delete(leadFollowups).where(eq(leadFollowups.id, id));
 
             // Decrement lead counter (only for lead source)
             const decrementMap: any = {};
 
-            if (followup.sourceType === 'lead') {
+            if (followup.sourceType === "lead") {
                 switch (followup.type) {
-                    case 'mail':
+                    case "mail":
                         decrementMap.mailFollowupCount = sql`GREATEST(${leads.mailFollowupCount} - 1, 0)`;
                         break;
-                    case 'call':
+                    case "call":
                         decrementMap.callFollowupCount = sql`GREATEST(${leads.callFollowupCount} - 1, 0)`;
                         break;
-                    case 'visit':
+                    case "visit":
                         decrementMap.visitFollowupCount = sql`GREATEST(${leads.visitFollowupCount} - 1, 0)`;
                         break;
-                    case 'letter':
+                    case "letter":
                         decrementMap.letterSentCount = sql`GREATEST(${leads.letterSentCount} - 1, 0)`;
                         break;
-                    case 'whatsapp':
+                    case "whatsapp":
                         decrementMap.whatsappFollowupCount = sql`GREATEST(${leads.whatsappFollowupCount} - 1, 0)`;
                         break;
                 }
@@ -627,24 +522,13 @@ export class LeadFollowupsService {
         return this.db
             .select()
             .from(leadFollowups)
-            .where(
-                and(
-                    eq(leadFollowups.type, 'mail'),
-                    eq(leadFollowups.status, 'active'),
-                    isNotNull(leadFollowups.nextFollowupDate),
-                    lte(leadFollowups.nextFollowupDate, today),
-                ),
-            );
+            .where(and(eq(leadFollowups.type, "mail"), eq(leadFollowups.status, "active"), isNotNull(leadFollowups.nextFollowupDate), lte(leadFollowups.nextFollowupDate, today)));
     }
 
     async processLeadFollowupMail(id: number): Promise<void> {
-        const [followup] = await this.db
-            .select()
-            .from(leadFollowups)
-            .where(eq(leadFollowups.id, id))
-            .limit(1);
+        const [followup] = await this.db.select().from(leadFollowups).where(eq(leadFollowups.id, id)).limit(1);
 
-        if (!followup || followup.status !== 'active') return;
+        if (!followup || followup.status !== "active") return;
         if (!followup.nextFollowupDate) return;
 
         const sourceType = followup.sourceType as FollowupSourceType;
@@ -657,23 +541,17 @@ export class LeadFollowupsService {
             sourceType,
             sourceId,
             fromUserId: followup.createdBy ?? 0,
-            subject: followup.subject ?? 'Follow-up',
-            htmlBody: this.textToHtml(followup.body ?? ''),
+            subject: followup.subject ?? "Follow-up",
+            htmlBody: this.textToHtml(followup.body ?? ""),
             attachments: followup.attachments ?? [],
             recipientEmails,
         });
 
-        if (followup.frequency === 'custom') {
-            await this.db
-                .update(leadFollowups)
-                .set({ status: 'stopped', stoppedAt: new Date(), updatedAt: new Date() })
-                .where(eq(leadFollowups.id, id));
+        if (followup.frequency === "custom") {
+            await this.db.update(leadFollowups).set({ status: "stopped", stoppedAt: new Date(), updatedAt: new Date() }).where(eq(leadFollowups.id, id));
         } else {
             const nextDate = this.computeNextFollowupDate(followup.nextFollowupDate, followup.frequency!);
-            await this.db
-                .update(leadFollowups)
-                .set({ nextFollowupDate: nextDate, updatedAt: new Date() })
-                .where(eq(leadFollowups.id, id));
+            await this.db.update(leadFollowups).set({ nextFollowupDate: nextDate, updatedAt: new Date() }).where(eq(leadFollowups.id, id));
         }
     }
 
@@ -681,7 +559,7 @@ export class LeadFollowupsService {
         const [updated] = await this.db
             .update(leadFollowups)
             .set({
-                status: 'stopped',
+                status: "stopped",
                 stopReason: reason ?? null,
                 stoppedAt: new Date(),
                 updatedAt: new Date(),

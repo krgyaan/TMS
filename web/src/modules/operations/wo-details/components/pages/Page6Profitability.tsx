@@ -28,16 +28,7 @@ const defaultValues: Page6FormValues = {
     discrepancyComments: "",
 };
 
-export function Page6Profitability({
-    woDetailId,
-    tenderId,
-    initialData,
-    onSaveDraft,
-    onSaveDraftOnly,
-    onSkip,
-    onBack,
-    isSaving,
-}: Page6ProfitabilityProps) {
+export function Page6Profitability({ woDetailId, tenderId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page6ProfitabilityProps) {
     const form = useForm<Page6FormValues>({
         resolver: zodResolver(Page6FormSchema),
         defaultValues: { ...defaultValues, ...initialData },
@@ -55,7 +46,7 @@ export function Page6Profitability({
     }, [consolidatedData, form]);
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -94,7 +85,7 @@ export function Page6Profitability({
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -110,20 +101,12 @@ export function Page6Profitability({
                             </h3>
                             <div className="max-w-md">
                                 {form.watch("costingSheetLink") ? (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="gap-2"
-                                        onClick={() => window.open(form.watch("costingSheetLink"), "_blank")}
-                                        type="button"
-                                    >
+                                    <Button variant="outline" size="sm" className="gap-2" onClick={() => window.open(form.watch("costingSheetLink"), "_blank")} type="button">
                                         <ExternalLink className="h-4 w-4" />
                                         Open Costing Sheet
                                     </Button>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground italic">
-                                        No costing sheet available for this tender.
-                                    </p>
+                                    <p className="text-sm text-muted-foreground italic">No costing sheet available for this tender.</p>
                                 )}
                             </div>
                         </div>
@@ -134,30 +117,16 @@ export function Page6Profitability({
                                 PO/WO Comparison & Discrepancies
                             </h3>
                             <div className="max-w-xs mb-4">
-                                <SelectField
-                                    control={form.control}
-                                    name="hasDiscrepancies"
-                                    label="Discrepancies Found?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="hasDiscrepancies" label="Discrepancies Found?" options={YES_NO_OPTIONS} placeholder="Select" />
                             </div>
 
                             <ConditionalSection show={watchHasDiscrepancies === "true"}>
                                 <FieldWrapper control={form.control} name="discrepancyComments" label="Discrepancy Details">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            placeholder="Describe the discrepancies found between costing and PO..."
-                                            rows={4}
-                                        />
-                                    )}
+                                    {field => <Textarea {...field} placeholder="Describe the discrepancies found between costing and PO..." rows={4} />}
                                 </FieldWrapper>
                                 <Alert>
                                     <Info className="h-4 w-4" />
-                                    <AlertDescription>
-                                        TL and TE will be notified of these discrepancies.
-                                    </AlertDescription>
+                                    <AlertDescription>TL and TE will be notified of these discrepancies.</AlertDescription>
                                 </Alert>
                             </ConditionalSection>
                         </div>

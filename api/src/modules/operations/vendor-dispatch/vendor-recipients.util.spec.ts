@@ -69,9 +69,7 @@ describe("vendor-recipients.util", () => {
 
     it("validates the Stage 2 additions payload", () => {
         expect(normalizeVendorAdditions(undefined)).toEqual({ emails: [], numbers: [] });
-        expect(
-            normalizeVendorAdditions({ emails: ["V@X.com"], numbers: ["9876543210"] }),
-        ).toEqual({ emails: ["v@x.com"], numbers: ["919876543210"] });
+        expect(normalizeVendorAdditions({ emails: ["V@X.com"], numbers: ["9876543210"] })).toEqual({ emails: ["v@x.com"], numbers: ["919876543210"] });
         expect(() => normalizeVendorAdditions({ emails: ["nope"] })).toThrow(BadRequestException);
         expect(() => normalizeVendorAdditions({ numbers: ["123"] })).toThrow(BadRequestException);
     });

@@ -20,13 +20,7 @@ import { parseFileMeta } from "@/components/file-upload/helpers/fileMeta";
 import { cn } from "@/lib/utils";
 import { useCreateTender, useUpdateTender, useGenerateTenderName } from "@/hooks/api/useTenders";
 import { type TenderInfoWithNames, type StructuredTenderDocuments, parseTenderDocuments } from "../helpers/tenderInfo.types";
-import {
-    classifyDocumentFilename,
-    classifyDocumentViaApi,
-    CATEGORY_INFO,
-    type DocumentCategory,
-    type ClassifiedDocument,
-} from "../helpers/documentClassifier";
+import { classifyDocumentFilename, classifyDocumentViaApi, CATEGORY_INFO, type DocumentCategory, type ClassifiedDocument } from "../helpers/documentClassifier";
 import { paths } from "@/app/routes/paths";
 import { ArrowLeft, Sparkles, CheckCircle2, ArrowRight, FileSpreadsheet, FileUp, FileText, AlertTriangle, X } from "lucide-react";
 import { useTeamOptions, useOrganizationOptions, useUserOptions, useLocationOptions, useWebsiteOptions, useItemOptions } from "@/hooks/useSelectOptions";
@@ -99,8 +93,6 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
             remarks: "",
         },
     });
-
-
 
     // Classification state for uploaded tender documents
     const [fileClassifications, setFileClassifications] = useState<Record<string, ClassifiedDocument>>({});
@@ -228,7 +220,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
         setDocumentError(null);
         manualForm.setValue("documents", paths, { shouldValidate: true });
 
-        setFileClassifications((prev) => {
+        setFileClassifications(prev => {
             const updated: Record<string, ClassifiedDocument> = {};
 
             // Keep existing classifications for paths that remain
@@ -242,9 +234,9 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
             }
 
             // Ensure at least one Main Tender exists if none tagged
-            const hasMain = Object.values(updated).some((c) => c.category === "mainTender");
+            const hasMain = Object.values(updated).some(c => c.category === "mainTender");
             if (!hasMain && paths.length > 0) {
-                const candidate = paths.find((p) => updated[p]?.category !== "boq" && updated[p]?.category !== "atc") || paths[0];
+                const candidate = paths.find(p => updated[p]?.category !== "boq" && updated[p]?.category !== "atc") || paths[0];
                 if (candidate && updated[candidate]) {
                     updated[candidate] = {
                         ...updated[candidate],
@@ -261,8 +253,8 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
         for (const p of paths) {
             if (p.toLowerCase().endsWith(".pdf")) {
                 classifyDocumentViaApi(p)
-                    .then((apiResult) => {
-                        setFileClassifications((prev) => {
+                    .then(apiResult => {
+                        setFileClassifications(prev => {
                             const current = prev[p];
                             if (!current) return prev;
                             // Only update if user hasn't manually overridden
@@ -289,7 +281,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
     // Quick reclassify control handler
     const handleReclassify = (filePath: string, newCategory: DocumentCategory) => {
         setDocumentError(null);
-        setFileClassifications((prev) => {
+        setFileClassifications(prev => {
             const updated = { ...prev };
             const target = updated[filePath];
             if (!target) return prev;
@@ -326,10 +318,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
     useEffect(() => {
         if (isInitialLoad.current) return;
 
-        const hasChanged =
-            previousValues.current.organization !== organization ||
-            previousValues.current.item !== item ||
-            previousValues.current.location !== location;
+        const hasChanged = previousValues.current.organization !== organization || previousValues.current.item !== item || previousValues.current.location !== location;
 
         if (!hasChanged) return;
 
@@ -430,10 +419,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
             };
 
             const hasAnyDocs = Boolean(
-                structuredDocuments.mainTender ||
-                structuredDocuments.atc.length > 0 ||
-                structuredDocuments.boq ||
-                structuredDocuments.otherDocuments.length > 0
+                structuredDocuments.mainTender || structuredDocuments.atc.length > 0 || structuredDocuments.boq || structuredDocuments.otherDocuments.length > 0
             );
 
             const payload = {
@@ -468,18 +454,10 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
 
     const saving = createTender.isPending || updateTender.isPending;
 
-    const mainTenderCount = documents.filter(
-        (p) => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "mainTender"
-    ).length;
-    const atcCount = documents.filter(
-        (p) => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "atc"
-    ).length;
-    const boqCount = documents.filter(
-        (p) => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "boq"
-    ).length;
-    const otherCount = documents.filter(
-        (p) => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "otherDocuments"
-    ).length;
+    const mainTenderCount = documents.filter(p => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "mainTender").length;
+    const atcCount = documents.filter(p => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "atc").length;
+    const boqCount = documents.filter(p => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "boq").length;
+    const otherCount = documents.filter(p => (fileClassifications[p]?.category || classifyDocumentFilename(p).category) === "otherDocuments").length;
 
     const renderFileCard = (filePath: string, onRemove: () => void) => {
         const meta = parseFileMeta(filePath);
@@ -505,18 +483,10 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                     <div
                         className={cn(
                             "p-2 rounded-md shrink-0",
-                            isSpreadsheet
-                                ? "bg-emerald-500/10 text-emerald-600"
-                                : isPdf
-                                  ? "bg-red-500/10 text-red-600"
-                                  : "bg-muted text-muted-foreground"
+                            isSpreadsheet ? "bg-emerald-500/10 text-emerald-600" : isPdf ? "bg-red-500/10 text-red-600" : "bg-muted text-muted-foreground"
                         )}
                     >
-                        {isSpreadsheet ? (
-                            <FileSpreadsheet className="h-4 w-4" />
-                        ) : (
-                            <FileText className="h-4 w-4" />
-                        )}
+                        {isSpreadsheet ? <FileSpreadsheet className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
                     </div>
                     <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -529,10 +499,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                             >
                                 {meta.displayName}
                             </a>
-                            <Badge
-                                variant="outline"
-                                className={cn("text-[11px] font-semibold shrink-0", info.badgeClass)}
-                            >
+                            <Badge variant="outline" className={cn("text-[11px] font-semibold shrink-0", info.badgeClass)}>
                                 {info.badgeText}
                             </Badge>
                             {classification.needsConfirmation && (
@@ -552,11 +519,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                    <Select
-                        value={category}
-                        onValueChange={(val) => handleReclassify(filePath, val as DocumentCategory)}
-                        disabled={saving}
-                    >
+                    <Select value={category} onValueChange={val => handleReclassify(filePath, val as DocumentCategory)} disabled={saving}>
                         <SelectTrigger className="h-8 w-[165px] text-xs">
                             <SelectValue placeholder="Select type" />
                         </SelectTrigger>
@@ -613,7 +576,8 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                     <div className="space-y-1">
                                         <h3 className="text-lg font-semibold tracking-tight">VolksAI Intelligent Info Sheet Engine</h3>
                                         <p className="text-sm text-muted-foreground">
-                                            Tender registration stays focused and clean. Full document intelligence and Excel generation are integrated directly into the Tender Info Sheet.
+                                            Tender registration stays focused and clean. Full document intelligence and Excel generation are integrated directly into the Tender
+                                            Info Sheet.
                                         </p>
                                     </div>
                                 </div>
@@ -625,7 +589,8 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                             <span>Step 1: Register Basic Details</span>
                                         </div>
                                         <p className="text-xs text-muted-foreground leading-relaxed">
-                                            Fill out team, tender number, due date, and upload the official tender document (PDF) on the <strong>Manually Enter Details</strong> tab.
+                                            Fill out team, tender number, due date, and upload the official tender document (PDF) on the <strong>Manually Enter Details</strong>{" "}
+                                            tab.
                                         </p>
                                     </div>
 
@@ -635,15 +600,20 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                             <span>Step 2: Auto-Extract & Export Excel</span>
                                         </div>
                                         <p className="text-xs text-muted-foreground leading-relaxed">
-                                            In the <strong>Tender Info Sheet</strong>, click <em>Auto-Extract with AI</em>. Over 50+ fields are populated with confidence indicators and ready for one-click Excel download.
+                                            In the <strong>Tender Info Sheet</strong>, click <em>Auto-Extract with AI</em>. Over 50+ fields are populated with confidence indicators
+                                            and ready for one-click Excel download.
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="mt-6 pt-4 border-t flex flex-wrap items-center justify-between gap-4">
                                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                                        <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> High Confidence Badges</span>
-                                        <span className="flex items-center gap-1.5"><FileSpreadsheet className="h-4 w-4 text-emerald-600" /> OpenPyXL Excel Export</span>
+                                        <span className="flex items-center gap-1.5">
+                                            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> High Confidence Badges
+                                        </span>
+                                        <span className="flex items-center gap-1.5">
+                                            <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> OpenPyXL Excel Export
+                                        </span>
                                     </div>
                                     <Button
                                         type="button"
@@ -669,7 +639,7 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                         tenderNo={watchTenderNo}
                                         organization={manualForm.watch("organization")}
                                         item={manualForm.watch("item")}
-                                        onSuffixDetected={(suggestion) => {
+                                        onSuffixDetected={suggestion => {
                                             manualForm.setValue("tenderName", suggestion, { shouldValidate: false });
                                         }}
                                     />
@@ -686,20 +656,12 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                     />
 
                                     {/* Tender No */}
-                                    <FieldWrapper<ManualFormValues, "tenderNo">
-                                        control={manualForm.control}
-                                        name="tenderNo"
-                                        label="Tender No"
-                                    >
+                                    <FieldWrapper<ManualFormValues, "tenderNo"> control={manualForm.control} name="tenderNo" label="Tender No">
                                         {field => <Input placeholder="Tender No" {...field} />}
                                     </FieldWrapper>
 
                                     {/* Tender Name */}
-                                    <FieldWrapper<ManualFormValues, "tenderName">
-                                        control={manualForm.control}
-                                        name="tenderName"
-                                        label="Tender Name"
-                                    >
+                                    <FieldWrapper<ManualFormValues, "tenderName"> control={manualForm.control} name="tenderName" label="Tender Name">
                                         {field => <Input placeholder="Tender Name" {...field} readOnly={true} />}
                                     </FieldWrapper>
 
@@ -722,60 +684,21 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                     />
 
                                     {/* Item */}
-                                    <SelectField<ManualFormValues, "item">
-                                        control={manualForm.control}
-                                        name="item"
-                                        label="Item"
-                                        options={itemOptions}
-                                        placeholder="Select Item"
-                                    />
+                                    <SelectField<ManualFormValues, "item"> control={manualForm.control} name="item" label="Item" options={itemOptions} placeholder="Select Item" />
 
                                     {/* GST Values */}
-                                    <FieldWrapper<ManualFormValues, "gstValues">
-                                        control={manualForm.control}
-                                        name="gstValues"
-                                        label="Tender Value (GST Inclusive)"
-                                    >
-                                        {field => (
-                                            <NumberInput
-                                                step={0.01}
-                                                placeholder="Amount"
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                            />
-                                        )}
+                                    <FieldWrapper<ManualFormValues, "gstValues"> control={manualForm.control} name="gstValues" label="Tender Value (GST Inclusive)">
+                                        {field => <NumberInput step={0.01} placeholder="Amount" value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
 
                                     {/* Tender Fees */}
-                                    <FieldWrapper<ManualFormValues, "tenderFees">
-                                        control={manualForm.control}
-                                        name="tenderFees"
-                                        label="Tender Fee"
-                                    >
-                                        {field => (
-                                            <NumberInput
-                                                step={0.01}
-                                                placeholder="Amount"
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                            />
-                                        )}
+                                    <FieldWrapper<ManualFormValues, "tenderFees"> control={manualForm.control} name="tenderFees" label="Tender Fee">
+                                        {field => <NumberInput step={0.01} placeholder="Amount" value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
 
                                     {/* EMD */}
-                                    <FieldWrapper<ManualFormValues, "emd">
-                                        control={manualForm.control}
-                                        name="emd"
-                                        label="EMD"
-                                    >
-                                        {field => (
-                                            <NumberInput
-                                                step={0.01}
-                                                placeholder="Amount"
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                            />
-                                        )}
+                                    <FieldWrapper<ManualFormValues, "emd"> control={manualForm.control} name="emd" label="EMD">
+                                        {field => <NumberInput step={0.01} placeholder="Amount" value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
 
                                     {/* Team Member */}
@@ -789,18 +712,8 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                     />
 
                                     {/* Due Date & Time */}
-                                    <FieldWrapper<ManualFormValues, "dueDate">
-                                        control={manualForm.control}
-                                        name="dueDate"
-                                        label="Due Date and Time"
-                                    >
-                                        {field => (
-                                            <DateTimeInput
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                                className="bg-background"
-                                            />
-                                        )}
+                                    <FieldWrapper<ManualFormValues, "dueDate"> control={manualForm.control} name="dueDate" label="Due Date and Time">
+                                        {field => <DateTimeInput value={field.value} onChange={field.onChange} className="bg-background" />}
                                     </FieldWrapper>
 
                                     {/* Website */}
@@ -875,17 +788,14 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                         <div className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground border border-dashed flex items-center gap-2">
                                             <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                                             <span>
-                                                <strong>Strict Security Boundary:</strong> Files categorized as <em>Other / Supporting</em> are stored for team reference only and are strictly excluded from OCR, parsing, and LLM processing.
+                                                <strong>Strict Security Boundary:</strong> Files categorized as <em>Other / Supporting</em> are stored for team reference only and
+                                                are strictly excluded from OCR, parsing, and LLM processing.
                                             </span>
                                         </div>
                                     </div>
 
                                     {/* Remarks */}
-                                    <FieldWrapper<ManualFormValues, "remarks">
-                                        control={manualForm.control}
-                                        name="remarks"
-                                        label="Remarks"
-                                    >
+                                    <FieldWrapper<ManualFormValues, "remarks"> control={manualForm.control} name="remarks" label="Remarks">
                                         {field => (
                                             <textarea
                                                 className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
@@ -900,20 +810,10 @@ export function TenderForm({ tender, mode }: TenderFormProps) {
                                     <Button type="submit" disabled={saving}>
                                         {saving ? "Saving..." : mode === "create" ? "Create Tender" : "Update Tender"}
                                     </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => navigate(paths.tendering.tenders)}
-                                        disabled={saving}
-                                    >
+                                    <Button type="button" variant="outline" onClick={() => navigate(paths.tendering.tenders)} disabled={saving}>
                                         Cancel
                                     </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => manualForm.reset()}
-                                        disabled={saving}
-                                    >
+                                    <Button type="button" variant="outline" onClick={() => manualForm.reset()} disabled={saving}>
                                         Reset
                                     </Button>
                                 </div>

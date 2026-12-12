@@ -69,7 +69,7 @@ const ItemEntryPage = () => {
         {
             sortBy: sortModel[0]?.colId,
             sortOrder: sortModel[0]?.sort,
-        },
+        }
     );
 
     const rows = apiResponse?.data ?? [];
@@ -108,7 +108,7 @@ const ItemEntryPage = () => {
                 onClick: row => setDeleteState({ open: true, item: row }),
             },
         ],
-        [canUpdate, canDelete],
+        [canUpdate, canDelete]
     );
 
     const columnDefs = useMemo<ColDef<HoItemRow>[]>(
@@ -126,9 +126,7 @@ const ItemEntryPage = () => {
                     <TooltipProvider delayDuration={150}>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <span className="font-mono text-xs font-semibold truncate block">
-                                    {params.data?.itemCodeLabel ?? "—"}
-                                </span>
+                                <span className="font-mono text-xs font-semibold truncate block">{params.data?.itemCodeLabel ?? "—"}</span>
                             </TooltipTrigger>
                             {params.data?.itemName && (
                                 <TooltipContent side="top" className="text-xs">
@@ -150,9 +148,7 @@ const ItemEntryPage = () => {
                 wrapText: true,
                 autoHeight: true,
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
-                    <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.itemDescription ?? "—"}
-                    </div>
+                    <div className="py-1.5 leading-snug break-words whitespace-normal">{params.data?.itemDescription ?? "—"}</div>
                 ),
             },
             {
@@ -166,11 +162,7 @@ const ItemEntryPage = () => {
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
                     const wh = params.data?.warehouse;
                     if (!wh) return <span className="text-muted-foreground">—</span>;
-                    return (
-                        <Badge variant={wh === "HO" ? "secondary" : "outline"}>
-                            {wh}
-                        </Badge>
-                    );
+                    return <Badge variant={wh === "HO" ? "secondary" : "outline"}>{wh}</Badge>;
                 },
             },
             {
@@ -197,11 +189,7 @@ const ItemEntryPage = () => {
                                 <TooltipTrigger asChild>
                                     <div className="min-w-0 py-1 leading-tight truncate">
                                         <span className="font-medium">{row.projectName ?? "—"}</span>
-                                        {row.projectCode && (
-                                            <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                                                ({row.projectCode})
-                                            </span>
-                                        )}
+                                        {row.projectCode && <span className="ml-1.5 font-mono text-xs text-muted-foreground">({row.projectCode})</span>}
                                     </div>
                                 </TooltipTrigger>
                                 <TooltipContent side="top" className="max-w-sm break-words text-xs">
@@ -234,8 +222,7 @@ const ItemEntryPage = () => {
                 minWidth: 120,
                 sortable: true,
                 filter: false,
-                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
-                    formatINR(Number(params.value ?? 0)),
+                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) => formatINR(Number(params.value ?? 0)),
             },
             {
                 headerName: "Actions",
@@ -247,7 +234,7 @@ const ItemEntryPage = () => {
                 cellRenderer: createActionColumnRenderer(rowActions),
             },
         ],
-        [rowActions],
+        [rowActions]
     );
 
     if (isLoading && !apiResponse) {
@@ -296,9 +283,7 @@ const ItemEntryPage = () => {
                             {totalRows} {totalRows === 1 ? "item" : "items"}
                         </Badge>
                     </CardTitle>
-                    <CardDescription>
-                        Add and manage stock items across HO and Project warehouses
-                    </CardDescription>
+                    <CardDescription>Add and manage stock items across HO and Project warehouses</CardDescription>
                     {canCreate(PERMISSION_MODULE) && (
                         <CardAction>
                             <Button onClick={() => setModalState({ open: true, item: null })}>
@@ -314,18 +299,13 @@ const ItemEntryPage = () => {
                         <div className="px-6 pb-3">
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>
-                                    Unable to refresh items: {error.message}
-                                </AlertDescription>
+                                <AlertDescription>Unable to refresh items: {error.message}</AlertDescription>
                             </Alert>
                         </div>
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-4 px-6 pb-4">
-                        <Tabs
-                            value={warehouseTab}
-                            onValueChange={val => setWarehouseTab(val as WarehouseFilterTab)}
-                        >
+                        <Tabs value={warehouseTab} onValueChange={val => setWarehouseTab(val as WarehouseFilterTab)}>
                             <TabsList>
                                 <TabsTrigger value="all">All Warehouses</TabsTrigger>
                                 <TabsTrigger value="HO">HO</TabsTrigger>
@@ -335,13 +315,7 @@ const ItemEntryPage = () => {
 
                         <div className="relative flex-1 min-w-[240px] max-w-sm">
                             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search code, description, project..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8"
-                            />
+                            <Input type="text" placeholder="Search code, description, project..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
                     </div>
 
@@ -375,30 +349,21 @@ const ItemEntryPage = () => {
                                     resizable: true,
                                 },
                                 onSortChanged: handleSortChanged,
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No items found</span>',
+                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
                             }}
                         />
                     )}
                 </CardContent>
             </Card>
 
-            <ItemEntryModal
-                open={modalState.open}
-                onOpenChange={open => setModalState(prev => ({ ...prev, open }))}
-                item={modalState.item}
-            />
+            <ItemEntryModal open={modalState.open} onOpenChange={open => setModalState(prev => ({ ...prev, open }))} item={modalState.item} />
 
             <ConfirmDeleteModal
                 open={deleteState.open}
                 onOpenChange={open => setDeleteState(prev => ({ ...prev, open }))}
                 title="Delete Item Entry"
                 description="This will permanently remove this item entry and its movement history."
-                itemName={
-                    deleteState.item
-                        ? `${deleteState.item.itemCodeLabel} — ${deleteState.item.itemDescription}`
-                        : undefined
-                }
+                itemName={deleteState.item ? `${deleteState.item.itemCodeLabel} — ${deleteState.item.itemDescription}` : undefined}
                 onConfirm={async () => {
                     if (deleteState.item) {
                         await deleteMutation.mutateAsync(deleteState.item.id);

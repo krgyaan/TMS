@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const CreateMomRemarkSchema = z.object({
     instrumentId: z.number().optional().nullable(),
-    remark: z.string().min(1, 'Remark is required'),
+    remark: z.string().min(1, "Remark is required"),
 });
 
 export const MomRemarkResponse = z.object({

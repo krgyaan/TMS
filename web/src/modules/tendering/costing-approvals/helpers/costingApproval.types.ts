@@ -1,6 +1,6 @@
-import type { CostingApprovalFormValues, CostingRejectionFormValues } from './costingApproval.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
-import type { CostingSheetStatus } from '@/modules/tendering/costing-sheets/helpers/costingSheet.types';
+import type { CostingApprovalFormValues, CostingRejectionFormValues } from "./costingApproval.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
+import type { CostingSheetStatus } from "@/modules/tendering/costing-sheets/helpers/costingSheet.types";
 
 export type { CostingSheetStatus };
 
@@ -65,13 +65,13 @@ export type CostingSheetWithDetails = {
 export interface CostingApprovalFormProps {
     costingSheet: CostingSheetWithDetails;
     tenderDetails: TenderDetails;
-    mode: 'approve' | 'edit';
+    mode: "approve" | "edit";
 }
 
 export interface CostingApprovalDashboardCounts {
     pending: number;
     approved: number;
-    'tender-dnb': number;
+    "tender-dnb": number;
     total: number;
 }
 
@@ -83,7 +83,7 @@ export interface CostingRejectionFormProps {
     tenderDetails: TenderDetails;
 }
 
-export type CostingApprovalTab = 'pending' | 'approved' | 'tender-dnb';
+export type CostingApprovalTab = "pending" | "approved" | "tender-dnb";
 
 export type CostingApprovalDashboardRow = {
     tenderId: number;
@@ -96,7 +96,7 @@ export type CostingApprovalDashboardRow = {
     dueDate: Date | null;
     emdAmount: string | null;
     gstValues: number;
-    costingStatus: 'Submitted' | 'Approved' | 'Rejected/Redo';
+    costingStatus: "Submitted" | "Approved" | "Rejected/Redo";
     submittedFinalPrice: string | null;
     submittedBudgetPrice: string | null;
     googleSheetUrl: string | null;
@@ -155,7 +155,7 @@ export type CostingApprovalListParams = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 

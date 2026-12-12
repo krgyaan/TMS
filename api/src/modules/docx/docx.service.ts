@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { BgCoveringLetterService } from './bg-covering-letter.service';
-import type { BgCoveringLetterData } from './bg-covering-letter.service';
-import { BgPrefilledApplicationService } from './bg-prefilled-application.service';
-import type { BgPrefilledApplicationData } from './bg-prefilled-application.service';
-import { BgAuthorizationLetterService } from './bg-authorization-letter.service';
-import type { BgAuthorizationLetterData } from './bg-authorization-letter.service';
+import { Injectable } from "@nestjs/common";
+import { BgCoveringLetterService } from "./bg-covering-letter.service";
+import type { BgCoveringLetterData } from "./bg-covering-letter.service";
+import { BgPrefilledApplicationService } from "./bg-prefilled-application.service";
+import type { BgPrefilledApplicationData } from "./bg-prefilled-application.service";
+import { BgAuthorizationLetterService } from "./bg-authorization-letter.service";
+import type { BgAuthorizationLetterData } from "./bg-authorization-letter.service";
 
 export type { BgCoveringLetterData, BgPrefilledApplicationData, BgAuthorizationLetterData };
 
@@ -19,7 +19,7 @@ export class DocxService {
     constructor(
         private readonly coveringLetterService: BgCoveringLetterService,
         private readonly prefilledApplicationService: BgPrefilledApplicationService,
-        private readonly authorizationLetterService: BgAuthorizationLetterService,
+        private readonly authorizationLetterService: BgAuthorizationLetterService
     ) {}
 
     /** "Submission and SFMS Confirmation of Bank Guarantee" letter. */

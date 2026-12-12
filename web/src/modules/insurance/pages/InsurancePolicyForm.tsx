@@ -1,18 +1,18 @@
-import { useEffect, useMemo } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type Resolver, type SubmitHandler, useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { ArrowLeft, Save } from 'lucide-react';
-import { paths } from '@/app/routes/paths';
-import { useCreateInsurancePolicy, useUpdateInsurancePolicy } from '@/hooks/api/useInsurancePolicies';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { InsuranceDetailsForm } from '../components/InsuranceDetailsForm';
-import type { InsurancePolicyRow } from '../helpers/insurance.types';
-import type { InsuranceFieldsValues } from '../helpers/insurance.schema';
-import { insuranceFieldsSchema, validateInsuranceFields } from '../helpers/insurance.schema';
+import { useEffect, useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type Resolver, type SubmitHandler, useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { ArrowLeft, Save } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { useCreateInsurancePolicy, useUpdateInsurancePolicy } from "@/hooks/api/useInsurancePolicies";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { InsuranceDetailsForm } from "../components/InsuranceDetailsForm";
+import type { InsurancePolicyRow } from "../helpers/insurance.types";
+import type { InsuranceFieldsValues } from "../helpers/insurance.schema";
+import { insuranceFieldsSchema, validateInsuranceFields } from "../helpers/insurance.schema";
 
 type InsurancePolicyFormValues = InsuranceFieldsValues;
 
@@ -21,7 +21,7 @@ const insurancePolicyFormSchema = insuranceFieldsSchema.superRefine((data, ctx) 
 });
 
 interface InsurancePolicyFormProps {
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     existingData?: InsurancePolicyRow | null;
 }
 
@@ -60,10 +60,7 @@ export function InsurancePolicyForm({ mode, existingData }: InsurancePolicyFormP
     const createMutation = useCreateInsurancePolicy();
     const updateMutation = useUpdateInsurancePolicy();
 
-    const initialValues = useMemo(
-        () => (mode === 'edit' && existingData ? mapPolicyToForm(existingData) : buildDefaultValues()),
-        [mode, existingData]
-    );
+    const initialValues = useMemo(() => (mode === "edit" && existingData ? mapPolicyToForm(existingData) : buildDefaultValues()), [mode, existingData]);
 
     const form = useForm<InsurancePolicyFormValues>({
         resolver: zodResolver(insurancePolicyFormSchema) as unknown as Resolver<InsurancePolicyFormValues>,
@@ -74,13 +71,13 @@ export function InsurancePolicyForm({ mode, existingData }: InsurancePolicyFormP
         form.reset(initialValues);
     }, [initialValues, form]);
 
-    const handleSubmit: SubmitHandler<InsurancePolicyFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<InsurancePolicyFormValues> = async values => {
         const payload = {
             insuranceType: values.insuranceType!,
             policyNumber: values.policyNumber || null,
             insurerName: values.insurerName || null,
-            startDate: values.startDate || '',
-            endDate: values.endDate || '',
+            startDate: values.startDate || "",
+            endDate: values.endDate || "",
             policyDocument: values.policyDocument,
             sumAssured: values.sumAssured ?? 0,
             noOfManpower: values.noOfManpower ?? null,
@@ -90,7 +87,7 @@ export function InsurancePolicyForm({ mode, existingData }: InsurancePolicyFormP
             lrCopy: values.lrCopy.length ? values.lrCopy : null,
         };
 
-        if (mode === 'edit' && existingData) {
+        if (mode === "edit" && existingData) {
             await updateMutation.mutateAsync({ id: existingData.id, data: payload });
         } else {
             await createMutation.mutateAsync(payload);
@@ -107,19 +104,15 @@ export function InsurancePolicyForm({ mode, existingData }: InsurancePolicyFormP
                             <ArrowLeft className="h-4 w-4" /> Back
                         </Button>
                     </CardAction>
-                    <CardTitle>{mode === 'edit' ? 'Edit Insurance Policy' : 'Create Insurance Policy'}</CardTitle>
-                    <CardDescription>
-                        {mode === 'edit' ? 'Update policy details' : 'Add a new insurance policy to the dashboard'}
-                    </CardDescription>
+                    <CardTitle>{mode === "edit" ? "Edit Insurance Policy" : "Create Insurance Policy"}</CardTitle>
+                    <CardDescription>{mode === "edit" ? "Update policy details" : "Add a new insurance policy to the dashboard"}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(handleSubmit, (errors) => console.log(errors))} className="space-y-8">
+                        <form onSubmit={form.handleSubmit(handleSubmit, errors => console.log(errors))} className="space-y-8">
                             {(createMutation.isError || updateMutation.isError) && (
                                 <Alert variant="destructive">
-                                    <AlertDescription>
-                                        Failed to {mode === 'edit' ? 'update' : 'create'} the insurance policy. Please try again.
-                                    </AlertDescription>
+                                    <AlertDescription>Failed to {mode === "edit" ? "update" : "create"} the insurance policy. Please try again.</AlertDescription>
                                 </Alert>
                             )}
 
@@ -127,7 +120,7 @@ export function InsurancePolicyForm({ mode, existingData }: InsurancePolicyFormP
 
                             <div className="flex justify-end gap-2">
                                 <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                                    <Save className="h-4 w-4" /> {mode === 'edit' ? 'Update Policy' : 'Save Policy'}
+                                    <Save className="h-4 w-4" /> {mode === "edit" ? "Update Policy" : "Save Policy"}
                                 </Button>
                             </div>
                         </form>

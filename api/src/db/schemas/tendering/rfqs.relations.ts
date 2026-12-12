@@ -1,14 +1,7 @@
-import { relations } from 'drizzle-orm';
-import {
-    rfqs,
-    rfqItems,
-    rfqDocuments,
-    rfqResponses,
-    rfqResponseItems,
-    rfqResponseDocuments,
-} from '@db/schemas/tendering/rfqs.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { vendors } from '@db/schemas/vendors/vendors.schema';
+import { relations } from "drizzle-orm";
+import { rfqs, rfqItems, rfqDocuments, rfqResponses, rfqResponseItems, rfqResponseDocuments } from "@db/schemas/tendering/rfqs.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { vendors } from "@db/schemas/vendors/vendors.schema";
 
 export const rfqsRelations = relations(rfqs, ({ one, many }) => ({
     tender: one(tenderInfos, {

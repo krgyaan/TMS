@@ -66,9 +66,7 @@ export default function CreateProjectInsurancePage() {
 
     useEffect(() => {
         if (!selectedBeneficiaryId || !beneficiaries) return;
-        const ben = beneficiaries.find((b: { id: number; name?: string; accountNumber?: string; bankName?: string; ifsc?: string }) =>
-            String(b.id) === selectedBeneficiaryId
-        );
+        const ben = beneficiaries.find((b: { id: number; name?: string; accountNumber?: string; bankName?: string; ifsc?: string }) => String(b.id) === selectedBeneficiaryId);
         if (!ben) return;
         form.setValue("partyName", ben.name || "");
         form.setValue("accountNumber", ben.accountNumber || "");
@@ -135,12 +133,8 @@ export default function CreateProjectInsurancePage() {
                                 <CardDescription className="mt-2">
                                     Raise another payment against the existing policy. A project payment request will be raised and linked to Policy #{insurancePolicyId}.
                                     <div className="flex items-center gap-3 mt-2">
-                                        <Badge variant="outline">
-                                            {overview?.tender?.tenderNumber || "N/A"}
-                                        </Badge>
-                                        <Badge variant="secondary">
-                                            {overview?.project?.projectName || "N/A"}
-                                        </Badge>
+                                        <Badge variant="outline">{overview?.tender?.tenderNumber || "N/A"}</Badge>
+                                        <Badge variant="secondary">{overview?.project?.projectName || "N/A"}</Badge>
                                     </div>
                                 </CardDescription>
                             </>
@@ -148,17 +142,11 @@ export default function CreateProjectInsurancePage() {
                             <>
                                 <CardTitle>Add Project Insurance</CardTitle>
                                 <CardDescription className="mt-2">
-                                    {prefillType
-                                        ? `Add ${prefillType} insurance for this project.`
-                                        : "Add insurance for this project."}
-                                    {" "}You can optionally raise a payment request along with it.
+                                    {prefillType ? `Add ${prefillType} insurance for this project.` : "Add insurance for this project."} You can optionally raise a payment request
+                                    along with it.
                                     <div className="flex items-center gap-3 mt-2">
-                                        <Badge variant="outline">
-                                            {overview?.tender?.tenderNumber || "N/A"}
-                                        </Badge>
-                                        <Badge variant="secondary">
-                                            {overview?.project?.projectName || "N/A"}
-                                        </Badge>
+                                        <Badge variant="outline">{overview?.tender?.tenderNumber || "N/A"}</Badge>
+                                        <Badge variant="secondary">{overview?.project?.projectName || "N/A"}</Badge>
                                     </div>
                                 </CardDescription>
                             </>
@@ -185,18 +173,18 @@ export default function CreateProjectInsurancePage() {
                                         <Label htmlFor="raise-payment-toggle" className="text-sm font-medium cursor-pointer">
                                             Raise payment request?
                                         </Label>
-                                        <RadioGroup
-                                            value={raisePayment ? "yes" : "no"}
-                                            onValueChange={(v) => form.setValue("raisePayment", v === "yes")}
-                                            className="flex gap-4"
-                                        >
+                                        <RadioGroup value={raisePayment ? "yes" : "no"} onValueChange={v => form.setValue("raisePayment", v === "yes")} className="flex gap-4">
                                             <div className="flex items-center gap-2">
                                                 <RadioGroupItem value="yes" id="raise-payment-yes" />
-                                                <Label htmlFor="raise-payment-yes" className="cursor-pointer">Yes</Label>
+                                                <Label htmlFor="raise-payment-yes" className="cursor-pointer">
+                                                    Yes
+                                                </Label>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <RadioGroupItem value="no" id="raise-payment-no" />
-                                                <Label htmlFor="raise-payment-no" className="cursor-pointer">No</Label>
+                                                <Label htmlFor="raise-payment-no" className="cursor-pointer">
+                                                    No
+                                                </Label>
                                             </div>
                                         </RadioGroup>
                                     </div>
@@ -204,18 +192,18 @@ export default function CreateProjectInsurancePage() {
 
                                 {raisePayment && (
                                     <>
-                                        <RadioGroup
-                                            value={paymentMode}
-                                            onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
-                                            className="flex gap-6"
-                                        >
+                                        <RadioGroup value={paymentMode} onValueChange={v => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")} className="flex gap-6">
                                             <div className="flex items-center gap-2">
                                                 <RadioGroupItem value="BANK_TRANSFER" id="insurance-bank-transfer" />
-                                                <Label htmlFor="insurance-bank-transfer" className="cursor-pointer">Bank Transfer</Label>
+                                                <Label htmlFor="insurance-bank-transfer" className="cursor-pointer">
+                                                    Bank Transfer
+                                                </Label>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <RadioGroupItem value="PORTAL" id="insurance-pay-on-portal" />
-                                                <Label htmlFor="insurance-pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                                                <Label htmlFor="insurance-pay-on-portal" className="cursor-pointer">
+                                                    Pay on Portal
+                                                </Label>
                                             </div>
                                         </RadioGroup>
                                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
@@ -235,22 +223,46 @@ export default function CreateProjectInsurancePage() {
                                                         </Button>
                                                     </div>
                                                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                                        <FieldWrapper control={form.control} name="partyName" label={<>Party Name <span className="text-destructive">*</span></>}>
-                                                            {(field) => <Input {...field} placeholder="Enter party name" />}
+                                                        <FieldWrapper
+                                                            control={form.control}
+                                                            name="partyName"
+                                                            label={
+                                                                <>
+                                                                    Party Name <span className="text-destructive">*</span>
+                                                                </>
+                                                            }
+                                                        >
+                                                            {field => <Input {...field} placeholder="Enter party name" />}
                                                         </FieldWrapper>
-                                                        <FieldWrapper control={form.control} name="accountNumber" label={<>Account Number <span className="text-destructive">*</span></>}>
-                                                            {(field) => <Input {...field} placeholder="Enter account number" />}
+                                                        <FieldWrapper
+                                                            control={form.control}
+                                                            name="accountNumber"
+                                                            label={
+                                                                <>
+                                                                    Account Number <span className="text-destructive">*</span>
+                                                                </>
+                                                            }
+                                                        >
+                                                            {field => <Input {...field} placeholder="Enter account number" />}
                                                         </FieldWrapper>
                                                         <FieldWrapper control={form.control} name="bankName" label="Bank Name">
-                                                            {(field) => <Input {...field} placeholder="e.g. State Bank of India" />}
+                                                            {field => <Input {...field} placeholder="e.g. State Bank of India" />}
                                                         </FieldWrapper>
-                                                        <FieldWrapper control={form.control} name="ifsc" label={<>IFSC <span className="text-destructive">*</span></>}>
-                                                            {(field) => (
+                                                        <FieldWrapper
+                                                            control={form.control}
+                                                            name="ifsc"
+                                                            label={
+                                                                <>
+                                                                    IFSC <span className="text-destructive">*</span>
+                                                                </>
+                                                            }
+                                                        >
+                                                            {field => (
                                                                 <Input
                                                                     {...field}
                                                                     placeholder="e.g. SBIN0001234"
                                                                     className="font-mono"
-                                                                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                                 />
                                                             )}
                                                         </FieldWrapper>
@@ -258,29 +270,45 @@ export default function CreateProjectInsurancePage() {
                                                 </div>
                                             )}
                                             {paymentMode === "PORTAL" && (
-                                                <FieldWrapper control={form.control} name="portalLink" label={<>Portal URL <span className="text-destructive">*</span></>}>
-                                                    {(field) => <Input {...field} placeholder="Enter portal payment link..." />}
+                                                <FieldWrapper
+                                                    control={form.control}
+                                                    name="portalLink"
+                                                    label={
+                                                        <>
+                                                            Portal URL <span className="text-destructive">*</span>
+                                                        </>
+                                                    }
+                                                >
+                                                    {field => <Input {...field} placeholder="Enter portal payment link..." />}
                                                 </FieldWrapper>
                                             )}
-                                            <FieldWrapper control={form.control} name="amount" label={<>Premium Amount <span className="text-destructive">*</span></>}>
-                                                {(field) => (
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="amount"
+                                                label={
+                                                    <>
+                                                        Premium Amount <span className="text-destructive">*</span>
+                                                    </>
+                                                }
+                                            >
+                                                {field => (
                                                     <Input
                                                         type="number"
                                                         step="0.01"
                                                         placeholder="0.00"
                                                         value={field.value ?? ""}
-                                                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                                        onChange={e => field.onChange(e.target.value ? Number(e.target.value) : null)}
                                                     />
                                                 )}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="remark" label="Remark (if any)">
-                                                {(field) => <Input {...field} placeholder="Optional remarks" />}
+                                                {field => <Input {...field} placeholder="Optional remarks" />}
                                             </FieldWrapper>
                                             <FileUploader
                                                 label="Upload Bill"
                                                 context="tender-documents"
                                                 value={form.watch("billFiles")}
-                                                onChange={(paths) => form.setValue("billFiles", paths)}
+                                                onChange={paths => form.setValue("billFiles", paths)}
                                             />
                                         </div>
                                     </>
@@ -295,7 +323,10 @@ export default function CreateProjectInsurancePage() {
                                 </Button>
                                 <Button type="submit" className="min-w-40" disabled={isMutating}>
                                     {isMutating ? (
-                                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting...</>
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Submitting...
+                                        </>
                                     ) : isRenewal ? (
                                         "Raise Renewal Payment"
                                     ) : raisePayment ? (

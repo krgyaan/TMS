@@ -14,7 +14,7 @@ export const serviceCustomerFeedback = pgTable(
     table => [
         index("fk_feedback_complaint").on(table.complaintId),
         // satisfaction range CHECK is applied via drizzle/0112_create_service_customer_feedback.sql
-    ],
+    ]
 );
 
 export type ServiceCustomerFeedback = typeof serviceCustomerFeedback.$inferSelect;

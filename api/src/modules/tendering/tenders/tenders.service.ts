@@ -1,32 +1,40 @@
-import { bidSubmissions, emailLogs, tenderResultDetails, tenderResults, timerTrackers, tenderExtractions, biddingRequirementsJobs } from '@/db/schemas';
-import { tenderInformation } from '@/db/schemas/tendering/tender-info-sheet.schema';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import type { RecipientSource } from '@/modules/email/dto/send-email.dto';
-import { EmailService } from '@/modules/email/email.service';
-import { RecipientResolver } from '@/modules/email/recipient.resolver';
-import { TenderNotificationService } from '@/modules/tendering/tender-notification.service';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import type { PaginatedResult, TenderForApproval, TenderForPayment, TenderForPhysicalDocs, TenderForRfq, TenderInfoWithNames, TenderReference } from '@/modules/tendering/types/shared.types';
-import { TimersService } from '@/modules/timers/timers.service';
-import { StatusCache } from '@/utils/status-cache';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { locations } from '@db/schemas/master/locations.schema';
-import { organizations } from '@db/schemas/master/organizations.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { websites } from '@db/schemas/master/websites.schema';
-import { tenderInfos, type NewTenderInfo, type TenderInfo } from '@db/schemas/tendering/tenders.schema';
-import { leadEnquiries } from '@db/schemas/crm/lead-enquiries.schema';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { FileUploadService } from '@/modules/file-upload/file-upload.service';
-import { buildFileServeUrl, resolveTenderDocumentPaths } from '@/utils/tender-documents.util';
-import * as fs from 'fs';
-import * as path from 'path';
-import { and, asc, desc, eq, ilike, inArray, isNull, not, notInArray, or, sql, SQL } from 'drizzle-orm';
+import { bidSubmissions, emailLogs, tenderResultDetails, tenderResults, timerTrackers, tenderExtractions, biddingRequirementsJobs } from "@/db/schemas";
+import { tenderInformation } from "@/db/schemas/tendering/tender-info-sheet.schema";
+import { AppLogger } from "@/logger/app-logger.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { RecipientSource } from "@/modules/email/dto/send-email.dto";
+import { EmailService } from "@/modules/email/email.service";
+import { RecipientResolver } from "@/modules/email/recipient.resolver";
+import { TenderNotificationService } from "@/modules/tendering/tender-notification.service";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import type {
+    PaginatedResult,
+    TenderForApproval,
+    TenderForPayment,
+    TenderForPhysicalDocs,
+    TenderForRfq,
+    TenderInfoWithNames,
+    TenderReference,
+} from "@/modules/tendering/types/shared.types";
+import { TimersService } from "@/modules/timers/timers.service";
+import { StatusCache } from "@/utils/status-cache";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { locations } from "@db/schemas/master/locations.schema";
+import { organizations } from "@db/schemas/master/organizations.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { websites } from "@db/schemas/master/websites.schema";
+import { tenderInfos, type NewTenderInfo, type TenderInfo } from "@db/schemas/tendering/tenders.schema";
+import { leadEnquiries } from "@db/schemas/crm/lead-enquiries.schema";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { FileUploadService } from "@/modules/file-upload/file-upload.service";
+import { buildFileServeUrl, resolveTenderDocumentPaths } from "@/utils/tender-documents.util";
+import * as fs from "fs";
+import * as path from "path";
+import { and, asc, desc, eq, ilike, inArray, isNull, not, notInArray, or, sql, SQL } from "drizzle-orm";
 
 export type TenderListFilters = {
     statusIds?: number[];
@@ -38,7 +46,7 @@ export type TenderListFilters = {
     teamId?: number;
     assignedTo?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     user?: ValidatedUser;
 };
 
@@ -55,23 +63,19 @@ export class TenderInfosService {
         private readonly timersService: TimersService,
         private readonly configService: ConfigService,
         private readonly fileUploadService: FileUploadService,
-        private readonly tenderNotification: TenderNotificationService,
+        private readonly tenderNotification: TenderNotificationService
     ) {
         this.logger = this.appLogger.withContext(TenderInfosService.name);
     }
 
     static getExcludeStatusCondition(categories: string[]) {
-        const statusIds = categories
-            .flatMap((cat) => StatusCache.getIds(cat))
-            .filter(Boolean);
+        const statusIds = categories.flatMap(cat => StatusCache.getIds(cat)).filter(Boolean);
 
         return notInArray(tenderInfos.status, statusIds);
     }
 
     static getIncludeStatusCondition(categories: string[]) {
-        const statusIds = categories
-            .flatMap((cat) => StatusCache.getIds(cat))
-            .filter(Boolean);
+        const statusIds = categories.flatMap(cat => StatusCache.getIds(cat)).filter(Boolean);
         return inArray(tenderInfos.status, statusIds);
     }
 
@@ -85,10 +89,7 @@ export class TenderInfosService {
      * of the preparation list, otherwise they appear in both tabs.
      */
     static getUnallocatedCondition() {
-        return or(
-            and(isNull(tenderInfos.teamMember), eq(tenderInfos.status, 1)),
-            eq(tenderInfos.status, 0)
-        )! as SQL;
+        return or(and(isNull(tenderInfos.teamMember), eq(tenderInfos.status, 1)), eq(tenderInfos.status, 0))! as SQL;
     }
 
     static getApprovedCondition() {
@@ -96,15 +97,11 @@ export class TenderInfosService {
     }
 
     static getRaApplicableCondition() {
-        return eq(tenderInformation.reverseAuctionApplicable, 'Yes');
+        return eq(tenderInformation.reverseAuctionApplicable, "Yes");
     }
 
     static getBaseFilters() {
-        return and(
-            this.getActiveCondition(),
-            this.getApprovedCondition(),
-            this.getExcludeStatusCondition(['lost'])
-        );
+        return and(this.getActiveCondition(), this.getApprovedCondition(), this.getExcludeStatusCondition(["lost"]));
     }
 
     private mapJoinedRow = (row: {
@@ -140,16 +137,16 @@ export class TenderInfosService {
 
     private getDefaultSortByCategory(category?: string): SQL<unknown> {
         switch (category) {
-            case 'did-not-bid':
+            case "did-not-bid":
                 return sql`${tenderInfos.dueDate} DESC NULLS LAST`;
 
-            case 'tenders-bid':
+            case "tenders-bid":
                 return sql`${bidSubmissions.submissionDatetime} DESC NULLS LAST`;
 
-            case 'tender-won':
+            case "tender-won":
                 return sql`(SELECT MAX(${tenderResultDetails.resultUploadedAt}) FROM ${tenderResultDetails} WHERE ${tenderResultDetails.tenderResultId} = ${tenderResults.id}) DESC NULLS LAST`;
 
-            case 'tender-lost':
+            case "tender-lost":
                 return sql`(SELECT MAX(${tenderResultDetails.resultUploadedAt}) FROM ${tenderResultDetails} WHERE ${tenderResultDetails.tenderResultId} = ${tenderResults.id}) DESC NULLS LAST`;
 
             default:
@@ -158,11 +155,7 @@ export class TenderInfosService {
     }
 
     async exists(id: number): Promise<boolean> {
-        const [result] = await this.db
-            .select({ id: tenderInfos.id })
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, id))
-            .limit(1);
+        const [result] = await this.db.select({ id: tenderInfos.id }).from(tenderInfos).where(eq(tenderInfos.id, id)).limit(1);
 
         return !!result;
     }
@@ -185,19 +178,11 @@ export class TenderInfosService {
         const [tender] = await this.db
             .select()
             .from(tenderInfos)
-            .where(
-                and(
-                    eq(tenderInfos.id, id),
-                    eq(tenderInfos.deleteStatus, 0),
-                    eq(tenderInfos.tlStatus, 1)
-                )
-            )
+            .where(and(eq(tenderInfos.id, id), eq(tenderInfos.deleteStatus, 0), eq(tenderInfos.tlStatus, 1)))
             .limit(1);
 
         if (!tender) {
-            throw new NotFoundException(
-                `Tender with ID ${id} not found or not approved`
-            );
+            throw new NotFoundException(`Tender with ID ${id} not found or not approved`);
         }
 
         return tender;
@@ -342,11 +327,9 @@ export class TenderInfosService {
     async findByIds(ids: number[]): Promise<TenderInfoWithNames[]> {
         if (ids.length === 0) return [];
 
-        const rows = await this.getBaseQueryBuilder().where(
-            and(inArray(tenderInfos.id, ids), eq(tenderInfos.deleteStatus, 0))
-        );
+        const rows = await this.getBaseQueryBuilder().where(and(inArray(tenderInfos.id, ids), eq(tenderInfos.deleteStatus, 0)));
 
-        return rows.map((row) =>
+        return rows.map(row =>
             this.mapJoinedRow({
                 tenderInfos: row.tenderInfos,
                 users: row.users,
@@ -432,7 +415,7 @@ export class TenderInfosService {
 
             // Unallocated tenders live in their own tab; don't also show them
             // under preparation (status 0 is categorised as 'prep').
-            if (filters?.category === 'prep') {
+            if (filters?.category === "prep") {
                 conditions.push(not(TenderInfosService.getUnallocatedCondition()));
             }
         }
@@ -445,9 +428,9 @@ export class TenderInfosService {
             if (user.canSwitchTeams && !filters?.unallocated && filters?.teamId !== undefined && filters?.teamId !== null) {
                 // User switched to a specific team via the sidebar team switcher
                 conditions.push(eq(tenderInfos.team, filters.teamId));
-            } else if (user.dataScope === 'all') {
+            } else if (user.dataScope === "all") {
                 // Super User or Admin without a specific team selected: show all
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: filter by primary team
                 if (user.teamId) {
                     conditions.push(eq(tenderInfos.team, user.teamId));
@@ -483,9 +466,7 @@ export class TenderInfosService {
 
         // 2. Get Total Count
         // Use same joins as data query when searching joined table fields
-        let countQuery: any = this.db
-            .select({ count: sql<number>`count(distinct ${tenderInfos.id})` })
-            .from(tenderInfos);
+        let countQuery: any = this.db.select({ count: sql<number>`count(distinct ${tenderInfos.id})` }).from(tenderInfos);
 
         // Add joins if search is being used (searches in joined tables)
         if (filters?.search) {
@@ -502,43 +483,45 @@ export class TenderInfosService {
         let orderByClause: SQL<unknown>;
 
         if (filters?.sortBy) {
-            const sortFn = filters.sortOrder === 'desc' ? desc : asc;
+            const sortFn = filters.sortOrder === "desc" ? desc : asc;
 
             switch (filters.sortBy) {
-                case 'dueDate':
+                case "dueDate":
                     orderByClause = sortFn(tenderInfos.dueDate);
                     break;
-                case 'gstValues':
+                case "gstValues":
                     orderByClause = sortFn(tenderInfos.gstValues);
                     break;
-                case 'tenderFees':
+                case "tenderFees":
                     orderByClause = sortFn(tenderInfos.tenderFees);
                     break;
-                case 'emd':
+                case "emd":
                     orderByClause = sortFn(tenderInfos.emd);
                     break;
-                case 'tenderNo':
+                case "tenderNo":
                     orderByClause = sortFn(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderByClause = sortFn(tenderInfos.tenderName);
                     break;
-                case 'teamMemberName':
+                case "teamMemberName":
                     orderByClause = sortFn(users.name);
                     break;
-                case 'statusName':
+                case "statusName":
                     orderByClause = sortFn(statuses.name);
                     break;
-                case 'itemName':
+                case "itemName":
                     orderByClause = sortFn(items.name);
                     break;
-                case 'organizationName':
+                case "organizationName":
                     orderByClause = sortFn(organizations.name);
                     break;
-                case 'resultDate':
-                    orderByClause = sortFn(sql`(SELECT MAX(${tenderResultDetails.resultUploadedAt}) FROM ${tenderResultDetails} WHERE ${tenderResultDetails.tenderResultId} = ${tenderResults.id})`);
+                case "resultDate":
+                    orderByClause = sortFn(
+                        sql`(SELECT MAX(${tenderResultDetails.resultUploadedAt}) FROM ${tenderResultDetails} WHERE ${tenderResultDetails.tenderResultId} = ${tenderResults.id})`
+                    );
                     break;
-                case 'submissionDate':
+                case "submissionDate":
                     orderByClause = sortFn(bidSubmissions.submissionDatetime);
                     break;
                 default:
@@ -550,14 +533,10 @@ export class TenderInfosService {
         }
 
         // 4. Get Data (Paginated) - Sort BEFORE pagination
-        const rows = await this.getBaseQueryBuilder()
-            .where(whereClause)
-            .orderBy(orderByClause)
-            .limit(limit)
-            .offset(offset);
+        const rows = await this.getBaseQueryBuilder().where(whereClause).orderBy(orderByClause).limit(limit).offset(offset);
 
         // 5. Map Data
-        const data = rows.map((row) =>
+        const data = rows.map(row =>
             this.mapJoinedRow({
                 tenderInfos: row.tenderInfos,
                 users: row.users,
@@ -584,9 +563,7 @@ export class TenderInfosService {
     }
 
     async findById(id: number): Promise<TenderInfoWithNames | null> {
-        const rows = await this.getBaseQueryBuilder()
-            .where(eq(tenderInfos.id, id))
-            .limit(1);
+        const rows = await this.getBaseQueryBuilder().where(eq(tenderInfos.id, id)).limit(1);
 
         const row = rows[0];
         if (!row) return null;
@@ -655,9 +632,7 @@ export class TenderInfosService {
 
         // Track initial status (status = 1) automatically
         const initialStatus = data.status ?? 1;
-        await this.tenderStatusHistoryService.trackStatusChange(
-            newTender.id as number, initialStatus, createdBy, null, 'Tender created'
-        );
+        await this.tenderStatusHistoryService.trackStatusChange(newTender.id as number, initialStatus, createdBy, null, "Tender created");
 
         // Send WhatsApp notification to the allocated team's group
         if (newTender.teamMember) {
@@ -675,20 +650,20 @@ export class TenderInfosService {
         try {
             this.logger.log(`Starting timer for tender ${newTender.id}`);
             await this.timersService.startTimer({
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: newTender.id as number,
-                stage: 'tender_info_sheet',
+                stage: "tender_info_sheet",
                 userId: createdBy,
                 assignedUserId: newTender.teamMember ?? createdBy,
                 timerConfig: {
-                    type: 'FIXED_DURATION',
-                    durationHours: 72
+                    type: "FIXED_DURATION",
+                    durationHours: 72,
                 },
                 metadata: {
                     createdBy,
                     tenderNo: newTender.tenderNo,
-                    dueDate: newTender.dueDate
-                }
+                    dueDate: newTender.dueDate,
+                },
             });
             this.logger.log(`Started timer for tender ${newTender.id}`);
         } catch (error) {
@@ -727,7 +702,7 @@ export class TenderInfosService {
                 await this.db
                     .update(tenderExtractions)
                     .set({
-                        extractionVersion: 'stale',
+                        extractionVersion: "stale",
                         updatedAt: new Date(),
                     })
                     .where(eq(tenderExtractions.tenderId, id));
@@ -735,7 +710,7 @@ export class TenderInfosService {
                 await this.db
                     .update(biddingRequirementsJobs)
                     .set({
-                        status: 'stale',
+                        status: "stale",
                         updatedAt: new Date(),
                     })
                     .where(eq(biddingRequirementsJobs.tenderId, id));
@@ -772,21 +747,14 @@ export class TenderInfosService {
             if (data.organization !== undefined) {
                 enquirySync.organisationId = data.organization;
                 if (data.organization != null) {
-                    const [orgRow] = await this.db
-                        .select({ name: organizations.name })
-                        .from(organizations)
-                        .where(eq(organizations.id, data.organization))
-                        .limit(1);
+                    const [orgRow] = await this.db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, data.organization)).limit(1);
                     enquirySync.organizationName = orgRow?.name ?? null;
                 } else {
                     enquirySync.organizationName = null;
                 }
             }
 
-            await this.db
-                .update(leadEnquiries)
-                .set(enquirySync)
-                .where(eq(leadEnquiries.id, currentTender.enquiryId));
+            await this.db.update(leadEnquiries).set(enquirySync).where(eq(leadEnquiries.id, currentTender.enquiryId));
         }
 
         // Get updated tender with names
@@ -804,13 +772,13 @@ export class TenderInfosService {
             try {
                 this.logger.log(`Assigning team member — starting timer for tender ${id}`);
                 await this.timersService.startTimer({
-                    entityType: 'TENDER',
+                    entityType: "TENDER",
                     entityId: id,
-                    stage: 'tender_info_sheet',
+                    stage: "tender_info_sheet",
                     userId: updatedBy,
                     assignedUserId: data.teamMember,
                     timerConfig: {
-                        type: 'FIXED_DURATION',
+                        type: "FIXED_DURATION",
                         durationHours: 72,
                     },
                     metadata: {
@@ -852,34 +820,23 @@ export class TenderInfosService {
         await this.db
             .update(timerTrackers)
             .set({
-                status: 'cancelled',
+                status: "cancelled",
                 endedAt: now,
                 pausedAt: null,
                 updatedAt: now,
             })
-            .where(
-                and(
-                    eq(timerTrackers.entityType, 'TENDER'),
-                    eq(timerTrackers.entityId, id),
-                    eq(timerTrackers.status, 'running')
-                )
-            );
+            .where(and(eq(timerTrackers.entityType, "TENDER"), eq(timerTrackers.entityId, id), eq(timerTrackers.status, "running")));
     }
 
     /**
      * Update tender status manually with comment
      */
-    async updateStatus(
-        tenderId: number,
-        newStatus: number,
-        changedBy: number,
-        comment: string
-    ): Promise<TenderInfo> {
+    async updateStatus(tenderId: number, newStatus: number, changedBy: number, comment: string): Promise<TenderInfo> {
         const currentTender = await this.validateExists(tenderId);
         const prevStatus = currentTender.status;
 
         if (prevStatus === newStatus) {
-            throw new BadRequestException('Status is already set to this value');
+            throw new BadRequestException("Status is already set to this value");
         }
 
         // Get status names
@@ -889,26 +846,16 @@ export class TenderInfosService {
         ]);
 
         // Update status in transaction
-        const updated = await this.db.transaction(async (tx) => {
+        const updated = await this.db.transaction(async tx => {
             // Update tender status
-            const [updatedTender] = await tx
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, tenderId))
-                .returning();
+            const [updatedTender] = await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, tenderId)).returning();
 
             if (!updatedTender) {
                 throw new NotFoundException(`Tender with ID ${tenderId} not found`);
             }
 
             // Track status change
-            await this.tenderStatusHistoryService.trackStatusChange(
-                tenderId,
-                newStatus,
-                changedBy,
-                prevStatus,
-                comment
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(tenderId, newStatus, changedBy, prevStatus, comment);
 
             return updatedTender;
         });
@@ -951,20 +898,21 @@ export class TenderInfosService {
      * Notify the allocated team's WhatsApp group about a tender allocation.
      * Fire-and-forget — never blocks or throws into the caller.
      */
-    private notifyTenderAllocatedWhatsapp(tender: { id: number; team: number; teamMember: number | null; tenderName: string | null; tenderNo: string | null; dueDate: Date | null; gstValues: string | null }, teamMemberId: number): void {
+    private notifyTenderAllocatedWhatsapp(
+        tender: { id: number; team: number; teamMember: number | null; tenderName: string | null; tenderNo: string | null; dueDate: Date | null; gstValues: string | null },
+        teamMemberId: number
+    ): void {
         if (!tender || !tender.team || !teamMemberId) return;
 
         const due = tender.dueDate ? new Date(tender.dueDate) : null;
-        const pad = (n: number) => String(n).padStart(2, '0');
-        const dueDate = due
-            ? `${pad(due.getDate())}-${pad(due.getMonth() + 1)}-${due.getFullYear()} ${pad(due.getHours())}:${pad(due.getMinutes())}`
-            : 'Not specified';
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const dueDate = due ? `${pad(due.getDate())}-${pad(due.getMonth() + 1)}-${due.getFullYear()} ${pad(due.getHours())}:${pad(due.getMinutes())}` : "Not specified";
 
-        const tenderValue = tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString('en-IN')}` : 'Not specified';
+        const tenderValue = tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString("en-IN")}` : "Not specified";
 
         void this.recipientResolver
             .getUserById(teamMemberId)
-            .then(async (member) => {
+            .then(async member => {
                 if (!member) return;
                 await this.tenderNotification.notifyTenderAllocated({
                     teamId: tender.team,
@@ -977,7 +925,7 @@ export class TenderInfosService {
                     tenderId: tender.id,
                 });
             })
-            .catch((error) => {
+            .catch(error => {
                 this.logger.error(`Tender allocation WhatsApp notification failed for tender ${tender.id}: ${error instanceof Error ? error.message : String(error)}`);
             });
     }
@@ -986,29 +934,21 @@ export class TenderInfosService {
      * Get coordinator name for a team
      */
     private async getCoordinatorName(teamId: number): Promise<string> {
-        const coordinatorEmails = await this.recipientResolver.getEmailsByRole('Coordinator', teamId);
+        const coordinatorEmails = await this.recipientResolver.getEmailsByRole("Coordinator", teamId);
         if (coordinatorEmails.length > 0) {
-            const [coordinatorUser] = await this.db
-                .select({ name: users.name })
-                .from(users)
-                .where(eq(users.email, coordinatorEmails[0]))
-                .limit(1);
-            return coordinatorUser?.name || 'Coordinator';
+            const [coordinatorUser] = await this.db.select({ name: users.name }).from(users).where(eq(users.email, coordinatorEmails[0])).limit(1);
+            return coordinatorUser?.name || "Coordinator";
         }
-        return 'Coordinator';
+        return "Coordinator";
     }
 
     /**
      * Get coordinator user ID for a team
      */
     private async getCoordinatorUserId(teamId: number): Promise<number | null> {
-        const coordinatorEmails = await this.recipientResolver.getEmailsByRole('Coordinator', teamId);
+        const coordinatorEmails = await this.recipientResolver.getEmailsByRole("Coordinator", teamId);
         if (coordinatorEmails.length > 0) {
-            const [coordinatorUser] = await this.db
-                .select({ id: users.id })
-                .from(users)
-                .where(eq(users.email, coordinatorEmails[0]))
-                .limit(1);
+            const [coordinatorUser] = await this.db.select({ id: users.id }).from(users).where(eq(users.email, coordinatorEmails[0])).limit(1);
             return coordinatorUser?.id || null;
         }
         return null;
@@ -1025,29 +965,29 @@ export class TenderInfosService {
         const coordinatorName = await this.getCoordinatorName(teamId);
 
         // Format date
-        const dueDate = tender.dueDate ? new Date(tender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDate = tender.dueDate
+            ? new Date(tender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
-        const apiUrl = this.configService.get<string>('app.apiUrl') || '';
+        const apiUrl = this.configService.get<string>("app.apiUrl") || "";
 
-        const documentUrls = resolveTenderDocumentPaths(tender.documents ?? data.documents).map((filePath) =>
-            buildFileServeUrl(apiUrl, filePath)
-        );
+        const documentUrls = resolveTenderDocumentPaths(tender.documents ?? data.documents).map(filePath => buildFileServeUrl(apiUrl, filePath));
 
         const emailData = {
             tenderName: tender.tenderName,
             tenderNo: tender.tenderNo,
-            website: tender.websiteName || tender.websiteLink || 'Not specified',
+            website: tender.websiteName || tender.websiteLink || "Not specified",
             dueDate,
-            tenderValue: tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString('en-IN')}` : 'Not specified',
-            tenderFees: tender.tenderFees ? `₹${Number(tender.tenderFees).toLocaleString('en-IN')}` : 'Not specified',
-            emd: tender.emd ? `₹${Number(tender.emd).toLocaleString('en-IN')}` : 'Not specified',
-            remarks: tender.remarks || 'None',
+            tenderValue: tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString("en-IN")}` : "Not specified",
+            tenderFees: tender.tenderFees ? `₹${Number(tender.tenderFees).toLocaleString("en-IN")}` : "Not specified",
+            emd: tender.emd ? `₹${Number(tender.emd).toLocaleString("en-IN")}` : "Not specified",
+            remarks: tender.remarks || "None",
             coordinator: coordinatorName,
             documentUrls,
         };
@@ -1055,46 +995,44 @@ export class TenderInfosService {
         if (tender.teamMember) {
             // Tender assigned - send to team member, from coordinator
             const assignee = await this.recipientResolver.getUserById(tender.teamMember);
-            const coordinatorUserId = await this.getCoordinatorUserId(teamId) || 8;
+            const coordinatorUserId = (await this.getCoordinatorUserId(teamId)) || 8;
 
             if (assignee && coordinatorUserId) {
                 await this.sendEmail(
-                    'tender.created',
+                    "tender.created",
                     tenderId,
                     coordinatorUserId,
                     `New Tender allocated - ${tender.tenderName}`,
-                    'tender-created',
+                    "tender-created",
                     {
                         ...emailData,
                         assignee: assignee.name,
-                        tenderInfoSheet: `${this.configService.get<string>('app.publicAppUrl')}/tendering/info-sheet/${tender.id}`,
+                        tenderInfoSheet: `${this.configService.get<string>("app.publicAppUrl")}/tendering/info-sheet/${tender.id}`,
                     },
                     {
-                        to: [{ type: 'user', userId: tender.teamMember }],
+                        to: [{ type: "user", userId: tender.teamMember }],
                         cc: [
-                            { type: 'role', role: 'Team Leader', teamId },
-                            { type: 'role', role: 'Admin', teamId },
+                            { type: "role", role: "Team Leader", teamId },
+                            { type: "role", role: "Admin", teamId },
                         ],
                     }
                 );
             }
         } else {
             // Tender unallocated - send to team leader, from coordinator
-            const coordinatorUserId = await this.getCoordinatorUserId(teamId)  || 8;
+            const coordinatorUserId = (await this.getCoordinatorUserId(teamId)) || 8;
 
             if (coordinatorUserId) {
                 await this.sendEmail(
-                    'tender.created.unallocated',
+                    "tender.created.unallocated",
                     tenderId,
                     coordinatorUserId,
                     `New Tender Identified - Pending Allocation - ${tender.tenderName}`,
-                    'tender-created-unallocated',
+                    "tender-created-unallocated",
                     emailData,
                     {
-                        to: [{ type: 'role', role: 'Team Leader', teamId }],
-                        cc: [
-                            { type: 'role', role: 'Admin', teamId },
-                        ],
+                        to: [{ type: "role", role: "Team Leader", teamId }],
+                        cc: [{ type: "role", role: "Admin", teamId }],
                     }
                 );
             }
@@ -1104,12 +1042,7 @@ export class TenderInfosService {
     /**
      * Send tender update email for major changes
      */
-    private async sendTenderUpdateEmail(
-        oldTender: TenderInfoWithNames,
-        newTender: TenderInfoWithNames,
-        changedData: Partial<NewTenderInfo>,
-        updatedBy: number
-    ) {
+    private async sendTenderUpdateEmail(oldTender: TenderInfoWithNames, newTender: TenderInfoWithNames, changedData: Partial<NewTenderInfo>, updatedBy: number) {
         if (!newTender.teamMember) return; // Skip if unallocated
 
         const teamId = newTender.team;
@@ -1123,33 +1056,33 @@ export class TenderInfosService {
 
         if (changedData.teamMember !== undefined && changedData.teamMember !== oldTender.teamMember) {
             isTeamMemberChange = true;
-            changedFields.push('Team Member');
+            changedFields.push("Team Member");
         }
         if (changedData.team !== undefined && changedData.team !== oldTender.team) {
             isTeamChange = true;
-            changedFields.push('Team');
+            changedFields.push("Team");
         }
         if (changedData.tenderNo !== undefined && changedData.tenderNo !== oldTender.tenderNo) {
             isTenderNoChange = true;
-            changedFields.push('Tender Number');
+            changedFields.push("Tender Number");
         }
         if (changedData.dueDate !== undefined && changedData.dueDate !== oldTender.dueDate) {
-            changedFields.push('Due Date');
+            changedFields.push("Due Date");
         }
         if (changedData.tenderName !== undefined && changedData.tenderName !== oldTender.tenderName) {
-            changedFields.push('Tender Name');
+            changedFields.push("Tender Name");
         }
         if (changedData.gstValues !== undefined && changedData.gstValues !== oldTender.gstValues) {
-            changedFields.push('Tender Value');
+            changedFields.push("Tender Value");
         }
         if (changedData.tenderFees !== undefined && changedData.tenderFees !== oldTender.tenderFees) {
-            changedFields.push('Tender Fees');
+            changedFields.push("Tender Fees");
         }
         if (changedData.emd !== undefined && changedData.emd !== oldTender.emd) {
-            changedFields.push('EMD');
+            changedFields.push("EMD");
         }
         if (changedData.documents !== undefined && changedData.documents !== oldTender.documents) {
-            changedFields.push('Tender Documents');
+            changedFields.push("Tender Documents");
         }
 
         // Only send email if there are significant changes
@@ -1157,42 +1090,42 @@ export class TenderInfosService {
             return;
         }
 
-        const dueDate = newTender.dueDate ? new Date(newTender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDate = newTender.dueDate
+            ? new Date(newTender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
         const assignee = await this.recipientResolver.getUserById(newTender.teamMember);
         if (!assignee) return;
 
-        const coordinatorUserId = await this.getCoordinatorUserId(teamId)  || 8;
+        const coordinatorUserId = (await this.getCoordinatorUserId(teamId)) || 8;
         if (!coordinatorUserId) return;
 
-        const apiUrl = this.configService.get<string>('app.apiUrl') || '';
+        const apiUrl = this.configService.get<string>("app.apiUrl") || "";
 
-        const documentUrls = resolveTenderDocumentPaths(newTender.documents).map((filePath) =>
-            buildFileServeUrl(apiUrl, filePath)
-        );
+        const documentUrls = resolveTenderDocumentPaths(newTender.documents).map(filePath => buildFileServeUrl(apiUrl, filePath));
 
         await this.sendEmail(
-            'tender.updated',
+            "tender.updated",
             newTender.id as number,
             coordinatorUserId,
             `Tender Updated: ${newTender.tenderName}`,
-            'tender-major-update',
+            "tender-major-update",
             {
                 assignee: assignee.name,
                 tenderName: newTender.tenderName,
                 tenderNo: newTender.tenderNo,
-                website: newTender.websiteName || newTender.websiteLink || 'Not specified',
+                website: newTender.websiteName || newTender.websiteLink || "Not specified",
                 dueDate,
-                tenderValue: newTender.gstValues ? `₹${Number(newTender.gstValues).toLocaleString('en-IN')}` : 'Not specified',
-                tenderFees: newTender.tenderFees ? `₹${Number(newTender.tenderFees).toLocaleString('en-IN')}` : 'Not specified',
-                emd: newTender.emd ? `₹${Number(newTender.emd).toLocaleString('en-IN')}` : 'Not specified',
-                status_remark: newTender.remarks || '',
+                tenderValue: newTender.gstValues ? `₹${Number(newTender.gstValues).toLocaleString("en-IN")}` : "Not specified",
+                tenderFees: newTender.tenderFees ? `₹${Number(newTender.tenderFees).toLocaleString("en-IN")}` : "Not specified",
+                emd: newTender.emd ? `₹${Number(newTender.emd).toLocaleString("en-IN")}` : "Not specified",
+                status_remark: newTender.remarks || "",
                 coordinator: coordinatorName,
                 changed: changedFields.length > 0 || isTeamMemberChange || isTeamChange || isTenderNoChange,
                 changedFields,
@@ -1202,10 +1135,10 @@ export class TenderInfosService {
                 documentUrls,
             },
             {
-                to: [{ type: 'user', userId: newTender.teamMember }],
+                to: [{ type: "user", userId: newTender.teamMember }],
                 cc: [
-                    { type: 'role', role: 'Team Leader', teamId },
-                    { type: 'role', role: 'Admin', teamId },
+                    { type: "role", role: "Team Leader", teamId },
+                    { type: "role", role: "Admin", teamId },
                 ],
             }
         );
@@ -1214,13 +1147,7 @@ export class TenderInfosService {
     /**
      * Send tender status update email
      */
-    private async sendTenderStatusUpdateEmail(
-        tenderId: number,
-        oldStatus: string,
-        newStatus: string,
-        comment: string,
-        changedBy: number
-    ) {
+    private async sendTenderStatusUpdateEmail(tenderId: number, oldStatus: string, newStatus: string, comment: string, changedBy: number) {
         const tender = await this.findById(tenderId);
         if (!tender || !tender.teamMember) return;
 
@@ -1229,48 +1156,50 @@ export class TenderInfosService {
 
         // Get coordinator name and user ID
         const coordinatorName = await this.getCoordinatorName(tender.team);
-        const coordinatorUserId = await this.getCoordinatorUserId(tender.team)  || 8;
+        const coordinatorUserId = (await this.getCoordinatorUserId(tender.team)) || 8;
         if (!coordinatorUserId) return;
 
         // Format due date
-        const dueDate = tender.dueDate ? new Date(tender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDate = tender.dueDate
+            ? new Date(tender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
         await this.sendEmail(
-            'tender.status-updated',
+            "tender.status-updated",
             tenderId,
             coordinatorUserId,
             `Tender Status Updated: ${tender.tenderNo}`,
-            'tender-major-update',
+            "tender-major-update",
             {
-                assignee: assignee.name || 'Team Member',
-                tenderName: tender.tenderName || 'Not specified',
-                tenderNo: tender.tenderNo || 'Not specified',
-                website: tender.websiteName || tender.websiteLink || 'Not specified',
+                assignee: assignee.name || "Team Member",
+                tenderName: tender.tenderName || "Not specified",
+                tenderNo: tender.tenderNo || "Not specified",
+                website: tender.websiteName || tender.websiteLink || "Not specified",
                 dueDate,
-                tenderValue: tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString('en-IN')}` : 'Not specified',
-                tenderFees: tender.tenderFees ? `₹${Number(tender.tenderFees).toLocaleString('en-IN')}` : 'Not specified',
-                emd: tender.emd ? `₹${Number(tender.emd).toLocaleString('en-IN')}` : 'Not specified',
-                status_remark: comment || tender.remarks || '',
-                coordinator: coordinatorName || 'Coordinator',
+                tenderValue: tender.gstValues ? `₹${Number(tender.gstValues).toLocaleString("en-IN")}` : "Not specified",
+                tenderFees: tender.tenderFees ? `₹${Number(tender.tenderFees).toLocaleString("en-IN")}` : "Not specified",
+                emd: tender.emd ? `₹${Number(tender.emd).toLocaleString("en-IN")}` : "Not specified",
+                status_remark: comment || tender.remarks || "",
+                coordinator: coordinatorName || "Coordinator",
                 changed: false,
-                oldStatus: oldStatus || 'Not specified',
-                newStatus: newStatus || 'Not specified',
+                oldStatus: oldStatus || "Not specified",
+                newStatus: newStatus || "Not specified",
                 changedFields: [],
                 isTeamMemberChange: false,
                 isTeamChange: false,
                 isTenderNoChange: false,
             },
             {
-                to: [{ type: 'user', userId: tender.teamMember }],
+                to: [{ type: "user", userId: tender.teamMember }],
                 cc: [
-                    { type: 'role', role: 'Team Leader', teamId: tender.team },
-                    { type: 'role', role: 'Admin', teamId: tender.team },
+                    { type: "role", role: "Team Leader", teamId: tender.team },
+                    { type: "role", role: "Admin", teamId: tender.team },
                 ],
             }
         );
@@ -1279,28 +1208,16 @@ export class TenderInfosService {
     /**
      * Generate a unique tender name based on organization, item, and location
      */
-    async generateTenderName(
-        organizationId: number,
-        itemId: number,
-        locationId?: number
-    ): Promise<{ tenderName: string }> {
+    async generateTenderName(organizationId: number, itemId: number, locationId?: number): Promise<{ tenderName: string }> {
         // Fetch organization acronym
-        const [organization] = await this.db
-            .select({ acronym: organizations.acronym })
-            .from(organizations)
-            .where(eq(organizations.id, organizationId))
-            .limit(1);
+        const [organization] = await this.db.select({ acronym: organizations.acronym }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
 
         if (!organization?.acronym) {
             throw new NotFoundException(`Organization with ID ${organizationId} not found or has no acronym`);
         }
 
         // Fetch item name
-        const [item] = await this.db
-            .select({ name: items.name })
-            .from(items)
-            .where(eq(items.id, itemId))
-            .limit(1);
+        const [item] = await this.db.select({ name: items.name }).from(items).where(eq(items.id, itemId)).limit(1);
 
         if (!item?.name) {
             throw new NotFoundException(`Item with ID ${itemId} not found`);
@@ -1311,11 +1228,7 @@ export class TenderInfosService {
 
         // Add location name if provided
         if (locationId) {
-            const [location] = await this.db
-                .select({ name: locations.name })
-                .from(locations)
-                .where(eq(locations.id, locationId))
-                .limit(1);
+            const [location] = await this.db.select({ name: locations.name }).from(locations).where(eq(locations.id, locationId)).limit(1);
 
             if (location?.name) {
                 nameParts.push(location.name.trim());
@@ -1326,7 +1239,7 @@ export class TenderInfosService {
         nameParts.push(item.name.trim());
 
         // Build base name
-        const baseName = nameParts.join(' ');
+        const baseName = nameParts.join(" ");
 
         // Query existing tenders with names starting with baseName
         const existingTenders = await this.db
@@ -1349,21 +1262,15 @@ export class TenderInfosService {
 
     async checkTenderNameExists(tenderName: string, organization?: number, item?: number) {
         if (!tenderName || !tenderName.trim()) {
-            return { exists: false, count: 0, tenderName: '', existingTenderNames: [], suggestion: null };
+            return { exists: false, count: 0, tenderName: "", existingTenderNames: [], suggestion: null };
         }
 
         const trimmed = tenderName.trim();
         // Strip any trailing " (number)" to get the base name
-        const baseName = trimmed.replace(/\s+\(\d+\)$/, '');
+        const baseName = trimmed.replace(/\s+\(\d+\)$/, "");
         const suffixPattern = `${baseName} (%)`;
 
-        const conditions: any[] = [
-            or(
-                eq(tenderInfos.tenderName, baseName),
-                ilike(tenderInfos.tenderName, suffixPattern),
-            ),
-            eq(tenderInfos.deleteStatus, 0),
-        ];
+        const conditions: any[] = [or(eq(tenderInfos.tenderName, baseName), ilike(tenderInfos.tenderName, suffixPattern)), eq(tenderInfos.deleteStatus, 0)];
 
         if (organization) {
             conditions.push(eq(tenderInfos.organization, organization));
@@ -1396,15 +1303,12 @@ export class TenderInfosService {
 
     async checkTenderNoExists(tenderNo: string, organization?: number, item?: number) {
         if (!tenderNo || !tenderNo.trim()) {
-            return { exists: false, count: 0, tenderNo: '', existingTenders: [] };
+            return { exists: false, count: 0, tenderNo: "", existingTenders: [] };
         }
 
         const trimmed = tenderNo.trim();
 
-        const conditions: any[] = [
-            eq(tenderInfos.tenderNo, trimmed),
-            eq(tenderInfos.deleteStatus, 0),
-        ];
+        const conditions: any[] = [eq(tenderInfos.tenderNo, trimmed), eq(tenderInfos.deleteStatus, 0)];
 
         if (organization) {
             conditions.push(eq(tenderInfos.organization, organization));
@@ -1433,18 +1337,21 @@ export class TenderInfosService {
             existingTenders: rows.map(r => ({
                 tenderNo: r.tenderNo,
                 tenderName: r.tenderName,
-                teamMemberName: r.teamMemberName ?? 'Unassigned',
+                teamMemberName: r.teamMemberName ?? "Unassigned",
             })),
         };
     }
 
-    async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{
-        'under-preparation': number;
-        'did-not-bid': number;
-        'tenders-bid': number;
-        'tender-won': number;
-        'tender-lost': number;
-        'unallocated': number;
+    async getDashboardCounts(
+        user?: ValidatedUser,
+        teamId?: number
+    ): Promise<{
+        "under-preparation": number;
+        "did-not-bid": number;
+        "tenders-bid": number;
+        "tender-won": number;
+        "tender-lost": number;
+        unallocated: number;
         total: number;
     }> {
         // Base condition
@@ -1455,7 +1362,7 @@ export class TenderInfosService {
         // any role configured with canSwitchTeams: true gets team-switching access.
         const roleFilterConditions: any[] = [];
         if (user?.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -1464,7 +1371,7 @@ export class TenderInfosService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -1486,16 +1393,14 @@ export class TenderInfosService {
             roleFilterConditions.push(sql`1 = 0`); // Always false condition
         }
 
-        const baseConditions = roleFilterConditions.length > 0
-            ? and(baseCondition, ...roleFilterConditions)
-            : baseCondition;
+        const baseConditions = roleFilterConditions.length > 0 ? and(baseCondition, ...roleFilterConditions) : baseCondition;
 
         // Tab-specific status IDs using StatusCache
-        const underPreparationStatusIds = StatusCache.getIds('prep');
-        const didNotBidStatusIds = StatusCache.getIds('dnb');
-        const tendersBidStatusIds = StatusCache.getIds('bid');
-        const tenderWonStatusIds = StatusCache.getIds('won');
-        const tenderLostStatusIds = StatusCache.getIds('lost');
+        const underPreparationStatusIds = StatusCache.getIds("prep");
+        const didNotBidStatusIds = StatusCache.getIds("dnb");
+        const tendersBidStatusIds = StatusCache.getIds("bid");
+        const tenderWonStatusIds = StatusCache.getIds("won");
+        const tenderLostStatusIds = StatusCache.getIds("lost");
 
         // Single aggregated query using FILTER (WHERE ...) for each tab
         const unallocatedCondition = TenderInfosService.getUnallocatedCondition();
@@ -1515,17 +1420,13 @@ export class TenderInfosService {
             .where(baseConditions);
 
         return {
-            'under-preparation': counts?.underPreparation ?? 0,
-            'did-not-bid': counts?.didNotBid ?? 0,
-            'tenders-bid': counts?.tendersBid ?? 0,
-            'tender-won': counts?.tenderWon ?? 0,
-            'tender-lost': counts?.tenderLost ?? 0,
-            'unallocated': counts?.unallocated ?? 0,
-            total: (counts?.underPreparation ?? 0)
-                 + (counts?.didNotBid ?? 0)
-                 + (counts?.tendersBid ?? 0)
-                 + (counts?.tenderWon ?? 0)
-                 + (counts?.tenderLost ?? 0),
+            "under-preparation": counts?.underPreparation ?? 0,
+            "did-not-bid": counts?.didNotBid ?? 0,
+            "tenders-bid": counts?.tendersBid ?? 0,
+            "tender-won": counts?.tenderWon ?? 0,
+            "tender-lost": counts?.tenderLost ?? 0,
+            unallocated: counts?.unallocated ?? 0,
+            total: (counts?.underPreparation ?? 0) + (counts?.didNotBid ?? 0) + (counts?.tendersBid ?? 0) + (counts?.tenderWon ?? 0) + (counts?.tenderLost ?? 0),
         };
     }
 
@@ -1549,12 +1450,7 @@ export class TenderInfosService {
                 referenceId: emailLogs.referenceId,
             })
             .from(emailLogs)
-            .where(
-                and(
-                    eq(emailLogs.referenceType, 'tender'),
-                    eq(emailLogs.referenceId, tenderId)
-                )
-            )
+            .where(and(eq(emailLogs.referenceType, "tender"), eq(emailLogs.referenceId, tenderId)))
             .orderBy(desc(emailLogs.createdAt));
     }
 
@@ -1564,16 +1460,13 @@ export class TenderInfosService {
      * falls back gracefully to deterministic keyword classification without failing.
      */
     async classifyDocument(filePath: string): Promise<{
-        suggestedType: 'mainTender' | 'atc' | 'boq' | 'other';
+        suggestedType: "mainTender" | "atc" | "boq" | "other";
         confidence: number;
         needsConfirmation: boolean;
         reason: string;
         scores?: Record<string, number>;
     }> {
-        const volksAiUrl =
-            this.configService.get<string>('volksAi.serviceUrl') ||
-            this.configService.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
-            'http://localhost:8000';
+        const volksAiUrl = this.configService.get<string>("volksAi.serviceUrl") || this.configService.get<string>("volksAi.VOLKS_AI_SERVICE_URL") || "http://localhost:8000";
 
         try {
             let resolvedPath = filePath;
@@ -1590,19 +1483,19 @@ export class TenderInfosService {
             }
 
             const ext = path.extname(resolvedPath).toLowerCase();
-            if (ext !== '.pdf') {
+            if (ext !== ".pdf") {
                 return this.fallbackFilenameClassify(filePath);
             }
 
             const fileBuffer = await fs.promises.readFile(resolvedPath);
             const fileName = path.basename(resolvedPath);
-            const blob = new Blob([fileBuffer], { type: 'application/pdf' });
+            const blob = new Blob([fileBuffer], { type: "application/pdf" });
 
             const formData = new FormData();
-            formData.append('pdf_file', blob, fileName);
+            formData.append("pdf_file", blob, fileName);
 
             const response = await fetch(`${volksAiUrl}/classify-document`, {
-                method: 'POST',
+                method: "POST",
                 body: formData,
                 signal: AbortSignal.timeout(10000),
             });
@@ -1614,7 +1507,7 @@ export class TenderInfosService {
             }
 
             const data = (await response.json()) as {
-                suggestedType: 'mainTender' | 'atc' | 'boq' | 'other';
+                suggestedType: "mainTender" | "atc" | "boq" | "other";
                 confidence: number;
                 needsConfirmation: boolean;
                 reason: string;
@@ -1622,10 +1515,10 @@ export class TenderInfosService {
             };
 
             return {
-                suggestedType: data.suggestedType || 'other',
+                suggestedType: data.suggestedType || "other",
                 confidence: Number(data.confidence ?? 0),
                 needsConfirmation: Boolean(data.needsConfirmation),
-                reason: data.reason || 'confident',
+                reason: data.reason || "confident",
                 scores: data.scores || {},
             };
         } catch (err: unknown) {
@@ -1638,7 +1531,7 @@ export class TenderInfosService {
      * Fallback deterministic classifier based on keyword lists matching document_classifier.py
      */
     fallbackFilenameClassify(filePath: string): {
-        suggestedType: 'mainTender' | 'atc' | 'boq' | 'other';
+        suggestedType: "mainTender" | "atc" | "boq" | "other";
         confidence: number;
         needsConfirmation: boolean;
         reason: string;
@@ -1648,27 +1541,31 @@ export class TenderInfosService {
 
         // 1. BOQ (Bill of Quantities) keywords
         const boqKeywords = [
-            'boq', 'bill of quantities', 'billofquantities', 'bill_of_quantities',
-            'price schedule', 'priceschedule', 'price_schedule',
-            'schedule of rates', 'scheduleofrates', 'schedule_of_rates',
+            "boq",
+            "bill of quantities",
+            "billofquantities",
+            "bill_of_quantities",
+            "price schedule",
+            "priceschedule",
+            "price_schedule",
+            "schedule of rates",
+            "scheduleofrates",
+            "schedule_of_rates",
         ];
-        const isBoq = boqKeywords.some((kw) => lowerName.includes(kw));
+        const isBoq = boqKeywords.some(kw => lowerName.includes(kw));
 
         // 2. ATC (Additional Terms & Conditions) keywords & exclusion terms
-        const atcExcludingTerms = [
-            'mse', 'mii', 'gtc', 'rules', 'list-of-categories', 'catalog',
-            'specification', 'spec', 'drawing', 'schedule', 'boq',
-        ];
-        const atcHighPriority = ['atc', 'tendoc', 'buyer1', 'buyer_uploaded'];
-        const atcFallback = ['upload', 'shared', 'doc', 'buyer', 'resource'];
+        const atcExcludingTerms = ["mse", "mii", "gtc", "rules", "list-of-categories", "catalog", "specification", "spec", "drawing", "schedule", "boq"];
+        const atcHighPriority = ["atc", "tendoc", "buyer1", "buyer_uploaded"];
+        const atcFallback = ["upload", "shared", "doc", "buyer", "resource"];
 
-        const hasAtcExclusion = atcExcludingTerms.some((term) => lowerName.includes(term));
-        const isHighAtc = !hasAtcExclusion && atcHighPriority.some((kw) => lowerName.includes(kw));
-        const isFallbackAtc = !hasAtcExclusion && atcFallback.some((kw) => lowerName.includes(kw));
+        const hasAtcExclusion = atcExcludingTerms.some(term => lowerName.includes(term));
+        const isHighAtc = !hasAtcExclusion && atcHighPriority.some(kw => lowerName.includes(kw));
+        const isFallbackAtc = !hasAtcExclusion && atcFallback.some(kw => lowerName.includes(kw));
 
         // 3. Main Tender (NIT) hints
-        const mainTenderHints = ['nit', 'tender', 'rfp', 'invitation', 'bid_document', 'biddocument'];
-        const isMainTender = !isBoq && !isHighAtc && mainTenderHints.some((kw) => lowerName.includes(kw));
+        const mainTenderHints = ["nit", "tender", "rfp", "invitation", "bid_document", "biddocument"];
+        const isMainTender = !isBoq && !isHighAtc && mainTenderHints.some(kw => lowerName.includes(kw));
 
         const scores: Record<string, number> = {
             mainTender: isMainTender ? 85.0 : 0.0,
@@ -1678,49 +1575,49 @@ export class TenderInfosService {
 
         if (isHighAtc) {
             return {
-                suggestedType: 'atc',
+                suggestedType: "atc",
                 confidence: 95.0,
                 needsConfirmation: false,
-                reason: 'confident',
+                reason: "confident",
                 scores,
             };
         }
 
         if (isBoq) {
             return {
-                suggestedType: 'boq',
+                suggestedType: "boq",
                 confidence: 90.0,
                 needsConfirmation: false,
-                reason: 'confident',
+                reason: "confident",
                 scores,
             };
         }
 
         if (isMainTender) {
             return {
-                suggestedType: 'mainTender',
+                suggestedType: "mainTender",
                 confidence: 85.0,
                 needsConfirmation: false,
-                reason: 'confident',
+                reason: "confident",
                 scores,
             };
         }
 
         if (isFallbackAtc) {
             return {
-                suggestedType: 'atc',
+                suggestedType: "atc",
                 confidence: 60.0,
                 needsConfirmation: true,
-                reason: 'low_confidence',
+                reason: "low_confidence",
                 scores,
             };
         }
 
         return {
-            suggestedType: 'other',
+            suggestedType: "other",
             confidence: 0.0,
             needsConfirmation: true,
-            reason: 'low_confidence',
+            reason: "low_confidence",
             scores,
         };
     }

@@ -5,13 +5,7 @@ import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { FollowUpService } from "@/modules/follow-up/follow-up.service";
-import {
-    createFollowUpSchema,
-    followUpQuerySchema,
-    updateFollowUpStatusSchema,
-    type CreateFollowUpDto,
-    type UpdateFollowUpStatusDto,
-} from "@/modules/follow-up/dto";
+import { createFollowUpSchema, followUpQuerySchema, updateFollowUpStatusSchema, type CreateFollowUpDto, type UpdateFollowUpStatusDto } from "@/modules/follow-up/dto";
 import { assertLiveMailAllowed } from "@/modules/follow-up/follow-up.mail-environment";
 
 const FOLLOWUP_PERMISSION_MODULE = "shared.followups";
@@ -101,11 +95,7 @@ export class FollowUpController {
     // UPDATE (FULL FORM)
     @Put(":id")
     @CanUpdate(FOLLOWUP_PERMISSION_MODULE)
-    async update(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: Record<string, any>,
-        @CurrentUser() user: ValidatedUser
-    ) {
+    async update(@Param("id", ParseIntPipe) id: number, @Body() body: Record<string, any>, @CurrentUser() user: ValidatedUser) {
         const attachments = Array.isArray(body.attachments) ? body.attachments : [];
         const proofImage = body.proofImage ?? null;
         const dto = { ...body };

@@ -1,17 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useForm, type Resolver, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-    CheckCircle2,
-    Clock,
-    FileText,
-    Info,
-    Loader2,
-    MapPin,
-    Package,
-    Truck,
-    XCircle,
-} from "lucide-react";
+import { CheckCircle2, Clock, FileText, Info, Loader2, MapPin, Package, Truck, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -22,21 +12,9 @@ import { SelectField } from "@/components/form/SelectField";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
 import { FileUploader } from "@/components/file-upload";
 
-import {
-    useCreateCourierDispatch,
-    useUpdateCourierDispatch,
-    useUpdateCourierStatus,
-} from "@/hooks/api/useCourier";
-import {
-    COURIER_STATUS,
-    COURIER_STATUS_BADGE,
-    COURIER_STATUS_LABELS,
-    getAllowedCourierStatuses,
-} from "@/modules/shared/courier/helpers/courier.constants";
-import {
-    CourierStatusSchema,
-    type CourierStatusFormValues,
-} from "@/modules/shared/courier/helpers/courier.schema";
+import { useCreateCourierDispatch, useUpdateCourierDispatch, useUpdateCourierStatus } from "@/hooks/api/useCourier";
+import { COURIER_STATUS, COURIER_STATUS_BADGE, COURIER_STATUS_LABELS, getAllowedCourierStatuses } from "@/modules/shared/courier/helpers/courier.constants";
+import { CourierStatusSchema, type CourierStatusFormValues } from "@/modules/shared/courier/helpers/courier.schema";
 import type { Courier } from "@/modules/shared/courier/helpers/courier.types";
 
 const STATUS_ICONS: Record<number, React.ElementType> = {
@@ -61,10 +39,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
 
     const allStatuses = useMemo(() => Object.values(COURIER_STATUS), []);
 
-    const allowedStatuses = useMemo(
-        () => getAllowedCourierStatuses(courier.status),
-        [courier.status]
-    );
+    const allowedStatuses = useMemo(() => getAllowedCourierStatuses(courier.status), [courier.status]);
 
     const defaultStatus = courier.status;
 
@@ -103,10 +78,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
     const isDelivered = status === COURIER_STATUS.DELIVERED && !isCurrentStatus;
     const canSubmit = !isCurrentStatus && allowedStatuses.includes(status);
 
-    const isSubmitting =
-        createDispatchMutation.isPending ||
-        updateDispatchMutation.isPending ||
-        statusMutation.isPending;
+    const isSubmitting = createDispatchMutation.isPending || updateDispatchMutation.isPending || statusMutation.isPending;
 
     const handleSubmit: SubmitHandler<CourierStatusFormValues> = async values => {
         const targetStatus = Number(values.status);
@@ -151,9 +123,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                         <label className="text-sm font-medium leading-none">Choose Status</label>
                         <span className="text-xs text-muted-foreground">
                             Current:{" "}
-                            <Badge variant={COURIER_STATUS_BADGE[courier.status] ?? "outline"}>
-                                {COURIER_STATUS_LABELS[courier.status] ?? `Status ${courier.status}`}
-                            </Badge>
+                            <Badge variant={COURIER_STATUS_BADGE[courier.status] ?? "outline"}>{COURIER_STATUS_LABELS[courier.status] ?? `Status ${courier.status}`}</Badge>
                         </span>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
@@ -181,9 +151,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                                         <Badge variant={selected ? "success" : "secondary"} className="rounded-full p-2">
                                             <Icon className="h-3 w-3" />
                                         </Badge>
-                                        <div className="font-medium text-sm">
-                                            {COURIER_STATUS_LABELS[optionStatus] ?? `Status ${optionStatus}`}
-                                        </div>
+                                        <div className="font-medium text-sm">{COURIER_STATUS_LABELS[optionStatus] ?? `Status ${optionStatus}`}</div>
                                         {isCurrent && (
                                             <Badge variant="outline" className="text-[10px]">
                                                 Current
@@ -197,14 +165,10 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                     {allowedStatuses.length === 0 && (
                         <div className="rounded-lg border border-muted-foreground/20 bg-muted/40 p-3 flex items-start gap-2">
                             <Info className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                            <p className="text-sm text-muted-foreground">
-                                No status changes are available from the current status.
-                            </p>
+                            <p className="text-sm text-muted-foreground">No status changes are available from the current status.</p>
                         </div>
                     )}
-                    {form.formState.errors.status && (
-                        <p className="text-sm text-destructive mt-1">{form.formState.errors.status.message}</p>
-                    )}
+                    {form.formState.errors.status && <p className="text-sm text-destructive mt-1">{form.formState.errors.status.message}</p>}
                 </div>
 
                 <ConditionalSection show={isDispatch}>
@@ -213,15 +177,11 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                             <Truck className="h-5 w-5 text-primary" />
                             <h4 className="font-semibold text-base">Dispatch Details</h4>
                         </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Record courier pickup and docket information
-                        </p>
+                        <p className="text-sm text-muted-foreground -mt-2">Record courier pickup and docket information</p>
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <FieldWrapper control={form.control} name="courierProvider" label="Courier Provider">
-                                {field => (
-                                    <Input {...field} placeholder="e.g., BlueDart, DTDC, FedEx" disabled={isSubmitting} />
-                                )}
+                                {field => <Input {...field} placeholder="e.g., BlueDart, DTDC, FedEx" disabled={isSubmitting} />}
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name="pickupDate" label="Pickup Date & Time">
@@ -229,9 +189,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name="docketNo" label="Docket No">
-                                {field => (
-                                    <Input {...field} placeholder="Enter docket/AWB number" disabled={isSubmitting} />
-                                )}
+                                {field => <Input {...field} placeholder="Enter docket/AWB number" disabled={isSubmitting} />}
                             </FieldWrapper>
                         </div>
 
@@ -256,9 +214,7 @@ export function CourierStatusForm({ courier, onSuccess, onCancel }: CourierStatu
                             <MapPin className="h-5 w-5 text-primary" />
                             <h4 className="font-semibold text-base">Delivery Confirmation</h4>
                         </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Capture delivery proof and timing
-                        </p>
+                        <p className="text-sm text-muted-foreground -mt-2">Capture delivery proof and timing</p>
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <FieldWrapper control={form.control} name="deliveryDate" label="Delivery Date & Time">

@@ -66,12 +66,7 @@ export interface PublicWoBasicDetailEntity {
     updatedAt: string;
 }
 
-export type PublicNotificationEntity =
-    | PublicPaymentRequestEntity
-    | PublicOrderEntity
-    | PublicVendorWorkOrderEntity
-    | PublicTenderEntity
-    | PublicWoBasicDetailEntity;
+export type PublicNotificationEntity = PublicPaymentRequestEntity | PublicOrderEntity | PublicVendorWorkOrderEntity | PublicTenderEntity | PublicWoBasicDetailEntity;
 
 export interface PublicNotificationResponse {
     type: "pr" | "po" | "tender" | "vwo" | "wobd";

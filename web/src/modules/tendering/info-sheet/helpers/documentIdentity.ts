@@ -6,8 +6,8 @@ export interface DocumentIdentityCheck {
     atcDocumentNumber: string | null;
     /** true = numbers agree, false = they differ, null = could not be verified. */
     match: boolean | null;
-    status: 'match' | 'mismatch' | 'unverifiable' | 'no_atc' | 'same_document';
-    basis: 'gem_bid_number' | 'tender_number' | null;
+    status: "match" | "mismatch" | "unverifiable" | "no_atc" | "same_document";
+    basis: "gem_bid_number" | "tender_number" | null;
     mainNumbersFound: Record<string, number>;
     atcNumbersFound: Record<string, number>;
 }
@@ -24,7 +24,7 @@ export interface IdentityMismatchBanner {
 export function getIdentityMismatchBanner(check?: DocumentIdentityCheck | null): IdentityMismatchBanner | null {
     if (!check || check.match !== false) return null;
     return {
-        mainDocumentNumber: check.mainDocumentNumber ?? 'not found',
-        atcDocumentNumber: check.atcDocumentNumber ?? 'not found',
+        mainDocumentNumber: check.mainDocumentNumber ?? "not found",
+        atcDocumentNumber: check.atcDocumentNumber ?? "not found",
     };
 }

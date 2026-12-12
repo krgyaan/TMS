@@ -19,10 +19,10 @@ export interface FdrDashboardCounts {
     rejected: number;
     returned: number;
     cancelled: number;
-    'bg-linked': number;
+    "bg-linked": number;
     bg: number;
-    'other-security': number;
+    "other-security": number;
     emd: number;
-    'security-deposit': number;
+    "security-deposit": number;
     total: number;
 }

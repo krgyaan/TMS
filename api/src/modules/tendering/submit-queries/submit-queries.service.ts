@@ -1,19 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, desc, asc, sql, and, or, ilike, SQL } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { ClientDirectorySyncService } from '@/modules/shared/client-directory/client-directory-sync.service';
-import { CreateSubmitQueriesDto, UpdateSubmitQueriesDto, ClientContact, QueryListItem } from './dto/submit-queries.dto';
-import { submitQueries, submitQueriesLists } from '@/db/schemas/tendering/submit-queries.schema';
-import { tenderInfos, teams, userProfiles, users } from '@/db/schemas';
-import { EmailService } from '../../email/email.service';
-import { RecipientResolver } from '../../email/recipient.resolver';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, desc, asc, sql, and, or, ilike, SQL } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { ClientDirectorySyncService } from "@/modules/shared/client-directory/client-directory-sync.service";
+import { CreateSubmitQueriesDto, UpdateSubmitQueriesDto, ClientContact, QueryListItem } from "./dto/submit-queries.dto";
+import { submitQueries, submitQueriesLists } from "@/db/schemas/tendering/submit-queries.schema";
+import { tenderInfos, teams, userProfiles, users } from "@/db/schemas";
+import { EmailService } from "../../email/email.service";
+import { RecipientResolver } from "../../email/recipient.resolver";
 
 export type SubmitQueriesFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -34,7 +34,7 @@ export class SubmitQueriesService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly emailService: EmailService,
         private readonly recipientResolver: RecipientResolver,
-        private readonly clientDirectorySyncService: ClientDirectorySyncService,
+        private readonly clientDirectorySyncService: ClientDirectorySyncService
     ) {}
 
     // Map create DTO to database insert values
@@ -88,19 +88,14 @@ export class SubmitQueriesService {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
+        const sortOrder = filters?.sortOrder ?? "desc";
         const search = filters?.search?.trim();
 
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+        const orderFn = sortOrder === "desc" ? desc : asc;
 
         const conditions: (SQL<any> | undefined)[] = [];
         if (search) {
-            conditions.push(
-                or(
-                    ilike(tenderInfos.tenderName, `%${search}%`),
-                    ilike(tenderInfos.tenderNo, `%${search}%`),
-                ),
-            );
+            conditions.push(or(ilike(tenderInfos.tenderName, `%${search}%`), ilike(tenderInfos.tenderNo, `%${search}%`)));
         }
         const whereClause = conditions.length > 0 ? and(...conditions.filter(Boolean)) : undefined;
 
@@ -131,14 +126,14 @@ export class SubmitQueriesService {
 
         // Fetch queries for each submit_queries record
         const data = await Promise.all(
-            rows.map(async (row) => {
+            rows.map(async row => {
                 const queries = await this.db
                     .select()
                     .from(submitQueriesLists)
                     .where(eq(submitQueriesLists.submitQueriesId, BigInt(row.id)));
 
                 return this.mapRowToResponse(row, queries);
-            }),
+            })
         );
 
         return {
@@ -210,18 +205,15 @@ export class SubmitQueriesService {
     }
 
     async create(data: CreateSubmitQueriesDto) {
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             // Insert main record
             const insertValues = this.mapCreateToDb(data);
-            const [inserted] = await tx
-                .insert(submitQueries)
-                .values(insertValues)
-                .returning({ id: submitQueries.id });
+            const [inserted] = await tx.insert(submitQueries).values(insertValues).returning({ id: submitQueries.id });
 
             // Insert query list items
             if (data.queries && data.queries.length > 0) {
                 const now = new Date();
-                const queryListValues = data.queries.map((q) => ({
+                const queryListValues = data.queries.map(q => ({
                     submitQueriesId: BigInt(inserted.id),
                     pageNo: q.pageNo,
                     clauseNo: q.clauseNo,
@@ -242,21 +234,17 @@ export class SubmitQueriesService {
         // Sync to client directory
         if (data.clientContacts?.length) {
             await this.clientDirectorySyncService.syncToClientDirectory(
-                data.clientContacts.map((c) => ({
+                data.clientContacts.map(c => ({
                     name: c.client_name,
                     email: c.client_email,
                     phone: c.client_phone,
                     org: c.client_org,
-                })),
+                }))
             );
         }
 
         // Trigger email notification
-        const [tender] = await this.db
-            .select({ teamMember: tenderInfos.teamMember })
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, result.tenderId))
-            .limit(1);
+        const [tender] = await this.db.select({ teamMember: tenderInfos.teamMember }).from(tenderInfos).where(eq(tenderInfos.id, result.tenderId)).limit(1);
 
         if (tender && tender.teamMember) {
             await this.sendMail(result.id, tender.teamMember);
@@ -266,13 +254,9 @@ export class SubmitQueriesService {
     }
 
     async update(id: number, data: UpdateSubmitQueriesDto) {
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             // Check if record exists
-            const [existing] = await tx
-                .select({ id: submitQueries.id })
-                .from(submitQueries)
-                .where(eq(submitQueries.id, id))
-                .limit(1);
+            const [existing] = await tx.select({ id: submitQueries.id }).from(submitQueries).where(eq(submitQueries.id, id)).limit(1);
 
             if (!existing) {
                 throw new NotFoundException(`Submit Query with ID ${id} not found`);
@@ -280,22 +264,17 @@ export class SubmitQueriesService {
 
             // Update main record
             const updateValues = this.mapUpdateToDb(data);
-            await tx
-                .update(submitQueries)
-                .set(updateValues)
-                .where(eq(submitQueries.id, id));
+            await tx.update(submitQueries).set(updateValues).where(eq(submitQueries.id, id));
 
             // Update queries if provided
             if (data.queries !== undefined) {
                 // Delete existing queries
-                await tx
-                    .delete(submitQueriesLists)
-                    .where(eq(submitQueriesLists.submitQueriesId, BigInt(id)));
+                await tx.delete(submitQueriesLists).where(eq(submitQueriesLists.submitQueriesId, BigInt(id)));
 
                 // Insert new queries
                 if (data.queries.length > 0) {
                     const now = new Date();
-                    const queryListValues = data.queries.map((q) => ({
+                    const queryListValues = data.queries.map(q => ({
                         submitQueriesId: BigInt(id),
                         pageNo: q.pageNo,
                         clauseNo: q.clauseNo,
@@ -317,21 +296,17 @@ export class SubmitQueriesService {
         // Sync to client directory
         if (data.clientContacts?.length) {
             await this.clientDirectorySyncService.syncToClientDirectory(
-                data.clientContacts.map((c) => ({
+                data.clientContacts.map(c => ({
                     name: c.client_name,
                     email: c.client_email,
                     phone: c.client_phone,
                     org: c.client_org,
-                })),
+                }))
             );
         }
 
         // Trigger email notification
-        const [tender] = await this.db
-            .select({ teamMember: tenderInfos.teamMember })
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, result.tenderId))
-            .limit(1);
+        const [tender] = await this.db.select({ teamMember: tenderInfos.teamMember }).from(tenderInfos).where(eq(tenderInfos.id, result.tenderId)).limit(1);
 
         if (tender && tender.teamMember) {
             await this.sendMail(result.id, tender.teamMember);
@@ -341,10 +316,7 @@ export class SubmitQueriesService {
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(submitQueries)
-            .where(eq(submitQueries.id, id))
-            .returning({ id: submitQueries.id });
+        const [row] = await this.db.delete(submitQueries).where(eq(submitQueries.id, id)).returning({ id: submitQueries.id });
 
         if (!row) {
             throw new NotFoundException(`Submit Query with ID ${id} not found`);
@@ -360,17 +332,17 @@ export class SubmitQueriesService {
             .limit(1)
             .then(rows => rows[0]);
 
-        if (!tender) throw new NotFoundException('Tender not found');
+        if (!tender) throw new NotFoundException("Tender not found");
 
         // Resolve DC Team recipients
         const dcTeam = await this.db
             .select({ id: teams.id })
             .from(teams)
-            .where(eq(teams.name, 'DC'))
+            .where(eq(teams.name, "DC"))
             .limit(1)
             .then(rows => rows[0]);
 
-        if (!dcTeam) throw new NotFoundException('DC Team not found');
+        if (!dcTeam) throw new NotFoundException("DC Team not found");
 
         const [admin, tl, coord] = await Promise.all([
             this.recipientResolver.getTeamAdmin(dcTeam.id),
@@ -394,21 +366,21 @@ export class SubmitQueriesService {
             .limit(1)
             .then(rows => rows[0]);
 
-        const to = [{ type: 'emails', emails: sub.clientContacts.map(c => c.client_email).filter(Boolean) as string[] }] as any;
+        const to = [{ type: "emails", emails: sub.clientContacts.map(c => c.client_email).filter(Boolean) as string[] }] as any;
 
-        if (!to[0].emails.length) throw new Error('No client emails found to send to');
+        if (!to[0].emails.length) throw new Error("No client emails found to send to");
 
         return await this.emailService.sendTenderEmail({
             tenderId: tender.id,
             fromUserId,
             to,
-            cc: [{ type: 'emails', emails: cc }] as any,
+            cc: [{ type: "emails", emails: cc }] as any,
             // Clarifications needed - Tender No.
             subject: `Clarifications needed - ${tender.tenderNo}`,
-            template: 'tender-submit-query',
+            template: "tender-submit-query",
             data: {
                 tender_no: tender.tenderNo,
-                date: new Date().toLocaleDateString('en-IN'),
+                date: new Date().toLocaleDateString("en-IN"),
                 queries: sub.queries.map(q => ({
                     page_no: q.pageNo,
                     clause_no: q.clauseNo,
@@ -417,14 +389,14 @@ export class SubmitQueriesService {
                     requested_statement: q.requestedStatement,
                 })),
                 client_details: {
-                    name: sub.clientContacts[0]?.client_name || 'Sir/Madam',
+                    name: sub.clientContacts[0]?.client_name || "Sir/Madam",
                 },
-                assignee: assignee?.name || 'Tender Executive',
-                te_mobile: assignee?.phone || '',
-                te_email: assignee?.email || '',
-                ve_address: 'B1/D8 2nd Floor, Mohan Cooperative Industrial Estate, New Delhi 110044',
+                assignee: assignee?.name || "Tender Executive",
+                te_mobile: assignee?.phone || "",
+                te_email: assignee?.email || "",
+                ve_address: "B1/D8 2nd Floor, Mohan Cooperative Industrial Estate, New Delhi 110044",
             },
-            eventType: 'Submit Query Sent',
+            eventType: "Submit Query Sent",
         });
     }
 }

@@ -12,17 +12,17 @@ const AssetShowPage = lazy(() => import("@/modules/hrms/assets/AssetShowPage"));
 const AssetStatusPage = lazy(() => import("@/modules/hrms/assets/AssetStatusPage"));
 const MyAssetsListPage = lazy(() => import("@/modules/hrms/assets/MyAssetsListPage"));
 
-const OnboardingDashboard = lazy(() => import('@/modules/hrms/onboarding/OnboardingDashboard'));
-const CandidateDetailPage = lazy(() => import('@/modules/hrms/onboarding/CandidateDetailPage'));
-const ProfileDetailsDashboard = lazy(() => import('@/modules/hrms/onboarding/ProfileDetailsDashboard'));
-const DocumentDashboard = lazy(() => import('@/modules/hrms/onboarding/DocumentDashboard'));
-const InductionDashboard = lazy(() => import('@/modules/hrms/induction/InductionDashboard'))
-const InductionDetailsPage = lazy(() => import('@/modules/hrms/induction/InductionDetailsPage'))
-const InductionWorkDetailsPage = lazy(() => import('@/modules/hrms/induction/InductionWorkDetailsPage'))
+const OnboardingDashboard = lazy(() => import("@/modules/hrms/onboarding/OnboardingDashboard"));
+const CandidateDetailPage = lazy(() => import("@/modules/hrms/onboarding/CandidateDetailPage"));
+const ProfileDetailsDashboard = lazy(() => import("@/modules/hrms/onboarding/ProfileDetailsDashboard"));
+const DocumentDashboard = lazy(() => import("@/modules/hrms/onboarding/DocumentDashboard"));
+const InductionDashboard = lazy(() => import("@/modules/hrms/induction/InductionDashboard"));
+const InductionDetailsPage = lazy(() => import("@/modules/hrms/induction/InductionDetailsPage"));
+const InductionWorkDetailsPage = lazy(() => import("@/modules/hrms/induction/InductionWorkDetailsPage"));
 
-const TrainingDashboard = lazy(() => import('@/modules/hrms/training/TrainingDashboard'))
-const UploadVideo = lazy(() => import("@/modules/hrms/training/components/UploadVideo"))
-const AssignCoursePage = lazy(() => import("@/modules/hrms/training/AssignCoursePage"))
+const TrainingDashboard = lazy(() => import("@/modules/hrms/training/TrainingDashboard"));
+const UploadVideo = lazy(() => import("@/modules/hrms/training/components/UploadVideo"));
+const AssignCoursePage = lazy(() => import("@/modules/hrms/training/AssignCoursePage"));
 
 // Complaints (admin)
 const ComplaintListPage = lazy(() => import("@/modules/hrms/complaints/ComplaintListPage"));
@@ -35,7 +35,6 @@ const OfficeInventoryPage = lazy(() => import("@/modules/hrms/office-inventory/O
 // Recruitment
 const RecruitmentPage = lazy(() => import("@/modules/hrms/recruitment/RecruitmentPage"));
 
-
 export default function HrmsRoutes() {
     return (
         <Routes>
@@ -46,12 +45,12 @@ export default function HrmsRoutes() {
             <Route path="onboarding/candidate/:id" element={<CandidateDetailPage />} />
             <Route path="onboarding/profile-details" element={<ProfileDetailsDashboard />} />
             <Route path="onboarding/documents" element={<DocumentDashboard />} />
-            <Route path="onboarding/induction" element={<InductionDashboard />}/>
+            <Route path="onboarding/induction" element={<InductionDashboard />} />
             <Route path="onboarding/induction/:id" element={<InductionDetailsPage />} />
             <Route path="onboarding/induction/:id/work-details" element={<InductionWorkDetailsPage />} />
-            
+
             <Route path="assets/my" element={<MyAssetsListPage />} />
-            
+
             <Route path="admin/assets" element={<AssetListPage />} />
             <Route path="admin/assets/create" element={<AssetCreatePage />} />
             <Route path="admin/assets/view/:id" element={<AssetShowPage />} />
@@ -59,15 +58,12 @@ export default function HrmsRoutes() {
             <Route path="admin/assets/edit/:id" element={<AssetEditPage />} />
 
             <Route path="training" element={<TrainingDashboard />} />
-            <Route path="training/upload-video" element={ <UploadVideo />} />
+            <Route path="training/upload-video" element={<UploadVideo />} />
             <Route path="training/assign-course" element={<AssignCoursePage />} />
 
             <Route path="complaints" element={<ComplaintListPage />} />
             <Route path="complaints/create" element={<ComplaintCreatePage redirectTo="/hrms/complaints" />} />
-            <Route
-                path="complaints/:id/view"
-                element={<ComplaintViewPage backTo="/hrms/complaints" backLabel="Back to Complaints" />}
-            />
+            <Route path="complaints/:id/view" element={<ComplaintViewPage backTo="/hrms/complaints" backLabel="Back to Complaints" />} />
 
             <Route path="office-inventory" element={<OfficeInventoryPage />} />
             <Route path="recruitment" element={<RecruitmentPage />} />

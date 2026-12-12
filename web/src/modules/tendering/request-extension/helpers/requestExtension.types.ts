@@ -1,11 +1,11 @@
-import { z } from 'zod';
-import { RequestExtensionFormSchema } from './requestExtension.schema';
+import { z } from "zod";
+import { RequestExtensionFormSchema } from "./requestExtension.schema";
 
 export interface Client {
-  org: string;
-  name: string;
-  email: string;
-  phone?: string;
+    org: string;
+    name: string;
+    email: string;
+    phone?: string;
 }
 
 // Form Values Type

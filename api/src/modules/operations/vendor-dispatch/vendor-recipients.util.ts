@@ -20,8 +20,7 @@ export function readRecipientStore(value: unknown): VendorRecipientStore {
     if (!value || typeof value !== "object") return emptyRecipientStore();
 
     const store = value as { tl?: unknown; accounts?: unknown };
-    const readGroup = (group: unknown): string[] =>
-        Array.isArray(group) ? group.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : [];
+    const readGroup = (group: unknown): string[] => (Array.isArray(group) ? group.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : []);
 
     return { tl: readGroup(store.tl), accounts: readGroup(store.accounts) };
 }

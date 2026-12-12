@@ -1,35 +1,32 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { useMemo } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, Edit, FileX2, Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useRequestExtensions } from '@/hooks/api/useRequestExtension';
-import type { RequestExtensionListRow } from './helpers/requestExtension.types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { useMemo } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, Edit, FileX2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import { useRequestExtensions } from "@/hooks/api/useRequestExtension";
+import type { RequestExtensionListRow } from "./helpers/requestExtension.types";
 
 const RequestExtensionListPage = () => {
-    const {
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'request-extensions',
-        defaultTab: '' as '',
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "request-extensions",
+        defaultTab: "" as const,
     });
     const navigate = useNavigate();
 
-    const { data: apiResponse, isLoading: loading, error } = useRequestExtensions(
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+    } = useRequestExtensions(
         {
             page: pagination.pageIndex + 1,
             limit: pagination.pageSize,
@@ -44,13 +41,13 @@ const RequestExtensionListPage = () => {
     const requestExtensionActions: ActionItem<RequestExtensionListRow>[] = useMemo(
         () => [
             {
-                label: 'View',
-                onClick: (row) => navigate(paths.tendering.requestExtensionView(row.tenderId, row.id)),
+                label: "View",
+                onClick: row => navigate(paths.tendering.requestExtensionView(row.tenderId, row.id)),
                 icon: <Eye className="h-4 w-4" />,
             },
             {
-                label: 'Edit',
-                onClick: (row) => navigate(paths.tendering.requestExtensionEdit(row.tenderId, row.id)),
+                label: "Edit",
+                onClick: row => navigate(paths.tendering.requestExtensionEdit(row.tenderId, row.id)),
                 icon: <Edit className="h-4 w-4" />,
             },
         ],
@@ -60,66 +57,65 @@ const RequestExtensionListPage = () => {
     const colDefs = useMemo<ColDef<RequestExtensionListRow>[]>(
         () => [
             {
-                field: 'tenderName',
-                colId: 'tenderName',
-                headerName: 'Tender Name',
+                field: "tenderName",
+                colId: "tenderName",
+                headerName: "Tender Name",
                 flex: 1,
                 width: 100,
                 maxWidth: 160,
-                valueGetter: (params) => params.data?.tenderName ?? '—',
+                valueGetter: params => params.data?.tenderName ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'tenderNo',
-                colId: 'tenderNo',
-                headerName: 'Tender No.',
+                field: "tenderNo",
+                colId: "tenderNo",
+                headerName: "Tender No.",
                 flex: 1.5,
                 width: 100,
                 maxWidth: 160,
-                valueGetter: (params) => params.data?.tenderNo ?? '—',
+                valueGetter: params => params.data?.tenderNo ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'days',
-                colId: 'days',
-                headerName: 'Days of Extension',
+                field: "days",
+                colId: "days",
+                headerName: "Days of Extension",
                 flex: 1,
                 width: 90,
                 maxWidth: 120,
-                valueGetter: (params) => params.data?.days ?? '—',
+                valueGetter: params => params.data?.days ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'reason',
-                colId: 'reason',
-                headerName: 'Reason for Extension',
+                field: "reason",
+                colId: "reason",
+                headerName: "Reason for Extension",
                 flex: 1,
                 width: 250,
-                valueGetter: (params) => params.data?.reason ?? '—',
+                valueGetter: params => params.data?.reason ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'createdAt',
-                colId: 'createdAt',
-                headerName: 'Requested On',
+                field: "createdAt",
+                colId: "createdAt",
+                headerName: "Requested On",
                 flex: 1,
                 width: 100,
                 maxWidth: 150,
-                cellRenderer: (params: { data?: RequestExtensionListRow }) =>
-                    params.data?.createdAt ? formatDateTime(params.data.createdAt) : '—',
+                cellRenderer: (params: { data?: RequestExtensionListRow }) => (params.data?.createdAt ? formatDateTime(params.data.createdAt) : "—"),
                 sortable: true,
                 filter: true,
             },
             {
-                headerName: 'Actions',
+                headerName: "Actions",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(requestExtensionActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 80,
             },
         ],
@@ -156,9 +152,7 @@ const RequestExtensionListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load Request Extension list. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load Request Extension list. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -171,9 +165,7 @@ const RequestExtensionListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Request Extension</CardTitle>
-                        <CardDescription className="mt-2">
-                            Manage Request Extension entries
-                        </CardDescription>
+                        <CardDescription className="mt-2">Manage Request Extension entries</CardDescription>
                     </div>
                 </div>
             </CardHeader>
@@ -182,22 +174,14 @@ const RequestExtensionListPage = () => {
                     <div></div>
                     <div className="relative flex-1 max-w-sm">
                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="pl-8"
-                        />
+                        <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                     </div>
                 </div>
                 {rows.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileX2 className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No Extension Request entries</p>
-                        <p className="text-sm mt-2">
-                            Create a Request Extension entry using the button associated with tender on tender dashboard.
-                        </p>
+                        <p className="text-sm mt-2">Create a Request Extension entry using the button associated with tender on tender dashboard.</p>
                     </div>
                 ) : (
                     <DataTable
@@ -219,8 +203,7 @@ const RequestExtensionListPage = () => {
                                 resizable: true,
                             },
                             onSortChanged: handleSortChanged,
-                            overlayNoRowsTemplate:
-                                '<span style="padding: 10px; text-align: center;">No Request Extension entries found</span>',
+                            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No Request Extension entries found</span>',
                         }}
                     />
                 )}

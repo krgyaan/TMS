@@ -2,13 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type Resolver } from "react-hook-form";
-import {
-    AlertTriangle,
-    FileText,
-    MessageSquare,
-    Plus,
-    ShieldAlert,
-} from "lucide-react";
+import { AlertTriangle, FileText, MessageSquare, Plus, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,11 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DateInput } from "@/components/form/DateInput";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { NumberInput } from "@/components/form/NumberInput";
-import {
-    Combobox,
-    SelectField,
-    type SelectOption,
-} from "@/components/form/SelectField";
+import { Combobox, SelectField, type SelectOption } from "@/components/form/SelectField";
 import {
     CLOSURE_FINAL_STATUSES,
     DEFAULT_DOCUMENT_CHECKLIST,
@@ -58,15 +48,7 @@ import type {
     WhatsAppTemplate,
 } from "../types";
 import type { useRecruitmentMutations } from "../useRecruitment";
-import {
-    buildEntityByIdMap,
-    buildWaMeUrl,
-    calculateReferralPaymentDueDate,
-    checkStepGateStatus,
-    formatDdMmYyyy,
-    interpolateWhatsAppTemplate,
-    todayIsoDate,
-} from "../utils";
+import { buildEntityByIdMap, buildWaMeUrl, calculateReferralPaymentDueDate, checkStepGateStatus, formatDdMmYyyy, interpolateWhatsAppTemplate, todayIsoDate } from "../utils";
 import { RatingInput } from "./RatingInput";
 import { SideDrawerForm } from "./SideDrawerForm";
 import { StatusPill } from "./StatusPill";
@@ -163,13 +145,7 @@ const ReferralFormSchema = z.object({
 type ReferralFormValues = z.infer<typeof ReferralFormSchema>;
 
 const ClosureFormSchema = z.object({
-    finalStatus: z.enum([
-        "Joined",
-        "Rejected",
-        "Offer Declined",
-        "Position Closed",
-        "Did Not Join",
-    ]),
+    finalStatus: z.enum(["Joined", "Rejected", "Offer Declined", "Position Closed", "Did Not Join"]),
     closingRemarks: z.string().min(1, { message: "Closing Remarks are required" }),
 });
 
@@ -197,9 +173,7 @@ export function CandidateStageDrawers({
 }: CandidateStageDrawersProps) {
     const [formError, setFormError] = useState<string | null>(null);
     const [offerFileName, setOfferFileName] = useState<string | null>(null);
-    const [checklist, setChecklist] = useState<DocumentChecklistItem[]>(
-        DEFAULT_DOCUMENT_CHECKLIST
-    );
+    const [checklist, setChecklist] = useState<DocumentChecklistItem[]>(DEFAULT_DOCUMENT_CHECKLIST);
     const [newDocLabel, setNewDocLabel] = useState("");
     const [selectedTemplateId, setSelectedTemplateId] = useState("");
     const [whatsAppBody, setWhatsAppBody] = useState("");
@@ -276,13 +250,9 @@ export function CandidateStageDrawers({
         },
     });
 
-    const activeCandidate =
-        "candidate" in drawer && drawer.candidate ? drawer.candidate : null;
+    const activeCandidate = "candidate" in drawer && drawer.candidate ? drawer.candidate : null;
 
-    const vacanciesById = useMemo(
-        () => buildEntityByIdMap(vacancies),
-        [vacancies]
-    );
+    const vacanciesById = useMemo(() => buildEntityByIdMap(vacancies), [vacancies]);
 
     const { templatesById, templatesByTitle, templatesByTargetStatus } = useMemo(() => {
         const byId = new Map<string, WhatsAppTemplate>();
@@ -300,48 +270,26 @@ export function CandidateStageDrawers({
         };
     }, [whatsappTemplates]);
 
-    const candidateVacancy = useMemo(
-        () =>
-            activeCandidate
-                ? vacanciesById.get(activeCandidate.vacancyId) ?? null
-                : null,
-        [activeCandidate, vacanciesById]
-    );
+    const candidateVacancy = useMemo(() => (activeCandidate ? (vacanciesById.get(activeCandidate.vacancyId) ?? null) : null), [activeCandidate, vacanciesById]);
 
     const activeRound: InterviewRound | null =
-        drawer.type === "step-4-hr"
-            ? "HR"
-            : drawer.type === "step-5-technical"
-              ? "Technical"
-              : drawer.type === "step-6-director"
-                ? "Director"
-                : null;
+        drawer.type === "step-4-hr" ? "HR" : drawer.type === "step-5-technical" ? "Technical" : drawer.type === "step-6-director" ? "Director" : null;
 
     // Gate check for Steps 4..8 (Section 6 & Section 8)
     const gateInfo = useMemo(() => {
         if (!activeCandidate) return { allowed: true, reasonIfGated: "" };
-        if (drawer.type === "step-4-hr")
-            return checkStepGateStatus(activeCandidate, 4);
-        if (drawer.type === "step-5-technical")
-            return checkStepGateStatus(activeCandidate, 5);
-        if (drawer.type === "step-6-director")
-            return checkStepGateStatus(activeCandidate, 6);
-        if (drawer.type === "step-7-offer")
-            return checkStepGateStatus(activeCandidate, 7);
-        if (drawer.type === "step-8-joining")
-            return checkStepGateStatus(activeCandidate, 8);
+        if (drawer.type === "step-4-hr") return checkStepGateStatus(activeCandidate, 4);
+        if (drawer.type === "step-5-technical") return checkStepGateStatus(activeCandidate, 5);
+        if (drawer.type === "step-6-director") return checkStepGateStatus(activeCandidate, 6);
+        if (drawer.type === "step-7-offer") return checkStepGateStatus(activeCandidate, 7);
+        if (drawer.type === "step-8-joining") return checkStepGateStatus(activeCandidate, 8);
         return { allowed: true, reasonIfGated: "" };
     }, [drawer.type, activeCandidate]);
 
     useEffect(() => {
         setFormError(null);
 
-        if (
-            (drawer.type === "step-4-hr" ||
-                drawer.type === "step-5-technical" ||
-                drawer.type === "step-6-director") &&
-            activeRound
-        ) {
+        if ((drawer.type === "step-4-hr" || drawer.type === "step-5-technical" || drawer.type === "step-6-director") && activeRound) {
             const c = drawer.candidate;
             const vac = vacanciesById.get(c.vacancyId);
             const existing = c.interviews.find(i => i.round === activeRound);
@@ -351,17 +299,11 @@ export function CandidateStageDrawers({
                 (activeRound === "HR"
                     ? c.assignedHr || hrOptions[0] || "Mamta (MK - HR)"
                     : activeRound === "Technical"
-                      ? vac?.reportingTo ||
-                        employeeOptions[0] ||
-                        "Rajesh Menon (TL - HVAC)"
+                      ? vac?.reportingTo || employeeOptions[0] || "Rajesh Menon (TL - HVAC)"
                       : directorOptions[0] || "Arvind Pairan (Director)");
 
             const existingDecision =
-                activeRound === "HR"
-                    ? existing?.hrRecommendation || ""
-                    : activeRound === "Technical"
-                      ? existing?.technicalRecommendation || ""
-                      : existing?.directorDecision || "";
+                activeRound === "HR" ? existing?.hrRecommendation || "" : activeRound === "Technical" ? existing?.technicalRecommendation || "" : existing?.directorDecision || "";
 
             interviewForm.reset({
                 interviewDate: existing?.interviewDate || todayIsoDate(),
@@ -380,10 +322,7 @@ export function CandidateStageDrawers({
             });
         } else if (drawer.type === "step-7-offer") {
             const c = drawer.candidate;
-            setOfferFileName(
-                c.offer?.offerLetterFileName ||
-                    `Offer_Letter_${c.candidateCode}_${c.candidateName.replace(/\s+/g, "_")}.pdf`
-            );
+            setOfferFileName(c.offer?.offerLetterFileName || `Offer_Letter_${c.candidateCode}_${c.candidateName.replace(/\s+/g, "_")}.pdf`);
             offerForm.reset({
                 offeredPosition: c.offer?.offeredPosition || c.appliedRole,
                 offeredSalary: c.offer?.offeredSalary ?? null,
@@ -396,20 +335,11 @@ export function CandidateStageDrawers({
             });
         } else if (drawer.type === "step-8-joining") {
             const c = drawer.candidate;
-            setChecklist(
-                c.joining?.documentsSubmitted?.length
-                    ? structuredClone(c.joining.documentsSubmitted)
-                    : structuredClone(DEFAULT_DOCUMENT_CHECKLIST)
-            );
+            setChecklist(c.joining?.documentsSubmitted?.length ? structuredClone(c.joining.documentsSubmitted) : structuredClone(DEFAULT_DOCUMENT_CHECKLIST));
             setNewDocLabel("");
             joiningForm.reset({
-                joiningDate:
-                    c.joining?.joiningDate ||
-                    c.offer?.joiningDate ||
-                    todayIsoDate(),
-                employeeId:
-                    c.joining?.employeeId ||
-                    `EMP-${String(100 + Number(c.candidateCode.replace(/\D/g, "") || 10)).padStart(3, "0")}`,
+                joiningDate: c.joining?.joiningDate || c.offer?.joiningDate || todayIsoDate(),
+                employeeId: c.joining?.employeeId || `EMP-${String(100 + Number(c.candidateCode.replace(/\D/g, "") || 10)).padStart(3, "0")}`,
                 joiningStatus: c.joining?.joiningStatus || "Joined",
                 remarks: c.joining?.remarks || "",
                 overrideGateReason: "",
@@ -419,11 +349,7 @@ export function CandidateStageDrawers({
             const cand = drawer.candidate;
             const autoDueDate =
                 ref.paymentDueDate ||
-                calculateReferralPaymentDueDate(
-                    cand?.joining?.joiningDate || ref.joiningDate,
-                    cand?.currentStatus === "Joined" ? "Joined" : null,
-                    "Employee Referral"
-                ) ||
+                calculateReferralPaymentDueDate(cand?.joining?.joiningDate || ref.joiningDate, cand?.currentStatus === "Joined" ? "Joined" : null, "Employee Referral") ||
                 "";
             referralForm.reset({
                 referralAmount: ref.referralAmount,
@@ -449,17 +375,13 @@ export function CandidateStageDrawers({
         } else if (drawer.type === "send-whatsapp") {
             const c = drawer.candidate;
             const matching =
-                (drawer.defaultTemplateTitle
-                    ? templatesByTitle.get(drawer.defaultTemplateTitle)
-                    : undefined) ||
+                (drawer.defaultTemplateTitle ? templatesByTitle.get(drawer.defaultTemplateTitle) : undefined) ||
                 templatesByTargetStatus.get(c.currentStatus) ||
                 whatsappTemplates[0];
             const tplId = matching?.id || "";
             setSelectedTemplateId(tplId);
             const latestInt = c.interviews[c.interviews.length - 1];
-            const intSlot = latestInt
-                ? `${formatDdMmYyyy(latestInt.interviewDate)} at ${latestInt.interviewTime}`
-                : "the scheduled slot";
+            const intSlot = latestInt ? `${formatDdMmYyyy(latestInt.interviewDate)} at ${latestInt.interviewTime}` : "the scheduled slot";
             setWhatsAppBody(
                 interpolateWhatsAppTemplate(matching?.body || "", {
                     candidateName: c.candidateName,
@@ -487,54 +409,18 @@ export function CandidateStageDrawers({
     ]);
 
     // SelectOption lists
-    const modeOptions = useMemo<SelectOption[]>(
-        () => INTERVIEW_MODES.map(m => ({ id: m, name: m })),
-        []
-    );
-    const interviewStatusOptions = useMemo<SelectOption[]>(
-        () => INTERVIEW_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
-    const hrInterviewerOptions = useMemo<SelectOption[]>(
-        () => hrOptions.map(h => ({ id: h, name: h })),
-        [hrOptions]
-    );
-    const tlInterviewerOptions = useMemo<SelectOption[]>(
-        () => employeeOptions.map(e => ({ id: e, name: e })),
-        [employeeOptions]
-    );
-    const directorSelectOptions = useMemo<SelectOption[]>(
-        () => directorOptions.map(d => ({ id: d, name: d })),
-        [directorOptions]
-    );
-    const hrRecOptions = useMemo<SelectOption[]>(
-        () => HR_RECOMMENDATIONS.map(r => ({ id: r, name: r })),
-        []
-    );
-    const techRecOptions = useMemo<SelectOption[]>(
-        () => TECHNICAL_RECOMMENDATIONS.map(r => ({ id: r, name: r })),
-        []
-    );
-    const dirDecisionOptions = useMemo<SelectOption[]>(
-        () => DIRECTOR_DECISIONS.map(d => ({ id: d, name: d })),
-        []
-    );
-    const offerResponseOptions = useMemo<SelectOption[]>(
-        () => OFFER_RESPONSES.map(r => ({ id: r, name: r })),
-        []
-    );
-    const joiningStatusOptions = useMemo<SelectOption[]>(
-        () => JOINING_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
-    const referralPaymentStatusOptions = useMemo<SelectOption[]>(
-        () => REFERRAL_PAYMENT_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
-    const closureStatusOptions = useMemo<SelectOption[]>(
-        () => CLOSURE_FINAL_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
+    const modeOptions = useMemo<SelectOption[]>(() => INTERVIEW_MODES.map(m => ({ id: m, name: m })), []);
+    const interviewStatusOptions = useMemo<SelectOption[]>(() => INTERVIEW_STATUSES.map(s => ({ id: s, name: s })), []);
+    const hrInterviewerOptions = useMemo<SelectOption[]>(() => hrOptions.map(h => ({ id: h, name: h })), [hrOptions]);
+    const tlInterviewerOptions = useMemo<SelectOption[]>(() => employeeOptions.map(e => ({ id: e, name: e })), [employeeOptions]);
+    const directorSelectOptions = useMemo<SelectOption[]>(() => directorOptions.map(d => ({ id: d, name: d })), [directorOptions]);
+    const hrRecOptions = useMemo<SelectOption[]>(() => HR_RECOMMENDATIONS.map(r => ({ id: r, name: r })), []);
+    const techRecOptions = useMemo<SelectOption[]>(() => TECHNICAL_RECOMMENDATIONS.map(r => ({ id: r, name: r })), []);
+    const dirDecisionOptions = useMemo<SelectOption[]>(() => DIRECTOR_DECISIONS.map(d => ({ id: d, name: d })), []);
+    const offerResponseOptions = useMemo<SelectOption[]>(() => OFFER_RESPONSES.map(r => ({ id: r, name: r })), []);
+    const joiningStatusOptions = useMemo<SelectOption[]>(() => JOINING_STATUSES.map(s => ({ id: s, name: s })), []);
+    const referralPaymentStatusOptions = useMemo<SelectOption[]>(() => REFERRAL_PAYMENT_STATUSES.map(s => ({ id: s, name: s })), []);
+    const closureStatusOptions = useMemo<SelectOption[]>(() => CLOSURE_FINAL_STATUSES.map(s => ({ id: s, name: s })), []);
     const templateSelectOptions = useMemo<SelectOption[]>(
         () =>
             whatsappTemplates.map(t => ({
@@ -553,35 +439,23 @@ export function CandidateStageDrawers({
     const watchedOfferMode = offerForm.watch("offerLetterMode");
     const watchedReferralStatus = referralForm.watch("paymentStatus");
 
-    const handleSaveInterview = async (
-        values: InterviewFormValues,
-        sendReminderAfterSave = false
-    ) => {
+    const handleSaveInterview = async (values: InterviewFormValues, sendReminderAfterSave = false) => {
         if (!activeCandidate || !activeRound) return;
         setFormError(null);
 
         if (!gateInfo.allowed) {
             if (activeRole !== "HR") {
-                setFormError(
-                    "This stage is gated by the previous round. Only HR can override with a mandatory reason."
-                );
+                setFormError("This stage is gated by the previous round. Only HR can override with a mandatory reason.");
                 return;
             }
             if (!values.overrideGateReason?.trim()) {
-                setFormError(
-                    "This step is gated. Please enter an HR Override Reason to proceed."
-                );
+                setFormError("This step is gated. Please enter an HR Override Reason to proceed.");
                 return;
             }
         }
 
-        if (
-            values.status === "Rescheduled" &&
-            !values.rescheduleReason?.trim()
-        ) {
-            setFormError(
-                "A reason is mandatory when rescheduling an interview."
-            );
+        if (values.status === "Rescheduled" && !values.rescheduleReason?.trim()) {
+            setFormError("A reason is mandatory when rescheduling an interview.");
             return;
         }
 
@@ -594,103 +468,53 @@ export function CandidateStageDrawers({
                 mode: (values.mode as InterviewMode) || "Offline",
                 interviewer: values.interviewer,
                 status: values.status as InterviewStatus,
-                rescheduleReason:
-                    values.status === "Rescheduled"
-                        ? values.rescheduleReason?.trim() || null
-                        : null,
-                overallRating:
-                    activeRound === "HR" || activeRound === "Director"
-                        ? values.overallRating ?? null
-                        : null,
-                technicalRating:
-                    activeRound === "Technical"
-                        ? values.technicalRating ?? null
-                        : null,
-                communicationRating:
-                    activeRound === "Technical"
-                        ? values.communicationRating ?? null
-                        : null,
-                domainKnowledgeRating:
-                    activeRound === "Technical"
-                        ? values.domainKnowledgeRating ?? null
-                        : null,
-                hrRecommendation:
-                    activeRound === "HR" && values.decisionOrRecommendation
-                        ? (values.decisionOrRecommendation as HrRecommendation)
-                        : null,
-                technicalRecommendation:
-                    activeRound === "Technical" && values.decisionOrRecommendation
-                        ? (values.decisionOrRecommendation as TechnicalRecommendation)
-                        : null,
-                directorDecision:
-                    activeRound === "Director" && values.decisionOrRecommendation
-                        ? (values.decisionOrRecommendation as DirectorDecision)
-                        : null,
+                rescheduleReason: values.status === "Rescheduled" ? values.rescheduleReason?.trim() || null : null,
+                overallRating: activeRound === "HR" || activeRound === "Director" ? (values.overallRating ?? null) : null,
+                technicalRating: activeRound === "Technical" ? (values.technicalRating ?? null) : null,
+                communicationRating: activeRound === "Technical" ? (values.communicationRating ?? null) : null,
+                domainKnowledgeRating: activeRound === "Technical" ? (values.domainKnowledgeRating ?? null) : null,
+                hrRecommendation: activeRound === "HR" && values.decisionOrRecommendation ? (values.decisionOrRecommendation as HrRecommendation) : null,
+                technicalRecommendation: activeRound === "Technical" && values.decisionOrRecommendation ? (values.decisionOrRecommendation as TechnicalRecommendation) : null,
+                directorDecision: activeRound === "Director" && values.decisionOrRecommendation ? (values.decisionOrRecommendation as DirectorDecision) : null,
                 remarks: values.remarks?.trim() || "",
                 overrideGateReason: values.overrideGateReason?.trim() || null,
             });
 
             if (sendReminderAfterSave) {
                 const intSlot = `${formatDdMmYyyy(values.interviewDate)} at ${values.interviewTime}`;
-                const targetStatusKey =
-                    activeRound === "HR"
-                        ? "Interested"
-                        : activeRound === "Technical"
-                          ? "Shortlisted"
-                          : "Selected for Director Interview";
-                const tpl =
-                    templatesByTargetStatus.get(targetStatusKey) ||
-                    whatsappTemplates[2];
-                const body = interpolateWhatsAppTemplate(
-                    tpl?.body ||
-                        "Dear {{candidateName}}, your interview for {{role}} is scheduled on {{interviewTime}}.",
-                    {
-                        candidateName: updated.candidateName,
-                        role: updated.appliedRole,
-                        interviewTime: intSlot,
-                    }
-                );
+                const targetStatusKey = activeRound === "HR" ? "Interested" : activeRound === "Technical" ? "Shortlisted" : "Selected for Director Interview";
+                const tpl = templatesByTargetStatus.get(targetStatusKey) || whatsappTemplates[2];
+                const body = interpolateWhatsAppTemplate(tpl?.body || "Dear {{candidateName}}, your interview for {{role}} is scheduled on {{interviewTime}}.", {
+                    candidateName: updated.candidateName,
+                    role: updated.appliedRole,
+                    interviewTime: intSlot,
+                });
                 await mutations.logWhatsAppMessage.mutateAsync({
                     candidateId: updated.id,
                     templateTitle: tpl?.title || `${activeRound} Interview Reminder`,
                     recipient: updated.contactNo,
                     body,
                 });
-                window.open(
-                    buildWaMeUrl(updated.contactNo, body),
-                    "_blank",
-                    "noopener,noreferrer"
-                );
+                window.open(buildWaMeUrl(updated.contactNo, body), "_blank", "noopener,noreferrer");
             }
 
             onClose();
 
             // If Director selected the candidate, optionally open Step 7 Offer Letter
-            if (
-                activeRound === "Director" &&
-                values.decisionOrRecommendation === "Selected" &&
-                onOpenNextStage
-            ) {
+            if (activeRound === "Director" && values.decisionOrRecommendation === "Selected" && onOpenNextStage) {
                 onOpenNextStage({ type: "step-7-offer", candidate: updated });
             }
         } catch (err) {
-            setFormError(
-                err instanceof Error ? err.message : "Failed to save interview"
-            );
+            setFormError(err instanceof Error ? err.message : "Failed to save interview");
         }
     };
 
-    const handleSaveOffer = async (
-        values: OfferFormValues,
-        sendWhatsAppOnSave = false
-    ) => {
+    const handleSaveOffer = async (values: OfferFormValues, sendWhatsAppOnSave = false) => {
         if (!activeCandidate) return;
         setFormError(null);
 
         if (!gateInfo.allowed && !values.overrideGateReason?.trim()) {
-            setFormError(
-                "Step 7 (Offer Letter) is gated. Please enter an HR Override Reason to proceed."
-            );
+            setFormError("Step 7 (Offer Letter) is gated. Please enter an HR Override Reason to proceed.");
             return;
         }
 
@@ -698,11 +522,7 @@ export function CandidateStageDrawers({
             const updated = await mutations.saveOffer.mutateAsync({
                 candidateId: activeCandidate.id,
                 offeredPosition: values.offeredPosition,
-                offeredSalary:
-                    values.offeredSalary !== null &&
-                    values.offeredSalary !== undefined
-                        ? Number(values.offeredSalary)
-                        : null,
+                offeredSalary: values.offeredSalary !== null && values.offeredSalary !== undefined ? Number(values.offeredSalary) : null,
                 joiningDate: values.joiningDate,
                 offerExpiryDate: values.offerExpiryDate,
                 hrRemarks: values.hrRemarks?.trim() || "",
@@ -714,14 +534,9 @@ export function CandidateStageDrawers({
 
             if (sendWhatsAppOnSave) {
                 const tpl = templatesByTargetStatus.get("Offer Released");
-                const amountDisplay =
-                    values.offeredSalary !== null &&
-                    values.offeredSalary !== undefined
-                        ? `₹${Number(values.offeredSalary).toLocaleString("en-IN")}`
-                        : "[AMOUNT]";
+                const amountDisplay = values.offeredSalary !== null && values.offeredSalary !== undefined ? `₹${Number(values.offeredSalary).toLocaleString("en-IN")}` : "[AMOUNT]";
                 const body = interpolateWhatsAppTemplate(
-                    tpl?.body ||
-                        "Dear {{candidateName}}, congratulations! Your Offer Letter for {{role}} at {{company}} ({{amount}}) has been released.",
+                    tpl?.body || "Dear {{candidateName}}, congratulations! Your Offer Letter for {{role}} at {{company}} ({{amount}}) has been released.",
                     {
                         candidateName: updated.candidateName,
                         role: updated.appliedRole,
@@ -734,18 +549,12 @@ export function CandidateStageDrawers({
                     recipient: updated.contactNo,
                     body,
                 });
-                window.open(
-                    buildWaMeUrl(updated.contactNo, body),
-                    "_blank",
-                    "noopener,noreferrer"
-                );
+                window.open(buildWaMeUrl(updated.contactNo, body), "_blank", "noopener,noreferrer");
             }
 
             onClose();
         } catch (err) {
-            setFormError(
-                err instanceof Error ? err.message : "Failed to save offer letter"
-            );
+            setFormError(err instanceof Error ? err.message : "Failed to save offer letter");
         }
     };
 
@@ -754,9 +563,7 @@ export function CandidateStageDrawers({
         setFormError(null);
 
         if (!gateInfo.allowed && !values.overrideGateReason?.trim()) {
-            setFormError(
-                "Step 8 (Joining & Onboarding) is gated. Please enter an HR Override Reason to proceed."
-            );
+            setFormError("Step 8 (Joining & Onboarding) is gated. Please enter an HR Override Reason to proceed.");
             return;
         }
 
@@ -772,11 +579,7 @@ export function CandidateStageDrawers({
             });
             onClose();
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to save joining & onboarding"
-            );
+            setFormError(err instanceof Error ? err.message : "Failed to save joining & onboarding");
         }
     };
 
@@ -787,11 +590,7 @@ export function CandidateStageDrawers({
         try {
             await mutations.updateReferral.mutateAsync({
                 referralId: drawer.referral.id,
-                referralAmount:
-                    values.referralAmount !== null &&
-                    values.referralAmount !== undefined
-                        ? Number(values.referralAmount)
-                        : null,
+                referralAmount: values.referralAmount !== null && values.referralAmount !== undefined ? Number(values.referralAmount) : null,
                 paymentDueDate: values.paymentDueDate || null,
                 paymentStatus: values.paymentStatus as ReferralPaymentStatus,
                 paymentDate: values.paymentDate || null,
@@ -799,11 +598,7 @@ export function CandidateStageDrawers({
             });
             onClose();
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to update referral payout"
-            );
+            setFormError(err instanceof Error ? err.message : "Failed to update referral payout");
         }
     };
 
@@ -819,9 +614,7 @@ export function CandidateStageDrawers({
             });
             onClose();
         } catch (err) {
-            setFormError(
-                err instanceof Error ? err.message : "Failed to close candidate"
-            );
+            setFormError(err instanceof Error ? err.message : "Failed to close candidate");
         }
     };
 
@@ -846,11 +639,7 @@ export function CandidateStageDrawers({
             recipient: drawer.candidate.contactNo,
             body: whatsAppBody.trim(),
         });
-        window.open(
-            buildWaMeUrl(drawer.candidate.contactNo, whatsAppBody.trim()),
-            "_blank",
-            "noopener,noreferrer"
-        );
+        window.open(buildWaMeUrl(drawer.candidate.contactNo, whatsAppBody.trim()), "_blank", "noopener,noreferrer");
         onClose();
     };
 
@@ -860,11 +649,7 @@ export function CandidateStageDrawers({
             {/* STEPS 4, 5, 6: INTERVIEW DRAWER (HR / Technical / Director)       */}
             {/* ================================================================= */}
             <SideDrawerForm
-                open={
-                    drawer.type === "step-4-hr" ||
-                    drawer.type === "step-5-technical" ||
-                    drawer.type === "step-6-director"
-                }
+                open={drawer.type === "step-4-hr" || drawer.type === "step-5-technical" || drawer.type === "step-6-director"}
                 onOpenChange={open => !open && onClose()}
                 title={
                     drawer.type === "step-4-hr"
@@ -875,11 +660,7 @@ export function CandidateStageDrawers({
                             ? `Step 6: Director Interview — ${drawer.candidate.candidateCode}`
                             : "Interview Feedback"
                 }
-                description={
-                    activeCandidate
-                        ? `${activeCandidate.candidateName} · Applied for ${activeCandidate.appliedRole}`
-                        : ""
-                }
+                description={activeCandidate ? `${activeCandidate.candidateName} · Applied for ${activeCandidate.appliedRole}` : ""}
                 size="lg"
                 footer={
                     <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -892,19 +673,13 @@ export function CandidateStageDrawers({
                                     type="button"
                                     variant="secondary"
                                     disabled={mutations.saveInterview.isPending}
-                                    onClick={interviewForm.handleSubmit(v =>
-                                        handleSaveInterview(v, true)
-                                    )}
+                                    onClick={interviewForm.handleSubmit(v => handleSaveInterview(v, true))}
                                 >
                                     <MessageSquare className="mr-1.5 h-4 w-4" />
                                     Save &amp; WhatsApp Reminder
                                 </Button>
                             )}
-                            <Button
-                                type="submit"
-                                form="rec-interview-stage-form"
-                                disabled={mutations.saveInterview.isPending}
-                            >
+                            <Button type="submit" form="rec-interview-stage-form" disabled={mutations.saveInterview.isPending}>
                                 Save {activeRound} Interview
                             </Button>
                         </div>
@@ -913,13 +688,7 @@ export function CandidateStageDrawers({
             >
                 {activeCandidate && activeRound && (
                     <Form {...interviewForm}>
-                        <form
-                            id="rec-interview-stage-form"
-                            onSubmit={interviewForm.handleSubmit(v =>
-                                handleSaveInterview(v, false)
-                            )}
-                            className="space-y-4"
-                        >
+                        <form id="rec-interview-stage-form" onSubmit={interviewForm.handleSubmit(v => handleSaveInterview(v, false))} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -933,49 +702,25 @@ export function CandidateStageDrawers({
                                         <ShieldAlert className="h-4 w-4 shrink-0" />
                                         <span>Stage Gated — HR Override Required</span>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        {gateInfo.reasonIfGated}
-                                    </p>
+                                    <p className="text-xs text-muted-foreground">{gateInfo.reasonIfGated}</p>
                                     {activeRole === "HR" && (
-                                        <FieldWrapper<
-                                            InterviewFormValues,
-                                            "overrideGateReason"
-                                        >
+                                        <FieldWrapper<InterviewFormValues, "overrideGateReason">
                                             control={interviewForm.control}
                                             name="overrideGateReason"
                                             label="HR Override Reason (Mandatory) *"
                                         >
-                                            {field => (
-                                                <Input
-                                                    placeholder="Reason for overriding stage gate..."
-                                                    value={field.value ?? ""}
-                                                    onChange={field.onChange}
-                                                />
-                                            )}
+                                            {field => <Input placeholder="Reason for overriding stage gate..." value={field.value ?? ""} onChange={field.onChange} />}
                                         </FieldWrapper>
                                     )}
                                 </div>
                             )}
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
-                                <FieldWrapper<InterviewFormValues, "interviewDate">
-                                    control={interviewForm.control}
-                                    name="interviewDate"
-                                    label="Interview Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<InterviewFormValues, "interviewDate"> control={interviewForm.control} name="interviewDate" label="Interview Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<InterviewFormValues, "interviewTime">
-                                    control={interviewForm.control}
-                                    name="interviewTime"
-                                    label="Interview Time *"
-                                >
+                                <FieldWrapper<InterviewFormValues, "interviewTime"> control={interviewForm.control} name="interviewTime" label="Interview Time *">
                                     {field => <Input type="time" {...field} />}
                                 </FieldWrapper>
                             </div>
@@ -1011,13 +756,7 @@ export function CandidateStageDrawers({
                                               ? "Interviewer (Defaults to Vacancy Reporting To) *"
                                               : "Interviewer *"
                                     }
-                                    options={
-                                        activeRound === "Director"
-                                            ? directorSelectOptions
-                                            : activeRound === "Technical"
-                                              ? tlInterviewerOptions
-                                              : hrInterviewerOptions
-                                    }
+                                    options={activeRound === "Director" ? directorSelectOptions : activeRound === "Technical" ? tlInterviewerOptions : hrInterviewerOptions}
                                     placeholder="Select Interviewer"
                                     valueType="string"
                                 />
@@ -1033,21 +772,12 @@ export function CandidateStageDrawers({
                             />
 
                             {watchedInterviewStatus === "Rescheduled" && (
-                                <FieldWrapper<
-                                    InterviewFormValues,
-                                    "rescheduleReason"
-                                >
+                                <FieldWrapper<InterviewFormValues, "rescheduleReason">
                                     control={interviewForm.control}
                                     name="rescheduleReason"
                                     label="Reschedule Reason (Mandatory) *"
                                 >
-                                    {field => (
-                                        <Input
-                                            placeholder="Reason for rescheduling the interview..."
-                                            value={field.value ?? ""}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                    {field => <Input placeholder="Reason for rescheduling the interview..." value={field.value ?? ""} onChange={field.onChange} />}
                                 </FieldWrapper>
                             )}
 
@@ -1060,85 +790,37 @@ export function CandidateStageDrawers({
                                         label="Technical Rating (1–5)"
                                         required
                                         value={watchedTechRating ?? 4}
-                                        onChange={v =>
-                                            interviewForm.setValue(
-                                                "technicalRating",
-                                                v
-                                            )
-                                        }
+                                        onChange={v => interviewForm.setValue("technicalRating", v)}
                                     />
                                     <RatingInput
                                         label="Communication Rating (1–5)"
                                         required
                                         value={watchedCommRating ?? 4}
-                                        onChange={v =>
-                                            interviewForm.setValue(
-                                                "communicationRating",
-                                                v
-                                            )
-                                        }
+                                        onChange={v => interviewForm.setValue("communicationRating", v)}
                                     />
                                     <RatingInput
                                         label="Domain Knowledge (1–5)"
                                         required
                                         value={watchedDomainRating ?? 4}
-                                        onChange={v =>
-                                            interviewForm.setValue(
-                                                "domainKnowledgeRating",
-                                                v
-                                            )
-                                        }
+                                        onChange={v => interviewForm.setValue("domainKnowledgeRating", v)}
                                     />
                                 </div>
                             ) : (
-                                <RatingInput
-                                    label="Overall Rating (1–5)"
-                                    required
-                                    value={watchedOverallRating ?? 4}
-                                    onChange={v =>
-                                        interviewForm.setValue("overallRating", v)
-                                    }
-                                />
+                                <RatingInput label="Overall Rating (1–5)" required value={watchedOverallRating ?? 4} onChange={v => interviewForm.setValue("overallRating", v)} />
                             )}
 
-                            <SelectField<
-                                InterviewFormValues,
-                                "decisionOrRecommendation"
-                            >
+                            <SelectField<InterviewFormValues, "decisionOrRecommendation">
                                 control={interviewForm.control}
                                 name="decisionOrRecommendation"
-                                label={
-                                    activeRound === "Director"
-                                        ? "Final Decision (Selected / Hold / Rejected) *"
-                                        : "Recommendation *"
-                                }
-                                options={
-                                    activeRound === "HR"
-                                        ? hrRecOptions
-                                        : activeRound === "Technical"
-                                          ? techRecOptions
-                                          : dirDecisionOptions
-                                }
-                                placeholder={
-                                    activeRound === "Director"
-                                        ? "Select Final Decision"
-                                        : "Select Recommendation"
-                                }
+                                label={activeRound === "Director" ? "Final Decision (Selected / Hold / Rejected) *" : "Recommendation *"}
+                                options={activeRound === "HR" ? hrRecOptions : activeRound === "Technical" ? techRecOptions : dirDecisionOptions}
+                                placeholder={activeRound === "Director" ? "Select Final Decision" : "Select Recommendation"}
                                 valueType="string"
                             />
 
-                            <FieldWrapper<InterviewFormValues, "remarks">
-                                control={interviewForm.control}
-                                name="remarks"
-                                label="Remarks"
-                            >
+                            <FieldWrapper<InterviewFormValues, "remarks"> control={interviewForm.control} name="remarks" label="Remarks">
                                 {field => (
-                                    <Textarea
-                                        rows={3}
-                                        placeholder={`Enter ${activeRound} interview evaluation remarks...`}
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
+                                    <Textarea rows={3} placeholder={`Enter ${activeRound} interview evaluation remarks...`} value={field.value ?? ""} onChange={field.onChange} />
                                 )}
                             </FieldWrapper>
                         </form>
@@ -1152,11 +834,7 @@ export function CandidateStageDrawers({
             <SideDrawerForm
                 open={drawer.type === "step-7-offer"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "step-7-offer"
-                        ? `Step 7: Offer Letter — ${drawer.candidate.candidateCode}`
-                        : "Step 7: Offer Letter"
-                }
+                title={drawer.type === "step-7-offer" ? `Step 7: Offer Letter — ${drawer.candidate.candidateCode}` : "Step 7: Offer Letter"}
                 description="Prepare offer compensation, joining date, PDF generation/upload, and release offer via WhatsApp & Email."
                 size="lg"
                 footer={
@@ -1165,22 +843,11 @@ export function CandidateStageDrawers({
                             Cancel
                         </Button>
                         <div className="flex items-center gap-2">
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={mutations.saveOffer.isPending}
-                                onClick={offerForm.handleSubmit(v =>
-                                    handleSaveOffer(v, true)
-                                )}
-                            >
+                            <Button type="button" variant="secondary" disabled={mutations.saveOffer.isPending} onClick={offerForm.handleSubmit(v => handleSaveOffer(v, true))}>
                                 <MessageSquare className="mr-1.5 h-4 w-4" />
                                 Release Offer &amp; Send WhatsApp
                             </Button>
-                            <Button
-                                type="submit"
-                                form="rec-offer-stage-form"
-                                disabled={mutations.saveOffer.isPending}
-                            >
+                            <Button type="submit" form="rec-offer-stage-form" disabled={mutations.saveOffer.isPending}>
                                 Save Offer Letter
                             </Button>
                         </div>
@@ -1189,13 +856,7 @@ export function CandidateStageDrawers({
             >
                 {drawer.type === "step-7-offer" && (
                     <Form {...offerForm}>
-                        <form
-                            id="rec-offer-stage-form"
-                            onSubmit={offerForm.handleSubmit(v =>
-                                handleSaveOffer(v, false)
-                            )}
-                            className="space-y-4"
-                        >
+                        <form id="rec-offer-stage-form" onSubmit={offerForm.handleSubmit(v => handleSaveOffer(v, false))} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -1208,86 +869,42 @@ export function CandidateStageDrawers({
                                         <ShieldAlert className="h-4 w-4 shrink-0" />
                                         <span>Stage Gated — HR Override Required</span>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        {gateInfo.reasonIfGated}
-                                    </p>
-                                    <FieldWrapper<
-                                        OfferFormValues,
-                                        "overrideGateReason"
-                                    >
+                                    <p className="text-xs text-muted-foreground">{gateInfo.reasonIfGated}</p>
+                                    <FieldWrapper<OfferFormValues, "overrideGateReason">
                                         control={offerForm.control}
                                         name="overrideGateReason"
                                         label="HR Override Reason (Mandatory) *"
                                     >
                                         {field => (
-                                            <Input
-                                                placeholder="Reason for releasing offer before Director decision..."
-                                                value={field.value ?? ""}
-                                                onChange={field.onChange}
-                                            />
+                                            <Input placeholder="Reason for releasing offer before Director decision..." value={field.value ?? ""} onChange={field.onChange} />
                                         )}
                                     </FieldWrapper>
                                 </div>
                             )}
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
-                                <FieldWrapper<OfferFormValues, "offeredPosition">
-                                    control={offerForm.control}
-                                    name="offeredPosition"
-                                    label="Offered Position (Auto)"
-                                >
+                                <FieldWrapper<OfferFormValues, "offeredPosition"> control={offerForm.control} name="offeredPosition" label="Offered Position (Auto)">
                                     {field => <Input {...field} readOnly />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<OfferFormValues, "offeredSalary">
-                                    control={offerForm.control}
-                                    name="offeredSalary"
-                                    label="Offered Salary (₹)"
-                                >
-                                    {field => (
-                                        <NumberInput
-                                            step={1000}
-                                            placeholder="[AMOUNT]"
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<OfferFormValues, "offeredSalary"> control={offerForm.control} name="offeredSalary" label="Offered Salary (₹)">
+                                    {field => <NumberInput step={1000} placeholder="[AMOUNT]" value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
-                                <FieldWrapper<OfferFormValues, "joiningDate">
-                                    control={offerForm.control}
-                                    name="joiningDate"
-                                    label="Joining Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<OfferFormValues, "joiningDate"> control={offerForm.control} name="joiningDate" label="Joining Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<OfferFormValues, "offerExpiryDate">
-                                    control={offerForm.control}
-                                    name="offerExpiryDate"
-                                    label="Offer Expiry Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<OfferFormValues, "offerExpiryDate"> control={offerForm.control} name="offerExpiryDate" label="Offer Expiry Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="rounded-md border bg-muted/20 p-3 space-y-2.5">
                                 <div className="flex items-center justify-between">
-                                    <Label className="text-xs font-semibold">
-                                        Offer Letter (Generate PDF or Upload File)
-                                    </Label>
+                                    <Label className="text-xs font-semibold">Offer Letter (Generate PDF or Upload File)</Label>
                                     <QuickFilter
                                         options={[
                                             {
@@ -1300,14 +917,7 @@ export function CandidateStageDrawers({
                                             },
                                         ]}
                                         value={watchedOfferMode}
-                                        onChange={v =>
-                                            offerForm.setValue(
-                                                "offerLetterMode",
-                                                v as
-                                                    | "Generated PDF"
-                                                    | "Uploaded File"
-                                            )
-                                        }
+                                        onChange={v => offerForm.setValue("offerLetterMode", v as "Generated PDF" | "Uploaded File")}
                                     />
                                 </div>
 
@@ -1340,19 +950,8 @@ export function CandidateStageDrawers({
                                 valueType="string"
                             />
 
-                            <FieldWrapper<OfferFormValues, "hrRemarks">
-                                control={offerForm.control}
-                                name="hrRemarks"
-                                label="HR Remarks"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={3}
-                                        placeholder="Compensation breakdown or joining conditions..."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<OfferFormValues, "hrRemarks"> control={offerForm.control} name="hrRemarks" label="HR Remarks">
+                                {field => <Textarea rows={3} placeholder="Compensation breakdown or joining conditions..." value={field.value ?? ""} onChange={field.onChange} />}
                             </FieldWrapper>
                         </form>
                     </Form>
@@ -1379,11 +978,7 @@ export function CandidateStageDrawers({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-joining-stage-form"
-                            disabled={mutations.saveJoining.isPending}
-                        >
+                        <Button type="submit" form="rec-joining-stage-form" disabled={mutations.saveJoining.isPending}>
                             Save Joining &amp; Documents
                         </Button>
                     </div>
@@ -1391,11 +986,7 @@ export function CandidateStageDrawers({
             >
                 {drawer.type === "step-8-joining" && (
                     <Form {...joiningForm}>
-                        <form
-                            id="rec-joining-stage-form"
-                            onSubmit={joiningForm.handleSubmit(handleSaveJoining)}
-                            className="space-y-4"
-                        >
+                        <form id="rec-joining-stage-form" onSubmit={joiningForm.handleSubmit(handleSaveJoining)} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -1408,23 +999,14 @@ export function CandidateStageDrawers({
                                         <ShieldAlert className="h-4 w-4 shrink-0" />
                                         <span>Stage Gated — HR Override Required</span>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        {gateInfo.reasonIfGated}
-                                    </p>
-                                    <FieldWrapper<
-                                        JoiningFormValues,
-                                        "overrideGateReason"
-                                    >
+                                    <p className="text-xs text-muted-foreground">{gateInfo.reasonIfGated}</p>
+                                    <FieldWrapper<JoiningFormValues, "overrideGateReason">
                                         control={joiningForm.control}
                                         name="overrideGateReason"
                                         label="HR Override Reason (Mandatory) *"
                                     >
                                         {field => (
-                                            <Input
-                                                placeholder="Reason for marking joined without prior offer release..."
-                                                value={field.value ?? ""}
-                                                onChange={field.onChange}
-                                            />
+                                            <Input placeholder="Reason for marking joined without prior offer release..." value={field.value ?? ""} onChange={field.onChange} />
                                         )}
                                     </FieldWrapper>
                                 </div>
@@ -1432,49 +1014,22 @@ export function CandidateStageDrawers({
 
                             <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 text-xs">
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Department (Auto)
-                                    </div>
-                                    <div className="mt-0.5 font-semibold text-sm">
-                                        {candidateVacancy?.functionName || "Operations"}
-                                    </div>
+                                    <div className="text-muted-foreground">Department (Auto)</div>
+                                    <div className="mt-0.5 font-semibold text-sm">{candidateVacancy?.functionName || "Operations"}</div>
                                 </div>
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Reporting Manager (Auto)
-                                    </div>
-                                    <div className="mt-0.5 font-semibold text-sm">
-                                        {candidateVacancy?.reportingTo ||
-                                            "Reporting Manager"}
-                                    </div>
+                                    <div className="text-muted-foreground">Reporting Manager (Auto)</div>
+                                    <div className="mt-0.5 font-semibold text-sm">{candidateVacancy?.reportingTo || "Reporting Manager"}</div>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 items-start">
-                                <FieldWrapper<JoiningFormValues, "joiningDate">
-                                    control={joiningForm.control}
-                                    name="joiningDate"
-                                    label="Joining Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<JoiningFormValues, "joiningDate"> control={joiningForm.control} name="joiningDate" label="Joining Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<JoiningFormValues, "employeeId">
-                                    control={joiningForm.control}
-                                    name="employeeId"
-                                    label="Employee ID (Auto)"
-                                >
-                                    {field => (
-                                        <Input
-                                            className="font-mono"
-                                            {...field}
-                                        />
-                                    )}
+                                <FieldWrapper<JoiningFormValues, "employeeId"> control={joiningForm.control} name="employeeId" label="Employee ID (Auto)">
+                                    {field => <Input className="font-mono" {...field} />}
                                 </FieldWrapper>
 
                                 <SelectField<JoiningFormValues, "joiningStatus">
@@ -1490,21 +1045,15 @@ export function CandidateStageDrawers({
                             {/* Configurable Documents Submitted Checklist (Section 6 Step 8) */}
                             <div className="rounded-md border bg-muted/15 p-3.5 space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <Label className="text-xs font-semibold">
-                                        Documents Submitted (Configurable Checklist)
-                                    </Label>
+                                    <Label className="text-xs font-semibold">Documents Submitted (Configurable Checklist)</Label>
                                     <Badge variant="outline">
-                                        {checklist.filter(d => d.submitted).length} /{" "}
-                                        {checklist.length} Submitted
+                                        {checklist.filter(d => d.submitted).length} / {checklist.length} Submitted
                                     </Badge>
                                 </div>
 
                                 <div className="divide-y rounded border bg-background">
                                     {checklist.map((item, idx) => (
-                                        <div
-                                            key={item.key}
-                                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                                        >
+                                        <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
                                             <label className="flex items-center gap-2 cursor-pointer font-medium">
                                                 <Checkbox
                                                     checked={item.submitted}
@@ -1514,10 +1063,7 @@ export function CandidateStageDrawers({
                                                                 i === idx
                                                                     ? {
                                                                           ...d,
-                                                                          submitted:
-                                                                              Boolean(
-                                                                                  checked
-                                                                              ),
+                                                                          submitted: Boolean(checked),
                                                                       }
                                                                     : d
                                                             )
@@ -1580,19 +1126,8 @@ export function CandidateStageDrawers({
                                 </div>
                             </div>
 
-                            <FieldWrapper<JoiningFormValues, "remarks">
-                                control={joiningForm.control}
-                                name="remarks"
-                                label="Remarks"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={2}
-                                        placeholder="Onboarding notes..."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<JoiningFormValues, "remarks"> control={joiningForm.control} name="remarks" label="Remarks">
+                                {field => <Textarea rows={2} placeholder="Onboarding notes..." value={field.value ?? ""} onChange={field.onChange} />}
                             </FieldWrapper>
                         </form>
                     </Form>
@@ -1605,11 +1140,7 @@ export function CandidateStageDrawers({
             <SideDrawerForm
                 open={drawer.type === "step-9-referral"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "step-9-referral"
-                        ? `Step 9: Referral Management — ${drawer.referral.candidateCode}`
-                        : "Step 9: Referral Management"
-                }
+                title={drawer.type === "step-9-referral" ? `Step 9: Referral Management — ${drawer.referral.candidateCode}` : "Step 9: Referral Management"}
                 description="Track employee referral payout amount, 90-day post-joining due date, and payment status."
                 size="md"
                 footer={
@@ -1617,11 +1148,7 @@ export function CandidateStageDrawers({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-referral-stage-form"
-                            disabled={mutations.updateReferral.isPending}
-                        >
+                        <Button type="submit" form="rec-referral-stage-form" disabled={mutations.updateReferral.isPending}>
                             Save Referral Payout
                         </Button>
                     </div>
@@ -1629,11 +1156,7 @@ export function CandidateStageDrawers({
             >
                 {drawer.type === "step-9-referral" && (
                     <Form {...referralForm}>
-                        <form
-                            id="rec-referral-stage-form"
-                            onSubmit={referralForm.handleSubmit(handleSaveReferral)}
-                            className="space-y-4"
-                        >
+                        <form id="rec-referral-stage-form" onSubmit={referralForm.handleSubmit(handleSaveReferral)} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -1643,50 +1166,26 @@ export function CandidateStageDrawers({
                             <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 text-xs">
                                 <div>
                                     <div className="text-muted-foreground">Referrer</div>
+                                    <div className="mt-0.5 font-semibold text-sm">{drawer.referral.referrer}</div>
+                                </div>
+                                <div>
+                                    <div className="text-muted-foreground">Candidate (Auto)</div>
                                     <div className="mt-0.5 font-semibold text-sm">
-                                        {drawer.referral.referrer}
+                                        {drawer.referral.candidateCode} · {drawer.referral.candidateName}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Candidate (Auto)
-                                    </div>
-                                    <div className="mt-0.5 font-semibold text-sm">
-                                        {drawer.referral.candidateCode} ·{" "}
-                                        {drawer.referral.candidateName}
-                                    </div>
+                                    <div className="text-muted-foreground">Applied Role</div>
+                                    <div className="mt-0.5 font-medium">{drawer.referral.appliedRole}</div>
                                 </div>
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Applied Role
-                                    </div>
-                                    <div className="mt-0.5 font-medium">
-                                        {drawer.referral.appliedRole}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-muted-foreground">
-                                        Joining Date
-                                    </div>
-                                    <div className="mt-0.5 font-medium">
-                                        {formatDdMmYyyy(drawer.referral.joiningDate)}
-                                    </div>
+                                    <div className="text-muted-foreground">Joining Date</div>
+                                    <div className="mt-0.5 font-medium">{formatDdMmYyyy(drawer.referral.joiningDate)}</div>
                                 </div>
                             </div>
 
-                            <FieldWrapper<ReferralFormValues, "referralAmount">
-                                control={referralForm.control}
-                                name="referralAmount"
-                                label="Referral Amount (₹)"
-                            >
-                                {field => (
-                                    <NumberInput
-                                        step={1000}
-                                        placeholder="[AMOUNT]"
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<ReferralFormValues, "referralAmount"> control={referralForm.control} name="referralAmount" label="Referral Amount (₹)">
+                                {field => <NumberInput step={1000} placeholder="[AMOUNT]" value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
 
                             <FieldWrapper<ReferralFormValues, "paymentDueDate">
@@ -1694,18 +1193,10 @@ export function CandidateStageDrawers({
                                 name="paymentDueDate"
                                 label="Payment Due Date (Defaults to Joining Date + 90 Days)"
                                 description={
-                                    !drawer.referral.joiningDate
-                                        ? "Calculated automatically only after the candidate has Joined."
-                                        : "90 days from candidate Joining Date."
+                                    !drawer.referral.joiningDate ? "Calculated automatically only after the candidate has Joined." : "90 days from candidate Joining Date."
                                 }
                             >
-                                {field => (
-                                    <DateInput
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                        disabled={!drawer.referral.joiningDate}
-                                    />
-                                )}
+                                {field => <DateInput value={field.value} onChange={field.onChange} disabled={!drawer.referral.joiningDate} />}
                             </FieldWrapper>
 
                             <SelectField<ReferralFormValues, "paymentStatus">
@@ -1718,33 +1209,13 @@ export function CandidateStageDrawers({
                             />
 
                             {watchedReferralStatus === "Paid" && (
-                                <FieldWrapper<ReferralFormValues, "paymentDate">
-                                    control={referralForm.control}
-                                    name="paymentDate"
-                                    label="Payment Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<ReferralFormValues, "paymentDate"> control={referralForm.control} name="paymentDate" label="Payment Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
                             )}
 
-                            <FieldWrapper<ReferralFormValues, "remarks">
-                                control={referralForm.control}
-                                name="remarks"
-                                label="Remarks"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={2}
-                                        placeholder="Approval or payroll payout notes..."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<ReferralFormValues, "remarks"> control={referralForm.control} name="remarks" label="Remarks">
+                                {field => <Textarea rows={2} placeholder="Approval or payroll payout notes..." value={field.value ?? ""} onChange={field.onChange} />}
                             </FieldWrapper>
                         </form>
                     </Form>
@@ -1757,11 +1228,7 @@ export function CandidateStageDrawers({
             <SideDrawerForm
                 open={drawer.type === "step-10-closure"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "step-10-closure"
-                        ? `Step 10: Recruitment Closure — ${drawer.candidate.candidateCode}`
-                        : "Step 10: Recruitment Closure"
-                }
+                title={drawer.type === "step-10-closure" ? `Step 10: Recruitment Closure — ${drawer.candidate.candidateCode}` : "Step 10: Recruitment Closure"}
                 description="Close the candidate recruitment lifecycle and archive the record to the Filled Archive."
                 size="md"
                 footer={
@@ -1769,12 +1236,7 @@ export function CandidateStageDrawers({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            form="rec-closure-stage-form"
-                            disabled={mutations.saveClosure.isPending}
-                        >
+                        <Button type="submit" variant="destructive" form="rec-closure-stage-form" disabled={mutations.saveClosure.isPending}>
                             Close Candidate &amp; Archive
                         </Button>
                     </div>
@@ -1782,11 +1244,7 @@ export function CandidateStageDrawers({
             >
                 {drawer.type === "step-10-closure" && (
                     <Form {...closureForm}>
-                        <form
-                            id="rec-closure-stage-form"
-                            onSubmit={closureForm.handleSubmit(handleSaveClosure)}
-                            className="space-y-4"
-                        >
+                        <form id="rec-closure-stage-form" onSubmit={closureForm.handleSubmit(handleSaveClosure)} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -1795,20 +1253,12 @@ export function CandidateStageDrawers({
 
                             <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 text-xs">
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Closure Date (Auto)
-                                    </div>
-                                    <div className="mt-0.5 font-semibold">
-                                        {formatDdMmYyyy(todayIsoDate())}
-                                    </div>
+                                    <div className="text-muted-foreground">Closure Date (Auto)</div>
+                                    <div className="mt-0.5 font-semibold">{formatDdMmYyyy(todayIsoDate())}</div>
                                 </div>
                                 <div>
-                                    <div className="text-muted-foreground">
-                                        Closed By (Auto)
-                                    </div>
-                                    <div className="mt-0.5 font-semibold">
-                                        {mutations.authorName}
-                                    </div>
+                                    <div className="text-muted-foreground">Closed By (Auto)</div>
+                                    <div className="mt-0.5 font-semibold">{mutations.authorName}</div>
                                 </div>
                             </div>
 
@@ -1821,26 +1271,14 @@ export function CandidateStageDrawers({
                                 valueType="string"
                             />
 
-                            <FieldWrapper<ClosureFormValues, "closingRemarks">
-                                control={closureForm.control}
-                                name="closingRemarks"
-                                label="Closing Remarks *"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={3}
-                                        placeholder="Mandatory remarks before moving to Filled Archive..."
-                                        {...field}
-                                    />
-                                )}
+                            <FieldWrapper<ClosureFormValues, "closingRemarks"> control={closureForm.control} name="closingRemarks" label="Closing Remarks *">
+                                {field => <Textarea rows={3} placeholder="Mandatory remarks before moving to Filled Archive..." {...field} />}
                             </FieldWrapper>
 
                             <div className="flex items-center gap-2 rounded-md border bg-muted/30 p-2.5 text-xs text-muted-foreground">
                                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                                 <span>
-                                    The candidate will move to the{" "}
-                                    <strong>Filled Archive</strong> and become read-only
-                                    unless reopened by HR.
+                                    The candidate will move to the <strong>Filled Archive</strong> and become read-only unless reopened by HR.
                                 </span>
                             </div>
                         </form>
@@ -1854,27 +1292,15 @@ export function CandidateStageDrawers({
             <SideDrawerForm
                 open={drawer.type === "reschedule-call"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "reschedule-call"
-                        ? `Reschedule Call — ${drawer.candidate.candidateCode}`
-                        : "Reschedule Call"
-                }
-                description={
-                    drawer.type === "reschedule-call"
-                        ? `${drawer.candidate.candidateName} (${drawer.candidate.contactNo})`
-                        : ""
-                }
+                title={drawer.type === "reschedule-call" ? `Reschedule Call — ${drawer.candidate.candidateCode}` : "Reschedule Call"}
+                description={drawer.type === "reschedule-call" ? `${drawer.candidate.candidateName} (${drawer.candidate.contactNo})` : ""}
                 size="md"
                 footer={
                     <div className="flex w-full items-center justify-end gap-2">
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-reschedule-call-form"
-                            disabled={mutations.rescheduleCallBack.isPending}
-                        >
+                        <Button type="submit" form="rec-reschedule-call-form" disabled={mutations.rescheduleCallBack.isPending}>
                             Save Rescheduled Call
                         </Button>
                     </div>
@@ -1882,48 +1308,19 @@ export function CandidateStageDrawers({
             >
                 {drawer.type === "reschedule-call" && (
                     <Form {...rescheduleCallForm}>
-                        <form
-                            id="rec-reschedule-call-form"
-                            onSubmit={rescheduleCallForm.handleSubmit(
-                                handleSaveRescheduleCall
-                            )}
-                            className="space-y-4"
-                        >
+                        <form id="rec-reschedule-call-form" onSubmit={rescheduleCallForm.handleSubmit(handleSaveRescheduleCall)} className="space-y-4">
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
-                                <FieldWrapper<RescheduleCallValues, "callbackDate">
-                                    control={rescheduleCallForm.control}
-                                    name="callbackDate"
-                                    label="New Callback Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<RescheduleCallValues, "callbackDate"> control={rescheduleCallForm.control} name="callbackDate" label="New Callback Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<RescheduleCallValues, "callbackTime">
-                                    control={rescheduleCallForm.control}
-                                    name="callbackTime"
-                                    label="New Callback Time *"
-                                >
+                                <FieldWrapper<RescheduleCallValues, "callbackTime"> control={rescheduleCallForm.control} name="callbackTime" label="New Callback Time *">
                                     {field => <Input type="time" {...field} />}
                                 </FieldWrapper>
                             </div>
 
-                            <FieldWrapper<RescheduleCallValues, "reason">
-                                control={rescheduleCallForm.control}
-                                name="reason"
-                                label="Reschedule Reason *"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={2}
-                                        placeholder="Reason for rescheduling callback..."
-                                        {...field}
-                                    />
-                                )}
+                            <FieldWrapper<RescheduleCallValues, "reason"> control={rescheduleCallForm.control} name="reason" label="Reschedule Reason *">
+                                {field => <Textarea rows={2} placeholder="Reason for rescheduling callback..." {...field} />}
                             </FieldWrapper>
                         </form>
                     </Form>
@@ -1936,11 +1333,7 @@ export function CandidateStageDrawers({
             <SideDrawerForm
                 open={drawer.type === "send-whatsapp"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    drawer.type === "send-whatsapp"
-                        ? `Send WhatsApp — ${drawer.candidate.candidateName}`
-                        : "Send WhatsApp"
-                }
+                title={drawer.type === "send-whatsapp" ? `Send WhatsApp — ${drawer.candidate.candidateName}` : "Send WhatsApp"}
                 description="Choose a template, review the auto-filled message, and open WhatsApp (wa.me). Every send is logged."
                 size="md"
                 footer={
@@ -1948,11 +1341,7 @@ export function CandidateStageDrawers({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-send-whatsapp-form"
-                            disabled={!whatsAppBody.trim()}
-                        >
+                        <Button type="submit" form="rec-send-whatsapp-form" disabled={!whatsAppBody.trim()}>
                             <MessageSquare className="mr-1.5 h-4 w-4" />
                             Send via WhatsApp (wa.me)
                         </Button>
@@ -1960,19 +1349,10 @@ export function CandidateStageDrawers({
                 }
             >
                 {drawer.type === "send-whatsapp" && (
-                    <form
-                        id="rec-send-whatsapp-form"
-                        onSubmit={handleSendWhatsAppSubmit}
-                        className="space-y-4"
-                    >
+                    <form id="rec-send-whatsapp-form" onSubmit={handleSendWhatsAppSubmit} className="space-y-4">
                         <div className="flex items-center justify-between rounded-md border bg-muted/20 px-3 py-2 text-xs">
                             <div>
-                                Recipient:{" "}
-                                <strong>{drawer.candidate.candidateName}</strong> (
-                                <span className="font-mono">
-                                    {drawer.candidate.contactNo}
-                                </span>
-                                )
+                                Recipient: <strong>{drawer.candidate.candidateName}</strong> (<span className="font-mono">{drawer.candidate.contactNo}</span>)
                             </div>
                             <StatusPill status={drawer.candidate.currentStatus} />
                         </div>
@@ -1985,17 +1365,11 @@ export function CandidateStageDrawers({
                                     setSelectedTemplateId(id);
                                     const tpl = templatesById.get(id);
                                     if (tpl) {
-                                        const latestInt =
-                                            drawer.candidate.interviews[
-                                                drawer.candidate.interviews.length - 1
-                                            ];
-                                        const intSlot = latestInt
-                                            ? `${formatDdMmYyyy(latestInt.interviewDate)} at ${latestInt.interviewTime}`
-                                            : "the scheduled slot";
+                                        const latestInt = drawer.candidate.interviews[drawer.candidate.interviews.length - 1];
+                                        const intSlot = latestInt ? `${formatDdMmYyyy(latestInt.interviewDate)} at ${latestInt.interviewTime}` : "the scheduled slot";
                                         setWhatsAppBody(
                                             interpolateWhatsAppTemplate(tpl.body, {
-                                                candidateName:
-                                                    drawer.candidate.candidateName,
+                                                candidateName: drawer.candidate.candidateName,
                                                 role: drawer.candidate.appliedRole,
                                                 interviewTime: intSlot,
                                             })
@@ -2008,16 +1382,8 @@ export function CandidateStageDrawers({
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="rec-wa-message-body">
-                                Message Text (Editable before sending) *
-                            </Label>
-                            <Textarea
-                                id="rec-wa-message-body"
-                                rows={5}
-                                value={whatsAppBody}
-                                onChange={e => setWhatsAppBody(e.target.value)}
-                                required
-                            />
+                            <Label htmlFor="rec-wa-message-body">Message Text (Editable before sending) *</Label>
+                            <Textarea id="rec-wa-message-body" rows={5} value={whatsAppBody} onChange={e => setWhatsAppBody(e.target.value)} required />
                         </div>
                     </form>
                 )}

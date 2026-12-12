@@ -5,19 +5,19 @@ import { DecimalSchema, PositiveIntSchema } from "./wo-details.dto";
  * BOQ Item Schema
  */
 export const BOQItemSchema = z.object({
-  id: PositiveIntSchema.optional(),
-  srNo: z.number().int().positive("SR No must be positive"),
-  inventoryItemId: PositiveIntSchema.nullable().optional(),
-  itemCode: z.string().trim().max(80).nullable().optional(),
-  itemDescription: z.string().min(1, "Item description is required"),
-  hsnSac: z.string().trim().max(100).nullable().optional(),
-  quantity: DecimalSchema,
-  rate: DecimalSchema,
-  amount: DecimalSchema.optional(), // Basic amount (qty * rate), calculated server-side
-  gstRate: DecimalSchema.optional(), // GST percentage input
-  gstAmount: DecimalSchema.optional(), // Calculated server-side (basic * gstRate / 100)
-  totalAmount: DecimalSchema.optional(), // Calculated server-side (basic + gstAmount)
-  sortOrder: z.number().int().optional(),
+    id: PositiveIntSchema.optional(),
+    srNo: z.number().int().positive("SR No must be positive"),
+    inventoryItemId: PositiveIntSchema.nullable().optional(),
+    itemCode: z.string().trim().max(80).nullable().optional(),
+    itemDescription: z.string().min(1, "Item description is required"),
+    hsnSac: z.string().trim().max(100).nullable().optional(),
+    quantity: DecimalSchema,
+    rate: DecimalSchema,
+    amount: DecimalSchema.optional(), // Basic amount (qty * rate), calculated server-side
+    gstRate: DecimalSchema.optional(), // GST percentage input
+    gstAmount: DecimalSchema.optional(), // Calculated server-side (basic * gstRate / 100)
+    totalAmount: DecimalSchema.optional(), // Calculated server-side (basic + gstAmount)
+    sortOrder: z.number().int().optional(),
 });
 
 export type BOQItemDto = z.infer<typeof BOQItemSchema>;
@@ -25,26 +25,23 @@ export type BOQItemDto = z.infer<typeof BOQItemSchema>;
 /**
  * SR Nos type (array of numbers or 'all')
  */
-export const SrNosSchema = z.union([
-  z.array(z.number().int().positive()).min(1, "At least one SR No is required"),
-  z.literal("all"),
-]);
+export const SrNosSchema = z.union([z.array(z.number().int().positive()).min(1, "At least one SR No is required"), z.literal("all")]);
 
 export type SrNosDto = z.infer<typeof SrNosSchema>;
 
 /**
  * GST Number Schema
  */
-export const GSTSchema = z.string().trim().max(15, "GST must be at most 15 characters")
+export const GSTSchema = z.string().trim().max(15, "GST must be at most 15 characters");
 /**
  * Address Schema
  */
 export const AddressSchema = z.object({
-  id: PositiveIntSchema.optional(),
-  srNos: SrNosSchema,
-  customerName: z.string().min(1, "Customer name is required").max(255),
-  address: z.string().min(1, "Address is required"),
-  gst: GSTSchema.nullable().optional().or(z.literal("")),
+    id: PositiveIntSchema.optional(),
+    srNos: SrNosSchema,
+    customerName: z.string().min(1, "Customer name is required").max(255),
+    address: z.string().min(1, "Address is required"),
+    gst: GSTSchema.nullable().optional().or(z.literal("")),
 });
 
 export type AddressDto = z.infer<typeof AddressSchema>;
@@ -53,12 +50,12 @@ export type AddressDto = z.infer<typeof AddressSchema>;
  * Save Page 4 data (all optional for drafts)
  */
 export const SavePage4Schema = z.object({
-  orderNature: z.enum(["supply", "service", "sitc"]).optional(),
-  billingBoq: z.array(BOQItemSchema).optional(),
-  buybackBoq: z.array(BOQItemSchema).optional(),
-  buybackBoqApplicable: z.boolean().optional(),
-  billingAddresses: z.array(AddressSchema).optional(),
-  shippingAddresses: z.array(AddressSchema).optional(),
+    orderNature: z.enum(["supply", "service", "sitc"]).optional(),
+    billingBoq: z.array(BOQItemSchema).optional(),
+    buybackBoq: z.array(BOQItemSchema).optional(),
+    buybackBoqApplicable: z.boolean().optional(),
+    billingAddresses: z.array(AddressSchema).optional(),
+    shippingAddresses: z.array(AddressSchema).optional(),
 });
 
 export type SavePage4Dto = z.infer<typeof SavePage4Schema>;
@@ -67,18 +64,12 @@ export type SavePage4Dto = z.infer<typeof SavePage4Schema>;
  * Submit Page 4 (validates required fields)
  */
 export const SubmitPage4Schema = z.object({
-  orderNature: z.enum(["supply", "service", "sitc"]).optional(),
-  billingBoq: z
-    .array(BOQItemSchema)
-    .min(1, "At least one billing BOQ item is required"),
-  buybackBoq: z.array(BOQItemSchema).optional().default([]),
-  buybackBoqApplicable: z.boolean().optional(),
-  billingAddresses: z
-    .array(AddressSchema)
-    .min(1, "At least one billing address is required"),
-  shippingAddresses: z
-    .array(AddressSchema)
-    .min(1, "At least one shipping address is required"),
+    orderNature: z.enum(["supply", "service", "sitc"]).optional(),
+    billingBoq: z.array(BOQItemSchema).min(1, "At least one billing BOQ item is required"),
+    buybackBoq: z.array(BOQItemSchema).optional().default([]),
+    buybackBoqApplicable: z.boolean().optional(),
+    billingAddresses: z.array(AddressSchema).min(1, "At least one billing address is required"),
+    shippingAddresses: z.array(AddressSchema).min(1, "At least one shipping address is required"),
 });
 
 export type SubmitPage4Dto = z.infer<typeof SubmitPage4Schema>;
@@ -87,38 +78,38 @@ export type SubmitPage4Dto = z.infer<typeof SubmitPage4Schema>;
  * Page 4 response
  */
 export const Page4ResponseSchema = z.object({
-  billingBoq: z.array(
-    BOQItemSchema.extend({
-      id: z.number(),
-      amount: z.string(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-    })
-  ),
-  buybackBoq: z.array(
-    BOQItemSchema.extend({
-      id: z.number(),
-      amount: z.string(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-    })
-  ),
-  billingAddresses: z.array(
-    AddressSchema.extend({
-      id: z.number(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-    })
-  ),
-  shippingAddresses: z.array(
-    AddressSchema.extend({
-      id: z.number(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-    })
-  ),
-  billingTotal: z.string(),
-  buybackTotal: z.string(),
+    billingBoq: z.array(
+        BOQItemSchema.extend({
+            id: z.number(),
+            amount: z.string(),
+            createdAt: z.string(),
+            updatedAt: z.string(),
+        })
+    ),
+    buybackBoq: z.array(
+        BOQItemSchema.extend({
+            id: z.number(),
+            amount: z.string(),
+            createdAt: z.string(),
+            updatedAt: z.string(),
+        })
+    ),
+    billingAddresses: z.array(
+        AddressSchema.extend({
+            id: z.number(),
+            createdAt: z.string(),
+            updatedAt: z.string(),
+        })
+    ),
+    shippingAddresses: z.array(
+        AddressSchema.extend({
+            id: z.number(),
+            createdAt: z.string(),
+            updatedAt: z.string(),
+        })
+    ),
+    billingTotal: z.string(),
+    buybackTotal: z.string(),
 });
 
 export type Page4ResponseDto = z.infer<typeof Page4ResponseSchema>;

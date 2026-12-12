@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, type FileConfig } from "./common";
 
 /**
  * Courier module contexts (courier docs, docket slip, POD).

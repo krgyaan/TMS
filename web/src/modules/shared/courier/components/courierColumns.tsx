@@ -5,10 +5,7 @@ import type { ActionItem } from "@/components/ui/ActionMenu";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
 
-import {
-    COURIER_STATUS_BADGE,
-    COURIER_STATUS_LABELS,
-} from "@/modules/shared/courier/helpers/courier.constants";
+import { COURIER_STATUS_BADGE, COURIER_STATUS_LABELS } from "@/modules/shared/courier/helpers/courier.constants";
 import type { CourierDashboardRow, CourierTab } from "@/modules/shared/courier/helpers/courier.types";
 
 interface CreateCourierColumnsParams {
@@ -108,8 +105,7 @@ export function createCourierColumns({ activeTab, actions }: CreateCourierColumn
         colId: "status",
         headerName: "Status",
         width: 200,
-        valueGetter: params =>
-            params.data ? COURIER_STATUS_LABELS[params.data.status] ?? `Status ${params.data.status}` : "—",
+        valueGetter: params => (params.data ? (COURIER_STATUS_LABELS[params.data.status] ?? `Status ${params.data.status}`) : "—"),
         cellRenderer: (params: any) => {
             const status = params.data?.status as number | null | undefined;
 
@@ -117,13 +113,7 @@ export function createCourierColumns({ activeTab, actions }: CreateCourierColumn
                 return "—";
             }
 
-            return (
-                <Badge
-                    variant={COURIER_STATUS_BADGE[status]}
-                >
-                    {COURIER_STATUS_LABELS[status] ?? `Status ${status}`}
-                </Badge>
-            );
+            return <Badge variant={COURIER_STATUS_BADGE[status]}>{COURIER_STATUS_LABELS[status] ?? `Status ${status}`}</Badge>;
         },
         filter: true,
     };
@@ -138,50 +128,20 @@ export function createCourierColumns({ activeTab, actions }: CreateCourierColumn
         cellRenderer: createActionColumnRenderer(actions),
     };
 
-    const baseColumns: ColDef<CourierDashboardRow>[] = [
-        reqNoCol,
-        requestDateCol,
-        fromCol,
-        toCol,
-        organizationCol,
-    ];
+    const baseColumns: ColDef<CourierDashboardRow>[] = [reqNoCol, requestDateCol, fromCol, toCol, organizationCol];
 
     switch (activeTab) {
         case "pending":
             return [...baseColumns, expectedDeliveryCol, actionsCol, statusCol];
 
         case "dispatched":
-            return [
-                ...baseColumns,
-                expectedDeliveryCol,
-                providerCol,
-                pickupCol,
-                docketCol,
-                statusCol,
-                actionsCol,
-            ];
+            return [...baseColumns, expectedDeliveryCol, providerCol, pickupCol, docketCol, statusCol, actionsCol];
 
         case "not_delivered":
-            return [
-                ...baseColumns,
-                expectedDeliveryCol,
-                providerCol,
-                pickupCol,
-                docketCol,
-                statusCol,
-                actionsCol,
-            ];
+            return [...baseColumns, expectedDeliveryCol, providerCol, pickupCol, docketCol, statusCol, actionsCol];
 
         case "delivered":
-            return [
-                ...baseColumns,
-                providerCol,
-                pickupCol,
-                docketCol,
-                deliveryDateCol,
-                statusCol,
-                actionsCol,
-            ];
+            return [...baseColumns, providerCol, pickupCol, docketCol, deliveryDateCol, statusCol, actionsCol];
 
         case "rejected":
             return [...baseColumns, providerCol, docketCol, statusCol, actionsCol];

@@ -24,7 +24,6 @@ import { AlertCircle, ArrowLeft, Check, CheckCircle, ChevronsUpDown, Download, F
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-
 type LedgerDraft = { ledgerId: number | null; ledgerName: string | null };
 
 function LedgerPicker({
@@ -177,8 +176,7 @@ const VoucherLedgerReviewPage: React.FC = () => {
     const editable = data.editable && canEdit;
     const hasDraft = (item: VoucherLedgerReviewItem) => Object.prototype.hasOwnProperty.call(drafts, item.id);
     const currentValue = (item: VoucherLedgerReviewItem) => (hasDraft(item) ? drafts[item.id].ledgerId : item.tallyLedgerId);
-    const currentName = (item: VoucherLedgerReviewItem) =>
-        hasDraft(item) ? drafts[item.id].ledgerName : item.tallyLedgerId === null ? null : (item.overrideLedger?.name ?? null);
+    const currentName = (item: VoucherLedgerReviewItem) => (hasDraft(item) ? drafts[item.id].ledgerName : item.tallyLedgerId === null ? null : (item.overrideLedger?.name ?? null));
     const changed = data.items.filter(item => hasDraft(item) && drafts[item.id].ledgerId !== item.tallyLedgerId);
 
     const save = () => {
@@ -390,9 +388,7 @@ const VoucherLedgerReviewPage: React.FC = () => {
                                 <td colSpan={5} className="p-2 text-right">
                                     Total
                                 </td>
-                                <td className="p-2 whitespace-nowrap text-right">
-                                    {formatINR(data.items.reduce((sum, entry) => sum + entry.amount, 0))}
-                                </td>
+                                <td className="p-2 whitespace-nowrap text-right">{formatINR(data.items.reduce((sum, entry) => sum + entry.amount, 0))}</td>
                                 <td className="p-2" />
                                 <td className="p-2" />
                             </tr>
@@ -429,15 +425,11 @@ const VoucherLedgerReviewPage: React.FC = () => {
                     <div className="space-y-3">
                         <div className="rounded-lg border p-4">
                             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Accounts Comment</p>
-                            <p className="mt-1 text-sm">
-                                {voucher.accountsRemark || <span className="italic text-muted-foreground">No comment added</span>}
-                            </p>
+                            <p className="mt-1 text-sm">{voucher.accountsRemark || <span className="italic text-muted-foreground">No comment added</span>}</p>
                         </div>
                         <div className="rounded-lg border p-4">
                             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">CEO Comment</p>
-                            <p className="mt-1 text-sm">
-                                {voucher.adminRemark || <span className="italic text-muted-foreground">No comment added</span>}
-                            </p>
+                            <p className="mt-1 text-sm">{voucher.adminRemark || <span className="italic text-muted-foreground">No comment added</span>}</p>
                         </div>
                     </div>
                 </div>
@@ -448,9 +440,7 @@ const VoucherLedgerReviewPage: React.FC = () => {
                         <Badge variant={voucher.accountsSignedBy ? "secondary" : "outline"}>
                             {voucher.accountsSignedBy ? "Approved by Accounts" : "Accounts approval pending"}
                         </Badge>
-                        <Badge variant={voucher.adminSignedBy ? "secondary" : "outline"}>
-                            {voucher.adminSignedBy ? "Approved by CEO" : "CEO approval pending"}
-                        </Badge>
+                        <Badge variant={voucher.adminSignedBy ? "secondary" : "outline"}>{voucher.adminSignedBy ? "Approved by CEO" : "CEO approval pending"}</Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => navigate(paths.accounts.imprestsVoucherJournalPreview(voucher.id))}>
@@ -459,9 +449,7 @@ const VoucherLedgerReviewPage: React.FC = () => {
                         {canEdit && (
                             <>
                                 {approvalBlocked && (
-                                    <span className="text-xs text-amber-600">
-                                        {saveMutation.isPending ? "Saving ledger changes…" : "Save ledger changes before approving."}
-                                    </span>
+                                    <span className="text-xs text-amber-600">{saveMutation.isPending ? "Saving ledger changes…" : "Save ledger changes before approving."}</span>
                                 )}
                                 <Button variant="default" size="sm" onClick={openAccountsModal} disabled={approvalBlocked}>
                                     <CheckCircle className="mr-1 h-4 w-4" /> Approve by Accounts
@@ -574,7 +562,10 @@ const VoucherLedgerReviewPage: React.FC = () => {
                                     className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary disabled:cursor-not-allowed"
                                 />
                                 <div className="space-y-1">
-                                    <label htmlFor="admin-approve" className={`text-sm font-medium leading-none ${!voucher.accountsSignedBy ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                                    <label
+                                        htmlFor="admin-approve"
+                                        className={`text-sm font-medium leading-none ${!voucher.accountsSignedBy ? "cursor-not-allowed" : "cursor-pointer"}`}
+                                    >
                                         Approve this voucher
                                     </label>
                                     {!voucher.accountsSignedBy && <p className="mt-1 text-xs font-medium text-destructive">Accounts approval is required first.</p>}

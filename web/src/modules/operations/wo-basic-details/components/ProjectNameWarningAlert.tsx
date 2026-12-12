@@ -10,12 +10,7 @@ interface ProjectNameWarningAlertProps {
     enabled?: boolean;
 }
 
-export function ProjectNameWarningAlert({
-    projectName,
-    teamId,
-    onSuffixChange,
-    enabled = true,
-}: ProjectNameWarningAlertProps) {
+export function ProjectNameWarningAlert({ projectName, teamId, onSuffixChange, enabled = true }: ProjectNameWarningAlertProps) {
     const { data, isLoading } = useCheckProjectName(projectName, teamId ?? undefined);
 
     const exists = data?.exists ?? false;

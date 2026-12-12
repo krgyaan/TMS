@@ -1,9 +1,9 @@
-import { BaseApiService } from './base.service';
-import type { CreateRfqResponseBodyDto, RfqResponseListItem, RfqResponseDetail, RfqResponsesByRfq } from '@/modules/tendering/rfq-response/helpers/rfqResponse.types';
+import { BaseApiService } from "./base.service";
+import type { CreateRfqResponseBodyDto, RfqResponseListItem, RfqResponseDetail, RfqResponsesByRfq } from "@/modules/tendering/rfq-response/helpers/rfqResponse.types";
 
 class RfqResponseApiService extends BaseApiService {
     constructor() {
-        super('/rfqs');
+        super("/rfqs");
     }
 
     async createRfqResponse(rfqId: number, data: CreateRfqResponseBodyDto): Promise<{ id: number; rfqId: number; vendorId: number }> {
@@ -11,7 +11,7 @@ class RfqResponseApiService extends BaseApiService {
     }
 
     async getAllResponses(): Promise<RfqResponseListItem[]> {
-        return this.get<RfqResponseListItem[]>('/responses');
+        return this.get<RfqResponseListItem[]>("/responses");
     }
 
     async getResponsesByRfqId(rfqId: number): Promise<RfqResponsesByRfq> {

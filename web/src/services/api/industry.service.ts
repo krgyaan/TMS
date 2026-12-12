@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { Industry, CreateIndustryDto, UpdateIndustryDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { Industry, CreateIndustryDto, UpdateIndustryDto } from "@/types/api.types";
 
 class IndustriesService extends BaseApiService {
     constructor() {
-        super('/industries');
+        super("/industries");
     }
 
     async getAll(): Promise<Industry[]> {
-        return this.get<Industry[]>('');
+        return this.get<Industry[]>("");
     }
 
     async getById(id: number): Promise<Industry> {
@@ -15,7 +15,7 @@ class IndustriesService extends BaseApiService {
     }
 
     async create(data: CreateIndustryDto): Promise<Industry> {
-        return this.post<Industry>('', data);
+        return this.post<Industry>("", data);
     }
 
     async update(id: number, data: UpdateIndustryDto): Promise<Industry> {

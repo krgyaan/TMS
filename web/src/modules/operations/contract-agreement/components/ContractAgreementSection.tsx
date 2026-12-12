@@ -41,9 +41,7 @@ export function ContractAgreementSection({ woDetailId }: ContractAgreementSectio
                 <TableRow>
                     <TableCell className="font-medium text-muted-foreground w-1/4">Status</TableCell>
                     <TableCell>
-                        <Badge variant={data.status === 'uploaded' ? 'default' : 'secondary'}>
-                            {data.status === 'uploaded' ? 'Uploaded' : 'Not Uploaded'}
-                        </Badge>
+                        <Badge variant={data.status === "uploaded" ? "default" : "secondary"}>{data.status === "uploaded" ? "Uploaded" : "Not Uploaded"}</Badge>
                     </TableCell>
                 </TableRow>
                 <TableRow>
@@ -55,9 +53,7 @@ export function ContractAgreementSection({ woDetailId }: ContractAgreementSectio
                                     <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                                     <FileText className="h-4 w-4 text-muted-foreground" />
                                     <span className="text-sm">{data.veSigned}</span>
-                                    {data.veSignedDate && (
-                                        <span className="text-xs text-muted-foreground">({formatDateTime(data.veSignedDate)})</span>
-                                    )}
+                                    {data.veSignedDate && <span className="text-xs text-muted-foreground">({formatDateTime(data.veSignedDate)})</span>}
                                 </>
                             ) : (
                                 <span className="flex items-center gap-2 text-muted-foreground italic">
@@ -77,9 +73,7 @@ export function ContractAgreementSection({ woDetailId }: ContractAgreementSectio
                                     <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                                     <FileText className="h-4 w-4 text-muted-foreground" />
                                     <span className="text-sm">{data.clientAndVeSigned}</span>
-                                    {data.clientAndVeSignedDate && (
-                                        <span className="text-xs text-muted-foreground">({formatDateTime(data.clientAndVeSignedDate)})</span>
-                                    )}
+                                    {data.clientAndVeSignedDate && <span className="text-xs text-muted-foreground">({formatDateTime(data.clientAndVeSignedDate)})</span>}
                                 </>
                             ) : (
                                 <span className="flex items-center gap-2 text-muted-foreground italic">

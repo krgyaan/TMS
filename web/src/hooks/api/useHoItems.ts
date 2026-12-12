@@ -5,13 +5,7 @@ import { hoItemsService } from "@/services/api/ho-items.service";
 import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/master-projects.service";
 import { projectsMasterKeys } from "@/hooks/api/useProjects";
 import type { PaginatedResult } from "@/types/api.types";
-import type {
-    CreateHoItemPayload,
-    HoItemListParams,
-    HoItemRow,
-    HoWarehouse,
-    UpdateHoItemPayload,
-} from "@/modules/shared/item-entry/helpers/itemEntry.types";
+import type { CreateHoItemPayload, HoItemListParams, HoItemRow, HoWarehouse, UpdateHoItemPayload } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 export const hoItemsKeys = {
     all: ["shared", "ho-items"] as const,
@@ -27,7 +21,7 @@ export const useHoItems = (
         search?: string;
         warehouse?: HoWarehouse;
     } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const queryParams: HoItemListParams = {
         page: params.page,
@@ -69,8 +63,7 @@ export const useUpdateHoItem = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) =>
-            hoItemsService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) => hoItemsService.update(id, data),
         onSuccess: updated => {
             void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
             void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });

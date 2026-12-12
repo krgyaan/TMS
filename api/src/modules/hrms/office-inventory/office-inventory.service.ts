@@ -1,10 +1,4 @@
-import {
-    BadRequestException,
-    ConflictException,
-    Inject,
-    Injectable,
-    NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
@@ -63,19 +57,20 @@ export class OfficeInventoryService {
         if (!prefix) {
             throw new BadRequestException(`Unsupported category: ${category}`);
         }
-        const rows = await this.db
-            .select({ itemCode: officeInventoryItems.itemCode })
-            .from(officeInventoryItems);
-        return { code: generateNextCode(prefix, rows.map(r => r.itemCode)) };
+        const rows = await this.db.select({ itemCode: officeInventoryItems.itemCode }).from(officeInventoryItems);
+        return {
+            code: generateNextCode(
+                prefix,
+                rows.map(r => r.itemCode)
+            ),
+        };
     }
 
     async listItems() {
         const purchaseAgg = this.db
             .select({
                 itemId: officeInventoryPurchases.itemId,
-                totalQty: sql<string>`COALESCE(SUM(${officeInventoryPurchases.qtyPurchased}), 0)`.as(
-                    "purchased_qty"
-                ),
+                totalQty: sql<string>`COALESCE(SUM(${officeInventoryPurchases.qtyPurchased}), 0)`.as("purchased_qty"),
             })
             .from(officeInventoryPurchases)
             .groupBy(officeInventoryPurchases.itemId)
@@ -84,9 +79,7 @@ export class OfficeInventoryService {
         const consumptionAgg = this.db
             .select({
                 itemId: officeInventoryConsumptions.itemId,
-                totalQty: sql<string>`COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0)`.as(
-                    "consumed_qty"
-                ),
+                totalQty: sql<string>`COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0)`.as("consumed_qty"),
             })
             .from(officeInventoryConsumptions)
             .groupBy(officeInventoryConsumptions.itemId)
@@ -116,12 +109,7 @@ export class OfficeInventoryService {
             const minStockLevel = toNum(item.minStockLevel);
             const totalPurchased = toNum(item.totalPurchased);
             const totalConsumed = toNum(item.totalConsumed);
-            const { currentStock, status } = computeItemStock(
-                openingStock,
-                totalPurchased,
-                totalConsumed,
-                minStockLevel
-            );
+            const { currentStock, status } = computeItemStock(openingStock, totalPurchased, totalConsumed, minStockLevel);
             return {
                 id: item.id,
                 category: item.category,
@@ -141,15 +129,9 @@ export class OfficeInventoryService {
     }
 
     async createItem(userId: number, dto: CreateItemDto) {
-        const code =
-            dto.itemCode?.trim().toUpperCase() ||
-            (await this.getNextItemCode(dto.category)).code;
+        const code = dto.itemCode?.trim().toUpperCase() || (await this.getNextItemCode(dto.category)).code;
 
-        const existing = await this.db
-            .select({ id: officeInventoryItems.id })
-            .from(officeInventoryItems)
-            .where(eq(officeInventoryItems.itemCode, code))
-            .limit(1);
+        const existing = await this.db.select({ id: officeInventoryItems.id }).from(officeInventoryItems).where(eq(officeInventoryItems.itemCode, code)).limit(1);
         if (existing.length > 0) {
             throw new ConflictException(`Item code "${code}" already exists`);
         }
@@ -171,20 +153,12 @@ export class OfficeInventoryService {
     }
 
     async updateItem(id: number, dto: UpdateItemDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeInventoryItems)
-            .where(eq(officeInventoryItems.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeInventoryItems).where(eq(officeInventoryItems.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Item #${id} not found`);
 
         const nextCode = dto.itemCode ? dto.itemCode.trim().toUpperCase() : undefined;
         if (nextCode && nextCode !== existing.itemCode) {
-            const dup = await this.db
-                .select({ id: officeInventoryItems.id })
-                .from(officeInventoryItems)
-                .where(eq(officeInventoryItems.itemCode, nextCode))
-                .limit(1);
+            const dup = await this.db.select({ id: officeInventoryItems.id }).from(officeInventoryItems).where(eq(officeInventoryItems.itemCode, nextCode)).limit(1);
             if (dup.length > 0) {
                 throw new ConflictException(`Item code "${nextCode}" already exists`);
             }
@@ -197,12 +171,8 @@ export class OfficeInventoryService {
                 ...(nextCode !== undefined ? { itemCode: nextCode } : {}),
                 ...(dto.itemName !== undefined ? { itemName: dto.itemName } : {}),
                 ...(dto.unit !== undefined ? { unit: dto.unit } : {}),
-                ...(dto.minStockLevel !== undefined
-                    ? { minStockLevel: String(dto.minStockLevel) }
-                    : {}),
-                ...(dto.openingStock !== undefined
-                    ? { openingStock: String(dto.openingStock) }
-                    : {}),
+                ...(dto.minStockLevel !== undefined ? { minStockLevel: String(dto.minStockLevel) } : {}),
+                ...(dto.openingStock !== undefined ? { openingStock: String(dto.openingStock) } : {}),
                 updatedAt: new Date(),
             })
             .where(eq(officeInventoryItems.id, id))
@@ -224,19 +194,14 @@ export class OfficeInventoryService {
 
         if (!row) throw new NotFoundException(`Item #${id} not found`);
         if (row.purchaseCount > 0 || row.consumptionCount > 0) {
-            throw new BadRequestException(
-                "Cannot delete an item that has Purchase or Consumption logs. Delete those log entries first."
-            );
+            throw new BadRequestException("Cannot delete an item that has Purchase or Consumption logs. Delete those log entries first.");
         }
 
         await this.db.delete(officeInventoryItems).where(eq(officeInventoryItems.id, id));
         return { deleted: true, id };
     }
 
-    private async getItemAvailableStock(
-        itemId: number,
-        excludeConsumptionId?: number
-    ): Promise<number> {
+    private async getItemAvailableStock(itemId: number, excludeConsumptionId?: number): Promise<number> {
         const consumptionSumSql = excludeConsumptionId
             ? sql<string>`(SELECT COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0) FROM ${officeInventoryConsumptions} WHERE ${officeInventoryConsumptions.itemId} = ${officeInventoryItems.id} AND ${officeInventoryConsumptions.id} <> ${excludeConsumptionId})`
             : sql<string>`(SELECT COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0) FROM ${officeInventoryConsumptions} WHERE ${officeInventoryConsumptions.itemId} = ${officeInventoryItems.id})`;
@@ -254,12 +219,7 @@ export class OfficeInventoryService {
 
         if (!row) throw new NotFoundException(`Item #${itemId} not found`);
 
-        return computeItemStock(
-            toNum(row.openingStock),
-            toNum(row.totalPurchased),
-            toNum(row.totalConsumed),
-            toNum(row.minStockLevel)
-        ).currentStock;
+        return computeItemStock(toNum(row.openingStock), toNum(row.totalPurchased), toNum(row.totalConsumed), toNum(row.minStockLevel)).currentStock;
     }
 
     // =========================================================================
@@ -284,10 +244,7 @@ export class OfficeInventoryService {
                 createdAt: officeInventoryPurchases.createdAt,
             })
             .from(officeInventoryPurchases)
-            .innerJoin(
-                officeInventoryItems,
-                eq(officeInventoryPurchases.itemId, officeInventoryItems.id)
-            )
+            .innerJoin(officeInventoryItems, eq(officeInventoryPurchases.itemId, officeInventoryItems.id))
             .orderBy(desc(officeInventoryPurchases.purchaseDate), desc(officeInventoryPurchases.id));
 
         return rows.map(r => ({
@@ -299,11 +256,7 @@ export class OfficeInventoryService {
     }
 
     async createPurchase(userId: number, dto: CreatePurchaseDto) {
-        const [item] = await this.db
-            .select({ id: officeInventoryItems.id })
-            .from(officeInventoryItems)
-            .where(eq(officeInventoryItems.id, dto.itemId))
-            .limit(1);
+        const [item] = await this.db.select({ id: officeInventoryItems.id }).from(officeInventoryItems).where(eq(officeInventoryItems.id, dto.itemId)).limit(1);
         if (!item) throw new NotFoundException(`Item #${dto.itemId} not found`);
 
         const amount = round2(dto.qtyPurchased * dto.rate);
@@ -325,15 +278,10 @@ export class OfficeInventoryService {
     }
 
     async updatePurchase(id: number, dto: UpdatePurchaseDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeInventoryPurchases)
-            .where(eq(officeInventoryPurchases.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeInventoryPurchases).where(eq(officeInventoryPurchases.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Purchase #${id} not found`);
 
-        const nextQty =
-            dto.qtyPurchased !== undefined ? dto.qtyPurchased : toNum(existing.qtyPurchased);
+        const nextQty = dto.qtyPurchased !== undefined ? dto.qtyPurchased : toNum(existing.qtyPurchased);
         const nextRate = dto.rate !== undefined ? dto.rate : toNum(existing.rate);
         const nextAmount = round2(nextQty * nextRate);
 
@@ -356,10 +304,7 @@ export class OfficeInventoryService {
     }
 
     async deletePurchase(id: number) {
-        const [deleted] = await this.db
-            .delete(officeInventoryPurchases)
-            .where(eq(officeInventoryPurchases.id, id))
-            .returning({ id: officeInventoryPurchases.id });
+        const [deleted] = await this.db.delete(officeInventoryPurchases).where(eq(officeInventoryPurchases.id, id)).returning({ id: officeInventoryPurchases.id });
         if (!deleted) throw new NotFoundException(`Purchase #${id} not found`);
         return { deleted: true, id };
     }
@@ -384,14 +329,8 @@ export class OfficeInventoryService {
                 createdAt: officeInventoryConsumptions.createdAt,
             })
             .from(officeInventoryConsumptions)
-            .innerJoin(
-                officeInventoryItems,
-                eq(officeInventoryConsumptions.itemId, officeInventoryItems.id)
-            )
-            .orderBy(
-                desc(officeInventoryConsumptions.consumptionDate),
-                desc(officeInventoryConsumptions.id)
-            );
+            .innerJoin(officeInventoryItems, eq(officeInventoryConsumptions.itemId, officeInventoryItems.id))
+            .orderBy(desc(officeInventoryConsumptions.consumptionDate), desc(officeInventoryConsumptions.id));
 
         return rows.map(r => ({
             ...r,
@@ -402,9 +341,7 @@ export class OfficeInventoryService {
     async createConsumption(userId: number, dto: CreateConsumptionDto) {
         const available = await this.getItemAvailableStock(dto.itemId);
         if (dto.qtyIssued > available) {
-            throw new BadRequestException(
-                `Insufficient stock: requested ${dto.qtyIssued}, available ${available}`
-            );
+            throw new BadRequestException(`Insufficient stock: requested ${dto.qtyIssued}, available ${available}`);
         }
 
         const [created] = await this.db
@@ -423,28 +360,20 @@ export class OfficeInventoryService {
     }
 
     async updateConsumption(id: number, dto: UpdateConsumptionDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeInventoryConsumptions)
-            .where(eq(officeInventoryConsumptions.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeInventoryConsumptions).where(eq(officeInventoryConsumptions.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Consumption #${id} not found`);
 
         const targetItemId = dto.itemId ?? existing.itemId;
         const targetQty = dto.qtyIssued !== undefined ? dto.qtyIssued : toNum(existing.qtyIssued);
         const available = await this.getItemAvailableStock(targetItemId, id);
         if (targetQty > available) {
-            throw new BadRequestException(
-                `Insufficient stock: requested ${targetQty}, available ${available}`
-            );
+            throw new BadRequestException(`Insufficient stock: requested ${targetQty}, available ${available}`);
         }
 
         const [updated] = await this.db
             .update(officeInventoryConsumptions)
             .set({
-                ...(dto.consumptionDate !== undefined
-                    ? { consumptionDate: dto.consumptionDate }
-                    : {}),
+                ...(dto.consumptionDate !== undefined ? { consumptionDate: dto.consumptionDate } : {}),
                 ...(dto.itemId !== undefined ? { itemId: dto.itemId } : {}),
                 ...(dto.qtyIssued !== undefined ? { qtyIssued: String(dto.qtyIssued) } : {}),
                 ...(dto.issuedTo !== undefined ? { issuedTo: dto.issuedTo } : {}),
@@ -458,10 +387,7 @@ export class OfficeInventoryService {
     }
 
     async deleteConsumption(id: number) {
-        const [deleted] = await this.db
-            .delete(officeInventoryConsumptions)
-            .where(eq(officeInventoryConsumptions.id, id))
-            .returning({ id: officeInventoryConsumptions.id });
+        const [deleted] = await this.db.delete(officeInventoryConsumptions).where(eq(officeInventoryConsumptions.id, id)).returning({ id: officeInventoryConsumptions.id });
         if (!deleted) throw new NotFoundException(`Consumption #${id} not found`);
         return { deleted: true, id };
     }
@@ -475,20 +401,20 @@ export class OfficeInventoryService {
         if (!prefix) {
             throw new BadRequestException(`Unsupported equipment category: ${category}`);
         }
-        const rows = await this.db
-            .select({ equipmentCode: officeEquipment.equipmentCode })
-            .from(officeEquipment);
-        return { code: generateNextCode(prefix, rows.map(r => r.equipmentCode)) };
+        const rows = await this.db.select({ equipmentCode: officeEquipment.equipmentCode }).from(officeEquipment);
+        return {
+            code: generateNextCode(
+                prefix,
+                rows.map(r => r.equipmentCode)
+            ),
+        };
     }
 
     async listEquipment() {
         const logAgg = this.db
             .select({
                 equipmentId: officeEquipmentLogs.equipmentId,
-                addedQty:
-                    sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} = 'New Purchase' THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
-                        "added_qty"
-                    ),
+                addedQty: sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} = 'New Purchase' THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as("added_qty"),
                 discardedQty:
                     sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('Discard - End of Life', 'Discard - Damaged/Lost') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
                         "discarded_qty"
@@ -545,15 +471,9 @@ export class OfficeInventoryService {
     }
 
     async createEquipment(userId: number, dto: CreateEquipmentDto) {
-        const code =
-            dto.equipmentCode?.trim().toUpperCase() ||
-            (await this.getNextEquipmentCode(dto.category)).code;
+        const code = dto.equipmentCode?.trim().toUpperCase() || (await this.getNextEquipmentCode(dto.category)).code;
 
-        const dup = await this.db
-            .select({ id: officeEquipment.id })
-            .from(officeEquipment)
-            .where(eq(officeEquipment.equipmentCode, code))
-            .limit(1);
+        const dup = await this.db.select({ id: officeEquipment.id }).from(officeEquipment).where(eq(officeEquipment.equipmentCode, code)).limit(1);
         if (dup.length > 0) {
             throw new ConflictException(`Equipment code "${code}" already exists`);
         }
@@ -578,20 +498,12 @@ export class OfficeInventoryService {
     }
 
     async updateEquipment(id: number, dto: UpdateEquipmentDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeEquipment)
-            .where(eq(officeEquipment.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeEquipment).where(eq(officeEquipment.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Equipment #${id} not found`);
 
         const nextCode = dto.equipmentCode ? dto.equipmentCode.trim().toUpperCase() : undefined;
         if (nextCode && nextCode !== existing.equipmentCode) {
-            const dup = await this.db
-                .select({ id: officeEquipment.id })
-                .from(officeEquipment)
-                .where(eq(officeEquipment.equipmentCode, nextCode))
-                .limit(1);
+            const dup = await this.db.select({ id: officeEquipment.id }).from(officeEquipment).where(eq(officeEquipment.equipmentCode, nextCode)).limit(1);
             if (dup.length > 0) {
                 throw new ConflictException(`Equipment code "${nextCode}" already exists`);
             }
@@ -629,9 +541,7 @@ export class OfficeInventoryService {
 
         if (!row) throw new NotFoundException(`Equipment #${id} not found`);
         if (row.logCount > 0) {
-            throw new BadRequestException(
-                "Cannot delete equipment with movement logs. Delete those movement entries first."
-            );
+            throw new BadRequestException("Cannot delete equipment with movement logs. Delete those movement entries first.");
         }
 
         await this.db.delete(officeEquipment).where(eq(officeEquipment.id, id));
@@ -666,11 +576,7 @@ export class OfficeInventoryService {
     }
 
     async createEquipmentLog(userId: number, dto: CreateEquipmentLogDto) {
-        const [eqRow] = await this.db
-            .select({ id: officeEquipment.id })
-            .from(officeEquipment)
-            .where(eq(officeEquipment.id, dto.equipmentId))
-            .limit(1);
+        const [eqRow] = await this.db.select({ id: officeEquipment.id }).from(officeEquipment).where(eq(officeEquipment.id, dto.equipmentId)).limit(1);
         if (!eqRow) throw new NotFoundException(`Equipment #${dto.equipmentId} not found`);
 
         const [created] = await this.db
@@ -691,11 +597,7 @@ export class OfficeInventoryService {
     }
 
     async updateEquipmentLog(id: number, dto: UpdateEquipmentLogDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeEquipmentLogs)
-            .where(eq(officeEquipmentLogs.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeEquipmentLogs).where(eq(officeEquipmentLogs.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Equipment log #${id} not found`);
 
         const [updated] = await this.db
@@ -705,9 +607,7 @@ export class OfficeInventoryService {
                 ...(dto.equipmentId !== undefined ? { equipmentId: dto.equipmentId } : {}),
                 ...(dto.movementType !== undefined ? { movementType: dto.movementType } : {}),
                 ...(dto.qty !== undefined ? { qty: String(dto.qty) } : {}),
-                ...(dto.cost !== undefined
-                    ? { cost: dto.cost !== null ? String(dto.cost) : null }
-                    : {}),
+                ...(dto.cost !== undefined ? { cost: dto.cost !== null ? String(dto.cost) : null } : {}),
                 ...(dto.reasonNotes !== undefined ? { reasonNotes: dto.reasonNotes } : {}),
                 ...(dto.approvedBy !== undefined ? { approvedBy: dto.approvedBy } : {}),
                 updatedAt: new Date(),
@@ -719,10 +619,7 @@ export class OfficeInventoryService {
     }
 
     async deleteEquipmentLog(id: number) {
-        const [deleted] = await this.db
-            .delete(officeEquipmentLogs)
-            .where(eq(officeEquipmentLogs.id, id))
-            .returning({ id: officeEquipmentLogs.id });
+        const [deleted] = await this.db.delete(officeEquipmentLogs).where(eq(officeEquipmentLogs.id, id)).returning({ id: officeEquipmentLogs.id });
         if (!deleted) throw new NotFoundException(`Equipment log #${id} not found`);
         return { deleted: true, id };
     }
@@ -732,10 +629,13 @@ export class OfficeInventoryService {
     // =========================================================================
 
     async getNextApplianceCode(): Promise<{ code: string }> {
-        const rows = await this.db
-            .select({ applianceCode: officeAppliances.applianceCode })
-            .from(officeAppliances);
-        return { code: generateNextCode("AP", rows.map(r => r.applianceCode)) };
+        const rows = await this.db.select({ applianceCode: officeAppliances.applianceCode }).from(officeAppliances);
+        return {
+            code: generateNextCode(
+                "AP",
+                rows.map(r => r.applianceCode)
+            ),
+        };
     }
 
     async listAppliances() {
@@ -743,16 +643,9 @@ export class OfficeInventoryService {
             .select({
                 applianceId: officeApplianceServices.applianceId,
                 visitCount: sql<number>`COUNT(*)::int`.as("visit_count"),
-                totalExpense: sql<string>`COALESCE(SUM(${officeApplianceServices.expense}), 0)`.as(
-                    "total_expense"
-                ),
-                lastServiceDate: sql<string | null>`MAX(${officeApplianceServices.serviceDate})`.as(
-                    "last_service_date"
-                ),
-                nextServiceDue:
-                    sql<string | null>`MAX(${officeApplianceServices.nextServiceDue})`.as(
-                        "next_service_due"
-                    ),
+                totalExpense: sql<string>`COALESCE(SUM(${officeApplianceServices.expense}), 0)`.as("total_expense"),
+                lastServiceDate: sql<string | null>`MAX(${officeApplianceServices.serviceDate})`.as("last_service_date"),
+                nextServiceDue: sql<string | null>`MAX(${officeApplianceServices.nextServiceDue})`.as("next_service_due"),
             })
             .from(officeApplianceServices)
             .groupBy(officeApplianceServices.applianceId)
@@ -762,10 +655,7 @@ export class OfficeInventoryService {
             .select({
                 applianceId: officeApplianceCleanings.applianceId,
                 cleaningCount: sql<number>`COUNT(*)::int`.as("cleaning_count"),
-                lastCleanedDate:
-                    sql<string | null>`MAX(${officeApplianceCleanings.cleaningDate})`.as(
-                        "last_cleaned_date"
-                    ),
+                lastCleanedDate: sql<string | null>`MAX(${officeApplianceCleanings.cleaningDate})`.as("last_cleaned_date"),
             })
             .from(officeApplianceCleanings)
             .groupBy(officeApplianceCleanings.applianceId)
@@ -812,9 +702,7 @@ export class OfficeInventoryService {
                 cleaningsCount,
                 lastCleanedDate,
             });
-            const isCleaningOverdue = Boolean(
-                app.status === "In Service" && nextCleaningDue && nextCleaningDue < today
-            );
+            const isCleaningOverdue = Boolean(app.status === "In Service" && nextCleaningDue && nextCleaningDue < today);
 
             return {
                 id: app.id,
@@ -845,14 +733,9 @@ export class OfficeInventoryService {
     }
 
     async createAppliance(userId: number, dto: CreateApplianceDto) {
-        const code =
-            dto.applianceCode?.trim().toUpperCase() || (await this.getNextApplianceCode()).code;
+        const code = dto.applianceCode?.trim().toUpperCase() || (await this.getNextApplianceCode()).code;
 
-        const dup = await this.db
-            .select({ id: officeAppliances.id })
-            .from(officeAppliances)
-            .where(eq(officeAppliances.applianceCode, code))
-            .limit(1);
+        const dup = await this.db.select({ id: officeAppliances.id }).from(officeAppliances).where(eq(officeAppliances.applianceCode, code)).limit(1);
         if (dup.length > 0) {
             throw new ConflictException(`Appliance code "${code}" already exists`);
         }
@@ -865,10 +748,7 @@ export class OfficeInventoryService {
                 brandModel: dto.brandModel ?? null,
                 location: dto.location ?? null,
                 purchaseDate: dto.purchaseDate ?? null,
-                purchaseCost:
-                    dto.purchaseCost !== null && dto.purchaseCost !== undefined
-                        ? String(dto.purchaseCost)
-                        : null,
+                purchaseCost: dto.purchaseCost !== null && dto.purchaseCost !== undefined ? String(dto.purchaseCost) : null,
                 warrantyExpiry: dto.warrantyExpiry ?? null,
                 serviceFrequency: dto.serviceFrequency,
                 cleaningFrequency: dto.cleaningFrequency,
@@ -883,20 +763,12 @@ export class OfficeInventoryService {
     }
 
     async updateAppliance(id: number, dto: UpdateApplianceDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeAppliances)
-            .where(eq(officeAppliances.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeAppliances).where(eq(officeAppliances.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Appliance #${id} not found`);
 
         const nextCode = dto.applianceCode ? dto.applianceCode.trim().toUpperCase() : undefined;
         if (nextCode && nextCode !== existing.applianceCode) {
-            const dup = await this.db
-                .select({ id: officeAppliances.id })
-                .from(officeAppliances)
-                .where(eq(officeAppliances.applianceCode, nextCode))
-                .limit(1);
+            const dup = await this.db.select({ id: officeAppliances.id }).from(officeAppliances).where(eq(officeAppliances.applianceCode, nextCode)).limit(1);
             if (dup.length > 0) {
                 throw new ConflictException(`Appliance code "${nextCode}" already exists`);
             }
@@ -910,16 +782,10 @@ export class OfficeInventoryService {
                 ...(dto.brandModel !== undefined ? { brandModel: dto.brandModel } : {}),
                 ...(dto.location !== undefined ? { location: dto.location } : {}),
                 ...(dto.purchaseDate !== undefined ? { purchaseDate: dto.purchaseDate } : {}),
-                ...(dto.purchaseCost !== undefined
-                    ? { purchaseCost: dto.purchaseCost !== null ? String(dto.purchaseCost) : null }
-                    : {}),
+                ...(dto.purchaseCost !== undefined ? { purchaseCost: dto.purchaseCost !== null ? String(dto.purchaseCost) : null } : {}),
                 ...(dto.warrantyExpiry !== undefined ? { warrantyExpiry: dto.warrantyExpiry } : {}),
-                ...(dto.serviceFrequency !== undefined
-                    ? { serviceFrequency: dto.serviceFrequency }
-                    : {}),
-                ...(dto.cleaningFrequency !== undefined
-                    ? { cleaningFrequency: dto.cleaningFrequency }
-                    : {}),
+                ...(dto.serviceFrequency !== undefined ? { serviceFrequency: dto.serviceFrequency } : {}),
+                ...(dto.cleaningFrequency !== undefined ? { cleaningFrequency: dto.cleaningFrequency } : {}),
                 ...(dto.status !== undefined ? { status: dto.status } : {}),
                 ...(dto.discardDate !== undefined ? { discardDate: dto.discardDate } : {}),
                 ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
@@ -944,9 +810,7 @@ export class OfficeInventoryService {
 
         if (!row) throw new NotFoundException(`Appliance #${id} not found`);
         if (row.serviceCount > 0 || row.cleaningCount > 0) {
-            throw new BadRequestException(
-                "Cannot delete an appliance that has Service or Cleaning logs. Delete those logs first."
-            );
+            throw new BadRequestException("Cannot delete an appliance that has Service or Cleaning logs. Delete those logs first.");
         }
 
         await this.db.delete(officeAppliances).where(eq(officeAppliances.id, id));
@@ -979,11 +843,7 @@ export class OfficeInventoryService {
     }
 
     async createApplianceService(userId: number, dto: CreateApplianceServiceDto) {
-        const [app] = await this.db
-            .select({ id: officeAppliances.id })
-            .from(officeAppliances)
-            .where(eq(officeAppliances.id, dto.applianceId))
-            .limit(1);
+        const [app] = await this.db.select({ id: officeAppliances.id }).from(officeAppliances).where(eq(officeAppliances.id, dto.applianceId)).limit(1);
         if (!app) throw new NotFoundException(`Appliance #${dto.applianceId} not found`);
 
         const [created] = await this.db
@@ -1004,11 +864,7 @@ export class OfficeInventoryService {
     }
 
     async updateApplianceService(id: number, dto: UpdateApplianceServiceDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeApplianceServices)
-            .where(eq(officeApplianceServices.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeApplianceServices).where(eq(officeApplianceServices.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Service visit #${id} not found`);
 
         const [updated] = await this.db
@@ -1017,13 +873,9 @@ export class OfficeInventoryService {
                 ...(dto.serviceDate !== undefined ? { serviceDate: dto.serviceDate } : {}),
                 ...(dto.applianceId !== undefined ? { applianceId: dto.applianceId } : {}),
                 ...(dto.visitType !== undefined ? { visitType: dto.visitType } : {}),
-                ...(dto.vendorTechnician !== undefined
-                    ? { vendorTechnician: dto.vendorTechnician }
-                    : {}),
+                ...(dto.vendorTechnician !== undefined ? { vendorTechnician: dto.vendorTechnician } : {}),
                 ...(dto.expense !== undefined ? { expense: String(dto.expense) } : {}),
-                ...(dto.nextServiceDue !== undefined
-                    ? { nextServiceDue: dto.nextServiceDue }
-                    : {}),
+                ...(dto.nextServiceDue !== undefined ? { nextServiceDue: dto.nextServiceDue } : {}),
                 ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
                 updatedAt: new Date(),
             })
@@ -1034,10 +886,7 @@ export class OfficeInventoryService {
     }
 
     async deleteApplianceService(id: number) {
-        const [deleted] = await this.db
-            .delete(officeApplianceServices)
-            .where(eq(officeApplianceServices.id, id))
-            .returning({ id: officeApplianceServices.id });
+        const [deleted] = await this.db.delete(officeApplianceServices).where(eq(officeApplianceServices.id, id)).returning({ id: officeApplianceServices.id });
         if (!deleted) throw new NotFoundException(`Service visit #${id} not found`);
         return { deleted: true, id };
     }
@@ -1057,10 +906,7 @@ export class OfficeInventoryService {
                 createdAt: officeApplianceCleanings.createdAt,
             })
             .from(officeApplianceCleanings)
-            .innerJoin(
-                officeAppliances,
-                eq(officeApplianceCleanings.applianceId, officeAppliances.id)
-            )
+            .innerJoin(officeAppliances, eq(officeApplianceCleanings.applianceId, officeAppliances.id))
             .orderBy(desc(officeApplianceCleanings.cleaningDate), desc(officeApplianceCleanings.id));
 
         return rows.map(r => ({
@@ -1070,11 +916,7 @@ export class OfficeInventoryService {
     }
 
     async createApplianceCleaning(userId: number, dto: CreateApplianceCleaningDto) {
-        const [app] = await this.db
-            .select({ id: officeAppliances.id })
-            .from(officeAppliances)
-            .where(eq(officeAppliances.id, dto.applianceId))
-            .limit(1);
+        const [app] = await this.db.select({ id: officeAppliances.id }).from(officeAppliances).where(eq(officeAppliances.id, dto.applianceId)).limit(1);
         if (!app) throw new NotFoundException(`Appliance #${dto.applianceId} not found`);
 
         const [created] = await this.db
@@ -1094,11 +936,7 @@ export class OfficeInventoryService {
     }
 
     async updateApplianceCleaning(id: number, dto: UpdateApplianceCleaningDto) {
-        const [existing] = await this.db
-            .select()
-            .from(officeApplianceCleanings)
-            .where(eq(officeApplianceCleanings.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(officeApplianceCleanings).where(eq(officeApplianceCleanings.id, id)).limit(1);
         if (!existing) throw new NotFoundException(`Cleaning log #${id} not found`);
 
         const [updated] = await this.db
@@ -1119,10 +957,7 @@ export class OfficeInventoryService {
     }
 
     async deleteApplianceCleaning(id: number) {
-        const [deleted] = await this.db
-            .delete(officeApplianceCleanings)
-            .where(eq(officeApplianceCleanings.id, id))
-            .returning({ id: officeApplianceCleanings.id });
+        const [deleted] = await this.db.delete(officeApplianceCleanings).where(eq(officeApplianceCleanings.id, id)).returning({ id: officeApplianceCleanings.id });
         if (!deleted) throw new NotFoundException(`Cleaning log #${id} not found`);
         return { deleted: true, id };
     }
@@ -1135,9 +970,7 @@ export class OfficeInventoryService {
         const purchaseAgg = this.db
             .select({
                 itemId: officeInventoryPurchases.itemId,
-                allTimeQty: sql<string>`COALESCE(SUM(${officeInventoryPurchases.qtyPurchased}), 0)`.as(
-                    "all_purchased_qty"
-                ),
+                allTimeQty: sql<string>`COALESCE(SUM(${officeInventoryPurchases.qtyPurchased}), 0)`.as("all_purchased_qty"),
                 periodQty:
                     sql<string>`COALESCE(SUM(${officeInventoryPurchases.qtyPurchased}) FILTER (WHERE ${officeInventoryPurchases.purchaseDate} >= ${startDate} AND ${officeInventoryPurchases.purchaseDate} <= ${endDate}), 0)`.as(
                         "period_purchased_qty"
@@ -1154,9 +987,7 @@ export class OfficeInventoryService {
         const consumptionAgg = this.db
             .select({
                 itemId: officeInventoryConsumptions.itemId,
-                allTimeQty: sql<string>`COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0)`.as(
-                    "all_consumed_qty"
-                ),
+                allTimeQty: sql<string>`COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}), 0)`.as("all_consumed_qty"),
                 periodQty:
                     sql<string>`COALESCE(SUM(${officeInventoryConsumptions.qtyIssued}) FILTER (WHERE ${officeInventoryConsumptions.consumptionDate} >= ${startDate} AND ${officeInventoryConsumptions.consumptionDate} <= ${endDate}), 0)`.as(
                         "period_consumed_qty"
@@ -1187,19 +1018,12 @@ export class OfficeInventoryService {
 
         const rawRows =
             category && category !== "All"
-                ? await baseQuery
-                      .where(eq(officeInventoryItems.category, category))
-                      .orderBy(asc(officeInventoryItems.itemCode))
+                ? await baseQuery.where(eq(officeInventoryItems.category, category)).orderBy(asc(officeInventoryItems.itemCode))
                 : await baseQuery.orderBy(asc(officeInventoryItems.itemCode));
 
         const rows = rawRows.map(r => {
             const minStockLevel = toNum(r.minStockLevel);
-            const { currentStock, status } = computeItemStock(
-                toNum(r.openingStock),
-                toNum(r.allPurchased),
-                toNum(r.allConsumed),
-                minStockLevel
-            );
+            const { currentStock, status } = computeItemStock(toNum(r.openingStock), toNum(r.allPurchased), toNum(r.allConsumed), minStockLevel);
             return {
                 id: r.id,
                 itemCode: r.itemCode,
@@ -1251,15 +1075,7 @@ export class OfficeInventoryService {
     async getWeeklyTasksDashboard() {
         const { weekStart, weekEnd, today } = getCurrentWeekBounds();
 
-        const [
-            items,
-            appliances,
-            [purchaseWeek],
-            [consumptionWeek],
-            [cleaningWeek],
-            [serviceWeek],
-            [eqWeek],
-        ] = await Promise.all([
+        const [items, appliances, [purchaseWeek], [consumptionWeek], [cleaningWeek], [serviceWeek], [eqWeek]] = await Promise.all([
             this.listItems(),
             this.listAppliances(),
             this.db
@@ -1268,54 +1084,29 @@ export class OfficeInventoryService {
                     value: sql<string>`COALESCE(SUM(${officeInventoryPurchases.amount}), 0)`,
                 })
                 .from(officeInventoryPurchases)
-                .where(
-                    and(
-                        gte(officeInventoryPurchases.purchaseDate, weekStart),
-                        lte(officeInventoryPurchases.purchaseDate, weekEnd)
-                    )
-                ),
+                .where(and(gte(officeInventoryPurchases.purchaseDate, weekStart), lte(officeInventoryPurchases.purchaseDate, weekEnd))),
             this.db
                 .select({ count: sql<number>`COUNT(*)::int` })
                 .from(officeInventoryConsumptions)
-                .where(
-                    and(
-                        gte(officeInventoryConsumptions.consumptionDate, weekStart),
-                        lte(officeInventoryConsumptions.consumptionDate, weekEnd)
-                    )
-                ),
+                .where(and(gte(officeInventoryConsumptions.consumptionDate, weekStart), lte(officeInventoryConsumptions.consumptionDate, weekEnd))),
             this.db
                 .select({ count: sql<number>`COUNT(*)::int` })
                 .from(officeApplianceCleanings)
-                .where(
-                    and(
-                        gte(officeApplianceCleanings.cleaningDate, weekStart),
-                        lte(officeApplianceCleanings.cleaningDate, weekEnd)
-                    )
-                ),
+                .where(and(gte(officeApplianceCleanings.cleaningDate, weekStart), lte(officeApplianceCleanings.cleaningDate, weekEnd))),
             this.db
                 .select({
                     count: sql<number>`COUNT(*)::int`,
                     expense: sql<string>`COALESCE(SUM(${officeApplianceServices.expense}), 0)`,
                 })
                 .from(officeApplianceServices)
-                .where(
-                    and(
-                        gte(officeApplianceServices.serviceDate, weekStart),
-                        lte(officeApplianceServices.serviceDate, weekEnd)
-                    )
-                ),
+                .where(and(gte(officeApplianceServices.serviceDate, weekStart), lte(officeApplianceServices.serviceDate, weekEnd))),
             this.db
                 .select({
                     purchasesCount: sql<number>`COUNT(*) FILTER (WHERE ${officeEquipmentLogs.movementType} = 'New Purchase')::int`,
                     discardsCount: sql<number>`COUNT(*) FILTER (WHERE ${officeEquipmentLogs.movementType} IN ('Discard - End of Life', 'Discard - Damaged/Lost'))::int`,
                 })
                 .from(officeEquipmentLogs)
-                .where(
-                    and(
-                        gte(officeEquipmentLogs.logDate, weekStart),
-                        lte(officeEquipmentLogs.logDate, weekEnd)
-                    )
-                ),
+                .where(and(gte(officeEquipmentLogs.logDate, weekStart), lte(officeEquipmentLogs.logDate, weekEnd))),
         ]);
 
         const lowStockItems = items
@@ -1331,12 +1122,7 @@ export class OfficeInventoryService {
             }));
 
         const cleaningsDue = appliances
-            .filter(
-                a =>
-                    a.status === "In Service" &&
-                    a.nextCleaningDue !== null &&
-                    a.nextCleaningDue <= weekEnd
-            )
+            .filter(a => a.status === "In Service" && a.nextCleaningDue !== null && a.nextCleaningDue <= weekEnd)
             .map(a => ({
                 id: a.id,
                 applianceCode: a.applianceCode,
@@ -1348,12 +1134,7 @@ export class OfficeInventoryService {
             }));
 
         const servicesDue = appliances
-            .filter(
-                a =>
-                    a.status === "In Service" &&
-                    a.nextServiceDue !== null &&
-                    a.nextServiceDue <= weekEnd
-            )
+            .filter(a => a.status === "In Service" && a.nextServiceDue !== null && a.nextServiceDue <= weekEnd)
             .map(a => ({
                 id: a.id,
                 applianceCode: a.applianceCode,

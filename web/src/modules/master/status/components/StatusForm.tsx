@@ -1,124 +1,114 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate } from 'react-router-dom'
-import { Card, CardAction, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
-import { FieldWrapper } from '@/components/form/FieldWrapper'
-import { SelectField } from '@/components/form/SelectField'
-import { ArrowLeft } from 'lucide-react'
-import { paths } from '@/app/routes/paths'
-import { useCreateStatus, useUpdateStatus, useStatuses } from '@/hooks/api/useStatuses'
-import type { Status } from '@/types/api.types'
+import { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useNavigate } from "react-router-dom";
+import { Card, CardAction, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { SelectField } from "@/components/form/SelectField";
+import { ArrowLeft } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { useCreateStatus, useUpdateStatus, useStatuses } from "@/hooks/api/useStatuses";
+import type { Status } from "@/types/api.types";
 
 const StatusFormSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
-    tenderCategory: z
-        .string()
-        .max(100, 'Category cannot exceed 100 characters')
-        .optional()
-        .nullable(),
+    name: z.string().min(1, "Name is required"),
+    tenderCategory: z.string().max(100, "Category cannot exceed 100 characters").optional().nullable(),
     status: z.boolean().default(true),
-})
+});
 
-type StatusFormValues = z.infer<typeof StatusFormSchema>
+type StatusFormValues = z.infer<typeof StatusFormSchema>;
 
 type StatusFormProps = {
-    mode: 'create' | 'edit'
-    status?: Status
-}
+    mode: "create" | "edit";
+    status?: Status;
+};
 
 export const StatusForm = ({ mode, status }: StatusFormProps) => {
-    const navigate = useNavigate()
-    const createStatus = useCreateStatus()
-    const updateStatus = useUpdateStatus()
-    const { data: existingStatuses = [] } = useStatuses()
-    const [customCategory, setCustomCategory] = useState(false)
+    const navigate = useNavigate();
+    const createStatus = useCreateStatus();
+    const updateStatus = useUpdateStatus();
+    const { data: existingStatuses = [] } = useStatuses();
+    const [customCategory, setCustomCategory] = useState(false);
 
     const form = useForm<StatusFormValues>({
         resolver: zodResolver(StatusFormSchema) as any,
         defaultValues: {
-            name: '',
-            tenderCategory: '',
+            name: "",
+            tenderCategory: "",
             status: true,
         },
-    })
+    });
 
     useEffect(() => {
-        if (mode === 'edit' && status) {
+        if (mode === "edit" && status) {
             form.reset({
-                name: status.name ?? '',
-                tenderCategory: status.tenderCategory ?? '',
+                name: status.name ?? "",
+                tenderCategory: status.tenderCategory ?? "",
                 status: status.status ?? true,
-            })
+            });
         }
-    }, [form, mode, status])
+    }, [form, mode, status]);
 
     const categoryOptions = useMemo(
         () => [
-            { id: '', name: 'None' },
-            ...Array.from(
-                new Set(
-                    existingStatuses
-                        .map((item) => item.tenderCategory)
-                        .filter((value): value is string => Boolean(value && value.trim().length)),
-                ),
-            ).map((value) => ({ id: value, name: value })),
+            { id: "", name: "None" },
+            ...Array.from(new Set(existingStatuses.map(item => item.tenderCategory).filter((value): value is string => Boolean(value && value.trim().length)))).map(value => ({
+                id: value,
+                name: value,
+            })),
         ],
-        [existingStatuses],
-    )
+        [existingStatuses]
+    );
 
     useEffect(() => {
-        if (mode === 'edit' && status?.tenderCategory) {
-            const hasOption = categoryOptions.some((option) => option.id === status.tenderCategory)
-            setCustomCategory(!hasOption)
+        if (mode === "edit" && status?.tenderCategory) {
+            const hasOption = categoryOptions.some(option => option.id === status.tenderCategory);
+            setCustomCategory(!hasOption);
         } else {
-            setCustomCategory(false)
+            setCustomCategory(false);
         }
-    }, [categoryOptions, mode, status])
+    }, [categoryOptions, mode, status]);
 
     const handleCategoryModeToggle = () => {
-        setCustomCategory((prev) => {
-            const next = !prev
+        setCustomCategory(prev => {
+            const next = !prev;
             if (!next) {
-                const hasExisting = categoryOptions.some((option) => option.id === form.getValues('tenderCategory')?.trim())
+                const hasExisting = categoryOptions.some(option => option.id === form.getValues("tenderCategory")?.trim());
                 if (!hasExisting) {
-                    form.setValue('tenderCategory', '')
+                    form.setValue("tenderCategory", "");
                 }
             }
-            return next
-        })
-    }
+            return next;
+        });
+    };
 
-    const saving = useMemo(
-        () => createStatus.isPending || updateStatus.isPending,
-        [createStatus.isPending, updateStatus.isPending],
-    )
+    const saving = useMemo(() => createStatus.isPending || updateStatus.isPending, [createStatus.isPending, updateStatus.isPending]);
 
     const handleSubmit = async (values: StatusFormValues) => {
         const payload = {
             name: values.name.trim(),
             tenderCategory: values.tenderCategory?.trim() ? values.tenderCategory.trim() : null,
             status: values.status,
-        }
+        };
 
-        if (mode === 'create') {
-            await createStatus.mutateAsync(payload as any)
+        if (mode === "create") {
+            await createStatus.mutateAsync(payload as any);
         } else if (status) {
-            await updateStatus.mutateAsync({ id: status.id, data: payload as any })
+            await updateStatus.mutateAsync({ id: status.id, data: payload as any });
         }
 
-        navigate(paths.master.statuses)
-    }
+        navigate(paths.master.statuses);
+    };
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{mode === 'create' ? 'Create Status' : 'Edit Status'}</CardTitle>
+                <CardTitle>{mode === "create" ? "Create Status" : "Edit Status"}</CardTitle>
                 <CardDescription>Manage tender statuses and their categories</CardDescription>
                 <CardAction>
                     <Button variant="outline" onClick={() => navigate(paths.master.statuses)}>
@@ -132,13 +122,13 @@ export const StatusForm = ({ mode, status }: StatusFormProps) => {
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
                         <div className="grid gap-6 md:grid-cols-2">
                             <FieldWrapper control={form.control} name="name" label="Status Name">
-                                {(field) => <Input placeholder="Enter status name" {...field} />}
+                                {field => <Input placeholder="Enter status name" {...field} />}
                             </FieldWrapper>
 
                             <div className="space-y-2">
                                 {customCategory ? (
                                     <FieldWrapper control={form.control} name="tenderCategory" label="Tender Category">
-                                        {(field) => <Input placeholder="Enter category" {...field} value={field.value ?? ''} />}
+                                        {field => <Input placeholder="Enter category" {...field} value={field.value ?? ""} />}
                                     </FieldWrapper>
                                 ) : (
                                     <SelectField
@@ -149,13 +139,8 @@ export const StatusForm = ({ mode, status }: StatusFormProps) => {
                                         placeholder="Select tender category"
                                     />
                                 )}
-                                <Button
-                                    type="button"
-                                    variant="link"
-                                    className="px-0"
-                                    onClick={handleCategoryModeToggle}
-                                >
-                                    {customCategory ? 'Choose from existing categories' : 'Add custom category'}
+                                <Button type="button" variant="link" className="px-0" onClick={handleCategoryModeToggle}>
+                                    {customCategory ? "Choose from existing categories" : "Add custom category"}
                                 </Button>
                             </div>
                         </div>
@@ -170,10 +155,7 @@ export const StatusForm = ({ mode, status }: StatusFormProps) => {
                                         <FormDescription>Toggle to mark this status as active.</FormDescription>
                                     </div>
                                     <FormControl>
-                                        <Checkbox
-                                            checked={field.value}
-                                            onCheckedChange={(checked) => field.onChange(checked === true)}
-                                        />
+                                        <Checkbox checked={field.value} onCheckedChange={checked => field.onChange(checked === true)} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -185,12 +167,12 @@ export const StatusForm = ({ mode, status }: StatusFormProps) => {
                                 Reset
                             </Button>
                             <Button type="submit" disabled={saving}>
-                                {saving ? 'Saving...' : mode === 'create' ? 'Create Status' : 'Update Status'}
+                                {saving ? "Saving..." : mode === "create" ? "Create Status" : "Update Status"}
                             </Button>
                         </div>
                     </form>
                 </Form>
             </CardContent>
         </Card>
-    )
-}
+    );
+};

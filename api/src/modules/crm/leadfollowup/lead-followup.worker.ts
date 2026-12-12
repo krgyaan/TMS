@@ -12,7 +12,7 @@ export class LeadFollowupWorker implements OnModuleInit {
         private readonly leadFollowupsService: LeadFollowupsService,
         private readonly configService: ConfigService,
         @Inject(WINSTON_MODULE_PROVIDER)
-        private readonly logger: Logger,
+        private readonly logger: Logger
     ) {}
 
     onModuleInit() {
@@ -51,7 +51,7 @@ export class LeadFollowupWorker implements OnModuleInit {
             {
                 connection: { host, port },
                 concurrency: 2,
-            },
+            }
         );
 
         worker.on("failed", (job, err) => {

@@ -30,19 +30,22 @@ const LoanEmiPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Failed to load loan advance data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load loan advance data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
     return (
         <>
-            <EmiDueForm loanId={loanId} loanAmount={loanAdvance.loanAmount} principleOutstanding={loanAdvance.principleOutstanding} onCancel={() => navigate(paths.accounts.loanAdvances)} />
+            <EmiDueForm
+                loanId={loanId}
+                loanAmount={loanAdvance.loanAmount}
+                principleOutstanding={loanAdvance.principleOutstanding}
+                onCancel={() => navigate(paths.accounts.loanAdvances)}
+            />
             <Separator className="my-5" />
             <EmiHistory loanId={loanId} />
         </>
-    )
-}
+    );
+};
 
-export default LoanEmiPage
+export default LoanEmiPage;

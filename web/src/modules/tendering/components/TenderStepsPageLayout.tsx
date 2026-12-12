@@ -13,20 +13,10 @@ export type TenderStepsPageLayoutProps = Omit<ShowPageLayoutProps, "rightPanel">
     rightPanel?: ReactNode;
 };
 
-export function TenderStepsPageLayout({
-    tenderId,
-    showStatusHistory = true,
-    rightPanel,
-    ...layoutProps
-}: TenderStepsPageLayoutProps) {
+export function TenderStepsPageLayout({ tenderId, showStatusHistory = true, rightPanel, ...layoutProps }: TenderStepsPageLayoutProps) {
     const hasTender = tenderId !== null && tenderId !== undefined && tenderId > 0;
 
-    const panel =
-        rightPanel !== undefined
-            ? rightPanel
-            : showStatusHistory && hasTender
-                ? <TenderStatusHistoryPanel tenderId={tenderId} />
-                : undefined;
+    const panel = rightPanel !== undefined ? rightPanel : showStatusHistory && hasTender ? <TenderStatusHistoryPanel tenderId={tenderId} /> : undefined;
 
     return <ShowPageLayout {...layoutProps} rightPanel={panel} />;
 }

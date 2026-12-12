@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { Website, CreateWebsiteDto, UpdateWebsiteDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { Website, CreateWebsiteDto, UpdateWebsiteDto } from "@/types/api.types";
 
 class WebsitesService extends BaseApiService {
     constructor() {
-        super('/websites');
+        super("/websites");
     }
 
     async getAll(): Promise<Website[]> {
-        return this.get<Website[]>('');
+        return this.get<Website[]>("");
     }
 
     async getById(id: number): Promise<Website> {
@@ -15,7 +15,7 @@ class WebsitesService extends BaseApiService {
     }
 
     async create(data: CreateWebsiteDto): Promise<Website> {
-        return this.post<Website>('', data);
+        return this.post<Website>("", data);
     }
 
     async update(id: number, data: UpdateWebsiteDto): Promise<Website> {

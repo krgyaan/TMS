@@ -6,27 +6,14 @@
  * a fallback when no explicit `tab` is present.
  */
 
-export const WORKSPACE_TABS = [
-    "overview",
-    "procurement",
-    "inventory",
-    "finance",
-    "insurance",
-    "closure",
-] as const;
+export const WORKSPACE_TABS = ["overview", "procurement", "inventory", "finance", "insurance", "closure"] as const;
 
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 export const PROCUREMENT_SECTIONS = ["po", "vwo", "rfq"] as const;
 export type ProcurementSection = (typeof PROCUREMENT_SECTIONS)[number];
 
-export const FINANCE_SECTIONS = [
-    "sale-invoices",
-    "purchase-invoices",
-    "payments",
-    "bi-requests",
-    "imprests",
-] as const;
+export const FINANCE_SECTIONS = ["sale-invoices", "purchase-invoices", "payments", "bi-requests", "imprests"] as const;
 export type FinanceSection = (typeof FINANCE_SECTIONS)[number];
 
 export type WorkspaceSection = ProcurementSection | FinanceSection;
@@ -89,11 +76,7 @@ export function getDefaultSection(tab: WorkspaceTab): WorkspaceSection | null {
     return null;
 }
 
-export function isSectionAvailableForTab(
-    tab: WorkspaceTab,
-    section: unknown,
-    canReadRfq: boolean,
-): section is WorkspaceSection {
+export function isSectionAvailableForTab(tab: WorkspaceTab, section: unknown, canReadRfq: boolean): section is WorkspaceSection {
     if (isProcurementSection(section)) {
         if (tab !== "procurement") return false;
         return section !== "rfq" || canReadRfq;
@@ -104,10 +87,7 @@ export function isSectionAvailableForTab(
     return false;
 }
 
-function resolveTab(
-    explicitTab: string | null,
-    stored: StoredWorkspaceNavigation | null,
-): WorkspaceTab {
+function resolveTab(explicitTab: string | null, stored: StoredWorkspaceNavigation | null): WorkspaceTab {
     if (explicitTab !== null) {
         return isWorkspaceTab(explicitTab) ? explicitTab : DEFAULT_WORKSPACE_TAB;
     }
@@ -126,9 +106,7 @@ function resolveTab(
  * Sections fall back to the tab default when invalid, unavailable, or the RFQ
  * read permission is missing.
  */
-export function resolveWorkspaceNavigation(
-    input: ResolveWorkspaceNavigationInput,
-): WorkspaceNavigationResolution {
+export function resolveWorkspaceNavigation(input: ResolveWorkspaceNavigationInput): WorkspaceNavigationResolution {
     const tab = resolveTab(input.explicitTab, input.stored);
     const defaultSection = getDefaultSection(tab);
 
@@ -140,17 +118,12 @@ export function resolveWorkspaceNavigation(
     if (explicitSection !== null) {
         return {
             tab,
-            section: isSectionAvailableForTab(tab, explicitSection, input.canReadRfq)
-                ? explicitSection
-                : defaultSection,
+            section: isSectionAvailableForTab(tab, explicitSection, input.canReadRfq) ? explicitSection : defaultSection,
         };
     }
 
     const storedSection = input.stored?.section;
-    if (
-        storedSection &&
-        isSectionAvailableForTab(tab, storedSection, input.canReadRfq)
-    ) {
+    if (storedSection && isSectionAvailableForTab(tab, storedSection, input.canReadRfq)) {
         return { tab, section: storedSection };
     }
 
@@ -161,11 +134,7 @@ export function resolveWorkspaceNavigation(
  * Build the next URL search params, preserving unrelated parameters and
  * removing `section` for tabs that do not have secondary navigation.
  */
-export function buildWorkspaceSearchParams(
-    current: URLSearchParams,
-    tab: WorkspaceTab,
-    section: WorkspaceSection | null,
-): URLSearchParams {
+export function buildWorkspaceSearchParams(current: URLSearchParams, tab: WorkspaceTab, section: WorkspaceSection | null): URLSearchParams {
     const next = new URLSearchParams(current);
     next.set(WORKSPACE_TAB_PARAM, tab);
     if (section) {
@@ -180,21 +149,12 @@ export function buildWorkspaceSearchParams(
  * True when the current URL does not fully describe the resolved navigation.
  * The hook uses this to `replace` only (never `push`) automatic corrections.
  */
-export function needsWorkspaceNormalization(
-    current: URLSearchParams,
-    resolution: WorkspaceNavigationResolution,
-): boolean {
-    const expected = buildWorkspaceSearchParams(
-        current,
-        resolution.tab,
-        resolution.section,
-    );
+export function needsWorkspaceNormalization(current: URLSearchParams, resolution: WorkspaceNavigationResolution): boolean {
+    const expected = buildWorkspaceSearchParams(current, resolution.tab, resolution.section);
     return expected.toString() !== current.toString();
 }
 
-export function parseStoredWorkspaceNavigation(
-    raw: string | null,
-): StoredWorkspaceNavigation | null {
+export function parseStoredWorkspaceNavigation(raw: string | null): StoredWorkspaceNavigation | null {
     if (!raw) return null;
 
     try {
@@ -212,16 +172,12 @@ export function parseStoredWorkspaceNavigation(
     }
 }
 
-export function getWorkspaceNavigationStorageKey(
-    userId: string | number | null | undefined,
-): string | null {
+export function getWorkspaceNavigationStorageKey(userId: string | number | null | undefined): string | null {
     if (userId === null || userId === undefined || userId === "") return null;
     return `${WORKSPACE_NAVIGATION_STORAGE_PREFIX}:${String(userId)}`;
 }
 
-export function readStoredWorkspaceNavigation(
-    userId: string | number | null | undefined,
-): StoredWorkspaceNavigation | null {
+export function readStoredWorkspaceNavigation(userId: string | number | null | undefined): StoredWorkspaceNavigation | null {
     const key = getWorkspaceNavigationStorageKey(userId);
     if (!key || typeof window === "undefined") return null;
 
@@ -232,10 +188,7 @@ export function readStoredWorkspaceNavigation(
     }
 }
 
-export function writeStoredWorkspaceNavigation(
-    userId: string | number | null | undefined,
-    navigation: StoredWorkspaceNavigation,
-): void {
+export function writeStoredWorkspaceNavigation(userId: string | number | null | undefined, navigation: StoredWorkspaceNavigation): void {
     const key = getWorkspaceNavigationStorageKey(userId);
     if (!key || typeof window === "undefined") return;
 

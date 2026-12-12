@@ -8,7 +8,7 @@ export function keySpecificationAttributes(
     itemName: string,
     specifications: Record<string, string> = {},
     itemType?: string | null,
-    catalog: CatalogCategory[] = ITEM_CATALOG,
+    catalog: CatalogCategory[] = ITEM_CATALOG
 ): KeySpecificationAttribute[] {
     void category;
     const item = resolveCatalogItemByName(itemName, catalog);
@@ -29,9 +29,18 @@ export function keySpecificationAttributes(
     return result;
 }
 
-export function formatKeySpecification(category: string | null | undefined, itemName: string, specifications: Record<string, string> = {}, itemType?: string | null, catalog: CatalogCategory[] = ITEM_CATALOG): string {
-    return keySpecificationAttributes(category, itemName, specifications, itemType, catalog)
-        .map(attribute => `${attribute.label}: ${attribute.value}`).join("\n") || "—";
+export function formatKeySpecification(
+    category: string | null | undefined,
+    itemName: string,
+    specifications: Record<string, string> = {},
+    itemType?: string | null,
+    catalog: CatalogCategory[] = ITEM_CATALOG
+): string {
+    return (
+        keySpecificationAttributes(category, itemName, specifications, itemType, catalog)
+            .map(attribute => `${attribute.label}: ${attribute.value}`)
+            .join("\n") || "—"
+    );
 }
 
 export function itemMasterColumnsForViewport(width: number) {

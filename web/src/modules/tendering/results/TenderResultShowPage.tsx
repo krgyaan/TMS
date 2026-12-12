@@ -29,7 +29,7 @@ export default function TenderResultShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["result", "basic-details"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -37,39 +37,49 @@ export default function TenderResultShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map((s) => s.id))), [tenderSteps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map(s => s.id))), [tenderSteps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
     const renderSectionContent = (stepId: string) => {
         if (!tenderIdNum) return null;
         switch (stepId) {
-            case "tender-details": return <TenderDetailsSection tenderId={tenderIdNum} />;
-            case "physical-docs":  return <PhysicalDocsSection tenderId={tenderIdNum} />;
-            case "rfq":            return <RfqSection tenderId={tenderIdNum} />;
-            case "emd-fees":       return <EmdTenderFeeSection tenderId={tenderIdNum} />;
-            case "checklist":      return <DocumentChecklistSection tenderId={tenderIdNum} />;
-            case "costing":        return <CostingSheetSection tenderId={tenderIdNum} />;
-            case "bid":            return <BidSubmissionSection tenderId={tenderIdNum} />;
-            case "ra-management":  return <RaSection tenderId={tenderIdNum} />;
-            case "result":         return <TenderResultSection tenderId={tenderIdNum} />;
+            case "tender-details":
+                return <TenderDetailsSection tenderId={tenderIdNum} />;
+            case "physical-docs":
+                return <PhysicalDocsSection tenderId={tenderIdNum} />;
+            case "rfq":
+                return <RfqSection tenderId={tenderIdNum} />;
+            case "emd-fees":
+                return <EmdTenderFeeSection tenderId={tenderIdNum} />;
+            case "checklist":
+                return <DocumentChecklistSection tenderId={tenderIdNum} />;
+            case "costing":
+                return <CostingSheetSection tenderId={tenderIdNum} />;
+            case "bid":
+                return <BidSubmissionSection tenderId={tenderIdNum} />;
+            case "ra-management":
+                return <RaSection tenderId={tenderIdNum} />;
+            case "result":
+                return <TenderResultSection tenderId={tenderIdNum} />;
             case "basic-details":
-            if (!basicDetailsResponse?.length) return null;
-            return (
-                <div className="space-y-6">
-                    {basicDetailsResponse.map((wo, idx) => (
-                        <div key={wo.id} className="space-y-3">
-                            {basicDetailsResponse.length > 1 && (
-                                <h4 className="text-sm font-semibold text-muted-foreground">
-                                    Order {idx + 1}
-                                    {wo.orderSequence && wo.orderSequence > 1 ? ` · ${wo.orderType === "repeat" ? "R" : "P"}${wo.orderSequence}` : ""}
-                                </h4>
-                            )}
-                            <BasicDetailsSection woBasicDetailId={wo.id} />
-                        </div>
-                    ))}
-                </div>
-            );
-            default: return null;
+                if (!basicDetailsResponse?.length) return null;
+                return (
+                    <div className="space-y-6">
+                        {basicDetailsResponse.map((wo, idx) => (
+                            <div key={wo.id} className="space-y-3">
+                                {basicDetailsResponse.length > 1 && (
+                                    <h4 className="text-sm font-semibold text-muted-foreground">
+                                        Order {idx + 1}
+                                        {wo.orderSequence && wo.orderSequence > 1 ? ` · ${wo.orderType === "repeat" ? "R" : "P"}${wo.orderSequence}` : ""}
+                                    </h4>
+                                )}
+                                <BasicDetailsSection woBasicDetailId={wo.id} />
+                            </div>
+                        ))}
+                    </div>
+                );
+            default:
+                return null;
         }
     };
 
@@ -95,19 +105,11 @@ export default function TenderResultShowPage() {
     }
 
     return (
-        <TenderStepsPageLayout tenderId={tenderIdNum}
-            steps={tenderSteps.filter(s => [
-                "tender-details", 
-                "physical-docs", 
-                "rfq", 
-                "emd-fees", 
-                "checklist", 
-                "costing", 
-                "bid", 
-                "ra-management", 
-                "result", 
-                "basic-details"
-            ].includes(s.id))}
+        <TenderStepsPageLayout
+            tenderId={tenderIdNum}
+            steps={tenderSteps.filter(s =>
+                ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "ra-management", "result", "basic-details"].includes(s.id)
+            )}
             expandedSections={expandedSections}
             onToggleSection={toggleSection}
             onExpandAll={expandAll}

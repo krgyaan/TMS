@@ -1,17 +1,17 @@
-import { Injectable, NotFoundException, Inject } from '@nestjs/common';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { leads, type NewLead, type Lead } from '@db/schemas/crm/leads.schema';
-import { leadFollowups } from '@db/schemas/crm/lead-followups.schema';
-import { happyCalling } from '@db/schemas/crm/happy-calling.schema';
-import { leadIndustries } from '@db/schemas/master/lead-industries.schema';
-import { leadTypes } from '@db/schemas/crm/lead-types.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import { and, asc, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import type { CreateLeadDto, UpdateLeadDto, AllocateLeadDto, DeleteLeadDto } from './dto/lead.dto';
+import { Injectable, NotFoundException, Inject } from "@nestjs/common";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { leads, type NewLead, type Lead } from "@db/schemas/crm/leads.schema";
+import { leadFollowups } from "@db/schemas/crm/lead-followups.schema";
+import { happyCalling } from "@db/schemas/crm/happy-calling.schema";
+import { leadIndustries } from "@db/schemas/master/lead-industries.schema";
+import { leadTypes } from "@db/schemas/crm/lead-types.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { and, asc, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { CreateLeadDto, UpdateLeadDto, AllocateLeadDto, DeleteLeadDto } from "./dto/lead.dto";
 
 export type LeadListFilters = {
     page?: number;
@@ -21,7 +21,7 @@ export type LeadListFilters = {
     status?: string;
     team?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     /** When true, happy_calling entries are merged into the list (Cold tab only). */
     includeHappyCalling?: boolean;
 };
@@ -37,7 +37,7 @@ export type LeadWithNames = Lead & {
     nextFollowupDate?: string | null;
 };
 
-export type LeadListSource = 'lead' | 'happy_calling';
+export type LeadListSource = "lead" | "happy_calling";
 
 export type LeadListRow = LeadWithNames & {
     source: LeadListSource;
@@ -45,15 +45,13 @@ export type LeadListRow = LeadWithNames & {
     cDId?: number | null;
 };
 
-const bdUser = alias(users, 'bd_user');
-const teUser = alias(users, 'te_user');
-const allocatedByUser = alias(users, 'allocated_by_user');
+const bdUser = alias(users, "bd_user");
+const teUser = alias(users, "te_user");
+const allocatedByUser = alias(users, "allocated_by_user");
 
 @Injectable()
 export class LeadsService {
-    constructor(
-        @Inject(DRIZZLE) private readonly db: DbInstance,
-    ) {}
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     // ─── Private Helpers ──────────────────────────────────────────────
 
@@ -69,12 +67,8 @@ export class LeadsService {
             })
             .from(leadFollowups)
             .where(isNotNull(leadFollowups.nextFollowupDate))
-            .orderBy(
-                leadFollowups.leadId,
-                desc(leadFollowups.createdAt),
-                desc(leadFollowups.id),
-            )
-            .as('latest_followup');
+            .orderBy(leadFollowups.leadId, desc(leadFollowups.createdAt), desc(leadFollowups.id))
+            .as("latest_followup");
     }
 
     /**
@@ -88,9 +82,9 @@ export class LeadsService {
                 lastFollowupDate: leadFollowups.createdAt,
             })
             .from(leadFollowups)
-            .where(and(eq(leadFollowups.sourceType, 'happy_calling'), isNotNull(leadFollowups.happyCallingId)))
+            .where(and(eq(leadFollowups.sourceType, "happy_calling"), isNotNull(leadFollowups.happyCallingId)))
             .orderBy(leadFollowups.happyCallingId, desc(leadFollowups.createdAt), desc(leadFollowups.id))
-            .as('latest_happy_followup');
+            .as("latest_happy_followup");
     }
 
     /**
@@ -98,25 +92,29 @@ export class LeadsService {
      * strings so leads (Date) and happy calling (Date) compare consistently.
      */
     private static toSortValue(value: unknown): string | null {
-        if (value === null || value === undefined || value === '') return null;
+        if (value === null || value === undefined || value === "") return null;
         if (value instanceof Date) return value.toISOString();
         return String(value);
     }
 
     private static sortValueOf(row: LeadListRow, sortBy?: string): string | null {
         switch (sortBy) {
-            case 'companyName': return LeadsService.toSortValue(row.companyName);
-            case 'name':        return LeadsService.toSortValue(row.name);
-            case 'email':       return LeadsService.toSortValue(row.email);
-            case 'nextFollowupDate':
+            case "companyName":
+                return LeadsService.toSortValue(row.companyName);
+            case "name":
+                return LeadsService.toSortValue(row.name);
+            case "email":
+                return LeadsService.toSortValue(row.email);
+            case "nextFollowupDate":
                 return LeadsService.toSortValue(row.nextFollowupDate);
-            case 'lastMailSentAt':
+            case "lastMailSentAt":
                 return LeadsService.toSortValue(row.lastMailSentAt);
-            case 'recentFollowUp':
-            case 'status':
+            case "recentFollowUp":
+            case "status":
                 return LeadsService.toSortValue(row.recentFollowUp ?? row.happyCallingStatus);
-            case 'createdAt':
-            default:            return LeadsService.toSortValue(row.createdAt);
+            case "createdAt":
+            default:
+                return LeadsService.toSortValue(row.createdAt);
         }
     }
 
@@ -125,10 +123,7 @@ export class LeadsService {
      * mapped onto the lead list shape so both sources can be merged and paginated
      * together.
      */
-    private async fetchHappyCallingRows(
-        search?: string,
-        priority?: string
-    ): Promise<{ rows: LeadListRow[]; total: number }> {
+    private async fetchHappyCallingRows(search?: string, priority?: string): Promise<{ rows: LeadListRow[]; total: number }> {
         const conditions: SQL[] = [];
         const trimmed = search?.trim();
         if (trimmed) {
@@ -138,7 +133,7 @@ export class LeadsService {
                     ilike(happyCalling.name, `%${trimmed}%`),
                     ilike(happyCalling.designation, `%${trimmed}%`),
                     ilike(happyCalling.email, `%${trimmed}%`),
-                    ilike(happyCalling.phone, `%${trimmed}%`),
+                    ilike(happyCalling.phone, `%${trimmed}%`)
                 ) as SQL
             );
         }
@@ -172,7 +167,7 @@ export class LeadsService {
             const lastFollowupDate = row.lastFollowupDate ?? null;
 
             return {
-                source: 'happy_calling',
+                source: "happy_calling",
                 id: entry.id,
                 cDId: entry.cDId ?? null,
                 happyCallingStatus: entry.status ?? null,
@@ -212,7 +207,7 @@ export class LeadsService {
                 lastLetterSentAt: null,
                 lastWhatsappSentAt: null,
 
-                leadPriority: entry.leadPriority ?? 'Cold',
+                leadPriority: entry.leadPriority ?? "Cold",
                 recentFollowUp: null,
                 isDeleted: false,
                 deleteReason: null,
@@ -247,16 +242,13 @@ export class LeadsService {
 
         // Happy calling entries are merged in alongside leads. They are skipped when a
         // team or disqualified filter is active, since neither applies to them.
-        const includeHappyCalling =
-            !!filters?.includeHappyCalling &&
-            filters?.status !== 'disqualified' &&
-            !filters?.team;
+        const includeHappyCalling = !!filters?.includeHappyCalling && filters?.status !== "disqualified" && !filters?.team;
 
         const latestFollowupSubquery = this.getLatestFollowupSubquery();
         const conditions: SQL[] = [];
 
         // 1. Disqualified Filter
-        if (filters?.status === 'disqualified') {
+        if (filters?.status === "disqualified") {
             conditions.push(eq(leads.isDeleted, true));
         } else {
             conditions.push(eq(leads.isDeleted, false));
@@ -269,7 +261,7 @@ export class LeadsService {
                     ilike(leads.companyName, `%${filters.search}%`),
                     ilike(leads.name, `%${filters.search}%`),
                     ilike(leads.email, `%${filters.search}%`),
-                    ilike(leads.phone, `%${filters.search}%`),
+                    ilike(leads.phone, `%${filters.search}%`)
                 ) as SQL
             );
         }
@@ -296,15 +288,24 @@ export class LeadsService {
         const leadsTotal = Number(countResult?.count || 0);
 
         // ── Data Query ────────────────────────────────────────────────
-        const sortFn = filters?.sortOrder === 'desc' ? desc : asc;
+        const sortFn = filters?.sortOrder === "desc" ? desc : asc;
         let orderByClause: SQL<unknown>;
 
         switch (filters?.sortBy) {
-            case 'companyName': orderByClause = sortFn(leads.companyName); break;
-            case 'name':        orderByClause = sortFn(leads.name); break;
-            case 'email':       orderByClause = sortFn(leads.email); break;
-            case 'createdAt':   orderByClause = sortFn(leads.createdAt); break;
-            default:            orderByClause = desc(leads.createdAt);
+            case "companyName":
+                orderByClause = sortFn(leads.companyName);
+                break;
+            case "name":
+                orderByClause = sortFn(leads.name);
+                break;
+            case "email":
+                orderByClause = sortFn(leads.email);
+                break;
+            case "createdAt":
+                orderByClause = sortFn(leads.createdAt);
+                break;
+            default:
+                orderByClause = desc(leads.createdAt);
         }
 
         const leadsQuery = this.db
@@ -337,7 +338,7 @@ export class LeadsService {
             return {
                 data: rows.map(row => ({
                     ...row.leads,
-                    source: 'lead' as const,
+                    source: "lead" as const,
                     industryName: row.industryName ?? null,
                     itemName: row.itemName ?? null,
                     typeName: row.typeName ?? null,
@@ -352,15 +353,12 @@ export class LeadsService {
         }
 
         // ── Combined list (leads + happy calling) ─────────────────────
-        const [happyCalling, allLeadRows] = await Promise.all([
-            this.fetchHappyCallingRows(filters?.search, filters?.priority),
-            leadsQuery,
-        ]);
+        const [happyCalling, allLeadRows] = await Promise.all([this.fetchHappyCallingRows(filters?.search, filters?.priority), leadsQuery]);
 
         const merged: LeadListRow[] = [
             ...allLeadRows.map(row => ({
                 ...row.leads,
-                source: 'lead' as const,
+                source: "lead" as const,
                 industryName: row.industryName ?? null,
                 typeName: row.typeName ?? null,
                 teamName: row.teamName ?? null,
@@ -374,7 +372,7 @@ export class LeadsService {
 
         const sortBy = filters?.sortBy;
         // Without an explicit sortBy the list stays newest first, as before.
-        const direction = sortBy ? (filters?.sortOrder === 'desc' ? -1 : 1) : -1;
+        const direction = sortBy ? (filters?.sortOrder === "desc" ? -1 : 1) : -1;
 
         merged.sort((a, b) => {
             const left = LeadsService.sortValueOf(a, sortBy);
@@ -385,8 +383,7 @@ export class LeadsService {
             if (left === null) return 1;
             if (right === null) return -1;
             if (left === right) {
-                return (LeadsService.toSortValue(b.createdAt) ?? '')
-                    .localeCompare(LeadsService.toSortValue(a.createdAt) ?? '');
+                return (LeadsService.toSortValue(b.createdAt) ?? "").localeCompare(LeadsService.toSortValue(a.createdAt) ?? "");
             }
             return left.localeCompare(right) * direction;
         });
@@ -401,7 +398,7 @@ export class LeadsService {
 
     async findById(id: number): Promise<LeadWithNames> {
         const latestFollowupSubquery = this.getLatestFollowupSubquery();
-        
+
         const [row] = await this.db
             .select({
                 leads,
@@ -427,7 +424,7 @@ export class LeadsService {
             .limit(1);
 
         if (!row) throw new NotFoundException(`Lead with ID ${id} not found`);
-        
+
         return {
             ...row.leads,
             industryName: row.industryName ?? null,
@@ -442,25 +439,19 @@ export class LeadsService {
     }
 
     async exists(id: number): Promise<boolean> {
-        const [result] = await this.db
-            .select({ id: leads.id })
-            .from(leads)
-            .where(eq(leads.id, id))
-            .limit(1);
+        const [result] = await this.db.select({ id: leads.id }).from(leads).where(eq(leads.id, id)).limit(1);
         return !!result;
     }
 
     async create(data: CreateLeadDto, createdBy: number): Promise<Lead> {
-        const definedData = Object.fromEntries(
-            Object.entries(data).filter(([, value]) => value !== undefined),
-        ) as NewLead;
+        const definedData = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as NewLead;
 
         const [newLead] = await this.db
             .insert(leads)
             .values({
                 ...definedData,
                 bdPerson: createdBy,
-                leadPriority: data.leadPriority || 'Cold',
+                leadPriority: data.leadPriority || "Cold",
             })
             .returning();
         return newLead;
@@ -469,7 +460,7 @@ export class LeadsService {
     async update(id: number, data: UpdateLeadDto): Promise<Lead> {
         const [updated] = await this.db
             .update(leads)
-            .set({ ...data as Partial<NewLead>, updatedAt: new Date() })
+            .set({ ...(data as Partial<NewLead>), updatedAt: new Date() })
             .where(eq(leads.id, id))
             .returning();
 

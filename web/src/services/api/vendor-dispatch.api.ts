@@ -79,11 +79,7 @@ class VendorDispatchApiService extends BaseApiService {
         return this.post<VendorSendResult>(`/${docType}/${id}/copy`, body ?? {}, { timeout: DISPATCH_TIMEOUT_MS });
     }
 
-    async sendPaymentDetails(
-        docType: VendorDocType,
-        id: number,
-        body: { paymentRequestId: number; emails: string[]; numbers: string[] }
-    ): Promise<VendorSendResult> {
+    async sendPaymentDetails(docType: VendorDocType, id: number, body: { paymentRequestId: number; emails: string[]; numbers: string[] }): Promise<VendorSendResult> {
         return this.post<VendorSendResult>(`/${docType}/${id}/payment`, body, { timeout: DISPATCH_TIMEOUT_MS });
     }
 }

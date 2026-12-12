@@ -20,11 +20,7 @@ export const ProofUploadDialog: React.FC<{
             </DialogHeader>
 
             <form onSubmit={onSubmit} className="space-y-6">
-                <FileUploader
-                    context="employee-imprest"
-                    value={files}
-                    onChange={setFiles}
-                />
+                <FileUploader context="employee-imprest" value={files} onChange={setFiles} />
 
                 <div className="flex justify-end gap-2 pt-2">
                     <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

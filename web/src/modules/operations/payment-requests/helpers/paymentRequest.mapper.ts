@@ -1,11 +1,7 @@
 import type { CreatePaymentRequestDTO, UpdatePaymentRequestDTO } from "./paymentRequest.types";
 import type { PaymentRequestFormValues } from "./paymentRequest.schema";
 
-export function mapPaymentRequestFormToCreateDTO(
-    values: PaymentRequestFormValues,
-    projectId: number,
-    projectName?: string,
-): CreatePaymentRequestDTO {
+export function mapPaymentRequestFormToCreateDTO(values: PaymentRequestFormValues, projectId: number, projectName?: string): CreatePaymentRequestDTO {
     const dto: CreatePaymentRequestDTO = {
         projectId,
         projectName: projectName || undefined,
@@ -31,9 +27,7 @@ export function mapPaymentRequestFormToCreateDTO(
     return dto;
 }
 
-export function mapPaymentRequestFormToUpdateDTO(
-    values: PaymentRequestFormValues,
-): UpdatePaymentRequestDTO {
+export function mapPaymentRequestFormToUpdateDTO(values: PaymentRequestFormValues): UpdatePaymentRequestDTO {
     const dto: UpdatePaymentRequestDTO = {
         beneficiaryId: values.selectedBeneficiaryId ? Number(values.selectedBeneficiaryId) : undefined,
         paymentMode: values.paymentMode,

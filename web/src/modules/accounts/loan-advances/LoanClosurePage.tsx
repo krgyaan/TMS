@@ -28,13 +28,11 @@ const LoanClosurePage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Failed to load loan advance data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load loan advance data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
-    return <LoanClosureForm loan={loanAdvance} onSuccess={() => navigate(paths.accounts.loanAdvances)} onCancel={() => navigate(paths.accounts.loanAdvances)} />
-}
+    return <LoanClosureForm loan={loanAdvance} onSuccess={() => navigate(paths.accounts.loanAdvances)} onCancel={() => navigate(paths.accounts.loanAdvances)} />;
+};
 
 export default LoanClosurePage;

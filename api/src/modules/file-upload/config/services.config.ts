@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, VIDEOS, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, VIDEOS, type FileConfig } from "./common";
 
 /**
  * Services module contexts (AMC, customer attachments).

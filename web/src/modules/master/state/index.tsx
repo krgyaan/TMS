@@ -1,22 +1,22 @@
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef, RowSelectionOptions } from 'ag-grid-community';
-import { useState } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useStates } from '@/hooks/api/useStates';
-import type { State } from '@/types/api.types';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Plus } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { StateDrawer } from './components/StateDrawer';
-import { StateViewModal } from './components/StateViewModal';
-import { useAuth } from '@/contexts/AuthContext';
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef, RowSelectionOptions } from "ag-grid-community";
+import { useState } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useStates } from "@/hooks/api/useStates";
+import type { State } from "@/types/api.types";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { StateDrawer } from "./components/StateDrawer";
+import { StateViewModal } from "./components/StateViewModal";
+import { useAuth } from "@/contexts/AuthContext";
 
 const rowSelection: RowSelectionOptions = {
-    mode: 'multiRow',
+    mode: "multiRow",
     headerCheckbox: false,
 };
 
@@ -27,77 +27,75 @@ const StatesPage = () => {
     const [viewModalOpen, setViewModalOpen] = useState(false);
     const [selectedState, setSelectedState] = useState<State | null>(null);
 
-    const stateActions = ([
-        {
-            label: 'View',
-            onClick: (row) => {
-                setSelectedState(row);
-                setViewModalOpen(true);
+    const stateActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedState(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: 'Edit',
-            onClick: (row) => {
-                setSelectedState(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedState(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: 'Delete',
-            className: 'text-red-600',
-            onClick: async (row) => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteState.mutateAsync(row.id);
-                        console.log('Delete functionality to be implemented');
-                    } catch (error) {
-                        console.error('Delete failed:', error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteState.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<State>[]).filter(action => canWriteMasterData || action.label === 'View');
+        ] as ActionItem<State>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<State>[]>([
         {
-            headerName: 'S.No.',
-            valueGetter: 'node.rowIndex + 1',
+            headerName: "S.No.",
+            valueGetter: "node.rowIndex + 1",
             width: 80,
             filter: false,
             sortable: false,
         },
         {
-            field: 'name',
-            headerName: 'State Name',
+            field: "name",
+            headerName: "State Name",
             flex: 2,
-            filter: 'agTextColumnFilter',
+            filter: "agTextColumnFilter",
         },
         {
-            field: 'code',
-            headerName: 'Code',
+            field: "code",
+            headerName: "Code",
             width: 120,
-            filter: 'agTextColumnFilter',
+            filter: "agTextColumnFilter",
             cellRenderer: (params: any) => {
                 return params.value || <span className="text-gray-400">—</span>;
             },
         },
         {
-            field: 'status',
-            headerName: 'Status',
+            field: "status",
+            headerName: "Status",
             width: 120,
-            filter: 'agSetColumnFilter',
-            cellRenderer: (params: any) => (
-                <Badge variant={params.value ? 'default' : 'secondary'}>
-                    {params.value ? 'Active' : 'Inactive'}
-                </Badge>
-            ),
+            filter: "agSetColumnFilter",
+            cellRenderer: (params: any) => <Badge variant={params.value ? "default" : "secondary"}>{params.value ? "Active" : "Inactive"}</Badge>,
         },
         {
-            headerName: 'Actions',
+            headerName: "Actions",
             filter: false,
             sortable: false,
             cellRenderer: createActionColumnRenderer(stateActions),
-            pinned: 'right',
+            pinned: "right",
             width: 100,
         },
     ]);
@@ -192,7 +190,7 @@ const StatesPage = () => {
                         enablePagination={true}
                         enableRowSelection={true}
                         selectionType="multiple"
-                        onSelectionChanged={(rows) => console.log('Selected rows:', rows)}
+                        onSelectionChanged={rows => console.log("Selected rows:", rows)}
                     />
                 </CardContent>
             </Card>
@@ -204,11 +202,7 @@ const StatesPage = () => {
                     refetch();
                 }}
             />
-            <StateViewModal
-                open={viewModalOpen}
-                onOpenChange={handleViewModalClose}
-                state={selectedState}
-            />
+            <StateViewModal open={viewModalOpen} onOpenChange={handleViewModalClose} state={selectedState} />
         </>
     );
 };

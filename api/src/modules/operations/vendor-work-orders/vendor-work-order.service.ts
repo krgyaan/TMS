@@ -84,14 +84,8 @@ export class VendorWorkOrderService {
     /**
      * Item code and HSN are snapshotted from Item Master for linked items, mirroring the PO flow.
      */
-    private async resolveInventoryMeta(
-        products: any[],
-    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
-        const ids = [...new Set(
-            products
-                .map(product => this.normalizeInventoryItemId(product?.inventoryItemId))
-                .filter((id): id is number => id !== null),
-        )];
+    private async resolveInventoryMeta(products: any[]): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(products.map(product => this.normalizeInventoryItemId(product?.inventoryItemId)).filter((id): id is number => id !== null))];
         if (ids.length === 0) return new Map();
 
         const rows = await this.db
@@ -129,9 +123,7 @@ export class VendorWorkOrderService {
         const tenderId = body.tenderId ?? null;
         // Tenderless orders are supported. Only look up the WO team when a
         // tender is actually supplied.
-        const [woBasic] = tenderId !== null
-            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
-            : [];
+        const [woBasic] = tenderId !== null ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1) : [];
 
         const wo = (
             await this.db
@@ -471,16 +463,8 @@ export class VendorWorkOrderService {
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy));
             raisedByName = raisedByUser?.name ?? null;
-            creatorTeamId =
-                raisedByUser?.primaryTeamId != null
-                    ? Number(raisedByUser.primaryTeamId)
-                    : raisedByUser?.team != null
-                      ? Number(raisedByUser.team)
-                      : creatorTeamId;
-            raiserRoleId =
-                raisedByUser?.roleId != null
-                    ? Number(raisedByUser.roleId)
-                    : null;
+            creatorTeamId = raisedByUser?.primaryTeamId != null ? Number(raisedByUser.primaryTeamId) : raisedByUser?.team != null ? Number(raisedByUser.team) : creatorTeamId;
+            raiserRoleId = raisedByUser?.roleId != null ? Number(raisedByUser.roleId) : null;
         }
 
         const paymentRequestsData = await this.db
@@ -1235,7 +1219,6 @@ export class VendorWorkOrderService {
                 .then(rows => rows[0]);
         }
 
-
         const recoInvoiceDate = data.invoiceDate ?? pi.invoiceDate;
 
         if (gstAmount > 0) {
@@ -1826,7 +1809,10 @@ export class VendorWorkOrderService {
             }
         }
 
-        await this.db.update(vendors).set({ name, email, mobile }).where(and(eq(vendors.id, personId), eq(vendors.orgId, orgId)));
+        await this.db
+            .update(vendors)
+            .set({ name, email, mobile })
+            .where(and(eq(vendors.id, personId), eq(vendors.orgId, orgId)));
     }
 
     private computeWOHash(wo: any, products: any[], extraCharges: any[] = []): string {

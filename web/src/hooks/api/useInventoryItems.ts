@@ -57,7 +57,10 @@ const useItemMutation = (action: (data: InventoryItemPayload) => Promise<Invento
     const client = useQueryClient();
     return useMutation({
         mutationFn: action,
-        onSuccess: item => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success(includeCode ? `${message}: ${item.itemCode}` : message); },
+        onSuccess: item => {
+            void client.invalidateQueries({ queryKey: inventoryItemsKey });
+            toast.success(includeCode ? `${message}: ${item.itemCode}` : message);
+        },
         onError: error => toast.error(handleQueryError(error)),
     });
 };
@@ -67,7 +70,10 @@ export const useUpdateInventoryItem = () => {
     const client = useQueryClient();
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: Partial<InventoryItemPayload> }) => inventoryItemsService.master.update(id, data),
-        onSuccess: () => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success("Item updated successfully"); },
+        onSuccess: () => {
+            void client.invalidateQueries({ queryKey: inventoryItemsKey });
+            toast.success("Item updated successfully");
+        },
         onError: error => toast.error(handleQueryError(error)),
     });
 };
@@ -75,7 +81,10 @@ export const useDeleteInventoryItem = () => {
     const client = useQueryClient();
     return useMutation({
         mutationFn: (id: number) => inventoryItemsService.master.deleteItem(id),
-        onSuccess: () => { void client.invalidateQueries({ queryKey: inventoryItemsKey }); toast.success("Item deleted successfully"); },
+        onSuccess: () => {
+            void client.invalidateQueries({ queryKey: inventoryItemsKey });
+            toast.success("Item deleted successfully");
+        },
         onError: error => toast.error(handleQueryError(error)),
     });
 };

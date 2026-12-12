@@ -1,26 +1,35 @@
-import { statuses } from '@/db/schemas/master/statuses.schema';
-import { couriers } from '@/db/schemas/shared/couriers.schema';
-import { tenderInformation } from '@/db/schemas/tendering/tender-info-sheet.schema';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { TenderInfosService } from '@/modules/tendering/tenders/tenders.service';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import { StatusCache } from '@/utils/status-cache';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { bidSubmissions } from '@db/schemas/tendering/bid-submissions.schema';
-import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
-import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { Inject, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
-import { and, asc, desc, eq, gt, gte, inArray, or, sql } from 'drizzle-orm';
-import { createReadStream, existsSync } from 'fs';
-import * as path from 'path';
-import type { MomRemarkResponseType } from '../dto/payment-mom.dto';
-import type { DashboardCounts, PaymentRequestRow, PendingTabResponse, PendingTenderRow, RequestTabResponse } from '../dto/payment-requests.dto';
-import type { InstrumentResponse, PaymentRequestEditResponseType } from '../dto/payment-response.dto';
-import { buildRequestRoleFilters, buildTenderRoleFilters, deriveDisplayStatus, getDefaultSortByTab, getTabSqlCondition } from './payment-requests.shared';
-import { AppLogger } from '@/logger/app-logger.service';
+import { statuses } from "@/db/schemas/master/statuses.schema";
+import { couriers } from "@/db/schemas/shared/couriers.schema";
+import { tenderInformation } from "@/db/schemas/tendering/tender-info-sheet.schema";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { TenderInfosService } from "@/modules/tendering/tenders/tenders.service";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import { StatusCache } from "@/utils/status-cache";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { bidSubmissions } from "@db/schemas/tendering/bid-submissions.schema";
+import {
+    instrumentBgDetails,
+    instrumentChequeDetails,
+    instrumentDdDetails,
+    instrumentFdrDetails,
+    instrumentTransferDetails,
+    paymentInstruments,
+    paymentRequestMom,
+    paymentRequests,
+} from "@db/schemas/tendering/payment-requests.schema";
+import { instrumentSuretyBondDetails } from "@db/schemas/tendering/instrument-surety-bond-details.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { Inject, Injectable, NotFoundException, StreamableFile } from "@nestjs/common";
+import { and, asc, desc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
+import { createReadStream, existsSync } from "fs";
+import * as path from "path";
+import type { MomRemarkResponseType } from "../dto/payment-mom.dto";
+import type { DashboardCounts, PaymentRequestRow, PendingTabResponse, PendingTenderRow, RequestTabResponse } from "../dto/payment-requests.dto";
+import type { InstrumentResponse, PaymentRequestEditResponseType } from "../dto/payment-response.dto";
+import { buildRequestRoleFilters, buildTenderRoleFilters, deriveDisplayStatus, getDefaultSortByTab, getTabSqlCondition } from "./payment-requests.shared";
+import { AppLogger } from "@/logger/app-logger.service";
 
 @Injectable()
 export class PaymentRequestsQueryService {
@@ -29,7 +38,7 @@ export class PaymentRequestsQueryService {
     constructor(
         private readonly appLogger: AppLogger,
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly tenderInfosService: TenderInfosService,
+        private readonly tenderInfosService: TenderInfosService
     ) {
         this.logger = this.appLogger.withContext(PaymentRequestsQueryService.name);
     }
@@ -39,17 +48,17 @@ export class PaymentRequestsQueryService {
     // ============================================================================
 
     async getDashboardData(
-        tab: string = 'pending',
+        tab: string = "pending",
         user?: ValidatedUser,
         teamId?: number,
         pagination?: { page?: number; limit?: number },
-        sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
+        sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
         search?: string
     ): Promise<PendingTabResponse | RequestTabResponse> {
         const counts = await this.getDashboardCounts(user, teamId);
 
-        if (tab === 'pending') return this.getPendingTenders(user, teamId, pagination, sort, counts, search);
-        if (tab === 'dnb') return this.getTenderDnbTenders(user, teamId, pagination, sort, counts, search);
+        if (tab === "pending") return this.getPendingTenders(user, teamId, pagination, sort, counts, search);
+        if (tab === "dnb") return this.getTenderDnbTenders(user, teamId, pagination, sort, counts, search);
 
         return this.getPaymentRequestsByTab(tab, user, teamId, pagination, sort, counts, search);
     }
@@ -68,7 +77,15 @@ export class PaymentRequestsQueryService {
             fees: requestCounts.fees,
             others: requestCounts.others,
             dnb: tenderDnbCount,
-            total: pendingCount + requestCounts.sent + requestCounts.paid + requestCounts.rejected + requestCounts.returned + requestCounts.fees + requestCounts.others + tenderDnbCount,
+            total:
+                pendingCount +
+                requestCounts.sent +
+                requestCounts.paid +
+                requestCounts.rejected +
+                requestCounts.returned +
+                requestCounts.fees +
+                requestCounts.others +
+                tenderDnbCount,
         };
     }
 
@@ -84,54 +101,51 @@ export class PaymentRequestsQueryService {
             .from(tenderInfos)
             .leftJoin(tenderInformation, eq(tenderInformation.tenderId, tenderInfos.id))
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
-            .where(and(
-                TenderInfosService.getActiveCondition(),
-                TenderInfosService.getApprovedCondition(),
-                TenderInfosService.getExcludeStatusCondition(['dnb', 'lost']),
-                or(
-                    inArray(tenderInformation.emdRequired, ['Yes', 'YES']),
-                    inArray(tenderInformation.tenderFeeRequired, ['Yes', 'YES']),
-                    inArray(tenderInformation.processingFeeRequired, ['Yes', 'YES'])
-                ),
-                or(
-                    gt(tenderInfos.emd, sql`0`),
-                    gt(tenderInfos.tenderFees, sql`0`),
-                    gt(tenderInformation.processingFeeAmount, sql`0`)
-                ),
-                sql`${tenderInfos.id} NOT IN (SELECT tender_id FROM payment_requests)`,
-                ...roleFilterConditions
-            ));
+            .where(
+                and(
+                    TenderInfosService.getActiveCondition(),
+                    TenderInfosService.getApprovedCondition(),
+                    TenderInfosService.getExcludeStatusCondition(["dnb", "lost"]),
+                    or(
+                        inArray(tenderInformation.emdRequired, ["Yes", "YES"]),
+                        inArray(tenderInformation.tenderFeeRequired, ["Yes", "YES"]),
+                        inArray(tenderInformation.processingFeeRequired, ["Yes", "YES"])
+                    ),
+                    or(gt(tenderInfos.emd, sql`0`), gt(tenderInfos.tenderFees, sql`0`), gt(tenderInformation.processingFeeAmount, sql`0`)),
+                    sql`${tenderInfos.id} NOT IN (SELECT tender_id FROM payment_requests)`,
+                    ...roleFilterConditions
+                )
+            );
 
         return Number(result?.count || 0);
     }
 
     private async countRequestsByStatus(
-        user?: ValidatedUser, 
+        user?: ValidatedUser,
         teamId?: number
-    ): Promise<{ sent: number; paid: number; rejected: number; returned: number; fees: number; others: number; }> {
+    ): Promise<{ sent: number; paid: number; rejected: number; returned: number; fees: number; others: number }> {
         const roleFilterConditions = buildRequestRoleFilters(user, teamId);
 
         const [result] = await this.db
             .select({
-                sent: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('sent')} THEN 1 ELSE 0 END), 0)`,
-                paid: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('paid')} THEN 1 ELSE 0 END), 0)`,
-                rejected: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('rejected')} THEN 1 ELSE 0 END), 0)`,
-                returned: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('returned')} THEN 1 ELSE 0 END), 0)`,
-                fees: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('fees')} THEN 1 ELSE 0 END), 0)`,
-                others: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition('others')} THEN 1 ELSE 0 END), 0)`,
+                sent: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("sent")} THEN 1 ELSE 0 END), 0)`,
+                paid: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("paid")} THEN 1 ELSE 0 END), 0)`,
+                rejected: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("rejected")} THEN 1 ELSE 0 END), 0)`,
+                returned: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("returned")} THEN 1 ELSE 0 END), 0)`,
+                fees: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("fees")} THEN 1 ELSE 0 END), 0)`,
+                others: sql<number>`COALESCE(SUM(CASE WHEN ${getTabSqlCondition("others")} THEN 1 ELSE 0 END), 0)`,
             })
             .from(paymentRequests)
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
-            .leftJoin(paymentInstruments, and(
-                eq(paymentInstruments.requestId, paymentRequests.id),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .leftJoin(paymentInstruments, and(eq(paymentInstruments.requestId, paymentRequests.id), eq(paymentInstruments.isActive, true)))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                sql`NOT (${paymentInstruments.instrumentType} = 'Cheque' AND (${instrumentChequeDetails.linkedDdId} IS NOT NULL OR ${instrumentChequeDetails.linkedFdrId} IS NOT NULL))`,
-                ...(roleFilterConditions.length > 0 ? roleFilterConditions : [])
-            ));
+            .where(
+                and(
+                    sql`NOT (${paymentInstruments.instrumentType} = 'Cheque' AND (${instrumentChequeDetails.linkedDdId} IS NOT NULL OR ${instrumentChequeDetails.linkedFdrId} IS NOT NULL))`,
+                    ...(roleFilterConditions.length > 0 ? roleFilterConditions : [])
+                )
+            );
 
         return {
             sent: Number(result?.sent || 0),
@@ -145,25 +159,27 @@ export class PaymentRequestsQueryService {
 
     private async countTenderDnb(user?: ValidatedUser, teamId?: number): Promise<number> {
         const roleFilterConditions = buildTenderRoleFilters(user, teamId);
-        const dnbStatusIds = StatusCache.getIds('dnb');
+        const dnbStatusIds = StatusCache.getIds("dnb");
 
         const [result] = await this.db
             .select({ count: sql<number>`count(distinct ${tenderInfos.id})` })
             .from(tenderInfos)
             .leftJoin(tenderInformation, eq(tenderInformation.tenderId, tenderInfos.id))
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
-            .where(and(
-                TenderInfosService.getActiveCondition(),
-                TenderInfosService.getApprovedCondition(),
-                TenderInfosService.getExcludeStatusCondition(['lost']),
-                inArray(tenderInfos.status, dnbStatusIds),
-                or(
-                    inArray(tenderInformation.emdRequired, ['Yes', 'YES']),
-                    inArray(tenderInformation.tenderFeeRequired, ['Yes', 'YES']),
-                    inArray(tenderInformation.processingFeeRequired, ['Yes', 'YES'])
-                ),
-                ...roleFilterConditions
-            ));
+            .where(
+                and(
+                    TenderInfosService.getActiveCondition(),
+                    TenderInfosService.getApprovedCondition(),
+                    TenderInfosService.getExcludeStatusCondition(["lost"]),
+                    inArray(tenderInfos.status, dnbStatusIds),
+                    or(
+                        inArray(tenderInformation.emdRequired, ["Yes", "YES"]),
+                        inArray(tenderInformation.tenderFeeRequired, ["Yes", "YES"]),
+                        inArray(tenderInformation.processingFeeRequired, ["Yes", "YES"])
+                    ),
+                    ...roleFilterConditions
+                )
+            );
 
         return Number(result?.count || 0);
     }
@@ -176,7 +192,7 @@ export class PaymentRequestsQueryService {
         user?: ValidatedUser,
         teamId?: number,
         pagination?: { page?: number; limit?: number },
-        sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
+        sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
         counts?: DashboardCounts,
         search?: string
     ): Promise<PendingTabResponse> {
@@ -205,17 +221,13 @@ export class PaymentRequestsQueryService {
         const whereClause = and(
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
-            TenderInfosService.getExcludeStatusCondition(['dnb', 'lost']),
+            TenderInfosService.getExcludeStatusCondition(["dnb", "lost"]),
             or(
-                inArray(tenderInformation.emdRequired, ['Yes', 'YES']),
-                inArray(tenderInformation.tenderFeeRequired, ['Yes', 'YES']),
-                inArray(tenderInformation.processingFeeRequired, ['Yes', 'YES'])
+                inArray(tenderInformation.emdRequired, ["Yes", "YES"]),
+                inArray(tenderInformation.tenderFeeRequired, ["Yes", "YES"]),
+                inArray(tenderInformation.processingFeeRequired, ["Yes", "YES"])
             ),
-            or(
-                gt(tenderInfos.emd, sql`0`),
-                gt(tenderInfos.tenderFees, sql`0`),
-                gt(tenderInformation.processingFeeAmount, sql`0`)
-            ),
+            or(gt(tenderInfos.emd, sql`0`), gt(tenderInfos.tenderFees, sql`0`), gt(tenderInformation.processingFeeAmount, sql`0`)),
             sql`${tenderInfos.id} NOT IN (SELECT tender_id FROM payment_requests)`,
             ...roleFilterConditions,
             searchConditions.length > 0 ? sql`(${sql.join(searchConditions, sql` OR `)})` : undefined
@@ -233,28 +245,28 @@ export class PaymentRequestsQueryService {
 
         let orderClause: any;
         if (sort?.sortBy) {
-            const direction = sort.sortOrder === 'desc' ? desc : asc;
+            const direction = sort.sortOrder === "desc" ? desc : asc;
             switch (sort.sortBy) {
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderClause = direction(tenderInfos.tenderName);
                     break;
-                case 'dueDate':
+                case "dueDate":
                     orderClause = direction(tenderInfos.dueDate);
                     break;
-                case 'teamMember':
+                case "teamMember":
                     orderClause = direction(users.name);
                     break;
-                case 'emdRequired':
+                case "emdRequired":
                     orderClause = direction(tenderInfos.emd);
                     break;
                 default:
-                    orderClause = getDefaultSortByTab('pending');
+                    orderClause = getDefaultSortByTab("pending");
             }
         } else {
-            orderClause = getDefaultSortByTab('pending');
+            orderClause = getDefaultSortByTab("pending");
         }
 
         const rows = await this.db
@@ -286,8 +298,8 @@ export class PaymentRequestsQueryService {
 
         const data: PendingTenderRow[] = rows.map(row => ({
             tenderId: row.tenderId,
-            tenderNo: row.tenderNo?.toString() || '',
-            tenderName: row.tenderName?.toString() || '',
+            tenderNo: row.tenderNo?.toString() || "",
+            tenderName: row.tenderName?.toString() || "",
             gstValues: row.gstValues,
             status: row.status || 0,
             statusName: row.statusName?.toString() || null,
@@ -305,7 +317,7 @@ export class PaymentRequestsQueryService {
         const wrapped = wrapPaginatedResponse(data, totalCount, page, limit);
         return {
             ...wrapped,
-            counts: counts || await this.getDashboardCounts(user, teamId),
+            counts: counts || (await this.getDashboardCounts(user, teamId)),
         };
     }
 
@@ -318,7 +330,7 @@ export class PaymentRequestsQueryService {
         user?: ValidatedUser,
         teamId?: number,
         pagination?: { page?: number; limit?: number },
-        sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
+        sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
         counts?: DashboardCounts,
         search?: string
     ): Promise<RequestTabResponse> {
@@ -350,24 +362,24 @@ export class PaymentRequestsQueryService {
 
         let orderClause: any;
         if (sort?.sortBy) {
-            const direction = sort.sortOrder === 'desc' ? desc : asc;
+            const direction = sort.sortOrder === "desc" ? desc : asc;
             switch (sort.sortBy) {
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderClause = direction(tenderInfos.tenderName);
                     break;
-                case 'dueDate':
+                case "dueDate":
                     orderClause = direction(tenderInfos.dueDate);
                     break;
-                case 'amountRequired':
+                case "amountRequired":
                     orderClause = direction(paymentRequests.amountRequired);
                     break;
-                case 'purpose':
+                case "purpose":
                     orderClause = direction(paymentRequests.purpose);
                     break;
-                case 'teamMember':
+                case "teamMember":
                     orderClause = direction(users.name);
                     break;
                 default:
@@ -391,10 +403,7 @@ export class PaymentRequestsQueryService {
             .select({ count: sql<number>`count(*)` })
             .from(paymentRequests)
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
-            .leftJoin(paymentInstruments, and(
-                eq(paymentInstruments.requestId, paymentRequests.id),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .leftJoin(paymentInstruments, and(eq(paymentInstruments.requestId, paymentRequests.id), eq(paymentInstruments.isActive, true)))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(instrumentDdDetails, eq(instrumentDdDetails.instrumentId, paymentInstruments.id))
             .leftJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
@@ -453,14 +462,9 @@ export class PaymentRequestsQueryService {
             .from(paymentRequests)
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(tenderInformation, eq(tenderInformation.tenderId, tenderInfos.id))
-            .leftJoin(bidSubmissions, and(
-                eq(bidSubmissions.tenderId, tenderInfos.id),
-            ))
+            .leftJoin(bidSubmissions, and(eq(bidSubmissions.tenderId, tenderInfos.id)))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .leftJoin(paymentInstruments, and(
-                eq(paymentInstruments.requestId, paymentRequests.id),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .leftJoin(paymentInstruments, and(eq(paymentInstruments.requestId, paymentRequests.id), eq(paymentInstruments.isActive, true)))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(instrumentDdDetails, eq(instrumentDdDetails.instrumentId, paymentInstruments.id))
             .leftJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
@@ -477,19 +481,20 @@ export class PaymentRequestsQueryService {
             return {
                 id: row.id,
                 tenderId: row.tenderId,
-                tenderNo: row.tenderNo?.toString() ?? row.projectNo?.toString() ?? '',
-                tenderName: row.tenderName?.toString() ?? row.projectName?.toString() ?? '',
+                tenderNo: row.tenderNo?.toString() ?? row.projectNo?.toString() ?? "",
+                tenderName: row.tenderName?.toString() ?? row.projectName?.toString() ?? "",
                 purpose: row.purpose as any,
                 requestType: row.requestType,
-                amountRequired: row.amountRequired ?? '0',
+                amountRequired: row.amountRequired ?? "0",
                 dueDate: effectiveDueDate,
-                bidValid: row.bidValid && effectiveDueDate
-                    ? (() => {
-                        const date = new Date(effectiveDueDate);
-                        date.setDate(date.getDate() + row.bidValid);
-                        return date;
-                    })()
-                    : null,
+                bidValid:
+                    row.bidValid && effectiveDueDate
+                        ? (() => {
+                              const date = new Date(effectiveDueDate);
+                              date.setDate(date.getDate() + row.bidValid);
+                              return date;
+                          })()
+                        : null,
                 teamMemberId: row.teamMemberId,
                 teamMember: row.teamMember?.toString() ?? null,
                 instrumentId: row.instrumentId,
@@ -502,14 +507,14 @@ export class PaymentRequestsQueryService {
                 createdAt: row.createdAt,
                 paidDate: (row as any).paidDate,
                 tenderStatus: (row as any).tenderStatus ?? null,
-                consentForPay: row.consentForPay ?? '',
+                consentForPay: row.consentForPay ?? "",
             };
         });
 
         const wrapped = wrapPaginatedResponse(data, totalCount, page, limit);
         return {
             ...wrapped,
-            counts: counts || await this.getDashboardCounts(user, teamId),
+            counts: counts || (await this.getDashboardCounts(user, teamId)),
         };
     }
 
@@ -521,7 +526,7 @@ export class PaymentRequestsQueryService {
         user?: ValidatedUser,
         teamId?: number,
         pagination?: { page?: number; limit?: number },
-        sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
+        sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
         counts?: DashboardCounts,
         search?: string
     ): Promise<PendingTabResponse> {
@@ -529,7 +534,7 @@ export class PaymentRequestsQueryService {
         const page = pagination?.page || 1;
         const limit = pagination?.limit || 50;
         const offset = (page - 1) * limit;
-        const dnbStatusIds = StatusCache.getIds('dnb');
+        const dnbStatusIds = StatusCache.getIds("dnb");
 
         const searchTerm = search?.trim();
         const searchConditions: any[] = [];
@@ -551,12 +556,12 @@ export class PaymentRequestsQueryService {
         const whereClause = and(
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
-            TenderInfosService.getExcludeStatusCondition(['lost']),
+            TenderInfosService.getExcludeStatusCondition(["lost"]),
             inArray(tenderInfos.status, dnbStatusIds),
             or(
-                inArray(tenderInformation.emdRequired, ['Yes', 'YES']),
-                inArray(tenderInformation.tenderFeeRequired, ['Yes', 'YES']),
-                inArray(tenderInformation.processingFeeRequired, ['Yes', 'YES'])
+                inArray(tenderInformation.emdRequired, ["Yes", "YES"]),
+                inArray(tenderInformation.tenderFeeRequired, ["Yes", "YES"]),
+                inArray(tenderInformation.processingFeeRequired, ["Yes", "YES"])
             ),
             ...roleFilterConditions,
             searchConditions.length > 0 ? sql`(${sql.join(searchConditions, sql` OR `)})` : undefined
@@ -574,28 +579,28 @@ export class PaymentRequestsQueryService {
 
         let orderClause: any;
         if (sort?.sortBy) {
-            const direction = sort.sortOrder === 'desc' ? desc : asc;
+            const direction = sort.sortOrder === "desc" ? desc : asc;
             switch (sort.sortBy) {
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderClause = direction(tenderInfos.tenderName);
                     break;
-                case 'dueDate':
+                case "dueDate":
                     orderClause = direction(tenderInfos.dueDate);
                     break;
-                case 'teamMember':
+                case "teamMember":
                     orderClause = direction(users.name);
                     break;
-                case 'emdRequired':
+                case "emdRequired":
                     orderClause = direction(tenderInfos.emd);
                     break;
                 default:
-                    orderClause = getDefaultSortByTab('dnb');
+                    orderClause = getDefaultSortByTab("dnb");
             }
         } else {
-            orderClause = getDefaultSortByTab('dnb');
+            orderClause = getDefaultSortByTab("dnb");
         }
 
         const rows = await this.db
@@ -627,8 +632,8 @@ export class PaymentRequestsQueryService {
 
         const data: PendingTenderRow[] = rows.map(row => ({
             tenderId: row.tenderId,
-            tenderNo: row.tenderNo?.toString() || '',
-            tenderName: row.tenderName?.toString() || '',
+            tenderNo: row.tenderNo?.toString() || "",
+            tenderName: row.tenderName?.toString() || "",
             gstValues: row.gstValues,
             status: row.status || 0,
             statusName: row.statusName?.toString() || null,
@@ -646,7 +651,7 @@ export class PaymentRequestsQueryService {
         const wrapped = wrapPaginatedResponse(data, totalCount, page, limit);
         return {
             ...wrapped,
-            counts: counts || await this.getDashboardCounts(user, teamId),
+            counts: counts || (await this.getDashboardCounts(user, teamId)),
         };
     }
 
@@ -701,14 +706,17 @@ export class PaymentRequestsQueryService {
                 reqNo: paymentInstruments.reqNo,
             })
             .from(paymentInstruments)
-            .where(and(
-                inArray(paymentInstruments.requestId, requests.map(r => r.id)),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(
+                and(
+                    inArray(
+                        paymentInstruments.requestId,
+                        requests.map(r => r.id)
+                    ),
+                    eq(paymentInstruments.isActive, true)
+                )
+            );
 
-        const fdrInstrumentIds = prInstruments
-            .filter((instrument) => instrument.instrumentType === 'FDR')
-            .map((instrument) => instrument.id);
+        const fdrInstrumentIds = prInstruments.filter(instrument => instrument.instrumentType === "FDR").map(instrument => instrument.id);
 
         const fdrNoByInstrument = new Map<number, string | null>();
         if (fdrInstrumentIds.length > 0) {
@@ -720,7 +728,7 @@ export class PaymentRequestsQueryService {
                 .from(instrumentFdrDetails)
                 .where(inArray(instrumentFdrDetails.instrumentId, fdrInstrumentIds));
 
-            fdrRows.forEach((row) => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
+            fdrRows.forEach(row => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
         }
 
         return {
@@ -731,7 +739,7 @@ export class PaymentRequestsQueryService {
                     .filter(i => i.requestId === req.id)
                     .map(i => ({
                         ...this.mapInstrumentBase(i),
-                        fdrNo: i.instrumentType === 'FDR' ? (fdrNoByInstrument.get(i.id) ?? null) : null,
+                        fdrNo: i.instrumentType === "FDR" ? (fdrNoByInstrument.get(i.id) ?? null) : null,
                     })),
             })),
         };
@@ -785,14 +793,17 @@ export class PaymentRequestsQueryService {
                 reqNo: paymentInstruments.reqNo,
             })
             .from(paymentInstruments)
-            .where(and(
-                inArray(paymentInstruments.requestId, requests.map(r => r.id)),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(
+                and(
+                    inArray(
+                        paymentInstruments.requestId,
+                        requests.map(r => r.id)
+                    ),
+                    eq(paymentInstruments.isActive, true)
+                )
+            );
 
-        const fdrInstrumentIds = prInstruments
-            .filter((instrument) => instrument.instrumentType === 'FDR')
-            .map((instrument) => instrument.id);
+        const fdrInstrumentIds = prInstruments.filter(instrument => instrument.instrumentType === "FDR").map(instrument => instrument.id);
 
         const fdrNoByInstrument = new Map<number, string | null>();
         if (fdrInstrumentIds.length > 0) {
@@ -804,7 +815,7 @@ export class PaymentRequestsQueryService {
                 .from(instrumentFdrDetails)
                 .where(inArray(instrumentFdrDetails.instrumentId, fdrInstrumentIds));
 
-            fdrRows.forEach((row) => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
+            fdrRows.forEach(row => fdrNoByInstrument.set(row.instrumentId, row.fdrNo));
         }
 
         // Flatten to one row per active instrument so every instrument entry
@@ -824,11 +835,9 @@ export class PaymentRequestsQueryService {
                             instrumentPurpose: req.purpose || base.purpose,
                             instrumentAmount: base.amount,
                             instrumentStatus: base.status,
-                            fdrNo: i.instrumentType === 'FDR'
-                                ? (fdrNoByInstrument.get(i.id) ?? null)
-                                : null,
+                            fdrNo: i.instrumentType === "FDR" ? (fdrNoByInstrument.get(i.id) ?? null) : null,
                         };
-                    }),
+                    })
             ),
         };
     }
@@ -874,50 +883,69 @@ export class PaymentRequestsQueryService {
                 reqNo: paymentInstruments.reqNo,
             })
             .from(paymentInstruments)
-            .where(and(
-                inArray(paymentInstruments.requestId, requests.map(r => r.id)),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(
+                and(
+                    inArray(
+                        paymentInstruments.requestId,
+                        requests.map(r => r.id)
+                    ),
+                    eq(paymentInstruments.isActive, true)
+                )
+            );
 
-        const instrumentsWithDetails = await Promise.all(prInstruments.map(async (instrument) => {
-            const base = this.mapInstrumentBase(instrument);
-            let details: any = null;
-            if (instrument.instrumentType === 'DD') {
-                [details] = await this.db.select({
-                    reqNo: instrumentDdDetails.reqNo,
-                }).from(instrumentDdDetails).where(eq(instrumentDdDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'BG') {
-                [details] = await this.db.select({
-                    courierNo: instrumentBgDetails.courierNo,
-                }).from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Surety Bond') {
-                [details] = await this.db.select({
-                    applicationNo: instrumentSuretyBondDetails.applicationNo,
-                    bondNo: instrumentSuretyBondDetails.bondNo,
-                    bondType: instrumentSuretyBondDetails.bondType,
-                    paymentLink: instrumentSuretyBondDetails.paymentLink,
-                    totalCharges: instrumentSuretyBondDetails.totalCharges,
-                    stampCharges: instrumentSuretyBondDetails.stampCharges,
-                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
-                    processingCharges: instrumentSuretyBondDetails.processingCharges,
-                    bondDate: instrumentSuretyBondDetails.bondDate,
-                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
-                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
-                    bondValidity: instrumentSuretyBondDetails.bondValidity,
-                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
-                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
-                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
-                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
-                    suretyBond: instrumentSuretyBondDetails.suretyBond,
-                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
-            }
-            return {
-                ...base,
-                details: details ?? null,
-                reqNo: base.reqNo || details?.reqNo || null,
-                courierNo: details?.courierNo || null,
-            };
-        }));
+        const instrumentsWithDetails = await Promise.all(
+            prInstruments.map(async instrument => {
+                const base = this.mapInstrumentBase(instrument);
+                let details: any = null;
+                if (instrument.instrumentType === "DD") {
+                    [details] = await this.db
+                        .select({
+                            reqNo: instrumentDdDetails.reqNo,
+                        })
+                        .from(instrumentDdDetails)
+                        .where(eq(instrumentDdDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "BG") {
+                    [details] = await this.db
+                        .select({
+                            courierNo: instrumentBgDetails.courierNo,
+                        })
+                        .from(instrumentBgDetails)
+                        .where(eq(instrumentBgDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Surety Bond") {
+                    [details] = await this.db
+                        .select({
+                            applicationNo: instrumentSuretyBondDetails.applicationNo,
+                            bondNo: instrumentSuretyBondDetails.bondNo,
+                            bondType: instrumentSuretyBondDetails.bondType,
+                            paymentLink: instrumentSuretyBondDetails.paymentLink,
+                            totalCharges: instrumentSuretyBondDetails.totalCharges,
+                            stampCharges: instrumentSuretyBondDetails.stampCharges,
+                            premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                            processingCharges: instrumentSuretyBondDetails.processingCharges,
+                            bondDate: instrumentSuretyBondDetails.bondDate,
+                            bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                            bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                            bondValidity: instrumentSuretyBondDetails.bondValidity,
+                            nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                            indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                            suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                            suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                            suretyBond: instrumentSuretyBondDetails.suretyBond,
+                        })
+                        .from(instrumentSuretyBondDetails)
+                        .where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id))
+                        .limit(1);
+                }
+                return {
+                    ...base,
+                    details: details ?? null,
+                    reqNo: base.reqNo || details?.reqNo || null,
+                    courierNo: details?.courierNo || null,
+                };
+            })
+        );
 
         return {
             requests: requests.map(req => ({
@@ -992,10 +1020,15 @@ export class PaymentRequestsQueryService {
                 reqNo: paymentInstruments.reqNo,
             })
             .from(paymentInstruments)
-            .where(and(
-                inArray(paymentInstruments.requestId, requests.map(r => r.id)),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(
+                and(
+                    inArray(
+                        paymentInstruments.requestId,
+                        requests.map(r => r.id)
+                    ),
+                    eq(paymentInstruments.isActive, true)
+                )
+            );
 
         return {
             tender: this.mapTenderBasic(tender),
@@ -1049,90 +1082,113 @@ export class PaymentRequestsQueryService {
                 consentForPay: paymentInstruments.consentForPay,
             })
             .from(paymentInstruments)
-            .where(and(
-                inArray(paymentInstruments.requestId, [request.id]),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(and(inArray(paymentInstruments.requestId, [request.id]), eq(paymentInstruments.isActive, true)));
 
-        const instrumentsWithDetails = await Promise.all(instruments.map(async (instrument) => {
-            let details: any = null;
-            if (instrument.instrumentType === 'DD') {
-                [details] = await this.db.select({
-                    ddNo: instrumentDdDetails.ddNo,
-                    ddDate: instrumentDdDetails.ddDate,
-                    reqNo: instrumentDdDetails.reqNo,
-                    ddNeeds: instrumentDdDetails.ddNeeds,
-                    ddPurpose: instrumentDdDetails.ddPurpose,
-                    ddRemarks: instrumentDdDetails.ddRemarks,
-                }).from(instrumentDdDetails).where(eq(instrumentDdDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'FDR') {
-                [details] = await this.db.select({
-                    fdrNo: instrumentFdrDetails.fdrNo,
-                    fdrDate: instrumentFdrDetails.fdrDate,
-                    fdrSource: instrumentFdrDetails.fdrSource,
-                    fdrPurpose: instrumentFdrDetails.fdrPurpose,
-                    fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
-                    fdrNeeds: instrumentFdrDetails.fdrNeeds,
-                    fdrRemark: instrumentFdrDetails.fdrRemark,
-                }).from(instrumentFdrDetails).where(eq(instrumentFdrDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'BG') {
-                [details] = await this.db.select({
-                    bgNo: instrumentBgDetails.bgNo,
-                    bgDate: instrumentBgDetails.bgDate,
-                    validityDate: instrumentBgDetails.validityDate,
-                    claimExpiryDate: instrumentBgDetails.claimExpiryDate,
-                    bgExpiryDate: instrumentBgDetails.bgExpiryDate,
-                    bgClaim: instrumentBgDetails.bgClaim,
-                    beneficiaryName: instrumentBgDetails.beneficiaryName,
-                    beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
-                    bankName: instrumentBgDetails.bankName,
-                    bgNeeds: instrumentBgDetails.bgNeeds,
-                    bgPurpose: instrumentBgDetails.bgPurpose,
-                }).from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Cheque') {
-                [details] = await this.db.select({
-                    chequeNo: instrumentChequeDetails.chequeNo,
-                    chequeDate: instrumentChequeDetails.chequeDate,
-                    bankName: instrumentChequeDetails.bankName,
-                    chequeNeeds: instrumentChequeDetails.chequeNeeds,
-                    chequeReason: instrumentChequeDetails.chequeReason,
-                }).from(instrumentChequeDetails).where(eq(instrumentChequeDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Bank Transfer' || instrument.instrumentType === 'Portal Payment') {
-                [details] = await this.db.select({
-                    utrNum: instrumentTransferDetails.utrNum,
-                    transactionDate: instrumentTransferDetails.transactionDate,
-                    accountName: instrumentTransferDetails.accountName,
-                    accountNumber: instrumentTransferDetails.accountNumber,
-                    ifsc: instrumentTransferDetails.ifsc,
-                    reason: instrumentTransferDetails.reason,
-                    remarks: instrumentTransferDetails.remarks,
-                    portalName: instrumentTransferDetails.portalName,
-                    isNetbanking: instrumentTransferDetails.isNetbanking,
-                    isDebit: instrumentTransferDetails.isDebit,
-                }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Surety Bond') {
-                [details] = await this.db.select({
-                    applicationNo: instrumentSuretyBondDetails.applicationNo,
-                    bondNo: instrumentSuretyBondDetails.bondNo,
-                    bondType: instrumentSuretyBondDetails.bondType,
-                    paymentLink: instrumentSuretyBondDetails.paymentLink,
-                    totalCharges: instrumentSuretyBondDetails.totalCharges,
-                    stampCharges: instrumentSuretyBondDetails.stampCharges,
-                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
-                    processingCharges: instrumentSuretyBondDetails.processingCharges,
-                    bondDate: instrumentSuretyBondDetails.bondDate,
-                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
-                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
-                    bondValidity: instrumentSuretyBondDetails.bondValidity,
-                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
-                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
-                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
-                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
-                    suretyBond: instrumentSuretyBondDetails.suretyBond,
-                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
-            }
-            return this.mapInstrumentResponse(instrument, details);
-        }));
+        const instrumentsWithDetails = await Promise.all(
+            instruments.map(async instrument => {
+                let details: any = null;
+                if (instrument.instrumentType === "DD") {
+                    [details] = await this.db
+                        .select({
+                            ddNo: instrumentDdDetails.ddNo,
+                            ddDate: instrumentDdDetails.ddDate,
+                            reqNo: instrumentDdDetails.reqNo,
+                            ddNeeds: instrumentDdDetails.ddNeeds,
+                            ddPurpose: instrumentDdDetails.ddPurpose,
+                            ddRemarks: instrumentDdDetails.ddRemarks,
+                        })
+                        .from(instrumentDdDetails)
+                        .where(eq(instrumentDdDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "FDR") {
+                    [details] = await this.db
+                        .select({
+                            fdrNo: instrumentFdrDetails.fdrNo,
+                            fdrDate: instrumentFdrDetails.fdrDate,
+                            fdrSource: instrumentFdrDetails.fdrSource,
+                            fdrPurpose: instrumentFdrDetails.fdrPurpose,
+                            fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
+                            fdrNeeds: instrumentFdrDetails.fdrNeeds,
+                            fdrRemark: instrumentFdrDetails.fdrRemark,
+                        })
+                        .from(instrumentFdrDetails)
+                        .where(eq(instrumentFdrDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "BG") {
+                    [details] = await this.db
+                        .select({
+                            bgNo: instrumentBgDetails.bgNo,
+                            bgDate: instrumentBgDetails.bgDate,
+                            validityDate: instrumentBgDetails.validityDate,
+                            claimExpiryDate: instrumentBgDetails.claimExpiryDate,
+                            bgExpiryDate: instrumentBgDetails.bgExpiryDate,
+                            bgClaim: instrumentBgDetails.bgClaim,
+                            beneficiaryName: instrumentBgDetails.beneficiaryName,
+                            beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
+                            bankName: instrumentBgDetails.bankName,
+                            bgNeeds: instrumentBgDetails.bgNeeds,
+                            bgPurpose: instrumentBgDetails.bgPurpose,
+                        })
+                        .from(instrumentBgDetails)
+                        .where(eq(instrumentBgDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Cheque") {
+                    [details] = await this.db
+                        .select({
+                            chequeNo: instrumentChequeDetails.chequeNo,
+                            chequeDate: instrumentChequeDetails.chequeDate,
+                            bankName: instrumentChequeDetails.bankName,
+                            chequeNeeds: instrumentChequeDetails.chequeNeeds,
+                            chequeReason: instrumentChequeDetails.chequeReason,
+                        })
+                        .from(instrumentChequeDetails)
+                        .where(eq(instrumentChequeDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Bank Transfer" || instrument.instrumentType === "Portal Payment") {
+                    [details] = await this.db
+                        .select({
+                            utrNum: instrumentTransferDetails.utrNum,
+                            transactionDate: instrumentTransferDetails.transactionDate,
+                            accountName: instrumentTransferDetails.accountName,
+                            accountNumber: instrumentTransferDetails.accountNumber,
+                            ifsc: instrumentTransferDetails.ifsc,
+                            reason: instrumentTransferDetails.reason,
+                            remarks: instrumentTransferDetails.remarks,
+                            portalName: instrumentTransferDetails.portalName,
+                            isNetbanking: instrumentTransferDetails.isNetbanking,
+                            isDebit: instrumentTransferDetails.isDebit,
+                        })
+                        .from(instrumentTransferDetails)
+                        .where(eq(instrumentTransferDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Surety Bond") {
+                    [details] = await this.db
+                        .select({
+                            applicationNo: instrumentSuretyBondDetails.applicationNo,
+                            bondNo: instrumentSuretyBondDetails.bondNo,
+                            bondType: instrumentSuretyBondDetails.bondType,
+                            paymentLink: instrumentSuretyBondDetails.paymentLink,
+                            totalCharges: instrumentSuretyBondDetails.totalCharges,
+                            stampCharges: instrumentSuretyBondDetails.stampCharges,
+                            premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                            processingCharges: instrumentSuretyBondDetails.processingCharges,
+                            bondDate: instrumentSuretyBondDetails.bondDate,
+                            bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                            bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                            bondValidity: instrumentSuretyBondDetails.bondValidity,
+                            nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                            indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                            suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                            suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                            suretyBond: instrumentSuretyBondDetails.suretyBond,
+                        })
+                        .from(instrumentSuretyBondDetails)
+                        .where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id))
+                        .limit(1);
+                }
+                return this.mapInstrumentResponse(instrument, details);
+            })
+        );
 
         return {
             ...this.mapPaymentRequest(request),
@@ -1183,103 +1239,126 @@ export class PaymentRequestsQueryService {
                 isActive: paymentInstruments.isActive,
             })
             .from(paymentInstruments)
-            .where(and(
-                eq(paymentInstruments.requestId, requestId),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(and(eq(paymentInstruments.requestId, requestId), eq(paymentInstruments.isActive, true)));
 
-        const instrumentsWithDetails = await Promise.all(instruments.map(async (instrument) => {
-            let details: any = null;
-            if (instrument.instrumentType === 'DD') {
-                [details] = await this.db.select({
-                    ddNo: instrumentDdDetails.ddNo,
-                    ddDate: instrumentDdDetails.ddDate,
-                    reqNo: instrumentDdDetails.reqNo,
-                    ddNeeds: instrumentDdDetails.ddNeeds,
-                    ddPurpose: instrumentDdDetails.ddPurpose,
-                    ddRemarks: instrumentDdDetails.ddRemarks,
-                }).from(instrumentDdDetails).where(eq(instrumentDdDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'FDR') {
-                [details] = await this.db.select({
-                    fdrNo: instrumentFdrDetails.fdrNo,
-                    fdrDate: instrumentFdrDetails.fdrDate,
-                    fdrSource: instrumentFdrDetails.fdrSource,
-                    fdrPurpose: instrumentFdrDetails.fdrPurpose,
-                    fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
-                    fdrNeeds: instrumentFdrDetails.fdrNeeds,
-                    fdrRemark: instrumentFdrDetails.fdrRemark,
-                }).from(instrumentFdrDetails).where(eq(instrumentFdrDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'BG') {
-                [details] = await this.db.select({
-                    bgNo: instrumentBgDetails.bgNo,
-                    bgDate: instrumentBgDetails.bgDate,
-                    validityDate: instrumentBgDetails.validityDate,
-                    claimExpiryDate: instrumentBgDetails.claimExpiryDate,
-                    bgExpiryDate: instrumentBgDetails.bgExpiryDate,
-                    bgClaim: instrumentBgDetails.bgClaim,
-                    beneficiaryName: instrumentBgDetails.beneficiaryName,
-                    beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
-                    bankName: instrumentBgDetails.bankName,
-                    bgNeeds: instrumentBgDetails.bgNeeds,
-                    bgPurpose: instrumentBgDetails.bgPurpose,
-                    bgSoftCopy: instrumentBgDetails.bgSoftCopy,
-                    bgPo: instrumentBgDetails.bgPo,
-                    uniqueCode: instrumentBgDetails.uniqueCode,
-                    uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
-                    bgBankAcc: instrumentBgDetails.bgBankAcc,
-                    bgBankIfsc: instrumentBgDetails.bgBankIfsc,
-                    bgBankAccName: instrumentBgDetails.bgBankAccName,
-                    bgClientUser: instrumentBgDetails.bgClientUser,
-                    bgClientCp: instrumentBgDetails.bgClientCp,
-                    bgClientFin: instrumentBgDetails.bgClientFin,
-                    stampCharges: instrumentBgDetails.stampCharges,
-                }).from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Cheque') {
-                [details] = await this.db.select({
-                    chequeNo: instrumentChequeDetails.chequeNo,
-                    chequeDate: instrumentChequeDetails.chequeDate,
-                    bankName: instrumentChequeDetails.bankName,
-                    chequeNeeds: instrumentChequeDetails.chequeNeeds,
-                    chequeReason: instrumentChequeDetails.chequeReason,
-                    linkedDdId: instrumentChequeDetails.linkedDdId,
-                    linkedFdrId: instrumentChequeDetails.linkedFdrId,
-                }).from(instrumentChequeDetails).where(eq(instrumentChequeDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Bank Transfer' || instrument.instrumentType === 'Portal Payment') {
-                [details] = await this.db.select({
-                    utrNum: instrumentTransferDetails.utrNum,
-                    transactionDate: instrumentTransferDetails.transactionDate,
-                    accountName: instrumentTransferDetails.accountName,
-                    accountNumber: instrumentTransferDetails.accountNumber,
-                    ifsc: instrumentTransferDetails.ifsc,
-                    reason: instrumentTransferDetails.reason,
-                    remarks: instrumentTransferDetails.remarks,
-                    portalName: instrumentTransferDetails.portalName,
-                    isNetbanking: instrumentTransferDetails.isNetbanking,
-                    isDebit: instrumentTransferDetails.isDebit,
-                }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Surety Bond') {
-                [details] = await this.db.select({
-                    applicationNo: instrumentSuretyBondDetails.applicationNo,
-                    bondNo: instrumentSuretyBondDetails.bondNo,
-                    bondType: instrumentSuretyBondDetails.bondType,
-                    paymentLink: instrumentSuretyBondDetails.paymentLink,
-                    totalCharges: instrumentSuretyBondDetails.totalCharges,
-                    stampCharges: instrumentSuretyBondDetails.stampCharges,
-                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
-                    processingCharges: instrumentSuretyBondDetails.processingCharges,
-                    bondDate: instrumentSuretyBondDetails.bondDate,
-                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
-                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
-                    bondValidity: instrumentSuretyBondDetails.bondValidity,
-                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
-                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
-                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
-                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
-                    suretyBond: instrumentSuretyBondDetails.suretyBond,
-                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
-            }
-            return this.mapInstrumentResponse(instrument, details);
-        }));
+        const instrumentsWithDetails = await Promise.all(
+            instruments.map(async instrument => {
+                let details: any = null;
+                if (instrument.instrumentType === "DD") {
+                    [details] = await this.db
+                        .select({
+                            ddNo: instrumentDdDetails.ddNo,
+                            ddDate: instrumentDdDetails.ddDate,
+                            reqNo: instrumentDdDetails.reqNo,
+                            ddNeeds: instrumentDdDetails.ddNeeds,
+                            ddPurpose: instrumentDdDetails.ddPurpose,
+                            ddRemarks: instrumentDdDetails.ddRemarks,
+                        })
+                        .from(instrumentDdDetails)
+                        .where(eq(instrumentDdDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "FDR") {
+                    [details] = await this.db
+                        .select({
+                            fdrNo: instrumentFdrDetails.fdrNo,
+                            fdrDate: instrumentFdrDetails.fdrDate,
+                            fdrSource: instrumentFdrDetails.fdrSource,
+                            fdrPurpose: instrumentFdrDetails.fdrPurpose,
+                            fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
+                            fdrNeeds: instrumentFdrDetails.fdrNeeds,
+                            fdrRemark: instrumentFdrDetails.fdrRemark,
+                        })
+                        .from(instrumentFdrDetails)
+                        .where(eq(instrumentFdrDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "BG") {
+                    [details] = await this.db
+                        .select({
+                            bgNo: instrumentBgDetails.bgNo,
+                            bgDate: instrumentBgDetails.bgDate,
+                            validityDate: instrumentBgDetails.validityDate,
+                            claimExpiryDate: instrumentBgDetails.claimExpiryDate,
+                            bgExpiryDate: instrumentBgDetails.bgExpiryDate,
+                            bgClaim: instrumentBgDetails.bgClaim,
+                            beneficiaryName: instrumentBgDetails.beneficiaryName,
+                            beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
+                            bankName: instrumentBgDetails.bankName,
+                            bgNeeds: instrumentBgDetails.bgNeeds,
+                            bgPurpose: instrumentBgDetails.bgPurpose,
+                            bgSoftCopy: instrumentBgDetails.bgSoftCopy,
+                            bgPo: instrumentBgDetails.bgPo,
+                            uniqueCode: instrumentBgDetails.uniqueCode,
+                            uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
+                            bgBankAcc: instrumentBgDetails.bgBankAcc,
+                            bgBankIfsc: instrumentBgDetails.bgBankIfsc,
+                            bgBankAccName: instrumentBgDetails.bgBankAccName,
+                            bgClientUser: instrumentBgDetails.bgClientUser,
+                            bgClientCp: instrumentBgDetails.bgClientCp,
+                            bgClientFin: instrumentBgDetails.bgClientFin,
+                            stampCharges: instrumentBgDetails.stampCharges,
+                        })
+                        .from(instrumentBgDetails)
+                        .where(eq(instrumentBgDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Cheque") {
+                    [details] = await this.db
+                        .select({
+                            chequeNo: instrumentChequeDetails.chequeNo,
+                            chequeDate: instrumentChequeDetails.chequeDate,
+                            bankName: instrumentChequeDetails.bankName,
+                            chequeNeeds: instrumentChequeDetails.chequeNeeds,
+                            chequeReason: instrumentChequeDetails.chequeReason,
+                            linkedDdId: instrumentChequeDetails.linkedDdId,
+                            linkedFdrId: instrumentChequeDetails.linkedFdrId,
+                        })
+                        .from(instrumentChequeDetails)
+                        .where(eq(instrumentChequeDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Bank Transfer" || instrument.instrumentType === "Portal Payment") {
+                    [details] = await this.db
+                        .select({
+                            utrNum: instrumentTransferDetails.utrNum,
+                            transactionDate: instrumentTransferDetails.transactionDate,
+                            accountName: instrumentTransferDetails.accountName,
+                            accountNumber: instrumentTransferDetails.accountNumber,
+                            ifsc: instrumentTransferDetails.ifsc,
+                            reason: instrumentTransferDetails.reason,
+                            remarks: instrumentTransferDetails.remarks,
+                            portalName: instrumentTransferDetails.portalName,
+                            isNetbanking: instrumentTransferDetails.isNetbanking,
+                            isDebit: instrumentTransferDetails.isDebit,
+                        })
+                        .from(instrumentTransferDetails)
+                        .where(eq(instrumentTransferDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Surety Bond") {
+                    [details] = await this.db
+                        .select({
+                            applicationNo: instrumentSuretyBondDetails.applicationNo,
+                            bondNo: instrumentSuretyBondDetails.bondNo,
+                            bondType: instrumentSuretyBondDetails.bondType,
+                            paymentLink: instrumentSuretyBondDetails.paymentLink,
+                            totalCharges: instrumentSuretyBondDetails.totalCharges,
+                            stampCharges: instrumentSuretyBondDetails.stampCharges,
+                            premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                            processingCharges: instrumentSuretyBondDetails.processingCharges,
+                            bondDate: instrumentSuretyBondDetails.bondDate,
+                            bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                            bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                            bondValidity: instrumentSuretyBondDetails.bondValidity,
+                            nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                            indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                            suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                            suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                            suretyBond: instrumentSuretyBondDetails.suretyBond,
+                        })
+                        .from(instrumentSuretyBondDetails)
+                        .where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id))
+                        .limit(1);
+                }
+                return this.mapInstrumentResponse(instrument, details);
+            })
+        );
 
         return {
             ...this.mapPaymentRequest(request),
@@ -1342,135 +1421,156 @@ export class PaymentRequestsQueryService {
                 transferDate: paymentInstruments.transferDate,
             })
             .from(paymentInstruments)
-            .where(and(
-                eq(paymentInstruments.requestId, paymentRequestId),
-                eq(paymentInstruments.isActive, true)
-            ));
+            .where(and(eq(paymentInstruments.requestId, paymentRequestId), eq(paymentInstruments.isActive, true)));
 
-        const instrumentsWithDetails = await Promise.all(instruments.map(async (instrument) => {
-            let details: any = null;
-            if (instrument.instrumentType === 'DD') {
-                [details] = await this.db.select({
-                    ddNo: instrumentDdDetails.ddNo,
-                    ddDate: instrumentDdDetails.ddDate,
-                    reqNo: instrumentDdDetails.reqNo,
-                    ddNeeds: instrumentDdDetails.ddNeeds,
-                    ddPurpose: instrumentDdDetails.ddPurpose,
-                    ddRemarks: instrumentDdDetails.ddRemarks,
-                }).from(instrumentDdDetails).where(eq(instrumentDdDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'FDR') {
-                [details] = await this.db.select({
-                    fdrNo: instrumentFdrDetails.fdrNo,
-                    fdrDate: instrumentFdrDetails.fdrDate,
-                    fdrSource: instrumentFdrDetails.fdrSource,
-                    fdrPurpose: instrumentFdrDetails.fdrPurpose,
-                    fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
-                    fdrNeeds: instrumentFdrDetails.fdrNeeds,
-                    fdrRemark: instrumentFdrDetails.fdrRemark,
-                }).from(instrumentFdrDetails).where(eq(instrumentFdrDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'BG') {
-                [details] = await this.db.select({
-                    bgNo: instrumentBgDetails.bgNo,
-                    bgDate: instrumentBgDetails.bgDate,
-                    validityDate: instrumentBgDetails.validityDate,
-                    claimExpiryDate: instrumentBgDetails.claimExpiryDate,
-                    bgExpiryDate: instrumentBgDetails.bgExpiryDate,
-                    bgClaim: instrumentBgDetails.bgClaim,
-                    beneficiaryName: instrumentBgDetails.beneficiaryName,
-                    beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
-                    bankName: instrumentBgDetails.bankName,
-                    bgNeeds: instrumentBgDetails.bgNeeds,
-                    bgPurpose: instrumentBgDetails.bgPurpose,
-                    bgSoftCopy: instrumentBgDetails.bgSoftCopy,
-                    bgPo: instrumentBgDetails.bgPo,
-                    uniqueCode: instrumentBgDetails.uniqueCode,
-                    uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
-                    courierNo: instrumentBgDetails.courierNo,
-                    stampCharges: instrumentBgDetails.stampCharges,
-                    extensionLetter: instrumentBgDetails.extensionLetter,
-                    newBgClaim: instrumentBgDetails.newBgClaim,
-                    extendedAmount: instrumentBgDetails.extendedAmount,
-                    extendedValidityDate: instrumentBgDetails.extendedValidityDate,
-                    extendedClaimExpiryDate: instrumentBgDetails.extendedClaimExpiryDate,
-                    extendedBankName: instrumentBgDetails.extendedBankName,
-                }).from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Cheque') {
-                [details] = await this.db.select({
-                    chequeNo: instrumentChequeDetails.chequeNo,
-                    chequeDate: instrumentChequeDetails.chequeDate,
-                    bankName: instrumentChequeDetails.bankName,
-                    chequeNeeds: instrumentChequeDetails.chequeNeeds,
-                    chequeReason: instrumentChequeDetails.chequeReason,
-                    linkedDdId: instrumentChequeDetails.linkedDdId,
-                    linkedFdrId: instrumentChequeDetails.linkedFdrId,
-                }).from(instrumentChequeDetails).where(eq(instrumentChequeDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Bank Transfer' || instrument.instrumentType === 'Portal Payment') {
-                [details] = await this.db.select({
-                    utrNum: instrumentTransferDetails.utrNum,
-                    transactionDate: instrumentTransferDetails.transactionDate,
-                    accountName: instrumentTransferDetails.accountName,
-                    accountNumber: instrumentTransferDetails.accountNumber,
-                    ifsc: instrumentTransferDetails.ifsc,
-                    reason: instrumentTransferDetails.reason,
-                    remarks: instrumentTransferDetails.remarks,
-                    portalName: instrumentTransferDetails.portalName,
-                    isNetbanking: instrumentTransferDetails.isNetbanking,
-                    isDebit: instrumentTransferDetails.isDebit,
-                }).from(instrumentTransferDetails).where(eq(instrumentTransferDetails.instrumentId, instrument.id)).limit(1);
-            } else if (instrument.instrumentType === 'Surety Bond') {
-                [details] = await this.db.select({
-                    applicationNo: instrumentSuretyBondDetails.applicationNo,
-                    bondNo: instrumentSuretyBondDetails.bondNo,
-                    bondType: instrumentSuretyBondDetails.bondType,
-                    paymentLink: instrumentSuretyBondDetails.paymentLink,
-                    totalCharges: instrumentSuretyBondDetails.totalCharges,
-                    stampCharges: instrumentSuretyBondDetails.stampCharges,
-                    premiumCharges: instrumentSuretyBondDetails.premiumCharges,
-                    processingCharges: instrumentSuretyBondDetails.processingCharges,
-                    bondDate: instrumentSuretyBondDetails.bondDate,
-                    bondStartDate: instrumentSuretyBondDetails.bondStartDate,
-                    bondEndDate: instrumentSuretyBondDetails.bondEndDate,
-                    bondValidity: instrumentSuretyBondDetails.bondValidity,
-                    nbiDocument: instrumentSuretyBondDetails.nbiDocument,
-                    indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
-                    suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
-                    suretyProposal: instrumentSuretyBondDetails.suretyProposal,
-                    suretyBond: instrumentSuretyBondDetails.suretyBond,
-                }).from(instrumentSuretyBondDetails).where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id)).limit(1);
-            }
-            return this.mapInstrumentResponse(instrument, details);
-        }));
-
-        const instrumentsWithCourier = await Promise.all(instrumentsWithDetails.map(async (inst: any) => {
-            if ((inst.instrumentType === 'DD' || inst.instrumentType === 'FDR') && inst.details?.reqNo) {
-                const courierId = Number(inst.details.reqNo);
-                if (!isNaN(courierId)) {
-                    const [courier] = await this.db
-                        .select()
-                        .from(couriers)
-                        .where(eq(couriers.id, courierId))
+        const instrumentsWithDetails = await Promise.all(
+            instruments.map(async instrument => {
+                let details: any = null;
+                if (instrument.instrumentType === "DD") {
+                    [details] = await this.db
+                        .select({
+                            ddNo: instrumentDdDetails.ddNo,
+                            ddDate: instrumentDdDetails.ddDate,
+                            reqNo: instrumentDdDetails.reqNo,
+                            ddNeeds: instrumentDdDetails.ddNeeds,
+                            ddPurpose: instrumentDdDetails.ddPurpose,
+                            ddRemarks: instrumentDdDetails.ddRemarks,
+                        })
+                        .from(instrumentDdDetails)
+                        .where(eq(instrumentDdDetails.instrumentId, instrument.id))
                         .limit(1);
-                    if (courier) {
-                        return {
-                            ...inst,
-                            courierDetails: {
-                                id: courier.id,
-                                toOrg: courier.toOrg,
-                                toName: courier.toName,
-                                toAddr: courier.toAddr,
-                                toPin: courier.toPin,
-                                toMobile: courier.toMobile,
-                                trackingNumber: courier.trackingNumber,
-                                courierProvider: courier.courierProvider,
-                                docketNo: courier.docketNo,
-                                status: courier.status,
-                            },
-                        };
+                } else if (instrument.instrumentType === "FDR") {
+                    [details] = await this.db
+                        .select({
+                            fdrNo: instrumentFdrDetails.fdrNo,
+                            fdrDate: instrumentFdrDetails.fdrDate,
+                            fdrSource: instrumentFdrDetails.fdrSource,
+                            fdrPurpose: instrumentFdrDetails.fdrPurpose,
+                            fdrExpiryDate: instrumentFdrDetails.fdrExpiryDate,
+                            fdrNeeds: instrumentFdrDetails.fdrNeeds,
+                            fdrRemark: instrumentFdrDetails.fdrRemark,
+                        })
+                        .from(instrumentFdrDetails)
+                        .where(eq(instrumentFdrDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "BG") {
+                    [details] = await this.db
+                        .select({
+                            bgNo: instrumentBgDetails.bgNo,
+                            bgDate: instrumentBgDetails.bgDate,
+                            validityDate: instrumentBgDetails.validityDate,
+                            claimExpiryDate: instrumentBgDetails.claimExpiryDate,
+                            bgExpiryDate: instrumentBgDetails.bgExpiryDate,
+                            bgClaim: instrumentBgDetails.bgClaim,
+                            beneficiaryName: instrumentBgDetails.beneficiaryName,
+                            beneficiaryAddress: instrumentBgDetails.beneficiaryAddress,
+                            bankName: instrumentBgDetails.bankName,
+                            bgNeeds: instrumentBgDetails.bgNeeds,
+                            bgPurpose: instrumentBgDetails.bgPurpose,
+                            bgSoftCopy: instrumentBgDetails.bgSoftCopy,
+                            bgPo: instrumentBgDetails.bgPo,
+                            uniqueCode: instrumentBgDetails.uniqueCode,
+                            uniqueAdviceMessage: instrumentBgDetails.uniqueAdviceMessage,
+                            courierNo: instrumentBgDetails.courierNo,
+                            stampCharges: instrumentBgDetails.stampCharges,
+                            extensionLetter: instrumentBgDetails.extensionLetter,
+                            newBgClaim: instrumentBgDetails.newBgClaim,
+                            extendedAmount: instrumentBgDetails.extendedAmount,
+                            extendedValidityDate: instrumentBgDetails.extendedValidityDate,
+                            extendedClaimExpiryDate: instrumentBgDetails.extendedClaimExpiryDate,
+                            extendedBankName: instrumentBgDetails.extendedBankName,
+                        })
+                        .from(instrumentBgDetails)
+                        .where(eq(instrumentBgDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Cheque") {
+                    [details] = await this.db
+                        .select({
+                            chequeNo: instrumentChequeDetails.chequeNo,
+                            chequeDate: instrumentChequeDetails.chequeDate,
+                            bankName: instrumentChequeDetails.bankName,
+                            chequeNeeds: instrumentChequeDetails.chequeNeeds,
+                            chequeReason: instrumentChequeDetails.chequeReason,
+                            linkedDdId: instrumentChequeDetails.linkedDdId,
+                            linkedFdrId: instrumentChequeDetails.linkedFdrId,
+                        })
+                        .from(instrumentChequeDetails)
+                        .where(eq(instrumentChequeDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Bank Transfer" || instrument.instrumentType === "Portal Payment") {
+                    [details] = await this.db
+                        .select({
+                            utrNum: instrumentTransferDetails.utrNum,
+                            transactionDate: instrumentTransferDetails.transactionDate,
+                            accountName: instrumentTransferDetails.accountName,
+                            accountNumber: instrumentTransferDetails.accountNumber,
+                            ifsc: instrumentTransferDetails.ifsc,
+                            reason: instrumentTransferDetails.reason,
+                            remarks: instrumentTransferDetails.remarks,
+                            portalName: instrumentTransferDetails.portalName,
+                            isNetbanking: instrumentTransferDetails.isNetbanking,
+                            isDebit: instrumentTransferDetails.isDebit,
+                        })
+                        .from(instrumentTransferDetails)
+                        .where(eq(instrumentTransferDetails.instrumentId, instrument.id))
+                        .limit(1);
+                } else if (instrument.instrumentType === "Surety Bond") {
+                    [details] = await this.db
+                        .select({
+                            applicationNo: instrumentSuretyBondDetails.applicationNo,
+                            bondNo: instrumentSuretyBondDetails.bondNo,
+                            bondType: instrumentSuretyBondDetails.bondType,
+                            paymentLink: instrumentSuretyBondDetails.paymentLink,
+                            totalCharges: instrumentSuretyBondDetails.totalCharges,
+                            stampCharges: instrumentSuretyBondDetails.stampCharges,
+                            premiumCharges: instrumentSuretyBondDetails.premiumCharges,
+                            processingCharges: instrumentSuretyBondDetails.processingCharges,
+                            bondDate: instrumentSuretyBondDetails.bondDate,
+                            bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                            bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                            bondValidity: instrumentSuretyBondDetails.bondValidity,
+                            nbiDocument: instrumentSuretyBondDetails.nbiDocument,
+                            indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                            suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                            suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                            suretyBond: instrumentSuretyBondDetails.suretyBond,
+                        })
+                        .from(instrumentSuretyBondDetails)
+                        .where(eq(instrumentSuretyBondDetails.instrumentId, instrument.id))
+                        .limit(1);
+                }
+                return this.mapInstrumentResponse(instrument, details);
+            })
+        );
+
+        const instrumentsWithCourier = await Promise.all(
+            instrumentsWithDetails.map(async (inst: any) => {
+                if ((inst.instrumentType === "DD" || inst.instrumentType === "FDR") && inst.details?.reqNo) {
+                    const courierId = Number(inst.details.reqNo);
+                    if (!isNaN(courierId)) {
+                        const [courier] = await this.db.select().from(couriers).where(eq(couriers.id, courierId)).limit(1);
+                        if (courier) {
+                            return {
+                                ...inst,
+                                courierDetails: {
+                                    id: courier.id,
+                                    toOrg: courier.toOrg,
+                                    toName: courier.toName,
+                                    toAddr: courier.toAddr,
+                                    toPin: courier.toPin,
+                                    toMobile: courier.toMobile,
+                                    trackingNumber: courier.trackingNumber,
+                                    courierProvider: courier.courierProvider,
+                                    docketNo: courier.docketNo,
+                                    status: courier.status,
+                                },
+                            };
+                        }
                     }
                 }
-            }
-            return inst;
-        }));
+                return inst;
+            })
+        );
 
         return {
             request: this.mapPaymentRequest(request),
@@ -1479,7 +1579,7 @@ export class PaymentRequestsQueryService {
             tenderNo: request.tenderNo,
             projectName: request.projectName,
             purpose: request.purpose,
-            amountRequired: request.amountRequired?.toString() || '0',
+            amountRequired: request.amountRequired?.toString() || "0",
             status: request.status,
             createdAt: request.createdAt ? request.createdAt.toISOString() : null,
             instruments: instrumentsWithCourier,
@@ -1499,7 +1599,7 @@ export class PaymentRequestsQueryService {
                 remark: paymentRequestMom.remark,
                 addedBy: paymentRequestMom.addedBy,
                 createdAt: paymentRequestMom.createdAt,
-                username: users.name
+                username: users.name,
             })
             .from(paymentRequestMom)
             .leftJoin(users, eq(users.id, paymentRequestMom.addedBy))
@@ -1512,8 +1612,8 @@ export class PaymentRequestsQueryService {
             instrumentId: r.instrumentId,
             remark: r.remark,
             addedBy: r.addedBy,
-            addedByName: r.username ?? '',
-            createdAt: r.createdAt ? r.createdAt.toISOString() : '',
+            addedByName: r.username ?? "",
+            createdAt: r.createdAt ? r.createdAt.toISOString() : "",
         }));
     }
 
@@ -1526,7 +1626,7 @@ export class PaymentRequestsQueryService {
                 remark: paymentRequestMom.remark,
                 addedBy: paymentRequestMom.addedBy,
                 createdAt: paymentRequestMom.createdAt,
-                username: users.name
+                username: users.name,
             })
             .from(paymentRequestMom)
             .leftJoin(users, eq(users.id, paymentRequestMom.addedBy))
@@ -1539,8 +1639,8 @@ export class PaymentRequestsQueryService {
             instrumentId: r.instrumentId,
             remark: r.remark,
             addedBy: r.addedBy,
-            addedByName: r.username ?? '',
-            createdAt: r.createdAt ? r.createdAt.toISOString() : '',
+            addedByName: r.username ?? "",
+            createdAt: r.createdAt ? r.createdAt.toISOString() : "",
         }));
     }
 
@@ -1556,7 +1656,7 @@ export class PaymentRequestsQueryService {
                 remark: paymentRequestMom.remark,
                 addedBy: paymentRequestMom.addedBy,
                 createdAt: paymentRequestMom.createdAt,
-                username: users.name
+                username: users.name,
             })
             .from(paymentRequestMom)
             .leftJoin(users, eq(users.id, paymentRequestMom.addedBy))
@@ -1569,8 +1669,8 @@ export class PaymentRequestsQueryService {
             instrumentId: r.instrumentId,
             remark: r.remark,
             addedBy: r.addedBy,
-            addedByName: r.username ?? '',
-            createdAt: r.createdAt ? r.createdAt.toISOString() : '',
+            addedByName: r.username ?? "",
+            createdAt: r.createdAt ? r.createdAt.toISOString() : "",
         }));
     }
 
@@ -1582,14 +1682,14 @@ export class PaymentRequestsQueryService {
         if (!tender) return null;
         return {
             id: tender.id,
-            tenderNo: tender.tenderNo?.toString() || '',
-            tenderName: tender.tenderName?.toString() || '',
+            tenderNo: tender.tenderNo?.toString() || "",
+            tenderName: tender.tenderName?.toString() || "",
             team: tender.team,
             organization: tender.organization,
             item: tender.item,
-            gstValues: tender.gstValues?.toString() || '0',
-            tenderFees: tender.tenderFees?.toString() || '0',
-            emd: tender.emd?.toString() || '0',
+            gstValues: tender.gstValues?.toString() || "0",
+            tenderFees: tender.tenderFees?.toString() || "0",
+            emd: tender.emd?.toString() || "0",
             teamMember: tender.teamMember,
             dueDate: tender.dueDate ? tender.dueDate.toISOString() : null,
             status: tender.status || 1,
@@ -1608,13 +1708,13 @@ export class PaymentRequestsQueryService {
             tenderId: request.tenderId,
             projectId: request.projectId,
             type: request.type,
-            tenderNo: request.tenderNo?.toString() || '',
+            tenderNo: request.tenderNo?.toString() || "",
             projectName: request.projectName,
             dueDate: request.dueDate ? request.dueDate.toISOString() : null,
             requestedBy: request.requestedBy,
             requestedByName: request.requestedByName?.toString() || null,
             purpose: request.purpose,
-            amountRequired: request.amountRequired?.toString() || '0',
+            amountRequired: request.amountRequired?.toString() || "0",
             status: request.status,
             remarks: request.remarks,
             createdAt: request.createdAt ? request.createdAt.toISOString() : null,
@@ -1628,7 +1728,7 @@ export class PaymentRequestsQueryService {
             requestId: instrument.requestId,
             instrumentType: instrument.instrumentType,
             purpose: instrument.purpose,
-            amount: instrument.amount?.toString() || '0',
+            amount: instrument.amount?.toString() || "0",
             favouring: instrument.favouring,
             payableAt: instrument.payableAt,
             expiryDate: instrument.expiryDate,
@@ -1644,126 +1744,140 @@ export class PaymentRequestsQueryService {
 
     private mapInstrumentResponse(instrument: any, details: any): InstrumentResponse {
         const base = this.mapInstrumentBase(instrument);
-        
+
         switch (instrument.instrumentType) {
-            case 'DD':
+            case "DD":
                 return {
                     ...base,
-                    instrumentType: 'DD' as const,
-                    details: details ? {
-                        ddNo: details.ddNo,
-                        ddDate: details.ddDate,
-                        reqNo: details.reqNo,
-                        ddNeeds: details.ddNeeds,
-                        ddPurpose: details.ddPurpose,
-                        ddRemarks: details.ddRemarks,
-                    } : null,
+                    instrumentType: "DD" as const,
+                    details: details
+                        ? {
+                              ddNo: details.ddNo,
+                              ddDate: details.ddDate,
+                              reqNo: details.reqNo,
+                              ddNeeds: details.ddNeeds,
+                              ddPurpose: details.ddPurpose,
+                              ddRemarks: details.ddRemarks,
+                          }
+                        : null,
                 };
-            case 'FDR':
+            case "FDR":
                 return {
                     ...base,
-                    instrumentType: 'FDR' as const,
-                    details: details ? {
-                        fdrNo: details.fdrNo,
-                        fdrDate: details.fdrDate,
-                        fdrSource: details.fdrSource,
-                        fdrPurpose: details.fdrPurpose,
-                        fdrExpiryDate: details.fdrExpiryDate,
-                        fdrNeeds: details.fdrNeeds,
-                        fdrRemark: details.fdrRemark,
-                        reqNo: instrument.reqNo,
-                    } : null,
+                    instrumentType: "FDR" as const,
+                    details: details
+                        ? {
+                              fdrNo: details.fdrNo,
+                              fdrDate: details.fdrDate,
+                              fdrSource: details.fdrSource,
+                              fdrPurpose: details.fdrPurpose,
+                              fdrExpiryDate: details.fdrExpiryDate,
+                              fdrNeeds: details.fdrNeeds,
+                              fdrRemark: details.fdrRemark,
+                              reqNo: instrument.reqNo,
+                          }
+                        : null,
                 };
-            case 'BG':
+            case "BG":
                 return {
                     ...base,
-                    instrumentType: 'BG' as const,
-                    details: details ? {
-                        bgNo: details.bgNo,
-                        bgDate: details.bgDate,
-                        validityDate: details.validityDate,
-                        claimExpiryDate: details.claimExpiryDate,
-                        bgExpiryDate: details.bgExpiryDate,
-                        bgClaim: details.bgClaim,
-                        beneficiaryName: details.beneficiaryName,
-                        beneficiaryAddress: details.beneficiaryAddress,
-                        bankName: details.bankName,
-                        bgNeeds: details.bgNeeds,
-                        bgPurpose: details.bgPurpose,
-                        bgSoftCopy: details.bgSoftCopy,
-                        bgPo: details.bgPo,
-                        uniqueCode: details.uniqueCode,
-                        uniqueAdviceMessage: details.uniqueAdviceMessage,
-                        bgBankAcc: details.bgBankAcc,
-                        bgBankIfsc: details.bgBankIfsc,
-                        bgBankAccName: details.bgBankAccName,
-                        bgClientUser: details.bgClientUser,
-                        bgClientCp: details.bgClientCp,
-                        bgClientFin: details.bgClientFin,
-                        stampCharges: details.stampCharges,
-                    } : null,
+                    instrumentType: "BG" as const,
+                    details: details
+                        ? {
+                              bgNo: details.bgNo,
+                              bgDate: details.bgDate,
+                              validityDate: details.validityDate,
+                              claimExpiryDate: details.claimExpiryDate,
+                              bgExpiryDate: details.bgExpiryDate,
+                              bgClaim: details.bgClaim,
+                              beneficiaryName: details.beneficiaryName,
+                              beneficiaryAddress: details.beneficiaryAddress,
+                              bankName: details.bankName,
+                              bgNeeds: details.bgNeeds,
+                              bgPurpose: details.bgPurpose,
+                              bgSoftCopy: details.bgSoftCopy,
+                              bgPo: details.bgPo,
+                              uniqueCode: details.uniqueCode,
+                              uniqueAdviceMessage: details.uniqueAdviceMessage,
+                              bgBankAcc: details.bgBankAcc,
+                              bgBankIfsc: details.bgBankIfsc,
+                              bgBankAccName: details.bgBankAccName,
+                              bgClientUser: details.bgClientUser,
+                              bgClientCp: details.bgClientCp,
+                              bgClientFin: details.bgClientFin,
+                              stampCharges: details.stampCharges,
+                          }
+                        : null,
                 };
-            case 'Cheque':
+            case "Cheque":
                 return {
                     ...base,
-                    instrumentType: 'Cheque' as const,
-                    details: details ? {
-                        chequeNo: details.chequeNo,
-                        chequeDate: details.chequeDate,
-                        bankName: details.bankName,
-                        chequeNeeds: details.chequeNeeds,
-                        chequeReason: details.chequeReason,
-                    } : null,
+                    instrumentType: "Cheque" as const,
+                    details: details
+                        ? {
+                              chequeNo: details.chequeNo,
+                              chequeDate: details.chequeDate,
+                              bankName: details.bankName,
+                              chequeNeeds: details.chequeNeeds,
+                              chequeReason: details.chequeReason,
+                          }
+                        : null,
                 };
-            case 'Surety Bond':
+            case "Surety Bond":
                 return {
                     ...base,
-                    instrumentType: 'Surety Bond' as const,
-                    details: details ? {
-                        applicationNo: details.applicationNo,
-                        bondNo: details.bondNo,
-                        bondType: details.bondType,
-                        paymentLink: details.paymentLink,
-                        totalCharges: details.totalCharges,
-                        stampCharges: details.stampCharges,
-                        premiumCharges: details.premiumCharges,
-                        processingCharges: details.processingCharges,
-                        bondDate: details.bondDate,
-                        bondStartDate: details.bondStartDate,
-                        bondEndDate: details.bondEndDate,
-                        bondValidity: details.bondValidity,
-                        nbiDocument: details.nbiDocument,
-                        indemnityAgreement: details.indemnityAgreement,
-                        suretyAuthorizationLetter: details.suretyAuthorizationLetter,
-                        suretyProposal: details.suretyProposal,
-                        suretyBond: details.suretyBond,
-                    } : null,
+                    instrumentType: "Surety Bond" as const,
+                    details: details
+                        ? {
+                              applicationNo: details.applicationNo,
+                              bondNo: details.bondNo,
+                              bondType: details.bondType,
+                              paymentLink: details.paymentLink,
+                              totalCharges: details.totalCharges,
+                              stampCharges: details.stampCharges,
+                              premiumCharges: details.premiumCharges,
+                              processingCharges: details.processingCharges,
+                              bondDate: details.bondDate,
+                              bondStartDate: details.bondStartDate,
+                              bondEndDate: details.bondEndDate,
+                              bondValidity: details.bondValidity,
+                              nbiDocument: details.nbiDocument,
+                              indemnityAgreement: details.indemnityAgreement,
+                              suretyAuthorizationLetter: details.suretyAuthorizationLetter,
+                              suretyProposal: details.suretyProposal,
+                              suretyBond: details.suretyBond,
+                          }
+                        : null,
                 };
-            case 'Bank Transfer':
+            case "Bank Transfer":
                 return {
                     ...base,
-                    instrumentType: 'Bank Transfer' as const,
-                    details: details ? {
-                        utrNum: details.utrNum,
-                        accountName: details.accountName,
-                        accountNumber: details.accountNumber,
-                        ifsc: details.ifsc,
-                        reason: details.reason,
-                        remarks: details.remarks,
-                    } : null,
+                    instrumentType: "Bank Transfer" as const,
+                    details: details
+                        ? {
+                              utrNum: details.utrNum,
+                              accountName: details.accountName,
+                              accountNumber: details.accountNumber,
+                              ifsc: details.ifsc,
+                              reason: details.reason,
+                              remarks: details.remarks,
+                          }
+                        : null,
                 };
-            case 'Portal Payment':
+            case "Portal Payment":
                 return {
                     ...base,
-                    instrumentType: 'Portal Payment' as const,
-                    details: details ? {
-                        reason: details.reason,
-                        utrNum: details.utrNum,
-                        remarks: details.remarks,
-                        portalName: details.portalName,
-                        portalNetBanking: details.isNetbanking,
-                        portalDebitCard: details.isDebit,
-                    } : null,
+                    instrumentType: "Portal Payment" as const,
+                    details: details
+                        ? {
+                              reason: details.reason,
+                              utrNum: details.utrNum,
+                              remarks: details.remarks,
+                              portalName: details.portalName,
+                              portalNetBanking: details.isNetbanking,
+                              portalDebitCard: details.isDebit,
+                          }
+                        : null,
                 };
             default:
                 return base as InstrumentResponse;
@@ -1793,32 +1907,32 @@ export class PaymentRequestsQueryService {
             tenderNo: request.tenderNo,
             tenderName: request.projectName,
             tenderDueDate: request.dueDate,
-            requestedBy: request.requestedByName || '',
+            requestedBy: request.requestedByName || "",
             purpose: request.purpose,
             mode: instrumentType,
         };
 
         // Dynamically add only relevant fields based on the instrument type
         switch (instrumentType) {
-            case 'DD':
+            case "DD":
                 Object.assign(response, this.mapDdDetails(details, request.amountRequired, instrument));
                 break;
-            case 'FDR':
+            case "FDR":
                 Object.assign(response, this.mapFdrDetails(details, request.amountRequired, instrument));
                 break;
-            case 'BG':
+            case "BG":
                 Object.assign(response, this.mapBgDetails(details, request.amountRequired, instrument));
                 break;
-            case 'Bank Transfer':
+            case "Bank Transfer":
                 Object.assign(response, this.mapBankTransferDetails(details, request.amountRequired));
                 break;
-            case 'Portal Payment':
+            case "Portal Payment":
                 Object.assign(response, this.mapPortalDetails(details, request.amountRequired));
                 break;
-            case 'Cheque':
+            case "Cheque":
                 Object.assign(response, this.mapChequeDetails(details, request.amountRequired, instrument));
                 break;
-            case 'Surety Bond':
+            case "Surety Bond":
                 Object.assign(response, this.mapSuretyBondDetails(details, request.amountRequired, instrument));
                 break;
         }
@@ -1829,50 +1943,50 @@ export class PaymentRequestsQueryService {
     private mapDdDetails(details: any, amount: string, instrument?: any) {
         const addrJson = instrument?.courierAddressJson as Record<string, any> | null;
         return {
-            ddFavouring: instrument?.favouring || '',
-            ddPayableAt: instrument?.payableAt || '',
-            ddDeliverBy: details?.ddNeeds || '',
-            ddPurpose: details?.ddPurpose || '',
+            ddFavouring: instrument?.favouring || "",
+            ddPayableAt: instrument?.payableAt || "",
+            ddDeliverBy: details?.ddNeeds || "",
+            ddPurpose: details?.ddPurpose || "",
             ddAmount: amount,
-            ddCourierAddress: instrument?.courierAddress || '',
-            ddCourierName: addrJson?.name || '',
-            ddCourierPhone: addrJson?.phone || '',
-            ddCourierAddressLine1: addrJson?.line1 || '',
-            ddCourierAddressLine2: addrJson?.line2 || '',
-            ddCourierCity: addrJson?.city || '',
-            ddCourierState: addrJson?.state || '',
-            ddCourierPincode: addrJson?.pincode || '',
+            ddCourierAddress: instrument?.courierAddress || "",
+            ddCourierName: addrJson?.name || "",
+            ddCourierPhone: addrJson?.phone || "",
+            ddCourierAddressLine1: addrJson?.line1 || "",
+            ddCourierAddressLine2: addrJson?.line2 || "",
+            ddCourierCity: addrJson?.city || "",
+            ddCourierState: addrJson?.state || "",
+            ddCourierPincode: addrJson?.pincode || "",
             ddCourierHours: instrument?.courierDeadline || null,
             ddDate: details?.ddDate || instrument?.issueDate || null,
-            ddRemarks: details?.ddRemarks || '',
+            ddRemarks: details?.ddRemarks || "",
         };
     }
 
     private mapFdrDetails(details: any, amount: string, instrument?: any) {
         const addrJson = instrument?.courierAddressJson as Record<string, any> | null;
         return {
-            fdrFavouring: instrument?.favouring || '',
+            fdrFavouring: instrument?.favouring || "",
             fdrAmount: amount,
             fdrExpiryDate: details?.fdrExpiryDate || instrument?.expiryDate || null,
-            fdrPurpose: details?.fdrPurpose || '',
+            fdrPurpose: details?.fdrPurpose || "",
             // BG-style Courier Dispatch
-            fdrCourierOrg: addrJson?.org || '',
-            fdrCourierName: addrJson?.name || '',
-            fdrCourierPhone: addrJson?.phone || '',
-            fdrCourierAddrLine1: addrJson?.line1 || '',
-            fdrCourierAddrLine2: addrJson?.line2 || '',
-            fdrCourierCity: addrJson?.city || '',
-            fdrCourierState: addrJson?.state || '',
-            fdrCourierPincode: addrJson?.pincode || '',
+            fdrCourierOrg: addrJson?.org || "",
+            fdrCourierName: addrJson?.name || "",
+            fdrCourierPhone: addrJson?.phone || "",
+            fdrCourierAddrLine1: addrJson?.line1 || "",
+            fdrCourierAddrLine2: addrJson?.line2 || "",
+            fdrCourierCity: addrJson?.city || "",
+            fdrCourierState: addrJson?.state || "",
+            fdrCourierPincode: addrJson?.pincode || "",
             fdrCourierEmpFrom: addrJson?.empFrom ?? null,
-            fdrCourierDelDate: addrJson?.delDate || '',
+            fdrCourierDelDate: addrJson?.delDate || "",
             fdrCourierUrgency: addrJson?.urgency ?? null,
             fdrCourierDocs: addrJson?.docs ?? [],
             // Legacy fields (read-only passthrough for old records)
-            fdrDeliverBy: details?.fdrNeeds || '',
-            fdrCourierAddress: instrument?.courierAddress || '',
-            fdrCourierAddressLine1: addrJson?.line1 || '',
-            fdrCourierAddressLine2: addrJson?.line2 || '',
+            fdrDeliverBy: details?.fdrNeeds || "",
+            fdrCourierAddress: instrument?.courierAddress || "",
+            fdrCourierAddressLine1: addrJson?.line1 || "",
+            fdrCourierAddressLine2: addrJson?.line2 || "",
             fdrCourierHours: instrument?.courierDeadline || null,
             fdrDate: details?.fdrDate || instrument?.issueDate || null,
         };
@@ -1881,56 +1995,56 @@ export class PaymentRequestsQueryService {
     private mapBgDetails(details: any, amount: string, instrument?: any) {
         const addrJson = instrument?.courierAddressJson as Record<string, any> | null;
         return {
-            bgNeededIn: details?.bgNeeds || '',
+            bgNeededIn: details?.bgNeeds || "",
             bgAmount: amount,
-            bgPurpose: details?.bgPurpose || '',
-            bgFavouring: details?.beneficiaryName || instrument?.favouring || '',
-            bgAddress: details?.beneficiaryAddress || '',
+            bgPurpose: details?.bgPurpose || "",
+            bgFavouring: details?.beneficiaryName || instrument?.favouring || "",
+            bgAddress: details?.beneficiaryAddress || "",
             bgExpiryDate: instrument?.expiryDate || details?.bgExpiryDate || null,
             bgClaimPeriod: details?.bgClaim || null,
             bgStampValue: details?.stampCharges ? Number(details.stampCharges) : null,
             bgFormatFiles: details?.bgSoftCopy ? [details.bgSoftCopy] : [],
             bgPoFiles: details?.bgPo ? [details.bgPo] : [],
-            uniqueCode: details?.uniqueCode || '',
-            uniqueAdviceMessage: details?.uniqueAdviceMessage || '',
-            bgClientUserEmail: details?.bgClientUser || '',
-            bgClientCpEmail: details?.bgClientCp || '',
-            bgClientFinanceEmail: details?.bgClientFin || '',
-            bgBankAccountName: details?.bgBankAccName || '',
-            bgBankAccountNo: details?.bgBankAcc || '',
-            bgBankIfsc: details?.bgBankIfsc || '',
-            bgCourierAddress: instrument?.courierAddress || '',
-            bgCourierOrg: addrJson?.org || '',
-            bgCourierName: addrJson?.name || '',
-            bgCourierPhone: addrJson?.phone || '',
-            bgCourierAddrLine1: addrJson?.line1 || instrument?.courierAddress || '',
-            bgCourierAddrLine2: addrJson?.line2 || '',
-            bgCourierCity: addrJson?.city || '',
-            bgCourierState: addrJson?.state || '',
-            bgCourierPincode: addrJson?.pincode || '',
+            uniqueCode: details?.uniqueCode || "",
+            uniqueAdviceMessage: details?.uniqueAdviceMessage || "",
+            bgClientUserEmail: details?.bgClientUser || "",
+            bgClientCpEmail: details?.bgClientCp || "",
+            bgClientFinanceEmail: details?.bgClientFin || "",
+            bgBankAccountName: details?.bgBankAccName || "",
+            bgBankAccountNo: details?.bgBankAcc || "",
+            bgBankIfsc: details?.bgBankIfsc || "",
+            bgCourierAddress: instrument?.courierAddress || "",
+            bgCourierOrg: addrJson?.org || "",
+            bgCourierName: addrJson?.name || "",
+            bgCourierPhone: addrJson?.phone || "",
+            bgCourierAddrLine1: addrJson?.line1 || instrument?.courierAddress || "",
+            bgCourierAddrLine2: addrJson?.line2 || "",
+            bgCourierCity: addrJson?.city || "",
+            bgCourierState: addrJson?.state || "",
+            bgCourierPincode: addrJson?.pincode || "",
             bgCourierEmpFrom: addrJson?.empFrom ?? null,
             bgCourierDelDate: addrJson?.delDate || null,
             bgCourierUrgency: addrJson?.urgency ?? null,
             bgCourierDocs: addrJson?.docs ?? [],
-            bgBank: details?.bankName || instrument?.bankName || '',
+            bgBank: details?.bankName || instrument?.bankName || "",
         };
     }
-    
+
     private mapBankTransferDetails(details: any, amount: string) {
         return {
-            btPurpose: details?.btPurpose || details?.reason || details?.purpose || '',
+            btPurpose: details?.btPurpose || details?.reason || details?.purpose || "",
             btAmount: amount,
-            btAccountName: details?.accountName || '',
-            btAccountNo: details?.accountNumber || '',
-            btIfsc: details?.ifsc || '',
+            btAccountName: details?.accountName || "",
+            btAccountNo: details?.accountNumber || "",
+            btIfsc: details?.ifsc || "",
         };
     }
 
     private mapPortalDetails(details: any, amount: string) {
         return {
-            portalPurpose: details?.portalPurpose || details?.reason || details?.purpose || '',
+            portalPurpose: details?.portalPurpose || details?.reason || details?.purpose || "",
             portalAmount: amount,
-            portalName: details?.portalName || '',
+            portalName: details?.portalName || "",
             portalNetBanking: details?.portalNetBanking || details?.isNetbanking || null,
             portalDebitCard: details?.portalDebitCard || details?.isDebit || null,
         };
@@ -1938,23 +2052,23 @@ export class PaymentRequestsQueryService {
 
     private mapChequeDetails(details: any, amount: string, instrument?: any) {
         return {
-            chequeFavouring: instrument?.favouring || '',
+            chequeFavouring: instrument?.favouring || "",
             chequeAmount: amount,
             chequeDate: details?.chequeDate || instrument?.issueDate || null,
-            chequeNeededIn: details?.chequeNeeds || '',
-            chequePurpose: details?.chequeReason || '',
-            chequeAccount: details?.bankName || instrument?.bankName || '',
+            chequeNeededIn: details?.chequeNeeds || "",
+            chequePurpose: details?.chequeReason || "",
+            chequeAccount: details?.bankName || instrument?.bankName || "",
         };
     }
 
     private mapSuretyBondDetails(details: any, amount: string, instrument?: any) {
         const toNumber = (value: any) => (value === null || value === undefined ? null : Number(value));
         return {
-            sbPurpose: instrument?.purpose || 'EMD',
+            sbPurpose: instrument?.purpose || "EMD",
             sbAmount: Number(amount),
-            applicationNo: details?.applicationNo || '',
-            bondNo: details?.bondNo || '',
-            bondType: details?.bondType || '',
+            applicationNo: details?.applicationNo || "",
+            bondNo: details?.bondNo || "",
+            bondType: details?.bondType || "",
             paymentLink: details?.paymentLink || null,
             totalCharges: toNumber(details?.totalCharges),
             stampCharges: toNumber(details?.stampCharges),
@@ -1980,18 +2094,18 @@ export class PaymentRequestsQueryService {
             .limit(1);
 
         if (!instrument?.generatedPdf) {
-            throw new NotFoundException('No generated PDF found for this instrument');
+            throw new NotFoundException("No generated PDF found for this instrument");
         }
 
-        const absolutePath = path.join(process.cwd(), 'uploads', instrument.generatedPdf);
+        const absolutePath = path.join(process.cwd(), "uploads", instrument.generatedPdf);
 
         if (!existsSync(absolutePath)) {
-            throw new NotFoundException('PDF file not found on disk');
+            throw new NotFoundException("PDF file not found on disk");
         }
 
         const fileStream = createReadStream(absolutePath);
         return new StreamableFile(fileStream, {
-            type: 'application/pdf',
+            type: "application/pdf",
             disposition: `inline; filename="${path.basename(absolutePath)}"`,
         });
     }

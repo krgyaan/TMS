@@ -96,7 +96,7 @@ export const useAllPurchaseOrders = (status?: string, section?: string) => {
     return useQuery({
         queryKey: [...purchaseOrderKeys.all, "all", section, status],
         queryFn: () => purchaseOrderApi.getAllPurchaseOrders(status, section),
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
@@ -137,10 +137,7 @@ export const useCreatePurchaseOrder = () => {
             // procurement aggregate keeps the overview truthful for any
             // approval-on-create or pre-approved flow.
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables),
-                ),
+                queryKey: overviewInvalidationKey(projectIdFromPayload(data) ?? projectIdFromPayload(variables)),
             });
         },
     });
@@ -149,17 +146,13 @@ export const useCreatePurchaseOrder = () => {
 export const useUpdatePurchaseOrder = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdatePurchaseOrderDTO }) =>
-            purchaseOrderApi.updatePurchaseOrder(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdatePurchaseOrderDTO }) => purchaseOrderApi.updatePurchaseOrder(id, data),
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
             // Approved POs can be edited (amounts, category, extra charges), all
             // of which change the category-wise approved procurement breakdown.
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables.data),
-                ),
+                queryKey: overviewInvalidationKey(projectIdFromPayload(data) ?? projectIdFromPayload(variables.data)),
             });
         },
     });
@@ -168,16 +161,13 @@ export const useUpdatePurchaseOrder = () => {
 export const useSetTdsPercentage = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: SetTdsDTO }) =>
-            purchaseOrderApi.setTdsPercentage(id, data),
+        mutationFn: ({ id, data }: { id: number; data: SetTdsDTO }) => purchaseOrderApi.setTdsPercentage(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
             // Accounts may have added recipients.
             queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    (data as { projectId?: unknown } | null)?.projectId,
-                ),
+                queryKey: overviewInvalidationKey((data as { projectId?: unknown } | null)?.projectId),
             });
         },
     });
@@ -207,9 +197,7 @@ export const useSubmitPoTlApproval = () => {
             // The TL rejection branch sets poApproved = false, which changes the
             // approved PO aggregate returned by the project overview.
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    (data as { projectId?: unknown } | null)?.projectId,
-                ),
+                queryKey: overviewInvalidationKey((data as { projectId?: unknown } | null)?.projectId),
             });
         },
     });
@@ -248,8 +236,7 @@ export const useDeactivateParty = () => {
 export const useUpdateParty = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<CreatePartyDTO> & { source?: string } }) =>
-            purchaseOrderApi.updateParty(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<CreatePartyDTO> & { source?: string } }) => purchaseOrderApi.updateParty(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.poParties() });
         },

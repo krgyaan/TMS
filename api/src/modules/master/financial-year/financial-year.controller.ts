@@ -3,7 +3,7 @@ import { FinancialYearService } from "./financial-year.service";
 
 @Controller("financial-year")
 export class FinancialYearController {
-    constructor(private readonly financialYearService: FinancialYearService) { }
+    constructor(private readonly financialYearService: FinancialYearService) {}
 
     @Get()
     async list() {

@@ -28,36 +28,38 @@ const WebsitesPage = () => {
     const [selectedWebsite, setSelectedWebsite] = useState<Website | null>(null);
 
     // Website actions
-    const websiteActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedWebsite(row);
-                setViewModalOpen(true);
+    const websiteActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedWebsite(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedWebsite(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedWebsite(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteWebsite.mutateAsync(row.id);
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteWebsite.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<Website>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<Website>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<Website>[]>([
         {

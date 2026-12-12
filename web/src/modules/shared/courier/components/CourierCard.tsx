@@ -6,8 +6,7 @@ import { formatDate } from "@/hooks/useFormatedDate";
 import { COURIER_STATUS_LABELS } from "@/modules/shared/courier/helpers/courier.constants";
 import { fileUploadService } from "@/services/api/file-upload.service";
 
-const docUrl = (doc: string): string =>
-    doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`;
+const docUrl = (doc: string): string => (doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`);
 
 interface CourierCardProps {
     courierId: number | null | undefined;
@@ -50,16 +49,35 @@ export function CourierCard({ courierId, title }: CourierCardProps) {
             </CardHeader>
             <CardContent>
                 <div className="space-y-1.5 text-sm">
-                    <div><span className="font-medium text-muted-foreground">Organisation:</span> {courier.toOrg || '—'}</div>
-                    <div><span className="font-medium text-muted-foreground">Contact:</span> {courier.toName || '—'} {courier.toMobile ? `(${courier.toMobile})` : ''}</div>
-                    <div><span className="font-medium text-muted-foreground">Address:</span> {courier.toAddr || '—'}{courier.toPin ? ` - ${courier.toPin}` : ''}</div>
-                    <div><span className="font-medium text-muted-foreground">Provider:</span> {courier.courierProvider || '—'}</div>
-                    <div><span className="font-medium text-muted-foreground">Status:</span> {statusLabel}</div>
-                    {courier.trackingNumber && <div><span className="font-medium text-muted-foreground">Tracking:</span> {courier.trackingNumber}</div>}
-                    {courier.docketNo && <div><span className="font-medium text-muted-foreground">Docket No:</span> {courier.docketNo}</div>}
+                    <div>
+                        <span className="font-medium text-muted-foreground">Organisation:</span> {courier.toOrg || "—"}
+                    </div>
+                    <div>
+                        <span className="font-medium text-muted-foreground">Contact:</span> {courier.toName || "—"} {courier.toMobile ? `(${courier.toMobile})` : ""}
+                    </div>
+                    <div>
+                        <span className="font-medium text-muted-foreground">Address:</span> {courier.toAddr || "—"}
+                        {courier.toPin ? ` - ${courier.toPin}` : ""}
+                    </div>
+                    <div>
+                        <span className="font-medium text-muted-foreground">Provider:</span> {courier.courierProvider || "—"}
+                    </div>
+                    <div>
+                        <span className="font-medium text-muted-foreground">Status:</span> {statusLabel}
+                    </div>
+                    {courier.trackingNumber && (
+                        <div>
+                            <span className="font-medium text-muted-foreground">Tracking:</span> {courier.trackingNumber}
+                        </div>
+                    )}
+                    {courier.docketNo && (
+                        <div>
+                            <span className="font-medium text-muted-foreground">Docket No:</span> {courier.docketNo}
+                        </div>
+                    )}
                     {courier.docketSlip && (
                         <div>
-                            <span className="font-medium text-muted-foreground">Docket Slip:</span>{' '}
+                            <span className="font-medium text-muted-foreground">Docket Slip:</span>{" "}
                             <a href={docUrl(courier.docketSlip)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
                                 <Eye className="h-3 w-3" /> View
                             </a>
@@ -67,14 +85,27 @@ export function CourierCard({ courierId, title }: CourierCardProps) {
                     )}
                     {courier.deliveryPod && (
                         <div>
-                            <span className="font-medium text-muted-foreground">Proof of Delivery:</span>{' '}
-                            <a href={docUrl(courier.deliveryPod)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
+                            <span className="font-medium text-muted-foreground">Proof of Delivery:</span>{" "}
+                            <a
+                                href={docUrl(courier.deliveryPod)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                            >
                                 <Eye className="h-3 w-3" /> View
                             </a>
                         </div>
                     )}
-                    {courier.pickupDate && <div><span className="font-medium text-muted-foreground">Pickup Date:</span> {formatDate(courier.pickupDate)}</div>}
-                    {courier.deliveryDate && <div><span className="font-medium text-muted-foreground">Delivery Date:</span> {formatDate(courier.deliveryDate)}</div>}
+                    {courier.pickupDate && (
+                        <div>
+                            <span className="font-medium text-muted-foreground">Pickup Date:</span> {formatDate(courier.pickupDate)}
+                        </div>
+                    )}
+                    {courier.deliveryDate && (
+                        <div>
+                            <span className="font-medium text-muted-foreground">Delivery Date:</span> {formatDate(courier.deliveryDate)}
+                        </div>
+                    )}
                     {courier.courierDocs && courier.courierDocs.length > 0 && (
                         <div>
                             <span className="font-medium text-muted-foreground">Courier Docs:</span>

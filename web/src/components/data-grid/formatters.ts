@@ -12,10 +12,7 @@ export function dateFormatter(params: ValueFormatterParams): string {
     });
 }
 
-export function currencyFormatter(
-    params: ValueFormatterParams,
-    options: { locale?: string; currency?: string; maximumFractionDigits?: number } = {}
-): string {
+export function currencyFormatter(params: ValueFormatterParams, options: { locale?: string; currency?: string; maximumFractionDigits?: number } = {}): string {
     const { locale = "en-IN", currency = "INR", maximumFractionDigits = 0 } = options;
     const value = typeof params.value === "number" ? params.value : Number(params.value);
     if (!isFinite(value)) return "";

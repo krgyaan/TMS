@@ -1,30 +1,30 @@
-import { BaseApiService } from './base.service'
-import type { ItemHeading } from '@/types/api.types'
+import { BaseApiService } from "./base.service";
+import type { ItemHeading } from "@/types/api.types";
 
 class ItemHeadingsService extends BaseApiService {
     constructor() {
-        super('/item-headings')
+        super("/item-headings");
     }
 
     async getAll(): Promise<ItemHeading[]> {
-        return this.get<ItemHeading[]>('')
+        return this.get<ItemHeading[]>("");
     }
 
     async getById(id: number): Promise<ItemHeading> {
-        return this.get<ItemHeading>(`/${id}`)
+        return this.get<ItemHeading>(`/${id}`);
     }
 
     async create(data: Partial<ItemHeading>): Promise<ItemHeading> {
-        return this.post<ItemHeading>('', data)
+        return this.post<ItemHeading>("", data);
     }
 
     async update(id: number, data: Partial<ItemHeading>): Promise<ItemHeading> {
-        return this.patch<ItemHeading>(`/${id}`, data)
+        return this.patch<ItemHeading>(`/${id}`, data);
     }
 
     async deleteItemHeading(id: number): Promise<void> {
-        return this.delete<void>(`/${id}`)
+        return this.delete<void>(`/${id}`);
     }
 }
 
-export const itemHeadingsService = new ItemHeadingsService()
+export const itemHeadingsService = new ItemHeadingsService();

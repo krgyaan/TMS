@@ -1,10 +1,4 @@
-import type {
-    ProjectMasterFormValues,
-    ProjectMasterResponse,
-    ProjectMasterListRow,
-    CreateProjectMasterDto,
-    UpdateProjectMasterDto,
-} from "./projectMaster.types";
+import type { ProjectMasterFormValues, ProjectMasterResponse, ProjectMasterListRow, CreateProjectMasterDto, UpdateProjectMasterDto } from "./projectMaster.types";
 
 export const buildDefaultValues = (): ProjectMasterFormValues => ({
     teamName: undefined as any,
@@ -33,7 +27,7 @@ const toArray = (v: any): string[] => {
     if (typeof v === "string") {
         try {
             const parsed = JSON.parse(v);
-            return Array.isArray(parsed) ? parsed : (v.trim() ? [v] : []);
+            return Array.isArray(parsed) ? parsed : v.trim() ? [v] : [];
         } catch {
             return v.trim() ? [v] : [];
         }
@@ -41,9 +35,7 @@ const toArray = (v: any): string[] => {
     return [];
 };
 
-export const mapResponseToForm = (
-    existing: ProjectMasterResponse | ProjectMasterListRow | null,
-): ProjectMasterFormValues => {
+export const mapResponseToForm = (existing: ProjectMasterResponse | ProjectMasterListRow | null): ProjectMasterFormValues => {
     if (!existing) {
         return buildDefaultValues();
     }
@@ -71,10 +63,7 @@ export const mapResponseToForm = (
     };
 };
 
-export const mapFormToCreatePayload = (
-    values: ProjectMasterFormValues,
-    teamName: string,
-): CreateProjectMasterDto => ({
+export const mapFormToCreatePayload = (values: ProjectMasterFormValues, teamName: string): CreateProjectMasterDto => ({
     teamName,
     organisationId: values.organisationId ?? null,
     itemId: values.itemId,
@@ -94,11 +83,7 @@ export const mapFormToCreatePayload = (
     enquiryId: values.enquiryId ?? null,
 });
 
-export const mapFormToUpdatePayload = (
-    id: number,
-    values: ProjectMasterFormValues,
-    teamName: string,
-): UpdateProjectMasterDto => ({
+export const mapFormToUpdatePayload = (id: number, values: ProjectMasterFormValues, teamName: string): UpdateProjectMasterDto => ({
     id,
     teamName,
     organisationId: values.organisationId ?? null,

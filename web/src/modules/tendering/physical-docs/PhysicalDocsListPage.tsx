@@ -24,20 +24,9 @@ import { useTenderingPermissions } from "../hooks/useTenderingPermissions";
 const PhysicalDocsListPage = () => {
     const navigate = useNavigate();
 
-    const {
-        activeTab,
-        setActiveTab,
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        handleSortChanged,
-        handlePageSizeChange,
-        sortModel,
-    } = usePersistentTableState({
-        storageKey: 'physical-docs',
-        defaultTab: 'pending' as "pending" | "sent" | "tender-dnb",
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, handleSortChanged, handlePageSizeChange, sortModel } = usePersistentTableState({
+        storageKey: "physical-docs",
+        defaultTab: "pending" as "pending" | "sent" | "tender-dnb",
     });
 
     const [changeStatusModal, setChangeStatusModal] = useState<{ open: boolean; tenderId: number | null; currentStatus?: number | null }>({

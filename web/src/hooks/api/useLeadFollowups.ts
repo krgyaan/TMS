@@ -1,17 +1,17 @@
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useForm, type Resolver } from "react-hook-form";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState, useEffect, useMemo } from "react";
-import { leadFollowupsService } from '@/services/api/leadfollowups.service';
-import { toast } from 'sonner';
-import { showErrorToast } from '@/utils/errorToast';
-import { useLead } from './useLeads';
-import { useHappyCalling } from './useHappyCalling';
-import { useLeadEnquiry } from './useLeadEnquiry';
-import { useInfoSheet } from './useInfoSheets';
-import { paths } from '@/app/routes/paths';
+import { leadFollowupsService } from "@/services/api/leadfollowups.service";
+import { toast } from "sonner";
+import { showErrorToast } from "@/utils/errorToast";
+import { useLead } from "./useLeads";
+import { useHappyCalling } from "./useHappyCalling";
+import { useLeadEnquiry } from "./useLeadEnquiry";
+import { useInfoSheet } from "./useInfoSheets";
+import { paths } from "@/app/routes/paths";
 import type {
     CreateFollowupRequest,
     ContactPerson,
@@ -21,12 +21,12 @@ import type {
     WhatsappFollowupRequest,
     LetterFollowupRequest,
     FollowupSource,
-} from '@/modules/crm/leadfollowup/helpers/leadfollowup.types';
+} from "@/modules/crm/leadfollowup/helpers/leadfollowup.types";
 
 // ─── Query Keys ───────────────────────────────────────────────────────────────
 
 export const leadFollowupsKey = {
-    all: ['lead-followups'] as const,
+    all: ["lead-followups"] as const,
     bySource: (sourceType: string, sourceId: number) => [...leadFollowupsKey.all, sourceType, sourceId] as const,
     detail: (sourceType: string, sourceId: number, id: number) => [...leadFollowupsKey.bySource(sourceType, sourceId), id] as const,
 };
@@ -34,18 +34,18 @@ export const leadFollowupsKey = {
 // ─── Source Helpers ───────────────────────────────────────────────────────────
 
 export const sourceViewPath = (source: FollowupSource): string =>
-    source.sourceType === 'lead'
+    source.sourceType === "lead"
         ? paths.crm.leadView(source.sourceId)
-        : source.sourceType === 'enquiry'
-            ? paths.crm.enquiryView(source.sourceId)
-            : paths.crm.happyCallingView(source.sourceId);
+        : source.sourceType === "enquiry"
+          ? paths.crm.enquiryView(source.sourceId)
+          : paths.crm.happyCallingView(source.sourceId);
 
 export const sourceFollowupPath = (source: FollowupSource): string =>
-    source.sourceType === 'lead'
+    source.sourceType === "lead"
         ? paths.crm.leadFollowup(source.sourceId)
-        : source.sourceType === 'enquiry'
-            ? paths.crm.enquiryQuotationFollowup(source.sourceId)
-            : paths.crm.happyCallingFollowup(source.sourceId);
+        : source.sourceType === "enquiry"
+          ? paths.crm.enquiryQuotationFollowup(source.sourceId)
+          : paths.crm.happyCallingFollowup(source.sourceId);
 
 export interface SourceRecordLike {
     leadContacts?: ContactPerson[] | null;
@@ -57,7 +57,7 @@ export interface SourceRecordLike {
 
 export const seedContactsFromSource = (record: SourceRecordLike | undefined): ContactPerson[] => {
     if (!record) return [];
-    const leadContacts = 'leadContacts' in record ? record.leadContacts : null;
+    const leadContacts = "leadContacts" in record ? record.leadContacts : null;
     if (Array.isArray(leadContacts) && leadContacts.length > 0) {
         return leadContacts.map((c: ContactPerson) => ({
             name: c.name || "",
@@ -67,35 +67,35 @@ export const seedContactsFromSource = (record: SourceRecordLike | undefined): Co
         }));
     }
     if (record.name || record.designation || record.phone || record.email) {
-        return [{
-            name: record.name || "",
-            designation: record.designation || "",
-            phone: record.phone || "",
-            email: record.email || "",
-        }];
+        return [
+            {
+                name: record.name || "",
+                designation: record.designation || "",
+                phone: record.phone || "",
+                email: record.email || "",
+            },
+        ];
     }
     return [];
 };
 
 export const useSourceRecord = (source: FollowupSource): SourceRecordLike | undefined => {
-    const { data: lead } = useLead(source.sourceType === 'lead' ? source.sourceId : null);
-    const { data: happyCalling } = useHappyCalling(source.sourceType === 'happy_calling' ? source.sourceId : null);
-    const { data: enquiry } = useLeadEnquiry(source.sourceType === 'enquiry' ? source.sourceId : null);
-    const { data: infoSheet } = useInfoSheet(
-        source.sourceType === 'enquiry' ? (enquiry?.tenderId ?? null) : null
-    );
+    const { data: lead } = useLead(source.sourceType === "lead" ? source.sourceId : null);
+    const { data: happyCalling } = useHappyCalling(source.sourceType === "happy_calling" ? source.sourceId : null);
+    const { data: enquiry } = useLeadEnquiry(source.sourceType === "enquiry" ? source.sourceId : null);
+    const { data: infoSheet } = useInfoSheet(source.sourceType === "enquiry" ? (enquiry?.tenderId ?? null) : null);
 
     const enquiryRecord = useMemo(() => {
-        if (source.sourceType !== 'enquiry' || !enquiry) return undefined;
-        const enquiryContacts: ContactPerson[] = (enquiry.contacts ?? []).map((c) => ({
+        if (source.sourceType !== "enquiry" || !enquiry) return undefined;
+        const enquiryContacts: ContactPerson[] = (enquiry.contacts ?? []).map(c => ({
             name: c.name || "",
             designation: c.designation || "",
             phone: c.phone || "",
             email: c.email || "",
         }));
         const tenderClients: ContactPerson[] = (infoSheet?.clients ?? [])
-            .filter((c) => c.clientName)
-            .map((c) => ({
+            .filter(c => c.clientName)
+            .map(c => ({
                 name: c.clientName || "",
                 designation: c.clientDesignation || "",
                 phone: c.clientMobile || "",
@@ -104,10 +104,10 @@ export const useSourceRecord = (source: FollowupSource): SourceRecordLike | unde
         return { leadContacts: [...enquiryContacts, ...tenderClients] };
     }, [source.sourceType, enquiry, infoSheet]);
 
-    if (source.sourceType === 'lead') {
+    if (source.sourceType === "lead") {
         return lead as unknown as SourceRecordLike | undefined;
     }
-    if (source.sourceType === 'happy_calling') {
+    if (source.sourceType === "happy_calling") {
         return happyCalling as unknown as SourceRecordLike | undefined;
     }
     return enquiryRecord;
@@ -118,11 +118,7 @@ export const useSourceRecord = (source: FollowupSource): SourceRecordLike | unde
 export const isToday = (dateString: string): boolean => {
     const date = new Date(dateString);
     const today = new Date();
-    return (
-        date.getDate() === today.getDate() &&
-        date.getMonth() === today.getMonth() &&
-        date.getFullYear() === today.getFullYear()
-    );
+    return date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
 };
 
 export const canEditFollowup = (createdAt: string): boolean => {
@@ -134,8 +130,8 @@ export const formatDateForInput = (dateString: string | null | undefined): strin
     try {
         const date = new Date(dateString);
         const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
         return `${year}-${month}-${day}`;
     } catch {
         return "";
@@ -168,55 +164,57 @@ export const WhatsappSchema = z.object({
     nextFollowupDate: z.string().optional().nullable(),
 });
 
-export const LetterSchema = z.object({
-    isCourierRequested: z.enum(["yes", "no"]),
-    courierId: z.coerce.number().int().positive().optional(),
-    toOrg: z.string().optional(),
-    toName: z.string().optional(),
-    toAddr: z.string().optional(),
-    toPin: z.string().optional(),
-    toMobile: z.string().optional(),
-    empFrom: z.string().optional(),
-    delDate: z.string().optional(),
-    urgency: z.string().optional(),
-    nextFollowupDate: z.string().optional().nullable(),
-}).superRefine((data, ctx) => {
-    if (data.isCourierRequested === "yes") {
-        if (!data.courierId) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: "Please select a courier",
-                path: ["courierId"],
-            });
+export const LetterSchema = z
+    .object({
+        isCourierRequested: z.enum(["yes", "no"]),
+        courierId: z.coerce.number().int().positive().optional(),
+        toOrg: z.string().optional(),
+        toName: z.string().optional(),
+        toAddr: z.string().optional(),
+        toPin: z.string().optional(),
+        toMobile: z.string().optional(),
+        empFrom: z.string().optional(),
+        delDate: z.string().optional(),
+        urgency: z.string().optional(),
+        nextFollowupDate: z.string().optional().nullable(),
+    })
+    .superRefine((data, ctx) => {
+        if (data.isCourierRequested === "yes") {
+            if (!data.courierId) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    message: "Please select a courier",
+                    path: ["courierId"],
+                });
+            }
+            return;
         }
-        return;
-    }
 
-    if (!data.toOrg) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Organization name is required", path: ["toOrg"] });
-    }
-    if (!data.toName) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Recipient name is required", path: ["toName"] });
-    }
-    if (!data.toAddr) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Address is required", path: ["toAddr"] });
-    }
-    if (!data.toPin) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Pin code is required", path: ["toPin"] });
-    }
-    if (!data.toMobile) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Mobile number is required", path: ["toMobile"] });
-    }
-    if (!data.empFrom) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select an employee", path: ["empFrom"] });
-    }
-    if (!data.delDate) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Expected delivery date is required", path: ["delDate"] });
-    }
-    if (!data.urgency) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select urgency", path: ["urgency"] });
-    }
-});
+        if (!data.toOrg) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Organization name is required", path: ["toOrg"] });
+        }
+        if (!data.toName) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Recipient name is required", path: ["toName"] });
+        }
+        if (!data.toAddr) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Address is required", path: ["toAddr"] });
+        }
+        if (!data.toPin) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Pin code is required", path: ["toPin"] });
+        }
+        if (!data.toMobile) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Mobile number is required", path: ["toMobile"] });
+        }
+        if (!data.empFrom) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select an employee", path: ["empFrom"] });
+        }
+        if (!data.delDate) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Expected delivery date is required", path: ["delDate"] });
+        }
+        if (!data.urgency) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select urgency", path: ["urgency"] });
+        }
+    });
 
 export type VisitFormValues = z.infer<typeof VisitSchema>;
 export type CallFormValues = z.infer<typeof CallSchema>;
@@ -244,21 +242,20 @@ export const useFollowup = (source: FollowupSource, followupId: number) => {
 
 const invalidateSource = (queryClient: QueryClient, source: FollowupSource) => {
     queryClient.invalidateQueries({ queryKey: leadFollowupsKey.bySource(source.sourceType, source.sourceId) });
-    if (source.sourceType === 'lead') {
-        queryClient.invalidateQueries({ queryKey: ['leads', 'detail', source.sourceId] });
+    if (source.sourceType === "lead") {
+        queryClient.invalidateQueries({ queryKey: ["leads", "detail", source.sourceId] });
     } else {
-        queryClient.invalidateQueries({ queryKey: ['happy-calling', 'detail', source.sourceId] });
+        queryClient.invalidateQueries({ queryKey: ["happy-calling", "detail", source.sourceId] });
     }
 };
 
 export const useCreateFollowup = (source: FollowupSource) => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (data: CreateFollowupRequest) =>
-            leadFollowupsService.create(source, data),
+        mutationFn: (data: CreateFollowupRequest) => leadFollowupsService.create(source, data),
         onSuccess: () => {
             invalidateSource(queryClient, source);
-            toast.success('Follow-up saved successfully');
+            toast.success("Follow-up saved successfully");
         },
         onError: showErrorToast,
     });
@@ -267,11 +264,10 @@ export const useCreateFollowup = (source: FollowupSource) => {
 export const useUpdateFollowup = (source: FollowupSource) => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ followupId, data }: { followupId: number; data: CreateFollowupRequest }) =>
-            leadFollowupsService.update(source, followupId, data),
+        mutationFn: ({ followupId, data }: { followupId: number; data: CreateFollowupRequest }) => leadFollowupsService.update(source, followupId, data),
         onSuccess: () => {
             invalidateSource(queryClient, source);
-            toast.success('Follow-up updated successfully');
+            toast.success("Follow-up updated successfully");
         },
         onError: showErrorToast,
     });
@@ -280,11 +276,10 @@ export const useUpdateFollowup = (source: FollowupSource) => {
 export const useDeleteFollowup = (source: FollowupSource) => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (followupId: number) =>
-            leadFollowupsService.remove(source, followupId),
+        mutationFn: (followupId: number) => leadFollowupsService.remove(source, followupId),
         onSuccess: () => {
             invalidateSource(queryClient, source);
-            toast.success('Follow-up deleted successfully');
+            toast.success("Follow-up deleted successfully");
         },
         onError: showErrorToast,
     });
@@ -293,11 +288,10 @@ export const useDeleteFollowup = (source: FollowupSource) => {
 export const useStopFollowup = (source: FollowupSource) => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (followupId: number) =>
-            leadFollowupsService.stop(source, followupId),
+        mutationFn: (followupId: number) => leadFollowupsService.stop(source, followupId),
         onSuccess: () => {
             invalidateSource(queryClient, source);
-            toast.success('Follow-up stopped successfully');
+            toast.success("Follow-up stopped successfully");
         },
         onError: showErrorToast,
     });
@@ -317,9 +311,7 @@ export const useVisitForm = (source: FollowupSource) => {
     const updateFollowup = useUpdateFollowup(source);
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
-    const existingFollowup = followupId
-        ? allFollowups.find(f => f.id === followupId && f.type === 'visit') ?? null
-        : null;
+    const existingFollowup = followupId ? (allFollowups.find(f => f.id === followupId && f.type === "visit") ?? null) : null;
     const isEditMode = !!existingFollowup;
 
     const form = useForm<VisitFormValues>({
@@ -343,7 +335,7 @@ export const useVisitForm = (source: FollowupSource) => {
 
     const handleSubmit = async (values: VisitFormValues) => {
         const payload: VisitFollowupRequest = {
-            type: 'visit',
+            type: "visit",
             body: values.body,
             veResponsibility: values.veResponsibility || null,
             nextFollowupDate: values.nextFollowupDate || null,
@@ -392,9 +384,7 @@ export const useCallForm = (source: FollowupSource) => {
     const updateFollowup = useUpdateFollowup(source);
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
-    const existingFollowup = followupId
-        ? allFollowups.find(f => f.id === followupId && f.type === 'call') ?? null
-        : null;
+    const existingFollowup = followupId ? (allFollowups.find(f => f.id === followupId && f.type === "call") ?? null) : null;
     const isEditMode = !!existingFollowup;
 
     const form = useForm<CallFormValues>({
@@ -418,7 +408,7 @@ export const useCallForm = (source: FollowupSource) => {
 
     const handleSubmit = async (values: CallFormValues) => {
         const payload: CallFollowupRequest = {
-            type: 'call',
+            type: "call",
             body: values.body,
             veResponsibility: values.veResponsibility || null,
             nextFollowupDate: values.nextFollowupDate || null,
@@ -464,9 +454,7 @@ export const useMailForm = (source: FollowupSource) => {
     const updateFollowup = useUpdateFollowup(source);
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
-    const existingFollowup = followupId
-        ? allFollowups.find(f => f.id === followupId && f.type === 'mail') ?? null
-        : null;
+    const existingFollowup = followupId ? (allFollowups.find(f => f.id === followupId && f.type === "mail") ?? null) : null;
     const isEditMode = !!existingFollowup;
 
     const [attachmentPaths, setAttachmentPaths] = useState<string[]>([]);
@@ -546,9 +534,7 @@ export const useWhatsappForm = (source: FollowupSource) => {
     const updateFollowup = useUpdateFollowup(source);
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
-    const existingFollowup = followupId
-        ? allFollowups.find(f => f.id === followupId && f.type === 'whatsapp') ?? null
-        : null;
+    const existingFollowup = followupId ? (allFollowups.find(f => f.id === followupId && f.type === "whatsapp") ?? null) : null;
     const isEditMode = !!existingFollowup;
 
     const [attachmentPaths, setAttachmentPaths] = useState<string[]>([]);
@@ -573,7 +559,7 @@ export const useWhatsappForm = (source: FollowupSource) => {
 
     const handleSubmit = async (values: WhatsappFormValues) => {
         const payload: WhatsappFollowupRequest = {
-            type: 'whatsapp',
+            type: "whatsapp",
             body: values.body,
             attachments: attachmentPaths,
             nextFollowupDate: values.nextFollowupDate || null,
@@ -626,9 +612,7 @@ export const useLetterForm = (source: FollowupSource) => {
     const queryClient = useQueryClient();
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
-    const existingFollowup = followupId
-        ? allFollowups.find(f => f.id === followupId && f.type === 'letter') ?? null
-        : null;
+    const existingFollowup = followupId ? (allFollowups.find(f => f.id === followupId && f.type === "letter") ?? null) : null;
     const isEditMode = !!existingFollowup;
 
     const [attachmentPaths, setAttachmentPaths] = useState<string[]>([]);
@@ -638,9 +622,15 @@ export const useLetterForm = (source: FollowupSource) => {
         defaultValues: {
             isCourierRequested: "no",
             courierId: undefined,
-            toOrg: "", toName: "", toAddr: "", toPin: "",
-            toMobile: "", empFrom: "", delDate: "",
-            urgency: "", nextFollowupDate: "",
+            toOrg: "",
+            toName: "",
+            toAddr: "",
+            toPin: "",
+            toMobile: "",
+            empFrom: "",
+            delDate: "",
+            urgency: "",
+            nextFollowupDate: "",
         },
     });
 
@@ -655,18 +645,18 @@ export const useLetterForm = (source: FollowupSource) => {
                 isCourierRequested: existingFollowup.courierId ? "yes" : "no",
                 courierId: existingFollowup.courierId ?? undefined,
                 // These fields come directly from the courier record
-                toOrg:    courierData?.toOrg    || "",
-                toName:   courierData?.toName   || "",
-                toAddr:   courierData?.toAddr   || "",
-                toPin:    courierData?.toPin    || "",
+                toOrg: courierData?.toOrg || "",
+                toName: courierData?.toName || "",
+                toAddr: courierData?.toAddr || "",
+                toPin: courierData?.toPin || "",
                 toMobile: courierData?.toMobile || "",
                 // empFrom and urgency are integers in the DB but the
                 // form schema expects strings (for <select> elements)
-                empFrom:  courierData?.empFrom  ? String(courierData.empFrom)  : "",
-                urgency:  courierData?.urgency  ? String(courierData.urgency)  : "",
+                empFrom: courierData?.empFrom ? String(courierData.empFrom) : "",
+                urgency: courierData?.urgency ? String(courierData.urgency) : "",
                 // delDate is a timestamp from the DB, format it for
                 // <input type="date"> which needs "YYYY-MM-DD"
-                delDate:  formatDateForInput(courierData?.delDate),
+                delDate: formatDateForInput(courierData?.delDate),
                 // nextFollowupDate lives on the main followup record, not courier
                 nextFollowupDate: formatDateForInput(existingFollowup.nextFollowupDate),
             });
@@ -679,26 +669,27 @@ export const useLetterForm = (source: FollowupSource) => {
     // ── END CHANGED ───────────────────────────────────────────────────
 
     const handleSubmit = async (values: LetterFormValues) => {
-        const payload: LetterFollowupRequest = values.isCourierRequested === "yes"
-            ? {
-                type: 'letter',
-                courierId: values.courierId,
-                nextFollowupDate: values.nextFollowupDate || null,
-            }
-            : {
-                type: 'letter',
-                toOrg:    values.toOrg ?? "",
-                toName:   values.toName ?? "",
-                toAddr:   values.toAddr ?? "",
-                toPin:    values.toPin ?? "",
-                toMobile: values.toMobile ?? "",
-                // Convert strings back to numbers for the API/DTO
-                empFrom:  Number(values.empFrom),
-                delDate:  values.delDate ?? "",
-                urgency:  Number(values.urgency),
-                attachments: attachmentPaths,
-                nextFollowupDate: values.nextFollowupDate || null,
-            };
+        const payload: LetterFollowupRequest =
+            values.isCourierRequested === "yes"
+                ? {
+                      type: "letter",
+                      courierId: values.courierId,
+                      nextFollowupDate: values.nextFollowupDate || null,
+                  }
+                : {
+                      type: "letter",
+                      toOrg: values.toOrg ?? "",
+                      toName: values.toName ?? "",
+                      toAddr: values.toAddr ?? "",
+                      toPin: values.toPin ?? "",
+                      toMobile: values.toMobile ?? "",
+                      // Convert strings back to numbers for the API/DTO
+                      empFrom: Number(values.empFrom),
+                      delDate: values.delDate ?? "",
+                      urgency: Number(values.urgency),
+                      attachments: attachmentPaths,
+                      nextFollowupDate: values.nextFollowupDate || null,
+                  };
 
         try {
             if (isEditMode && followupId) {
@@ -707,13 +698,13 @@ export const useLetterForm = (source: FollowupSource) => {
                     data: payload,
                 });
                 if (values.isCourierRequested === "no") {
-                    queryClient.invalidateQueries({ queryKey: ['couriers'] });
+                    queryClient.invalidateQueries({ queryKey: ["couriers"] });
                 }
                 navigate(sourceViewPath(source));
             } else {
                 await createFollowup.mutateAsync(payload);
                 if (values.isCourierRequested === "no") {
-                    queryClient.invalidateQueries({ queryKey: ['couriers'] });
+                    queryClient.invalidateQueries({ queryKey: ["couriers"] });
                 }
                 form.reset();
                 setAttachmentPaths([]);

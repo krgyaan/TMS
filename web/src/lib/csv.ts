@@ -44,8 +44,7 @@ export function parseCsv(text: string): string[][] {
     return records;
 }
 
-const escapeCsvField = (value: string) =>
-    /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+const escapeCsvField = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 export function toCsv(records: string[][]): string {
     return records.map(record => record.map(escapeCsvField).join(",")).join("\r\n") + "\r\n";

@@ -11,6 +11,7 @@ The Queue Monitoring module provides real-time dashboard and detailed views for 
 **Module**: `api/src/modules/queue-monitoring/`
 
 #### Files:
+
 - **queue-monitoring.module.ts** — Registers service, controller, and BullMQ dependency
 - **queue-stats.controller.ts** — 3 GET endpoints for stats polling
 - **queue-monitoring.service.ts** — Core logic for fetching queue data from BullMQ
@@ -20,23 +21,24 @@ The Queue Monitoring module provides real-time dashboard and detailed views for 
 #### API Endpoints:
 
 1. **GET /api/v1/queue-monitoring/stats**
-   - Fetches aggregated stats for all 6 queues
-   - Response: `QueueStatsResponseDto` with queue array + summary
-   - Usage: Dashboard polling (10s interval)
-   - Guard: JwtAuthGuard
+    - Fetches aggregated stats for all 6 queues
+    - Response: `QueueStatsResponseDto` with queue array + summary
+    - Usage: Dashboard polling (10s interval)
+    - Guard: JwtAuthGuard
 
 2. **GET /api/v1/queue-monitoring/queues/:queueName/details**
-   - Query params: `status`, `limit`, `offset`
-   - Fetches queue detail + paginated jobs
-   - Response: `{ queueStats, jobs: { data, pagination } }`
-   - Guard: JwtAuthGuard
+    - Query params: `status`, `limit`, `offset`
+    - Fetches queue detail + paginated jobs
+    - Response: `{ queueStats, jobs: { data, pagination } }`
+    - Guard: JwtAuthGuard
 
 3. **GET /api/v1/queue-monitoring/queues/:queueName/jobs/:jobId**
-   - Fetches single job details with full payload
-   - Response: `JobDetailDto` with data, result, error stack
-   - Guard: JwtAuthGuard
+    - Fetches single job details with full payload
+    - Response: `JobDetailDto` with data, result, error stack
+    - Guard: JwtAuthGuard
 
 #### Supported Queues:
+
 - `followup-mail`
 - `checklist-mail`
 - `video-processing`
@@ -49,6 +51,7 @@ The Queue Monitoring module provides real-time dashboard and detailed views for 
 **Module**: `web/src/modules/queue-monitoring/`
 
 #### Directory Structure:
+
 ```
 web/src/
 ├── app/routes/sections/
@@ -73,66 +76,67 @@ web/src/
 #### Components:
 
 1. **QueueHealthIndicator**
-   - Props: `health: 'healthy' | 'degraded' | 'critical'`, `size: 'sm' | 'md' | 'lg'`
-   - Displays color-coded health badge with icon
-   - Used in QueueCard and dashboard header
+    - Props: `health: 'healthy' | 'degraded' | 'critical'`, `size: 'sm' | 'md' | 'lg'`
+    - Displays color-coded health badge with icon
+    - Used in QueueCard and dashboard header
 
 2. **QueueCard**
-   - Props: `queue: QueueStats`, `onViewDetails?: () => void`
-   - Shows: queue name, health, job counts (4 metrics), completion rate, avg time, last activity
-   - Colored job status bar (waiting/active/completed/failed)
-   - "View Details" button navigates to queue detail page
+    - Props: `queue: QueueStats`, `onViewDetails?: () => void`
+    - Shows: queue name, health, job counts (4 metrics), completion rate, avg time, last activity
+    - Colored job status bar (waiting/active/completed/failed)
+    - "View Details" button navigates to queue detail page
 
 3. **QueueDashboardPage**
-   - Main page: `/queue-monitoring`
-   - Displays 6 QueueCard components in responsive grid (1/2/3 columns)
-   - Auto-refresh: 5s / 10s / 30s / Manual options
-   - Summary metrics: Total waiting/active/failed/completed
-   - Health score circle + critical/degraded counts
-   - Refresh button with loading spinner
-   - Last updated timestamp
+    - Main page: `/queue-monitoring`
+    - Displays 6 QueueCard components in responsive grid (1/2/3 columns)
+    - Auto-refresh: 5s / 10s / 30s / Manual options
+    - Summary metrics: Total waiting/active/failed/completed
+    - Health score circle + critical/degraded counts
+    - Refresh button with loading spinner
+    - Last updated timestamp
 
 4. **QueueDetailPage**
-   - Route: `/queue-monitoring/queues/:queueName`
-   - Shows queue summary (5 metric boxes)
-   - Job table with filtering by status (all/waiting/active/completed/failed/delayed/paused)
-   - Columns: ID, Name, Status, Attempts, Progress, Created, View link
-   - Pagination (prev/next, page count)
-   - Refetch button
+    - Route: `/queue-monitoring/queues/:queueName`
+    - Shows queue summary (5 metric boxes)
+    - Job table with filtering by status (all/waiting/active/completed/failed/delayed/paused)
+    - Columns: ID, Name, Status, Attempts, Progress, Created, View link
+    - Pagination (prev/next, page count)
+    - Refetch button
 
 5. **JobDetailPage**
-   - Route: `/queue-monitoring/queues/:queueName/jobs/:jobId`
-   - Shows status overview (Status, Attempts, Progress, Delay)
-   - Job info (ID, Name, Created, Updated, Processed, Finished)
-   - Job data (input payload, JSON viewer)
-   - Result (output payload if completed, JSON viewer)
-   - Error stack trace if failed
-   - Additional info (backoff, remove on complete/fail)
-   - Copy buttons for all JSON sections
+    - Route: `/queue-monitoring/queues/:queueName/jobs/:jobId`
+    - Shows status overview (Status, Attempts, Progress, Delay)
+    - Job info (ID, Name, Created, Updated, Processed, Finished)
+    - Job data (input payload, JSON viewer)
+    - Result (output payload if completed, JSON viewer)
+    - Error stack trace if failed
+    - Additional info (backoff, remove on complete/fail)
+    - Copy buttons for all JSON sections
 
 #### React Query Hooks:
 
 1. **useQueueStats(options?)**
-   - Polls dashboard stats every 10s (configurable)
-   - Returns: `data, isLoading, isFetching, error, refetch`
-   - Cache: 5s stale time, 1 min cache
-   - Used by: QueueDashboardPage
+    - Polls dashboard stats every 10s (configurable)
+    - Returns: `data, isLoading, isFetching, error, refetch`
+    - Cache: 5s stale time, 1 min cache
+    - Used by: QueueDashboardPage
 
 2. **useQueueDetail(queueName, options?)**
-   - Polls queue detail every 10s (configurable)
-   - Filters by status (all/waiting/active/completed/failed/delayed/paused)
-   - Pagination: limit (50), offset (0)
-   - Cache: 5s stale time, 1 min cache
-   - Used by: QueueDetailPage
+    - Polls queue detail every 10s (configurable)
+    - Filters by status (all/waiting/active/completed/failed/delayed/paused)
+    - Pagination: limit (50), offset (0)
+    - Cache: 5s stale time, 1 min cache
+    - Used by: QueueDetailPage
 
 3. **useJobDetail(queueName, jobId, options?)**
-   - Single job detail (no polling by default)
-   - Cache: 30s stale time, 5 min cache
-   - Used by: JobDetailPage
+    - Single job detail (no polling by default)
+    - Cache: 30s stale time, 5 min cache
+    - Used by: JobDetailPage
 
 #### API Client:
 
 **queue-monitoring.service.ts** (`web/src/services/api/`) — Axios wrapper with 3 methods:
+
 - `getQueueStats()` — GET `/queue-monitoring/stats`
 - `getQueueDetail(queueName, status, limit, offset)` — GET `/queue-monitoring/queues/:queueName/details`
 - `getJobDetail(queueName, jobId)` — GET `/queue-monitoring/queues/:queueName/jobs/:jobId`
@@ -142,6 +146,7 @@ Exported as `queueMonitoringService` (also re-exported from `@/services/api`).
 #### Routing:
 
 **queue-monitoring.routes.tsx** (`web/src/app/routes/sections/`) — lazy-loaded routes, mounted at `queue-monitoring/*` in `app/routes/index.tsx`:
+
 ```
 /queue-monitoring                              → QueueDashboardPage
 /queue-monitoring/queues/:queueName            → QueueDetailPage
@@ -153,6 +158,7 @@ Exported as `queueMonitoringService` (also re-exported from `@/services/api`).
 ## Data Flow
 
 ### Dashboard (10s polling):
+
 ```
 QueueDashboardPage
   ↓
@@ -170,6 +176,7 @@ returns { queues: [...], summary: {...}, timestamp }
 ```
 
 ### Queue Detail (10s polling):
+
 ```
 QueueDetailPage (queueName, status, pagination)
   ↓
@@ -187,6 +194,7 @@ returns { queueStats, jobs: { data: [...], pagination } }
 ```
 
 ### Job Detail (on-demand):
+
 ```
 JobDetailPage (queueName, jobId)
   ↓
@@ -206,6 +214,7 @@ returns JobDetailDto (full data, result, stack trace)
 ## Features
 
 ### Dashboard ✅
+
 - Real-time polling (configurable: 5s, 10s, 30s, manual)
 - 6-queue grid layout (responsive: 1/2/3 columns)
 - Health scoring (0-100, based on completion rate + failure rate)
@@ -215,6 +224,7 @@ returns JobDetailDto (full data, result, stack trace)
 - Manual refresh button
 
 ### Queue Detail ✅
+
 - Queue summary metrics (5 boxes)
 - Job table with all statuses
 - Status filtering (dropdown)
@@ -223,6 +233,7 @@ returns JobDetailDto (full data, result, stack trace)
 - Click "View" to inspect individual job
 
 ### Job Inspector ✅
+
 - Full job metadata (ID, name, timestamps)
 - Status badge with color coding
 - Attempt counter
@@ -234,6 +245,7 @@ returns JobDetailDto (full data, result, stack trace)
 - Copy-to-clipboard buttons
 
 ### UI/UX ✅
+
 - Color-coded health badges (green/yellow/red)
 - Colored job status bar (waiting=blue, active=green, completed=gray, failed=red)
 - Loading spinners during fetch
@@ -245,6 +257,7 @@ returns JobDetailDto (full data, result, stack trace)
 ## Integration Checklist
 
 ### Backend ✅
+
 - [x] queue-monitoring.module.ts created
 - [x] queue-stats.controller.ts created (3 endpoints)
 - [x] queue-monitoring.service.ts created (3 methods)
@@ -253,6 +266,7 @@ returns JobDetailDto (full data, result, stack trace)
 - [x] All 6 BullMQ queues supported
 
 ### Frontend ✅
+
 - [x] types/queue.types.ts created (all TypeScript interfaces)
 - [x] services/api/queue-monitoring.service.ts created (Axios wrapper)
 - [x] hooks/api/useQueueStats.ts created (4 React Query hooks)
@@ -265,6 +279,7 @@ returns JobDetailDto (full data, result, stack trace)
 - [x] Frontend build successful (no TypeScript errors)
 
 ### Deployment ✅
+
 - [x] Backend linting (in progress, expected to pass)
 - [x] Frontend build passes (all 4710 modules transformed)
 
@@ -275,17 +290,20 @@ No new environment variables required. Uses existing BullMQ queue names.
 ## Performance
 
 ### Polling Strategy:
+
 - **Dashboard**: 10s interval (configurable)
 - **Queue detail**: 10s interval (configurable)
 - **Job detail**: On-demand (no polling)
 
 ### Optimization:
+
 - Parallel queue stat fetching (Promise.all)
 - React Query caching (5s stale, 60s cache)
 - Request deduplication (React Query)
 - Lazy-loaded routes (code splitting)
 
 ### Typical Response Times:
+
 - GET /stats: ~100-200ms (6 queues in parallel)
 - GET /details: ~50-100ms (single queue)
 - GET /jobs/:id: ~30-50ms (single job)
@@ -316,6 +334,7 @@ No new environment variables required. Uses existing BullMQ queue names.
 ## Testing
 
 ### Manual Testing Checklist:
+
 - [ ] Navigate to `/queue-monitoring` → See dashboard with 6 cards
 - [ ] Verify auto-refresh works (stats update every 10s)
 - [ ] Change refresh interval to 5s and 30s → Verify refetch frequency changes
@@ -330,6 +349,7 @@ No new environment variables required. Uses existing BullMQ queue names.
 - [ ] Loading states → Spinner visible while fetching
 
 ### Backend Testing:
+
 - [ ] Unit tests for queue-monitoring.service.ts (mock BullMQ)
 - [ ] Controller tests for 3 endpoints
 - [ ] Integration tests with real BullMQ instance
@@ -337,17 +357,20 @@ No new environment variables required. Uses existing BullMQ queue names.
 ## Troubleshooting
 
 ### Queue stats not updating:
+
 - Check backend API is running (`pnpm start:dev`)
 - Verify BullMQ queues are registered (`worker.ts`)
 - Check browser DevTools Network tab for failed requests
 - Look for API errors in backend logs
 
 ### Jobs not showing in detail page:
+
 - Verify queue name is correct (case-sensitive)
 - Check queue actually has jobs (use Redis CLI: `ZRANGE queue-name 0 -1`)
 - Ensure jobs haven't aged out of queue
 
 ### Responsive grid not working:
+
 - Check Tailwind CSS is loaded (`dist/assets/index-*.css`)
 - Verify viewport meta tag in HTML head
 

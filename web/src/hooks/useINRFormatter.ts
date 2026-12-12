@@ -1,14 +1,14 @@
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
 });
 
 export const formatINR = (value: string | number) => {
     const numericValue = Number(value);
     if (isNaN(numericValue)) {
-        return '₹0';
+        return "₹0";
     }
     return inrFormatter.format(numericValue);
 };
@@ -66,4 +66,4 @@ export const numberToWords = (num: number): string => {
     }
 
     return result.trim() + " Only";
-}
+};

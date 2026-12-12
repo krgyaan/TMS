@@ -1,7 +1,5 @@
 const TemForm = () => {
-    return (
-        <div></div>
-    )
-}
+    return <div></div>;
+};
 
-export default TemForm
+export default TemForm;

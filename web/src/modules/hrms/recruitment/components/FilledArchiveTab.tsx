@@ -1,42 +1,18 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { Archive, Lock, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import DataTable from "@/components/ui/data-table";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QuickFilter } from "@/components/ui/quick-filter";
 import { Textarea } from "@/components/ui/textarea";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
-import type {
-    Candidate,
-    CandidateListItemDto,
-    Vacancy,
-    VacancyListItemDto,
-} from "../types";
-import {
-    buildEntityByIdMap,
-    formatDdMmYyyy,
-    mapToCandidateListDtos,
-    mapToVacancyListDtos,
-} from "../utils";
+import type { Candidate, CandidateListItemDto, Vacancy, VacancyListItemDto } from "../types";
+import { buildEntityByIdMap, formatDdMmYyyy, mapToCandidateListDtos, mapToVacancyListDtos } from "../utils";
 import { StatusPill } from "./StatusPill";
 
 export type ArchiveSubView = "filled-vacancies" | "closed-candidates";
@@ -51,11 +27,7 @@ interface FilledArchiveTabProps {
     onSelectVacancy: (vacancyId: string) => void;
     onSelectCandidate: (candidateId: string) => void;
     onReopenCandidate: (candidateId: string, reason: string) => void;
-    onExportSnapshotChange?: (payload: {
-        subView: ArchiveSubView;
-        vacancies: Vacancy[];
-        candidates: Candidate[];
-    }) => void;
+    onExportSnapshotChange?: (payload: { subView: ArchiveSubView; vacancies: Vacancy[]; candidates: Candidate[] }) => void;
 }
 
 const GRID_STYLE: CSSProperties = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
@@ -108,10 +80,7 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
 
         return {
             filledVacancyDtos: filled,
-            archivedCandidateDtos: mapToCandidateListDtos(
-                archivedRaw,
-                vacanciesById
-            ),
+            archivedCandidateDtos: mapToCandidateListDtos(archivedRaw, vacanciesById),
         };
     }, [vacancies, candidates]);
 
@@ -201,14 +170,9 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
                 cellRenderer: (p: { data?: VacancyListItemDto }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.position}
-                            </span>
+                            <span className="truncate font-medium">{p.data.position}</span>
                             {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
                                     SAMPLE
                                 </Badge>
                             )}
@@ -221,8 +185,7 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
                 field: "functionName",
                 headerName: "Function",
                 width: 100,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: (p: { value?: string }) => (p.value ? <Badge variant="outline">{p.value}</Badge> : "—"),
             },
             {
                 field: "startDate",
@@ -294,14 +257,9 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
                 cellRenderer: (p: { data?: CandidateListItemDto }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
-                            </span>
+                            <span className="truncate font-medium">{p.data.candidateName}</span>
                             {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
                                     SAMPLE
                                 </Badge>
                             )}
@@ -320,16 +278,13 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
                 field: "source",
                 headerName: "Source",
                 width: 130,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: (p: { value?: string }) => (p.value ? <Badge variant="outline">{p.value}</Badge> : "—"),
             },
             {
                 field: "currentStatus",
                 headerName: "Final Status",
                 width: 145,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "closureDateLabel",
@@ -378,24 +333,14 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
         [filledVacancyDtos.length, archivedCandidateDtos.length]
     );
 
-    const handleSubViewChange = useCallback(
-        (v: string) => setSubView(v as ArchiveSubView),
-        []
-    );
+    const handleSubViewChange = useCallback((v: string) => setSubView(v as ArchiveSubView), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleVacancyRowClicked = useCallback(
         (event: RowClickedEvent<VacancyListItemDto>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -408,10 +353,7 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
     const handleCandidateRowClicked = useCallback(
         (event: RowClickedEvent<CandidateListItemDto>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -434,9 +376,7 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
         [handleVacancyRowClicked]
     );
 
-    const candidateGridOptions = useMemo<
-        Partial<GridOptions<CandidateListItemDto>>
-    >(
+    const candidateGridOptions = useMemo<Partial<GridOptions<CandidateListItemDto>>>(
         () => ({
             getRowId: params => params.data.id,
             rowHeight: 44,
@@ -463,21 +403,11 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
     return (
         <div className="rec-filled-archive-tab space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={subViewOptions}
-                    value={subView}
-                    onChange={handleSubViewChange}
-                />
+                <QuickFilter options={subViewOptions} value={subView} onChange={handleSubViewChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Filled Archive..."
-                        aria-label="Search Filled Archive"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Filled Archive..." aria-label="Search Filled Archive" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
@@ -494,45 +424,25 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
 
             <div style={GRID_STYLE}>
                 {subView === "filled-vacancies" ? (
-                    <DataTable
-                        data={filteredVacancies}
-                        columnDefs={vacancyCols}
-                        loading={loading}
-                        pageSize={25}
-                        gridOptions={vacancyGridOptions}
-                    />
+                    <DataTable data={filteredVacancies} columnDefs={vacancyCols} loading={loading} pageSize={25} gridOptions={vacancyGridOptions} />
                 ) : (
-                    <DataTable
-                        data={filteredCandidates}
-                        columnDefs={candidateCols}
-                        loading={loading}
-                        pageSize={25}
-                        gridOptions={candidateGridOptions}
-                    />
+                    <DataTable data={filteredCandidates} columnDefs={candidateCols} loading={loading} pageSize={25} gridOptions={candidateGridOptions} />
                 )}
             </div>
 
-            <Dialog
-                open={Boolean(reopenTarget)}
-                onOpenChange={open => !open && setReopenTarget(null)}
-            >
+            <Dialog open={Boolean(reopenTarget)} onOpenChange={open => !open && setReopenTarget(null)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <RotateCcw className="h-4 w-4 text-primary" />
                             Reopen Closed Candidate
                         </DialogTitle>
-                        <DialogDescription>
-                            {reopenTarget
-                                ? `${reopenTarget.candidateCode} — ${reopenTarget.candidateName} (${reopenTarget.appliedRole})`
-                                : ""}
-                        </DialogDescription>
+                        <DialogDescription>{reopenTarget ? `${reopenTarget.candidateCode} — ${reopenTarget.candidateName} (${reopenTarget.appliedRole})` : ""}</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleConfirmReopen} className="space-y-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="rec-archive-reopen-reason">
-                                Reason for Reopening{" "}
-                                <span className="text-destructive">*</span>
+                                Reason for Reopening <span className="text-destructive">*</span>
                             </Label>
                             <Textarea
                                 id="rec-archive-reopen-reason"
@@ -544,17 +454,10 @@ export const FilledArchiveTab = memo(function FilledArchiveTab({
                             />
                         </div>
                         <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setReopenTarget(null)}
-                            >
+                            <Button type="button" variant="outline" onClick={() => setReopenTarget(null)}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={!reopenReason.trim()}
-                            >
+                            <Button type="submit" disabled={!reopenReason.trim()}>
                                 Confirm Reopen
                             </Button>
                         </DialogFooter>

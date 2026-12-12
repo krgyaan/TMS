@@ -40,8 +40,7 @@ const toneConfig: Record<FeedbackTone, ToneConfig> = {
     },
     error: {
         icon: OctagonX,
-        alertClass:
-            "border-red-200 bg-red-100/90 text-red-900 [&>svg]:text-red-600 dark:border-red-800 dark:bg-red-950/70 dark:text-red-100 dark:[&>svg]:text-red-300",
+        alertClass: "border-red-200 bg-red-100/90 text-red-900 [&>svg]:text-red-600 dark:border-red-800 dark:bg-red-950/70 dark:text-red-100 dark:[&>svg]:text-red-300",
         titleClass: "text-red-950 dark:text-red-100",
         descriptionClass: "text-red-800 dark:text-red-200",
         iconClass: "text-red-600 dark:text-red-300",
@@ -56,8 +55,7 @@ const toneConfig: Record<FeedbackTone, ToneConfig> = {
     },
     info: {
         icon: Info,
-        alertClass:
-            "border-sky-200 bg-sky-100/90 text-sky-900 [&>svg]:text-sky-600 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-100 dark:[&>svg]:text-sky-300",
+        alertClass: "border-sky-200 bg-sky-100/90 text-sky-900 [&>svg]:text-sky-600 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-100 dark:[&>svg]:text-sky-300",
         titleClass: "text-sky-950 dark:text-sky-100",
         descriptionClass: "text-sky-800 dark:text-sky-200",
         iconClass: "text-sky-600 dark:text-sky-300",
@@ -118,19 +116,9 @@ export function FeedbackMessage({
     const variant = toneVariant[tone];
 
     const content = (
-        <Alert
-            variant={variant}
-            className={cn(
-                "relative grid gap-y-1 pr-4 shadow-lg shadow-black/5 backdrop-blur",
-                "pr-12",
-                config.alertClass,
-                className
-            )}
-        >
+        <Alert variant={variant} className={cn("relative grid gap-y-1 pr-4 shadow-lg shadow-black/5 backdrop-blur", "pr-12", config.alertClass, className)}>
             <Icon aria-hidden className={cn("mt-0.5 size-5", config.iconClass)} />
-            {title ? (
-                <AlertTitle className={cn("text-base font-semibold", config.titleClass)}>{title}</AlertTitle>
-            ) : null}
+            {title ? <AlertTitle className={cn("text-base font-semibold", config.titleClass)}>{title}</AlertTitle> : null}
             {description || children ? (
                 <AlertDescription className={cn("text-sm", config.descriptionClass)}>
                     {description}
@@ -138,13 +126,7 @@ export function FeedbackMessage({
                 </AlertDescription>
             ) : null}
             {actions ? <div className="col-start-2 flex flex-wrap gap-2 text-sm">{actions}</div> : null}
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleDismiss}
-                className="absolute right-2 top-2 size-7 text-muted-foreground hover:text-foreground"
-            >
+            <Button type="button" variant="ghost" size="icon" onClick={handleDismiss} className="absolute right-2 top-2 size-7 text-muted-foreground hover:text-foreground">
                 <X className="size-4" aria-hidden />
                 <span className="sr-only">{dismissLabel}</span>
             </Button>

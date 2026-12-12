@@ -36,19 +36,14 @@ const LearnerProgressAccordion = ({
             <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1 sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Search by name..."
-                        value={searchQuery}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        className="pl-9 h-10 w-full rounded-xl"
-                    />
+                    <Input placeholder="Search by name..." value={searchQuery} onChange={e => onSearchChange(e.target.value)} className="pl-9 h-10 w-full rounded-xl" />
                 </div>
                 <Select value={deptFilter} onValueChange={onDeptFilterChange}>
                     <SelectTrigger className="w-[180px] h-10 rounded-xl">
                         <SelectValue placeholder="Department" />
                     </SelectTrigger>
                     <SelectContent>
-                        {departments.map((dept) => (
+                        {departments.map(dept => (
                             <SelectItem key={dept} value={dept}>
                                 {dept === "All" ? "All Departments" : dept}
                             </SelectItem>
@@ -73,23 +68,14 @@ const LearnerProgressAccordion = ({
                         const initials = getInitials(userName);
 
                         return (
-                            <Card
-                                key={userName}
-                                className={cn(
-                                    "border shadow-sm rounded-2xl overflow-hidden transition-colors",
-                                    isExpanded ? "border-primary/20" : ""
-                                )}
-                            >
-                                <button
-                                    onClick={() => onToggleUser(userName)}
-                                    className="w-full px-5 py-4 flex items-center gap-4 hover:bg-muted/5 transition-colors text-left"
-                                >
-                                    <div className={cn(
-                                        "h-11 w-11 rounded-xl flex items-center justify-center font-bold text-sm flex-shrink-0",
-                                        isExpanded
-                                            ? "bg-primary/15 text-primary border border-primary/20"
-                                            : "bg-muted/30 text-muted-foreground border border-border/30"
-                                    )}>
+                            <Card key={userName} className={cn("border shadow-sm rounded-2xl overflow-hidden transition-colors", isExpanded ? "border-primary/20" : "")}>
+                                <button onClick={() => onToggleUser(userName)} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-muted/5 transition-colors text-left">
+                                    <div
+                                        className={cn(
+                                            "h-11 w-11 rounded-xl flex items-center justify-center font-bold text-sm flex-shrink-0",
+                                            isExpanded ? "bg-primary/15 text-primary border border-primary/20" : "bg-muted/30 text-muted-foreground border border-border/30"
+                                        )}
+                                    >
                                         {initials}
                                     </div>
 
@@ -104,9 +90,7 @@ const LearnerProgressAccordion = ({
                                             <span className="text-[10px] text-muted-foreground font-medium">
                                                 {stats.completed}/{stats.total} completed
                                             </span>
-                                            <span className="text-[10px] text-muted-foreground font-medium">
-                                                Avg: {stats.avgProgress}%
-                                            </span>
+                                            <span className="text-[10px] text-muted-foreground font-medium">Avg: {stats.avgProgress}%</span>
                                         </div>
                                     </div>
 
@@ -126,20 +110,20 @@ const LearnerProgressAccordion = ({
                                 {isExpanded && (
                                     <div className="px-5 pb-4 pt-1 border-t">
                                         <div className="space-y-2 mt-3">
-                                            {items.map((item) => (
+                                            {items.map(item => (
                                                 <div
                                                     key={item.id}
                                                     className={cn(
                                                         "flex items-center gap-4 p-3.5 rounded-xl border",
-                                                        item.status === "Completed"
-                                                            ? "bg-emerald-500/[0.03] border-emerald-500/10"
-                                                            : "bg-background/50 border-border/20"
+                                                        item.status === "Completed" ? "bg-emerald-500/[0.03] border-emerald-500/10" : "bg-background/50 border-border/20"
                                                     )}
                                                 >
-                                                    <div className={cn(
-                                                        "h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0",
-                                                        item.status === "Completed" ? "bg-emerald-500/10" : "bg-primary/10"
-                                                    )}>
+                                                    <div
+                                                        className={cn(
+                                                            "h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0",
+                                                            item.status === "Completed" ? "bg-emerald-500/10" : "bg-primary/10"
+                                                        )}
+                                                    >
                                                         {item.status === "Completed" ? (
                                                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                                                         ) : (
@@ -153,10 +137,7 @@ const LearnerProgressAccordion = ({
                                                             <div className="flex-1 max-w-[200px]">
                                                                 <Progress
                                                                     value={item.progress}
-                                                                    className={cn(
-                                                                        "h-1.5 rounded-full",
-                                                                        item.progress === 100 ? "[&>div]:bg-emerald-500" : "[&>div]:bg-primary"
-                                                                    )}
+                                                                    className={cn("h-1.5 rounded-full", item.progress === 100 ? "[&>div]:bg-emerald-500" : "[&>div]:bg-primary")}
                                                                 />
                                                             </div>
                                                             <span className="text-[10px] font-bold text-muted-foreground w-8">{item.progress}%</span>
@@ -173,9 +154,7 @@ const LearnerProgressAccordion = ({
                                                                 In Progress
                                                             </Badge>
                                                         )}
-                                                        {item.completedAt && (
-                                                            <span className="text-[9px] text-muted-foreground/70">{item.completedAt}</span>
-                                                        )}
+                                                        {item.completedAt && <span className="text-[9px] text-muted-foreground/70">{item.completedAt}</span>}
                                                     </div>
                                                 </div>
                                             ))}

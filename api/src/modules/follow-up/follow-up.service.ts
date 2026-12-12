@@ -12,13 +12,7 @@ import * as fs from "fs";
 
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import {
-    type CreateFollowUpDto,
-    type FollowUpDetailsDto,
-    type FollowUpQueryDto,
-    updateFollowUpSchema,
-    updateFollowUpStatusSchema
-} from "@/modules/follow-up/dto";
+import { type CreateFollowUpDto, type FollowUpDetailsDto, type FollowUpQueryDto, updateFollowUpSchema, updateFollowUpStatusSchema } from "@/modules/follow-up/dto";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import path from "path";
 
@@ -39,8 +33,8 @@ export const FREQUENCY_LABELS: Record<number, string> = {
     4: "Weekly",
     5: "Twice a Week",
     6: "Stop",
-    7 : "Once in 15 Days (Alternate Mondays)",
-    8 : "Once a Month (First Monday)"
+    7: "Once in 15 Days (Alternate Mondays)",
+    8: "Once a Month (First Monday)",
 };
 
 export const STOP_REASON_LABELS: Record<number, string> = {
@@ -65,7 +59,7 @@ export class FollowUpService {
 
         private readonly mailAudience: MailAudienceService,
         private readonly clientDirectorySyncService: ClientDirectorySyncService,
-        private readonly configService: ConfigService,
+        private readonly configService: ConfigService
     ) {}
 
     // ========================
@@ -232,7 +226,7 @@ export class FollowUpService {
                         organizationName: followUp.partyName,
                         followUpFor: followUp.followupFor,
                         followUpInitiator: fromUser?.name ?? "",
-                        formLink: `${this.configService.get<string>('app.publicAppUrl')}/shared/follow-up/edit/${followUp.id}`,
+                        formLink: `${this.configService.get<string>("app.publicAppUrl")}/shared/follow-up/edit/${followUp.id}`,
                         comment: followUp.comment ?? "",
                     };
 
@@ -494,9 +488,7 @@ export class FollowUpService {
                 frequency: dto.frequency !== undefined ? Number(dto.frequency) : undefined,
                 stopReason: dto.stopReason !== undefined ? Number(dto.stopReason) : undefined,
                 amount: dto.amount !== undefined ? Number(dto.amount) : undefined,
-                contacts: dto.contacts
-                    ? (Array.isArray(dto.contacts) ? dto.contacts : JSON.parse(dto.contacts))
-                    : [],
+                contacts: dto.contacts ? (Array.isArray(dto.contacts) ? dto.contacts : JSON.parse(dto.contacts)) : [],
                 removedAttachments: dto.removedAttachments ? (Array.isArray(dto.removedAttachments) ? dto.removedAttachments : [dto.removedAttachments]) : [],
             };
 
@@ -551,9 +543,7 @@ export class FollowUpService {
             });
 
             for (const file of removedAttachments) {
-                const filePath = file.includes("/")
-                    ? path.join(process.cwd(), "uploads", file)
-                    : path.join(UPLOAD_DIR, file);
+                const filePath = file.includes("/") ? path.join(process.cwd(), "uploads", file) : path.join(UPLOAD_DIR, file);
                 if (fs.existsSync(filePath)) {
                     fs.unlinkSync(filePath);
                 }
@@ -655,12 +645,13 @@ export class FollowUpService {
 
                         const normalizeAttachmentPath = (p: string | null) => {
                             if (!p) return null;
-                            return p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^uploads\//, "");
+                            return p
+                                .replace(/\\/g, "/")
+                                .replace(/^\.\//, "")
+                                .replace(/^uploads\//, "");
                         };
 
-                        const attachments = proofImage
-                            ? { files: [normalizeAttachmentPath(proofImage) ?? proofImage] }
-                            : undefined;
+                        const attachments = proofImage ? { files: [normalizeAttachmentPath(proofImage) ?? proofImage] } : undefined;
 
                         await this.mailerService.sendMail(
                             FollowupMailTemplates.STOP,
@@ -714,10 +705,7 @@ export class FollowUpService {
                 throw new NotFoundException(`Follow-up with ID ${id} not found`);
             }
 
-            await this.db
-                .update(followUps)
-                .set({ deletedAt: new Date(), updatedAt: new Date() })
-                .where(eq(followUps.id, id));
+            await this.db.update(followUps).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(followUps.id, id));
 
             this.logger.info("Follow-up soft deleted successfully", { followUpId: id });
 
@@ -848,12 +836,13 @@ export class FollowUpService {
 
                     const normalizeAttachmentPath = (p: string | null) => {
                         if (!p) return null;
-                        return p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^uploads\//, "");
+                        return p
+                            .replace(/\\/g, "/")
+                            .replace(/^\.\//, "")
+                            .replace(/^uploads\//, "");
                     };
 
-                    const attachments = proofImage
-                        ? { files: [normalizeAttachmentPath(proofImage) ?? proofImage] }
-                        : undefined;
+                    const attachments = proofImage ? { files: [normalizeAttachmentPath(proofImage) ?? proofImage] } : undefined;
 
                     await this.mailerService.sendMail(
                         FollowupMailTemplates.STOP,
@@ -1090,9 +1079,7 @@ export class FollowUpService {
                 return result;
             }
 
-            const alternateDayDue = result.filter(fu =>
-                isAlternateDayDue({ startFrom: fu.startFrom, lastReminderSentAt: fu.lastReminderSentAt })
-            );
+            const alternateDayDue = result.filter(fu => isAlternateDayDue({ startFrom: fu.startFrom, lastReminderSentAt: fu.lastReminderSentAt }));
 
             this.logger.debug("Due alternate-day follow-ups fetched", {
                 frequency,

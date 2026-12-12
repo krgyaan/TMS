@@ -1,46 +1,46 @@
-import { useEffect } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { z } from 'zod';
-import { Loader2, Save, PhoneCall, Pencil, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { BroadcastSelect } from '@/modules/crm/happy-calling/components/BroadcastSelect';
-import { useCreateHappyCalling, useUpdateHappyCalling } from '@/hooks/api/useHappyCalling';
-import { toast } from 'sonner';
-import { paths } from '@/app/routes/paths';
-import type { ClientDirectoryRow } from '@/modules/shared/client-directory/helpers/client-directory.types';
-import type { HappyCallingStatus, HappyCallingRow } from '@/modules/crm/happy-calling/helpers/happy-calling.types';
+import { useEffect } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { z } from "zod";
+import { Loader2, Save, PhoneCall, Pencil, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { BroadcastSelect } from "@/modules/crm/happy-calling/components/BroadcastSelect";
+import { useCreateHappyCalling, useUpdateHappyCalling } from "@/hooks/api/useHappyCalling";
+import { toast } from "sonner";
+import { paths } from "@/app/routes/paths";
+import type { ClientDirectoryRow } from "@/modules/shared/client-directory/helpers/client-directory.types";
+import type { HappyCallingStatus, HappyCallingRow } from "@/modules/crm/happy-calling/helpers/happy-calling.types";
 
 const formSchema = z.object({
-    organization: z.string().max(255).optional().or(z.literal('')),
-    name: z.string().min(1, 'Name is required').max(255),
-    designation: z.string().max(255).optional().or(z.literal('')),
-    email: z.string().email('Invalid email').max(255).optional().or(z.literal('')),
-    phone: z.string().max(20).optional().or(z.literal('')),
-    status: z.string().max(50).optional().or(z.literal('')),
+    organization: z.string().max(255).optional().or(z.literal("")),
+    name: z.string().min(1, "Name is required").max(255),
+    designation: z.string().max(255).optional().or(z.literal("")),
+    email: z.string().email("Invalid email").max(255).optional().or(z.literal("")),
+    phone: z.string().max(20).optional().or(z.literal("")),
+    status: z.string().max(50).optional().or(z.literal("")),
     broadcast: z.number().optional(),
-    details: z.string().max(5000).optional().or(z.literal('')),
+    details: z.string().max(5000).optional().or(z.literal("")),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 const inputCls =
-    'border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent ' +
-    'px-3 py-1 text-sm outline-none focus-visible:border-ring ' +
-    'focus-visible:ring-ring/50 focus-visible:ring-[3px]';
+    "border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent " +
+    "px-3 py-1 text-sm outline-none focus-visible:border-ring " +
+    "focus-visible:ring-ring/50 focus-visible:ring-[3px]";
 
 type Props =
     | {
-          mode: 'create';
+          mode: "create";
           client: ClientDirectoryRow;
           onBack?: () => void;
       }
     | {
-          mode: 'edit';
+          mode: "edit";
           record: HappyCallingRow;
           onBack: () => void;
           onSaved: () => void;
@@ -51,7 +51,7 @@ export function HappyCallingForm(props: Props) {
     const createMutation = useCreateHappyCalling();
     const updateMutation = useUpdateHappyCalling();
 
-    const isEdit = props.mode === 'edit';
+    const isEdit = props.mode === "edit";
     const client = isEdit ? null : props.client;
     const record = isEdit ? props.record : null;
 
@@ -59,38 +59,38 @@ export function HappyCallingForm(props: Props) {
         resolver: zodResolver(formSchema) as Resolver<FormValues>,
         defaultValues: isEdit
             ? {
-                  organization: record?.organization ?? '',
-                  name: record?.name ?? '',
-                  designation: record?.designation ?? '',
-                  email: record?.email ?? '',
-                  phone: record?.phone ?? '',
-                  status: (record?.status as HappyCallingStatus | null) ?? '',
+                  organization: record?.organization ?? "",
+                  name: record?.name ?? "",
+                  designation: record?.designation ?? "",
+                  email: record?.email ?? "",
+                  phone: record?.phone ?? "",
+                  status: (record?.status as HappyCallingStatus | null) ?? "",
                   broadcast: record?.broadcast ?? 0,
-                  details: record?.details ?? '',
+                  details: record?.details ?? "",
               }
             : {
-                  organization: client?.organization ?? '',
-                  name: client?.name ?? '',
-                  designation: client?.designation ?? '',
-                  email: client?.email ?? '',
-                  phone: client?.phone ?? '',
-                  status: 'call',
+                  organization: client?.organization ?? "",
+                  name: client?.name ?? "",
+                  designation: client?.designation ?? "",
+                  email: client?.email ?? "",
+                  phone: client?.phone ?? "",
+                  status: "call",
                   broadcast: 0,
-                  details: '',
+                  details: "",
               },
     });
 
     useEffect(() => {
-        if (props.mode === 'edit') {
+        if (props.mode === "edit") {
             form.reset({
-                organization: props.record.organization ?? '',
+                organization: props.record.organization ?? "",
                 name: props.record.name,
-                designation: props.record.designation ?? '',
-                email: props.record.email ?? '',
-                phone: props.record.phone ?? '',
-                status: (props.record.status as HappyCallingStatus | null) ?? '',
+                designation: props.record.designation ?? "",
+                email: props.record.email ?? "",
+                phone: props.record.phone ?? "",
+                status: (props.record.status as HappyCallingStatus | null) ?? "",
                 broadcast: props.record.broadcast ?? 0,
-                details: props.record.details ?? '',
+                details: props.record.details ?? "",
             });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,7 +119,7 @@ export function HappyCallingForm(props: Props) {
                     details: values.details || null,
                 },
             });
-            toast.success('Happy calling entry updated');
+            toast.success("Happy calling entry updated");
             props.onSaved();
         } else {
             await createMutation.mutateAsync({
@@ -129,11 +129,11 @@ export function HappyCallingForm(props: Props) {
                 designation: props.client.designation ?? null,
                 email: props.client.email ?? null,
                 phone: props.client.phone ?? null,
-                status: 'call',
+                status: "call",
                 broadcast: values.broadcast ?? 0,
                 details: values.details || null,
             });
-            toast.success('Happy calling entry created');
+            toast.success("Happy calling entry created");
             navigate(paths.crm.happyCalling);
         }
     };
@@ -145,20 +145,16 @@ export function HappyCallingForm(props: Props) {
                     <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                             isEdit
-                                ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
-                                : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+                                : "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400"
                         }`}
                     >
                         {isEdit ? <Pencil className="h-5 w-5" /> : <PhoneCall className="h-5 w-5" />}
                     </div>
                     <div>
-                        <h2 className="text-lg font-semibold">
-                            {isEdit ? 'Edit Happy Calling' : 'Happy Calling'}
-                        </h2>
+                        <h2 className="text-lg font-semibold">{isEdit ? "Edit Happy Calling" : "Happy Calling"}</h2>
                         <p className="text-sm text-muted-foreground">
-                            {isEdit
-                                ? 'Update the details for this entry'
-                                : `Record a call and follow-up details for ${props.client.name}`}
+                            {isEdit ? "Update the details for this entry" : `Record a call and follow-up details for ${props.client.name}`}
                         </p>
                     </div>
                 </div>
@@ -173,44 +169,29 @@ export function HappyCallingForm(props: Props) {
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div className="space-y-1">
                             <Label className="text-muted-foreground text-xs">Organization</Label>
-                            <Input
-                                className={inputCls}
-                                readOnly={!isEdit}
-                                {...form.register('organization')}
-                            />
+                            <Input className={inputCls} readOnly={!isEdit} {...form.register("organization")} />
                         </div>
                         <div className="space-y-1">
                             <Label className="text-muted-foreground text-xs">Name *</Label>
-                            <Input className={inputCls} readOnly={!isEdit} {...form.register('name')} />
-                            {form.formState.errors.name && (
-                                <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
-                            )}
+                            <Input className={inputCls} readOnly={!isEdit} {...form.register("name")} />
+                            {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
                         </div>
                         <div className="space-y-1">
                             <Label className="text-muted-foreground text-xs">Designation</Label>
-                            <Input className={inputCls} readOnly={!isEdit} {...form.register('designation')} />
+                            <Input className={inputCls} readOnly={!isEdit} {...form.register("designation")} />
                         </div>
                         <div className="space-y-1">
                             <Label className="text-muted-foreground text-xs">Email</Label>
-                            <Input
-                                type="email"
-                                className={inputCls}
-                                readOnly={!isEdit}
-                                {...form.register('email')}
-                            />
+                            <Input type="email" className={inputCls} readOnly={!isEdit} {...form.register("email")} />
                         </div>
                         <div className="space-y-1">
                             <Label className="text-muted-foreground text-xs">Phone</Label>
-                            <Input className={inputCls} readOnly={!isEdit} {...form.register('phone')} />
+                            <Input className={inputCls} readOnly={!isEdit} {...form.register("phone")} />
                         </div>
                         {isEdit && (
                             <div className="space-y-1">
                                 <Label className="text-muted-foreground text-xs">Status</Label>
-                                <Input
-                                    className={inputCls}
-                                    placeholder="Call"
-                                    {...form.register('status')}
-                                />
+                                <Input className={inputCls} placeholder="Call" {...form.register("status")} />
                             </div>
                         )}
                     </div>
@@ -219,33 +200,21 @@ export function HappyCallingForm(props: Props) {
                 <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2">
                     <div className="space-y-2">
                         <Label>Add to Broadcast List</Label>
-                        <BroadcastSelect
-                            value={form.watch('broadcast')}
-                            onChange={(id) => form.setValue('broadcast', id)}
-                        />
+                        <BroadcastSelect value={form.watch("broadcast")} onChange={id => form.setValue("broadcast", id)} />
                     </div>
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="details">{isEdit ? 'Details' : 'Point Discussed'}</Label>
-                    <Textarea
-                        id="details"
-                        rows={4}
-                        placeholder="Describe what was discussed during the call..."
-                        {...form.register('details')}
-                    />
+                    <Label htmlFor="details">{isEdit ? "Details" : "Point Discussed"}</Label>
+                    <Textarea id="details" rows={4} placeholder="Describe what was discussed during the call..." {...form.register("details")} />
                 </div>
 
                 <div className="flex justify-end gap-2 border-t pt-4">
                     <Button type="button" variant="outline" onClick={backToList} disabled={saving}>
-                        {isEdit ? 'Cancel' : 'Back'}
+                        {isEdit ? "Cancel" : "Back"}
                     </Button>
                     <Button type="submit" disabled={saving}>
-                        {saving ? (
-                            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                            <Save className="h-4 w-4 mr-1" />
-                        )}
+                        {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                         Save
                     </Button>
                 </div>

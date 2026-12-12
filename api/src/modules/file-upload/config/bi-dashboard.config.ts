@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, WORD, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, WORD, type FileConfig } from "./common";
 
 /**
  * Bi-dashboard module contexts (Bank Guarantee, FDR, Demand Draft, Cheque).
@@ -12,7 +12,7 @@ import { MB, DOCS, OFFICE, WORD, type FileConfig } from './common';
  */
 const bgFile = (config: FileConfig): FileConfig => ({
     ...config,
-    storageDir: 'bi-dashboard/bank-guarantee',
+    storageDir: "bi-dashboard/bank-guarantee",
     includeStorageDirInPath: true,
 });
 
@@ -22,7 +22,7 @@ const bgFile = (config: FileConfig): FileConfig => ({
  */
 const fdrFile = (config: FileConfig): FileConfig => ({
     ...config,
-    storageDir: 'bi-dashboard/fdr',
+    storageDir: "bi-dashboard/fdr",
     includeStorageDirInPath: true,
 });
 
@@ -101,25 +101,25 @@ export const biDashboardConfigs: Record<string, FileConfig> = {
         allowedMimeTypes: [...DOCS, ...WORD],
         allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx"],
     }),
-    "bgcovletter": bgFile({
+    bgcovletter: bgFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".doc", ".docx"],
     }),
-    "bgprefill": bgFile({
+    bgprefill: bgFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".doc", ".docx"],
     }),
-    "bgauthletter": bgFile({
+    bgauthletter: bgFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".doc", ".docx"],
     }),
-    "bgenvslip": bgFile({
+    bgenvslip: bgFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],
@@ -175,31 +175,31 @@ export const biDashboardConfigs: Record<string, FileConfig> = {
         allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"],
     },
     // Auto-generated FDR letters (stored under bi-dashboard/fdr/<context>/)
-    "fdrcovletter": fdrFile({
+    fdrcovletter: fdrFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],
         allowedExtensions: [".pdf"],
     }),
-    "fdrauthletter": fdrFile({
+    fdrauthletter: fdrFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],
         allowedExtensions: [".pdf"],
     }),
-    "fdrreqletter": fdrFile({
+    fdrreqletter: fdrFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],
         allowedExtensions: [".pdf"],
     }),
-    "fdrform": fdrFile({
+    fdrform: fdrFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],
         allowedExtensions: [".pdf"],
     }),
-    "fdrenvslip": fdrFile({
+    fdrenvslip: fdrFile({
         maxFiles: 5,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS],

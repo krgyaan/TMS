@@ -19,11 +19,11 @@ export interface ChequeDashboardRow {
 }
 
 export interface ChequeDashboardCounts {
-    'cheque-pending': number;
-    'cheque-payable': number;
-    'cheque-paid-stop': number;
-    'cheque-for-security': number;
-    'cheque-for-dd-fdr': number;
+    "cheque-pending": number;
+    "cheque-payable": number;
+    "cheque-paid-stop": number;
+    "cheque-for-security": number;
+    "cheque-for-dd-fdr": number;
     rejected: number;
     cancelled: number;
     expired: number;

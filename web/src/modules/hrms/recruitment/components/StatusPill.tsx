@@ -41,10 +41,7 @@ const DEFAULT_STATUS_SET = new Set(["filled", "position closed"]);
 /**
  * Semantic status pill reusing the existing Badge component and O(1) Set lookups.
  */
-export const StatusPill = memo(function StatusPill({
-    status,
-    className,
-}: StatusPillProps) {
+export const StatusPill = memo(function StatusPill({ status, className }: StatusPillProps) {
     if (!status) return <span className="text-muted-foreground">—</span>;
 
     const normalized = status.trim().toLowerCase();
@@ -59,10 +56,7 @@ export const StatusPill = memo(function StatusPill({
     }
 
     return (
-        <Badge
-            variant={variant}
-            className={cn("rec-status-pill whitespace-nowrap", className)}
-        >
+        <Badge variant={variant} className={cn("rec-status-pill whitespace-nowrap", className)}>
             {status}
         </Badge>
     );

@@ -1,8 +1,8 @@
 // D:\tms\web\src\components\ui\data-table.tsx
-import { useMemo, useCallback } from 'react';
-import { AgGridReact } from 'ag-grid-react';
-import type { ColDef, GridOptions, GridReadyEvent, RowSelectionOptions } from 'ag-grid-community';
-import { myAgTheme } from '@/components/data-grid/theme';
+import { useMemo, useCallback } from "react";
+import { AgGridReact } from "ag-grid-react";
+import type { ColDef, GridOptions, GridReadyEvent, RowSelectionOptions } from "ag-grid-community";
+import { myAgTheme } from "@/components/data-grid/theme";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,7 +23,7 @@ export interface DataTableProps<T = any> {
     enableFiltering?: boolean;
     enableColumnResizing?: boolean;
     enableRowSelection?: boolean;
-    selectionType?: 'single' | 'multiple';
+    selectionType?: "single" | "multiple";
     onSelectionChanged?: (selectedRows: T[]) => void;
     themeOverride?: any;
     manualPagination?: boolean;
@@ -51,14 +51,14 @@ const DataTable = <T extends Record<string, any>>({
     paginationState,
     onPaginationChange,
     onGridReady,
-    className = '',
+    className = "",
     enablePagination = true,
     pageSize = 50,
     enableSorting = true,
     enableFiltering = true,
     enableColumnResizing = true,
     enableRowSelection = false,
-    selectionType = 'single',
+    selectionType = "single",
     onSelectionChanged,
     themeOverride,
     autoSizeColumns,
@@ -67,7 +67,6 @@ const DataTable = <T extends Record<string, any>>({
     pageSizeOptions = [5, 10, 25, 50, 100],
     onPageSizeChange,
 }: DataTableProps<T>) => {
-
     // 1. Calculate Pagination Logic
     const activePageSize = manualPagination ? (paginationState?.pageSize ?? 50) : pageSize;
     const currentPage = (paginationState?.pageIndex ?? 0) + 1;
@@ -86,7 +85,7 @@ const DataTable = <T extends Record<string, any>>({
         } else {
             // Show pages around current page
             let startPage = Math.max(1, currentPage - Math.floor(maxPagesToShow / 2));
-            let endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
+            const endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
 
             // Adjust if we're near the end
             if (endPage - startPage < maxPagesToShow - 1) {
@@ -95,7 +94,7 @@ const DataTable = <T extends Record<string, any>>({
 
             if (startPage > 1) {
                 pages.push(1);
-                if (startPage > 2) pages.push('...');
+                if (startPage > 2) pages.push("...");
             }
 
             for (let i = startPage; i <= endPage; i++) {
@@ -103,7 +102,7 @@ const DataTable = <T extends Record<string, any>>({
             }
 
             if (endPage < totalPages) {
-                if (endPage < totalPages - 1) pages.push('...');
+                if (endPage < totalPages - 1) pages.push("...");
                 pages.push(totalPages);
             }
         }
@@ -128,72 +127,81 @@ const DataTable = <T extends Record<string, any>>({
     };
 
     // 2. Memoize Grid Options
-    const defaultGridOptions: GridOptions<T> = useMemo(() => ({
-        pagination: !manualPagination && enablePagination,
-        paginationPageSize: activePageSize,
-        suppressPaginationPanel: manualPagination,
-        domLayout: 'autoHeight',
-        defaultColDef: {
-            sortable: enableSorting,
-            filter: enableFiltering,
-            resizable: enableColumnResizing,
-            minWidth: 100,
-            flex: 1,
-        },
+    const defaultGridOptions: GridOptions<T> = useMemo(
+        () => ({
+            pagination: !manualPagination && enablePagination,
+            paginationPageSize: activePageSize,
+            suppressPaginationPanel: manualPagination,
+            domLayout: "autoHeight",
+            defaultColDef: {
+                sortable: enableSorting,
+                filter: enableFiltering,
+                resizable: enableColumnResizing,
+                minWidth: 100,
+                flex: 1,
+            },
 
-        rowSelection: enableRowSelection ? {
-            mode: selectionType === 'multiple' ? 'multiRow' : 'singleRow',
-            checkboxes: selectionType === 'multiple',
-            headerCheckbox: selectionType === 'multiple',
-            enableClickSelection: false,
-        } as RowSelectionOptions : undefined,
+            rowSelection: enableRowSelection
+                ? ({
+                      mode: selectionType === "multiple" ? "multiRow" : "singleRow",
+                      checkboxes: selectionType === "multiple",
+                      headerCheckbox: selectionType === "multiple",
+                      enableClickSelection: false,
+                  } as RowSelectionOptions)
+                : undefined,
 
-        rowHeight: 40,
-        headerHeight: 45,
-        animateRows: true,
-        noRowsOverlayComponent: () => (
-            <div className="flex items-center justify-center h-full text-muted-foreground">
-                No data available
-            </div>
-        ),
-    }), [enablePagination, activePageSize, enableSorting, enableFiltering, enableColumnResizing, enableRowSelection, selectionType, manualPagination]);
+            rowHeight: 40,
+            headerHeight: 45,
+            animateRows: true,
+            noRowsOverlayComponent: () => <div className="flex items-center justify-center h-full text-muted-foreground">No data available</div>,
+        }),
+        [enablePagination, activePageSize, enableSorting, enableFiltering, enableColumnResizing, enableRowSelection, selectionType, manualPagination]
+    );
 
-    const handleGridReady = useCallback((event: GridReadyEvent<T>) => {
-        // Auto-size columns if enabled
-        if (autoSizeColumns) {
-            if (Array.isArray(autoSizeColumns)) {
-                // Auto-size specific columns
-                event.api.autoSizeColumns(autoSizeColumns);
-            } else {
-                // Auto-size all columns - get all column IDs
-                const allColumnIds = event.api.getColumns()?.map(col => col.getColId()).filter((id): id is string => id !== null) || [];
-                if (allColumnIds.length > 0) {
-                    event.api.autoSizeColumns(allColumnIds);
+    const handleGridReady = useCallback(
+        (event: GridReadyEvent<T>) => {
+            // Auto-size columns if enabled
+            if (autoSizeColumns) {
+                if (Array.isArray(autoSizeColumns)) {
+                    // Auto-size specific columns
+                    event.api.autoSizeColumns(autoSizeColumns);
+                } else {
+                    // Auto-size all columns - get all column IDs
+                    const allColumnIds =
+                        event.api
+                            .getColumns()
+                            ?.map(col => col.getColId())
+                            .filter((id): id is string => id !== null) || [];
+                    if (allColumnIds.length > 0) {
+                        event.api.autoSizeColumns(allColumnIds);
+                    }
                 }
             }
-        }
-        if (onGridReady) onGridReady(event);
-    }, [onGridReady, autoSizeColumns]);
+            if (onGridReady) onGridReady(event);
+        },
+        [onGridReady, autoSizeColumns]
+    );
 
-    const handleSelectionChanged = useCallback((event: any) => {
-        if (onSelectionChanged && enableRowSelection) {
-            onSelectionChanged(event.api.getSelectedRows());
-        }
-    }, [onSelectionChanged, enableRowSelection]);
+    const handleSelectionChanged = useCallback(
+        (event: any) => {
+            if (onSelectionChanged && enableRowSelection) {
+                onSelectionChanged(event.api.getSelectedRows());
+            }
+        },
+        [onSelectionChanged, enableRowSelection]
+    );
 
     return (
         <div className={`flex flex-col w-full h-full ${className}`}>
-
             {/* Grid Container: Takes remaining height */}
             <div className="relative w-full">
-
                 {loading && (
                     <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 )}
 
-                <div style={{ width: '100%' }}>
+                <div style={{ width: "100%" }}>
                     <AgGridReact
                         enableCellTextSelection={enableCellTextSelection}
                         rowData={data}
@@ -221,17 +229,11 @@ const DataTable = <T extends Record<string, any>>({
 
                     {/* Center: Pagination with Page Numbers */}
                     <div className="flex items-center gap-1">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePageChange(currentPage - 1)}
-                            disabled={currentPage === 1 || loading}
-                            className="h-8 w-8 p-0"
-                        >
+                        <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1 || loading} className="h-8 w-8 p-0">
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
                         {getPageNumbers().map((page, index) => {
-                            if (page === '...') {
+                            if (page === "...") {
                                 return (
                                     <span key={`ellipsis-${index}`} className="px-2 text-sm text-muted-foreground">
                                         ...
@@ -267,15 +269,12 @@ const DataTable = <T extends Record<string, any>>({
                     {showLengthChange && (
                         <div className="flex items-center gap-2">
                             <span className="text-sm text-muted-foreground">Show per Page:</span>
-                            <Select
-                                value={activePageSize.toString()}
-                                onValueChange={handlePageSizeChange}
-                            >
+                            <Select value={activePageSize.toString()} onValueChange={handlePageSizeChange}>
                                 <SelectTrigger className="w-20 h-8">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {pageSizeOptions.map((size) => (
+                                    {pageSizeOptions.map(size => (
                                         <SelectItem key={size} value={size.toString()}>
                                             {size}
                                         </SelectItem>

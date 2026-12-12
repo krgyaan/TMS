@@ -1,7 +1,7 @@
-import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import type { ClientDirectoryRow } from '@/modules/shared/client-directory/helpers/client-directory.types';
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import type { ClientDirectoryRow } from "@/modules/shared/client-directory/helpers/client-directory.types";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
@@ -21,7 +21,7 @@ type Props = {
 export function ClientDirectoryViewModal({ open, onOpenChange, record }: Props) {
     if (!record) return null;
 
-    const formatOrDash = (value?: string | null) => (value && value.trim().length > 0 ? value : '—');
+    const formatOrDash = (value?: string | null) => (value && value.trim().length > 0 ? value : "—");
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -40,18 +40,12 @@ export function ClientDirectoryViewModal({ open, onOpenChange, record }: Props) 
                                     {record.email}
                                 </a>
                             ) : (
-                                '—'
+                                "—"
                             )}
                         </Row>
                         <Row label="Phone">{formatOrDash(record.phone)}</Row>
                         <Row label="Organization">{formatOrDash(record.organization)}</Row>
-                        <Row label="Gifting Tier">
-                            {record.giftingTier ? (
-                                <Badge variant="secondary">{record.giftingTier}</Badge>
-                            ) : (
-                                '—'
-                            )}
-                        </Row>
+                        <Row label="Gifting Tier">{record.giftingTier ? <Badge variant="secondary">{record.giftingTier}</Badge> : "—"}</Row>
                         <Row label="Address (Personal)">{formatOrDash(record.address?.personal)}</Row>
                         <Row label="Address (Official)">{formatOrDash(record.address?.official)}</Row>
                         <Row label="Remarks">
@@ -67,10 +61,10 @@ export function ClientDirectoryViewModal({ open, onOpenChange, record }: Props) 
                                     ))}
                                 </div>
                             ) : (
-                                '—'
+                                "—"
                             )}
                         </Row>
-                        <Row label="Created By">{record.createdByName || '—'}</Row>
+                        <Row label="Created By">{record.createdByName || "—"}</Row>
                         <Row label="Created At">{formatDateTime(record.createdAt ?? null)}</Row>
                         <Row label="Updated At">{formatDateTime(record.updatedAt ?? null)}</Row>
                     </div>

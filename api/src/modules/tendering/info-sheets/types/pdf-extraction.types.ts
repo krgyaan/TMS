@@ -33,8 +33,8 @@ export interface FieldSourceCitation {
     confidence?: number;
     status?: string;
     located?: boolean;
-    unlocated_reason?: 'no_source_record' | 'value_changed_after_extraction' | 'no_page_recorded' | null;
-    document?: 'main_tender' | 'atc' | null;
+    unlocated_reason?: "no_source_record" | "value_changed_after_extraction" | "no_page_recorded" | null;
+    document?: "main_tender" | "atc" | null;
 }
 
 export interface FieldSources {
@@ -54,7 +54,7 @@ export interface ExtractionFieldFlag {
 
 export interface PdfExtractionFieldValue<T = unknown> {
     value: T;
-    confidence: 'high' | 'medium' | 'low' | 'not_applicable' | string;
+    confidence: "high" | "medium" | "low" | "not_applicable" | string;
     source: string | null;
     sources?: FieldSources;
     flags?: ExtractionFieldFlag[];
@@ -89,20 +89,13 @@ export interface DocumentIdentityCheck {
     mainDocumentNumber: string | null;
     atcDocumentNumber: string | null;
     match: boolean | null;
-    status: 'match' | 'mismatch' | 'unverifiable' | 'no_atc' | 'same_document';
-    basis: 'gem_bid_number' | 'tender_number' | null;
+    status: "match" | "mismatch" | "unverifiable" | "no_atc" | "same_document";
+    basis: "gem_bid_number" | "tender_number" | null;
     mainNumbersFound: Record<string, number>;
     atcNumbersFound: Record<string, number>;
 }
 
-
-export type PdfExtractionJobState =
-    | 'waiting'
-    | 'active'
-    | 'completed'
-    | 'failed'
-    | 'delayed'
-    | 'unknown';
+export type PdfExtractionJobState = "waiting" | "active" | "completed" | "failed" | "delayed" | "unknown";
 
 export interface PdfExtractionJobStatusResponse {
     jobId: string;

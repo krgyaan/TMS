@@ -25,9 +25,7 @@ const WoDetailCreatePage = () => {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        Missing WO Basic Detail ID. Please navigate from the WO Basic Details list.
-                    </AlertDescription>
+                    <AlertDescription>Missing WO Basic Detail ID. Please navigate from the WO Basic Details list.</AlertDescription>
                 </Alert>
             </div>
         );
@@ -46,12 +44,7 @@ const WoDetailCreatePage = () => {
         return null;
     }
 
-    return (
-        <WoDetailsWizard
-            mode="create"
-            woBasicDetailId={Number(woBasicDetailId)}
-        />
-    );
+    return <WoDetailsWizard mode="create" woBasicDetailId={Number(woBasicDetailId)} />;
 };
 
 export default WoDetailCreatePage;

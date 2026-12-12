@@ -1,5 +1,5 @@
-import type { CostingSheetFormValues } from './costingSheet.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { CostingSheetFormValues } from "./costingSheet.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 /**
  * Tender details for costing sheet forms
@@ -17,11 +17,11 @@ export interface TenderDetails {
 export interface CostingSheetSubmitFormProps {
     tenderId: number;
     tenderDetails: TenderDetails;
-    mode: 'submit' | 'edit' | 'resubmit';
+    mode: "submit" | "edit" | "resubmit";
     existingData?: TenderCostingSheet;
 }
 
-export type CostingSheetStatus = 'Pending' | 'Created' | 'Submitted' | 'Approved' | 'Rejected/Redo';
+export type CostingSheetStatus = "Pending" | "Created" | "Submitted" | "Approved" | "Rejected/Redo";
 
 export type TenderCostingSheet = {
     id: number;
@@ -68,7 +68,7 @@ export type CostingSheetDashboardRow = {
     dueDate: Date | null;
     emdAmount: string | null;
     gstValues: number;
-    costingStatus: 'Pending' | 'Created' | 'Submitted' | 'Approved' | 'Rejected/Redo';
+    costingStatus: "Pending" | "Created" | "Submitted" | "Approved" | "Rejected/Redo";
     submittedFinalPrice: string | null;
     submittedBudgetPrice: string | null;
     googleSheetUrl: string | null;
@@ -103,12 +103,12 @@ export type UpdateCostingSheetDto = {
     }[];
 };
 
-export type CostingSheetTab = 'pending' | 'submitted' | 'tender-dnb';
+export type CostingSheetTab = "pending" | "submitted" | "tender-dnb";
 
 export interface CostingSheetDashboardCounts {
     pending: number;
     submitted: number;
-    'tender-dnb': number;
+    "tender-dnb": number;
     total: number;
 }
 
@@ -118,7 +118,7 @@ export type CostingSheetListParams = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 };
 
 export type CreateSheetResponse = {

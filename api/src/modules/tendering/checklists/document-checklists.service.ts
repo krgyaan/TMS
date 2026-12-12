@@ -90,7 +90,7 @@ export class DocumentChecklistsService {
         // Apply role-based filtering
         const roleFilterConditions: any[] = [];
         if (user && user.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -99,7 +99,7 @@ export class DocumentChecklistsService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -254,13 +254,13 @@ export class DocumentChecklistsService {
     async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{ pending: number; submitted: number; "tender-dnb": number; total: number }> {
         const roleFilterConditions: any[] = [];
         if (user && user.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
                 }
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
                 } else {
@@ -282,31 +282,23 @@ export class DocumentChecklistsService {
             TenderInfosService.getApprovedCondition(),
             TenderInfosService.getExcludeStatusCondition(["lost"]),
             this.notEnquiryTenderCondition(),
-            ...roleFilterConditions,
+            ...roleFilterConditions
         );
 
         const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status));
 
-        const pendingFilter = and(
-            notTenderMissed,
-            isNull(tenderDocumentChecklists.id),
-        );
+        const pendingFilter = and(notTenderMissed, isNull(tenderDocumentChecklists.id));
 
-        const submittedFilter = and(
-            notTenderMissed,
-            isNotNull(tenderDocumentChecklists.id),
-        );
+        const submittedFilter = and(notTenderMissed, isNotNull(tenderDocumentChecklists.id));
 
-        const dnbFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-            isNotNull(tenderDocumentChecklists.id),
-        );
+        const dnbFilter = and(eq(bidSubmissions.status, "Tender Missed"), isNotNull(tenderDocumentChecklists.id));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
-            submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
-            'tender-dnb': sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
+                submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
+                "tender-dnb": sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
+            })
             .from(tenderInfos)
             .leftJoin(bidSubmissions, eq(bidSubmissions.tenderId, tenderInfos.id))
             .innerJoin(tenderInformation, eq(tenderInfos.id, tenderInformation.tenderId))
@@ -317,7 +309,7 @@ export class DocumentChecklistsService {
 
         const pending = Number(counts?.pending ?? 0);
         const submitted = Number(counts?.submitted ?? 0);
-        const dnb = Number(counts?.['tender-dnb'] ?? 0);
+        const dnb = Number(counts?.["tender-dnb"] ?? 0);
 
         return {
             pending,
@@ -457,7 +449,7 @@ export class DocumentChecklistsService {
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
         const teName = teUser?.name || "Tender Executive";
 
-        const apiUrl = this.configService.get<string>('app.apiUrl') || '';
+        const apiUrl = this.configService.get<string>("app.apiUrl") || "";
 
         // Build selected documents (names only, no files)
         const selectedDocuments = (checklist.selectedDocuments || []).map(name => ({ name, url: null }));

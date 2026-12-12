@@ -14,7 +14,5 @@ export function vendorAreaBase(pathname: string): string {
  * manage Vendors without also unlocking Settings > Vendors.
  */
 export function vendorPermissionModule(pathname: string): string {
-    return pathname.startsWith(paths.accounts.vendorMaster)
-        ? "accounts.vendor-master"
-        : "master.vendors";
+    return pathname.startsWith(paths.accounts.vendorMaster) ? "accounts.vendor-master" : "master.vendors";
 }

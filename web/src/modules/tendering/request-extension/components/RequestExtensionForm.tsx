@@ -1,32 +1,27 @@
-import { useEffect, useMemo } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type SubmitHandler, useForm, useFieldArray, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
-import { NumberInput } from '@/components/form/NumberInput';
-import { ArrowLeft, Save, Plus, Trash2, Users } from 'lucide-react';
-import { paths } from '@/app/routes/paths';
-import { RequestExtensionFormSchema, type RequestExtensionFormValues } from '../helpers/requestExtension.schema';
-import type { RequestExtensionListRow, RequestExtensionResponse } from '../helpers/requestExtension.types';
-import {
-    buildDefaultValues,
-    mapFormToCreatePayload,
-    mapFormToUpdatePayload,
-    mapResponseToForm,
-} from '../helpers/requestExtension.mappers';
-import { useCreateRequestExtension, useUpdateRequestExtension } from '@/hooks/api/useRequestExtension';
-import { useTender } from '@/hooks/api/useTenders';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { Separator } from '@/components/ui/separator';
+import { useEffect, useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type SubmitHandler, useForm, useFieldArray, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/form/NumberInput";
+import { ArrowLeft, Save, Plus, Trash2, Users } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { RequestExtensionFormSchema, type RequestExtensionFormValues } from "../helpers/requestExtension.schema";
+import type { RequestExtensionListRow, RequestExtensionResponse } from "../helpers/requestExtension.types";
+import { buildDefaultValues, mapFormToCreatePayload, mapFormToUpdatePayload, mapResponseToForm } from "../helpers/requestExtension.mappers";
+import { useCreateRequestExtension, useUpdateRequestExtension } from "@/hooks/api/useRequestExtension";
+import { useTender } from "@/hooks/api/useTenders";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { Separator } from "@/components/ui/separator";
 
 interface RequestExtensionFormProps {
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     tenderId?: number;
     existingData?: RequestExtensionResponse | RequestExtensionListRow;
 }
@@ -42,7 +37,7 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
 
     // Compute initial values based on mode
     const initialValues = useMemo(() => {
-        if (mode === 'edit' && existingData) {
+        if (mode === "edit" && existingData) {
             // Edit mode: extract clients from JSON in existingData
             return mapResponseToForm(existingData);
         }
@@ -59,7 +54,7 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
     // Field array for managing clients
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: 'clients',
+        name: "clients",
     });
 
     // Reset form when initial values change
@@ -82,10 +77,10 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
 
     const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-    const handleSubmit: SubmitHandler<RequestExtensionFormValues> = async (values) => {
-        console.log('Form values on submit:', values);
+    const handleSubmit: SubmitHandler<RequestExtensionFormValues> = async values => {
+        console.log("Form values on submit:", values);
         try {
-            if (mode === 'create') {
+            if (mode === "create") {
                 const payload = mapFormToCreatePayload(values);
                 await createMutation.mutateAsync(payload);
             } else if (existingData?.id) {
@@ -94,12 +89,12 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
             }
             navigate(paths.tendering.requestExtension);
         } catch (error) {
-            console.error('Error submitting form:', error);
+            console.error("Error submitting form:", error);
         }
     };
 
     const handleAddClient = () => {
-        append({ org: '', name: '', email: '', phone: '' });
+        append({ org: "", name: "", email: "", phone: "" });
     };
 
     if (tenderError) {
@@ -129,14 +124,8 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {mode === 'create' ? 'Create' : 'Edit'} Request Extension
-                        </CardTitle>
-                        <CardDescription className="mt-2">
-                            {mode === 'create'
-                                ? 'Request a new extension'
-                                : 'Update extension information'}
-                        </CardDescription>
+                        <CardTitle>{mode === "create" ? "Create" : "Edit"} Request Extension</CardTitle>
+                        <CardDescription className="mt-2">{mode === "create" ? "Request a new extension" : "Update extension information"}</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -159,31 +148,15 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
                 </div>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(handleSubmit, (errors) => console.log(errors))} className="space-y-8">
+                    <form onSubmit={form.handleSubmit(handleSubmit, errors => console.log(errors))} className="space-y-8">
                         {/* Extension Details */}
                         <div className="grid gap-4 md:grid-cols-6 items-start">
-                            <FieldWrapper
-                                control={form.control}
-                                name="days"
-                                label="Days of Extension"
-                            >
-                                {(field) => (
-                                    <NumberInput {...field} />
-                                )}
+                            <FieldWrapper control={form.control} name="days" label="Days of Extension">
+                                {field => <NumberInput {...field} />}
                             </FieldWrapper>
 
-                            <FieldWrapper
-                                control={form.control}
-                                name="reason"
-                                label="Reason for Extension"
-                                className="md:col-span-5"
-                            >
-                                {(field) => (
-                                    <Textarea
-                                        {...field}
-                                        placeholder="Reason for Extension"
-                                    />
-                                )}
+                            <FieldWrapper control={form.control} name="reason" label="Reason for Extension" className="md:col-span-5">
+                                {field => <Textarea {...field} placeholder="Reason for Extension" />}
                             </FieldWrapper>
                         </div>
 
@@ -196,15 +169,10 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
                                     <Users className="h-5 w-5 text-muted-foreground" />
                                     <h3 className="text-lg font-medium">Client Details</h3>
                                     <span className="text-sm text-muted-foreground">
-                                        ({fields.length} {fields.length === 1 ? 'client' : 'clients'})
+                                        ({fields.length} {fields.length === 1 ? "client" : "clients"})
                                     </span>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={handleAddClient}
-                                >
+                                <Button type="button" variant="outline" size="sm" onClick={handleAddClient}>
                                     <Plus className="mr-2 h-4 w-4" />
                                     Add Client
                                 </Button>
@@ -212,9 +180,7 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
 
                             {fields.length === 0 && (
                                 <Alert>
-                                    <AlertDescription>
-                                        No clients added. Click "Add Client" to add client details.
-                                    </AlertDescription>
+                                    <AlertDescription>No clients added. Click "Add Client" to add client details.</AlertDescription>
                                 </Alert>
                             )}
 
@@ -222,73 +188,27 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
                                 <Card key={field.id} className="border-dashed">
                                     <CardContent className="pt-4">
                                         <div className="flex items-start justify-between mb-4">
-                                            <span className="text-sm font-medium text-muted-foreground">
-                                                Client {index + 1}
-                                            </span>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => remove(index)}
-                                                className="text-destructive hover:text-destructive"
-                                            >
+                                            <span className="text-sm font-medium text-muted-foreground">Client {index + 1}</span>
+                                            <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)} className="text-destructive hover:text-destructive">
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
 
                                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.org`}
-                                                label="Organization"
-                                            >
-                                                {(fieldProps) => (
-                                                    <Input
-                                                        {...fieldProps}
-                                                        placeholder="Organization name"
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.org`} label="Organization">
+                                                {fieldProps => <Input {...fieldProps} placeholder="Organization name" />}
                                             </FieldWrapper>
 
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.name`}
-                                                label="Contact Name"
-                                            >
-                                                {(fieldProps) => (
-                                                    <Input
-                                                        {...fieldProps}
-                                                        placeholder="Contact name"
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.name`} label="Contact Name">
+                                                {fieldProps => <Input {...fieldProps} placeholder="Contact name" />}
                                             </FieldWrapper>
 
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.email`}
-                                                label="Email"
-                                            >
-                                                {(fieldProps) => (
-                                                    <Input
-                                                        {...fieldProps}
-                                                        type="email"
-                                                        placeholder="email@example.com"
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.email`} label="Email">
+                                                {fieldProps => <Input {...fieldProps} type="email" placeholder="email@example.com" />}
                                             </FieldWrapper>
 
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.phone`}
-                                                label="Phone"
-                                            >
-                                                {(fieldProps) => (
-                                                    <Input
-                                                        {...fieldProps}
-                                                        type="tel"
-                                                        placeholder="+1234567890"
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.phone`} label="Phone">
+                                                {fieldProps => <Input {...fieldProps} type="tel" placeholder="+1234567890" />}
                                             </FieldWrapper>
                                         </div>
                                     </CardContent>
@@ -303,28 +223,16 @@ export function RequestExtensionForm({ mode, tenderId, existingData }: RequestEx
                                 variant="outline"
                                 onClick={() => navigate(-1)}
                                 disabled={isSubmitting}
-                                onSubmit={form.handleSubmit(
-                                    handleSubmit,
-                                    (errors) => {
-                                        console.log('❌ Validation errors:', errors);
-                                    }
-                                )}
+                                onSubmit={form.handleSubmit(handleSubmit, errors => {
+                                    console.log("❌ Validation errors:", errors);
+                                })}
                             >
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset(initialValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className="bg-orange-500 hover:bg-orange-600 text-white"
-                            >
+                            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white">
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
                                 Submit

@@ -1,42 +1,37 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { useMemo } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, Edit, FileX2, Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import type { ClientContact, SubmitQueryListRow } from './helpers/submitQueries.types';
-import { useSubmitQueries } from '@/hooks/api/useSubmitQuery';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { useMemo } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, Edit, FileX2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import type { ClientContact, SubmitQueryListRow } from "./helpers/submitQueries.types";
+import { useSubmitQueries } from "@/hooks/api/useSubmitQuery";
+import { Badge } from "@/components/ui/badge";
 
 const SubmitQueryListPage = () => {
-    const {
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'submit-queries',
-        defaultTab: '' as '',
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "submit-queries",
+        defaultTab: "" as const,
     });
     const navigate = useNavigate();
 
-    const { data: apiResponse, isLoading: loading, error } = useSubmitQueries(
-        {
-            page: pagination.pageIndex + 1,
-            limit: pagination.pageSize,
-            search: debouncedSearch || undefined,
-        },
-    );
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+    } = useSubmitQueries({
+        page: pagination.pageIndex + 1,
+        limit: pagination.pageSize,
+        search: debouncedSearch || undefined,
+    });
 
     const rows = apiResponse?.data ?? [];
     const totalRows = apiResponse?.meta?.total ?? 0;
@@ -44,13 +39,13 @@ const SubmitQueryListPage = () => {
     const submitQueryActions: ActionItem<SubmitQueryListRow>[] = useMemo(
         () => [
             {
-                label: 'View',
-                onClick: (row) => navigate(paths.tendering.submitQueryView(row.tenderId, row.id)),
+                label: "View",
+                onClick: row => navigate(paths.tendering.submitQueryView(row.tenderId, row.id)),
                 icon: <Eye className="h-4 w-4" />,
             },
             {
-                label: 'Edit',
-                onClick: (row) => navigate(paths.tendering.submitQueryEdit(row.tenderId, row.id)),
+                label: "Edit",
+                onClick: row => navigate(paths.tendering.submitQueryEdit(row.tenderId, row.id)),
                 icon: <Edit className="h-4 w-4" />,
             },
         ],
@@ -60,33 +55,33 @@ const SubmitQueryListPage = () => {
     const colDefs = useMemo<ColDef<SubmitQueryListRow>[]>(
         () => [
             {
-                field: 'tenderName',
-                colId: 'tenderName',
-                headerName: 'Tender Name',
+                field: "tenderName",
+                colId: "tenderName",
+                headerName: "Tender Name",
                 flex: 1,
                 width: 100,
                 maxWidth: 160,
-                valueGetter: (params) => params.data?.tenderName ?? '—',
+                valueGetter: params => params.data?.tenderName ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'tenderNo',
-                colId: 'tenderNo',
-                headerName: 'Tender No.',
+                field: "tenderNo",
+                colId: "tenderNo",
+                headerName: "Tender No.",
                 flex: 1.5,
                 width: 100,
                 maxWidth: 160,
-                valueGetter: (params) => params.data?.tenderNo ?? '—',
+                valueGetter: params => params.data?.tenderNo ?? "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'queries',
-                colId: 'queries',
-                headerName: 'Query Types',
+                field: "queries",
+                colId: "queries",
+                headerName: "Query Types",
                 flex: 1,
-                cellRenderer: (params: { data?: SubmitQueryListRow }) => (
+                cellRenderer: (params: { data?: SubmitQueryListRow }) =>
                     params.data?.queries ? (
                         <div className="flex flex-wrap gap-1">
                             {params.data.queries.map((query: any, index: number) => (
@@ -95,19 +90,20 @@ const SubmitQueryListPage = () => {
                                 </Badge>
                             ))}
                         </div>
-                    ) : '—'
-                ),
+                    ) : (
+                        "—"
+                    ),
                 sortable: false,
                 filter: false,
             },
             {
-                field: 'clientContacts',
-                colId: 'clientContacts',
-                headerName: 'Sent To',
+                field: "clientContacts",
+                colId: "clientContacts",
+                headerName: "Sent To",
                 flex: 1,
                 cellRenderer: (params: { data?: SubmitQueryListRow }) => {
-                    if (!params.data) return '—';
-                    let emails: string[] = [];
+                    if (!params.data) return "—";
+                    const emails: string[] = [];
                     params.data.clientContacts.forEach((contact: ClientContact) => {
                         if (contact.client_email) {
                             emails.push(contact.client_email.trim());
@@ -122,30 +118,30 @@ const SubmitQueryListPage = () => {
                                 </Badge>
                             ))}
                         </div>
-                    ) : '—';
+                    ) : (
+                        "—"
+                    );
                 },
                 sortable: false,
                 filter: false,
-
             },
             {
-                field: 'createdAt',
-                colId: 'createdAt',
-                headerName: 'Requested On',
+                field: "createdAt",
+                colId: "createdAt",
+                headerName: "Requested On",
                 flex: 1,
                 width: 100,
                 maxWidth: 150,
-                cellRenderer: (params: { data?: SubmitQueryListRow }) =>
-                    params.data?.createdAt ? formatDateTime(params.data.createdAt) : '—',
+                cellRenderer: (params: { data?: SubmitQueryListRow }) => (params.data?.createdAt ? formatDateTime(params.data.createdAt) : "—"),
                 sortable: true,
                 filter: true,
             },
             {
-                headerName: 'Actions',
+                headerName: "Actions",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(submitQueryActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 80,
             },
         ],
@@ -182,9 +178,7 @@ const SubmitQueryListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load Submitted Query list. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load Submitted Query list. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -197,9 +191,7 @@ const SubmitQueryListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Submit Query</CardTitle>
-                        <CardDescription className="mt-2">
-                            Manage Submit Query entries
-                        </CardDescription>
+                        <CardDescription className="mt-2">Manage Submit Query entries</CardDescription>
                     </div>
                 </div>
             </CardHeader>
@@ -208,22 +200,14 @@ const SubmitQueryListPage = () => {
                     <div></div>
                     <div className="relative flex-1 max-w-sm">
                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="pl-8"
-                        />
+                        <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                     </div>
                 </div>
                 {rows.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileX2 className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No Submitted Query entries</p>
-                        <p className="text-sm mt-2">
-                            Submit a Request entry using the button associated with tender on tender dashboard.
-                        </p>
+                        <p className="text-sm mt-2">Submit a Request entry using the button associated with tender on tender dashboard.</p>
                     </div>
                 ) : (
                     <DataTable
@@ -245,8 +229,7 @@ const SubmitQueryListPage = () => {
                                 resizable: true,
                             },
                             onSortChanged: handleSortChanged,
-                            overlayNoRowsTemplate:
-                                '<span style="padding: 10px; text-align: center;">No Submitted Query entries found</span>',
+                            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No Submitted Query entries found</span>',
                         }}
                     />
                 )}

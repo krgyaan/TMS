@@ -49,13 +49,7 @@ const FollowUpShowPage = () => {
         );
     }
 
-    return (
-        <FollowUpView
-            data={data}
-            onBack={() => navigate(paths.shared.followUp)}
-            onEdit={() => navigate(paths.shared.followUpEdit(data.id))}
-        />
-    );
+    return <FollowUpView data={data} onBack={() => navigate(paths.shared.followUp)} onEdit={() => navigate(paths.shared.followUpEdit(data.id))} />;
 };
 
 export default FollowUpShowPage;

@@ -97,7 +97,7 @@ export const quickActions: QuickAction[] = [
         icon: Wallet,
         color: "text-blue-600",
         bgColor: "bg-blue-50 dark:bg-blue-950/30",
-        path: paths.shared.imprestCreate
+        path: paths.shared.imprestCreate,
     },
     {
         title: "Add Courier",
@@ -105,7 +105,7 @@ export const quickActions: QuickAction[] = [
         icon: Truck,
         color: "text-purple-600",
         bgColor: "bg-purple-50 dark:bg-purple-950/30",
-        path: paths.shared.courierCreate
+        path: paths.shared.courierCreate,
     },
     {
         title: "New Tender",
@@ -113,7 +113,7 @@ export const quickActions: QuickAction[] = [
         icon: FileText,
         color: "text-emerald-600",
         bgColor: "bg-emerald-50 dark:bg-emerald-950/30",
-        path: paths.tendering.tenderCreate
+        path: paths.tendering.tenderCreate,
     },
     {
         title: "New Follow-up",
@@ -121,7 +121,7 @@ export const quickActions: QuickAction[] = [
         icon: Send,
         color: "text-orange-600",
         bgColor: "bg-orange-50 dark:bg-orange-950/30",
-        path: paths.shared.followUpCreate
+        path: paths.shared.followUpCreate,
     },
     {
         title: "BI Other Than EMDs",
@@ -129,7 +129,7 @@ export const quickActions: QuickAction[] = [
         icon: Landmark,
         color: "text-pink-600",
         bgColor: "bg-pink-50 dark:bg-pink-950/30",
-        path: paths.tendering.biOtherThanEmdsCreate()
+        path: paths.tendering.biOtherThanEmdsCreate(),
     },
     {
         title: "New Maker Request",
@@ -137,7 +137,7 @@ export const quickActions: QuickAction[] = [
         icon: Receipt,
         color: "text-teal-600",
         bgColor: "bg-teal-50 dark:bg-teal-950/30",
-        path: paths.shared.makerRequestCreate
+        path: paths.shared.makerRequestCreate,
     },
     {
         title: "New Work Order",
@@ -145,7 +145,7 @@ export const quickActions: QuickAction[] = [
         icon: FileText,
         color: "text-indigo-600",
         bgColor: "bg-indigo-50 dark:bg-indigo-950/30",
-        path: paths.operations.woBasicDetailCreatePage
+        path: paths.operations.woBasicDetailCreatePage,
     },
     {
         title: "HO Warehouse",
@@ -154,6 +154,6 @@ export const quickActions: QuickAction[] = [
         color: "text-amber-600",
         bgColor: "bg-amber-50 dark:bg-amber-950/30",
         path: paths.shared.itemEntry,
-        permission: "shared.item-entry"
+        permission: "shared.item-entry",
     },
 ];

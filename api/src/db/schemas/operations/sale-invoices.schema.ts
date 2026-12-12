@@ -27,8 +27,7 @@ export const saleInvoices = pgTable("sale_invoices", {
     billingPanNo: varchar("billing_pan_no", { length: 50 }),
     billingMsmeNo: varchar("billing_msme_no", { length: 50 }),
     billingCinNo: varchar("billing_cin_no", { length: 50 }),
-    billingAddressId: bigint("billing_address_id", { mode: "number" })
-        .references(() => woBillingAddresses.id, { onDelete: "set null" }),
+    billingAddressId: bigint("billing_address_id", { mode: "number" }).references(() => woBillingAddresses.id, { onDelete: "set null" }),
 
     shippingCustomerName: varchar("shipping_customer_name", { length: 255 }),
     shippingAddress: text("shipping_address"),
@@ -38,13 +37,10 @@ export const saleInvoices = pgTable("sale_invoices", {
     shippingContactPerson: varchar("shipping_contact_person", { length: 255 }),
     shippingPhone: varchar("shipping_phone", { length: 50 }),
     shippingPanNo: varchar("shipping_pan_no", { length: 50 }),
-    shippingAddressId: bigint("shipping_address_id", { mode: "number" })
-        .references(() => woShippingAddresses.id, { onDelete: "set null" }),
+    shippingAddressId: bigint("shipping_address_id", { mode: "number" }).references(() => woShippingAddresses.id, { onDelete: "set null" }),
 
-    transporterId: bigint("transporter_id", { mode: "number" })
-        .references(() => transporters.id, { onDelete: "set null" }),
-    transporterDetails: jsonb("transporter_details")
-        .$type<{ name?: string; phone?: string; gstNo?: string; address?: string } | null>(),
+    transporterId: bigint("transporter_id", { mode: "number" }).references(() => transporters.id, { onDelete: "set null" }),
+    transporterDetails: jsonb("transporter_details").$type<{ name?: string; phone?: string; gstNo?: string; address?: string } | null>(),
     transportVia: varchar("transport_via", { length: 100 }),
     dispatchFromName: varchar("dispatch_from_name", { length: 255 }),
     dispatchFromAddress: text("dispatch_from_address"),
@@ -116,35 +112,40 @@ export const saleInvoices = pgTable("sale_invoices", {
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const saleInvoiceItems = pgTable("sale_invoice_items", {
-    id: bigserial("id", { mode: "number" }).primaryKey(),
-    saleInvoiceId: bigint("sale_invoice_id", { mode: "number" }).notNull()
-        .references(() => saleInvoices.id, { onDelete: "cascade" }),
-    purchaseOrderProductId: bigint("purchase_order_product_id", { mode: "number" })
-        .references(() => purchaseOrderProducts.id, { onDelete: "set null" }),
-    lineItemSrNo: integer("line_item_sr_no"),
-    unit: varchar("unit", { length: 20 }),
-    hsnSac: varchar("hsn_sac", { length: 100 }),
+export const saleInvoiceItems = pgTable(
+    "sale_invoice_items",
+    {
+        id: bigserial("id", { mode: "number" }).primaryKey(),
+        saleInvoiceId: bigint("sale_invoice_id", { mode: "number" })
+            .notNull()
+            .references(() => saleInvoices.id, { onDelete: "cascade" }),
+        purchaseOrderProductId: bigint("purchase_order_product_id", { mode: "number" }).references(() => purchaseOrderProducts.id, { onDelete: "set null" }),
+        lineItemSrNo: integer("line_item_sr_no"),
+        unit: varchar("unit", { length: 20 }),
+        hsnSac: varchar("hsn_sac", { length: 100 }),
 
-    srNo: integer("sr_no"),
-    itemDescription: text("item_description"),
-    quantity: numeric("quantity", { precision: 20, scale: 2 }),
-    rate: numeric("rate", { precision: 20, scale: 2 }),
-    amount: numeric("amount", { precision: 20, scale: 2 }),
-    discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
-    discountAmount: numeric("discount_amount", { precision: 20, scale: 2 }).notNull().default("0"),
-    purchaseRate: numeric("purchase_rate", { precision: 12, scale: 2 }),
-    purchaseAmount: numeric("purchase_amount", { precision: 20, scale: 2 }),
-    gstRate: numeric("gst_rate", { precision: 5, scale: 2 }),
-    gstAmount: numeric("gst_amount", { precision: 14, scale: 2 }),
-    totalAmount: numeric("total_amount", { precision: 14, scale: 2 }),
+        srNo: integer("sr_no"),
+        itemDescription: text("item_description"),
+        quantity: numeric("quantity", { precision: 20, scale: 2 }),
+        rate: numeric("rate", { precision: 20, scale: 2 }),
+        amount: numeric("amount", { precision: 20, scale: 2 }),
+        discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+        discountAmount: numeric("discount_amount", { precision: 20, scale: 2 }).notNull().default("0"),
+        purchaseRate: numeric("purchase_rate", { precision: 12, scale: 2 }),
+        purchaseAmount: numeric("purchase_amount", { precision: 20, scale: 2 }),
+        gstRate: numeric("gst_rate", { precision: 5, scale: 2 }),
+        gstAmount: numeric("gst_amount", { precision: 14, scale: 2 }),
+        totalAmount: numeric("total_amount", { precision: 14, scale: 2 }),
 
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-},
-(table) => ([{
-    siiPoProductIdx: index("idx_sii_purchase_order_product_id").on(table.purchaseOrderProductId),
-}]));
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    table => [
+        {
+            siiPoProductIdx: index("idx_sii_purchase_order_product_id").on(table.purchaseOrderProductId),
+        },
+    ]
+);
 export type SaleInvoice = typeof saleInvoices.$inferSelect;
 export type NewSaleInvoice = typeof saleInvoices.$inferInsert;
 export type SaleInvoiceItem = typeof saleInvoiceItems.$inferSelect;

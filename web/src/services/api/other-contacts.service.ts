@@ -1,4 +1,4 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 
 export interface OtherContact {
     id: number;
@@ -19,15 +19,15 @@ export interface CreateOtherContactPayload {
 
 class OtherContactsService extends BaseApiService {
     constructor() {
-        super('/other-contacts');
+        super("/other-contacts");
     }
 
     async list(purpose?: string): Promise<OtherContact[]> {
-        return this.get(purpose ? `?purpose=${encodeURIComponent(purpose)}` : '');
+        return this.get(purpose ? `?purpose=${encodeURIComponent(purpose)}` : "");
     }
 
     async create(data: CreateOtherContactPayload): Promise<OtherContact> {
-        return this.post('', data);
+        return this.post("", data);
     }
 }
 

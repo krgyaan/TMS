@@ -1,8 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { or, eq } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { clientDirectory } from '@db/schemas/shared/client-directory.schema';
+import { Inject, Injectable } from "@nestjs/common";
+import { or, eq } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { clientDirectory } from "@db/schemas/shared/client-directory.schema";
 
 export type SyncContact = {
     name: string;
@@ -22,14 +22,9 @@ export class ClientDirectorySyncService {
             const existing = await this.db
                 .select()
                 .from(clientDirectory)
-                .where(
-                    or(
-                        contact.email ? eq(clientDirectory.email, contact.email) : undefined,
-                        contact.phone ? eq(clientDirectory.phone, contact.phone) : undefined,
-                    ),
-                )
+                .where(or(contact.email ? eq(clientDirectory.email, contact.email) : undefined, contact.phone ? eq(clientDirectory.phone, contact.phone) : undefined))
                 .limit(1)
-                .then((r) => r[0] ?? null);
+                .then(r => r[0] ?? null);
 
             if (!existing) {
                 await this.db.insert(clientDirectory).values({

@@ -99,11 +99,9 @@ export interface CreateAmcDto {
 
 export type UpdateAmcDto = Partial<CreateAmcDto>;
 
-export const sampleReport = (entries?: string[] | null): string | null =>
-    entries?.find(e => e.startsWith("sample:"))?.slice("sample:".length) ?? null;
+export const sampleReport = (entries?: string[] | null): string | null => entries?.find(e => e.startsWith("sample:"))?.slice("sample:".length) ?? null;
 
-export const filledReport = (entries?: string[] | null): string | null =>
-    entries?.find(e => e.startsWith("filled:"))?.slice("filled:".length) ?? null;
+export const filledReport = (entries?: string[] | null): string | null => entries?.find(e => e.startsWith("filled:"))?.slice("filled:".length) ?? null;
 
 const fileServeUrl = (value?: string | null): string => {
     if (!value) return "";
@@ -150,7 +148,7 @@ export interface AmcServiceAmcInfo {
     teamName: string;
     projectName: string | null;
     orgName: string | null;
-    orgAcronym: string | null;        // ← added: acronym takes priority over orgName
+    orgAcronym: string | null; // ← added: acronym takes priority over orgName
     allocatedTe?: number | null;
     serviceReportPath: string[] | null;
     signedServiceReportPath: string | null;
@@ -168,11 +166,7 @@ export type ServicePathField = "filled-service-report" | "signed-service-report"
 // AMC BILLING (bill rows) TYPES
 // ============================================
 
-export type AmcBillStatus =
-    | "Pending"
-    | "Bill Submitted"
-    | "Payment Received"
-    | "Follow-up";
+export type AmcBillStatus = "Pending" | "Bill Submitted" | "Payment Received" | "Follow-up";
 
 export interface AmcBill {
     id: number;
@@ -189,7 +183,7 @@ export interface AmcBill {
 }
 
 export interface AmcBillDetail extends AmcBill {
-    amc: AmcServiceAmcInfo | null;   // orgAcronym now available here too
+    amc: AmcServiceAmcInfo | null; // orgAcronym now available here too
     site: (AmcSite & { contacts: AmcSiteContact[] }) | null;
     services: AmcService[];
 }
@@ -235,11 +229,7 @@ export const VARIABLE_BILL_LABELS = ["Q1", "Q2", "Q3", "Q4"];
 export const AmcFormSchema = z.object({
     teamName: z.string().min(1, { message: "Team Name is required" }),
     projectId: z.coerce.number().min(1, { message: "Please select a Project" }),
-    allocatedTe: z.coerce
-        .number()
-        .min(1, { message: "Please select an Allocated TE" })
-        .nullable()
-        .optional(),
+    allocatedTe: z.coerce.number().min(1, { message: "Please select an Allocated TE" }).nullable().optional(),
     serviceFrequency: z.string().min(1, { message: "Service Frequency is required" }),
     amcStartDate: z.string().min(1, { message: "AMC Start Date is required" }),
     amcEndDate: z.string().min(1, { message: "AMC End Date is required" }),
@@ -249,7 +239,7 @@ export const AmcFormSchema = z.object({
             const s = typeof v === "string" ? v.trim().toLowerCase() : "";
             return s === "" ? "constant" : s;
         },
-        z.enum(["constant", "variable"]),
+        z.enum(["constant", "variable"])
     ),
     billValue: z.string().optional(),
 });

@@ -87,11 +87,13 @@ export const WO_DETAILS_BOQ_CSV: ProductsCsvConfig = {
     rowSchema: vwoProductSchema,
 };
 
-const FIELD_BY_HEADER = new Map(
-    (Object.keys(COLUMN_LABELS) as ProductField[]).map(field => [COLUMN_LABELS[field], field] as const),
-);
+const FIELD_BY_HEADER = new Map((Object.keys(COLUMN_LABELS) as ProductField[]).map(field => [COLUMN_LABELS[field], field] as const));
 
-const normalizeHeader = (header: string) => header.trim().toLowerCase().replace(/[\s\-/]+/g, "_");
+const normalizeHeader = (header: string) =>
+    header
+        .trim()
+        .toLowerCase()
+        .replace(/[\s\-/]+/g, "_");
 
 const parseAmount = (raw: string): number | null => {
     const cleaned = raw.trim().replace(/,/g, "");
@@ -137,9 +139,7 @@ export function parseProductsCsv(text: string, config: ProductsCsvConfig): Produ
         return fileError(`Missing required column(s): ${missing.map(field => COLUMN_LABELS[field]).join(", ")}.`);
     }
 
-    const entries = dataRecords
-        .map((record, index) => ({ record, row: index + 2 }))
-        .filter(({ record }) => record.some(value => value.trim() !== ""));
+    const entries = dataRecords.map((record, index) => ({ record, row: index + 2 })).filter(({ record }) => record.some(value => value.trim() !== ""));
 
     if (entries.length === 0) return fileError("The file has no items below the header row.");
     if (entries.length > PRODUCTS_CSV_MAX_ROWS) {
@@ -217,10 +217,7 @@ export function parseProductsCsv(text: string, config: ProductsCsvConfig): Produ
 }
 
 export function downloadProductsCsvTemplate(config: ProductsCsvConfig) {
-    const records = [
-        config.fields.map(field => COLUMN_LABELS[field]),
-        config.fields.map(field => SAMPLE_VALUES[field]),
-    ];
+    const records = [config.fields.map(field => COLUMN_LABELS[field]), config.fields.map(field => SAMPLE_VALUES[field])];
     const blob = new Blob([`\uFEFF${toCsv(records)}`], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

@@ -67,9 +67,7 @@ export function FollowUpStatusDialog({ open, onOpenChange, followUpId }: FollowU
                         </div>
                         <div>
                             <DialogTitle>Update Status</DialogTitle>
-                            <DialogDescription className="mt-0.5">
-                                Update the follow-up frequency and add a comment.
-                            </DialogDescription>
+                            <DialogDescription className="mt-0.5">Update the follow-up frequency and add a comment.</DialogDescription>
                         </div>
                     </div>
                 </DialogHeader>
@@ -119,15 +117,7 @@ export function FollowUpStatusDialog({ open, onOpenChange, followUpId }: FollowU
                                 }
                                 description="This will be visible in the follow-up history."
                             >
-                                {field => (
-                                    <Textarea
-                                        {...field}
-                                        value={field.value ?? ""}
-                                        placeholder="Add a comment about this follow-up..."
-                                        rows={3}
-                                        className="resize-none"
-                                    />
-                                )}
+                                {field => <Textarea {...field} value={field.value ?? ""} placeholder="Add a comment about this follow-up..." rows={3} className="resize-none" />}
                             </FieldWrapper>
 
                             {isStopping && (
@@ -197,11 +187,7 @@ export function FollowUpStatusDialog({ open, onOpenChange, followUpId }: FollowU
                                 >
                                     Cancel
                                 </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={isPending}
-                                    variant={isStopping && stopReason !== 2 ? "destructive" : "default"}
-                                >
+                                <Button type="submit" disabled={isPending} variant={isStopping && stopReason !== 2 ? "destructive" : "default"}>
                                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                     {isStopping ? (stopReason === 2 ? "Mark Achieved" : "Stop Follow-up") : "Update Status"}
                                 </Button>

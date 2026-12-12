@@ -3,11 +3,7 @@ import { eq, desc, ilike, like, or, sql, getTableColumns } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { customerComplaints, serviceEngineers } from "@/db/schemas";
-import type {
-    AllotEngineerDto,
-    CreateCustomerComplaintDto,
-    UpdateCustomerComplaintDto,
-} from "./dto/customer.dto";
+import type { AllotEngineerDto, CreateCustomerComplaintDto, UpdateCustomerComplaintDto } from "./dto/customer.dto";
 
 type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
 type Executor = Tx | DbInstance;
@@ -28,20 +24,14 @@ export class CustomerService {
             .orderBy(desc(customerComplaints.ticketNo))
             .limit(1);
 
-        const seq = last?.ticketNo
-            ? (Number(last.ticketNo.split("/").pop()) || 0) + 1
-            : 1;
+        const seq = last?.ticketNo ? (Number(last.ticketNo.split("/").pop()) || 0) + 1 : 1;
 
         return `${prefix}${String(seq).padStart(3, "0")}`;
     }
 
     async list(search?: string) {
         const where = search
-            ? or(
-                  ilike(customerComplaints.name, `%${search}%`),
-                  ilike(customerComplaints.phone, `%${search}%`),
-                  ilike(customerComplaints.ticketNo, `%${search}%`),
-              )
+            ? or(ilike(customerComplaints.name, `%${search}%`), ilike(customerComplaints.phone, `%${search}%`), ilike(customerComplaints.ticketNo, `%${search}%`))
             : undefined;
 
         const engSubquery = this.db
@@ -65,21 +55,13 @@ export class CustomerService {
     }
 
     private async getByIdTx(tx: Executor, id: number) {
-        const [complaint] = await tx
-            .select()
-            .from(customerComplaints)
-            .where(eq(customerComplaints.id, id))
-            .limit(1);
+        const [complaint] = await tx.select().from(customerComplaints).where(eq(customerComplaints.id, id)).limit(1);
 
         if (!complaint) {
             throw new NotFoundException("Customer complaint not found");
         }
 
-        const engineers = await tx
-            .select()
-            .from(serviceEngineers)
-            .where(eq(serviceEngineers.complaintId, id))
-            .orderBy(serviceEngineers.id);
+        const engineers = await tx.select().from(serviceEngineers).where(eq(serviceEngineers.complaintId, id)).orderBy(serviceEngineers.id);
 
         return { ...complaint, engineers };
     }
@@ -129,11 +111,7 @@ export class CustomerService {
 
     async update(id: number, body: UpdateCustomerComplaintDto) {
         return this.db.transaction(async tx => {
-            const [existing] = await tx
-                .select({ id: customerComplaints.id })
-                .from(customerComplaints)
-                .where(eq(customerComplaints.id, id))
-                .limit(1);
+            const [existing] = await tx.select({ id: customerComplaints.id }).from(customerComplaints).where(eq(customerComplaints.id, id)).limit(1);
 
             if (!existing) {
                 throw new NotFoundException("Customer complaint not found");
@@ -178,11 +156,7 @@ export class CustomerService {
 
     async allotEngineer(id: number, body: AllotEngineerDto, userId?: number) {
         return this.db.transaction(async tx => {
-            const [existing] = await tx
-                .select({ id: customerComplaints.id })
-                .from(customerComplaints)
-                .where(eq(customerComplaints.id, id))
-                .limit(1);
+            const [existing] = await tx.select({ id: customerComplaints.id }).from(customerComplaints).where(eq(customerComplaints.id, id)).limit(1);
 
             if (!existing) {
                 throw new NotFoundException("Customer complaint not found");
@@ -207,11 +181,7 @@ export class CustomerService {
 
     async updateEngineer(complaintId: number, engineerId: number, body: AllotEngineerDto) {
         return this.db.transaction(async tx => {
-            const [existing] = await tx
-                .select({ id: serviceEngineers.id })
-                .from(serviceEngineers)
-                .where(eq(serviceEngineers.id, engineerId))
-                .limit(1);
+            const [existing] = await tx.select({ id: serviceEngineers.id }).from(serviceEngineers).where(eq(serviceEngineers.id, engineerId)).limit(1);
 
             if (!existing) {
                 throw new NotFoundException("Service engineer not found");
@@ -233,11 +203,7 @@ export class CustomerService {
 
     async remove(id: number) {
         await this.db.transaction(async tx => {
-            const [existing] = await tx
-                .select({ id: customerComplaints.id })
-                .from(customerComplaints)
-                .where(eq(customerComplaints.id, id))
-                .limit(1);
+            const [existing] = await tx.select({ id: customerComplaints.id }).from(customerComplaints).where(eq(customerComplaints.id, id)).limit(1);
 
             if (!existing) {
                 throw new NotFoundException("Customer complaint not found");

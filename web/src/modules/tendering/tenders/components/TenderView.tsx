@@ -1,25 +1,25 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { FileText, ExternalLink, Download } from 'lucide-react';
-import { type TenderInfoWithNames, parseTenderDocuments } from '../helpers/tenderInfo.types';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { fileUploadService } from '@/services/api/file-upload.service';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { FileText, ExternalLink, Download } from "lucide-react";
+import { type TenderInfoWithNames, parseTenderDocuments } from "../helpers/tenderInfo.types";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { fileUploadService } from "@/services/api/file-upload.service";
 
-import { useTender } from '@/hooks/api/useTenders';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { InfoSheetView } from '@/modules/tendering/info-sheet/components/InfoSheetView';
-import { TenderApprovalView } from '@/modules/tendering/tender-approval/components/TenderApprovalView';
-import { SubmitQueryView } from '@/modules/tendering/submit-queries/components/SubmitQueryView';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { useTenderApproval } from '@/hooks/api/useTenderApprovals';
-import { useRequestExtensionByTender } from '@/hooks/api/useRequestExtension';
-import { useSubmitQueryByTender } from '@/hooks/api/useSubmitQuery';
-import RequestExtensionView from '../../request-extension/components/RequestExtensionView';
+import { useTender } from "@/hooks/api/useTenders";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { InfoSheetView } from "@/modules/tendering/info-sheet/components/InfoSheetView";
+import { TenderApprovalView } from "@/modules/tendering/tender-approval/components/TenderApprovalView";
+import { SubmitQueryView } from "@/modules/tendering/submit-queries/components/SubmitQueryView";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { useTenderApproval } from "@/hooks/api/useTenderApprovals";
+import { useRequestExtensionByTender } from "@/hooks/api/useRequestExtension";
+import { useSubmitQueryByTender } from "@/hooks/api/useSubmitQuery";
+import RequestExtensionView from "../../request-extension/components/RequestExtensionView";
 
 interface TenderViewProps {
     tender?: TenderInfoWithNames | null;
@@ -91,22 +91,16 @@ const getTenderDocumentItems = (documentsJson: string | null | undefined): Tende
     return items;
 };
 
-
 /**
  * Extract filename from file path
  */
 const getFileName = (filePath: string): string => {
     // Handle paths like "tender-documents/filename.pdf" or just "filename.pdf"
-    const parts = filePath.split('/');
+    const parts = filePath.split("/");
     return parts[parts.length - 1] || filePath;
 };
 
-export function TenderView({
-    tender: manualTender,
-    tenderId,
-    isLoading: manualLoading = false,
-    className = '',
-}: TenderViewProps) {
+export function TenderView({ tender: manualTender, tenderId, isLoading: manualLoading = false, className = "" }: TenderViewProps) {
     const { data: tenderData, isLoading: queryLoading } = useTender(Number(tenderId));
 
     const tender = manualTender || tenderData;
@@ -148,40 +142,24 @@ export function TenderView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                Tender No
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold w-1/4">
-                                {tender?.tenderNo || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                Status
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Tender No</TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{tender?.tenderNo || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Status</TableCell>
                             <TableCell className="w-1/4">
-                                <Badge variant="outline">{tender?.statusName || '—'}</Badge>
+                                <Badge variant="outline">{tender?.statusName || "—"}</Badge>
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Tender Name
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Name</TableCell>
                             <TableCell className="text-sm" colSpan={3}>
-                                {tender?.tenderName || '—'}
+                                {tender?.tenderName || "—"}
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Organization
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {tender?.organizationName || tender?.organizationAcronym || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Item
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {tender?.itemName || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Organization</TableCell>
+                            <TableCell className="text-sm">{tender?.organizationName || tender?.organizationAcronym || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Item</TableCell>
+                            <TableCell className="text-sm">{tender?.itemName || "—"}</TableCell>
                         </TableRow>
 
                         {/* Financial Information */}
@@ -191,32 +169,16 @@ export function TenderView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Tender Value (GST Inclusive)
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold">
-                                {formatINR(tender?.gstValues ?? 0)}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Tender Fee
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold">
-                                {formatINR(tender?.tenderFees ?? 0)}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Value (GST Inclusive)</TableCell>
+                            <TableCell className="text-sm font-semibold">{formatINR(tender?.gstValues ?? 0)}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Fee</TableCell>
+                            <TableCell className="text-sm font-semibold">{formatINR(tender?.tenderFees ?? 0)}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                EMD
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold">
-                                {formatINR(tender?.emd ?? 0)}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Due Date & Time
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {formatDateTime(tender?.dueDate)}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">EMD</TableCell>
+                            <TableCell className="text-sm font-semibold">{formatINR(tender?.emd ?? 0)}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Due Date & Time</TableCell>
+                            <TableCell className="text-sm">{formatDateTime(tender?.dueDate)}</TableCell>
                         </TableRow>
 
                         {/* Assignment & Location */}
@@ -226,43 +188,29 @@ export function TenderView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Team Member
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Team Member</TableCell>
+                            <TableCell className="text-sm">{tender?.teamMemberName || <span className="text-muted-foreground italic">Unassigned</span>}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Location</TableCell>
                             <TableCell className="text-sm">
-                                {tender?.teamMemberName || (
-                                    <span className="text-muted-foreground italic">Unassigned</span>
-                                )}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Location
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {tender?.locationName || '—'} <span className='text-gray-400'>({tender?.locationState})</span>
+                                {tender?.locationName || "—"} <span className="text-gray-400">({tender?.locationState})</span>
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Website
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Website</TableCell>
                             <TableCell className="text-sm" colSpan={3}>
-                                {tender?.websiteLink ? (() => {
-                                    const url = tender?.websiteLink.startsWith('http://') || tender?.websiteLink.startsWith('https://')
-                                        ? tender?.websiteLink
-                                        : `https://${tender?.websiteLink}`;
-                                    return (
-                                        <a
-                                            href={url}
-                                            target='_blank'
-                                            rel='noopener noreferrer'
-                                            className='hover:text-primary underline'
-                                        >
-                                            {tender?.websiteName || tender?.websiteLink.replace(/^https?:\/\//i, "")}
-                                        </a>
-                                    );
-                                })() : (
-                                    '—'
-                                )}
+                                {tender?.websiteLink
+                                    ? (() => {
+                                          const url =
+                                              tender?.websiteLink.startsWith("http://") || tender?.websiteLink.startsWith("https://")
+                                                  ? tender?.websiteLink
+                                                  : `https://${tender?.websiteLink}`;
+                                          return (
+                                              <a href={url} target="_blank" rel="noopener noreferrer" className="hover:text-primary underline">
+                                                  {tender?.websiteName || tender?.websiteLink.replace(/^https?:\/\//i, "")}
+                                              </a>
+                                          );
+                                      })()
+                                    : "—"}
                             </TableCell>
                         </TableRow>
 
@@ -275,9 +223,7 @@ export function TenderView({
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Remarks
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Remarks</TableCell>
                                     <TableCell className="text-sm break-words" colSpan={3}>
                                         {tender?.remarks}
                                     </TableCell>
@@ -301,9 +247,7 @@ export function TenderView({
                                                     <Badge variant="outline" className={`text-[10px] px-1.5 py-0 font-medium ${doc.badgeClass}`}>
                                                         {doc.badgeText}
                                                     </Badge>
-                                                    <span className="text-[10px] text-muted-foreground uppercase font-mono">
-                                                        {doc.filePath.split('.').pop() || 'FILE'}
-                                                    </span>
+                                                    <span className="text-[10px] text-muted-foreground uppercase font-mono">{doc.filePath.split(".").pop() || "FILE"}</span>
                                                 </div>
                                                 <div className="flex items-start gap-2 overflow-hidden my-1">
                                                     <FileText className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
@@ -311,9 +255,7 @@ export function TenderView({
                                                         <span className="font-medium text-sm truncate" title={getFileName(doc.filePath)}>
                                                             {getFileName(doc.filePath)}
                                                         </span>
-                                                        <span className="text-xs text-muted-foreground truncate">
-                                                            {doc.categoryLabel}
-                                                        </span>
+                                                        <span className="text-xs text-muted-foreground truncate">{doc.categoryLabel}</span>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-auto pt-1 border-t">
@@ -321,7 +263,7 @@ export function TenderView({
                                                         variant="ghost"
                                                         size="sm"
                                                         className="flex-1 h-7 text-xs gap-1"
-                                                        onClick={() => window.open(fileUploadService.getFileUrl(doc.filePath), '_blank')}
+                                                        onClick={() => window.open(fileUploadService.getFileUrl(doc.filePath), "_blank")}
                                                         title="Open file"
                                                     >
                                                         <ExternalLink className="h-3.5 w-3.5" /> View
@@ -331,7 +273,7 @@ export function TenderView({
                                                         size="sm"
                                                         className="flex-1 h-7 text-xs gap-1"
                                                         onClick={() => {
-                                                            const a = document.createElement('a');
+                                                            const a = document.createElement("a");
                                                             a.href = fileUploadService.getFileUrl(doc.filePath);
                                                             a.download = getFileName(doc.filePath);
                                                             a.click();
@@ -379,10 +321,7 @@ export function TenderDetailsSection({ tenderId }: { tenderId: number | null }) 
     return (
         <div className="space-y-6">
             {tenderWithRelations ? (
-                <TenderView
-                    tender={tenderWithRelations}
-                    isLoading={tenderLoading || approvalLoading}
-                />
+                <TenderView tender={tenderWithRelations} isLoading={tenderLoading || approvalLoading} />
             ) : (
                 <Alert>
                     <AlertCircle className="h-4 w-4" />
@@ -394,19 +333,13 @@ export function TenderDetailsSection({ tenderId }: { tenderId: number | null }) 
             <InfoSheetView infoSheet={infoSheet} isLoading={infoSheetLoading} />
 
             {/* Tender Approval Section */}
-            {tenderWithRelations && (
-                <TenderApprovalView tender={tenderWithRelations} isLoading={tenderLoading || approvalLoading} />
-            )}
+            {tenderWithRelations && <TenderApprovalView tender={tenderWithRelations} isLoading={tenderLoading || approvalLoading} />}
 
             {/* Request Extension Section */}
-            {requestExt && (
-                <RequestExtensionView data={requestExt} isLoading={requestExtLoading} error={requestExtError} />
-            )}
+            {requestExt && <RequestExtensionView data={requestExt} isLoading={requestExtLoading} error={requestExtError} />}
 
             {/* Submit Query Section */}
-            {submitQuery && (
-                <SubmitQueryView data={submitQuery} isLoading={submitQueryLoading} error={submitQueryError} />
-            )}
+            {submitQuery && <SubmitQueryView data={submitQuery} isLoading={submitQueryLoading} error={submitQueryError} />}
         </div>
     );
 }

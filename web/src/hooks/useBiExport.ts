@@ -1,6 +1,6 @@
-import { useState, useCallback, useMemo } from 'react';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import { useState, useCallback, useMemo } from "react";
+import * as XLSX from "xlsx";
+import { saveAs } from "file-saver";
 
 interface TabConfig {
     key: string;
@@ -21,61 +21,58 @@ interface UseBiExportConfig {
 }
 
 export function useBiExport(config: UseBiExportConfig) {
-    const [exportTab, setExportTab] = useState<string>('');
+    const [exportTab, setExportTab] = useState<string>("");
     const [exporting, setExporting] = useState(false);
 
-    const exportOptions = useMemo(() => [
-        ...config.tabsConfig.map(t => ({ value: t.key, label: t.name })),
-        { value: 'all', label: 'All' },
-    ], [config.tabsConfig]);
+    const exportOptions = useMemo(() => [...config.tabsConfig.map(t => ({ value: t.key, label: t.name })), { value: "all", label: "All" }], [config.tabsConfig]);
 
-    const fetchAllRows = useCallback(async (tab: string): Promise<any[]> => {
-        if (config.getExportDataFn) {
-            if (tab === 'all') {
-                const results = await Promise.all(
-                    config.tabsConfig.map(t =>
-                        config.getExportDataFn!({ tab: t.key })
-                            .then(res => (res.data || []).map(r => ({ ...r, _tab: t.name })))
-                    )
-                );
-                return results.flat();
+    const fetchAllRows = useCallback(
+        async (tab: string): Promise<any[]> => {
+            if (config.getExportDataFn) {
+                if (tab === "all") {
+                    const results = await Promise.all(
+                        config.tabsConfig.map(t => config.getExportDataFn!({ tab: t.key }).then(res => (res.data || []).map(r => ({ ...r, _tab: t.name }))))
+                    );
+                    return results.flat();
+                }
+                const res = await config.getExportDataFn({ tab });
+                return res.data || [];
             }
-            const res = await config.getExportDataFn({ tab });
-            return res.data || [];
-        }
-        if (tab === 'all') {
+            if (tab === "all") {
+                const allRows: any[] = [];
+                for (const t of config.tabsConfig) {
+                    let page = 1;
+                    const limit = 100;
+                    let total = 0;
+                    const tabRows: any[] = [];
+                    do {
+                        const data = await config.getAllFn({ tab: t.key, page, limit });
+                        const newRows = data.data || [];
+                        if (newRows.length === 0) break;
+                        tabRows.push(...newRows);
+                        total = data.meta?.total || tabRows.length;
+                        page++;
+                    } while (tabRows.length < total);
+                    allRows.push(...tabRows.map(r => ({ ...r, _tab: t.name })));
+                }
+                return allRows;
+            }
             const allRows: any[] = [];
-            for (const t of config.tabsConfig) {
-                let page = 1;
-                const limit = 100;
-                let total = 0;
-                const tabRows: any[] = [];
-                do {
-                    const data = await config.getAllFn({ tab: t.key, page, limit });
-                    const newRows = data.data || [];
-                    if (newRows.length === 0) break;
-                    tabRows.push(...newRows);
-                    total = data.meta?.total || tabRows.length;
-                    page++;
-                } while (tabRows.length < total);
-                allRows.push(...tabRows.map(r => ({ ...r, _tab: t.name })));
-            }
+            let page = 1;
+            const limit = 100;
+            let total = 0;
+            do {
+                const data = await config.getAllFn({ tab: tab as any, page, limit });
+                const newRows = data.data || [];
+                if (newRows.length === 0) break;
+                allRows.push(...newRows);
+                total = data.meta?.total || allRows.length;
+                page++;
+            } while (allRows.length < total);
             return allRows;
-        }
-        const allRows: any[] = [];
-        let page = 1;
-        const limit = 100;
-        let total = 0;
-        do {
-            const data = await config.getAllFn({ tab: tab as any, page, limit });
-            const newRows = data.data || [];
-            if (newRows.length === 0) break;
-            allRows.push(...newRows);
-            total = data.meta?.total || allRows.length;
-            page++;
-        } while (allRows.length < total);
-        return allRows;
-    }, [config.getAllFn, config.tabsConfig, config.getExportDataFn]);
+        },
+        [config.getAllFn, config.tabsConfig, config.getExportDataFn]
+    );
 
     const handleExport = useCallback(async () => {
         if (!exportTab) return;
@@ -85,7 +82,7 @@ export function useBiExport(config: UseBiExportConfig) {
             if (rows.length === 0) return;
 
             const isPendingTab = exportTab === config.pendingTabKey;
-            const isAllTab = exportTab === 'all';
+            const isAllTab = exportTab === "all";
 
             let exportRows: Record<string, any>[];
 
@@ -119,11 +116,11 @@ export function useBiExport(config: UseBiExportConfig) {
 
             const ws = XLSX.utils.json_to_sheet(exportRows);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, isAllTab ? 'All Data' : exportTab);
-            const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            XLSX.utils.book_append_sheet(wb, ws, isAllTab ? "All Data" : exportTab);
+            const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
             saveAs(new Blob([buf]), `${config.filenamePrefix}_${exportTab}_${new Date().toISOString().slice(0, 10)}.xlsx`);
         } catch (err) {
-            console.error('Export failed:', err);
+            console.error("Export failed:", err);
         } finally {
             setExporting(false);
         }

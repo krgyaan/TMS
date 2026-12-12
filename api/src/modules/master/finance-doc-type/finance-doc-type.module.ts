@@ -6,4 +6,4 @@ import { FinanceDocTypeController } from "./finance-doc-type.controller";
     controllers: [FinanceDocTypeController],
     providers: [FinanceDocTypeService],
 })
-export class FinanceDocTypeModule { }
+export class FinanceDocTypeModule {}

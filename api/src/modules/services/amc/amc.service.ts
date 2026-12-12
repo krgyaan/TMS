@@ -2,23 +2,8 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq, and, isNull, isNotNull, asc, inArray, sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import {
-    amcs,
-    amcSites,
-    amcContacts,
-    amcProducts,
-    amcServices,
-    amcBills,
-} from "@/db/schemas";
-import type {
-    AmcProductDto,
-    AmcServiceEngineerDto,
-    AmcSiteContactDto,
-    AmcSiteDto,
-    CreateAmcDto,
-    UpdateAmcDto,
-    VariableBillItemDto,
-} from "./dto/amc.dto";
+import { amcs, amcSites, amcContacts, amcProducts, amcServices, amcBills } from "@/db/schemas";
+import type { AmcProductDto, AmcServiceEngineerDto, AmcSiteContactDto, AmcSiteDto, CreateAmcDto, UpdateAmcDto, VariableBillItemDto } from "./dto/amc.dto";
 
 type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
 
@@ -54,15 +39,9 @@ export class AmcService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async list(projectId?: number) {
-        const where = projectId
-            ? and(eq(amcs.projectId, projectId), isNull(amcs.deletedAt))
-            : isNull(amcs.deletedAt);
+        const where = projectId ? and(eq(amcs.projectId, projectId), isNull(amcs.deletedAt)) : isNull(amcs.deletedAt);
 
-        const amcRows = await this.db
-            .select()
-            .from(amcs)
-            .where(where)
-            .orderBy(asc(amcs.id));
+        const amcRows = await this.db.select().from(amcs).where(where).orderBy(asc(amcs.id));
 
         if (!amcRows.length) {
             return [];
@@ -71,31 +50,11 @@ export class AmcService {
         const ids = amcRows.map(amc => amc.id);
 
         const [sites, products, contacts, services, bills] = await Promise.all([
-            this.db
-                .select()
-                .from(amcSites)
-                .where(inArray(amcSites.amcId, ids))
-                .orderBy(asc(amcSites.id)),
-            this.db
-                .select()
-                .from(amcProducts)
-                .where(inArray(amcProducts.amcId, ids))
-                .orderBy(asc(amcProducts.id)),
-            this.db
-                .select()
-                .from(amcContacts)
-                .where(inArray(amcContacts.amcId, ids))
-                .orderBy(asc(amcContacts.id)),
-            this.db
-                .select()
-                .from(amcServices)
-                .where(inArray(amcServices.amcId, ids))
-                .orderBy(asc(amcServices.serviceDueDate)),
-            this.db
-                .select()
-                .from(amcBills)
-                .where(inArray(amcBills.amcId, ids))
-                .orderBy(asc(amcBills.billDueDate)),
+            this.db.select().from(amcSites).where(inArray(amcSites.amcId, ids)).orderBy(asc(amcSites.id)),
+            this.db.select().from(amcProducts).where(inArray(amcProducts.amcId, ids)).orderBy(asc(amcProducts.id)),
+            this.db.select().from(amcContacts).where(inArray(amcContacts.amcId, ids)).orderBy(asc(amcContacts.id)),
+            this.db.select().from(amcServices).where(inArray(amcServices.amcId, ids)).orderBy(asc(amcServices.serviceDueDate)),
+            this.db.select().from(amcBills).where(inArray(amcBills.amcId, ids)).orderBy(asc(amcBills.billDueDate)),
         ]);
 
         const engineerRows = contacts.filter(contact => contact.source === CONTACT_SOURCE.engineer);
@@ -128,31 +87,11 @@ export class AmcService {
         }
 
         const [sites, products, contacts, services, bills] = await Promise.all([
-            this.db
-                .select()
-                .from(amcSites)
-                .where(eq(amcSites.amcId, id))
-                .orderBy(asc(amcSites.id)),
-            this.db
-                .select()
-                .from(amcProducts)
-                .where(eq(amcProducts.amcId, id))
-                .orderBy(asc(amcProducts.id)),
-            this.db
-                .select()
-                .from(amcContacts)
-                .where(eq(amcContacts.amcId, id))
-                .orderBy(asc(amcContacts.id)),
-            this.db
-                .select()
-                .from(amcServices)
-                .where(eq(amcServices.amcId, id))
-                .orderBy(asc(amcServices.serviceDueDate)),
-            this.db
-                .select()
-                .from(amcBills)
-                .where(eq(amcBills.amcId, id))
-                .orderBy(asc(amcBills.billDueDate)),
+            this.db.select().from(amcSites).where(eq(amcSites.amcId, id)).orderBy(asc(amcSites.id)),
+            this.db.select().from(amcProducts).where(eq(amcProducts.amcId, id)).orderBy(asc(amcProducts.id)),
+            this.db.select().from(amcContacts).where(eq(amcContacts.amcId, id)).orderBy(asc(amcContacts.id)),
+            this.db.select().from(amcServices).where(eq(amcServices.amcId, id)).orderBy(asc(amcServices.serviceDueDate)),
+            this.db.select().from(amcBills).where(eq(amcBills.amcId, id)).orderBy(asc(amcBills.billDueDate)),
         ]);
 
         const siteContacts = contacts.filter(contact => contact.source === CONTACT_SOURCE.site);
@@ -229,9 +168,7 @@ export class AmcService {
         const effBillFrequency = dto.billFrequency ?? existing.billFrequency;
         const effBillType = dto.billType ?? existing.billType;
         const effBillValue = dto.billValue !== undefined ? dto.billValue : existing.billValue;
-        const effVariableBills = dto.variableBills !== undefined
-            ? dto.variableBills
-            : (existing.variableBills as VariableBillItemDto[] | null);
+        const effVariableBills = dto.variableBills !== undefined ? dto.variableBills : (existing.variableBills as VariableBillItemDto[] | null);
 
         await this.db.transaction(async tx => {
             const patch: Record<string, unknown> = {};
@@ -256,16 +193,9 @@ export class AmcService {
             if (dto.products !== undefined) await this.replaceProducts(tx, id, dto.products);
             if (dto.serviceEngineers !== undefined) await this.replaceServiceEngineers(tx, id, dto.serviceEngineers);
 
-            const scheduleChanged = [
-                dto.amcStartDate,
-                dto.amcEndDate,
-                dto.serviceFrequency,
-                dto.billFrequency,
-                dto.billType,
-                dto.billValue,
-                dto.variableBills,
-                dto.sites,
-            ].some(value => value !== undefined);
+            const scheduleChanged = [dto.amcStartDate, dto.amcEndDate, dto.serviceFrequency, dto.billFrequency, dto.billType, dto.billValue, dto.variableBills, dto.sites].some(
+                value => value !== undefined
+            );
 
             if (scheduleChanged && (await this.canRegenerate(tx, id))) {
                 await tx.delete(amcServices).where(eq(amcServices.amcId, id));
@@ -293,10 +223,7 @@ export class AmcService {
                 .limit(1);
 
             if (firstPending) {
-                await tx
-                    .update(amcs)
-                    .set({ nextServiceDue: firstPending.serviceDueDate })
-                    .where(eq(amcs.id, id));
+                await tx.update(amcs).set({ nextServiceDue: firstPending.serviceDueDate }).where(eq(amcs.id, id));
             }
         });
 
@@ -305,10 +232,7 @@ export class AmcService {
 
     async remove(id: number) {
         await this.ensureExists(id);
-        await this.db
-            .update(amcs)
-            .set({ deletedAt: new Date() })
-            .where(eq(amcs.id, id));
+        await this.db.update(amcs).set({ deletedAt: new Date() }).where(eq(amcs.id, id));
         return { id, deleted: true };
     }
 
@@ -338,11 +262,9 @@ export class AmcService {
             billType: string;
             billValue: string | null;
             variableBills: VariableBillItemDto[] | null;
-        },
+        }
     ): string | null {
-        const entry = opts.variableBills?.find(
-            item => item.date === billDueDate || item.label === billDueDate,
-        );
+        const entry = opts.variableBills?.find(item => item.date === billDueDate || item.label === billDueDate);
 
         if (entry?.amount != null) {
             return String(entry.amount);
@@ -355,12 +277,7 @@ export class AmcService {
         return null;
     }
 
-    private billForService(
-        billDueDates: string[],
-        billsBySiteAndDue: Map<string, number>,
-        serviceDueDate: string,
-        siteId: number,
-    ): number | null {
+    private billForService(billDueDates: string[], billsBySiteAndDue: Map<string, number>, serviceDueDate: string, siteId: number): number | null {
         for (const due of billDueDates) {
             if (serviceDueDate <= due) {
                 return billsBySiteAndDue.get(`${siteId}:${due}`) ?? null;
@@ -381,7 +298,7 @@ export class AmcService {
             billValue: string | null;
             variableBills: VariableBillItemDto[] | null;
             siteIds: number[];
-        },
+        }
     ) {
         if (!opts.siteIds.length) {
             return;
@@ -429,12 +346,7 @@ export class AmcService {
         const [doneService] = await tx
             .select({ id: amcServices.id })
             .from(amcServices)
-            .where(
-                and(
-                    eq(amcServices.amcId, amcId),
-                    eq(amcServices.status, SERVICE_DONE_STATUS),
-                ),
-            )
+            .where(and(eq(amcServices.amcId, amcId), eq(amcServices.status, SERVICE_DONE_STATUS)))
             .limit(1);
 
         if (doneService) {
@@ -451,11 +363,7 @@ export class AmcService {
     }
 
     private async siteIdsOf(tx: Tx, amcId: number): Promise<number[]> {
-        const sites = await tx
-            .select({ id: amcSites.id })
-            .from(amcSites)
-            .where(eq(amcSites.amcId, amcId))
-            .orderBy(asc(amcSites.id));
+        const sites = await tx.select({ id: amcSites.id }).from(amcSites).where(eq(amcSites.amcId, amcId)).orderBy(asc(amcSites.id));
 
         return sites.map(site => site.id);
     }
@@ -472,25 +380,19 @@ export class AmcService {
         }
     }
 
-    private async replaceSites(
-        tx: Tx,
-        amcId: number,
-        sites: AmcSiteDto[],
-    ): Promise<number[]> {
-        const existingSites = await tx
-            .select({ id: amcSites.id })
-            .from(amcSites)
-            .where(eq(amcSites.amcId, amcId));
+    private async replaceSites(tx: Tx, amcId: number, sites: AmcSiteDto[]): Promise<number[]> {
+        const existingSites = await tx.select({ id: amcSites.id }).from(amcSites).where(eq(amcSites.amcId, amcId));
 
         if (existingSites.length) {
-            await tx
-                .delete(amcContacts)
-                .where(
-                    and(
-                        inArray(amcContacts.amcSiteId, existingSites.map(site => site.id)),
-                        eq(amcContacts.source, CONTACT_SOURCE.site),
+            await tx.delete(amcContacts).where(
+                and(
+                    inArray(
+                        amcContacts.amcSiteId,
+                        existingSites.map(site => site.id)
                     ),
-                );
+                    eq(amcContacts.source, CONTACT_SOURCE.site)
+                )
+            );
         }
         await tx.delete(amcSites).where(eq(amcSites.amcId, amcId));
 
@@ -515,20 +417,8 @@ export class AmcService {
         return insertedSiteIds;
     }
 
-    private async replaceSiteContacts(
-        tx: Tx,
-        amcId: number,
-        amcSiteId: number,
-        contacts: AmcSiteContactDto[],
-    ) {
-        await tx
-            .delete(amcContacts)
-            .where(
-                and(
-                    eq(amcContacts.amcSiteId, amcSiteId),
-                    eq(amcContacts.source, CONTACT_SOURCE.site),
-                ),
-            );
+    private async replaceSiteContacts(tx: Tx, amcId: number, amcSiteId: number, contacts: AmcSiteContactDto[]) {
+        await tx.delete(amcContacts).where(and(eq(amcContacts.amcSiteId, amcSiteId), eq(amcContacts.source, CONTACT_SOURCE.site)));
 
         if (contacts.length) {
             await tx.insert(amcContacts).values(
@@ -540,16 +430,12 @@ export class AmcService {
                     organization: contact.organization ?? null,
                     mobile: contact.mobile,
                     email: contact.email ?? null,
-                })),
+                }))
             );
         }
     }
 
-    private async replaceProducts(
-        tx: Tx,
-        amcId: number,
-        products: AmcProductDto[],
-    ) {
+    private async replaceProducts(tx: Tx, amcId: number, products: AmcProductDto[]) {
         await tx.delete(amcProducts).where(eq(amcProducts.amcId, amcId));
 
         if (products.length) {
@@ -562,24 +448,13 @@ export class AmcService {
                     model: product.model ?? null,
                     serialNo: product.serialNo ?? null,
                     quantity: product.quantity ?? 1,
-                })),
+                }))
             );
         }
     }
 
-    private async replaceServiceEngineers(
-        tx: Tx,
-        amcId: number,
-        engineers: AmcServiceEngineerDto[],
-    ) {
-        await tx
-            .delete(amcContacts)
-            .where(
-                and(
-                    eq(amcContacts.amcId, amcId),
-                    eq(amcContacts.source, CONTACT_SOURCE.engineer),
-                ),
-            );
+    private async replaceServiceEngineers(tx: Tx, amcId: number, engineers: AmcServiceEngineerDto[]) {
+        await tx.delete(amcContacts).where(and(eq(amcContacts.amcId, amcId), eq(amcContacts.source, CONTACT_SOURCE.engineer)));
 
         if (engineers.length) {
             await tx.insert(amcContacts).values(
@@ -591,7 +466,7 @@ export class AmcService {
                     organization: engineer.organization ?? null,
                     mobile: engineer.mobile,
                     email: engineer.email ?? null,
-                })),
+                }))
             );
         }
     }

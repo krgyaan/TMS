@@ -16,37 +16,20 @@ import { SelectField } from "@/components/form/SelectField";
 import { FileUploader } from "@/components/file-upload";
 
 import { useUsers } from "@/hooks/api/useUsers";
-import {
-    useCreateCourier,
-    useUpdateCourier,
-} from "@/hooks/api/useCourier";
-import {
-    CourierFormSchema,
-    type CourierFormValues,
-} from "@/modules/shared/courier/helpers/courier.schema";
-import {
-    buildCourierDefaultValues,
-    mapCourierFormToCreate,
-    mapCourierFormToUpdate,
-    mapCourierToForm,
-} from "@/modules/shared/courier/helpers/courier.mappers";
+import { useCreateCourier, useUpdateCourier } from "@/hooks/api/useCourier";
+import { CourierFormSchema, type CourierFormValues } from "@/modules/shared/courier/helpers/courier.schema";
+import { buildCourierDefaultValues, mapCourierFormToCreate, mapCourierFormToUpdate, mapCourierToForm } from "@/modules/shared/courier/helpers/courier.mappers";
 import { COURIER_STATUS_OPTIONS, isCourierPrivileged } from "@/modules/shared/courier/helpers/courier.constants";
 import type { Courier } from "@/modules/shared/courier/helpers/courier.types";
 import { fileUploadService } from "@/services/api/file-upload.service";
 
-const docUrl = (doc: string): string =>
-    doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`;
+const docUrl = (doc: string): string => (doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`);
 
 const ExistingDocLink = ({ path, label }: { path: string | null | undefined; label: string }) => {
     if (!path) return null;
 
     return (
-        <a
-            href={docUrl(path)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        >
+        <a href={docUrl(path)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
             <FileText className="h-3 w-3" />
             {label}
         </a>
@@ -75,10 +58,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
     const [files, setFiles] = useState<string[]>([]);
     const hasSubmittedRef = useRef(false);
 
-    const initialValues = useMemo(
-        () => (mode === "edit" ? mapCourierToForm(existingData) : buildCourierDefaultValues()),
-        [mode, existingData]
-    );
+    const initialValues = useMemo(() => (mode === "edit" ? mapCourierToForm(existingData) : buildCourierDefaultValues()), [mode, existingData]);
 
     const form = useForm<CourierFormValues>({
         resolver: zodResolver(CourierFormSchema) as Resolver<CourierFormValues>,
@@ -129,14 +109,9 @@ export function CourierForm({ mode, courierId, existingData, title, description,
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {title ?? (mode === "create" ? "New Courier Request" : "Edit Courier")}
-                        </CardTitle>
+                        <CardTitle>{title ?? (mode === "create" ? "New Courier Request" : "Edit Courier")}</CardTitle>
                         <CardDescription className="mt-2">
-                            {description ??
-                                (mode === "create"
-                                    ? "Fill in the details below to create a new courier dispatch request"
-                                    : "Update the courier request details")}
+                            {description ?? (mode === "create" ? "Fill in the details below to create a new courier dispatch request" : "Update the courier request details")}
                         </CardDescription>
                     </div>
                     <CardAction>
@@ -196,14 +171,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                 />
 
                                 <FieldWrapper control={form.control} name="delDate" label="Expected Delivery Date">
-                                    {field => (
-                                        <Input
-                                            {...field}
-                                            type="date"
-                                            min={mode === "create" ? new Date().toISOString().split("T")[0] : undefined}
-                                            disabled={isSubmitting}
-                                        />
-                                    )}
+                                    {field => <Input {...field} type="date" min={mode === "create" ? new Date().toISOString().split("T")[0] : undefined} disabled={isSubmitting} />}
                                 </FieldWrapper>
 
                                 <SelectField
@@ -239,9 +207,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                             valueType="number"
                                         />
                                         <FieldWrapper control={form.control} name="trackingNumber" label="Tracking Number">
-                                            {field => (
-                                                <Input {...field} value={field.value ?? ""} placeholder="Enter tracking number" disabled={isSubmitting} />
-                                            )}
+                                            {field => <Input {...field} value={field.value ?? ""} placeholder="Enter tracking number" disabled={isSubmitting} />}
                                         </FieldWrapper>
                                         <SelectField
                                             control={form.control}
@@ -266,19 +232,13 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                     </h4>
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                                         <FieldWrapper control={form.control} name="courierProvider" label="Courier Provider">
-                                            {field => (
-                                                <Input {...field} value={field.value ?? ""} placeholder="e.g., BlueDart, DTDC, FedEx" disabled={isSubmitting} />
-                                            )}
+                                            {field => <Input {...field} value={field.value ?? ""} placeholder="e.g., BlueDart, DTDC, FedEx" disabled={isSubmitting} />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="pickupDate" label="Pickup Date & Time">
-                                            {field => (
-                                                <Input {...field} value={field.value ?? ""} type="datetime-local" disabled={isSubmitting} />
-                                            )}
+                                            {field => <Input {...field} value={field.value ?? ""} type="datetime-local" disabled={isSubmitting} />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="docketNo" label="Docket No">
-                                            {field => (
-                                                <Input {...field} value={field.value ?? ""} placeholder="Enter docket/AWB number" disabled={isSubmitting} />
-                                            )}
+                                            {field => <Input {...field} value={field.value ?? ""} placeholder="Enter docket/AWB number" disabled={isSubmitting} />}
                                         </FieldWrapper>
                                     </div>
                                     <div className="space-y-2">
@@ -287,15 +247,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                         </p>
                                         <ExistingDocLink path={existingData?.docketSlip} label="View current docket slip" />
                                         <FieldWrapper control={form.control} name="docketSlip" label="">
-                                            {field => (
-                                                <FileUploader
-                                                    context="courier"
-                                                    value={field.value ?? []}
-                                                    onChange={field.onChange}
-                                                    disabled={isSubmitting}
-                                                    maxFiles={1}
-                                                />
-                                            )}
+                                            {field => <FileUploader context="courier" value={field.value ?? []} onChange={field.onChange} disabled={isSubmitting} maxFiles={1} />}
                                         </FieldWrapper>
                                     </div>
                                 </div>
@@ -307,9 +259,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                     </h4>
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                                         <FieldWrapper control={form.control} name="deliveryDate" label="Delivery Date & Time">
-                                            {field => (
-                                                <Input {...field} value={field.value ?? ""} type="datetime-local" disabled={isSubmitting} />
-                                            )}
+                                            {field => <Input {...field} value={field.value ?? ""} type="datetime-local" disabled={isSubmitting} />}
                                         </FieldWrapper>
                                         <SelectField
                                             control={form.control}
@@ -329,15 +279,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                         </p>
                                         <ExistingDocLink path={existingData?.deliveryPod} label="View current POD" />
                                         <FieldWrapper control={form.control} name="deliveryPod" label="">
-                                            {field => (
-                                                <FileUploader
-                                                    context="courier"
-                                                    value={field.value ?? []}
-                                                    onChange={field.onChange}
-                                                    disabled={isSubmitting}
-                                                    maxFiles={1}
-                                                />
-                                            )}
+                                            {field => <FileUploader context="courier" value={field.value ?? []} onChange={field.onChange} disabled={isSubmitting} maxFiles={1} />}
                                         </FieldWrapper>
                                     </div>
                                 </div>
@@ -352,22 +294,10 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                                 </p>
                                 {mode === "edit" ? (
                                     <FieldWrapper control={form.control} name="courierDocs" label="">
-                                        {field => (
-                                            <FileUploader
-                                                context="courier"
-                                                value={field.value ?? []}
-                                                onChange={field.onChange}
-                                                disabled={isSubmitting}
-                                            />
-                                        )}
+                                        {field => <FileUploader context="courier" value={field.value ?? []} onChange={field.onChange} disabled={isSubmitting} />}
                                     </FieldWrapper>
                                 ) : (
-                                    <FileUploader
-                                        context="courier"
-                                        value={files}
-                                        onChange={setFiles}
-                                        disabled={isSubmitting}
-                                    />
+                                    <FileUploader context="courier" value={files} onChange={setFiles} disabled={isSubmitting} />
                                 )}
                             </div>
                         )}
@@ -376,12 +306,7 @@ export function CourierForm({ mode, courierId, existingData, title, description,
                             <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset(initialValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>

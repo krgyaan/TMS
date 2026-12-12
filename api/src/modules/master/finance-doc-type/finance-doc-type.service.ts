@@ -8,7 +8,7 @@ type FinanceDocTypeRow = typeof financeDocTypes.$inferSelect;
 
 @Injectable()
 export class FinanceDocTypeService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     private mapRowToResponse(row: FinanceDocTypeRow) {
         return {
@@ -21,20 +21,13 @@ export class FinanceDocTypeService {
     }
 
     async findAll() {
-        const rows = await this.db
-            .select()
-            .from(financeDocTypes)
-            .where(eq(financeDocTypes.status, true));
+        const rows = await this.db.select().from(financeDocTypes).where(eq(financeDocTypes.status, true));
 
-        return rows.map((row) => this.mapRowToResponse(row));
+        return rows.map(row => this.mapRowToResponse(row));
     }
 
     async findById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(financeDocTypes)
-            .where(eq(financeDocTypes.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(financeDocTypes).where(eq(financeDocTypes.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`Finance document type with ID ${id} not found`);

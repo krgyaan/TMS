@@ -1,9 +1,5 @@
 /// <reference types="jest" />
-import {
-    evaluateStage1Approval,
-    normalizeStage1Role,
-    type Stage1Actor,
-} from "./stage1-approval.policy";
+import { evaluateStage1Approval, normalizeStage1Role, type Stage1Actor } from "./stage1-approval.policy";
 
 function actor(overrides: Partial<Stage1Actor> = {}): Stage1Actor {
     return {
@@ -46,9 +42,7 @@ describe("normalizeStage1Role", () => {
 describe("evaluateStage1Approval", () => {
     it("rejects an unauthenticated actor", () => {
         expect(evaluateStage1Approval(null, orderRaisedByRegular).allowed).toBe(false);
-        expect(
-            evaluateStage1Approval(actor({ id: null }), orderRaisedByRegular)
-        ).toMatchObject({ allowed: false, reason: "unauthenticated" });
+        expect(evaluateStage1Approval(actor({ id: null }), orderRaisedByRegular)).toMatchObject({ allowed: false, reason: "unauthenticated" });
     });
 
     it("blocks self-approval for every role, including Super User", () => {
@@ -57,49 +51,22 @@ describe("evaluateStage1Approval", () => {
             allowed: false,
             reason: "self",
         });
-        expect(
-            evaluateStage1Approval(
-                actor({ roleId: 1, roleName: "Super User" }),
-                ownOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "self" });
-        expect(
-            evaluateStage1Approval(
-                actor({ roleId: 2, roleName: "Admin" }),
-                ownOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "self" });
+        expect(evaluateStage1Approval(actor({ roleId: 1, roleName: "Super User" }), ownOrder)).toMatchObject({ allowed: false, reason: "self" });
+        expect(evaluateStage1Approval(actor({ roleId: 2, roleName: "Admin" }), ownOrder)).toMatchObject({ allowed: false, reason: "self" });
     });
 
     it("lets a Super User approve any other order, even across teams", () => {
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 1, roleId: 1, roleName: "Super User", teamId: 9 }),
-                orderRaisedByRegular
-            ).allowed
-        ).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 1, roleId: 1, roleName: "Super User", teamId: 9 }), orderRaisedByRegular).allowed).toBe(true);
     });
 
     it("lets an Admin approve only within the raiser's team", () => {
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }),
-                orderRaisedByRegular
-            ).allowed
-        ).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }), orderRaisedByRegular).allowed).toBe(true);
 
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 4 }),
-                orderRaisedByRegular
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
+        expect(evaluateStage1Approval(actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 4 }), orderRaisedByRegular)).toMatchObject({ allowed: false, reason: "team" });
     });
 
     it("lets a same-team Team Leader approve an order raised by a regular employee", () => {
-        expect(evaluateStage1Approval(actor(), orderRaisedByRegular).allowed).toBe(
-            true
-        );
+        expect(evaluateStage1Approval(actor(), orderRaisedByRegular).allowed).toBe(true);
     });
 
     it("treats an unknown raiser role as a regular employee (legacy default)", () => {
@@ -112,16 +79,11 @@ describe("evaluateStage1Approval", () => {
     });
 
     it("treats an order with a missing raiser as a regular employee", () => {
-        expect(
-            evaluateStage1Approval(actor(), { raisedById: null, creatorTeamId: 1 })
-                .allowed
-        ).toBe(true);
+        expect(evaluateStage1Approval(actor(), { raisedById: null, creatorTeamId: 1 }).allowed).toBe(true);
     });
 
     it("blocks a Team Leader from a different team", () => {
-        expect(
-            evaluateStage1Approval(actor({ teamId: 5 }), orderRaisedByRegular)
-        ).toMatchObject({ allowed: false, reason: "team" });
+        expect(evaluateStage1Approval(actor({ teamId: 5 }), orderRaisedByRegular)).toMatchObject({ allowed: false, reason: "team" });
     });
 
     it("blocks a Team Leader when the raiser is a Team Leader", () => {
@@ -160,66 +122,24 @@ describe("evaluateStage1Approval", () => {
             raiserRoleId: 3,
             creatorTeamId: 1,
         };
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }),
-                tlRaisedOrder
-            ).allowed
-        ).toBe(true);
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 3, roleId: 2, roleName: "Admin", teamId: 4 }),
-                tlRaisedOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
+        expect(evaluateStage1Approval(actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }), tlRaisedOrder).allowed).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 3, roleId: 2, roleName: "Admin", teamId: 4 }), tlRaisedOrder)).toMatchObject({ allowed: false, reason: "team" });
     });
 
     it("blocks roles other than Super User / Admin / Team Leader", () => {
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 50, roleId: 5, roleName: "Operation Executive" }),
-                orderRaisedByRegular
-            )
-        ).toMatchObject({ allowed: false, reason: "role" });
+        expect(evaluateStage1Approval(actor({ id: 50, roleId: 5, roleName: "Operation Executive" }), orderRaisedByRegular)).toMatchObject({ allowed: false, reason: "role" });
     });
 
     it("fails closed when the creator team cannot be resolved", () => {
         const unknownTeamOrder = { ...orderRaisedByRegular, creatorTeamId: null };
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }),
-                unknownTeamOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
-        expect(
-            evaluateStage1Approval(actor({ teamId: 1 }), unknownTeamOrder)
-        ).toMatchObject({ allowed: false, reason: "team" });
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 1, roleId: 1, roleName: "Super User", teamId: null }),
-                unknownTeamOrder
-            ).allowed
-        ).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }), unknownTeamOrder)).toMatchObject({ allowed: false, reason: "team" });
+        expect(evaluateStage1Approval(actor({ teamId: 1 }), unknownTeamOrder)).toMatchObject({ allowed: false, reason: "team" });
+        expect(evaluateStage1Approval(actor({ id: 1, roleId: 1, roleName: "Super User", teamId: null }), unknownTeamOrder).allowed).toBe(true);
     });
 
     it("uses the role name when the actor's role id is missing", () => {
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 2, roleId: null, roleName: "Admin", teamId: 1 }),
-                orderRaisedByRegular
-            ).allowed
-        ).toBe(true);
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 30, roleId: null, roleName: "Team Leader", teamId: 1 }),
-                orderRaisedByRegular
-            ).allowed
-        ).toBe(true);
-        expect(
-            evaluateStage1Approval(
-                actor({ id: 40, roleId: null, roleName: null, teamId: 1 }),
-                orderRaisedByRegular
-            )
-        ).toMatchObject({ allowed: false, reason: "role" });
+        expect(evaluateStage1Approval(actor({ id: 2, roleId: null, roleName: "Admin", teamId: 1 }), orderRaisedByRegular).allowed).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 30, roleId: null, roleName: "Team Leader", teamId: 1 }), orderRaisedByRegular).allowed).toBe(true);
+        expect(evaluateStage1Approval(actor({ id: 40, roleId: null, roleName: null, teamId: 1 }), orderRaisedByRegular)).toMatchObject({ allowed: false, reason: "role" });
     });
 });

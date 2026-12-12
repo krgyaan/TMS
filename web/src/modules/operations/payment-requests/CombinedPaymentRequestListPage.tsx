@@ -90,8 +90,18 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         const currentUserId = user?.id ?? null;
 
         const team5Categories = new Set([
-            'electricity', 'rent', 'emi', 'nbfc_oc_acc', 'loan_principal_return',
-            'AU_5242', 'AU_5180', 'AU_5190', 'AU_8316', 'AU_9589', 'AU_9284', 'amex_cc',
+            "electricity",
+            "rent",
+            "emi",
+            "nbfc_oc_acc",
+            "loan_principal_return",
+            "AU_5242",
+            "AU_5180",
+            "AU_5190",
+            "AU_8316",
+            "AU_9589",
+            "AU_9284",
+            "amex_cc",
         ]);
         // 'imprest', 'others', 'communication', 'courier', 'asset_purchase', 'software', 'office_expenses',
         // 'printing_stationary', 'office_maintenance', 'portal_renewal_charges', 'professional_charges'
@@ -101,7 +111,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             investment: [13, 7, 21, 26],
         };
 
-        return rows.filter((row) => {
+        return rows.filter(row => {
             // Hide po_approval_pending from accounts side
             if (!isOperationsSection && row.status === "po_approval_pending") {
                 return false;
@@ -131,25 +141,28 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
     const filteredRows = useMemo(() => {
         if (activeSubTab === "all") return visibleRows;
-        if (activeSubTab === "payment_done") return visibleRows.filter((r) => r.status === "payment_done");
-        if (activeSubTab === "rejected") return visibleRows.filter((r) => r.status === "rejected");
-        return visibleRows.filter((r) => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending");
+        if (activeSubTab === "payment_done") return visibleRows.filter(r => r.status === "payment_done");
+        if (activeSubTab === "rejected") return visibleRows.filter(r => r.status === "rejected");
+        return visibleRows.filter(r => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending");
     }, [visibleRows, activeSubTab]);
 
-    const subtabCounts = useMemo(() => ({
-        all: visibleRows.length,
-        pending: visibleRows.filter((r) => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending").length,
-        payment_done: visibleRows.filter((r) => r.status === "payment_done").length,
-        rejected: visibleRows.filter((r) => r.status === "rejected").length,
-    }), [visibleRows]);
+    const subtabCounts = useMemo(
+        () => ({
+            all: visibleRows.length,
+            pending: visibleRows.filter(r => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending").length,
+            payment_done: visibleRows.filter(r => r.status === "payment_done").length,
+            rejected: visibleRows.filter(r => r.status === "rejected").length,
+        }),
+        [visibleRows]
+    );
 
     const revertStatusOptions: SelectOption[] = useMemo(
         () =>
-            (revertRow ? REVERT_TARGETS[revertRow.status] ?? [] : []).map(key => ({
+            (revertRow ? (REVERT_TARGETS[revertRow.status] ?? []) : []).map(key => ({
                 id: key,
                 name: STATUS_CONFIG[key]?.label ?? key,
             })),
-        [revertRow],
+        [revertRow]
     );
 
     const onGridReady = useCallback((event: GridReadyEvent<PaymentRequestRow>) => {
@@ -161,9 +174,18 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     }, [debouncedSearch, gridApi]);
 
     const handleView = useCallback((row: PaymentRequestRow) => setViewingId(row.id), []);
-    const handleMakerDone = useCallback((row: PaymentRequestRow) => { setMakerDoneRow(row); setMakerDoneAmount(""); }, []);
-    const handlePaymentDone = useCallback((row: PaymentRequestRow) => { setPaymentDoneRow(row); setUtrNumber(""); }, []);
-    const handleReject = useCallback((row: PaymentRequestRow) => { setRejectRow(row); setRejectionReason(""); }, []);
+    const handleMakerDone = useCallback((row: PaymentRequestRow) => {
+        setMakerDoneRow(row);
+        setMakerDoneAmount("");
+    }, []);
+    const handlePaymentDone = useCallback((row: PaymentRequestRow) => {
+        setPaymentDoneRow(row);
+        setUtrNumber("");
+    }, []);
+    const handleReject = useCallback((row: PaymentRequestRow) => {
+        setRejectRow(row);
+        setRejectionReason("");
+    }, []);
 
     const handleUploadInvoice = useCallback((row: PaymentRequestRow) => {
         setUploadInvoiceRow(row);
@@ -177,10 +199,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         setRevertRemark("");
     }, []);
 
-    const CATEGORIES_NEED_INVOICE_AFTER_PAYMENT = useMemo(() => new Set([
-        'rent', 'software', 'printing_stationary', 'office_maintenance', 'portal_renewal_charges', 'professional_charges',
-        'gem_charges',
-    ]), []);
+    const CATEGORIES_NEED_INVOICE_AFTER_PAYMENT = useMemo(
+        () => new Set(["rent", "software", "printing_stationary", "office_maintenance", "portal_renewal_charges", "professional_charges", "gem_charges"]),
+        []
+    );
 
     const confirmUploadInvoice = useCallback(async () => {
         if (!uploadInvoiceRow) return;
@@ -244,14 +266,14 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
     const confirmReject = useCallback(async () => {
         if (!rejectRow || !rejectionReason.trim()) return;
-        try { 
-            await updateStatusMutation.mutateAsync(
-                { 
-                    id: rejectRow.id, 
-                    data: { status: "rejected", rejectionReason: rejectionReason.trim() } 
-                }
-            ); 
-            setRejectRow(null); setRejectionReason(""); } catch (err) {
+        try {
+            await updateStatusMutation.mutateAsync({
+                id: rejectRow.id,
+                data: { status: "rejected", rejectionReason: rejectionReason.trim() },
+            });
+            setRejectRow(null);
+            setRejectionReason("");
+        } catch (err) {
             toast.error(handleQueryError(err));
         }
     }, [rejectRow, rejectionReason, updateStatusMutation]);
@@ -260,14 +282,17 @@ const CombinedPaymentRequestListPage: React.FC = () => {
      * Reopens a rejected request so it can re-enter the workflow. Revert is only
      * available in Accounts, so this is the maker/operations way back.
      */
-    const handleReopen = useCallback(async (row: PaymentRequestRow) => {
-        try {
-            await updateStatusMutation.mutateAsync({ id: row.id, data: { status: "pending" } });
-            toast.success("Payment request reopened");
-        } catch (err) {
-            toast.error(handleQueryError(err));
-        }
-    }, [updateStatusMutation]);
+    const handleReopen = useCallback(
+        async (row: PaymentRequestRow) => {
+            try {
+                await updateStatusMutation.mutateAsync({ id: row.id, data: { status: "pending" } });
+                toast.success("Payment request reopened");
+            } catch (err) {
+                toast.error(handleQueryError(err));
+            }
+        },
+        [updateStatusMutation]
+    );
 
     const confirmRevert = useCallback(async () => {
         if (!revertRow || !revertStatus || !revertRemark.trim()) return;
@@ -277,9 +302,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 id: revertRow.id,
                 data: { status: revertStatus, remark: `Status Reverted - ${revertRemark.trim()}` },
             });
-            toast.success(
-                `Payment request reverted from ${STATUS_CONFIG[fromStatus]?.label ?? fromStatus} to ${STATUS_CONFIG[revertStatus]?.label ?? revertStatus}`
-            );
+            toast.success(`Payment request reverted from ${STATUS_CONFIG[fromStatus]?.label ?? fromStatus} to ${STATUS_CONFIG[revertStatus]?.label ?? revertStatus}`);
             setRevertRow(null);
             setRevertStatus("");
             setRevertRemark("");
@@ -288,156 +311,169 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         }
     }, [revertRow, revertStatus, revertRemark, revertMutation]);
 
-    const actions: ActionItem<PaymentRequestRow>[] = useMemo(() => [
-        { label: "View Details", icon: <Eye className="h-4 w-4" />, onClick: handleView },
-        { label: "Maker Done", icon: <CheckCircle2 className="h-4 w-4" />, onClick: handleMakerDone, visible: (row) => row.status === "pending" },
-        { label: "Payment Done", icon: <Banknote className="h-4 w-4" />, onClick: handlePaymentDone, visible: (row) => row.status === "maker_done" },
-        {
-            label: "Send Payment Details",
-            icon: <Send className="h-4 w-4" />,
-            onClick: (row) => {
-                setPaymentDetailsFallback(null);
-                setPaymentDetailsId(row.id);
+    const actions: ActionItem<PaymentRequestRow>[] = useMemo(
+        () => [
+            { label: "View Details", icon: <Eye className="h-4 w-4" />, onClick: handleView },
+            { label: "Maker Done", icon: <CheckCircle2 className="h-4 w-4" />, onClick: handleMakerDone, visible: row => row.status === "pending" },
+            { label: "Payment Done", icon: <Banknote className="h-4 w-4" />, onClick: handlePaymentDone, visible: row => row.status === "maker_done" },
+            {
+                label: "Send Payment Details",
+                icon: <Send className="h-4 w-4" />,
+                onClick: row => {
+                    setPaymentDetailsFallback(null);
+                    setPaymentDetailsId(row.id);
+                },
+                visible: row => row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
             },
-            visible: (row) => row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
-        },
-        {
-            label: "Upload Invoice",
-            icon: <Upload className="h-4 w-4" />,
-            onClick: handleUploadInvoice,
-            visible: (row) => row.status !== "rejected" && row.status !== "po_approval_pending" && (row.fixedExpenseId != null || CATEGORIES_NEED_INVOICE_AFTER_PAYMENT.has(row.paymentAgainst)),
-        },
-        { label: "Reject", icon: <Ban className="h-4 w-4" />, onClick: handleReject, className: "text-red-600", visible: (row) => row.status === "pending" || row.status === "maker_done" },
-        { label: "Reopen", icon: <Undo2 className="h-4 w-4" />, onClick: handleReopen, visible: (row) => row.status === "rejected" },
-        {
-            label: "Revert",
-            icon: <RotateCcw className="h-4 w-4" />,
-            onClick: handleRevert,
-            visible: (row) => !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
-        },
-    ], [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
+            {
+                label: "Upload Invoice",
+                icon: <Upload className="h-4 w-4" />,
+                onClick: handleUploadInvoice,
+                visible: row =>
+                    row.status !== "rejected" &&
+                    row.status !== "po_approval_pending" &&
+                    (row.fixedExpenseId != null || CATEGORIES_NEED_INVOICE_AFTER_PAYMENT.has(row.paymentAgainst)),
+            },
+            {
+                label: "Reject",
+                icon: <Ban className="h-4 w-4" />,
+                onClick: handleReject,
+                className: "text-red-600",
+                visible: row => row.status === "pending" || row.status === "maker_done",
+            },
+            { label: "Reopen", icon: <Undo2 className="h-4 w-4" />, onClick: handleReopen, visible: row => row.status === "rejected" },
+            {
+                label: "Revert",
+                icon: <RotateCcw className="h-4 w-4" />,
+                onClick: handleRevert,
+                visible: row => !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
+            },
+        ],
+        [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]
+    );
 
-    const columns = useMemo<ColDef<PaymentRequestRow>[]>(() => [
-        {
-            field: "requestNo",
-            headerName: "Request No",
-            sortable: true,
-            filter: true,
-            width: 260,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span>{referenceName(p.value)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>{p.value}</TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            ),
-        },
-        {
-            field: "projectName",
-            headerName: "Project Name",
-            sortable: true,
-            filter: true,
-            width: 200,
-            cellRenderer: ({ value }: CustomCellRendererProps<PaymentRequestRow>) => {
-                if (!value) return <span className="text-muted-foreground">Maker Request</span>;
-                return <span className="capitalize">{value}</span>;
+    const columns = useMemo<ColDef<PaymentRequestRow>[]>(
+        () => [
+            {
+                field: "requestNo",
+                headerName: "Request No",
+                sortable: true,
+                filter: true,
+                width: 260,
+                flex: 1,
+                cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>{referenceName(p.value)}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>{p.value}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                ),
             },
-        },
-        { 
-            field: "partyName", 
-            headerName: "Party Name", 
-            sortable: true, 
-            filter: true, 
-            flex: 1, 
-            minWidth: 150,
-            cellRenderer: ({ value, data }: CustomCellRendererProps<PaymentRequestRow>) => {
-                if (value) {
-                    return <span className="capitalize">{value.toLowerCase()}</span>;
-                }
-                if (!data?.portalLink) return null;
-                return (
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            await navigator.clipboard.writeText(data?.portalLink ?? "No Link");
-                            toast.success(`Portal link copied to clipboard - ${data?.portalLink ?? "No Link"}`);
-                        }}
-                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800"
-                        title={data?.portalLink ?? "No Link"}
-                    >
-                        <Copy size={16} />
-                        <span>Copy Link</span>
-                    </button>
-                );
+            {
+                field: "projectName",
+                headerName: "Project Name",
+                sortable: true,
+                filter: true,
+                width: 200,
+                cellRenderer: ({ value }: CustomCellRendererProps<PaymentRequestRow>) => {
+                    if (!value) return <span className="text-muted-foreground">Maker Request</span>;
+                    return <span className="capitalize">{value}</span>;
+                },
             },
-
-        },
-        {
-            field: "netPayable" as keyof PaymentRequestRow,
-            headerName: "Net Payable",
-            sortable: false,
-            valueGetter: (p) => (p.data ? computeRowTdsDisplay(p.data).netPayable : 0),
-            valueFormatter: (p: ValueFormatterParams) => formatINR(p.value),
-        },
-        {
-            field: "paymentAgainst",
-            headerName: "Category",
-            sortable: true,
-            filter: true,
-            width: 140,
-            valueFormatter: (p: ValueFormatterParams<PaymentRequestRow>) =>
-                PAYMENT_AGAINST_LABELS[p.value] || p.value || "-",
-        },
-        {
-            field: "paymentMode",
-            headerName: "Mode",
-            sortable: true,
-            filter: true,
-            maxWidth: 80,
-            cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => {
-                const mode = p.value === 'BANK_TRANSFER' ? "NEFT" : p.value === 'AUTO_DEBIT' ? "Auto Debit" : p.value?.toLowerCase();
-                return <span className="capitalize">{mode}</span>;
+            {
+                field: "partyName",
+                headerName: "Party Name",
+                sortable: true,
+                filter: true,
+                flex: 1,
+                minWidth: 150,
+                cellRenderer: ({ value, data }: CustomCellRendererProps<PaymentRequestRow>) => {
+                    if (value) {
+                        return <span className="capitalize">{value.toLowerCase()}</span>;
+                    }
+                    if (!data?.portalLink) return null;
+                    return (
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                await navigator.clipboard.writeText(data?.portalLink ?? "No Link");
+                                toast.success(`Portal link copied to clipboard - ${data?.portalLink ?? "No Link"}`);
+                            }}
+                            className="flex items-center gap-1 text-blue-600 hover:text-blue-800"
+                            title={data?.portalLink ?? "No Link"}
+                        >
+                            <Copy size={16} />
+                            <span>Copy Link</span>
+                        </button>
+                    );
+                },
             },
-        },
-        {
-            field: "status",
-            headerName: "Status",
-            sortable: true,
-            filter: true,
-            width: 130,
-            cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => {
-                const config = STATUS_CONFIG[p.value] || { label: p.value, color: "" };
-                return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${config.color}`}>{config.label}</span>;
+            {
+                field: "netPayable" as keyof PaymentRequestRow,
+                headerName: "Net Payable",
+                sortable: false,
+                valueGetter: p => (p.data ? computeRowTdsDisplay(p.data).netPayable : 0),
+                valueFormatter: (p: ValueFormatterParams) => formatINR(p.value),
             },
-        },
-        {
-            field: "requestedByName",
-            headerName: "Requested By",
-            sortable: true,
-            filter: true,
-            width: 150,
-        },
-        {
-            field: "createdAt",
-            headerName: "Created At",
-            sortable: true,
-            filter: true,
-            width: 130,
-            valueFormatter: (p: ValueFormatterParams<PaymentRequestRow>) => formatDateTime(p.value),
-        },
-        {
-            headerName: "",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer<PaymentRequestRow>(actions),
-            width: 80,
-            pinned: "right" as const,
-        },
-    ], [actions]);
+            {
+                field: "paymentAgainst",
+                headerName: "Category",
+                sortable: true,
+                filter: true,
+                width: 140,
+                valueFormatter: (p: ValueFormatterParams<PaymentRequestRow>) => PAYMENT_AGAINST_LABELS[p.value] || p.value || "-",
+            },
+            {
+                field: "paymentMode",
+                headerName: "Mode",
+                sortable: true,
+                filter: true,
+                maxWidth: 80,
+                cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => {
+                    const mode = p.value === "BANK_TRANSFER" ? "NEFT" : p.value === "AUTO_DEBIT" ? "Auto Debit" : p.value?.toLowerCase();
+                    return <span className="capitalize">{mode}</span>;
+                },
+            },
+            {
+                field: "status",
+                headerName: "Status",
+                sortable: true,
+                filter: true,
+                width: 130,
+                cellRenderer: (p: CustomCellRendererProps<PaymentRequestRow>) => {
+                    const config = STATUS_CONFIG[p.value] || { label: p.value, color: "" };
+                    return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${config.color}`}>{config.label}</span>;
+                },
+            },
+            {
+                field: "requestedByName",
+                headerName: "Requested By",
+                sortable: true,
+                filter: true,
+                width: 150,
+            },
+            {
+                field: "createdAt",
+                headerName: "Created At",
+                sortable: true,
+                filter: true,
+                width: 130,
+                valueFormatter: (p: ValueFormatterParams<PaymentRequestRow>) => formatDateTime(p.value),
+            },
+            {
+                headerName: "",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer<PaymentRequestRow>(actions),
+                width: 80,
+                pinned: "right" as const,
+            },
+        ],
+        [actions]
+    );
 
     return (
         <>
@@ -446,24 +482,34 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     <div className="flex justify-between items-center gap-2">
                         <CardTitle className="text-base font-semibold">Payment Requests</CardTitle>
                     </div>
-                    <CardDescription>{filteredRows.length} request{filteredRows.length !== 1 ? "s" : ""} found</CardDescription>
-                    <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as SubTab)}>
+                    <CardDescription>
+                        {filteredRows.length} request{filteredRows.length !== 1 ? "s" : ""} found
+                    </CardDescription>
+                    <Tabs value={activeSubTab} onValueChange={v => setActiveSubTab(v as SubTab)}>
                         <TabsList className="m-auto mb-0">
                             <TabsTrigger value="all" className="data-[state=active]:shadow-md flex items-center gap-1">
                                 All
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.all}</Badge>
+                                <Badge variant="secondary" className="text-xs">
+                                    {subtabCounts.all}
+                                </Badge>
                             </TabsTrigger>
                             <TabsTrigger value="pending" className="data-[state=active]:shadow-md flex items-center gap-1">
                                 Pending
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.pending}</Badge>
+                                <Badge variant="secondary" className="text-xs">
+                                    {subtabCounts.pending}
+                                </Badge>
                             </TabsTrigger>
                             <TabsTrigger value="payment_done" className="data-[state=active]:shadow-md flex items-center gap-1">
                                 Payment Done
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.payment_done}</Badge>
+                                <Badge variant="secondary" className="text-xs">
+                                    {subtabCounts.payment_done}
+                                </Badge>
                             </TabsTrigger>
                             <TabsTrigger value="rejected" className="data-[state=active]:shadow-md flex items-center gap-1">
                                 Rejected
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.rejected}</Badge>
+                                <Badge variant="secondary" className="text-xs">
+                                    {subtabCounts.rejected}
+                                </Badge>
                             </TabsTrigger>
                         </TabsList>
                     </Tabs>
@@ -472,35 +518,50 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     <div className="flex justify-end">
                         <div className="relative mb-4">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input type="text" placeholder="Search ..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+                            <Input type="text" placeholder="Search ..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
                     </div>
                     {isLoading ? (
                         <Skeleton className="h-64 w-full rounded-lg" />
                     ) : (
-                        <DataTable data={filteredRows} columnDefs={columns} onGridReady={onGridReady} gridOptions={{ pagination: true, paginationPageSize: 100, domLayout: "autoHeight" }} />
+                        <DataTable
+                            data={filteredRows}
+                            columnDefs={columns}
+                            onGridReady={onGridReady}
+                            gridOptions={{ pagination: true, paginationPageSize: 100, domLayout: "autoHeight" }}
+                        />
                     )}
                 </CardContent>
             </Card>
             {/* View Modal */}
-            <PaymentRequestDetailDialog
-                viewingId={viewingId}
-                onClose={() => setViewingId(null)}
-            />
-
+            <PaymentRequestDetailDialog viewingId={viewingId} onClose={() => setViewingId(null)} />
 
             {/* Maker Done Dialog */}
-            <Dialog open={makerDoneRow !== null} onOpenChange={(open) => { if (!open) { setMakerDoneRow(null); setMakerDoneAmount(""); } }}>
+            <Dialog
+                open={makerDoneRow !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setMakerDoneRow(null);
+                        setMakerDoneAmount("");
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Confirm Maker Done</DialogTitle>
                         <DialogDescription>Mark this request as "Maker Done"?</DialogDescription>
                     </DialogHeader>
-                    {makerDoneRow &&
+                    {makerDoneRow && (
                         <div className="space-y-2 py-2">
-                            <p><strong>Request No:</strong> {makerDoneRow.requestNo}</p>
-                            <p><strong>Party:</strong> {makerDoneRow.partyName}</p>
-                            <p><strong>Amount:</strong> {formatINR(makerDoneRow.amount)}</p>
+                            <p>
+                                <strong>Request No:</strong> {makerDoneRow.requestNo}
+                            </p>
+                            <p>
+                                <strong>Party:</strong> {makerDoneRow.partyName}
+                            </p>
+                            <p>
+                                <strong>Amount:</strong> {formatINR(makerDoneRow.amount)}
+                            </p>
                             {makerDoneRow.fixedExpenseAmountType === "variable" && (
                                 <div className="space-y-1 pt-2">
                                     <Label htmlFor="maker-done-amount">
@@ -512,24 +573,28 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                         min="0"
                                         step="0.01"
                                         value={makerDoneAmount}
-                                        onChange={(e) => setMakerDoneAmount(e.target.value)}
+                                        onChange={e => setMakerDoneAmount(e.target.value)}
                                         placeholder="Enter the actual amount"
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        This fixed expense has a variable amount.
-                                    </p>
+                                    <p className="text-xs text-muted-foreground">This fixed expense has a variable amount.</p>
                                 </div>
                             )}
                         </div>
-                    }
+                    )}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setMakerDoneRow(null); setMakerDoneAmount(""); }}>Cancel</Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setMakerDoneRow(null);
+                                setMakerDoneAmount("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
                         <Button
                             onClick={confirmMakerDone}
                             disabled={
-                                updateStatusMutation.isPending ||
-                                (makerDoneRow?.fixedExpenseAmountType === "variable" &&
-                                    (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
+                                updateStatusMutation.isPending || (makerDoneRow?.fixedExpenseAmountType === "variable" && (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
                             }
                         >
                             {updateStatusMutation.isPending ? "Updating..." : "Confirm"}
@@ -539,28 +604,54 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             </Dialog>
 
             {/* Payment Done Dialog */}
-            <Dialog open={paymentDoneRow !== null} onOpenChange={(open) => { if (!open) { setPaymentDoneRow(null); setUtrNumber(""); } }}>
+            <Dialog
+                open={paymentDoneRow !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setPaymentDoneRow(null);
+                        setUtrNumber("");
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Payment Done</DialogTitle>
                         <DialogDescription>Enter the UTR number to confirm payment completion</DialogDescription>
                     </DialogHeader>
-                    {paymentDoneRow &&
+                    {paymentDoneRow && (
                         <div className="space-y-4 py-2">
                             <div className="space-y-1">
-                                <p className="text-sm"><strong>Request No:</strong> {paymentDoneRow.requestNo}</p>
-                                <p className="text-sm"><strong>Party:</strong> {paymentDoneRow.partyName}</p>
-                                <p className="text-sm"><strong>Amount:</strong> {formatINR(paymentDoneRow.amount)}</p>
+                                <p className="text-sm">
+                                    <strong>Request No:</strong> {paymentDoneRow.requestNo}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Party:</strong> {paymentDoneRow.partyName}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Amount:</strong> {formatINR(paymentDoneRow.amount)}
+                                </p>
                             </div>
                             <div className="space-y-1">
-                                <Label htmlFor="utr">UTR Number <span className="text-destructive">*</span></Label>
-                                <Input id="utr" value={utrNumber} onChange={(e) => setUtrNumber(e.target.value)} placeholder="e.g. SBIN1234567890" className="font-mono" />
+                                <Label htmlFor="utr">
+                                    UTR Number <span className="text-destructive">*</span>
+                                </Label>
+                                <Input id="utr" value={utrNumber} onChange={e => setUtrNumber(e.target.value)} placeholder="e.g. SBIN1234567890" className="font-mono" />
                             </div>
                         </div>
-                    }
+                    )}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setPaymentDoneRow(null); setUtrNumber(""); }}>Cancel</Button>
-                        <Button onClick={confirmPaymentDone} disabled={!utrNumber.trim() || updateStatusMutation.isPending}>{updateStatusMutation.isPending ? "Submitting..." : "Submit"}</Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setPaymentDoneRow(null);
+                                setUtrNumber("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button onClick={confirmPaymentDone} disabled={!utrNumber.trim() || updateStatusMutation.isPending}>
+                            {updateStatusMutation.isPending ? "Submitting..." : "Submit"}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -574,61 +665,118 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             />
 
             {/* Reject Dialog */}
-            <Dialog open={rejectRow !== null} onOpenChange={(open) => { if (!open) { setRejectRow(null); setRejectionReason(""); } }}>
+            <Dialog
+                open={rejectRow !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setRejectRow(null);
+                        setRejectionReason("");
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Reject Request</DialogTitle>
                         <DialogDescription>Provide a reason for rejecting this request</DialogDescription>
                     </DialogHeader>
-                    {rejectRow &&
+                    {rejectRow && (
                         <div className="space-y-4 py-2">
                             <div className="space-y-1">
-                                <p className="text-sm"><strong>Request No:</strong> {rejectRow.requestNo}</p>
-                                <p className="text-sm"><strong>Party:</strong> {rejectRow.partyName}</p>
-                                <p className="text-sm"><strong>Amount:</strong> {formatINR(rejectRow.amount)}</p>
+                                <p className="text-sm">
+                                    <strong>Request No:</strong> {rejectRow.requestNo}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Party:</strong> {rejectRow.partyName}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Amount:</strong> {formatINR(rejectRow.amount)}
+                                </p>
                             </div>
                             <div className="space-y-1">
-                                <Label htmlFor="reject-reason">Reason for Rejection <span className="text-destructive">*</span></Label>
-                                <Textarea id="reject-reason" value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} placeholder="Explain why this request is rejected..." rows={3} />
+                                <Label htmlFor="reject-reason">
+                                    Reason for Rejection <span className="text-destructive">*</span>
+                                </Label>
+                                <Textarea
+                                    id="reject-reason"
+                                    value={rejectionReason}
+                                    onChange={e => setRejectionReason(e.target.value)}
+                                    placeholder="Explain why this request is rejected..."
+                                    rows={3}
+                                />
                             </div>
                         </div>
-                    }
+                    )}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setRejectRow(null); setRejectionReason(""); }}>Cancel</Button>
-                        <Button variant="destructive" onClick={confirmReject} disabled={!rejectionReason.trim() || updateStatusMutation.isPending}>{updateStatusMutation.isPending ? "Rejecting..." : "Reject"}</Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setRejectRow(null);
+                                setRejectionReason("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button variant="destructive" onClick={confirmReject} disabled={!rejectionReason.trim() || updateStatusMutation.isPending}>
+                            {updateStatusMutation.isPending ? "Rejecting..." : "Reject"}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             {/* Upload Invoice after Payment Dialog */}
-            <Dialog open={uploadInvoiceRow !== null} onOpenChange={(open) => { if (!open) { setUploadInvoiceRow(null); setUploadInvoiceFiles([]); setUploadInvoiceError(""); } }}>
+            <Dialog
+                open={uploadInvoiceRow !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setUploadInvoiceRow(null);
+                        setUploadInvoiceFiles([]);
+                        setUploadInvoiceError("");
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Upload Invoice after Payment</DialogTitle>
                         <DialogDescription>Upload the invoice for this request after payment has been made</DialogDescription>
                     </DialogHeader>
-                    {uploadInvoiceRow &&
+                    {uploadInvoiceRow && (
                         <div className="space-y-4 py-2">
                             <div className="space-y-1">
-                                <p className="text-sm"><strong>Request No:</strong> {uploadInvoiceRow.requestNo}</p>
-                                <p className="text-sm"><strong>Party:</strong> {uploadInvoiceRow.partyName}</p>
-                                <p className="text-sm"><strong>Amount:</strong> {formatINR(uploadInvoiceRow.amount)}</p>
+                                <p className="text-sm">
+                                    <strong>Request No:</strong> {uploadInvoiceRow.requestNo}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Party:</strong> {uploadInvoiceRow.partyName}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Amount:</strong> {formatINR(uploadInvoiceRow.amount)}
+                                </p>
                             </div>
                             <div className="space-y-1">
                                 <FileUploader
                                     label="Upload Invoice"
                                     context="tender-documents"
                                     value={uploadInvoiceFiles}
-                                    onChange={(files) => { setUploadInvoiceFiles(files); setUploadInvoiceError(""); }}
+                                    onChange={files => {
+                                        setUploadInvoiceFiles(files);
+                                        setUploadInvoiceError("");
+                                    }}
                                 />
-                                {uploadInvoiceError && (
-                                    <p className="text-sm text-destructive">{uploadInvoiceError}</p>
-                                )}
+                                {uploadInvoiceError && <p className="text-sm text-destructive">{uploadInvoiceError}</p>}
                             </div>
                         </div>
-                    }
+                    )}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setUploadInvoiceRow(null); setUploadInvoiceFiles([]); setUploadInvoiceError(""); }}>Cancel</Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setUploadInvoiceRow(null);
+                                setUploadInvoiceFiles([]);
+                                setUploadInvoiceError("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
                         <Button onClick={confirmUploadInvoice} disabled={uploadInvoiceMutation.isPending}>
                             {uploadInvoiceMutation.isPending ? "Uploading..." : "Submit"}
                         </Button>
@@ -637,37 +785,71 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             </Dialog>
 
             {/* Revert Status Dialog */}
-            <Dialog open={revertRow !== null} onOpenChange={(open) => { if (!open) { setRevertRow(null); setRevertStatus(""); setRevertRemark(""); } }}>
+            <Dialog
+                open={revertRow !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setRevertRow(null);
+                        setRevertStatus("");
+                        setRevertRemark("");
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Revert Payment Request</DialogTitle>
                         <DialogDescription>Change the status of this payment request</DialogDescription>
                     </DialogHeader>
-                    {revertRow &&
+                    {revertRow && (
                         <div className="space-y-4 py-2">
                             <div className="space-y-1">
-                                <p className="text-sm"><strong>Request No:</strong> {revertRow.requestNo}</p>
-                                <p className="text-sm"><strong>Party:</strong> {revertRow.partyName}</p>
-                                <p className="text-sm"><strong>Amount:</strong> {formatINR(revertRow.amount)}</p>
-                                <p className="text-sm"><strong>Current Status:</strong> <Badge variant="outline" className={STATUS_CONFIG[revertRow.status]?.color || ""}>{STATUS_CONFIG[revertRow.status]?.label || revertRow.status}</Badge></p>
+                                <p className="text-sm">
+                                    <strong>Request No:</strong> {revertRow.requestNo}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Party:</strong> {revertRow.partyName}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Amount:</strong> {formatINR(revertRow.amount)}
+                                </p>
+                                <p className="text-sm">
+                                    <strong>Current Status:</strong>{" "}
+                                    <Badge variant="outline" className={STATUS_CONFIG[revertRow.status]?.color || ""}>
+                                        {STATUS_CONFIG[revertRow.status]?.label || revertRow.status}
+                                    </Badge>
+                                </p>
                             </div>
                             <div className="space-y-1">
-                                <Label htmlFor="revert-status">New Status <span className="text-destructive">*</span></Label>
-                                <Combobox
-                                    value={revertStatus}
-                                    onChange={setRevertStatus}
-                                    options={revertStatusOptions}
-                                    placeholder="Select status..."
+                                <Label htmlFor="revert-status">
+                                    New Status <span className="text-destructive">*</span>
+                                </Label>
+                                <Combobox value={revertStatus} onChange={setRevertStatus} options={revertStatusOptions} placeholder="Select status..." />
+                            </div>
+                            <div className="space-y-1">
+                                <Label htmlFor="revert-remark">
+                                    Remark <span className="text-destructive">*</span>
+                                </Label>
+                                <Textarea
+                                    id="revert-remark"
+                                    value={revertRemark}
+                                    onChange={e => setRevertRemark(e.target.value)}
+                                    placeholder="Explain why this request is being reverted..."
+                                    rows={3}
                                 />
                             </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="revert-remark">Remark <span className="text-destructive">*</span></Label>
-                                <Textarea id="revert-remark" value={revertRemark} onChange={(e) => setRevertRemark(e.target.value)} placeholder="Explain why this request is being reverted..." rows={3} />
-                            </div>
                         </div>
-                    }
+                    )}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setRevertRow(null); setRevertStatus(""); setRevertRemark(""); }}>Cancel</Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setRevertRow(null);
+                                setRevertStatus("");
+                                setRevertRemark("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
                         <Button onClick={confirmRevert} disabled={!revertStatus || !revertRemark.trim() || revertMutation.isPending}>
                             {revertMutation.isPending ? "Reverting..." : "Revert"}
                         </Button>

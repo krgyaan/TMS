@@ -74,27 +74,25 @@ const SBView = ({ requestId, details }: { requestId?: number; details?: Record<s
 
 export const InstrumentBiView = ({ instrumentId, instrumentType, requestId, details }: InstrumentBiViewProps) => {
     switch (instrumentType) {
-        case 'DD':
+        case "DD":
             return <DDView instrumentId={instrumentId} />;
-        case 'FDR':
+        case "FDR":
             return <FDRView instrumentId={instrumentId} />;
-        case 'BG':
+        case "BG":
             return <BGView instrumentId={instrumentId} />;
-        case 'Cheque':
+        case "Cheque":
             return <ChequeView instrumentId={instrumentId} />;
-        case 'Bank Transfer':
+        case "Bank Transfer":
             return <BTView instrumentId={instrumentId} />;
-        case 'Portal Payment':
+        case "Portal Payment":
             return <PortalView instrumentId={instrumentId} />;
-        case 'Surety Bond':
+        case "Surety Bond":
             return <SBView requestId={requestId} details={details} />;
         default:
             return (
                 <Card>
                     <CardContent className="pt-4">
-                        <p className="text-sm text-muted-foreground">
-                            Unknown instrument type: {instrumentType}
-                        </p>
+                        <p className="text-sm text-muted-foreground">Unknown instrument type: {instrumentType}</p>
                     </CardContent>
                 </Card>
             );

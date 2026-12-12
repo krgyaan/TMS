@@ -1,32 +1,42 @@
-import { Injectable, NotFoundException, Inject } from '@nestjs/common';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { leadEnquiries, type NewLeadEnquiry, type LeadEnquiry } from '@db/schemas/crm/lead-enquiries.schema';
-import { siteVisits, type SiteVisit, type NewSiteVisit } from '@db/schemas/crm/site-visits.schema';
-import { siteVisitContacts, type SiteVisitContact } from '@db/schemas/crm/site-visit-contacts.schema';
-import { leads, type NewLead } from '@db/schemas/crm/leads.schema';
-import { leadContacts } from '@db/schemas/crm/lead-contacts.schema';
-import { leadFollowups } from '@db/schemas/crm/lead-followups.schema';
-import { tenderInfos, type TenderInfo } from '@db/schemas/tendering/tenders.schema';
-import { tenderInformation } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { physicalDocs } from '@db/schemas/tendering/physical-docs.schema';
-import { rfqs } from '@db/schemas/tendering/rfqs.schema';
-import { paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
-import { tenderDocumentChecklists } from '@db/schemas/tendering/tender-document-checklists.schema';
-import { tenderCostingSheets } from '@db/schemas/tendering/tender-costing-sheets.schema';
-import { bidSubmissions } from '@db/schemas/tendering/bid-submissions.schema';
-import { tenderQueries } from '@db/schemas/tendering/tender-queries.schema';
-import { reverseAuctions } from '@db/schemas/tendering/reverse-auction.schema';
-import { tenderResults } from '@db/schemas/tendering/tender-result.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { organizations } from '@db/schemas/master/organizations.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import { and, asc, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import type { CreateLeadEnquiryDto, UpdateLeadEnquiryDto, CreateSiteVisitDto, UpdateSiteVisitDto, UpdateSiteVisitDetailsDto, CreateSiteVisitContactDto, CreateSiteVisitContactArrayDto, EnquiryContactDto, CreateEnquiryWithLeadDto } from './dto/lead-enquiry.dto';
+import { Injectable, NotFoundException, Inject } from "@nestjs/common";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { leadEnquiries, type NewLeadEnquiry, type LeadEnquiry } from "@db/schemas/crm/lead-enquiries.schema";
+import { siteVisits, type SiteVisit, type NewSiteVisit } from "@db/schemas/crm/site-visits.schema";
+import { siteVisitContacts, type SiteVisitContact } from "@db/schemas/crm/site-visit-contacts.schema";
+import { leads, type NewLead } from "@db/schemas/crm/leads.schema";
+import { leadContacts } from "@db/schemas/crm/lead-contacts.schema";
+import { leadFollowups } from "@db/schemas/crm/lead-followups.schema";
+import { tenderInfos, type TenderInfo } from "@db/schemas/tendering/tenders.schema";
+import { tenderInformation } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { physicalDocs } from "@db/schemas/tendering/physical-docs.schema";
+import { rfqs } from "@db/schemas/tendering/rfqs.schema";
+import { paymentRequests } from "@db/schemas/tendering/payment-requests.schema";
+import { tenderDocumentChecklists } from "@db/schemas/tendering/tender-document-checklists.schema";
+import { tenderCostingSheets } from "@db/schemas/tendering/tender-costing-sheets.schema";
+import { bidSubmissions } from "@db/schemas/tendering/bid-submissions.schema";
+import { tenderQueries } from "@db/schemas/tendering/tender-queries.schema";
+import { reverseAuctions } from "@db/schemas/tendering/reverse-auction.schema";
+import { tenderResults } from "@db/schemas/tendering/tender-result.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { organizations } from "@db/schemas/master/organizations.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import { and, asc, desc, eq, ilike, inArray, like, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type {
+    CreateLeadEnquiryDto,
+    UpdateLeadEnquiryDto,
+    CreateSiteVisitDto,
+    UpdateSiteVisitDto,
+    UpdateSiteVisitDetailsDto,
+    CreateSiteVisitContactDto,
+    CreateSiteVisitContactArrayDto,
+    EnquiryContactDto,
+    CreateEnquiryWithLeadDto,
+} from "./dto/lead-enquiry.dto";
 
 export type LeadEnquiryListFilters = {
     page?: number;
@@ -38,7 +48,7 @@ export type LeadEnquiryListFilters = {
     happyCallingId?: number;
     enquiryType?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 };
 
 export type LeadEnquiryWithNames = LeadEnquiry & {
@@ -59,15 +69,15 @@ export type LeadEnquiryWithNames = LeadEnquiry & {
     contacts?: EnquiryContactDto[] | null;
 };
 
-const createdByUser = alias(users, 'created_by_user');
-const updatedByUser = alias(users, 'updated_by_user');
-const teamMemberUser = alias(users, 'team_member_user');
+const createdByUser = alias(users, "created_by_user");
+const updatedByUser = alias(users, "updated_by_user");
+const teamMemberUser = alias(users, "team_member_user");
 
 @Injectable()
 export class LeadEnquiryService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly tenderStatusHistoryService: TenderStatusHistoryService,
+        private readonly tenderStatusHistoryService: TenderStatusHistoryService
     ) {}
 
     async findAll(filters?: LeadEnquiryListFilters): Promise<{
@@ -85,7 +95,7 @@ export class LeadEnquiryService {
                     ilike(leadEnquiries.enqName, `%${filters.search}%`),
                     ilike(leadEnquiries.enquiryNumber, `%${filters.search}%`),
                     ilike(leadEnquiries.organizationName, `%${filters.search}%`),
-                    ilike(leadEnquiries.locationCode, `%${filters.search}%`),
+                    ilike(leadEnquiries.locationCode, `%${filters.search}%`)
                 ) as SQL
             );
         }
@@ -120,14 +130,21 @@ export class LeadEnquiryService {
 
         const total = Number(countResult?.count || 0);
 
-        const sortFn = filters?.sortOrder === 'desc' ? desc : asc;
+        const sortFn = filters?.sortOrder === "desc" ? desc : asc;
         let orderByClause: SQL<unknown>;
 
         switch (filters?.sortBy) {
-            case 'enqName':       orderByClause = sortFn(leadEnquiries.enqName); break;
-            case 'enquiryNumber': orderByClause = sortFn(leadEnquiries.enquiryNumber); break;
-            case 'createdAt':     orderByClause = sortFn(leadEnquiries.createdAt); break;
-            default:              orderByClause = desc(leadEnquiries.createdAt);
+            case "enqName":
+                orderByClause = sortFn(leadEnquiries.enqName);
+                break;
+            case "enquiryNumber":
+                orderByClause = sortFn(leadEnquiries.enquiryNumber);
+                break;
+            case "createdAt":
+                orderByClause = sortFn(leadEnquiries.createdAt);
+                break;
+            default:
+                orderByClause = desc(leadEnquiries.createdAt);
         }
 
         const hasSiteVisitExpr = sql<boolean>`EXISTS (SELECT 1 FROM site_visits sv WHERE sv.enquiry_id = ${leadEnquiries.id})`;
@@ -175,9 +192,7 @@ export class LeadEnquiryService {
             .limit(limit)
             .offset(offset);
 
-        const tenderIds = rows
-            .map((row) => row.leadEnquiries.tenderId)
-            .filter((id): id is number => id != null);
+        const tenderIds = rows.map(row => row.leadEnquiries.tenderId).filter((id): id is number => id != null);
         const tenderStages = await this.computeTenderStages(tenderIds);
 
         return {
@@ -189,21 +204,19 @@ export class LeadEnquiryService {
                 createdByName: row.createdByName ?? null,
                 updatedByName: row.updatedByName ?? null,
                 teamMemberName: row.teamMemberName ?? null,
-hasSiteVisit: row.hasSiteVisit ?? false,
+                hasSiteVisit: row.hasSiteVisit ?? false,
                 tenderStatusId: row.tenderStatusId ?? null,
                 tenderStatusName: row.tenderStatusName ?? null,
                 latestFollowupType: row.latestFollowupType ?? null,
                 nextFollowupDate: row.nextFollowupDate ?? null,
                 lastFollowupAt: row.lastFollowupAt ?? null,
-                tenderStage: row.leadEnquiries.tenderId != null
-                    ? (tenderStages.get(row.leadEnquiries.tenderId) ?? null)
-                    : null,
+                tenderStage: row.leadEnquiries.tenderId != null ? (tenderStages.get(row.leadEnquiries.tenderId) ?? null) : null,
             })),
             meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
         };
     }
 
-async findById(id: number): Promise<LeadEnquiryWithNames> {
+    async findById(id: number): Promise<LeadEnquiryWithNames> {
         const hasSiteVisitExpr = sql<boolean>`EXISTS (SELECT 1 FROM site_visits sv WHERE sv.enquiry_id = ${leadEnquiries.id})`;
 
         const [row] = await this.db
@@ -279,9 +292,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             latestFollowupType: row.latestFollowupType ?? null,
             nextFollowupDate: row.nextFollowupDate ?? null,
             lastFollowupAt: row.lastFollowupAt ?? null,
-            tenderStage: row.leadEnquiries.tenderId != null
-                ? (tenderStages.get(row.leadEnquiries.tenderId) ?? null)
-                : null,
+            tenderStage: row.leadEnquiries.tenderId != null ? (tenderStages.get(row.leadEnquiries.tenderId) ?? null) : null,
             contacts,
         };
     }
@@ -290,17 +301,13 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         return name
             .split(/\s+/)
             .map(w => w.charAt(0).toUpperCase())
-            .join('');
+            .join("");
     }
 
     private async resolveOrganizationId(db: DbInstance, organizationName?: string | null): Promise<number | null> {
         if (!organizationName) return null;
 
-        const [existingOrg] = await db
-            .select({ id: organizations.id })
-            .from(organizations)
-            .where(eq(organizations.name, organizationName))
-            .limit(1);
+        const [existingOrg] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.name, organizationName)).limit(1);
 
         if (existingOrg) return existingOrg.id;
 
@@ -330,10 +337,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
      * Only when no id is available (lead / happy-calling prefill, or the locked
      * read-only field) do we fall back to matching by name.
      */
-    private async resolveOrganizationSelection(
-        db: DbInstance,
-        params: { id?: number | null; name?: string | null },
-    ): Promise<{ id: number | null; name: string | null }> {
+    private async resolveOrganizationSelection(db: DbInstance, params: { id?: number | null; name?: string | null }): Promise<{ id: number | null; name: string | null }> {
         if (params.id) {
             const [row] = await db
                 .select({
@@ -359,7 +363,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
 
     private async generateEnquiryNumber(db: DbInstance): Promise<string> {
         const now = new Date();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
         const yy = String(now.getFullYear()).slice(-2);
         const mmyy = `${mm}${yy}`;
         const prefix = `EN/${mmyy}/`;
@@ -376,7 +380,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             const lastSeq = parseInt(lastEnquiry.enquiryNumber.slice(-3), 10);
             if (!isNaN(lastSeq)) seq = lastSeq + 1;
         }
-        return `${prefix}${String(seq).padStart(3, '0')}`;
+        return `${prefix}${String(seq).padStart(3, "0")}`;
     }
 
     private async createLinkedTender(
@@ -392,11 +396,9 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             documents?: string | null;
             approxValue?: number | null;
             userId: number;
-        },
+        }
     ): Promise<TenderInfo> {
-        const dueDate = params.dueDate
-            ? new Date(params.dueDate)
-            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const dueDate = params.dueDate ? new Date(params.dueDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         const [tender] = await db
             .insert(tenderInfos)
             .values({
@@ -417,20 +419,10 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         return tender;
     }
 
-    private async linkEnquiryToTender(
-        db: DbInstance,
-        enquiryId: number,
-        tenderId: number,
-        userId: number,
-    ): Promise<void> {
-        await db
-            .update(leadEnquiries)
-            .set({ tenderId })
-            .where(eq(leadEnquiries.id, enquiryId));
+    private async linkEnquiryToTender(db: DbInstance, enquiryId: number, tenderId: number, userId: number): Promise<void> {
+        await db.update(leadEnquiries).set({ tenderId }).where(eq(leadEnquiries.id, enquiryId));
 
-        await this.tenderStatusHistoryService.trackStatusChange(
-            tenderId, 0, userId, null, 'Tender created from enquiry', db,
-        );
+        await this.tenderStatusHistoryService.trackStatusChange(tenderId, 0, userId, null, "Tender created from enquiry", db);
     }
 
     private async computeTenderStages(tenderIds: number[]): Promise<Map<number, string | null>> {
@@ -439,16 +431,16 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
 
         const uniqueIds = [...new Set(tenderIds)];
         const stageTable = [
-            { table: tenderInformation, label: 'Info Sheet' },
-            { table: physicalDocs, label: 'Physical Docs' },
-            { table: rfqs, label: 'RFQ' },
-            { table: paymentRequests, label: 'EMD / Fees' },
-            { table: tenderDocumentChecklists, label: 'Checklist' },
-            { table: tenderCostingSheets, label: 'Costing' },
-            { table: bidSubmissions, label: 'Bid' },
-            { table: tenderQueries, label: 'TQ' },
-            { table: reverseAuctions, label: 'RA' },
-            { table: tenderResults, label: 'Result' },
+            { table: tenderInformation, label: "Info Sheet" },
+            { table: physicalDocs, label: "Physical Docs" },
+            { table: rfqs, label: "RFQ" },
+            { table: paymentRequests, label: "EMD / Fees" },
+            { table: tenderDocumentChecklists, label: "Checklist" },
+            { table: tenderCostingSheets, label: "Costing" },
+            { table: bidSubmissions, label: "Bid" },
+            { table: tenderQueries, label: "TQ" },
+            { table: reverseAuctions, label: "RA" },
+            { table: tenderResults, label: "Result" },
         ] as const;
 
         const present = new Map<number, Set<string>>();
@@ -465,7 +457,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             }
         }
 
-        const orderedStages = stageTable.map((s) => s.label);
+        const orderedStages = stageTable.map(s => s.label);
         for (const [id, labels] of present) {
             let current: string | null = null;
             for (const label of orderedStages) {
@@ -481,11 +473,10 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         const db = this.db;
 
         // 1. Resolve Organization (dropdown id wins; fall back to name matching)
-        const { id: organisationId, name: resolvedOrganizationName } =
-            await this.resolveOrganizationSelection(db, {
-                id: data.organisationId,
-                name: data.organizationName,
-            });
+        const { id: organisationId, name: resolvedOrganizationName } = await this.resolveOrganizationSelection(db, {
+            id: data.organisationId,
+            name: data.organizationName,
+        });
 
         // 2. Location Code stored directly as the location id
         const locationCode = data.locationCode;
@@ -521,19 +512,17 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
 
         // 5. Insert enquiry contacts
         if (data.contacts && data.contacts.length > 0) {
-            await db
-                .insert(leadContacts)
-                .values(
-                    data.contacts.map((c) => ({
-                        enquiryId: newEnquiry.id,
-                        leadId: data.leadId ?? null,
-                        source: 'enquiry' as const,
-                        name: c.name,
-                        designation: c.designation ?? null,
-                        phone: c.phone ?? null,
-                        email: c.email ?? null,
-                    })),
-                );
+            await db.insert(leadContacts).values(
+                data.contacts.map(c => ({
+                    enquiryId: newEnquiry.id,
+                    leadId: data.leadId ?? null,
+                    source: "enquiry" as const,
+                    name: c.name,
+                    designation: c.designation ?? null,
+                    phone: c.phone ?? null,
+                    email: c.email ?? null,
+                }))
+            );
         }
 
         // 6. Create linked tender so the enquiry flows through the tender workflow
@@ -556,7 +545,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
     }
 
     async createWithLead(data: CreateEnquiryWithLeadDto, userId: number): Promise<{ lead: typeof leads.$inferSelect; enquiry: LeadEnquiry }> {
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             const primaryContact = data.contacts[0] ?? null;
 
             // 1. Create the lead row (companyName from the enquiry organisation)
@@ -573,17 +562,16 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
                     state: data.state ?? null,
                     team: data.team ?? null,
                     bdPerson: userId,
-                    leadPriority: 'Cold',
+                    leadPriority: "Cold",
                     enquiryReceivedAt: new Date(),
                 } as NewLead)
                 .returning();
 
             // 2. Resolve Organization (dropdown id wins; fall back to name matching)
-            const { id: organisationId, name: resolvedOrganizationName } =
-                await this.resolveOrganizationSelection(tx, {
-                    id: data.organisationId,
-                    name: data.organizationName,
-                });
+            const { id: organisationId, name: resolvedOrganizationName } = await this.resolveOrganizationSelection(tx, {
+                id: data.organisationId,
+                name: data.organizationName,
+            });
 
             // 3. Location Code stored directly as the location id
             const locationCode = data.locationCode;
@@ -619,19 +607,17 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             // 6. Insert additional enquiry contacts (first contact populates the lead)
             const extraContacts = data.contacts.slice(1);
             if (extraContacts.length > 0) {
-                await tx
-                    .insert(leadContacts)
-                    .values(
-                        extraContacts.map((c) => ({
-                            enquiryId: enquiry.id,
-                            leadId: lead.id,
-                            source: 'enquiry' as const,
-                            name: c.name,
-                            designation: c.designation ?? null,
-                            phone: c.phone ?? null,
-                            email: c.email ?? null,
-                        })),
-                    );
+                await tx.insert(leadContacts).values(
+                    extraContacts.map(c => ({
+                        enquiryId: enquiry.id,
+                        leadId: lead.id,
+                        source: "enquiry" as const,
+                        name: c.name,
+                        designation: c.designation ?? null,
+                        phone: c.phone ?? null,
+                        email: c.email ?? null,
+                    }))
+                );
             }
 
             // 7. Create linked tender so the enquiry flows through the tender workflow
@@ -677,9 +663,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         const updateData = {
             ...restData,
             organisationId: organisationSelection?.id ?? data.organisationId ?? undefined,
-            ...(organisationSelection?.name != null
-                ? { organizationName: organisationSelection.name }
-                : {}),
+            ...(organisationSelection?.name != null ? { organizationName: organisationSelection.name } : {}),
             locationCode,
             dueDate: dueDate ? new Date(dueDate) : undefined,
             enquiryFile: enquiryFile !== undefined ? enquiryFile : undefined,
@@ -688,11 +672,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             updatedAt: new Date(),
         };
 
-        const [updated] = await this.db
-            .update(leadEnquiries)
-            .set(updateData)
-            .where(eq(leadEnquiries.id, id))
-            .returning();
+        const [updated] = await this.db.update(leadEnquiries).set(updateData).where(eq(leadEnquiries.id, id)).returning();
 
         if (!updated) throw new NotFoundException(`Lead enquiry with ID ${id} not found`);
 
@@ -721,33 +701,26 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             if (data.itemId != null) tenderSync.item = data.itemId;
 
             if (Object.keys(tenderSync).length > 1) {
-                await this.db
-                    .update(tenderInfos)
-                    .set(tenderSync)
-                    .where(eq(tenderInfos.id, updated.tenderId));
+                await this.db.update(tenderInfos).set(tenderSync).where(eq(tenderInfos.id, updated.tenderId));
             }
         }
 
         // Replace enquiry contacts when provided
         if (contacts) {
-            await this.db
-                .delete(leadContacts)
-                .where(eq(leadContacts.enquiryId, id));
+            await this.db.delete(leadContacts).where(eq(leadContacts.enquiryId, id));
 
             if (contacts.length > 0) {
-                await this.db
-                    .insert(leadContacts)
-                    .values(
-                        contacts.map((c) => ({
-                            enquiryId: id,
-                            leadId: updated.leadId ?? null,
-                            source: 'enquiry' as const,
-                            name: c.name,
-                            designation: c.designation ?? null,
-                            phone: c.phone ?? null,
-                            email: c.email ?? null,
-                        })),
-                    );
+                await this.db.insert(leadContacts).values(
+                    contacts.map(c => ({
+                        enquiryId: id,
+                        leadId: updated.leadId ?? null,
+                        source: "enquiry" as const,
+                        name: c.name,
+                        designation: c.designation ?? null,
+                        phone: c.phone ?? null,
+                        email: c.email ?? null,
+                    }))
+                );
             }
         }
 
@@ -755,10 +728,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
     }
 
     async delete(id: number): Promise<void> {
-        const [deleted] = await this.db
-            .delete(leadEnquiries)
-            .where(eq(leadEnquiries.id, id))
-            .returning({ id: leadEnquiries.id });
+        const [deleted] = await this.db.delete(leadEnquiries).where(eq(leadEnquiries.id, id)).returning({ id: leadEnquiries.id });
 
         if (!deleted) throw new NotFoundException(`Lead enquiry with ID ${id} not found`);
     }
@@ -777,10 +747,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             })
             .returning();
 
-        await db
-            .update(leadEnquiries)
-            .set({ status: "Site Visit Conducted", updatedAt: new Date() })
-            .where(eq(leadEnquiries.id, data.enquiryId));
+        await db.update(leadEnquiries).set({ status: "Site Visit Conducted", updatedAt: new Date() }).where(eq(leadEnquiries.id, data.enquiryId));
 
         return visit;
     }
@@ -886,11 +853,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         if (data.scheduledAt) updateData.scheduledAt = new Date(data.scheduledAt);
         if (data.conductedAt) updateData.conductedAt = new Date(data.conductedAt);
 
-        const [updated] = await this.db
-            .update(siteVisits)
-            .set(updateData)
-            .where(eq(siteVisits.id, id))
-            .returning();
+        const [updated] = await this.db.update(siteVisits).set(updateData).where(eq(siteVisits.id, id)).returning();
 
         if (!updated) throw new NotFoundException(`Site visit with ID ${id} not found`);
         return updated;
@@ -899,36 +862,28 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
     async updateSiteVisitDetails(id: number, data: UpdateSiteVisitDetailsDto): Promise<SiteVisit> {
         const updateData: Record<string, unknown> = {
             ...data,
-            status: 'completed',
+            status: "completed",
             updatedAt: new Date(),
         };
         if (data.conductedAt) updateData.conductedAt = new Date(data.conductedAt);
 
-        const [updated] = await this.db
-            .update(siteVisits)
-            .set(updateData)
-            .where(eq(siteVisits.id, id))
-            .returning();
+        const [updated] = await this.db.update(siteVisits).set(updateData).where(eq(siteVisits.id, id)).returning();
 
         if (!updated) throw new NotFoundException(`Site visit with ID ${id} not found`);
         return updated;
     }
 
     async appendSiteVisitDocs(siteVisitId: number, newFilenames: string[]): Promise<void> {
-        const [existing] = await this.db
-            .select({ documents: siteVisits.documents })
-            .from(siteVisits)
-            .where(eq(siteVisits.id, siteVisitId))
-            .limit(1);
+        const [existing] = await this.db.select({ documents: siteVisits.documents }).from(siteVisits).where(eq(siteVisits.id, siteVisitId)).limit(1);
 
         if (!existing) throw new NotFoundException(`Site visit with ID ${siteVisitId} not found`);
 
-        const existingDocs = existing.documents ? existing.documents.split(',').filter(Boolean) : [];
+        const existingDocs = existing.documents ? existing.documents.split(",").filter(Boolean) : [];
         const allDocs = [...existingDocs, ...newFilenames];
 
         await this.db
             .update(siteVisits)
-            .set({ documents: allDocs.join(','), updatedAt: new Date() })
+            .set({ documents: allDocs.join(","), updatedAt: new Date() })
             .where(eq(siteVisits.id, siteVisitId));
     }
 
@@ -947,10 +902,6 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
     }
 
     async findSiteVisitContacts(siteVisitId: number): Promise<SiteVisitContact[]> {
-        return this.db
-            .select()
-            .from(siteVisitContacts)
-            .where(eq(siteVisitContacts.siteVisitId, siteVisitId))
-            .orderBy(asc(siteVisitContacts.id));
+        return this.db.select().from(siteVisitContacts).where(eq(siteVisitContacts.siteVisitId, siteVisitId)).orderBy(asc(siteVisitContacts.id));
     }
 }

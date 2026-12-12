@@ -1,35 +1,35 @@
-﻿import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, HttpCode, HttpStatus, NotFoundException, UseGuards } from '@nestjs/common';
-import { z } from 'zod';
-import { MasterWriteGuard } from '@/modules/master/common/master-write.guard';
-import { IndustriesService } from '@/modules/master/industries/industries.service';
+﻿import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, HttpCode, HttpStatus, NotFoundException, UseGuards } from "@nestjs/common";
+import { z } from "zod";
+import { MasterWriteGuard } from "@/modules/master/common/master-write.guard";
+import { IndustriesService } from "@/modules/master/industries/industries.service";
 
 const CreateIndustrySchema = z.object({
-    name: z.string().min(1, 'Name is required').max(255),
+    name: z.string().min(1, "Name is required").max(255),
     description: z.string().max(500).optional(),
     status: z.boolean().optional().default(true),
 });
 
 const UpdateIndustrySchema = CreateIndustrySchema.partial();
 
-@Controller('industries')
+@Controller("industries")
 @UseGuards(MasterWriteGuard)
 export class IndustriesController {
-    constructor(private readonly industriesService: IndustriesService) { }
+    constructor(private readonly industriesService: IndustriesService) {}
 
     @Get()
     async list() {
         return this.industriesService.findAll();
     }
 
-    @Get('search')
-    async search(@Query('q') query: string) {
+    @Get("search")
+    async search(@Query("q") query: string) {
         if (!query) return [];
         // return this.industriesService.search(query);
         return [];
     }
 
-    @Get(':id')
-    async getById(@Param('id', ParseIntPipe) id: number) {
+    @Get(":id")
+    async getById(@Param("id", ParseIntPipe) id: number) {
         const industry = await this.industriesService.findById(id);
         if (!industry) {
             throw new NotFoundException(`Industry with ID ${id} not found`);
@@ -44,10 +44,9 @@ export class IndustriesController {
         return this.industriesService.create(parsed);
     }
 
-    @Patch(':id')
-    async update(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
+    @Patch(":id")
+    async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateIndustrySchema.parse(body);
         return this.industriesService.update(id, parsed);
     }
-
 }

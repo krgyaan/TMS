@@ -1,57 +1,58 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
-import { FollowupEmailEditor } from '@/components/form/FollowupEmailEditor';
-import { infoSheetsService } from '@/services/api/info-sheet.service';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { Input } from '@/components/ui/input';
-import { ContactPersonFields } from '@/components/form/ContactPersonFields';
-import { FollowUpFrequencySelect } from '@/components/form/FollowUpFrequencySelect';
-import { ConditionalSection } from '@/components/form/ConditionalSection';
-import DateInput from '@/components/form/DateInput';
-import { DemandDraftActionFormSchema, type DemandDraftActionFormValues } from '../helpers/demandDraftActionForm.schema';
-import { useUpdateDemandDraftAction } from '@/hooks/api/useDemandDrafts';
-import { toast } from 'sonner';
-import { useWatch } from 'react-hook-form';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { FileText, Users, Package, Banknote, CheckCircle2, XCircle, CheckSquare, Info } from 'lucide-react';
-import { FileUploader } from '@/components/file-upload';
-import { Badge } from '@/components/ui/badge';
-import { ALL_DD_ACTION_OPTIONS, type DDActionFormProps } from '../helpers/demandDraft.types';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { FollowupEmailEditor } from "@/components/form/FollowupEmailEditor";
+import { infoSheetsService } from "@/services/api/info-sheet.service";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { Input } from "@/components/ui/input";
+import { ContactPersonFields } from "@/components/form/ContactPersonFields";
+import { FollowUpFrequencySelect } from "@/components/form/FollowUpFrequencySelect";
+import { ConditionalSection } from "@/components/form/ConditionalSection";
+import DateInput from "@/components/form/DateInput";
+import { DemandDraftActionFormSchema, type DemandDraftActionFormValues } from "../helpers/demandDraftActionForm.schema";
+import { useUpdateDemandDraftAction } from "@/hooks/api/useDemandDrafts";
+import { toast } from "sonner";
+import { useWatch } from "react-hook-form";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { FileText, Users, Package, Banknote, CheckCircle2, XCircle, CheckSquare, Info } from "lucide-react";
+import { FileUploader } from "@/components/file-upload";
+import { Badge } from "@/components/ui/badge";
+import { ALL_DD_ACTION_OPTIONS, type DDActionFormProps } from "../helpers/demandDraft.types";
 
 export function DemandDraftActionForm({ instrumentId, action: propAction, tenderId, formHistory, instrumentData, linkedCheque }: DDActionFormProps) {
     const navigate = useNavigate();
     const updateMutation = useUpdateDemandDraftAction();
-    const hasAccountsFormData = !!(formHistory?.accountsForm?.ddReq);
-    const hasFollowupData = !!(formHistory?.initiateFollowup?.organisationName);
-    const hasReturnedCourierData = !!(formHistory?.returnedCourier?.docketNo);
-    const hasReturnedBankTransferData = !!(formHistory?.returnedBankTransfer?.utr);
-    const hasSettledData = !!(formHistory?.settled);
-    const hasRequestCancellationData = !!(formHistory?.requestCancellation);
-    const hasCancellationConfirmationData = !!(formHistory?.cancellationConfirmation?.cancellationDate);
+    const hasAccountsFormData = !!formHistory?.accountsForm?.ddReq;
+    const hasFollowupData = !!formHistory?.initiateFollowup?.organisationName;
+    const hasReturnedCourierData = !!formHistory?.returnedCourier?.docketNo;
+    const hasReturnedBankTransferData = !!formHistory?.returnedBankTransfer?.utr;
+    const hasSettledData = !!formHistory?.settled;
+    const hasRequestCancellationData = !!formHistory?.requestCancellation;
+    const hasCancellationConfirmationData = !!formHistory?.cancellationConfirmation?.cancellationDate;
 
     const getSubmittedBadge = (hasData: boolean) => {
-        if (!hasData) return <Badge variant={'secondary'} className="rounded-full p-2">
-            <Info className="h-3 w-3" />
-        </Badge>;
+        if (!hasData)
+            return (
+                <Badge variant={"secondary"} className="rounded-full p-2">
+                    <Info className="h-3 w-3" />
+                </Badge>
+            );
         return (
-            <Badge variant={'success'} className="rounded-full p-2">
+            <Badge variant={"success"} className="rounded-full p-2">
                 <CheckCircle2 className="h-3 w-3" />
             </Badge>
         );
     };
 
-    const availableActions = propAction === 0
-        ? ALL_DD_ACTION_OPTIONS.filter(opt => opt.value === 'accounts-form')
-        : ALL_DD_ACTION_OPTIONS;
+    const availableActions = propAction === 0 ? ALL_DD_ACTION_OPTIONS.filter(opt => opt.value === "accounts-form") : ALL_DD_ACTION_OPTIONS;
 
     const defaultValues: DemandDraftActionFormValues = {
-        action: '',
+        action: "",
         contacts: [],
     };
 
@@ -66,11 +67,12 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
 
     if (formHistory?.initiateFollowup) {
         defaultValues.organisation_name = formHistory.initiateFollowup.organisationName;
-        defaultValues.contacts = formHistory.initiateFollowup.contacts?.map(c => ({
-            name: c.name,
-            phone: c.phone ?? '',
-            email: c.email ?? '',
-        })) || [];
+        defaultValues.contacts =
+            formHistory.initiateFollowup.contacts?.map(c => ({
+                name: c.name,
+                phone: c.phone ?? "",
+                email: c.email ?? "",
+            })) || [];
         defaultValues.followup_start_date = formHistory.initiateFollowup.followupStartDate;
         defaultValues.frequency = formHistory.initiateFollowup.frequency;
     }
@@ -95,66 +97,70 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
         defaultValues,
     });
 
-    const selectedAction = useWatch({ control: form.control, name: 'action' });
-    const ddReq = useWatch({ control: form.control, name: 'dd_req' });
-    const emailBody = useWatch({ control: form.control, name: 'emailBody' });
+    const selectedAction = useWatch({ control: form.control, name: "action" });
+    const ddReq = useWatch({ control: form.control, name: "dd_req" });
+    const emailBody = useWatch({ control: form.control, name: "emailBody" });
 
     useEffect(() => {
         if (formHistory?.accountsForm?.ddReq) {
-            form.setValue('dd_req', formHistory.accountsForm.ddReq, { shouldValidate: false });
+            form.setValue("dd_req", formHistory.accountsForm.ddReq, { shouldValidate: false });
         }
         if (formHistory?.accountsForm?.reasonReq) {
-            form.setValue('reason_req', formHistory.accountsForm.reasonReq, { shouldValidate: false });
+            form.setValue("reason_req", formHistory.accountsForm.reasonReq, { shouldValidate: false });
         }
         if (formHistory?.accountsForm?.ddNo) {
-            form.setValue('dd_no', formHistory.accountsForm.ddNo, { shouldValidate: false });
+            form.setValue("dd_no", formHistory.accountsForm.ddNo, { shouldValidate: false });
         }
         if (formHistory?.accountsForm?.ddDate) {
-            form.setValue('dd_date', formHistory.accountsForm.ddDate, { shouldValidate: false });
+            form.setValue("dd_date", formHistory.accountsForm.ddDate, { shouldValidate: false });
         }
         if (formHistory?.accountsForm?.remarks) {
-            form.setValue('remarks_dd', formHistory.accountsForm.remarks, { shouldValidate: false });
+            form.setValue("remarks_dd", formHistory.accountsForm.remarks, { shouldValidate: false });
         }
         if (formHistory?.accountsForm?.softCopy?.length) {
-            form.setValue('dd_soft_copy', formHistory.accountsForm.softCopy, { shouldValidate: false });
+            form.setValue("dd_soft_copy", formHistory.accountsForm.softCopy, { shouldValidate: false });
         }
 
         if (formHistory?.initiateFollowup?.organisationName) {
-            form.setValue('organisation_name', formHistory.initiateFollowup.organisationName, { shouldValidate: false });
+            form.setValue("organisation_name", formHistory.initiateFollowup.organisationName, { shouldValidate: false });
         }
         if (formHistory?.initiateFollowup?.contacts) {
-            form.setValue('contacts', formHistory.initiateFollowup.contacts.map(c => ({
-                name: c.name,
-                phone: c.phone ?? '',
-                email: c.email ?? '',
-            })), { shouldValidate: false });
+            form.setValue(
+                "contacts",
+                formHistory.initiateFollowup.contacts.map(c => ({
+                    name: c.name,
+                    phone: c.phone ?? "",
+                    email: c.email ?? "",
+                })),
+                { shouldValidate: false }
+            );
         }
         if (formHistory?.initiateFollowup?.followupStartDate) {
-            form.setValue('followup_start_date', formHistory.initiateFollowup.followupStartDate, { shouldValidate: false });
+            form.setValue("followup_start_date", formHistory.initiateFollowup.followupStartDate, { shouldValidate: false });
         }
         if (formHistory?.initiateFollowup?.frequency) {
-            form.setValue('frequency', formHistory.initiateFollowup.frequency, { shouldValidate: false });
+            form.setValue("frequency", formHistory.initiateFollowup.frequency, { shouldValidate: false });
         }
 
         if (formHistory?.returnedCourier?.docketNo) {
-            form.setValue('docket_no', formHistory.returnedCourier.docketNo, { shouldValidate: false });
+            form.setValue("docket_no", formHistory.returnedCourier.docketNo, { shouldValidate: false });
         }
 
         if (formHistory?.returnedBankTransfer?.transferDate) {
-            form.setValue('transfer_date', formHistory.returnedBankTransfer.transferDate, { shouldValidate: false });
+            form.setValue("transfer_date", formHistory.returnedBankTransfer.transferDate, { shouldValidate: false });
         }
         if (formHistory?.returnedBankTransfer?.utr) {
-            form.setValue('utr', formHistory.returnedBankTransfer.utr, { shouldValidate: false });
+            form.setValue("utr", formHistory.returnedBankTransfer.utr, { shouldValidate: false });
         }
 
         if (formHistory?.cancellationConfirmation?.cancellationDate) {
-            form.setValue('cancellation_date', formHistory.cancellationConfirmation.cancellationDate, { shouldValidate: false });
+            form.setValue("cancellation_date", formHistory.cancellationConfirmation.cancellationDate, { shouldValidate: false });
         }
         if (formHistory?.cancellationConfirmation?.cancellationAmount) {
-            form.setValue('cancellation_amount', Number(formHistory.cancellationConfirmation.cancellationAmount), { shouldValidate: false });
+            form.setValue("cancellation_amount", Number(formHistory.cancellationConfirmation.cancellationAmount), { shouldValidate: false });
         }
         if (formHistory?.cancellationConfirmation?.cancellationReferenceNo) {
-            form.setValue('cancellation_reference_no', formHistory.cancellationConfirmation.cancellationReferenceNo, { shouldValidate: false });
+            form.setValue("cancellation_reference_no", formHistory.cancellationConfirmation.cancellationReferenceNo, { shouldValidate: false });
         }
     }, [formHistory, form]);
 
@@ -164,25 +170,29 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
                 try {
                     const result = await infoSheetsService.getTenderContacts(tenderId);
                     if (result?.organisationName) {
-                        if (selectedAction === 'initiate-followup') {
-                            const currentOrg = form.getValues('organisation_name');
+                        if (selectedAction === "initiate-followup") {
+                            const currentOrg = form.getValues("organisation_name");
                             if (!currentOrg) {
-                                form.setValue('organisation_name', result.organisationName, { shouldValidate: false });
+                                form.setValue("organisation_name", result.organisationName, { shouldValidate: false });
                             }
                         }
                     }
-                    if (selectedAction === 'initiate-followup' && result?.contacts?.length > 0) {
-                        const currentContacts = form.getValues('contacts');
+                    if (selectedAction === "initiate-followup" && result?.contacts?.length > 0) {
+                        const currentContacts = form.getValues("contacts");
                         if (!currentContacts || currentContacts.length === 0) {
-                            form.setValue('contacts', result.contacts.map(c => ({
-                                name: c.name,
-                                phone: c.phone ?? '',
-                                email: c.email ?? '',
-                            })), { shouldValidate: false });
+                            form.setValue(
+                                "contacts",
+                                result.contacts.map(c => ({
+                                    name: c.name,
+                                    phone: c.phone ?? "",
+                                    email: c.email ?? "",
+                                })),
+                                { shouldValidate: false }
+                            );
                         }
                     }
                 } catch (err) {
-                    console.error('Failed to load tender contacts:', err);
+                    console.error("Failed to load tender contacts:", err);
                 }
             })();
         }
@@ -216,8 +226,8 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
             if (values.followup_attachments?.length) payload.followup_attachments = values.followup_attachments;
 
             await updateMutation.mutateAsync({ id: instrumentId, data: payload });
-            toast.success('Action updated successfully');
-            localStorage.removeItem('dd_action_data');
+            toast.success("Action updated successfully");
+            localStorage.removeItem("dd_action_data");
             navigate(-1);
             form.reset();
         } catch (error: any) {
@@ -227,7 +237,7 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
             if (responseData?.errors && Array.isArray(responseData.errors)) {
                 for (const err of responseData.errors) {
                     if (err.path && err.message) {
-                        const fieldPath = Array.isArray(err.path) ? err.path.join('.') : err.path;
+                        const fieldPath = Array.isArray(err.path) ? err.path.join(".") : err.path;
                         form.setError(fieldPath as any, { message: err.message });
                         mappedAny = true;
                     }
@@ -237,7 +247,7 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
             if (responseData?.issues && Array.isArray(responseData.issues)) {
                 for (const issue of responseData.issues) {
                     if (issue.path && issue.message) {
-                        const fieldPath = Array.isArray(issue.path) ? issue.path.join('.') : issue.path;
+                        const fieldPath = Array.isArray(issue.path) ? issue.path.join(".") : issue.path;
                         form.setError(fieldPath as any, { message: issue.message });
                         mappedAny = true;
                     }
@@ -245,17 +255,13 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
             }
 
             if (!mappedAny) {
-                toast.error(
-                    typeof responseData?.message === 'string'
-                        ? responseData.message
-                        : error?.message || 'Failed to update action'
-                );
+                toast.error(typeof responseData?.message === "string" ? responseData.message : error?.message || "Failed to update action");
             }
-            console.error('Error updating action:', error);
+            console.error("Error updating action:", error);
         }
     };
 
-    const isChequePending = linkedCheque?.status === 'PENDING';
+    const isChequePending = linkedCheque?.status === "PENDING";
 
     if (linkedCheque && isChequePending) {
         return (
@@ -266,16 +272,19 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
                         <div className="space-y-2">
                             <p className="font-medium text-amber-800">Linked Cheque is Pending</p>
                             <p className="text-sm text-amber-700">
-                                This Demand Draft is linked to{' '}
+                                This Demand Draft is linked to{" "}
                                 <button
                                     type="button"
                                     className="underline font-medium hover:text-amber-900 cursor-pointer"
                                     onClick={() => navigate(`/bi-dashboard/cheque/action/${linkedCheque.requestId}`)}
                                 >
-                                    #{linkedCheque.chequeNo || 'View Request'}
+                                    #{linkedCheque.chequeNo || "View Request"}
                                 </button>
-                                , which is still <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300">{linkedCheque.status}</Badge>.
-                                Please process the cheque before filling this DD form.
+                                , which is still{" "}
+                                <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300">
+                                    {linkedCheque.status}
+                                </Badge>
+                                . Please process the cheque before filling this DD form.
                             </p>
                         </div>
                     </div>
@@ -296,263 +305,240 @@ export function DemandDraftActionForm({ instrumentId, action: propAction, tender
                                 className="underline font-mono hover:text-blue-600 cursor-pointer"
                                 onClick={() => navigate(`/bi-dashboard/cheque/action/${linkedCheque.requestId}`)}
                             >
-                                #{linkedCheque.chequeNo || 'View Request'}
+                                #{linkedCheque.chequeNo || "View Request"}
                             </button>
                         ) : (
-                            <span className="font-mono">#{linkedCheque.chequeNo || 'View Request'}</span>
+                            <span className="font-mono">#{linkedCheque.chequeNo || "View Request"}</span>
                         )}
                         <Badge variant="outline">{linkedCheque.status}</Badge>
                     </div>
                 </div>
             )}
             <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-                <div className="space-y-3">
-                    <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                        Choose What to do
-                    </label>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {availableActions.map((option) => {
-                            const hasHistory =
-                                (option.value === 'accounts-form' && hasAccountsFormData) ||
-                                (option.value === 'initiate-followup' && hasFollowupData) ||
-                                (option.value === 'returned-courier' && hasReturnedCourierData) ||
-                                (option.value === 'returned-bank-transfer' && hasReturnedBankTransferData) ||
-                                (option.value === 'settled' && hasSettledData) ||
-                                (option.value === 'request-cancellation' && hasRequestCancellationData) ||
-                                (option.value === 'cancellation-confirmation' && hasCancellationConfirmationData);
+                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+                    <div className="space-y-3">
+                        <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Choose What to do</label>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                            {availableActions.map(option => {
+                                const hasHistory =
+                                    (option.value === "accounts-form" && hasAccountsFormData) ||
+                                    (option.value === "initiate-followup" && hasFollowupData) ||
+                                    (option.value === "returned-courier" && hasReturnedCourierData) ||
+                                    (option.value === "returned-bank-transfer" && hasReturnedBankTransferData) ||
+                                    (option.value === "settled" && hasSettledData) ||
+                                    (option.value === "request-cancellation" && hasRequestCancellationData) ||
+                                    (option.value === "cancellation-confirmation" && hasCancellationConfirmationData);
 
-                            return (
-                                <div
-                                    key={option.value}
-                                    className={`relative flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all hover:bg-muted/50 ${selectedAction === option.value ? 'border-primary' : ''}`}
-                                    onClick={() => form.setValue('action', option.value, { shouldValidate: true })}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        {getSubmittedBadge(hasHistory)}
-                                        <div className="font-medium text-sm flex items-center">
-                                            {option.label}
+                                return (
+                                    <div
+                                        key={option.value}
+                                        className={`relative flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all hover:bg-muted/50 ${selectedAction === option.value ? "border-primary" : ""}`}
+                                        onClick={() => form.setValue("action", option.value, { shouldValidate: true })}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            {getSubmittedBadge(hasHistory)}
+                                            <div className="font-medium text-sm flex items-center">{option.label}</div>
                                         </div>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                    {form.formState.errors.action && (
-                        <p className="text-sm text-destructive mt-1">{form.formState.errors.action.message}</p>
-                    )}
-                </div>
-
-                <ConditionalSection show={selectedAction === 'accounts-form'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <FileText className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Accounts Form</h4>
+                                );
+                            })}
                         </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Process the DD request through accounts department
-                        </p>
+                        {form.formState.errors.action && <p className="text-sm text-destructive mt-1">{form.formState.errors.action.message}</p>}
+                    </div>
 
-                        <FieldWrapper control={form.control} name="dd_req" label="DD Request">
-                            {(field) => (
-                                <RadioGroup value={field.value} onValueChange={field.onChange} className="flex gap-6">
-                                    <div className="flex items-center space-x-2">
-                                        <RadioGroupItem value="Accepted" id="dd_req_accepted" />
-                                        <Label htmlFor="dd_req_accepted">Accepted</Label>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <RadioGroupItem value="Rejected" id="dd_req_rejected" />
-                                        <Label htmlFor="dd_req_rejected">Rejected</Label>
-                                    </div>
-                                </RadioGroup>
-                            )}
-                        </FieldWrapper>
+                    <ConditionalSection show={selectedAction === "accounts-form"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <FileText className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Accounts Form</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Process the DD request through accounts department</p>
 
-                        {ddReq === 'Rejected' && (
-                            <FieldWrapper control={form.control} name="reason_req" label="Reason for Rejection *">
-                                {(field) => <Textarea {...field} placeholder="Enter reason for rejection" className="min-h-[80px]" />}
+                            <FieldWrapper control={form.control} name="dd_req" label="DD Request">
+                                {field => (
+                                    <RadioGroup value={field.value} onValueChange={field.onChange} className="flex gap-6">
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="Accepted" id="dd_req_accepted" />
+                                            <Label htmlFor="dd_req_accepted">Accepted</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="Rejected" id="dd_req_rejected" />
+                                            <Label htmlFor="dd_req_rejected">Rejected</Label>
+                                        </div>
+                                    </RadioGroup>
+                                )}
                             </FieldWrapper>
-                        )}
 
-                        {ddReq === 'Accepted' && (
-                            <div className="space-y-4 pt-3 border-t">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <FieldWrapper control={form.control} name="dd_date" label="DD Date">
-                                        {(field) => <DateInput value={field.value} onChange={field.onChange} />}
+                            {ddReq === "Rejected" && (
+                                <FieldWrapper control={form.control} name="reason_req" label="Reason for Rejection *">
+                                    {field => <Textarea {...field} placeholder="Enter reason for rejection" className="min-h-[80px]" />}
+                                </FieldWrapper>
+                            )}
+
+                            {ddReq === "Accepted" && (
+                                <div className="space-y-4 pt-3 border-t">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <FieldWrapper control={form.control} name="dd_date" label="DD Date">
+                                            {field => <DateInput value={field.value} onChange={field.onChange} />}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name="dd_no" label="DD No.">
+                                            {field => <Input {...field} placeholder="Enter DD number" />}
+                                        </FieldWrapper>
+                                    </div>
+
+                                    <FieldWrapper control={form.control} name="dd_soft_copy" label="Upload Soft Copy of the DD *">
+                                        {field => <FileUploader context="dd-prefilled-signed" value={field.value || []} onChange={field.onChange} />}
                                     </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="dd_no" label="DD No.">
-                                        {(field) => <Input {...field} placeholder="Enter DD number" />}
+
+                                    <FieldWrapper control={form.control} name="remarks_dd" label="Remarks (if any)">
+                                        {field => <Textarea {...field} placeholder="Enter remarks" className="min-h-[80px]" />}
                                     </FieldWrapper>
                                 </div>
+                            )}
+                        </div>
+                    </ConditionalSection>
 
-                                <FieldWrapper control={form.control} name="dd_soft_copy" label="Upload Soft Copy of the DD *">
-                                    {(field) => (
-                                        <FileUploader
-                                            context="dd-prefilled-signed"
-                                            value={field.value || []}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
-                                </FieldWrapper>
+                    <ConditionalSection show={selectedAction === "initiate-followup"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <Users className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Initiate Followup</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Start a follow-up process with organisation contacts</p>
 
-                                <FieldWrapper control={form.control} name="remarks_dd" label="Remarks (if any)">
-                                    {(field) => <Textarea {...field} placeholder="Enter remarks" className="min-h-[80px]" />}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FieldWrapper control={form.control} name="organisation_name" label="Organisation Name">
+                                    {field => <Input {...field} placeholder="Enter organisation name" />}
                                 </FieldWrapper>
                             </div>
-                        )}
+
+                            <div>
+                                <ContactPersonFields control={form.control} name="contacts" />
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FieldWrapper control={form.control} name="followup_start_date" label="Follow-up Start Date">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
+                                </FieldWrapper>
+                                <FollowUpFrequencySelect control={form.control} name="frequency" />
+                            </div>
+
+                            <div className="pt-4 border-t">
+                                <FollowupEmailEditor
+                                    instrumentType="DD"
+                                    templateData={{
+                                        tenderNo: instrumentData?.tenderNo,
+                                        projectName: instrumentData?.tenderName,
+                                        amount: instrumentData?.amount,
+                                        ddNo: instrumentData?.ddNo,
+                                        date: instrumentData?.ddDate ? new Date(instrumentData.ddDate).toISOString() : undefined,
+                                        status: instrumentData?.tenderStatusName,
+                                        courierDetails: formHistory?.accountsForm
+                                            ? [
+                                                  formHistory.accountsForm.courierName,
+                                                  [formHistory.accountsForm.courierAddrLine1, formHistory.accountsForm.courierAddrLine2].filter(Boolean).join(", "),
+                                                  [formHistory.accountsForm.courierCity, formHistory.accountsForm.courierState].filter(Boolean).join(", ") +
+                                                      (formHistory.accountsForm.courierPincode ? ` - ${formHistory.accountsForm.courierPincode}` : ""),
+                                              ]
+                                                  .filter(Boolean)
+                                                  .join("\n")
+                                            : undefined,
+                                    }}
+                                    onEmailBodyChange={html => form.setValue("emailBody", html, { shouldValidate: false })}
+                                    initialEmailBody={formHistory?.initiateFollowup ? undefined : emailBody}
+                                    onFilesChange={paths => form.setValue("followup_attachments", paths, { shouldValidate: false })}
+                                />
+                            </div>
+                        </div>
+                    </ConditionalSection>
+
+                    <ConditionalSection show={selectedAction === "returned-courier"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <Package className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Returned via Courier</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Record return of DD through courier</p>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FieldWrapper control={form.control} name="docket_no" label="Docket No.">
+                                    {field => <Input {...field} placeholder="Enter docket number" />}
+                                </FieldWrapper>
+                            </div>
+                        </div>
+                    </ConditionalSection>
+
+                    <ConditionalSection show={selectedAction === "returned-bank-transfer"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <Banknote className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Returned via Bank Transfer</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Record return of DD through bank transfer</p>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FieldWrapper control={form.control} name="transfer_date" label="Transfer Date">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="utr" label="UTR Number">
+                                    {field => <Input {...field} placeholder="Enter UTR number" />}
+                                </FieldWrapper>
+                            </div>
+                        </div>
+                    </ConditionalSection>
+
+                    <ConditionalSection show={selectedAction === "settled"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <CheckCircle2 className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Settled with Project Account</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Mark DD as settled with project account</p>
+                        </div>
+                    </ConditionalSection>
+
+                    <ConditionalSection show={selectedAction === "request-cancellation"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <XCircle className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">Send DD Cancellation Request</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Request cancellation of the DD</p>
+                        </div>
+                    </ConditionalSection>
+
+                    <ConditionalSection show={selectedAction === "cancellation-confirmation"}>
+                        <div className="space-y-4 border rounded-lg p-4 bg-background">
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                                <CheckSquare className="h-5 w-5 text-primary" />
+                                <h4 className="font-semibold text-base">DD cancelled at Branch</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground -mt-2">Confirm cancellation details received from bank</p>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FieldWrapper control={form.control} name="cancellation_date" label="Date">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="cancellation_amount" label="Amount credited">
+                                    {field => <Input {...field} placeholder="Enter amount" type="number" />}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="cancellation_reference_no" label="Bank reference No.">
+                                    {field => <Input {...field} placeholder="Enter bank reference number" />}
+                                </FieldWrapper>
+                            </div>
+                        </div>
+                    </ConditionalSection>
+
+                    <div className="flex justify-end gap-4 pt-4 border-t">
+                        <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? "Submitting..." : "Save Changes"}
+                        </Button>
                     </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'initiate-followup'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <Users className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Initiate Followup</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Start a follow-up process with organisation contacts
-                        </p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FieldWrapper control={form.control} name="organisation_name" label="Organisation Name">
-                                {(field) => <Input {...field} placeholder="Enter organisation name" />}
-                            </FieldWrapper>
-                        </div>
-
-                        <div>
-                            <ContactPersonFields control={form.control} name="contacts" />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FieldWrapper control={form.control} name="followup_start_date" label="Follow-up Start Date">
-                                {(field) => <DateInput value={field.value} onChange={field.onChange} />}
-                            </FieldWrapper>
-                            <FollowUpFrequencySelect control={form.control} name="frequency" />
-                        </div>
-
-                        <div className="pt-4 border-t">
-                            <FollowupEmailEditor
-                                instrumentType="DD"
-                                templateData={{
-                                    tenderNo: instrumentData?.tenderNo,
-                                    projectName: instrumentData?.tenderName,
-                                    amount: instrumentData?.amount,
-                                    ddNo: instrumentData?.ddNo,
-                                    date: instrumentData?.ddDate ? new Date(instrumentData.ddDate).toISOString() : undefined,
-                                    status: instrumentData?.tenderStatusName,
-                                    courierDetails: formHistory?.accountsForm
-                                        ? [
-                                            formHistory.accountsForm.courierName,
-                                            [formHistory.accountsForm.courierAddrLine1, formHistory.accountsForm.courierAddrLine2].filter(Boolean).join(', '),
-                                            [formHistory.accountsForm.courierCity, formHistory.accountsForm.courierState].filter(Boolean).join(', ') + (formHistory.accountsForm.courierPincode ? ` - ${formHistory.accountsForm.courierPincode}` : ''),
-                                        ].filter(Boolean).join('\n')
-                                        : undefined,
-                                }}
-                                onEmailBodyChange={(html) => form.setValue('emailBody', html, { shouldValidate: false })}
-                                initialEmailBody={formHistory?.initiateFollowup ? undefined : emailBody}
-                                onFilesChange={(paths) => form.setValue('followup_attachments', paths, { shouldValidate: false })}
-                            />
-                        </div>
-                    </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'returned-courier'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <Package className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Returned via Courier</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Record return of DD through courier
-                        </p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FieldWrapper control={form.control} name="docket_no" label="Docket No.">
-                                {(field) => <Input {...field} placeholder="Enter docket number" />}
-                            </FieldWrapper>
-                        </div>
-                    </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'returned-bank-transfer'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <Banknote className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Returned via Bank Transfer</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Record return of DD through bank transfer
-                        </p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FieldWrapper control={form.control} name="transfer_date" label="Transfer Date">
-                                {(field) => <DateInput value={field.value} onChange={field.onChange} />}
-                            </FieldWrapper>
-                            <FieldWrapper control={form.control} name="utr" label="UTR Number">
-                                {(field) => <Input {...field} placeholder="Enter UTR number" />}
-                            </FieldWrapper>
-                        </div>
-                    </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'settled'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <CheckCircle2 className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Settled with Project Account</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Mark DD as settled with project account
-                        </p>
-                    </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'request-cancellation'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <XCircle className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">Send DD Cancellation Request</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Request cancellation of the DD
-                        </p>
-                    </div>
-                </ConditionalSection>
-
-                <ConditionalSection show={selectedAction === 'cancellation-confirmation'}>
-                    <div className="space-y-4 border rounded-lg p-4 bg-background">
-                        <div className="flex items-center gap-2 pb-3 border-b">
-                            <CheckSquare className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-base">DD cancelled at Branch</h4>
-                        </div>
-                        <p className="text-sm text-muted-foreground -mt-2">
-                            Confirm cancellation details received from bank
-                        </p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FieldWrapper control={form.control} name="cancellation_date" label="Date">
-                                {(field) => <DateInput value={field.value} onChange={field.onChange} />}
-                            </FieldWrapper>
-                            <FieldWrapper control={form.control} name="cancellation_amount" label="Amount credited">
-                                {(field) => <Input {...field} placeholder="Enter amount" type="number" />}
-                            </FieldWrapper>
-                            <FieldWrapper control={form.control} name="cancellation_reference_no" label="Bank reference No.">
-                                {(field) => <Input {...field} placeholder="Enter bank reference number" />}
-                            </FieldWrapper>
-                        </div>
-                    </div>
-                </ConditionalSection>
-
-                <div className="flex justify-end gap-4 pt-4 border-t">
-                    <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? 'Submitting...' : 'Save Changes'}
-                    </Button>
-                </div>
-            </form>
-        </Form>
-    </>
+                </form>
+            </Form>
+        </>
     );
 }

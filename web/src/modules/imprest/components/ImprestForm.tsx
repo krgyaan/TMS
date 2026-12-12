@@ -46,7 +46,7 @@ export function ImprestForm({ imprest, mode }: ImprestFormProps) {
     const createMutation = useCreateImprest();
     const updateMutation = useUpdateImprest();
     const uploadMutation = useUploadImprestProofs();
-const [files, setFiles] = useState<string[]>([]);
+    const [files, setFiles] = useState<string[]>([]);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const categoryOptions = imprestCategories.map(i => ({
@@ -146,7 +146,7 @@ const [files, setFiles] = useState<string[]>([]);
         const ax = err as { response?: { status?: number; data?: { message?: string | string[] } } };
         const status = ax?.response?.status;
         const raw = ax?.response?.data?.message;
-        const text = Array.isArray(raw) ? raw.filter(Boolean).join(", ") : raw ?? "";
+        const text = Array.isArray(raw) ? raw.filter(Boolean).join(", ") : (raw ?? "");
 
         if (status === 403 && /locked|approved by accounts/i.test(text)) {
             form.setError("dateOfExpense", { message: "This expense week is locked." });
@@ -215,9 +215,7 @@ const [files, setFiles] = useState<string[]>([]);
         }
     };
 
-    const isPending =
-        (mode === "create" && createMutation.isPending) ||
-        (mode === "edit" && (updateMutation.isPending || uploadMutation.isPending));
+    const isPending = (mode === "create" && createMutation.isPending) || (mode === "edit" && (updateMutation.isPending || uploadMutation.isPending));
 
     return (
         <Card>
@@ -251,13 +249,7 @@ const [files, setFiles] = useState<string[]>([]);
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             {/* Category — always shown */}
-                            <SelectField
-                                control={form.control}
-                                name="categoryId"
-                                label="Select Category"
-                                placeholder="-- Select Category --"
-                                options={categoryOptions}
-                            />
+                            <SelectField control={form.control} name="categoryId" label="Select Category" placeholder="-- Select Category --" options={categoryOptions} />
 
                             {/* Assigned To — disabled in create (auto = current user) */}
                             <SelectField
@@ -271,79 +263,40 @@ const [files, setFiles] = useState<string[]>([]);
 
                             {/* Party Name — hidden in transfer mode */}
                             {!isTransferMode && (
-                                <FieldWrapper<ImprestFormValues, "partyName">
-                                    control={form.control}
-                                    name="partyName"
-                                    label="Party Name"
-                                >
+                                <FieldWrapper<ImprestFormValues, "partyName"> control={form.control} name="partyName" label="Party Name">
                                     {field => <Input placeholder="Party Name" {...field} value={field.value ?? ""} />}
                                 </FieldWrapper>
                             )}
 
                             {/* Project — hidden in transfer mode */}
                             {!isTransferMode && (
-                                <SelectField
-                                    control={form.control}
-                                    name="projectName"
-                                    label="Select Project"
-                                    placeholder="-- Select Project --"
-                                    options={projectOptions}
-                                />
+                                <SelectField control={form.control} name="projectName" label="Select Project" placeholder="-- Select Project --" options={projectOptions} />
                             )}
 
-                            
                             {isTransferMode && (
-                                <SelectField
-                                    control={form.control}
-                                    name="transferToId"
-                                    label="Transfer To"
-                                    placeholder="-- Select Team Member --"
-                                    options={transferUserOptions}
-                                />
+                                <SelectField control={form.control} name="transferToId" label="Transfer To" placeholder="-- Select Team Member --" options={transferUserOptions} />
                             )}
 
                             {/* Amount — always shown */}
-                            <FieldWrapper<ImprestFormValues, "amount">
-                                control={form.control}
-                                name="amount"
-                                label="Amount"
-                            >
+                            <FieldWrapper<ImprestFormValues, "amount"> control={form.control} name="amount" label="Amount">
                                 {field => <NumberInput placeholder="Amount" value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
 
                             {/* Date of Expense — always shown */}
-                            <FieldWrapper<ImprestFormValues, "dateOfExpense">
-                                control={form.control}
-                                name="dateOfExpense"
-                                label="Date of Expense"
-                            >
-                                {field => (
-                                    <DateInput
-                                        value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<ImprestFormValues, "dateOfExpense"> control={form.control} name="dateOfExpense" label="Date of Expense">
+                                {field => <DateInput value={field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : (field.value ?? "")} onChange={field.onChange} />}
                             </FieldWrapper>
 
                             {/* Proofs — always shown */}
                             <div className="space-y-3 md:col-span-1">
                                 <div className="space-y-2">
                                     <Label>Invoice / Proof</Label>
-                                    <FileUploader
-                                        context="employee-imprest"
-                                        value={files}
-                                        onChange={setFiles}
-                                    />
+                                    <FileUploader context="employee-imprest" value={files} onChange={setFiles} />
                                 </div>
                             </div>
 
                             {/* Remarks — always shown (required) */}
-                            <FieldWrapper<ImprestFormValues, "remark">
-                                control={form.control}
-                                name="remark"
-                                label="Remarks"
-                                className="md:col-span-1"
-                            >
+                            <FieldWrapper<ImprestFormValues, "remark"> control={form.control} name="remark" label="Remarks" className="md:col-span-1">
                                 {field => (
                                     <textarea
                                         className="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
@@ -361,11 +314,7 @@ const [files, setFiles] = useState<string[]>([]);
 
                         <div className="w-full flex items-center justify-center gap-2">
                             <Button type="submit" disabled={isPending}>
-                                {isPending
-                                    ? "Saving..."
-                                    : mode === "create"
-                                        ? "Create Imprest"
-                                        : "Save Changes"}
+                                {isPending ? "Saving..." : mode === "create" ? "Create Imprest" : "Save Changes"}
                             </Button>
                             <Button type="button" variant="outline" onClick={() => form.reset()} disabled={isPending}>
                                 Reset

@@ -3,10 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { useUsers } from "@/hooks/api/useUsers";
-import {
-    recruitmentRepository,
-    SAMPLE_EMPLOYEES,
-} from "./repository";
+import { recruitmentRepository, SAMPLE_EMPLOYEES } from "./repository";
 import type {
     ChangeVacancyStatusPayload,
     CreateCandidateProfilePayload,
@@ -25,14 +22,11 @@ export const RECRUITMENT_QUERY_KEY = ["hrms", "recruitment"] as const;
 
 const SAMPLE_EMPLOYEE_NAMES = SAMPLE_EMPLOYEES.map(e => e.name);
 const SAMPLE_HR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "HR").map(e => e.name);
-const SAMPLE_DIRECTOR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "Director").map(
-    e => e.name
-);
+const SAMPLE_DIRECTOR_NAMES = SAMPLE_EMPLOYEES.filter(e => e.role === "Director").map(e => e.name);
 
 function getErrorMessage(err: unknown, fallback: string): string {
     if (err && typeof err === "object") {
-        const responseMsg = (err as { response?: { data?: { message?: string | string[] } } })
-            .response?.data?.message;
+        const responseMsg = (err as { response?: { data?: { message?: string | string[] } } }).response?.data?.message;
         if (Array.isArray(responseMsg) && responseMsg.length > 0) {
             return responseMsg.join(", ");
         }
@@ -94,19 +88,12 @@ export function useRecruitmentMasterOptions() {
 export function useRecruitmentMutations() {
     const qc = useQueryClient();
     const { data: currentUser } = useCurrentUser();
-    const authorName =
-        currentUser?.name && currentUser.name !== "-"
-            ? currentUser.name
-            : "Mamta (MK - HR)";
+    const authorName = currentUser?.name && currentUser.name !== "-" ? currentUser.name : "Mamta (MK - HR)";
 
-    const invalidate = useCallback(
-        () => qc.invalidateQueries({ queryKey: RECRUITMENT_QUERY_KEY }),
-        [qc]
-    );
+    const invalidate = useCallback(() => qc.invalidateQueries({ queryKey: RECRUITMENT_QUERY_KEY }), [qc]);
 
     const createVacancy = useMutation({
-        mutationFn: (payload: CreateVacancyPayload) =>
-            recruitmentRepository.createVacancy(payload, authorName),
+        mutationFn: (payload: CreateVacancyPayload) => recruitmentRepository.createVacancy(payload, authorName),
         onSuccess: v => {
             toast.success(`Vacancy ${v.vacancyCode} (${v.position}) created`);
             invalidate();
@@ -115,8 +102,7 @@ export function useRecruitmentMutations() {
     });
 
     const updateVacancy = useMutation({
-        mutationFn: ({ id, data }: { id: string; data: UpdateVacancyPayload }) =>
-            recruitmentRepository.updateVacancy(id, data, authorName),
+        mutationFn: ({ id, data }: { id: string; data: UpdateVacancyPayload }) => recruitmentRepository.updateVacancy(id, data, authorName),
         onSuccess: v => {
             toast.success(`Vacancy ${v.vacancyCode} updated`);
             invalidate();
@@ -125,8 +111,7 @@ export function useRecruitmentMutations() {
     });
 
     const changeVacancyStatus = useMutation({
-        mutationFn: (payload: ChangeVacancyStatusPayload) =>
-            recruitmentRepository.changeVacancyStatus(payload, authorName),
+        mutationFn: (payload: ChangeVacancyStatusPayload) => recruitmentRepository.changeVacancyStatus(payload, authorName),
         onSuccess: v => {
             toast.success(`Vacancy ${v.vacancyCode} status changed to ${v.status}`);
             invalidate();
@@ -135,8 +120,7 @@ export function useRecruitmentMutations() {
     });
 
     const assignVacancyHr = useMutation({
-        mutationFn: ({ vacancyId, assignedHr }: { vacancyId: string; assignedHr: string }) =>
-            recruitmentRepository.assignVacancyHr(vacancyId, assignedHr, authorName),
+        mutationFn: ({ vacancyId, assignedHr }: { vacancyId: string; assignedHr: string }) => recruitmentRepository.assignVacancyHr(vacancyId, assignedHr, authorName),
         onSuccess: v => {
             toast.success(`Assigned HR updated for ${v.vacancyCode}`);
             invalidate();
@@ -145,8 +129,7 @@ export function useRecruitmentMutations() {
     });
 
     const addVacancyNote = useMutation({
-        mutationFn: ({ vacancyId, note }: { vacancyId: string; note: string }) =>
-            recruitmentRepository.addVacancyNote(vacancyId, note, authorName),
+        mutationFn: ({ vacancyId, note }: { vacancyId: string; note: string }) => recruitmentRepository.addVacancyNote(vacancyId, note, authorName),
         onSuccess: () => {
             toast.success("Activity log note added");
             invalidate();
@@ -173,8 +156,7 @@ export function useRecruitmentMutations() {
     });
 
     const addCustomFunction = useMutation({
-        mutationFn: (functionName: string) =>
-            recruitmentRepository.addCustomFunction(functionName),
+        mutationFn: (functionName: string) => recruitmentRepository.addCustomFunction(functionName),
         onSuccess: () => {
             toast.success("Function added to list");
             invalidate();
@@ -182,8 +164,7 @@ export function useRecruitmentMutations() {
     });
 
     const createCandidate = useMutation({
-        mutationFn: (payload: CreateCandidateProfilePayload) =>
-            recruitmentRepository.createCandidate(payload, authorName),
+        mutationFn: (payload: CreateCandidateProfilePayload) => recruitmentRepository.createCandidate(payload, authorName),
         onSuccess: c => {
             toast.success(`Candidate ${c.candidateCode} (${c.candidateName}) enrolled`);
             invalidate();
@@ -192,13 +173,7 @@ export function useRecruitmentMutations() {
     });
 
     const updateCandidateProfile = useMutation({
-        mutationFn: ({
-            id,
-            data,
-        }: {
-            id: string;
-            data: Partial<CreateCandidateProfilePayload>;
-        }) => recruitmentRepository.updateCandidateProfile(id, data, authorName),
+        mutationFn: ({ id, data }: { id: string; data: Partial<CreateCandidateProfilePayload> }) => recruitmentRepository.updateCandidateProfile(id, data, authorName),
         onSuccess: c => {
             toast.success(`Candidate ${c.candidateCode} updated`);
             invalidate();
@@ -207,20 +182,16 @@ export function useRecruitmentMutations() {
     });
 
     const saveScreening = useMutation({
-        mutationFn: (payload: SaveScreeningPayload) =>
-            recruitmentRepository.saveScreening(payload, authorName),
+        mutationFn: (payload: SaveScreeningPayload) => recruitmentRepository.saveScreening(payload, authorName),
         onSuccess: c => {
-            toast.success(
-                `Step 2 Screening saved for ${c.candidateCode} (${c.currentStatus})`
-            );
+            toast.success(`Step 2 Screening saved for ${c.candidateCode} (${c.currentStatus})`);
             invalidate();
         },
         onError: e => toast.error(getErrorMessage(e, "Failed to save screening")),
     });
 
     const saveCallLog = useMutation({
-        mutationFn: (payload: SaveCallLogPayload) =>
-            recruitmentRepository.saveCallLog(payload, authorName),
+        mutationFn: (payload: SaveCallLogPayload) => recruitmentRepository.saveCallLog(payload, authorName),
         onSuccess: c => {
             toast.success(`Step 3 Call outcome saved (${c.currentStatus})`);
             invalidate();
@@ -229,24 +200,8 @@ export function useRecruitmentMutations() {
     });
 
     const rescheduleCallBack = useMutation({
-        mutationFn: ({
-            candidateId,
-            callbackDate,
-            callbackTime,
-            reason,
-        }: {
-            candidateId: string;
-            callbackDate: string;
-            callbackTime: string;
-            reason: string;
-        }) =>
-            recruitmentRepository.rescheduleCallBack(
-                candidateId,
-                callbackDate,
-                callbackTime,
-                reason,
-                authorName
-            ),
+        mutationFn: ({ candidateId, callbackDate, callbackTime, reason }: { candidateId: string; callbackDate: string; callbackTime: string; reason: string }) =>
+            recruitmentRepository.rescheduleCallBack(candidateId, callbackDate, callbackTime, reason, authorName),
         onSuccess: c => {
             toast.success(`Callback rescheduled for ${c.candidateCode}`);
             invalidate();
@@ -255,8 +210,7 @@ export function useRecruitmentMutations() {
     });
 
     const saveInterview = useMutation({
-        mutationFn: (payload: SaveInterviewPayload) =>
-            recruitmentRepository.saveInterview(payload, authorName),
+        mutationFn: (payload: SaveInterviewPayload) => recruitmentRepository.saveInterview(payload, authorName),
         onSuccess: c => {
             toast.success(`Interview updated for ${c.candidateCode}`);
             invalidate();
@@ -265,8 +219,7 @@ export function useRecruitmentMutations() {
     });
 
     const saveOffer = useMutation({
-        mutationFn: (payload: SaveOfferPayload) =>
-            recruitmentRepository.saveOffer(payload, authorName),
+        mutationFn: (payload: SaveOfferPayload) => recruitmentRepository.saveOffer(payload, authorName),
         onSuccess: c => {
             toast.success(`Offer letter saved for ${c.candidateCode}`);
             invalidate();
@@ -275,8 +228,7 @@ export function useRecruitmentMutations() {
     });
 
     const saveJoining = useMutation({
-        mutationFn: (payload: SaveJoiningPayload) =>
-            recruitmentRepository.saveJoining(payload, authorName),
+        mutationFn: (payload: SaveJoiningPayload) => recruitmentRepository.saveJoining(payload, authorName),
         onSuccess: c => {
             toast.success(`Joining & onboarding updated for ${c.candidateCode}`);
             invalidate();
@@ -285,8 +237,7 @@ export function useRecruitmentMutations() {
     });
 
     const saveClosure = useMutation({
-        mutationFn: (payload: SaveClosurePayload) =>
-            recruitmentRepository.saveClosure(payload, authorName),
+        mutationFn: (payload: SaveClosurePayload) => recruitmentRepository.saveClosure(payload, authorName),
         onSuccess: c => {
             toast.success(`Recruitment closed for ${c.candidateCode}`);
             invalidate();
@@ -295,8 +246,7 @@ export function useRecruitmentMutations() {
     });
 
     const reopenCandidate = useMutation({
-        mutationFn: ({ candidateId, reason }: { candidateId: string; reason: string }) =>
-            recruitmentRepository.reopenCandidate(candidateId, reason, authorName),
+        mutationFn: ({ candidateId, reason }: { candidateId: string; reason: string }) => recruitmentRepository.reopenCandidate(candidateId, reason, authorName),
         onSuccess: c => {
             toast.success(`Candidate ${c.candidateCode} reopened`);
             invalidate();
@@ -305,24 +255,8 @@ export function useRecruitmentMutations() {
     });
 
     const logWhatsAppMessage = useMutation({
-        mutationFn: ({
-            candidateId,
-            templateTitle,
-            recipient,
-            body,
-        }: {
-            candidateId: string;
-            templateTitle: string;
-            recipient: string;
-            body: string;
-        }) =>
-            recruitmentRepository.logWhatsAppMessage(
-                candidateId,
-                templateTitle,
-                recipient,
-                body,
-                authorName
-            ),
+        mutationFn: ({ candidateId, templateTitle, recipient, body }: { candidateId: string; templateTitle: string; recipient: string; body: string }) =>
+            recruitmentRepository.logWhatsAppMessage(candidateId, templateTitle, recipient, body, authorName),
         onSuccess: () => {
             toast.success("WhatsApp message logged");
             invalidate();
@@ -331,8 +265,7 @@ export function useRecruitmentMutations() {
     });
 
     const addCandidateNote = useMutation({
-        mutationFn: ({ candidateId, note }: { candidateId: string; note: string }) =>
-            recruitmentRepository.addCandidateNote(candidateId, note, authorName),
+        mutationFn: ({ candidateId, note }: { candidateId: string; note: string }) => recruitmentRepository.addCandidateNote(candidateId, note, authorName),
         onSuccess: () => {
             toast.success("Activity log note added");
             invalidate();
@@ -341,8 +274,7 @@ export function useRecruitmentMutations() {
     });
 
     const updateReferral = useMutation({
-        mutationFn: (payload: SaveReferralPayload) =>
-            recruitmentRepository.updateReferral(payload, authorName),
+        mutationFn: (payload: SaveReferralPayload) => recruitmentRepository.updateReferral(payload, authorName),
         onSuccess: r => {
             toast.success(`Referral payout updated for ${r.candidateCode}`);
             invalidate();

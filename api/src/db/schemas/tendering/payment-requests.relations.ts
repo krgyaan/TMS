@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations } from "drizzle-orm";
 import {
     paymentRequests,
     paymentInstruments,
@@ -7,9 +7,9 @@ import {
     instrumentBgDetails,
     instrumentChequeDetails,
     instrumentTransferDetails,
-} from './payment-requests.schema';
-import { instrumentSuretyBondDetails } from './instrument-surety-bond-details.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
+} from "./payment-requests.schema";
+import { instrumentSuretyBondDetails } from "./instrument-surety-bond-details.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
 
 export const paymentRequestRelations = relations(paymentRequests, ({ one, many }) => ({
     tender: one(tenderInfos, {

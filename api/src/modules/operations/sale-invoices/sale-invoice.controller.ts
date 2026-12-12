@@ -29,11 +29,7 @@ export class SaleInvoiceController {
 
     @Post("wo-addresses/:type")
     @HttpCode(HttpStatus.CREATED)
-    addWoAddress(
-        @Param("type") type: string,
-        @Body() body: { woDetailId: number; customerName: string; address: string; gst?: string },
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    addWoAddress(@Param("type") type: string, @Body() body: { woDetailId: number; customerName: string; address: string; gst?: string }, @CurrentUser() user: ValidatedUser) {
         return this.service.addWoAddress(type, body, user.id);
     }
 
@@ -68,21 +64,13 @@ export class SaleInvoiceController {
 
     @Post(":id/request-changes")
     @HttpCode(HttpStatus.OK)
-    requestChanges(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    requestChanges(@Param("id", ParseIntPipe) id: number, @Body() body: { remark?: string }, @CurrentUser() user: ValidatedUser) {
         return this.service.requestChanges(id, body.remark ?? "", user.id);
     }
 
     @Post(":id/reject")
     @HttpCode(HttpStatus.OK)
-    reject(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    reject(@Param("id", ParseIntPipe) id: number, @Body() body: { remark?: string }, @CurrentUser() user: ValidatedUser) {
         return this.service.reject(id, body.remark ?? "", user.id);
     }
 
@@ -93,33 +81,19 @@ export class SaleInvoiceController {
     }
 
     @Patch(":id/status")
-    updateStatus(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { status: string; invoiceDocPaths?: string[] },
-    ) {
+    updateStatus(@Param("id", ParseIntPipe) id: number, @Body() body: { status: string; invoiceDocPaths?: string[] }) {
         return this.service.updateStatus(id, body);
     }
 
     @Patch(":id/billing-details")
     @UseGuards(JwtAuthGuard, PermissionGuard)
-    @RequireAnyPermission(
-        { module: "ops.sale-invoices", action: "update" },
-        { module: "accounts.sale-invoices", action: "update" },
-    )
-    updateBillingDetails(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: unknown,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    @RequireAnyPermission({ module: "ops.sale-invoices", action: "update" }, { module: "accounts.sale-invoices", action: "update" })
+    updateBillingDetails(@Param("id", ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() user: ValidatedUser) {
         return this.service.updateBillingDetails(id, billingCorrectionSchema.parse(body), user.id);
     }
 
     @Patch(":id")
-    update(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: Record<string, any>,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    update(@Param("id", ParseIntPipe) id: number, @Body() body: Record<string, any>, @CurrentUser() user: ValidatedUser) {
         return this.service.update(id, body, user.id);
     }
 
@@ -142,11 +116,7 @@ export class SaleInvoiceController {
     }
 
     @Get(":id/pdf")
-    async getPdf(
-        @Param("id", ParseIntPipe) id: number,
-        @Query("version") version: string | undefined,
-        @Res() res: Response,
-    ) {
+    async getPdf(@Param("id", ParseIntPipe) id: number, @Query("version") version: string | undefined, @Res() res: Response) {
         const { path: relPath, filename } = await this.service.getSaleInvoicePdf(id, version);
         const absolutePath = join(process.cwd(), "uploads", relPath);
 
@@ -155,7 +125,7 @@ export class SaleInvoiceController {
         }
 
         const fileStream = createReadStream(absolutePath);
-        fileStream.on("error", (err) => {
+        fileStream.on("error", err => {
             if (!res.headersSent) {
                 res.status(HttpStatus.INTERNAL_SERVER_ERROR).send("Error streaming PDF");
             }

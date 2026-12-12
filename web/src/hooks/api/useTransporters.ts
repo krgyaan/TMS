@@ -1,9 +1,9 @@
-import { transporterApi, type CreateTransporterPayload } from '@/services/api/transporter.api';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { transporterApi, type CreateTransporterPayload } from "@/services/api/transporter.api";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const transporterKeys = {
-    all: ['transporters'] as const,
-    options: (q?: string, ids?: number[]) => [...transporterKeys.all, 'options', q ?? '', ids ?? []] as const,
+    all: ["transporters"] as const,
+    options: (q?: string, ids?: number[]) => [...transporterKeys.all, "options", q ?? "", ids ?? []] as const,
 };
 
 export const useTransporterOptions = (q?: string, ids?: number[]) => {

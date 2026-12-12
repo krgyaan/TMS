@@ -15,7 +15,7 @@ export interface DemandDraftDashboardRow {
     ddStatus: string | null;
     timer: {
         remainingSeconds: number;
-        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        status: "RUNNING" | "OVERDUE" | "COMPLETED" | "STOPPED";
         deadline: Date | null;
     } | null;
 }

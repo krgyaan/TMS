@@ -4,11 +4,7 @@ import { handleQueryError } from "@/lib/react-query";
 import { projectRfqsService } from "@/services/api";
 import { rfqsKey } from "@/hooks/api/useRfqs";
 import { useTeamFilter } from "@/hooks/useTeamFilter";
-import type {
-    CreateProjectRfqDto,
-    ProjectRfqFilters,
-    UpdateProjectRfqDto,
-} from "@/modules/tendering/rfqs/helpers/rfq.types";
+import type { CreateProjectRfqDto, ProjectRfqFilters, UpdateProjectRfqDto } from "@/modules/tendering/rfqs/helpers/rfq.types";
 
 export const projectRfqsKey = {
     all: ["project-rfqs"] as const,
@@ -51,7 +47,9 @@ export const useProjectRfqsDashboard = (filters?: ProjectRfqFilters) => {
 
     const effectiveFilters: ProjectRfqFilters | undefined = filters
         ? { ...filters, ...(teamIdParam !== undefined ? { teamId: teamIdParam } : {}) }
-        : (teamIdParam !== undefined ? ({ teamId: teamIdParam } as ProjectRfqFilters) : undefined);
+        : teamIdParam !== undefined
+          ? ({ teamId: teamIdParam } as ProjectRfqFilters)
+          : undefined;
 
     const queryKeyFilters = {
         ...filters,
@@ -63,7 +61,7 @@ export const useProjectRfqsDashboard = (filters?: ProjectRfqFilters) => {
     return useQuery({
         queryKey: projectRfqsKey.dashboard(queryKeyFilters),
         queryFn: () => projectRfqsService.getDashboard(effectiveFilters),
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
@@ -97,7 +95,7 @@ export const useCreateProjectRfq = () => {
             invalidateProjectRfqCaches(queryClient, variables.projectId);
             toast.success("RFQ sent to vendors successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -113,7 +111,7 @@ export const useUpdateProjectRfq = () => {
             queryClient.invalidateQueries({ queryKey: projectRfqsKey.detail(variables.id) });
             toast.success("RFQ updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

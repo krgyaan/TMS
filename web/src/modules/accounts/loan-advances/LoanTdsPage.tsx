@@ -30,9 +30,7 @@ const LoanTdsPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Failed to load loan advance data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load loan advance data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
@@ -42,7 +40,7 @@ const LoanTdsPage = () => {
             <Separator className="my-5" />
             <TdsRecoveryHistory loanId={loanId} />
         </>
-    )
-}
+    );
+};
 
 export default LoanTdsPage;

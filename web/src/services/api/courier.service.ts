@@ -56,11 +56,7 @@ class CourierService extends BaseApiService {
     }
 
     async create({ data, filenames }: { data: CreateCourierInput; filenames?: string[] }): Promise<Courier> {
-        return this.post<Courier>(
-            "",
-            { ...data, courierDocs: filenames ?? [] },
-            { timeout: 120000 }
-        );
+        return this.post<Courier>("", { ...data, courierDocs: filenames ?? [] }, { timeout: 120000 });
     }
 
     async update(id: number, data: UpdateCourierInput): Promise<Courier> {

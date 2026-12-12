@@ -1,7 +1,7 @@
-import { woBasicDetails } from '@db/schemas/operations';
-import { WoBasicDetailsService } from './wo-basic-details.service';
+import { woBasicDetails } from "@db/schemas/operations";
+import { WoBasicDetailsService } from "./wo-basic-details.service";
 
-describe('WoBasicDetailsService multi-order support', () => {
+describe("WoBasicDetailsService multi-order support", () => {
     let service: WoBasicDetailsService;
     let mockDb: any;
     let mockLogger: any;
@@ -40,15 +40,15 @@ describe('WoBasicDetailsService multi-order support', () => {
             mockTenderStatusHistoryService as any,
             mockPaymentRequestService as any,
             mockCashFlowService as any,
-            mockOperationNotifications as any,
+            mockOperationNotifications as any
         );
     });
 
-    it('creates a repeat order with max+1 sequence', async () => {
+    it("creates a repeat order with max+1 sequence", async () => {
         const createdRow = {
             id: 99,
             tenderId: 10,
-            orderType: 'repeat',
+            orderType: "repeat",
             orderSequence: 3,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -63,7 +63,8 @@ describe('WoBasicDetailsService multi-order support', () => {
             }),
         }));
 
-        const txSelect = jest.fn()
+        const txSelect = jest
+            .fn()
             .mockImplementationOnce(() => ({
                 from: () => ({ where: () => Promise.resolve([{ existingOrders: 1 }]) }),
             }))
@@ -71,7 +72,7 @@ describe('WoBasicDetailsService multi-order support', () => {
                 from: () => ({
                     where: () => ({
                         orderBy: () => ({
-                            limit: () => Promise.resolve([{ status: 'Won' }]),
+                            limit: () => Promise.resolve([{ status: "Won" }]),
                         }),
                     }),
                 }),
@@ -83,7 +84,7 @@ describe('WoBasicDetailsService multi-order support', () => {
             select: txSelect,
             insert: jest.fn(() => ({
                 values: (values: any) => {
-                    expect(values.orderType).toBe('repeat');
+                    expect(values.orderType).toBe("repeat");
                     expect(values.orderSequence).toBe(3);
                     return { returning: () => Promise.resolve([createdRow]) };
                 },
@@ -95,46 +96,43 @@ describe('WoBasicDetailsService multi-order support', () => {
             set: () => ({ where: () => Promise.resolve(undefined) }),
         }));
 
-        jest.spyOn(service, 'checkProjectCodeExists').mockResolvedValue({ exists: false, projectCode: 'P-1' } as any);
-        jest.spyOn(service, 'checkProjectNameExists').mockResolvedValue({
+        jest.spyOn(service, "checkProjectCodeExists").mockResolvedValue({ exists: false, projectCode: "P-1" } as any);
+        jest.spyOn(service, "checkProjectNameExists").mockResolvedValue({
             exists: false,
             count: 0,
-            projectName: 'Project',
+            projectName: "Project",
             existingProjectNames: [],
             suggestion: null,
         } as any);
-        jest.spyOn(service as any, 'notifyWoBasicDetailsWhatsapp').mockImplementation(() => undefined);
-        jest.spyOn(service as any, 'safeCreateProject').mockImplementation(() => undefined);
+        jest.spyOn(service as any, "notifyWoBasicDetailsWhatsapp").mockImplementation(() => undefined);
+        jest.spyOn(service as any, "safeCreateProject").mockImplementation(() => undefined);
 
-        const result = await service.create({
-            tenderId: 10,
-            orderType: 'repeat',
-            projectCode: 'P-1',
-            projectName: 'Project',
-            woNumber: 'WO-1',
-            woDate: '2026-01-01',
-            woValuePreGst: '100',
-            woValueGstAmt: '18',
-        }, 7);
+        const result = await service.create(
+            {
+                tenderId: 10,
+                orderType: "repeat",
+                projectCode: "P-1",
+                projectName: "Project",
+                woNumber: "WO-1",
+                woDate: "2026-01-01",
+                woValuePreGst: "100",
+                woValueGstAmt: "18",
+            },
+            7
+        );
 
         expect(result?.id).toBe(99);
         expect(txSelect).toHaveBeenCalledTimes(3);
         expect(txSelect).toHaveBeenCalledWith(
             expect.objectContaining({
                 maxSequence: expect.anything(),
-            }),
+            })
         );
         expect(tx.insert).toHaveBeenCalledWith(woBasicDetails);
-        expect(mockTenderStatusHistoryService.trackStatusChange).toHaveBeenCalledWith(
-            10,
-            26,
-            7,
-            25,
-            'WO Basic Details created',
-        );
+        expect(mockTenderStatusHistoryService.trackStatusChange).toHaveBeenCalledWith(10, 26, 7, 25, "WO Basic Details created");
     });
 
-    it('rejects adding another order when the tender is not won', async () => {
+    it("rejects adding another order when the tender is not won", async () => {
         mockDb.select.mockImplementationOnce(() => ({
             from: () => ({
                 where: () => ({
@@ -143,7 +141,8 @@ describe('WoBasicDetailsService multi-order support', () => {
             }),
         }));
 
-        const txSelect = jest.fn()
+        const txSelect = jest
+            .fn()
             .mockImplementationOnce(() => ({
                 from: () => ({ where: () => Promise.resolve([{ existingOrders: 1 }]) }),
             }))
@@ -151,7 +150,7 @@ describe('WoBasicDetailsService multi-order support', () => {
                 from: () => ({
                     where: () => ({
                         orderBy: () => ({
-                            limit: () => Promise.resolve([{ status: 'Lost' }]),
+                            limit: () => Promise.resolve([{ status: "Lost" }]),
                         }),
                     }),
                 }),
@@ -163,33 +162,38 @@ describe('WoBasicDetailsService multi-order support', () => {
         };
         mockDb.transaction.mockImplementation(async (callback: (tx: any) => unknown) => callback(tx));
 
-        jest.spyOn(service, 'checkProjectCodeExists').mockResolvedValue({ exists: false, projectCode: 'P-1' } as any);
-        jest.spyOn(service, 'checkProjectNameExists').mockResolvedValue({
+        jest.spyOn(service, "checkProjectCodeExists").mockResolvedValue({ exists: false, projectCode: "P-1" } as any);
+        jest.spyOn(service, "checkProjectNameExists").mockResolvedValue({
             exists: false,
             count: 0,
-            projectName: 'Project',
+            projectName: "Project",
             existingProjectNames: [],
             suggestion: null,
         } as any);
 
-        await expect(service.create({
-            tenderId: 10,
-            orderType: 'single',
-            projectCode: 'P-1',
-            projectName: 'Project',
-            woNumber: 'WO-1',
-            woDate: '2026-01-01',
-            woValuePreGst: '100',
-            woValueGstAmt: '18',
-        }, 7)).rejects.toThrow('A new order can only be added to a won tender.');
+        await expect(
+            service.create(
+                {
+                    tenderId: 10,
+                    orderType: "single",
+                    projectCode: "P-1",
+                    projectName: "Project",
+                    woNumber: "WO-1",
+                    woDate: "2026-01-01",
+                    woValuePreGst: "100",
+                    woValueGstAmt: "18",
+                },
+                7
+            )
+        ).rejects.toThrow("A new order can only be added to a won tender.");
 
         expect(tx.insert).not.toHaveBeenCalled();
     });
 
-    it('returns orders ordered by sequence then id', async () => {
+    it("returns orders ordered by sequence then id", async () => {
         const rows = [
-            { id: 2, orderType: 'multiple', orderSequence: 1 },
-            { id: 1, orderType: 'multiple', orderSequence: 1 },
+            { id: 2, orderType: "multiple", orderSequence: 1 },
+            { id: 1, orderType: "multiple", orderSequence: 1 },
         ];
         const orderBy = jest.fn().mockResolvedValue(rows);
         mockDb.select.mockReturnValue({
@@ -201,6 +205,6 @@ describe('WoBasicDetailsService multi-order support', () => {
         const result = await service.findByTenderId(10);
 
         expect(orderBy).toHaveBeenCalledTimes(1);
-        expect(result.map((row) => row.id)).toEqual([2, 1]);
+        expect(result.map(row => row.id)).toEqual([2, 1]);
     });
 });

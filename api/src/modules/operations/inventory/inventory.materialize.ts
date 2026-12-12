@@ -158,9 +158,7 @@ export async function assertPoInvoiceRemovable(tx: DbInstance, poId: number, inv
 
     if (!invoiceRemovalLeavesBareStock(remaining.length, await hasApprovalMovements(tx, "po", poId))) return;
 
-    throw new BadRequestException(
-        "Cannot remove the last purchase invoice against this PO — its items are already in inventory. Upload a replacement invoice first."
-    );
+    throw new BadRequestException("Cannot remove the last purchase invoice against this PO — its items are already in inventory. Upload a replacement invoice first.");
 }
 
 /**
@@ -179,10 +177,7 @@ export async function tryMaterializePoInventory(tx: DbInstance, poId: number, cr
         return { skipped: true, inserted: 0, updated: 0, movements: 0 };
     }
 
-    const products = await tx
-        .select()
-        .from(purchaseOrderProducts)
-        .where(eq(purchaseOrderProducts.purchaseOrderId, poId));
+    const products = await tx.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, poId));
     if (products.length === 0) return { skipped: true, inserted: 0, updated: 0, movements: 0 };
 
     const warehouseId = await resolveEntryWarehouseId(tx, po.projectId, {

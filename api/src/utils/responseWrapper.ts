@@ -1,4 +1,4 @@
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
 
 /**
  * Wrap paginated data in a standardized response format
@@ -8,12 +8,7 @@ import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
  * @param limit Number of items per page
  * @returns PaginatedResult with data and metadata
  */
-export function wrapPaginatedResponse<T>(
-    data: T[],
-    total: number,
-    page: number,
-    limit: number
-): PaginatedResult<T> {
+export function wrapPaginatedResponse<T>(data: T[], total: number, page: number, limit: number): PaginatedResult<T> {
     return {
         data,
         meta: {

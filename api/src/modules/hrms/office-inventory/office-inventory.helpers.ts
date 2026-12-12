@@ -54,12 +54,7 @@ export function generateNextCode(prefix: string, existingCodes: string[]): strin
  * Current Stock = Opening Stock + Total Purchased - Total Consumed
  * Status = "LOW STOCK" when Current Stock <= Minimum Stock Level, else "OK"
  */
-export function computeItemStock(
-    openingStock: number,
-    totalPurchased: number,
-    totalConsumed: number,
-    minStockLevel: number
-): { currentStock: number; status: "LOW STOCK" | "OK" } {
+export function computeItemStock(openingStock: number, totalPurchased: number, totalConsumed: number, minStockLevel: number): { currentStock: number; status: "LOW STOCK" | "OK" } {
     const currentStock = round2(openingStock + totalPurchased - totalConsumed);
     const status = currentStock <= minStockLevel ? "LOW STOCK" : "OK";
     return { currentStock, status };
@@ -69,11 +64,7 @@ export function computeItemStock(
  * Equipment Register formula:
  * Current Qty = Opening Qty + Qty Added (New Purchase) - Qty Discarded (End of Life + Damaged/Lost)
  */
-export function computeEquipmentQty(
-    openingQty: number,
-    qtyAdded: number,
-    qtyDiscarded: number
-): number {
+export function computeEquipmentQty(openingQty: number, qtyAdded: number, qtyDiscarded: number): number {
     return round2(openingQty + qtyAdded - qtyDiscarded);
 }
 
@@ -121,9 +112,7 @@ export function getCurrentWeekBounds(referenceDate: Date = new Date()): {
     weekEnd: string;
     today: string;
 } {
-    const utcToday = new Date(
-        Date.UTC(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate())
-    );
+    const utcToday = new Date(Date.UTC(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate()));
     const dayOfWeek = utcToday.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     const monday = new Date(utcToday);

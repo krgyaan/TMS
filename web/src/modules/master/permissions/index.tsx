@@ -147,7 +147,10 @@ const PermissionsPage = () => {
     const handleCreatePermission = async (values: PermissionFormValues) => {
         try {
             const extra = values.extraActions
-                ? values.extraActions.split(",").map(s => s.trim()).filter(Boolean)
+                ? values.extraActions
+                      .split(",")
+                      .map(s => s.trim())
+                      .filter(Boolean)
                 : [];
             const allActions = [...values.actions, ...extra];
             await bulkCreatePermission.mutateAsync({
@@ -522,9 +525,7 @@ const PermissionsPage = () => {
                                                                 <Checkbox
                                                                     checked={field.value?.includes(action)}
                                                                     onCheckedChange={checked => {
-                                                                        const next = checked
-                                                                            ? [...field.value, action]
-                                                                            : field.value.filter(a => a !== action);
+                                                                        const next = checked ? [...field.value, action] : field.value.filter(a => a !== action);
                                                                         field.onChange(next.length ? next : [action]);
                                                                     }}
                                                                 />

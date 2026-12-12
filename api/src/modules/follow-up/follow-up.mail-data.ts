@@ -11,7 +11,7 @@ type InstrumentType = "DD" | "FDR" | "BG" | "Cheque" | "Bank Transfer" | "Portal
 export class FollowupMailDataBuilder {
     constructor(
         private db: DbInstance,
-        private readonly mailAudienceService: MailAudienceService,
+        private readonly mailAudienceService: MailAudienceService
     ) {}
 
     async build(followupId: number): Promise<FollowupMailPayload | null> {
@@ -19,9 +19,7 @@ export class FollowupMailDataBuilder {
         const to = this.uniqueEmails(await this.getRecipients(followupId));
         if (!to.length || !fu.assignedToId) return null;
 
-        const cc = this.uniqueEmails(await this.resolveCc(fu.area)).filter(
-            email => !to.some(recipient => recipient.toLowerCase() === email.toLowerCase())
-        );
+        const cc = this.uniqueEmails(await this.resolveCc(fu.area)).filter(email => !to.some(recipient => recipient.toLowerCase() === email.toLowerCase()));
 
         const since = this.computeSince(fu.startFrom);
 
@@ -43,7 +41,7 @@ export class FollowupMailDataBuilder {
         const instrument = fu.emdId ? await this.resolveInstrumentData(Number(fu.emdId)) : null;
 
         // const template = instrument?.template ?? FollowupMailTemplates.DEFAULT; //-> removing per tender mailing now
-        const template =  FollowupMailTemplates.DEFAULT;
+        const template = FollowupMailTemplates.DEFAULT;
 
         const context = {
             ...baseContext,
@@ -56,9 +54,7 @@ export class FollowupMailDataBuilder {
             to,
             cc,
             subject: `Follow Up for ${fu.followupFor ?? fu.partyName}`,
-            attachments: fu.attachments?.length
-                ? { files: fu.attachments.map(attachment => resolveUploadRelativePath(attachment, "follow-ups")), baseDir: "" }
-                : undefined,
+            attachments: fu.attachments?.length ? { files: fu.attachments.map(attachment => resolveUploadRelativePath(attachment, "follow-ups")), baseDir: "" } : undefined,
             assignedToUserId: fu.assignedToId,
         };
     }
@@ -104,10 +100,10 @@ export class FollowupMailDataBuilder {
         }
 
         if (area === "AC Team") {
-            let ccMails = [ "arathi@volksenergie.in"];
+            let ccMails = ["arathi@volksenergie.in"];
             let tlMails = await this.mailAudienceService.getTlEmail(1);
 
-            return [ ...ccMails , ...tlMails];
+            return [...ccMails, ...tlMails];
         }
 
         return [];

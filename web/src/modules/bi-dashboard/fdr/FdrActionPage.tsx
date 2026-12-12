@@ -1,14 +1,14 @@
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import { FdrActionForm } from './components/FdrActionForm';
-import { useFDRActionFormData, useFDRFollowupData } from '@/hooks/api/useFdrs';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { FdrActionForm } from "./components/FdrActionForm";
+import { useFDRActionFormData, useFDRFollowupData } from "@/hooks/api/useFdrs";
+import { formatINR } from "@/hooks/useINRFormatter";
 
-const STORAGE_KEY = 'fdr_action_data';
+const STORAGE_KEY = "fdr_action_data";
 
 interface StoredData {
     action: number;
@@ -50,7 +50,7 @@ export default function FdrActionPage() {
                 if (Date.now() - parsed.timestamp < 3600000) return parsed;
             }
         } catch (e) {
-            console.error('Error reading stored data:', e);
+            console.error("Error reading stored data:", e);
         }
         return null;
     };
@@ -144,60 +144,67 @@ export default function FdrActionPage() {
                     linkedCheque={actionFormData?.linkedCheque ?? null}
                     linkedBg={actionFormData?.linkedBg ?? null}
                     formHistory={{
-                        accountsForm: actionFormData ? {
-                            fdrReq: actionFormData.fdrReq ?? undefined,
-                            reasonReq: actionFormData.rejectionReason ?? undefined,
-                            fdrNo: actionFormData.fdrNo ?? undefined,
-                            fdrDate: actionFormData.fdrDate ? new Date(actionFormData.fdrDate).toISOString() : undefined,
-                            fdrValidity: actionFormData.fdrValidity
-                                ? new Date(actionFormData.fdrValidity).toISOString()
-                                : undefined,
-                            fdrRoi: actionFormData.fdrRoi != null ? Number(actionFormData.fdrRoi) : undefined,
-                            fdrCopy: (actionFormData as any).fdrCopy ?? undefined,
-                            reqNo: actionFormData.reqNo ?? undefined,
-                            remarks: actionFormData.fdrRemark ?? undefined,
-                            prefilledSignedFdr: (actionFormData as any).prefilledSignedFdr ?? undefined,
-                            uploadDocuments: (actionFormData as any).uploadDocuments ?? undefined,
-                            bankMailIds: (actionFormData as any).bankMailIds?.length
-                                ? (actionFormData as any).bankMailIds.map((email: string) => ({ email }))
-                                : undefined,
-                            bankMailIdsCc: (actionFormData as any).bankMailIdsCc?.length
-                                ? (actionFormData as any).bankMailIdsCc.map((email: string) => ({ email }))
-                                : undefined,
-                            courierOrg: actionFormData.courierDetails?.toOrg ?? actionFormData.courierAddressJson?.org ?? undefined,
-                            courierName: actionFormData.courierAddressJson?.name ?? undefined,
-                            courierPhone: actionFormData.courierAddressJson?.phone ?? undefined,
-                            courierAddrLine1: actionFormData.courierAddressJson?.line1 ?? undefined,
-                            courierAddrLine2: actionFormData.courierAddressJson?.line2 ?? undefined,
-                            courierCity: actionFormData.courierAddressJson?.city ?? undefined,
-                            courierState: actionFormData.courierAddressJson?.state ?? undefined,
-                            courierPincode: actionFormData.courierAddressJson?.pincode ?? undefined,
-                            empFrom: actionFormData.courierAddressJson?.empFrom ?? actionFormData.courierDetails?.empFrom ?? undefined,
-                            delDate: actionFormData.courierAddressJson?.delDate
-                                ?? (actionFormData.courierDetails?.delDate ? new Date(actionFormData.courierDetails.delDate).toISOString() : undefined),
-                            urgency: actionFormData.courierAddressJson?.urgency ?? actionFormData.courierDetails?.urgency ?? undefined,
-                        } : undefined,
-                        initiateFollowup: followupData ? {
-                            organisationName: followupData.organisationName ?? undefined,
-                            contacts: followupData.contacts ?? [],
-                            followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
-                            frequency: followupData.frequency ?? undefined,
-                        } : undefined,
-                        returnedCourier: actionFormData ? {
-                            docketNo: actionFormData.docketNo ?? undefined,
-                            docketSlip: actionFormData.docketSlip ?? undefined,
-                        } : undefined,
-                        returnedBankTransfer: actionFormData ? {
-                            transferDate: undefined,
-                            utr: actionFormData.utr ?? undefined,
-                        } : undefined,
+                        accountsForm: actionFormData
+                            ? {
+                                  fdrReq: actionFormData.fdrReq ?? undefined,
+                                  reasonReq: actionFormData.rejectionReason ?? undefined,
+                                  fdrNo: actionFormData.fdrNo ?? undefined,
+                                  fdrDate: actionFormData.fdrDate ? new Date(actionFormData.fdrDate).toISOString() : undefined,
+                                  fdrValidity: actionFormData.fdrValidity ? new Date(actionFormData.fdrValidity).toISOString() : undefined,
+                                  fdrRoi: actionFormData.fdrRoi != null ? Number(actionFormData.fdrRoi) : undefined,
+                                  fdrCopy: (actionFormData as any).fdrCopy ?? undefined,
+                                  reqNo: actionFormData.reqNo ?? undefined,
+                                  remarks: actionFormData.fdrRemark ?? undefined,
+                                  prefilledSignedFdr: (actionFormData as any).prefilledSignedFdr ?? undefined,
+                                  uploadDocuments: (actionFormData as any).uploadDocuments ?? undefined,
+                                  bankMailIds: (actionFormData as any).bankMailIds?.length ? (actionFormData as any).bankMailIds.map((email: string) => ({ email })) : undefined,
+                                  bankMailIdsCc: (actionFormData as any).bankMailIdsCc?.length
+                                      ? (actionFormData as any).bankMailIdsCc.map((email: string) => ({ email }))
+                                      : undefined,
+                                  courierOrg: actionFormData.courierDetails?.toOrg ?? actionFormData.courierAddressJson?.org ?? undefined,
+                                  courierName: actionFormData.courierAddressJson?.name ?? undefined,
+                                  courierPhone: actionFormData.courierAddressJson?.phone ?? undefined,
+                                  courierAddrLine1: actionFormData.courierAddressJson?.line1 ?? undefined,
+                                  courierAddrLine2: actionFormData.courierAddressJson?.line2 ?? undefined,
+                                  courierCity: actionFormData.courierAddressJson?.city ?? undefined,
+                                  courierState: actionFormData.courierAddressJson?.state ?? undefined,
+                                  courierPincode: actionFormData.courierAddressJson?.pincode ?? undefined,
+                                  empFrom: actionFormData.courierAddressJson?.empFrom ?? actionFormData.courierDetails?.empFrom ?? undefined,
+                                  delDate:
+                                      actionFormData.courierAddressJson?.delDate ??
+                                      (actionFormData.courierDetails?.delDate ? new Date(actionFormData.courierDetails.delDate).toISOString() : undefined),
+                                  urgency: actionFormData.courierAddressJson?.urgency ?? actionFormData.courierDetails?.urgency ?? undefined,
+                              }
+                            : undefined,
+                        initiateFollowup: followupData
+                            ? {
+                                  organisationName: followupData.organisationName ?? undefined,
+                                  contacts: followupData.contacts ?? [],
+                                  followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
+                                  frequency: followupData.frequency ?? undefined,
+                              }
+                            : undefined,
+                        returnedCourier: actionFormData
+                            ? {
+                                  docketNo: actionFormData.docketNo ?? undefined,
+                                  docketSlip: actionFormData.docketSlip ?? undefined,
+                              }
+                            : undefined,
+                        returnedBankTransfer: actionFormData
+                            ? {
+                                  transferDate: undefined,
+                                  utr: actionFormData.utr ?? undefined,
+                              }
+                            : undefined,
                         settled: actionFormData?.action !== undefined && actionFormData.action >= 5 ? {} : undefined,
                         requestCancellation: actionFormData?.action !== undefined && actionFormData.action >= 6 ? {} : undefined,
-                        cancellationConfirmation: actionFormData ? {
-                            cancellationDate: (actionFormData as any).creditDate ?? undefined,
-                            cancellationAmount: (actionFormData as any).creditAmount ?? undefined,
-                            cancellationReferenceNo: (actionFormData as any).referenceNo ?? undefined,
-                        } : undefined,
+                        cancellationConfirmation: actionFormData
+                            ? {
+                                  cancellationDate: (actionFormData as any).creditDate ?? undefined,
+                                  cancellationAmount: (actionFormData as any).creditAmount ?? undefined,
+                                  cancellationReferenceNo: (actionFormData as any).referenceNo ?? undefined,
+                              }
+                            : undefined,
                     }}
                 />
             </CardContent>

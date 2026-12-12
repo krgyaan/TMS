@@ -25,13 +25,7 @@ interface FollowupEmailEditorProps {
     onFilesChange?: (paths: string[]) => void;
 }
 
-export function FollowupEmailEditor({
-    instrumentType,
-    templateData,
-    onEmailBodyChange,
-    initialEmailBody,
-    onFilesChange,
-}: FollowupEmailEditorProps) {
+export function FollowupEmailEditor({ instrumentType, templateData, onEmailBodyChange, initialEmailBody, onFilesChange }: FollowupEmailEditorProps) {
     const [htmlContent, setHtmlContent] = useState(initialEmailBody || "");
     const [paths, setPaths] = useState<string[]>([]);
 
@@ -49,12 +43,10 @@ export function FollowupEmailEditor({
         <div className="space-y-4">
             <div>
                 <Label className="text-sm font-medium">Email Body</Label>
-                <p className="text-xs text-muted-foreground mb-2">
-                    Edit the follow-up email content below. Template auto-populated from instrument data.
-                </p>
+                <p className="text-xs text-muted-foreground mb-2">Edit the follow-up email content below. Template auto-populated from instrument data.</p>
                 <TiptapEditor
                     value={htmlContent}
-                    onChange={(val) => {
+                    onChange={val => {
                         setHtmlContent(val);
                         onEmailBodyChange(val);
                     }}
@@ -65,13 +57,11 @@ export function FollowupEmailEditor({
 
             <div>
                 <Label className="text-sm font-medium">Attachments</Label>
-                <p className="text-xs text-muted-foreground mb-2">
-                    Add supporting documents (proof, letters, etc.)
-                </p>
+                <p className="text-xs text-muted-foreground mb-2">Add supporting documents (proof, letters, etc.)</p>
                 <FileUploader
                     context="follow-ups"
                     value={paths}
-                    onChange={(p) => {
+                    onChange={p => {
                         setPaths(p);
                         onFilesChange?.(p);
                     }}

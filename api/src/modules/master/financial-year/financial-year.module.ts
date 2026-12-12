@@ -6,4 +6,4 @@ import { FinancialYearController } from "./financial-year.controller";
     controllers: [FinancialYearController],
     providers: [FinancialYearService],
 })
-export class FinancialYearModule { }
+export class FinancialYearModule {}

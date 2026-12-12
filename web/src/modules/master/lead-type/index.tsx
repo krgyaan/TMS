@@ -28,36 +28,38 @@ const LeadTypesPage = () => {
     const [selectedLeadType, setSelectedLeadType] = useState<LeadType | null>(null);
 
     // Lead Type actions
-    const leadTypeActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedLeadType(row);
-                setViewModalOpen(true);
+    const leadTypeActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedLeadType(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedLeadType(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedLeadType(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteLeadType.mutateAsync(row.id);
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteLeadType.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<LeadType>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<LeadType>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<LeadType>[]>([
         {

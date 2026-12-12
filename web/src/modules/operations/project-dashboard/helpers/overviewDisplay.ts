@@ -34,11 +34,8 @@ export function formatProjectAmount(value: unknown): string {
  * Extracts an HTTP status from an Axios-like error without assuming a shape.
  */
 export function getHttpStatus(error: unknown): number | null {
-    const status = (error as { response?: { status?: unknown } } | null)?.response
-        ?.status;
-    return typeof status === "number" && Number.isFinite(status)
-        ? status
-        : null;
+    const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
+    return typeof status === "number" && Number.isFinite(status) ? status : null;
 }
 
 /**

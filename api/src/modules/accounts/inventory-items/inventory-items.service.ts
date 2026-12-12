@@ -2,12 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, Logger, Not
 import { and, asc, desc, eq, getTableColumns, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
-import {
-    inventoryItemSpecifications,
-    inventoryItems,
-    type InventoryItem,
-    type InventoryItemRow,
-} from "@db/schemas/accounts/inventory-items.schema";
+import { inventoryItemSpecifications, inventoryItems, type InventoryItem, type InventoryItemRow } from "@db/schemas/accounts/inventory-items.schema";
 import { teams } from "@db/schemas/master/teams.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { resolveConversion } from "./conversion-rules";
@@ -64,17 +59,14 @@ export class InventoryItemsService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        @Optional() private readonly catalogService?: ItemCatalogService,
+        @Optional() private readonly catalogService?: ItemCatalogService
     ) {}
 
     private async getActiveCatalog(): Promise<CatalogCategory[]> {
         return this.catalogService ? this.catalogService.getCategories() : ITEM_CATALOG;
     }
 
-    private async loadSpecificationsMap(
-        itemIds: number[],
-        db: Pick<DbInstance, "select"> = this.db,
-    ): Promise<Map<number, Record<string, string>>> {
+    private async loadSpecificationsMap(itemIds: number[], db: Pick<DbInstance, "select"> = this.db): Promise<Map<number, Record<string, string>>> {
         const result = new Map<number, Record<string, string>>();
         if (!itemIds.length) return result;
         const rows = await db
@@ -94,12 +86,12 @@ export class InventoryItemsService {
         return result;
     }
 
-    private async hydrateItems<T extends InventoryItemRow & { createdByName: string }>(
-        rows: T[],
-        db: Pick<DbInstance, "select"> = this.db,
-    ): Promise<ItemMasterResponse[]> {
+    private async hydrateItems<T extends InventoryItemRow & { createdByName: string }>(rows: T[], db: Pick<DbInstance, "select"> = this.db): Promise<ItemMasterResponse[]> {
         if (!rows.length) return [];
-        const specsByItemId = await this.loadSpecificationsMap(rows.map(row => row.id), db);
+        const specsByItemId = await this.loadSpecificationsMap(
+            rows.map(row => row.id),
+            db
+        );
         return rows.map(row => {
             const fallbackSpecs = (row as Partial<InventoryItem>).specifications;
             const specifications = specsByItemId.get(row.id) ?? fallbackSpecs ?? {};
@@ -111,12 +103,7 @@ export class InventoryItemsService {
         });
     }
 
-    private async syncSpecifications(
-        db: SpecWriteDb,
-        itemId: number,
-        specifications: Record<string, string>,
-        catalogItem?: CatalogItem,
-    ): Promise<void> {
+    private async syncSpecifications(db: SpecWriteDb, itemId: number, specifications: Record<string, string>, catalogItem?: CatalogItem): Promise<void> {
         await db.delete(inventoryItemSpecifications).where(eq(inventoryItemSpecifications.itemId, itemId));
         const entries = Object.entries(specifications)
             .map(([key, value]) => [key.trim(), value.trim()] as const)
@@ -130,7 +117,7 @@ export class InventoryItemsService {
                 specValue,
                 numericValue: parseNumericSpecValue(specValue),
                 unitSuffix: suffixByKey.get(specKey) ?? null,
-            })),
+            }))
         );
     }
 
@@ -144,29 +131,35 @@ export class InventoryItemsService {
             options.itemGroup ? eq(inventoryItems.itemGroup, options.itemGroup) : undefined,
             options.category ? eq(inventoryItems.category, options.category) : undefined,
             isNull(inventoryItems.deletedAt),
-            search ? or(
-                ilike(inventoryItems.itemCode, `%${search}%`),
-                ilike(inventoryItems.itemName, `%${search}%`),
-                ilike(inventoryItems.category, `%${search}%`),
-                ilike(inventoryItems.modelNumber, `%${search}%`),
-                ilike(inventoryItems.itemType, `%${search}%`),
-                ilike(inventoryItems.hsnCode, `%${search}%`),
-                ilike(inventoryItems.makeBrand, `%${search}%`),
-            ) : undefined,
+            search
+                ? or(
+                      ilike(inventoryItems.itemCode, `%${search}%`),
+                      ilike(inventoryItems.itemName, `%${search}%`),
+                      ilike(inventoryItems.category, `%${search}%`),
+                      ilike(inventoryItems.modelNumber, `%${search}%`),
+                      ilike(inventoryItems.itemType, `%${search}%`),
+                      ilike(inventoryItems.hsnCode, `%${search}%`),
+                      ilike(inventoryItems.makeBrand, `%${search}%`)
+                  )
+                : undefined,
             options.itemName ? eq(inventoryItems.itemName, options.itemName) : undefined,
             options.unit ? eq(inventoryItems.unit, options.unit) : undefined,
             options.isActive === undefined ? undefined : eq(inventoryItems.isActive, options.isActive),
         ].filter((filter): filter is SQL => Boolean(filter));
         const where = filters.length ? and(...filters) : undefined;
         const [rawData, count] = await Promise.all([
-            this.db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+            this.db
+                .select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
                 .from(inventoryItems)
                 .leftJoin(users, eq(inventoryItems.createdBy, users.id))
                 .where(where)
                 .orderBy(desc(inventoryItems.createdAt))
                 .limit(limit)
                 .offset((page - 1) * limit),
-            this.db.select({ count: sql<number>`count(*)` }).from(inventoryItems).where(where),
+            this.db
+                .select({ count: sql<number>`count(*)` })
+                .from(inventoryItems)
+                .where(where),
         ]);
         const data = await this.hydrateItems(rawData);
         const total = Number(count[0]?.count || 0);
@@ -184,11 +177,7 @@ export class InventoryItemsService {
         const where = and(
             isNull(inventoryItems.deletedAt),
             eq(inventoryItems.isActive, true),
-            search ? or(
-                ilike(inventoryItems.itemCode, `%${search}%`),
-                ilike(inventoryItems.itemName, `%${search}%`),
-                ilike(inventoryItems.hsnCode, `%${search}%`),
-            ) : undefined,
+            search ? or(ilike(inventoryItems.itemCode, `%${search}%`), ilike(inventoryItems.itemName, `%${search}%`), ilike(inventoryItems.hsnCode, `%${search}%`)) : undefined
         );
 
         const data = await this.db
@@ -208,7 +197,8 @@ export class InventoryItemsService {
     }
 
     async findById(id: number, db: Pick<DbInstance, "select"> = this.db): Promise<ItemMasterResponse> {
-        const [item] = await db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+        const [item] = await db
+            .select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
             .from(inventoryItems)
             .leftJoin(users, eq(inventoryItems.createdBy, users.id))
             .where(and(eq(inventoryItems.id, id), isNull(inventoryItems.deletedAt)))
@@ -234,7 +224,8 @@ export class InventoryItemsService {
         void _ignoredTeamId;
         const catalogItem = findCatalogItem(itemData.category, itemData.itemName, catalog);
         if (catalogItem?.pending) throw new BadRequestException(`${catalogItem.name} is pending finalization and cannot be created`);
-        if (!getAllowedUnits(itemData.category, itemData.itemName, itemData.specifications, catalog).some(unit => unit === itemData.unit)) throw new BadRequestException(`Unit ${itemData.unit} is not valid for ${itemData.itemName}`);
+        if (!getAllowedUnits(itemData.category, itemData.itemName, itemData.specifications, catalog).some(unit => unit === itemData.unit))
+            throw new BadRequestException(`Unit ${itemData.unit} is not valid for ${itemData.itemName}`);
         const hsnCode = itemData.hsnCode?.trim() || getDefaultHsn(itemData.category, itemData.itemName, itemData.specifications, catalog) || null;
         if (!catalogItem?.hsnNotApplicable && !hsnCode) throw new BadRequestException("HSN code is required");
         if (hsnCode && !/^\d{4,8}$/.test(hsnCode)) throw new BadRequestException("HSN code must contain 4 to 8 digits");
@@ -244,9 +235,7 @@ export class InventoryItemsService {
         const typeField = catalogItem?.fields.find(field => field.listColumn === "type");
         const resolvedItemType = typeField ? cleanSpecifications[typeField.key] || null : itemData.itemType?.trim() || null;
 
-        const generatedCode = catalogItem?.codeTemplate
-            ? generateTemplatedItemCode(itemData.category, itemData.itemName, cleanSpecifications, catalog)
-            : undefined;
+        const generatedCode = catalogItem?.codeTemplate ? generateTemplatedItemCode(itemData.category, itemData.itemName, cleanSpecifications, catalog) : undefined;
         if (catalogItem?.codeTemplate && !generatedCode) {
             throw new BadRequestException("Select all code-forming options to generate the item code");
         }
@@ -255,32 +244,35 @@ export class InventoryItemsService {
             itemData.conversionUnit,
             itemData.conversionFactor,
             cleanSpecifications,
-            getAllowedConversionPairs(itemData.category, itemData.itemName, cleanSpecifications, catalog),
+            getAllowedConversionPairs(itemData.category, itemData.itemName, cleanSpecifications, catalog)
         );
-        const itemCode = generatedCode || await this.nextItemCode();
+        const itemCode = generatedCode || (await this.nextItemCode());
         await this.ensureUnique({ ...itemData, specifications: cleanSpecifications }, itemCode, undefined, this.db, true);
 
         return this.db.transaction(async tx => {
             let inserted: { id: number } | undefined;
             try {
-                [inserted] = await tx.insert(inventoryItems).values({
-                    itemGroup: itemData.itemGroup ?? null,
-                    teamId: null,
-                    category: itemData.category,
-                    modelNumber: itemData.modelNumber?.trim() || null,
-                    makeBrand: itemData.makeBrand?.trim() || null,
-                    itemName: itemData.itemName,
-                    itemType: resolvedItemType,
-                    description: itemData.description?.trim() || null,
-                    unit: itemData.unit,
-                    conversionUnit: conversion.conversionUnit,
-                    conversionFactor: conversion.conversionFactor,
-                    hsnCode,
-                    isActive: itemData.isActive,
-                    createdBy: authenticatedUserId,
-                    updatedBy: authenticatedUserId,
-                    itemCode,
-                }).returning({ id: inventoryItems.id });
+                [inserted] = await tx
+                    .insert(inventoryItems)
+                    .values({
+                        itemGroup: itemData.itemGroup ?? null,
+                        teamId: null,
+                        category: itemData.category,
+                        modelNumber: itemData.modelNumber?.trim() || null,
+                        makeBrand: itemData.makeBrand?.trim() || null,
+                        itemName: itemData.itemName,
+                        itemType: resolvedItemType,
+                        description: itemData.description?.trim() || null,
+                        unit: itemData.unit,
+                        conversionUnit: conversion.conversionUnit,
+                        conversionFactor: conversion.conversionFactor,
+                        hsnCode,
+                        isActive: itemData.isActive,
+                        createdBy: authenticatedUserId,
+                        updatedBy: authenticatedUserId,
+                        itemCode,
+                    })
+                    .returning({ id: inventoryItems.id });
             } catch (error) {
                 if (this.isUniqueViolation(error)) throw new ConflictException(`Item code ${itemCode} already exists`);
                 throw error;
@@ -301,7 +293,7 @@ export class InventoryItemsService {
         id: number,
         data: Partial<ItemInput>,
         authenticatedUserId: number,
-        catalog: CatalogCategory[],
+        catalog: CatalogCategory[]
     ): Promise<ItemMasterResponse> {
         await tx.execute(sql`SELECT id FROM inventory_items WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE`);
         const current = await this.findById(id, tx);
@@ -325,17 +317,24 @@ export class InventoryItemsService {
             if (invalidHiddenField) throw new BadRequestException(`${invalidHiddenField.label} is not available for the selected options`);
         }
         const currentTypeField = currentCatalogItem?.fields.find(field => field.listColumn === "type");
-        const currentSpecificationsForCode = { ...(current.specifications || {}), ...(currentTypeField && current.itemType && !current.specifications?.[currentTypeField.key] ? { [currentTypeField.key]: current.itemType } : {}) };
-        const codeIsCatalogGenerated = Boolean(currentCatalogItem?.codeTemplate && current.itemCode === generateTemplatedItemCode(currentCategory, current.itemName, currentSpecificationsForCode, catalog));
+        const currentSpecificationsForCode = {
+            ...(current.specifications || {}),
+            ...(currentTypeField && current.itemType && !current.specifications?.[currentTypeField.key] ? { [currentTypeField.key]: current.itemType } : {}),
+        };
+        const codeIsCatalogGenerated = Boolean(
+            currentCatalogItem?.codeTemplate && current.itemCode === generateTemplatedItemCode(currentCategory, current.itemName, currentSpecificationsForCode, catalog)
+        );
         let nextItemCode = current.itemCode;
 
         const codeKeys = new Set([
-            ...[currentCatalogItem?.codeTemplate, targetCatalogItem?.codeTemplate].filter((template): template is string => Boolean(template))
+            ...[currentCatalogItem?.codeTemplate, targetCatalogItem?.codeTemplate]
+                .filter((template): template is string => Boolean(template))
                 .flatMap(template => [...template.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1])),
         ]);
-        const changedCodeField = itemData.category !== undefined && itemData.category !== current.category
-            || itemData.itemName !== undefined && itemData.itemName !== current.itemName
-            || [...codeKeys].some(key => specifications[key] !== currentSpecificationsForCode[key]);
+        const changedCodeField =
+            (itemData.category !== undefined && itemData.category !== current.category) ||
+            (itemData.itemName !== undefined && itemData.itemName !== current.itemName) ||
+            [...codeKeys].some(key => specifications[key] !== currentSpecificationsForCode[key]);
         if (changedCodeField && targetCatalogItem?.codeTemplate) {
             nextItemCode = generateTemplatedItemCode(category, updatedValues.itemName, specifications, catalog) || "";
             if (!nextItemCode) throw new BadRequestException("Select valid values for all code-forming fields");
@@ -351,12 +350,14 @@ export class InventoryItemsService {
                 specifications,
                 Object.keys(current.specifications || {}),
                 !codeIsCatalogGenerated && !changedCodeField,
-                catalog,
+                catalog
             );
             if (validationError) throw new BadRequestException(validationError);
         }
-        if (((itemData.unit !== undefined && itemData.unit !== current.unit) || changedCodeField)
-            && !getAllowedUnits(category, updatedValues.itemName, specifications, catalog).some(unit => unit === updatedValues.unit)) {
+        if (
+            ((itemData.unit !== undefined && itemData.unit !== current.unit) || changedCodeField) &&
+            !getAllowedUnits(category, updatedValues.itemName, specifications, catalog).some(unit => unit === updatedValues.unit)
+        ) {
             throw new BadRequestException(`Unit ${itemData.unit} is not valid for ${updatedValues.itemName}`);
         }
         const hsnCode = itemData.hsnCode === undefined ? current.hsnCode : itemData.hsnCode?.trim() || null;
@@ -371,7 +372,7 @@ export class InventoryItemsService {
             updatedValues.conversionUnit,
             updatedValues.conversionFactor,
             specifications,
-            getAllowedConversionPairs(category, updatedValues.itemName, specifications, catalog),
+            getAllowedConversionPairs(category, updatedValues.itemName, specifications, catalog)
         );
         const values = {
             itemName: updatedValues.itemName,
@@ -425,7 +426,7 @@ export class InventoryItemsService {
         itemCode: string,
         excludeId?: number,
         db: ItemCodeQueryDb = this.db,
-        forceBusinessKey = false,
+        forceBusinessKey = false
     ) {
         let candidates: { id: number; itemCode: string; modelNumber: string | null; makeBrand: string | null; specifications?: Record<string, string> }[];
         const usesBusinessKey = forceBusinessKey || itemCode.startsWith("ITM-") || /^[A-Z]+-\d{3}$/.test(itemCode);
@@ -439,33 +440,53 @@ export class InventoryItemsService {
                 eq(inventoryItems.unit, data.unit),
             ];
             if (excludeId !== undefined) filters.push(ne(inventoryItems.id, excludeId));
-            candidates = await db.select({
-                id: inventoryItems.id,
-                itemCode: inventoryItems.itemCode,
-                modelNumber: inventoryItems.modelNumber,
-                makeBrand: inventoryItems.makeBrand,
-            }).from(inventoryItems).where(and(...filters));
+            candidates = await db
+                .select({
+                    id: inventoryItems.id,
+                    itemCode: inventoryItems.itemCode,
+                    modelNumber: inventoryItems.modelNumber,
+                    makeBrand: inventoryItems.makeBrand,
+                })
+                .from(inventoryItems)
+                .where(and(...filters));
         } else {
             const filters: SQL[] = [eq(inventoryItems.itemCode, itemCode)];
             if (excludeId !== undefined) filters.push(ne(inventoryItems.id, excludeId));
-            candidates = await db.select({
-                id: inventoryItems.id,
-                itemCode: inventoryItems.itemCode,
-                modelNumber: inventoryItems.modelNumber,
-                makeBrand: inventoryItems.makeBrand,
-            }).from(inventoryItems).where(and(...filters)).limit(1);
+            candidates = await db
+                .select({
+                    id: inventoryItems.id,
+                    itemCode: inventoryItems.itemCode,
+                    modelNumber: inventoryItems.modelNumber,
+                    makeBrand: inventoryItems.makeBrand,
+                })
+                .from(inventoryItems)
+                .where(and(...filters))
+                .limit(1);
         }
-        const specsByCandidateId = usesBusinessKey && candidates.length
-            ? await this.loadSpecificationsMap(candidates.map(c => c.id), db)
-            : new Map<number, Record<string, string>>();
-        const normalize = (value: unknown): string => String(value ?? "").trim().toLowerCase();
-        const normalizedSpecifications = (value: Record<string, string> | null | undefined) => Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b)).map(([key, entry]) => `${normalize(key)}=${normalize(entry)}`).join("&");
+        const specsByCandidateId =
+            usesBusinessKey && candidates.length
+                ? await this.loadSpecificationsMap(
+                      candidates.map(c => c.id),
+                      db
+                  )
+                : new Map<number, Record<string, string>>();
+        const normalize = (value: unknown): string =>
+            String(value ?? "")
+                .trim()
+                .toLowerCase();
+        const normalizedSpecifications = (value: Record<string, string> | null | undefined) =>
+            Object.entries(value || {})
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([key, entry]) => `${normalize(key)}=${normalize(entry)}`)
+                .join("&");
         const duplicate = candidates.find(candidate => {
             if (!usesBusinessKey) return true;
             const candidateSpecs = specsByCandidateId.get(candidate.id) ?? candidate.specifications ?? {};
-            return normalize(candidate.makeBrand) === normalize(data.makeBrand)
-                && normalize(candidate.modelNumber) === normalize(data.modelNumber)
-                && normalizedSpecifications(candidateSpecs) === normalizedSpecifications(data.specifications);
+            return (
+                normalize(candidate.makeBrand) === normalize(data.makeBrand) &&
+                normalize(candidate.modelNumber) === normalize(data.modelNumber) &&
+                normalizedSpecifications(candidateSpecs) === normalizedSpecifications(data.specifications)
+            );
         });
         if (duplicate) {
             if (usesBusinessKey) {
@@ -476,7 +497,8 @@ export class InventoryItemsService {
     }
 
     private async assertItemCodeAvailable(itemCode: string, excludeId: number, db: Pick<DbInstance, "select"> = this.db) {
-        const [existing] = await db.select({ id: inventoryItems.id })
+        const [existing] = await db
+            .select({ id: inventoryItems.id })
             .from(inventoryItems)
             .where(and(eq(inventoryItems.itemCode, itemCode), ne(inventoryItems.id, excludeId)))
             .limit(1);
@@ -488,7 +510,13 @@ export class InventoryItemsService {
         return candidate?.code === "23505" || candidate?.cause?.code === "23505";
     }
 
-    private resolveItemConversion(unit: string, conversionUnit: string | null | undefined, factor: unknown, specifications: Record<string, string>, allowedPairs?: { from: string; to: string }[]) {
+    private resolveItemConversion(
+        unit: string,
+        conversionUnit: string | null | undefined,
+        factor: unknown,
+        specifications: Record<string, string>,
+        allowedPairs?: { from: string; to: string }[]
+    ) {
         try {
             return resolveConversion(unit, conversionUnit, factor, specifications, allowedPairs);
         } catch (error) {
@@ -499,10 +527,12 @@ export class InventoryItemsService {
     private applicableSpecifications(category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = ITEM_CATALOG) {
         const catalogItem = findCatalogItem(category, itemName, catalog);
         if (!catalogItem) return specifications;
-        return Object.fromEntries(Object.entries(specifications).filter(([key]) => {
-            const field = catalogItem.fields.find(candidate => candidate.key === key);
-            return !field || fieldIsVisible(specifications, field);
-        }));
+        return Object.fromEntries(
+            Object.entries(specifications).filter(([key]) => {
+                const field = catalogItem.fields.find(candidate => candidate.key === key);
+                return !field || fieldIsVisible(specifications, field);
+            })
+        );
     }
 
     private async nextItemCode() {

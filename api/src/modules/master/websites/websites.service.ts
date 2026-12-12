@@ -1,27 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, ilike, like } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import {
-    websites,
-    type Website,
-    type NewWebsite,
-} from '@db/schemas/master/websites.schema';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, ilike, like } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { websites, type Website, type NewWebsite } from "@db/schemas/master/websites.schema";
 
 @Injectable()
 export class WebsitesService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async findAll(): Promise<Website[]> {
         return this.db.select().from(websites);
     }
 
     async findById(id: number): Promise<Website | null> {
-        const result = await this.db
-            .select()
-            .from(websites)
-            .where(eq(websites.id, id))
-            .limit(1);
+        const result = await this.db.select().from(websites).where(eq(websites.id, id)).limit(1);
         return result[0] ?? null;
     }
 
@@ -44,10 +36,7 @@ export class WebsitesService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(websites)
-            .where(eq(websites.id, id))
-            .returning();
+        const result = await this.db.delete(websites).where(eq(websites.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException(`Website with ID ${id} not found`);
@@ -56,9 +45,6 @@ export class WebsitesService {
 
     async search(query: string): Promise<Website[]> {
         const searchPattern = `%${query}%`;
-        return this.db
-            .select()
-            .from(websites)
-            .where(ilike(websites.name, searchPattern));
+        return this.db.select().from(websites).where(ilike(websites.name, searchPattern));
     }
 }

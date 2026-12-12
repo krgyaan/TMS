@@ -12,22 +12,16 @@ interface RoleGuardProps {
 
 // Role hierarchy for comparison
 const ROLE_HIERARCHY: Record<RoleName, number> = {
-    'Field': 1,
-    'Engineer': 2,
-    'Executive': 3,
-    'Coordinator': 4,
-    'Team Leader': 5,
-    'Admin': 6,
-    'Super User': 7,
+    Field: 1,
+    Engineer: 2,
+    Executive: 3,
+    Coordinator: 4,
+    "Team Leader": 5,
+    Admin: 6,
+    "Super User": 7,
 };
 
-export function RoleGuard({
-    children,
-    allowedRoles,
-    requiredDataScope,
-    fallback,
-    redirectTo = "/",
-}: RoleGuardProps) {
+export function RoleGuard({ children, allowedRoles, requiredDataScope, fallback, redirectTo = "/" }: RoleGuardProps) {
     const location = useLocation();
     const { data: user, isLoading } = useCurrentUser();
 
@@ -54,7 +48,7 @@ export function RoleGuard({
 
         // Check if user role is in allowed roles or has higher privilege
         const userLevel = ROLE_HIERARCHY[userRole] ?? 0;
-        const hasAccess = allowedRoles.some((role) => {
+        const hasAccess = allowedRoles.some(role => {
             const requiredLevel = ROLE_HIERARCHY[role] ?? 999;
             return userRole === role || userLevel >= requiredLevel;
         });
@@ -67,9 +61,9 @@ export function RoleGuard({
     // Check data scope requirement
     if (requiredDataScope && userDataScope) {
         const scopeHierarchy: Record<DataScope, number> = {
-            'self': 1,
-            'team': 2,
-            'all': 3,
+            self: 1,
+            team: 2,
+            all: 3,
         };
 
         const userScopeLevel = scopeHierarchy[userDataScope] ?? 0;
@@ -86,7 +80,7 @@ export function RoleGuard({
 // Convenience wrapper for admin-only routes
 export function AdminOnly({ children, fallback }: { children: React.ReactNode; fallback?: React.ReactNode }) {
     return (
-        <RoleGuard allowedRoles={['Admin', 'Super User']} fallback={fallback}>
+        <RoleGuard allowedRoles={["Admin", "Super User"]} fallback={fallback}>
             {children}
         </RoleGuard>
     );
@@ -95,7 +89,7 @@ export function AdminOnly({ children, fallback }: { children: React.ReactNode; f
 // Convenience wrapper for team leader and above
 export function TeamLeaderOnly({ children, fallback }: { children: React.ReactNode; fallback?: React.ReactNode }) {
     return (
-        <RoleGuard allowedRoles={['Team Leader', 'Coordinator', 'Admin', 'Super User']} fallback={fallback}>
+        <RoleGuard allowedRoles={["Team Leader", "Coordinator", "Admin", "Super User"]} fallback={fallback}>
             {children}
         </RoleGuard>
     );

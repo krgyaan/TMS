@@ -51,12 +51,12 @@ describe("MakerRequestService.updateStatus instrument sync", () => {
                     where: () => {
                         const value =
                             table === paymentInstruments
-                                ? options.instruments ?? []
+                                ? (options.instruments ?? [])
                                 : table === instrumentTransferDetails
-                                    ? options.transferDetail
-                                        ? [options.transferDetail]
-                                        : []
-                                    : [];
+                                  ? options.transferDetail
+                                      ? [options.transferDetail]
+                                      : []
+                                  : [];
                         return {
                             then: (onFulfilled: (rows: any[]) => unknown) => Promise.resolve(value).then(onFulfilled),
                             limit: () => Promise.resolve(value),
@@ -77,8 +77,7 @@ describe("MakerRequestService.updateStatus instrument sync", () => {
             select: () => ({
                 from: (table: any) => ({
                     where: () => ({
-                        then: (onFulfilled: (rows: any[]) => unknown) =>
-                            Promise.resolve(table === paymentRequests ? [existing] : []).then(onFulfilled),
+                        then: (onFulfilled: (rows: any[]) => unknown) => Promise.resolve(table === paymentRequests ? [existing] : []).then(onFulfilled),
                         limit: () => Promise.resolve(table === paymentRequests ? [existing] : []),
                     }),
                 }),

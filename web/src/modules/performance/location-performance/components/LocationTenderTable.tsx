@@ -126,14 +126,7 @@ export default function LocationTenderTable({ params, tab, data, isLoading }: Lo
                 </div>
                 <div className="relative">
                     <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="text"
-                        placeholder="Search tenders..."
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        className="pl-8 w-56"
-                        aria-label="Search tenders"
-                    />
+                    <Input type="text" placeholder="Search tenders..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-56" aria-label="Search tenders" />
                 </div>
             </div>
             <div className="border-t pt-6">

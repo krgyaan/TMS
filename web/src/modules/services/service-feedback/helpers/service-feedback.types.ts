@@ -50,13 +50,7 @@ export const ServiceFeedbackFormSchema = z.object({
     problemResolved: z.enum(["0", "1"], {
         error: "Please select whether the problem was resolved",
     }),
-    satisfaction: z.coerce
-        .number()
-        .int()
-        .min(1, "Minimum rating is 1")
-        .max(5, "Maximum rating is 5")
-        .optional()
-        .nullable(),
+    satisfaction: z.coerce.number().int().min(1, "Minimum rating is 1").max(5, "Maximum rating is 5").optional().nullable(),
     suggestions: z.string().optional().nullable(),
 });
 

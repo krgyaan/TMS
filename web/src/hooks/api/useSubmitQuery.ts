@@ -1,17 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { handleQueryError } from '@/lib/react-query';
-import { submitQueryService } from '@/services/api/submit-query.service';
-import type { PaginatedResult } from '@/types/api.types';
-import type { CreateSubmitQueryPayload, SubmitQueryListParams, SubmitQueryListRow, SubmitQueryResponse, UpdateSubmitQueryPayload } from '@/modules/tendering/submit-queries/helpers/submitQueries.types';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { handleQueryError } from "@/lib/react-query";
+import { submitQueryService } from "@/services/api/submit-query.service";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    CreateSubmitQueryPayload,
+    SubmitQueryListParams,
+    SubmitQueryListRow,
+    SubmitQueryResponse,
+    UpdateSubmitQueryPayload,
+} from "@/modules/tendering/submit-queries/helpers/submitQueries.types";
 
 export const submitQueryKeys = {
-    all: ['submit-queries'] as const,
-    lists: () => [...submitQueryKeys.all, 'list'] as const,
+    all: ["submit-queries"] as const,
+    lists: () => [...submitQueryKeys.all, "list"] as const,
     list: (params?: SubmitQueryListParams) => [...submitQueryKeys.lists(), params] as const,
-    details: () => [...submitQueryKeys.all, 'detail'] as const,
+    details: () => [...submitQueryKeys.all, "detail"] as const,
     detail: (id: number) => [...submitQueryKeys.details(), id] as const,
-    byTender: (tenderId: number) => [...submitQueryKeys.all, 'by-tender', tenderId] as const,
+    byTender: (tenderId: number) => [...submitQueryKeys.all, "by-tender", tenderId] as const,
 };
 
 export interface UseSubmitQueriesParams {
@@ -19,7 +25,7 @@ export interface UseSubmitQueriesParams {
     limit?: number;
     search?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 }
 
 // ============================================================================
@@ -43,7 +49,7 @@ export function useSubmitQueries(params: UseSubmitQueriesParams = {}) {
     return useQuery<PaginatedResult<SubmitQueryListRow>>({
         queryKey: submitQueryKeys.list(queryParams),
         queryFn: () => submitQueryService.getAll(queryParams),
-        placeholderData: (prev) => prev,
+        placeholderData: prev => prev,
     });
 }
 
@@ -93,9 +99,9 @@ export function useCreateSubmitQuery() {
         mutationFn: (data: CreateSubmitQueryPayload) => submitQueryService.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: submitQueryKeys.lists() });
-            toast.success('Submit query created successfully');
+            toast.success("Submit query created successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -108,14 +114,13 @@ export function useUpdateSubmitQuery() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateSubmitQueryPayload }) =>
-            submitQueryService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateSubmitQueryPayload }) => submitQueryService.update(id, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: submitQueryKeys.lists() });
             queryClient.invalidateQueries({ queryKey: submitQueryKeys.detail(variables.id) });
-            toast.success('Submit query updated successfully');
+            toast.success("Submit query updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -132,9 +137,9 @@ export function useDeleteSubmitQuery() {
         onSuccess: (_, id) => {
             queryClient.invalidateQueries({ queryKey: submitQueryKeys.lists() });
             queryClient.removeQueries({ queryKey: submitQueryKeys.detail(id) });
-            toast.success('Submit query deleted successfully');
+            toast.success("Submit query deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

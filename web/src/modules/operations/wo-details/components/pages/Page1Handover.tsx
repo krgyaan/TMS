@@ -14,11 +14,7 @@ import { FileCheck, Plus, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 
-import type {
-    Contact,
-    Page1FormValues,
-    PageFormProps,
-} from "@/modules/operations/wo-details/helpers/woDetail.types";
+import type { Contact, Page1FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
 
 interface Page1HandoverProps extends PageFormProps {
     initialData?: Partial<Page1FormValues>;
@@ -47,16 +43,7 @@ const defaultChecklist: Page1FormValues["tenderDocumentsChecklist"] = {
     result: "false",
 };
 
-export function Page1Handover({
-    woDetailId,
-    tenderId,
-    initialData,
-    onSaveDraft,
-    onSaveDraftOnly,
-    onSkip,
-    onBack,
-    isSaving,
-}: Page1HandoverProps) {
+export function Page1Handover({ woDetailId, tenderId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page1HandoverProps) {
     const form = useForm<Page1FormValues>({
         resolver: zodResolver(Page1FormSchema) as any,
         defaultValues: {
@@ -79,20 +66,24 @@ export function Page1Handover({
     useEffect(() => {
         if (!tenderId) return;
         const currentContacts = form.getValues("contacts");
-        if (currentContacts?.length && currentContacts.some((c) => c.name)) return;
+        if (currentContacts?.length && currentContacts.some(c => c.name)) return;
 
         (async () => {
             try {
                 const result = await infoSheetsService.getTenderContacts(tenderId);
                 if (result?.contacts?.length > 0) {
-                    form.setValue("contacts", result.contacts.map((c) => ({
-                        name: c.name,
-                        designation: "",
-                        phone: c.phone ?? "",
-                        email: c.email ?? "",
-                        organization: result.organisationName,
-                        departments: undefined,
-                    })), { shouldValidate: false });
+                    form.setValue(
+                        "contacts",
+                        result.contacts.map(c => ({
+                            name: c.name,
+                            designation: "",
+                            phone: c.phone ?? "",
+                            email: c.email ?? "",
+                            organization: result.organisationName,
+                            departments: undefined,
+                        })),
+                        { shouldValidate: false }
+                    );
                 } else if (result?.organisationName) {
                     form.setValue("contacts.0.organization", result.organisationName, { shouldValidate: false });
                 }
@@ -103,7 +94,7 @@ export function Page1Handover({
     }, [tenderId, form]);
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -138,7 +129,7 @@ export function Page1Handover({
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -262,13 +253,7 @@ export function Page1Handover({
                                 </table>
                             </div>
 
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="mt-3"
-                                onClick={() => appendContact(defaultContact)}
-                            >
+                            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => appendContact(defaultContact)}>
                                 <Plus className="h-4 w-4 mr-2" />
                                 Add Contact
                             </Button>
@@ -281,11 +266,9 @@ export function Page1Handover({
                                 <FileCheck className="h-4 w-4 text-muted-foreground" />
                                 Tender Team Document Handover Checklist
                             </h3>
-                            <p className="text-xs text-muted-foreground mb-4">
-                                If any item is not selected, a notification will be sent to the Tendering TL and TE.
-                            </p>
+                            <p className="text-xs text-muted-foreground mb-4">If any item is not selected, a notification will be sent to the Tendering TL and TE.</p>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-muted/5 rounded-lg border border-dashed">
-                                {TENDER_CHECKLIST_ITEMS.map((item) => (
+                                {TENDER_CHECKLIST_ITEMS.map(item => (
                                     <SelectField
                                         key={item.key}
                                         control={form.control}

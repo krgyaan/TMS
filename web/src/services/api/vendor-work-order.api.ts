@@ -1,9 +1,5 @@
-import axiosInstance from '@/lib/axios';
-import type {
-    CreateVendorWorkOrderDTO,
-    SetVwoApprovalDTO,
-    UpdateVendorWorkOrderDTO
-} from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
+import axiosInstance from "@/lib/axios";
+import type { CreateVendorWorkOrderDTO, SetVwoApprovalDTO, UpdateVendorWorkOrderDTO } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
 import { BaseApiService } from "./base.service";
 import type { VendorSendPayload } from "./vendor-dispatch.api";
 
@@ -14,17 +10,17 @@ class VendorWorkOrderApiService extends BaseApiService {
 
     async getAll(status?: string, section?: string) {
         const searchParams = new URLSearchParams();
-        if (status) searchParams.set('status', status);
-        if (section) searchParams.set('section', section);
+        if (status) searchParams.set("status", status);
+        if (section) searchParams.set("section", section);
         const qs = searchParams.toString();
-        return this.get<any[]>(`/${qs ? `?${qs}` : ''}`);
+        return this.get<any[]>(`/${qs ? `?${qs}` : ""}`);
     }
 
     async getApprovalCounts(section?: string): Promise<{ pending: number; approved: number; rejected: number; new: number; closed: number; invoicePending: number }> {
         const searchParams = new URLSearchParams();
-        if (section) searchParams.set('section', section);
+        if (section) searchParams.set("section", section);
         const qs = searchParams.toString();
-        return this.get(`/approval-counts${qs ? `?${qs}` : ''}`);
+        return this.get(`/approval-counts${qs ? `?${qs}` : ""}`);
     }
 
     async setApproval(id: number, data: SetVwoApprovalDTO): Promise<any> {
@@ -95,7 +91,7 @@ class VendorWorkOrderApiService extends BaseApiService {
     }
 
     getPdfDownloadUrl(id: number, version?: string): string {
-        const baseUrl = axiosInstance.defaults.baseURL || '';
+        const baseUrl = axiosInstance.defaults.baseURL || "";
         let url = `${baseUrl}/vendor-work-orders/${id}/pdf`;
         if (version) url += `?version=${encodeURIComponent(version)}`;
         return url;

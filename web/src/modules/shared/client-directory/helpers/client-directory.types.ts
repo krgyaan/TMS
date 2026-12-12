@@ -10,7 +10,7 @@ export type ClientDirectoryRemark = {
     at: string;
 };
 
-export type GiftingTier = 'T0' | 'T1' | 'T2' | 'T3' | 'T4';
+export type GiftingTier = "T0" | "T1" | "T2" | "T3" | "T4";
 
 export type ClientDirectoryRow = {
     id: number;
@@ -32,7 +32,7 @@ export type ClientDirectoryListParams = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 

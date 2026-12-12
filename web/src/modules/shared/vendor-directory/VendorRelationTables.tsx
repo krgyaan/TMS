@@ -26,12 +26,7 @@ export type VendorRelationTablesProps = {
     fileRowActions?: (file: VendorFile) => ReactNode;
 };
 
-const StatusBadge = ({ status }: { status?: boolean | null }) =>
-    status === false ? (
-        <Badge variant="secondary">Inactive</Badge>
-    ) : (
-        <Badge variant="default">Active</Badge>
-    );
+const StatusBadge = ({ status }: { status?: boolean | null }) => (status === false ? <Badge variant="secondary">Inactive</Badge> : <Badge variant="default">Active</Badge>);
 
 const EmptyRow = ({ colSpan }: { colSpan: number }) => (
     <TableRow>
@@ -99,7 +94,9 @@ export const VendorRelationTables = ({
                                     <TableCell>{gst.gstState || "-"}</TableCell>
                                     <TableCell className="break-all">{gst.gstNo || "-"}</TableCell>
                                     <TableCell className="break-words">{gst.address || "-"}</TableCell>
-                                    <TableCell><StatusBadge status={gst.status} /></TableCell>
+                                    <TableCell>
+                                        <StatusBadge status={gst.status} />
+                                    </TableCell>
                                     {gstRowActions && <TableCell className="text-right">{gstRowActions(gst)}</TableCell>}
                                 </TableRow>
                             ))
@@ -133,10 +130,10 @@ export const VendorRelationTables = ({
                                     <TableCell className="break-all">{account.ifscCode || "-"}</TableCell>
                                     <TableCell>{account.branch || "-"}</TableCell>
                                     <TableCell>{account.swiftCode || "-"}</TableCell>
-                                    <TableCell><StatusBadge status={account.status} /></TableCell>
-                                    {accountRowActions && (
-                                        <TableCell className="text-right">{accountRowActions(account)}</TableCell>
-                                    )}
+                                    <TableCell>
+                                        <StatusBadge status={account.status} />
+                                    </TableCell>
+                                    {accountRowActions && <TableCell className="text-right">{accountRowActions(account)}</TableCell>}
                                 </TableRow>
                             ))
                         )}
@@ -166,9 +163,7 @@ export const VendorRelationTables = ({
                                     <TableCell className="break-all">{person.email || "-"}</TableCell>
                                     <TableCell className="break-all">{person.mobile || "-"}</TableCell>
                                     <TableCell className="break-words">{person.address || "-"}</TableCell>
-                                    {personRowActions && (
-                                        <TableCell className="text-right">{personRowActions(person)}</TableCell>
-                                    )}
+                                    {personRowActions && <TableCell className="text-right">{personRowActions(person)}</TableCell>}
                                 </TableRow>
                             ))
                         )}
@@ -205,9 +200,7 @@ export const VendorRelationTables = ({
                                             {file.filePath}
                                         </a>
                                     </TableCell>
-                                    {fileRowActions && (
-                                        <TableCell className="text-right">{fileRowActions(file)}</TableCell>
-                                    )}
+                                    {fileRowActions && <TableCell className="text-right">{fileRowActions(file)}</TableCell>}
                                 </TableRow>
                             ))}
                         </TableBody>

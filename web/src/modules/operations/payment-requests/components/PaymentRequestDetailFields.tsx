@@ -43,7 +43,11 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             const documentCap = isPo ? Number(detail.poTdsAmount ?? 0) : Number(detail.vwoTdsAmount ?? 0);
             const ratePct = documentCap > 0 ? documentPct : prTdsPct;
 
-            const { tdsAmount: displayTds, netPayable: displayNet, capped } = computeTdsDisplay({
+            const {
+                tdsAmount: displayTds,
+                netPayable: displayNet,
+                capped,
+            } = computeTdsDisplay({
                 amount: Number(detail.amount),
                 tdsPercentage: ratePct,
                 actualTds,
@@ -60,9 +64,7 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                             ? `TDS Deducted${ratePct > 0 ? ` (capped @ ${ratePct}%)` : ""} (-${formatINR(displayTds)}) = Net Payable ${formatINR(displayNet)}`
                             : `TDS @ ${ratePct}% (est.) (-${formatINR(displayTds)}) = Net Payable ${formatINR(displayNet)}`}
                     </Label>
-                    {capped && (
-                        <p className="text-[11px] text-amber-600">Capped to the document TDS amount.</p>
-                    )}
+                    {capped && <p className="text-[11px] text-amber-600">Capped to the document TDS amount.</p>}
                 </div>
             );
         })()}
@@ -112,7 +114,7 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
         </div>
         <div>
             <Label className="text-muted-foreground text-xs">Payment Mode</Label>
-            <p className="capitalize">{detail.paymentMode?.replaceAll('_', ' ').toLowerCase() || "—"}</p>
+            <p className="capitalize">{detail.paymentMode?.replaceAll("_", " ").toLowerCase() || "—"}</p>
         </div>
         {detail.portalLink && (
             <div className="col-span-2">
@@ -131,7 +133,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                     {detail.poFile && (
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">PO File:</span>
-                            <a href={fileUploadService.getFileUrl(detail.poFile)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">Download PO</a>
+                            <a href={fileUploadService.getFileUrl(detail.poFile)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">
+                                Download PO
+                            </a>
                         </div>
                     )}
                     <div className="flex justify-between">
@@ -318,7 +322,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 <Label className="text-muted-foreground text-xs">Bill / Proof Files</Label>
                 <div className="flex flex-wrap gap-2 mt-1">
                     {detail.billFiles.map((f, i) => (
-                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">File {i + 1}</a>
+                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">
+                            File {i + 1}
+                        </a>
                     ))}
                 </div>
             </div>
@@ -328,7 +334,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 <Label className="text-muted-foreground text-xs">Upload Invoice</Label>
                 <div className="flex flex-wrap gap-2 mt-1">
                     {detail.uploadInvoice.map((f, i) => (
-                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">File {i + 1}</a>
+                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">
+                            File {i + 1}
+                        </a>
                     ))}
                 </div>
             </div>
@@ -338,7 +346,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 <Label className="text-muted-foreground text-xs">Upload PI</Label>
                 <div className="flex flex-wrap gap-2 mt-1">
                     {detail.uploadPI.map((f, i) => (
-                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">File {i + 1}</a>
+                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">
+                            File {i + 1}
+                        </a>
                     ))}
                 </div>
             </div>
@@ -348,7 +358,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 <Label className="text-muted-foreground text-xs">Upload Invoice after Payment</Label>
                 <div className="flex flex-wrap gap-2 mt-1">
                     {detail.uploadInvoiceAfterPayment.map((f, i) => (
-                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">File {i + 1}</a>
+                        <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">
+                            File {i + 1}
+                        </a>
                     ))}
                 </div>
             </div>

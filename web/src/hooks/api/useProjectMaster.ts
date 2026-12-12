@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-    ProjectMasterListRow,
-    ProjectMasterListParams,
-    CreateProjectMasterDto,
-    UpdateProjectMasterDto,
-} from "@/modules/shared/master-project/helpers/projectMaster.types";
+import type { ProjectMasterListRow, ProjectMasterListParams, CreateProjectMasterDto, UpdateProjectMasterDto } from "@/modules/shared/master-project/helpers/projectMaster.types";
 import type { PaginatedResult } from "@/types/api.types";
 import { toast } from "sonner";
 import { handleQueryError } from "@/lib/react-query";
@@ -19,7 +14,7 @@ export const projectMasterKey = {
 
 export const useProjectMasters = (
     pagination: { page: number; limit: number; search?: string; teamName?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const params: ProjectMasterListParams = {
         page: pagination.page,
@@ -41,12 +36,7 @@ export const useProjectMasters = (
         }),
         queryFn: () => projectMasterService.getAll(params),
         placeholderData: previousData => {
-            if (
-                previousData &&
-                typeof previousData === "object" &&
-                "data" in previousData &&
-                "meta" in previousData
-            ) {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -81,8 +71,7 @@ export const useUpdateProjectMaster = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Omit<UpdateProjectMasterDto, "id"> }) =>
-            projectMasterService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Omit<UpdateProjectMasterDto, "id"> }) => projectMasterService.update(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: projectMasterKey.lists() });
             queryClient.invalidateQueries({ queryKey: projectMasterKey.detail(data.id) });
@@ -112,8 +101,10 @@ export const useDeleteProjectMaster = () => {
 export const useProjectMasterOptions = () => {
     const { data } = useProjectMasters({ page: 1, limit: 500 });
 
-    return data?.data.map(project => ({
-        id: String(project.id),
-        name: `${project.tenderId ? "✅" : ""} ${project.projectName} (${project.poNo})`,
-    })) || [];
-}
+    return (
+        data?.data.map(project => ({
+            id: String(project.id),
+            name: `${project.tenderId ? "✅" : ""} ${project.projectName} (${project.poNo})`,
+        })) || []
+    );
+};

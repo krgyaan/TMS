@@ -8,7 +8,7 @@ type FinancialYearRow = typeof financialYears.$inferSelect;
 
 @Injectable()
 export class FinancialYearService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     private mapRowToResponse(row: FinancialYearRow) {
         return {
@@ -21,20 +21,13 @@ export class FinancialYearService {
     }
 
     async findAll() {
-        const rows = await this.db
-            .select()
-            .from(financialYears)
-            .where(eq(financialYears.status, true));
+        const rows = await this.db.select().from(financialYears).where(eq(financialYears.status, true));
 
-        return rows.map((row) => this.mapRowToResponse(row));
+        return rows.map(row => this.mapRowToResponse(row));
     }
 
     async findById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(financialYears)
-            .where(eq(financialYears.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(financialYears).where(eq(financialYears.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`Financial year with ID ${id} not found`);

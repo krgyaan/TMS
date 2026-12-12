@@ -22,11 +22,7 @@ export const makerRequests = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => ([
-        index("idx_mr_request_no").on(table.requestNo),
-        index("idx_mr_status").on(table.status),
-        index("idx_mr_requested_by").on(table.requestedBy),
-    ])
+    table => [index("idx_mr_request_no").on(table.requestNo), index("idx_mr_status").on(table.status), index("idx_mr_requested_by").on(table.requestedBy)]
 );
 
 export type MakerRequest = typeof makerRequests.$inferSelect;

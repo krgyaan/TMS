@@ -64,10 +64,7 @@ export function formatActivityDate(isoOrDate?: string | Date): string {
  */
 export function getInitials(name: string | null | undefined): string {
     if (!name || !name.trim() || name.trim() === "-") return "HR";
-    const parts = name
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean);
+    const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 1) {
         return parts[0]!.slice(0, 2).toUpperCase();
     }
@@ -80,13 +77,7 @@ export function getInitials(name: string | null | undefined): string {
 /**
  * Builds an ActivityLog entry formatted as "DD.MM.YY: Initials: Note" (Section 8)
  */
-export function createActivityLogEntry(
-    entityType: "vacancy" | "candidate",
-    entityId: string,
-    authorName: string,
-    note: string,
-    timestampIso?: string
-): ActivityLog {
+export function createActivityLogEntry(entityType: "vacancy" | "candidate", entityId: string, authorName: string, note: string, timestampIso?: string): ActivityLog {
     const ts = timestampIso || new Date().toISOString();
     const formattedDate = formatActivityDate(ts);
     const initials = getInitials(authorName);
@@ -145,10 +136,7 @@ export function getVacancySeatSummary(
             }
         }
     }
-    const filledSeats =
-        vacancy.status === "Filled"
-            ? Math.max(totalSeats, joinedForVacancy)
-            : Math.min(totalSeats, joinedForVacancy);
+    const filledSeats = vacancy.status === "Filled" ? Math.max(totalSeats, joinedForVacancy) : Math.min(totalSeats, joinedForVacancy);
     const openSeats = Math.max(0, totalSeats - filledSeats);
     return { filledSeats, totalSeats, openSeats };
 }
@@ -163,18 +151,12 @@ export function buildVacancySeatSummaryMap(
     const joinedCountByVacancyId = new Map<string, number>();
     for (const c of candidates) {
         if (c.currentStatus === "Joined") {
-            joinedCountByVacancyId.set(
-                c.vacancyId,
-                (joinedCountByVacancyId.get(c.vacancyId) || 0) + 1
-            );
+            joinedCountByVacancyId.set(c.vacancyId, (joinedCountByVacancyId.get(c.vacancyId) || 0) + 1);
         }
     }
     const summaryMap = new Map<string, VacancySeatSummary>();
     for (const v of vacancies) {
-        summaryMap.set(
-            v.id,
-            getVacancySeatSummary(v, joinedCountByVacancyId.get(v.id) || 0)
-        );
+        summaryMap.set(v.id, getVacancySeatSummary(v, joinedCountByVacancyId.get(v.id) || 0));
     }
     return summaryMap;
 }
@@ -193,23 +175,14 @@ export function buildEntityByIdMap<T extends { id: string }>(items: T[]): Map<st
 /**
  * Pure DTO mapper flattening Vacancy + Candidate seat/pipeline counts in O(V + C) time.
  */
-export function mapToVacancyListDtos(
-    vacancies: Vacancy[],
-    candidates: Array<Pick<Candidate, "vacancyId" | "currentStatus">>
-): VacancyListItemDto[] {
+export function mapToVacancyListDtos(vacancies: Vacancy[], candidates: Array<Pick<Candidate, "vacancyId" | "currentStatus">>): VacancyListItemDto[] {
     const totalCountByVacancy = new Map<string, number>();
     const joinedCountByVacancy = new Map<string, number>();
 
     for (const c of candidates) {
-        totalCountByVacancy.set(
-            c.vacancyId,
-            (totalCountByVacancy.get(c.vacancyId) || 0) + 1
-        );
+        totalCountByVacancy.set(c.vacancyId, (totalCountByVacancy.get(c.vacancyId) || 0) + 1);
         if (c.currentStatus === "Joined") {
-            joinedCountByVacancy.set(
-                c.vacancyId,
-                (joinedCountByVacancy.get(c.vacancyId) || 0) + 1
-            );
+            joinedCountByVacancy.set(c.vacancyId, (joinedCountByVacancy.get(c.vacancyId) || 0) + 1);
         }
     }
 
@@ -222,12 +195,7 @@ export function mapToVacancyListDtos(
             openSeats: seat.openSeats,
             seatsLabel: `${seat.filledSeats} / ${seat.totalSeats}`,
             daysOpen: calculateDaysOpen(v.startDate, v.status),
-            salaryRangeLabel: formatSalaryRangeDisplay(
-                v.salaryMin,
-                v.salaryMax,
-                v.salaryPeriod,
-                v.isSample
-            ),
+            salaryRangeLabel: formatSalaryRangeDisplay(v.salaryMin, v.salaryMax, v.salaryPeriod, v.isSample),
             candidatesCount: totalCountByVacancy.get(v.id) || 0,
             assignedHrLabel: v.assignedHr || "Unassigned",
         };
@@ -237,21 +205,15 @@ export function mapToVacancyListDtos(
 /**
  * Pure DTO mapper flattening Candidate + Vacancy code & closure fields in O(C) time via O(1) Map lookup.
  */
-export function mapToCandidateListDtos(
-    candidates: Candidate[],
-    vacanciesById: Map<string, Vacancy>
-): CandidateListItemDto[] {
+export function mapToCandidateListDtos(candidates: Candidate[], vacanciesById: Map<string, Vacancy>): CandidateListItemDto[] {
     return candidates.map(c => {
         const overallScore = c.screening ? c.screening.overallScore : null;
         return {
             ...c,
             vacancyCode: vacanciesById.get(c.vacancyId)?.vacancyCode || "",
             overallScore,
-            relevanceScoreLabel:
-                overallScore !== null ? `${overallScore.toFixed(1)} / 5` : "Pending",
-            closureDateLabel: formatDdMmYyyy(
-                c.closure?.closureDate || c.joining?.joiningDate || c.updatedAt
-            ),
+            relevanceScoreLabel: overallScore !== null ? `${overallScore.toFixed(1)} / 5` : "Pending",
+            closureDateLabel: formatDdMmYyyy(c.closure?.closureDate || c.joining?.joiningDate || c.updatedAt),
             closedByLabel: c.closure?.closedBy || c.assignedHr || "HR",
             closingRemarksLabel: c.closure?.closingRemarks || "—",
         };
@@ -291,12 +253,7 @@ export function generateNextCandidateCode(existingCodes: string[]): string {
 /**
  * Formats salary range or placeholder [AMOUNT] (Section 11)
  */
-export function formatSalaryRangeDisplay(
-    min: number | null | undefined,
-    max: number | null | undefined,
-    period: string = "Per Month",
-    isSample?: boolean
-): string {
+export function formatSalaryRangeDisplay(min: number | null | undefined, max: number | null | undefined, period: string = "Per Month", isSample?: boolean): string {
     const shortPeriod = period === "Per Annum" ? "P.A." : "P.M.";
     if ((min === null || min === undefined) && (max === null || max === undefined)) {
         return isSample ? `[AMOUNT] ${shortPeriod}` : "—";
@@ -313,10 +270,7 @@ export function formatSalaryRangeDisplay(
 /**
  * Formats a single currency amount or returns "[AMOUNT]" for unset sample records (Section 11)
  */
-export function formatAmountOrPlaceholder(
-    amount: number | null | undefined,
-    isSample?: boolean
-): string {
+export function formatAmountOrPlaceholder(amount: number | null | undefined, isSample?: boolean): string {
     if (amount === null || amount === undefined) {
         return isSample ? "[AMOUNT]" : "—";
     }
@@ -342,10 +296,7 @@ export function getEligibleVacanciesForCandidateRole(vacancies: Vacancy[]): Vaca
 /**
  * Precomputes a Set of normalized open role titles for O(1) uniqueness checks.
  */
-export function buildOpenPositionsSet(
-    vacancies: Vacancy[],
-    excludeVacancyId?: string
-): Set<string> {
+export function buildOpenPositionsSet(vacancies: Vacancy[], excludeVacancyId?: string): Set<string> {
     const openPositions = new Set<string>();
     for (const v of vacancies) {
         if (v.id !== excludeVacancyId && v.status !== "Filled") {
@@ -359,22 +310,14 @@ export function buildOpenPositionsSet(
 /**
  * Checks if a vacancy position title is unique among open (Active / On Hold) roles (Section 5)
  */
-export function isPositionUniqueAmongOpenRoles(
-    position: string,
-    vacanciesOrOpenSet: Vacancy[] | Set<string>,
-    excludeVacancyId?: string
-): boolean {
+export function isPositionUniqueAmongOpenRoles(position: string, vacanciesOrOpenSet: Vacancy[] | Set<string>, excludeVacancyId?: string): boolean {
     const target = position.trim().toLowerCase();
     if (!target) return false;
     if (vacanciesOrOpenSet instanceof Set) {
         return !vacanciesOrOpenSet.has(target);
     }
     for (const v of vacanciesOrOpenSet) {
-        if (
-            v.id !== excludeVacancyId &&
-            v.status !== "Filled" &&
-            v.position.trim().toLowerCase() === target
-        ) {
+        if (v.id !== excludeVacancyId && v.status !== "Filled" && v.position.trim().toLowerCase() === target) {
             return false;
         }
     }
@@ -412,10 +355,7 @@ export function calculateReferralPaymentDueDate(
 /**
  * Checks if a referral due date is due within the next 7 days (or overdue and unpaid) (Section 6 Step 9)
  */
-export function isReferralDueWithin7Days(
-    paymentDueDateIso: string | null | undefined,
-    paymentStatus: string
-): boolean {
+export function isReferralDueWithin7Days(paymentDueDateIso: string | null | undefined, paymentStatus: string): boolean {
     if (paymentStatus === "Paid" || !paymentDueDateIso) return false;
     const clean = paymentDueDateIso.slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
@@ -499,10 +439,7 @@ export function deriveCandidateState(params: {
         return {
             currentStatus: "Offer Released",
             stageBucket: "Offered",
-            nextAction:
-                params.offerResponse === "Accepted"
-                    ? "Mark Joined (Step 8)"
-                    : "Await Candidate Offer Acceptance",
+            nextAction: params.offerResponse === "Accepted" ? "Mark Joined (Step 8)" : "Await Candidate Offer Acceptance",
             isClosed: false,
         };
     }
@@ -680,10 +617,7 @@ export interface DuplicateCandidateIndex {
 /**
  * Builds O(1) Email and 10-digit Phone lookup Maps in a single O(n) pass.
  */
-export function buildDuplicateCandidateIndex(
-    candidates: Candidate[],
-    excludeCandidateId?: string
-): DuplicateCandidateIndex {
+export function buildDuplicateCandidateIndex(candidates: Candidate[], excludeCandidateId?: string): DuplicateCandidateIndex {
     const byEmail = new Map<string, Candidate>();
     const byPhone = new Map<string, Candidate>();
 
@@ -706,12 +640,7 @@ export function buildDuplicateCandidateIndex(
  * Duplicate Check on Email or Contact No. (Section 6 Step 1).
  * Supports O(1) lookup when passed a prebuilt DuplicateCandidateIndex, or O(n) single pass.
  */
-export function findDuplicateCandidate(
-    candidatesOrIndex: Candidate[] | DuplicateCandidateIndex,
-    email: string,
-    contactNo: string,
-    excludeCandidateId?: string
-): Candidate | null {
+export function findDuplicateCandidate(candidatesOrIndex: Candidate[] | DuplicateCandidateIndex, email: string, contactNo: string, excludeCandidateId?: string): Candidate | null {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = contactNo.replace(/\D/g, "").slice(-10);
 
@@ -742,10 +671,7 @@ export function findDuplicateCandidate(
 /**
  * Checks if a gated step (Steps 4..10) is naturally unlocked or requires an HR override reason (Section 6 & 8)
  */
-export function checkStepGateStatus(
-    candidate: Candidate,
-    targetStep: 4 | 5 | 6 | 7 | 8 | 9 | 10
-): { allowed: boolean; reasonIfGated: string } {
+export function checkStepGateStatus(candidate: Candidate, targetStep: 4 | 5 | 6 | 7 | 8 | 9 | 10): { allowed: boolean; reasonIfGated: string } {
     const latestCall = candidate.callLogs[candidate.callLogs.length - 1];
     const interviewsByRound = new Map<InterviewRound, Interview>();
     for (const int of candidate.interviews) {
@@ -757,25 +683,18 @@ export function checkStepGateStatus(
 
     switch (targetStep) {
         case 4: {
-            const ok =
-                latestCall?.outcome === "Interested" ||
-                latestCall?.outcome === "Semi Interested" ||
-                candidate.currentStatus === "Interested";
+            const ok = latestCall?.outcome === "Interested" || latestCall?.outcome === "Semi Interested" || candidate.currentStatus === "Interested";
             return {
                 allowed: ok,
-                reasonIfGated:
-                    "Step 4 (HR Interview) requires Screening Call outcome to be 'Interested'. Provide an HR override reason to proceed.",
+                reasonIfGated: "Step 4 (HR Interview) requires Screening Call outcome to be 'Interested'. Provide an HR override reason to proceed.",
             };
         }
         case 5: {
             const ok =
-                hrInterview?.hrRecommendation === "Shortlist for Technical Interview" ||
-                candidate.currentStatus === "Shortlisted" ||
-                candidate.stageBucket === "With Team Leader";
+                hrInterview?.hrRecommendation === "Shortlist for Technical Interview" || candidate.currentStatus === "Shortlisted" || candidate.stageBucket === "With Team Leader";
             return {
                 allowed: ok,
-                reasonIfGated:
-                    "Step 5 (Technical Interview) requires HR Interview recommendation 'Shortlist for Technical Interview'. Provide an HR override reason to proceed.",
+                reasonIfGated: "Step 5 (Technical Interview) requires HR Interview recommendation 'Shortlist for Technical Interview'. Provide an HR override reason to proceed.",
             };
         }
         case 6: {
@@ -797,20 +716,14 @@ export function checkStepGateStatus(
                 candidate.stageBucket === "Offered";
             return {
                 allowed: ok,
-                reasonIfGated:
-                    "Step 7 (Offer Letter) requires Director Interview decision 'Selected'. Provide an HR override reason to proceed.",
+                reasonIfGated: "Step 7 (Offer Letter) requires Director Interview decision 'Selected'. Provide an HR override reason to proceed.",
             };
         }
         case 8: {
-            const ok =
-                Boolean(candidate.offer) ||
-                candidate.currentStatus === "Offer Released" ||
-                candidate.stageBucket === "Offered" ||
-                candidate.stageBucket === "Joined";
+            const ok = Boolean(candidate.offer) || candidate.currentStatus === "Offer Released" || candidate.stageBucket === "Offered" || candidate.stageBucket === "Joined";
             return {
                 allowed: ok,
-                reasonIfGated:
-                    "Step 8 (Joining & Onboarding) requires an Offer Letter to be released first. Provide an HR override reason to proceed.",
+                reasonIfGated: "Step 8 (Joining & Onboarding) requires an Offer Letter to be released first. Provide an HR override reason to proceed.",
             };
         }
         case 9: {
@@ -847,10 +760,7 @@ export function interpolateWhatsAppTemplate(
     return templateBody
         .replace(/\{\{candidateName\}\}|\[Candidate Name\]|\[candidate name\]/g, candidateName)
         .replace(/\{\{role\}\}|\[Job Title\]|\[Position Name\]|\[Position\]|\[Role\]/g, role)
-        .replace(
-            /\{\{interviewTime\}\}|\[Day\/Date & Time\]|\[Date & Time\]|\[Date\]/g,
-            interviewTime
-        )
+        .replace(/\{\{interviewTime\}\}|\[Day\/Date & Time\]|\[Date & Time\]|\[Date\]/g, interviewTime)
         .replace(/\{\{amount\}\}/g, amount)
         .replace(/\{\{company\}\}/g, company);
 }
@@ -864,20 +774,13 @@ export function buildWaMeUrl(phone: string, text: string): string {
 /**
  * Downloads filtered rows as a UTF-8 CSV file (Section 8)
  */
-export function downloadRecruitmentCsv(
-    filename: string,
-    headers: string[],
-    rows: Array<Array<string | number | null | undefined>>
-): void {
+export function downloadRecruitmentCsv(filename: string, headers: string[], rows: Array<Array<string | number | null | undefined>>): void {
     const escapeCell = (v: string | number | null | undefined) => {
         const s = v === null || v === undefined ? "" : String(v);
         if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
         return s;
     };
-    const lines = [
-        headers.map(escapeCell).join(","),
-        ...rows.map(r => r.map(escapeCell).join(",")),
-    ];
+    const lines = [headers.map(escapeCell).join(","), ...rows.map(r => r.map(escapeCell).join(","))];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

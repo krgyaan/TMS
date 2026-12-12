@@ -29,9 +29,7 @@ export function AmcServiceView({ service }: { service: AmcServiceDetail }) {
                         variant="outline"
                         className={cn(
                             "capitalize",
-                            service.status === "Done"
-                                ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                : "bg-amber-100 text-amber-800 border-amber-200",
+                            service.status === "Done" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : "bg-amber-100 text-amber-800 border-amber-200"
                         )}
                     >
                         {service.status}
@@ -42,31 +40,21 @@ export function AmcServiceView({ service }: { service: AmcServiceDetail }) {
                 <Table>
                     <TableBody>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Site
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Site</TableCell>
                             <TableCell className="text-sm">
                                 <div className="flex flex-col">
                                     <span>{service.site?.name ?? "—"}</span>
-                                    {service.site?.address && (
-                                        <span className="text-xs text-muted-foreground">
-                                            {service.site.address}
-                                        </span>
-                                    )}
+                                    {service.site?.address && <span className="text-xs text-muted-foreground">{service.site.address}</span>}
                                 </div>
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Contact
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Contact</TableCell>
                             <TableCell className="text-sm">
                                 {service.site?.contacts?.[0] ? (
                                     <div className="flex flex-col">
                                         <span>{service.site.contacts[0].name}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {service.site.contacts[0].mobile}
-                                        </span>
+                                        <span className="text-xs text-muted-foreground">{service.site.contacts[0].mobile}</span>
                                     </div>
                                 ) : (
                                     "—"
@@ -74,23 +62,15 @@ export function AmcServiceView({ service }: { service: AmcServiceDetail }) {
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Service Engg Name
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {service.amc?.serviceEngineers?.[0]?.name ?? "—"}
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Service Engg Name</TableCell>
+                            <TableCell className="text-sm">{service.amc?.serviceEngineers?.[0]?.name ?? "—"}</TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Service Due Date
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Service Due Date</TableCell>
                             <TableCell className="text-sm">{formatDate(service.serviceDueDate)}</TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Service Completed Date
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Service Completed Date</TableCell>
                             <TableCell className="text-sm">{formatDate(service.serviceCompletedDate)}</TableCell>
                         </TableRow>
                     </TableBody>
@@ -98,14 +78,9 @@ export function AmcServiceView({ service }: { service: AmcServiceDetail }) {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-lg border p-4">
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            Filled Service Report
-                        </p>
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filled Service Report</p>
                         {service.filledReport ? (
-                            <UploadedByTooltip
-                                path={serviceFileUrl(service.filledReport)}
-                                users={users}
-                            >
+                            <UploadedByTooltip path={serviceFileUrl(service.filledReport)} users={users}>
                                 <a
                                     href={serviceFileUrl(service.filledReport)}
                                     target="_blank"
@@ -120,14 +95,9 @@ export function AmcServiceView({ service }: { service: AmcServiceDetail }) {
                         )}
                     </div>
                     <div className="rounded-lg border p-4">
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            Signed Service Report
-                        </p>
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Signed Service Report</p>
                         {service.signedReport ? (
-                            <UploadedByTooltip
-                                path={serviceFileUrl(service.signedReport)}
-                                users={users}
-                            >
+                            <UploadedByTooltip path={serviceFileUrl(service.signedReport)} users={users}>
                                 <a
                                     href={serviceFileUrl(service.signedReport)}
                                     target="_blank"
@@ -173,12 +143,7 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                 if (siteServices.length === 0) return null;
                 const isOpen = expandedSiteId === site.id;
                 return (
-                    <Collapsible
-                        key={site.id}
-                        open={isOpen}
-                        onOpenChange={open => setExpandedSiteId(open ? site.id ?? null : null)}
-                        className="rounded-lg border bg-card"
-                    >
+                    <Collapsible key={site.id} open={isOpen} onOpenChange={open => setExpandedSiteId(open ? (site.id ?? null) : null)} className="rounded-lg border bg-card">
                         <CollapsibleTrigger className="w-full px-4 py-3 hover:bg-muted/50 transition-colors">
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-sm font-medium flex items-center gap-1.5">
@@ -189,12 +154,7 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                     <Badge variant="outline" className="text-xs">
                                         {siteServices.length} {siteServices.length === 1 ? "service" : "services"}
                                     </Badge>
-                                    <ChevronDown
-                                        className={cn(
-                                            "h-4 w-4 text-muted-foreground transition-transform",
-                                            isOpen && "rotate-180",
-                                        )}
-                                    />
+                                    <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
                                 </div>
                             </div>
                         </CollapsibleTrigger>
@@ -214,15 +174,9 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                     <TableBody>
                                         {siteServices.map(s => (
                                             <TableRow key={s.id} className="hover:bg-muted/30">
-                                                <TableCell className="font-medium tabular-nums">
-                                                    {s.serviceNo}
-                                                </TableCell>
+                                                <TableCell className="font-medium tabular-nums">{s.serviceNo}</TableCell>
                                                 <TableCell>{formatDate(s.serviceDueDate)}</TableCell>
-                                                <TableCell>
-                                                    {s.serviceCompletedDate
-                                                        ? formatDateTime(s.serviceCompletedDate)
-                                                        : "—"}
-                                                </TableCell>
+                                                <TableCell>{s.serviceCompletedDate ? formatDateTime(s.serviceCompletedDate) : "—"}</TableCell>
                                                 <TableCell>
                                                     <Badge
                                                         variant="outline"
@@ -230,7 +184,7 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                                             "capitalize",
                                                             s.status === "Done"
                                                                 ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                                                : "bg-amber-100 text-amber-800 border-amber-200",
+                                                                : "bg-amber-100 text-amber-800 border-amber-200"
                                                         )}
                                                     >
                                                         {s.status}
@@ -238,10 +192,7 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                                 </TableCell>
                                                 <TableCell>
                                                     {s.filledReport ? (
-                                                        <UploadedByTooltip
-                                                            path={serviceFileUrl(s.filledReport)}
-                                                            users={users}
-                                                        >
+                                                        <UploadedByTooltip path={serviceFileUrl(s.filledReport)} users={users}>
                                                             <a
                                                                 href={serviceFileUrl(s.filledReport)}
                                                                 target="_blank"
@@ -252,17 +203,12 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                                             </a>
                                                         </UploadedByTooltip>
                                                     ) : (
-                                                        <span className="text-sm text-muted-foreground">
-                                                            Not uploaded
-                                                        </span>
+                                                        <span className="text-sm text-muted-foreground">Not uploaded</span>
                                                     )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {s.signedReport ? (
-                                                        <UploadedByTooltip
-                                                            path={serviceFileUrl(s.signedReport)}
-                                                            users={users}
-                                                        >
+                                                        <UploadedByTooltip path={serviceFileUrl(s.signedReport)} users={users}>
                                                             <a
                                                                 href={serviceFileUrl(s.signedReport)}
                                                                 target="_blank"
@@ -273,9 +219,7 @@ export function AmcServiceSection({ amcId }: { amcId: number }) {
                                                             </a>
                                                         </UploadedByTooltip>
                                                     ) : (
-                                                        <span className="text-sm text-muted-foreground">
-                                                            Not uploaded
-                                                        </span>
+                                                        <span className="text-sm text-muted-foreground">Not uploaded</span>
                                                     )}
                                                 </TableCell>
                                             </TableRow>

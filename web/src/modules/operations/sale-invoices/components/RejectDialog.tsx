@@ -34,7 +34,12 @@ const RejectDialog = ({ row, open, onClose }: Props) => {
     }, [row, remark, rejectMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Reject Request</DialogTitle>
@@ -42,21 +47,24 @@ const RejectDialog = ({ row, open, onClose }: Props) => {
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
-                        <p className="text-sm"><strong>Customer:</strong> {row.billingCustomerName}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Customer:</strong> {row.billingCustomerName}
+                        </p>
                         <div className="space-y-1">
-                            <Label>Rejection Remark <span className="text-destructive">*</span></Label>
-                            <Textarea
-                                rows={4}
-                                value={remark}
-                                onChange={(e) => setRemark(e.target.value)}
-                                placeholder="Explain why this request is being rejected..."
-                            />
+                            <Label>
+                                Rejection Remark <span className="text-destructive">*</span>
+                            </Label>
+                            <Textarea rows={4} value={remark} onChange={e => setRemark(e.target.value)} placeholder="Explain why this request is being rejected..." />
                         </div>
                     </div>
                 )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button variant="destructive" onClick={handleSubmit} disabled={rejectMutation.isPending}>
                         {rejectMutation.isPending ? "Submitting..." : "Reject Request"}
                     </Button>

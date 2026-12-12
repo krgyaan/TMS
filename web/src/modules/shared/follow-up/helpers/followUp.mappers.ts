@@ -1,15 +1,5 @@
-import type {
-    ContactPerson,
-    CreateFollowUpDto,
-    FollowUpDetails,
-    UpdateFollowUpPayload,
-    UpdateFollowUpStatusPayload,
-} from "./followUp.types";
-import type {
-    FollowUpCreateFormValues,
-    FollowUpEditFormValues,
-    FollowUpStatusFormValues,
-} from "./followUp.schema";
+import type { ContactPerson, CreateFollowUpDto, FollowUpDetails, UpdateFollowUpPayload, UpdateFollowUpStatusPayload } from "./followUp.types";
+import type { FollowUpCreateFormValues, FollowUpEditFormValues, FollowUpStatusFormValues } from "./followUp.schema";
 
 const toNullable = (value?: string | null): string | null => {
     if (value === null || value === undefined) return null;
@@ -80,11 +70,7 @@ export const mapCreateFormToPayload = (values: FollowUpCreateFormValues): Create
     contacts: mapContacts(values.contacts),
 });
 
-export const mapEditFormToPayload = (
-    values: FollowUpEditFormValues,
-    newAttachments: string[],
-    removedAttachments: string[]
-): UpdateFollowUpPayload => {
+export const mapEditFormToPayload = (values: FollowUpEditFormValues, newAttachments: string[], removedAttachments: string[]): UpdateFollowUpPayload => {
     const payload: UpdateFollowUpPayload = {
         area: values.area,
         partyName: values.partyName,

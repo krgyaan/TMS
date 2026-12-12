@@ -92,18 +92,21 @@ export default function OemPerformancePage() {
     const { data: oems = [] } = useVendorOrganizations(true);
     const { data: oemData, isLoading: dataLoading } = useOemPerformance(params);
 
-    const tabCounts = useMemo(() => ({
-        rfq_sent: oemData?.tendersByKpi.rfqsSent?.length ?? 0,
-        tenders_not_allowed: oemData?.tendersByKpi.tendersNotAllowed?.length ?? 0,
-        tenders_missed: oemData?.tendersByKpi.tendersMissed?.length ?? 0,
-        tenders_bid: oemData?.tendersByKpi.tendersSubmitted?.length ?? 0,
-        tender_results_awaited: oemData?.tendersByKpi.tenderResultsAwaited?.length ?? 0,
-        tenders_disqualified: oemData?.tendersByKpi.tendersDisqualified?.length ?? 0,
-        tenders_won: oemData?.tendersByKpi.tendersWon?.length ?? 0,
-        tenders_lost: oemData?.tendersByKpi.tendersLost?.length ?? 0,
-        tenders_cancelled: oemData?.tendersByKpi.tendersCancelled?.length ?? 0,
-        quotation_received: oemData?.tendersByKpi.quotationReceived?.length ?? 0,
-    }), [oemData]);
+    const tabCounts = useMemo(
+        () => ({
+            rfq_sent: oemData?.tendersByKpi.rfqsSent?.length ?? 0,
+            tenders_not_allowed: oemData?.tendersByKpi.tendersNotAllowed?.length ?? 0,
+            tenders_missed: oemData?.tendersByKpi.tendersMissed?.length ?? 0,
+            tenders_bid: oemData?.tendersByKpi.tendersSubmitted?.length ?? 0,
+            tender_results_awaited: oemData?.tendersByKpi.tenderResultsAwaited?.length ?? 0,
+            tenders_disqualified: oemData?.tendersByKpi.tendersDisqualified?.length ?? 0,
+            tenders_won: oemData?.tendersByKpi.tendersWon?.length ?? 0,
+            tenders_lost: oemData?.tendersByKpi.tendersLost?.length ?? 0,
+            tenders_cancelled: oemData?.tendersByKpi.tendersCancelled?.length ?? 0,
+            quotation_received: oemData?.tendersByKpi.quotationReceived?.length ?? 0,
+        }),
+        [oemData]
+    );
 
     const handleTabChange = (value: string) => {
         setActiveTab(value);

@@ -7,25 +7,20 @@ import { type ServiceFeedback } from "../helpers/service-feedback.types";
 const sectionCls = "px-6";
 const sectionTitleCls = "text-sm font-semibold flex items-center gap-2 text-foreground mb-4";
 
-function SectionTitle({
-    icon,
-    children,
-}: {
-    icon: React.ReactNode;
-    children: React.ReactNode;
-}) {
-    return <h3 className={sectionTitleCls}>{icon}{children}</h3>;
+function SectionTitle({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+    return (
+        <h3 className={sectionTitleCls}>
+            {icon}
+            {children}
+        </h3>
+    );
 }
 
 function InfoCell({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <>
-            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">
-                {label}
-            </TableCell>
-            <TableCell className="text-sm font-semibold w-[32%]">
-                {value ?? "—"}
-            </TableCell>
+            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">{label}</TableCell>
+            <TableCell className="text-sm font-semibold w-[32%]">{value ?? "—"}</TableCell>
         </>
     );
 }
@@ -46,33 +41,18 @@ export function ServiceFeedbackView({ feedback }: { feedback: ServiceFeedback })
 
             {/* Feedback Details */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Feedback Details
-                </SectionTitle>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Feedback Details</SectionTitle>
                 <div className="rounded-lg border overflow-hidden">
                     <Table>
                         <TableBody>
                             <TableRow className="hover:bg-muted/30">
-                                <InfoCell
-                                    label="Problem Resolved"
-                                    value={
-                                        feedback.problemResolved === "1"
-                                            ? "Yes"
-                                            : feedback.problemResolved === "0"
-                                            ? "No"
-                                            : "—"
-                                    }
-                                />
+                                <InfoCell label="Problem Resolved" value={feedback.problemResolved === "1" ? "Yes" : feedback.problemResolved === "0" ? "No" : "—"} />
                                 <InfoCell
                                     label="Satisfaction"
                                     value={
                                         feedback.satisfaction ? (
                                             <div className="flex items-center gap-2">
-                                                <StarRatingInput
-                                                    value={feedback.satisfaction}
-                                                    readonly
-                                                    size="sm"
-                                                />
+                                                <StarRatingInput value={feedback.satisfaction} readonly size="sm" />
                                                 <span className="text-muted-foreground">{feedback.satisfaction} / 5</span>
                                             </div>
                                         ) : (
@@ -88,12 +68,8 @@ export function ServiceFeedbackView({ feedback }: { feedback: ServiceFeedback })
 
             {/* Suggestions */}
             <div className={sectionCls}>
-                <SectionTitle icon={<MessageCircle className="h-4 w-4" />}>
-                    Suggestions
-                </SectionTitle>
-                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">
-                    {feedback.suggestions || "—"}
-                </div>
+                <SectionTitle icon={<MessageCircle className="h-4 w-4" />}>Suggestions</SectionTitle>
+                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">{feedback.suggestions || "—"}</div>
             </div>
         </Card>
     );

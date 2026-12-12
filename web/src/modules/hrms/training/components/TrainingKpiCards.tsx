@@ -28,17 +28,13 @@ const TrainingKpiCards = ({ kpis }: TrainingKpiCardsProps) => {
 
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {kpiConfig.map((kpi) => (
+            {kpiConfig.map(kpi => (
                 <Card key={kpi.label} className="border shadow-sm rounded-2xl">
                     <CardContent className="">
                         <div className="flex items-start justify-between">
                             <div className="space-y-2">
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.15em]">
-                                    {kpi.label}
-                                </p>
-                                <p className="text-3xl font-extrabold tracking-tight">
-                                    {getValue(kpi.key)}
-                                </p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.15em]">{kpi.label}</p>
+                                <p className="text-3xl font-extrabold tracking-tight">{getValue(kpi.key)}</p>
                                 <p className="text-[10px] text-muted-foreground/80">{kpi.desc}</p>
                             </div>
                             <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center", kpi.bgColor)}>

@@ -66,14 +66,7 @@ function AmcViewRoute() {
     const navigate = useNavigate();
     const amcId = Number(id);
 
-    return (
-        <AmcViewPage
-            amcId={amcId}
-            defaultSection="amc-details"
-            onBack={() => navigate(paths.services.amc)}
-            backLabel="Back to List"
-        />
-    );
+    return <AmcViewPage amcId={amcId} defaultSection="amc-details" onBack={() => navigate(paths.services.amc)} backLabel="Back to List" />;
 }
 
 export default AmcViewRoute;

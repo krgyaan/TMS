@@ -10,21 +10,39 @@ export const normalizeCapacityToken = (raw: string): string | undefined => {
 };
 
 const tokenFor = (category: string, itemName: string, key: string, raw: string, catalog: CatalogCategory[] = ITEM_CATALOG): string | undefined => {
-    const configured = findCatalogItem(category, itemName, catalog)?.fields.find(candidate => candidate.key === key)?.options?.find(option => option.value === raw)?.codeToken;
-    const token = configured || (key === "colourCode" ? raw.trim().replace(/[^a-z0-9-]/gi, "").toUpperCase() : raw.trim().replace(/\s+/g, "-").toUpperCase());
+    const configured = findCatalogItem(category, itemName, catalog)
+        ?.fields.find(candidate => candidate.key === key)
+        ?.options?.find(option => option.value === raw)?.codeToken;
+    const token =
+        configured ||
+        (key === "colourCode"
+            ? raw
+                  .trim()
+                  .replace(/[^a-z0-9-]/gi, "")
+                  .toUpperCase()
+            : raw.trim().replace(/\s+/g, "-").toUpperCase());
     return safeTokenPattern.test(token) ? token : undefined;
 };
 
-export const generateTemplatedItemCode = (category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = ITEM_CATALOG): string | undefined => {
+export const generateTemplatedItemCode = (
+    category: string,
+    itemName: string,
+    specifications: Record<string, string>,
+    catalog: CatalogCategory[] = ITEM_CATALOG
+): string | undefined => {
     const item = findCatalogItem(category, itemName, catalog);
     if (!item?.codeTemplate) return undefined;
     let complete = true;
     const segments = item.codeTemplate.split("/").flatMap(segment => {
         const keys = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
-        if (keys.length && keys.every(key => {
-            const configured = item.fields.find(candidate => candidate.key === key);
-            return configured && !fieldIsVisible(specifications, configured);
-        })) return [];
+        if (
+            keys.length &&
+            keys.every(key => {
+                const configured = item.fields.find(candidate => candidate.key === key);
+                return configured && !fieldIsVisible(specifications, configured);
+            })
+        )
+            return [];
         const missing = keys.filter(key => !specifications[key]?.trim());
         if (missing.length) {
             const optional = missing.every(key => {
@@ -35,13 +53,18 @@ export const generateTemplatedItemCode = (category: string, itemName: string, sp
             complete = false;
             return [];
         }
-        return [segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
-            const raw = specifications[key].trim();
-            const configured = item.fields.find(candidate => candidate.key === key);
-            const token = configured?.kind === "number" ? normalizeCapacityToken(raw) : tokenFor(category, itemName, key, raw, catalog);
-            if (!token) { complete = false; return ""; }
-            return token;
-        })];
+        return [
+            segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+                const raw = specifications[key].trim();
+                const configured = item.fields.find(candidate => candidate.key === key);
+                const token = configured?.kind === "number" ? normalizeCapacityToken(raw) : tokenFor(category, itemName, key, raw, catalog);
+                if (!token) {
+                    complete = false;
+                    return "";
+                }
+                return token;
+            }),
+        ];
     });
     const code = segments.join("/");
     return complete && code.length > 0 && code.length <= 80 ? code : undefined;

@@ -1,20 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { suretyBondsService } from '@/services/api/surety-bonds.service';
-import type {
-    SuretyBondDashboardCounts,
-    SuretyBondDashboardFilters,
-    SuretyBondDashboardRow,
-} from '@/modules/bi-dashboard/surety-bond/helpers/suretyBond.types';
-import type { PaginatedResult } from '@/types/api.types';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { suretyBondsService } from "@/services/api/surety-bonds.service";
+import type { SuretyBondDashboardCounts, SuretyBondDashboardFilters, SuretyBondDashboardRow } from "@/modules/bi-dashboard/surety-bond/helpers/suretyBond.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const suretyBondsKey = {
-    all: ['surety-bonds'] as const,
-    lists: () => [...suretyBondsKey.all, 'list'] as const,
+    all: ["surety-bonds"] as const,
+    lists: () => [...suretyBondsKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...suretyBondsKey.lists(), { filters }] as const,
-    details: () => [...suretyBondsKey.all, 'detail'] as const,
+    details: () => [...suretyBondsKey.all, "detail"] as const,
     detail: (id: number) => [...suretyBondsKey.details(), id] as const,
-    counts: () => [...suretyBondsKey.all, 'counts'] as const,
-    actionForms: () => [...suretyBondsKey.all, 'action-form'] as const,
+    counts: () => [...suretyBondsKey.all, "counts"] as const,
+    actionForms: () => [...suretyBondsKey.all, "action-form"] as const,
     actionForm: (instrumentId: number) => [...suretyBondsKey.actionForms(), instrumentId] as const,
 };
 
@@ -32,13 +28,13 @@ export const useSuretyBondDashboard = (filters?: SuretyBondDashboardFilters) => 
     return useQuery<PaginatedResult<SuretyBondDashboardRow>>({
         queryKey: suretyBondsKey.list(queryKeyFilters),
         queryFn: async () => suretyBondsService.getAll(filters),
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
 export const useSuretyBondDashboardCounts = (teamId?: number) =>
     useQuery<SuretyBondDashboardCounts>({
-        queryKey: [...suretyBondsKey.counts(), teamId ?? 'all'],
+        queryKey: [...suretyBondsKey.counts(), teamId ?? "all"],
         queryFn: async () => suretyBondsService.getCounts(teamId),
     });
 
@@ -66,7 +62,7 @@ export const useSubmitSuretyBondAction = () => {
         }: {
             instrumentId: number;
             payload: {
-                decision: 'Accepted' | 'Rejected';
+                decision: "Accepted" | "Rejected";
                 paymentDateTime?: string;
                 utr?: string;
                 remarks?: string;

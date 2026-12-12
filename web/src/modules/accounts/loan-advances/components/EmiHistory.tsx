@@ -1,12 +1,22 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Trash2, Calendar, History } from 'lucide-react';
-import { useLoanEmis, useDeleteEmi } from '@/hooks/api/useLoanAdvance';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatDate } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Trash2, Calendar, History } from "lucide-react";
+import { useLoanEmis, useDeleteEmi } from "@/hooks/api/useLoanAdvance";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface EmiHistoryProps {
     loanId: number;
@@ -20,16 +30,14 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
         try {
             await deleteEmiMutation.mutateAsync({ emiId, loanId });
         } catch (error) {
-            console.error('Error deleting EMI:', error);
+            console.error("Error deleting EMI:", error);
         }
     };
 
     if (isLoading) {
         return (
             <Card>
-                <CardContent className="py-8 text-center text-muted-foreground">
-                    Loading EMI history...
-                </CardContent>
+                <CardContent className="py-8 text-center text-muted-foreground">Loading EMI history...</CardContent>
             </Card>
         );
     }
@@ -40,9 +48,7 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
                 <CardTitle className="flex items-center gap-2">
                     <History className="h-5 w-5" />
                     EMI Payment History
-                    {emis && emis.length > 0 && (
-                        <Badge variant="secondary">{emis.length} payments</Badge>
-                    )}
+                    {emis && emis.length > 0 && <Badge variant="secondary">{emis.length} payments</Badge>}
                 </CardTitle>
             </CardHeader>
             <CardContent>
@@ -61,11 +67,8 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {emis.map((emi) => {
-                                    const total =
-                                        parseFloat(emi.principlePaid || '0') +
-                                        parseFloat(emi.interestPaid || '0') +
-                                        parseFloat(emi.penalChargesPaid || '0');
+                                {emis.map(emi => {
+                                    const total = parseFloat(emi.principlePaid || "0") + parseFloat(emi.interestPaid || "0") + parseFloat(emi.penalChargesPaid || "0");
 
                                     return (
                                         <TableRow key={emi.id}>
@@ -75,29 +78,15 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
                                                     {formatDate(emi.emiDate)}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-right">
-                                                {formatINR(Number(emi.principlePaid))}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {formatINR(Number(emi.interestPaid))}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {formatINR(Number(emi.tdsToBeRecovered))}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {formatINR(Number(emi.penalChargesPaid))}
-                                            </TableCell>
-                                            <TableCell className="text-right font-semibold">
-                                                {formatINR(total)}
-                                            </TableCell>
+                                            <TableCell className="text-right">{formatINR(Number(emi.principlePaid))}</TableCell>
+                                            <TableCell className="text-right">{formatINR(Number(emi.interestPaid))}</TableCell>
+                                            <TableCell className="text-right">{formatINR(Number(emi.tdsToBeRecovered))}</TableCell>
+                                            <TableCell className="text-right">{formatINR(Number(emi.penalChargesPaid))}</TableCell>
+                                            <TableCell className="text-right font-semibold">{formatINR(total)}</TableCell>
                                             <TableCell>
                                                 <AlertDialog>
                                                     <AlertDialogTrigger asChild>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="text-destructive hover:text-destructive"
-                                                        >
+                                                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
                                                     </AlertDialogTrigger>
@@ -105,8 +94,8 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
                                                         <AlertDialogHeader>
                                                             <AlertDialogTitle>Delete EMI Record</AlertDialogTitle>
                                                             <AlertDialogDescription>
-                                                                Are you sure you want to delete this EMI payment record from {formatDate(emi.emiDate)}?
-                                                                This will recalculate the loan aggregates.
+                                                                Are you sure you want to delete this EMI payment record from {formatDate(emi.emiDate)}? This will recalculate the
+                                                                loan aggregates.
                                                             </AlertDialogDescription>
                                                         </AlertDialogHeader>
                                                         <AlertDialogFooter>
@@ -128,9 +117,7 @@ export function EmiHistory({ loanId }: EmiHistoryProps) {
                         </Table>
                     </div>
                 ) : (
-                    <div className="text-center py-8 text-muted-foreground">
-                        No EMI payments recorded yet.
-                    </div>
+                    <div className="text-center py-8 text-muted-foreground">No EMI payments recorded yet.</div>
                 )}
             </CardContent>
         </Card>

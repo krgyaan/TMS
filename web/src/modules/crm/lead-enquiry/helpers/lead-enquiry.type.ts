@@ -142,7 +142,7 @@ export interface LeadEnquiryListParams {
     happyCallingId?: number;
     enquiryType?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 }
 
 export interface SiteVisit {

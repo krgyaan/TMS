@@ -1,18 +1,18 @@
-import { useEffect } from 'react';
-import { useForm, type SubmitHandler } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { FileUploader } from '@/components/file-upload';
-import { toast } from 'sonner';
+import { useEffect } from "react";
+import { useForm, type SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { FileUploader } from "@/components/file-upload";
+import { toast } from "sonner";
 
-import { useUpdateKickoffMom } from '@/hooks/api/useKickoffMeeting';
+import { useUpdateKickoffMom } from "@/hooks/api/useKickoffMeeting";
 
 const MomUploadSchema = z.object({
-    momFilePath: z.array(z.string()).min(1, 'Please select a file to upload'),
+    momFilePath: z.array(z.string()).min(1, "Please select a file to upload"),
 });
 
 type MomUploadFormValues = z.infer<typeof MomUploadSchema>;
@@ -25,13 +25,7 @@ interface WoUploadMomDialogProps {
     existingMomPath?: string | null;
 }
 
-export function WoUploadMomDialog({
-    isOpen,
-    onOpenChange,
-    woDetailId,
-    kickoffMeetingId,
-    existingMomPath,
-}: WoUploadMomDialogProps) {
+export function WoUploadMomDialog({ isOpen, onOpenChange, woDetailId, kickoffMeetingId, existingMomPath }: WoUploadMomDialogProps) {
     const updateMomMutation = useUpdateKickoffMom(kickoffMeetingId);
 
     const form = useForm<MomUploadFormValues>({
@@ -51,17 +45,17 @@ export function WoUploadMomDialog({
 
     const isSubmitting = updateMomMutation.isPending;
 
-    const handleSubmit: SubmitHandler<MomUploadFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<MomUploadFormValues> = async values => {
         try {
             await updateMomMutation.mutateAsync({
                 id: kickoffMeetingId,
                 momFilePath: values.momFilePath[0],
-                status: 'mom_uploaded',
+                status: "mom_uploaded",
             });
-            toast.success('MOM uploaded successfully');
+            toast.success("MOM uploaded successfully");
             onOpenChange(false);
         } catch (error: any) {
-            toast.error(error?.message || 'Failed to upload MOM');
+            toast.error(error?.message || "Failed to upload MOM");
         }
     };
 
@@ -70,22 +64,13 @@ export function WoUploadMomDialog({
             <DialogContent className="max-w-md">
                 <DialogHeader>
                     <DialogTitle>Upload Minutes of Meeting</DialogTitle>
-                    <DialogDescription>
-                        Upload the MOM document for the kick-off meeting.
-                    </DialogDescription>
+                    <DialogDescription>Upload the MOM document for the kick-off meeting.</DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                         <FieldWrapper control={form.control} name="momFilePath" label="MOM File">
-                            {(field) => (
-                                <FileUploader
-                                    context="kickoff-mom"
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                    disabled={isSubmitting}
-                                />
-                            )}
+                            {field => <FileUploader context="kickoff-mom" value={field.value} onChange={field.onChange} disabled={isSubmitting} />}
                         </FieldWrapper>
                         <p className="text-xs text-muted-foreground">
                             Wo Detail Id: {woDetailId} | Kickoff Meeting Id: {kickoffMeetingId}
@@ -96,7 +81,7 @@ export function WoUploadMomDialog({
                                 Cancel
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting ? 'Uploading...' : 'Upload'}
+                                {isSubmitting ? "Uploading..." : "Upload"}
                             </Button>
                         </div>
                     </form>

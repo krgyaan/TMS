@@ -9,8 +9,7 @@ import { leadEnquiryService } from "@/services/api/lead-enquiry.service";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import type { SiteVisit } from "../helpers/lead-enquiry.type";
 
-const docUrl = (doc: string): string =>
-    doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/crm/site-visit/${doc}`;
+const docUrl = (doc: string): string => (doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/crm/site-visit/${doc}`);
 
 interface SiteVisitWithEnquiry extends SiteVisit {
     enqName?: string | null;
@@ -27,7 +26,9 @@ export function LeadSiteVisitView({ siteVisit, isLoading = false, className = ""
     if (isLoading) {
         return (
             <Card className={className}>
-                <CardHeader><CardTitle>Site Visit Details</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>Site Visit Details</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-4">
                     {Array.from({ length: 6 }).map((_, i) => (
                         <Skeleton key={i} className="h-6 w-full" />
@@ -39,8 +40,13 @@ export function LeadSiteVisitView({ siteVisit, isLoading = false, className = ""
 
     if (!siteVisit) return null;
 
-    const isCompleted = siteVisit.status === 'completed';
-    const documents = siteVisit.documents ? siteVisit.documents.split(",").map(d => d.trim()).filter(Boolean) : [];
+    const isCompleted = siteVisit.status === "completed";
+    const documents = siteVisit.documents
+        ? siteVisit.documents
+              .split(",")
+              .map(d => d.trim())
+              .filter(Boolean)
+        : [];
 
     return (
         <Card className={className}>
@@ -137,7 +143,7 @@ export function LeadSiteVisitView({ siteVisit, isLoading = false, className = ""
 
 export function LeadSiteVisitsSection({ leadId }: { leadId: number }) {
     const { data: siteVisits, isLoading } = useQuery({
-        queryKey: ['site-visits', 'by-lead', leadId],
+        queryKey: ["site-visits", "by-lead", leadId],
         queryFn: () => leadEnquiryService.getSiteVisitsByLead(leadId),
     });
 
@@ -151,7 +157,7 @@ export function LeadSiteVisitsSection({ leadId }: { leadId: number }) {
 
     return (
         <div className="space-y-4">
-            {siteVisits.map((sv) => (
+            {siteVisits.map(sv => (
                 <LeadSiteVisitView key={sv.id} siteVisit={sv as any} />
             ))}
         </div>

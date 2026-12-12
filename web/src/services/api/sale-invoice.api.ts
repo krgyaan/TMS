@@ -1,25 +1,22 @@
-import { BaseApiService } from './base.service';
-import type { CreateSaleInvoiceDTO, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
-import axiosInstance from '@/lib/axios';
+import { BaseApiService } from "./base.service";
+import type { CreateSaleInvoiceDTO, WoBillingData } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
+import axiosInstance from "@/lib/axios";
 
 class SaleInvoiceApiService extends BaseApiService {
     constructor() {
-        super('/sale-invoices');
+        super("/sale-invoices");
     }
 
     async getWoBillingData(projectId: number): Promise<WoBillingData> {
         return this.get(`/wo-billing-data/${projectId}`);
     }
 
-    async addWoAddress(
-        type: "billing" | "shipping",
-        data: { woDetailId: number; customerName: string; address: string; gst?: string },
-    ): Promise<any> {
+    async addWoAddress(type: "billing" | "shipping", data: { woDetailId: number; customerName: string; address: string; gst?: string }): Promise<any> {
         return this.post(`/wo-addresses/${type}`, data);
     }
 
     async createSaleInvoice(data: CreateSaleInvoiceDTO): Promise<any> {
-        return this.post('/', data);
+        return this.post("/", data);
     }
 
     async getProjectSaleInvoices(projectId: number): Promise<{ saleInvoices: any[] }> {
@@ -27,7 +24,7 @@ class SaleInvoiceApiService extends BaseApiService {
     }
 
     async getAllSaleInvoices(): Promise<{ saleInvoices: any[] }> {
-        return this.get('/');
+        return this.get("/");
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {
@@ -38,10 +35,7 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.post(`/${id}/pdf/retry`, {});
     }
 
-    async updateBillingDetails(
-        id: number,
-        data: { billingCustomerName: string; billingAddress: string; billingGst: string },
-    ): Promise<any> {
+    async updateBillingDetails(id: number, data: { billingCustomerName: string; billingAddress: string; billingGst: string }): Promise<any> {
         return this.patch(`/${id}/billing-details`, data);
     }
 
@@ -74,7 +68,7 @@ class SaleInvoiceApiService extends BaseApiService {
     }
 
     getSaleInvoicePdfUrl(id: number, version?: string): string {
-        const baseUrl = axiosInstance.defaults.baseURL || '';
+        const baseUrl = axiosInstance.defaults.baseURL || "";
         let url = `${baseUrl}/sale-invoices/${id}/pdf`;
         if (version) url += `?version=${encodeURIComponent(version)}`;
         return url;

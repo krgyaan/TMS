@@ -55,11 +55,15 @@ export const ConferenceFormSchema = z.object({
     materialsRequired: z.string().optional(),
     actionsPlanned: z.string().optional(),
     voiceRecordingPath: z.string().optional(),
-    attachments: z.array(z.object({
-        path: z.string(),
-        name: z.string().optional(),
-        type: z.string().optional(),
-    })).default([]),
+    attachments: z
+        .array(
+            z.object({
+                path: z.string(),
+                name: z.string().optional(),
+                type: z.string().optional(),
+            })
+        )
+        .default([]),
 });
 
 export type ConferenceFormValues = z.infer<typeof ConferenceFormSchema>;
@@ -72,5 +76,4 @@ export const conferenceFormDefaultValues: ConferenceFormValues = {
     attachments: [],
 };
 
-export const conferenceAttachmentUrl = (value?: string | null): string =>
-    value ? fileUploadService.getFileUrl(value) : "";
+export const conferenceAttachmentUrl = (value?: string | null): string => (value ? fileUploadService.getFileUrl(value) : "");

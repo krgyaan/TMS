@@ -1,44 +1,38 @@
-import { useEffect } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type Resolver } from 'react-hook-form';
-import { z } from 'zod';
-import { Loader2, Plus, Save, Trash2, Pencil } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { useClientDirectory, useCreateClientDirectory, useUpdateClientDirectory } from '@/hooks/api/useClientDirectory';
-import { cn } from '@/lib/utils';
-import type { ClientDirectoryAddress, GiftingTier } from '@/modules/shared/client-directory/helpers/client-directory.types';
+import { useEffect } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, type Resolver } from "react-hook-form";
+import { z } from "zod";
+import { Loader2, Plus, Save, Trash2, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useClientDirectory, useCreateClientDirectory, useUpdateClientDirectory } from "@/hooks/api/useClientDirectory";
+import { cn } from "@/lib/utils";
+import type { ClientDirectoryAddress, GiftingTier } from "@/modules/shared/client-directory/helpers/client-directory.types";
 
-const GIFTING_TIERS: GiftingTier[] = ['T0', 'T1', 'T2', 'T3', 'T4'];
+const GIFTING_TIERS: GiftingTier[] = ["T0", "T1", "T2", "T3", "T4"];
 
 const formSchema = z.object({
-    name: z.string().min(1, 'Name is required').max(255),
-    designation: z.string().max(255).optional().or(z.literal('')),
-    email: z.string().email('Invalid email').max(255).optional().or(z.literal('')),
-    phone: z.string().max(20).optional().or(z.literal('')),
-    organization: z.string().max(255).optional().or(z.literal('')),
-    giftingTier: z.enum(['T0', 'T1', 'T2', 'T3', 'T4']).optional().or(z.literal('')),
-    addressPersonal: z.string().max(500).optional().or(z.literal('')),
-    addressOfficial: z.string().max(500).optional().or(z.literal('')),
+    name: z.string().min(1, "Name is required").max(255),
+    designation: z.string().max(255).optional().or(z.literal("")),
+    email: z.string().email("Invalid email").max(255).optional().or(z.literal("")),
+    phone: z.string().max(20).optional().or(z.literal("")),
+    organization: z.string().max(255).optional().or(z.literal("")),
+    giftingTier: z.enum(["T0", "T1", "T2", "T3", "T4"]).optional().or(z.literal("")),
+    addressPersonal: z.string().max(500).optional().or(z.literal("")),
+    addressOfficial: z.string().max(500).optional().or(z.literal("")),
     remarks: z.array(z.string()).default([]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 const inputCls =
-    'border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent ' +
-    'px-3 py-1 text-sm outline-none focus-visible:border-ring ' +
-    'focus-visible:ring-ring/50 focus-visible:ring-[3px]';
+    "border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent " +
+    "px-3 py-1 text-sm outline-none focus-visible:border-ring " +
+    "focus-visible:ring-ring/50 focus-visible:ring-[3px]";
 
 type Props = {
     open: boolean;
@@ -57,14 +51,14 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema) as Resolver<FormValues>,
         defaultValues: {
-            name: '',
-            designation: '',
-            email: '',
-            phone: '',
-            organization: '',
-            giftingTier: '',
-            addressPersonal: '',
-            addressOfficial: '',
+            name: "",
+            designation: "",
+            email: "",
+            phone: "",
+            organization: "",
+            giftingTier: "",
+            addressPersonal: "",
+            addressOfficial: "",
             remarks: [],
         },
     });
@@ -74,25 +68,25 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
             if (isEdit && record) {
                 form.reset({
                     name: record.name,
-                    designation: record.designation ?? '',
-                    email: record.email ?? '',
-                    phone: record.phone ?? '',
-                    organization: record.organization ?? '',
-                    giftingTier: (record.giftingTier as GiftingTier | null) ?? '',
-                    addressPersonal: record.address?.personal ?? '',
-                    addressOfficial: record.address?.official ?? '',
+                    designation: record.designation ?? "",
+                    email: record.email ?? "",
+                    phone: record.phone ?? "",
+                    organization: record.organization ?? "",
+                    giftingTier: (record.giftingTier as GiftingTier | null) ?? "",
+                    addressPersonal: record.address?.personal ?? "",
+                    addressOfficial: record.address?.official ?? "",
                     remarks: (record.remarks ?? []).map(r => r.text),
                 });
             } else {
                 form.reset({
-                    name: '',
-                    designation: '',
-                    email: '',
-                    phone: '',
-                    organization: '',
-                    giftingTier: '',
-                    addressPersonal: '',
-                    addressOfficial: '',
+                    name: "",
+                    designation: "",
+                    email: "",
+                    phone: "",
+                    organization: "",
+                    giftingTier: "",
+                    addressPersonal: "",
+                    addressOfficial: "",
                     remarks: [],
                 });
             }
@@ -103,17 +97,20 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
     }, [open, isEdit, record]);
 
     const handleAddRemark = () => {
-        form.setValue('remarks', [...(form.getValues('remarks') ?? []), '']);
+        form.setValue("remarks", [...(form.getValues("remarks") ?? []), ""]);
     };
 
     const handleRemarkChange = (index: number, value: string) => {
-        const current = [...(form.getValues('remarks') ?? [])];
+        const current = [...(form.getValues("remarks") ?? [])];
         current[index] = value;
-        form.setValue('remarks', current);
+        form.setValue("remarks", current);
     };
 
     const handleRemoveRemark = (index: number) => {
-        form.setValue('remarks', (form.getValues('remarks') ?? []).filter((_, i) => i !== index));
+        form.setValue(
+            "remarks",
+            (form.getValues("remarks") ?? []).filter((_, i) => i !== index)
+        );
     };
 
     const handleSubmit = async (values: FormValues) => {
@@ -133,7 +130,7 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
             organization: values.organization || null,
             giftingTier: (values.giftingTier || null) as GiftingTier | null,
             address,
-            remarks: (values.remarks ?? []).filter((r) => r.trim().length > 0),
+            remarks: (values.remarks ?? []).filter(r => r.trim().length > 0),
         };
 
         if (isEdit && recordId) {
@@ -145,7 +142,7 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
         onSuccess?.();
     };
 
-    const remarkValues = form.watch('remarks') ?? [];
+    const remarkValues = form.watch("remarks") ?? [];
     const saving = createMutation.isPending || updateMutation.isPending;
 
     return (
@@ -155,19 +152,15 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
                     <div className="flex items-center gap-3">
                         <div
                             className={cn(
-                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
-                                isEdit
-                                    ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
-                                    : 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
+                                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+                                isEdit ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
                             )}
                         >
                             {isEdit ? <Pencil className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
                         </div>
                         <div>
-                            <DialogTitle>{isEdit ? 'Edit Client' : 'Add Client'}</DialogTitle>
-                            <DialogDescription>
-                                {isEdit ? 'Update client contact information' : 'Manually add a new client contact'}
-                            </DialogDescription>
+                            <DialogTitle>{isEdit ? "Edit Client" : "Add Client"}</DialogTitle>
+                            <DialogDescription>{isEdit ? "Update client contact information" : "Manually add a new client contact"}</DialogDescription>
                         </div>
                     </div>
                 </DialogHeader>
@@ -182,49 +175,43 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="name">Name *</Label>
-                                    <Input id="name" className={inputCls} {...form.register('name')} />
-                                    {form.formState.errors.name && (
-                                        <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
-                                    )}
+                                    <Input id="name" className={inputCls} {...form.register("name")} />
+                                    {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="designation">Designation</Label>
-                                    <Input id="designation" className={inputCls} {...form.register('designation')} />
+                                    <Input id="designation" className={inputCls} {...form.register("designation")} />
                                 </div>
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="email">Email</Label>
-                                    <Input id="email" type="email" className={inputCls} {...form.register('email')} />
-                                    {form.formState.errors.email && (
-                                        <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
-                                    )}
+                                    <Input id="email" type="email" className={inputCls} {...form.register("email")} />
+                                    {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="phone">Phone</Label>
-                                    <Input id="phone" className={inputCls} {...form.register('phone')} />
+                                    <Input id="phone" className={inputCls} {...form.register("phone")} />
                                 </div>
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="organization">Organization</Label>
-                                    <Input id="organization" className={inputCls} {...form.register('organization')} />
+                                    <Input id="organization" className={inputCls} {...form.register("organization")} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="giftingTier">Gifting Tier</Label>
                                     <Select
-                                        value={form.watch('giftingTier') || undefined}
-                                        onValueChange={(value) =>
-                                            form.setValue('giftingTier', value as FormValues['giftingTier'])
-                                        }
+                                        value={form.watch("giftingTier") || undefined}
+                                        onValueChange={value => form.setValue("giftingTier", value as FormValues["giftingTier"])}
                                     >
                                         <SelectTrigger id="giftingTier" className="h-9">
                                             <SelectValue placeholder="Select tier" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {GIFTING_TIERS.map((tier) => (
+                                            {GIFTING_TIERS.map(tier => (
                                                 <SelectItem key={tier} value={tier}>
                                                     {tier}
                                                 </SelectItem>
@@ -237,11 +224,11 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
                                     <Label htmlFor="addressPersonal">Address (Personal)</Label>
-                                    <Textarea id="addressPersonal" {...form.register('addressPersonal')} />
+                                    <Textarea id="addressPersonal" {...form.register("addressPersonal")} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="addressOfficial">Address (Official)</Label>
-                                    <Textarea id="addressOfficial" {...form.register('addressOfficial')} />
+                                    <Textarea id="addressOfficial" {...form.register("addressOfficial")} />
                                 </div>
                             </div>
 
@@ -250,11 +237,7 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
                                 <div className="space-y-2">
                                     {remarkValues.map((remark, index) => (
                                         <div key={index} className="flex items-start gap-2">
-                                            <Textarea
-                                                value={remark}
-                                                onChange={(e) => handleRemarkChange(index, e.target.value)}
-                                                placeholder="Add a remark..."
-                                            />
+                                            <Textarea value={remark} onChange={e => handleRemarkChange(index, e.target.value)} placeholder="Add a remark..." />
                                             <Button
                                                 type="button"
                                                 variant="ghost"
@@ -281,20 +264,11 @@ export function ClientDirectoryModal({ open, onOpenChange, recordId, onSuccess }
                             <span className="text-destructive">*</span> Required field
                         </p>
                         <div className="flex gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                                disabled={saving}
-                            >
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
                                 Cancel
                             </Button>
                             <Button type="submit" form="client-directory-form" disabled={saving}>
-                                {saving ? (
-                                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                                ) : (
-                                    <Save className="h-4 w-4 mr-1" />
-                                )}
+                                {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                                 Save
                             </Button>
                         </div>

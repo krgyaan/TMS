@@ -230,7 +230,7 @@ export class PurchaseInvoiceService {
                             invoiceId: row.id,
                             invoiceDate: body.invoiceDate,
                             invoiceUploadedAt: new Date(),
-gstAmount: gstAmount.toFixed(2),
+                            gstAmount: gstAmount.toFixed(2),
                         })
                         .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${row.id}: ${err}`));
                 }

@@ -1,126 +1,78 @@
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { cn } from '@/lib/utils';
-import type {
-    TenderDocumentsChecklist,
-    WoBillingAddress,
-    WoBillingBoq,
-    WoDetailsHistoryEntry,
-    WoDetailWithRelations,
-} from '@/modules/operations/types/wo.types';
-import {
-    Building2,
-    CheckCircle2,
-    FileEdit,
-    FileText,
-    Link2,
-    Package,
-    Pen,
-    SkipForward,
-    TrendingUp,
-    Truck,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { cn } from "@/lib/utils";
+import type { TenderDocumentsChecklist, WoBillingAddress, WoBillingBoq, WoDetailsHistoryEntry, WoDetailWithRelations } from "@/modules/operations/types/wo.types";
+import { Building2, CheckCircle2, FileEdit, FileText, Link2, Package, Pen, SkipForward, TrendingUp, Truck } from "lucide-react";
+import type { ReactNode } from "react";
 
 interface PageState {
-    status: 'completed' | 'skipped' | 'draft' | 'pending';
+    status: "completed" | "skipped" | "draft" | "pending";
     actorName?: string | null;
     at?: string | null;
 }
 
-function getPageState(
-    data: WoDetailWithRelations,
-    history: WoDetailsHistoryEntry[],
-    pageNum: number
-): PageState {
+function getPageState(data: WoDetailWithRelations, history: WoDetailsHistoryEntry[], pageNum: number): PageState {
     const completedPages = data.completedPages ?? [];
     const skippedPages = data.skippedPages ?? [];
     const isCompleted = completedPages.includes(pageNum);
     const isSkipped = skippedPages.includes(pageNum);
 
-    const pageEvents = history.filter((entry) => entry.pageNo === pageNum);
-    const expectedAction = isCompleted
-        ? 'page_submitted'
-        : isSkipped
-            ? 'page_skipped'
-            : null;
-    const latestEvent =
-        (expectedAction
-            ? pageEvents.find((entry) => entry.action === expectedAction)
-            : undefined) ?? pageEvents[0];
+    const pageEvents = history.filter(entry => entry.pageNo === pageNum);
+    const expectedAction = isCompleted ? "page_submitted" : isSkipped ? "page_skipped" : null;
+    const latestEvent = (expectedAction ? pageEvents.find(entry => entry.action === expectedAction) : undefined) ?? pageEvents[0];
 
     if (isCompleted) {
         return {
-            status: 'completed',
+            status: "completed",
             actorName: latestEvent?.actorName,
             at: latestEvent?.createdAt,
         };
     }
     if (isSkipped) {
         return {
-            status: 'skipped',
+            status: "skipped",
             actorName: latestEvent?.actorName,
             at: latestEvent?.createdAt,
         };
     }
     if (latestEvent) {
         return {
-            status: 'draft',
+            status: "draft",
             actorName: latestEvent.actorName,
             at: latestEvent.createdAt,
         };
     }
-    return { status: 'pending' };
+    return { status: "pending" };
 }
 
-function PageStatusBadge({
-    data,
-    history,
-    pageNum,
-}: {
-    data: WoDetailWithRelations;
-    history: WoDetailsHistoryEntry[];
-    pageNum: number;
-}) {
+function PageStatusBadge({ data, history, pageNum }: { data: WoDetailWithRelations; history: WoDetailsHistoryEntry[]; pageNum: number }) {
     const state = getPageState(data, history, pageNum);
-    const actor = state.actorName ? ` by ${state.actorName}` : '';
+    const actor = state.actorName ? ` by ${state.actorName}` : "";
     const title = state.at ? formatDateTime(state.at) : undefined;
 
-    if (state.status === 'completed') {
+    if (state.status === "completed") {
         return (
-            <Badge
-                variant="outline"
-                className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700"
-                title={title}
-            >
+            <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700" title={title}>
                 <CheckCircle2 className="h-3 w-3" />
                 Completed{actor}
             </Badge>
         );
     }
 
-    if (state.status === 'skipped') {
+    if (state.status === "skipped") {
         return (
-            <Badge
-                variant="outline"
-                className="gap-1 border-amber-300 bg-amber-50 text-amber-700"
-                title={title}
-            >
+            <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-amber-700" title={title}>
                 <SkipForward className="h-3 w-3" />
                 Skipped{actor}
             </Badge>
         );
     }
 
-    if (state.status === 'draft') {
+    if (state.status === "draft") {
         return (
-            <Badge
-                variant="outline"
-                className="gap-1 border-blue-300 bg-blue-50 text-blue-700"
-                title={title}
-            >
+            <Badge variant="outline" className="gap-1 border-blue-300 bg-blue-50 text-blue-700" title={title}>
                 <Pen className="h-3 w-3" />
                 Draft{actor}
             </Badge>
@@ -130,19 +82,7 @@ function PageStatusBadge({
     return <Badge variant="secondary">Pending</Badge>;
 }
 
-function DetailSection({
-    title,
-    icon,
-    status,
-    description,
-    children,
-}: {
-    title: string;
-    icon?: ReactNode;
-    status?: ReactNode;
-    description?: ReactNode;
-    children: ReactNode;
-}) {
+function DetailSection({ title, icon, status, description, children }: { title: string; icon?: ReactNode; status?: ReactNode; description?: ReactNode; children: ReactNode }) {
     return (
         <section className="space-y-4 py-6 first:pt-0 last:pb-0">
             <header className="flex items-start justify-between gap-3">
@@ -151,9 +91,7 @@ function DetailSection({
                         {icon}
                         {title}
                     </h3>
-                    {description && (
-                        <p className="text-sm text-muted-foreground">{description}</p>
-                    )}
+                    {description && <p className="text-sm text-muted-foreground">{description}</p>}
                 </div>
                 {status && <div className="shrink-0">{status}</div>}
             </header>
@@ -166,52 +104,25 @@ function InfoGrid({ children }: { children: ReactNode }) {
     return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-function InfoItem({
-    label,
-    value,
-    className,
-}: {
-    label: string;
-    value: ReactNode;
-    className?: string;
-}) {
+function InfoItem({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
     return (
-        <div className={cn('min-w-0 space-y-1', className)}>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {label}
-            </p>
-            <div className="text-sm">{value ?? '—'}</div>
+        <div className={cn("min-w-0 space-y-1", className)}>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+            <div className="text-sm">{value ?? "—"}</div>
         </div>
     );
 }
 
-function BoolBadge({
-    value,
-    trueLabel = 'Yes',
-    falseLabel = 'No',
-}: {
-    value: boolean;
-    trueLabel?: string;
-    falseLabel?: string;
-}) {
-    return (
-        <Badge variant={value ? 'default' : 'secondary'}>
-            {value ? trueLabel : falseLabel}
-        </Badge>
-    );
+function BoolBadge({ value, trueLabel = "Yes", falseLabel = "No" }: { value: boolean; trueLabel?: string; falseLabel?: string }) {
+    return <Badge variant={value ? "default" : "secondary"}>{value ? trueLabel : falseLabel}</Badge>;
 }
 
 function ChecklistList({ checklist }: { checklist: TenderDocumentsChecklist }) {
     return (
         <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
             {Object.entries(checklist).map(([key, value]) => (
-                <div
-                    key={key}
-                    className="flex items-center justify-between gap-3 border-b border-dashed py-2 text-sm last:border-0"
-                >
-                    <span className="capitalize">
-                        {key.replace(/([A-Z])/g, ' $1').trim()}
-                    </span>
+                <div key={key} className="flex items-center justify-between gap-3 border-b border-dashed py-2 text-sm last:border-0">
+                    <span className="capitalize">{key.replace(/([A-Z])/g, " $1").trim()}</span>
                     <BoolBadge value={value} />
                 </div>
             ))}
@@ -219,13 +130,7 @@ function ChecklistList({ checklist }: { checklist: TenderDocumentsChecklist }) {
     );
 }
 
-function BoqTable({
-    items,
-    emptyLabel,
-}: {
-    items: WoBillingBoq[];
-    emptyLabel: string;
-}) {
+function BoqTable({ items, emptyLabel }: { items: WoBillingBoq[]; emptyLabel: string }) {
     return (
         <Table>
             <TableHeader>
@@ -242,17 +147,13 @@ function BoqTable({
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {items.map((item) => {
+                {items.map(item => {
                     const quantity = parseFloat(item.quantity) || 0;
                     const rate = parseFloat(item.rate) || 0;
                     const basicAmount = item.amount ? parseFloat(item.amount) : quantity * rate;
                     const gstRate = item.gstRate ? parseFloat(item.gstRate) : 0;
-                    const gstAmount = item.gstAmount
-                        ? parseFloat(item.gstAmount)
-                        : (basicAmount * gstRate) / 100;
-                    const totalAmount = item.totalAmount
-                        ? parseFloat(item.totalAmount)
-                        : basicAmount + gstAmount;
+                    const gstAmount = item.gstAmount ? parseFloat(item.gstAmount) : (basicAmount * gstRate) / 100;
+                    const totalAmount = item.totalAmount ? parseFloat(item.totalAmount) : basicAmount + gstAmount;
 
                     return (
                         <TableRow key={item.id}>
@@ -260,28 +161,17 @@ function BoqTable({
                             <TableCell className="font-mono text-xs">{item.itemCode || "—"}</TableCell>
                             <TableCell>{item.itemDescription}</TableCell>
                             <TableCell className="text-right">{item.quantity}</TableCell>
-                            <TableCell className="text-right">
-                                {formatINR(rate)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {formatINR(basicAmount)}
-                            </TableCell>
+                            <TableCell className="text-right">{formatINR(rate)}</TableCell>
+                            <TableCell className="text-right">{formatINR(basicAmount)}</TableCell>
                             <TableCell className="text-right">{gstRate}%</TableCell>
-                            <TableCell className="text-right">
-                                {formatINR(gstAmount)}
-                            </TableCell>
-                            <TableCell className="text-right font-medium">
-                                {formatINR(totalAmount)}
-                            </TableCell>
+                            <TableCell className="text-right">{formatINR(gstAmount)}</TableCell>
+                            <TableCell className="text-right font-medium">{formatINR(totalAmount)}</TableCell>
                         </TableRow>
                     );
                 })}
                 {items.length === 0 && (
                     <TableRow>
-                        <TableCell
-                            colSpan={9}
-                            className="py-6 text-center text-sm italic text-muted-foreground"
-                        >
+                        <TableCell colSpan={9} className="py-6 text-center text-sm italic text-muted-foreground">
                             {emptyLabel}
                         </TableCell>
                     </TableRow>
@@ -291,15 +181,7 @@ function BoqTable({
     );
 }
 
-function AddressList({
-    title,
-    addresses,
-    emptyLabel,
-}: {
-    title: string;
-    addresses: WoBillingAddress[];
-    emptyLabel: string;
-}) {
+function AddressList({ title, addresses, emptyLabel }: { title: string; addresses: WoBillingAddress[]; emptyLabel: string }) {
     return (
         <div className="space-y-2">
             <p className="text-sm font-medium">{title}</p>
@@ -308,21 +190,14 @@ function AddressList({
             ) : (
                 <div className="space-y-2">
                     {addresses.map((addr, index) => {
-                        const srNos = Array.isArray(addr.srNos)
-                            ? addr.srNos.join(', ')
-                            : addr.srNos || '—';
+                        const srNos = Array.isArray(addr.srNos) ? addr.srNos.join(", ") : addr.srNos || "—";
 
                         return (
-                            <div
-                                key={addr.id ?? index}
-                                className="space-y-1 rounded-md border p-3 text-sm"
-                            >
+                            <div key={addr.id ?? index} className="space-y-1 rounded-md border p-3 text-sm">
                                 <p className="font-medium">{addr.customerName}</p>
-                                <p className="whitespace-pre-wrap text-muted-foreground">
-                                    {addr.address}
-                                </p>
+                                <p className="whitespace-pre-wrap text-muted-foreground">{addr.address}</p>
                                 <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                                    <span>GST: {addr.gst || 'N/A'}</span>
+                                    <span>GST: {addr.gst || "N/A"}</span>
                                     <span>Sr. Nos: {srNos}</span>
                                 </div>
                             </div>
@@ -349,39 +224,22 @@ function DocumentList({ documents }: { documents?: string[] | null }) {
     );
 }
 
-export function WoDetailView({
-    data,
-    history = [],
-}: {
-    data: WoDetailWithRelations;
-    history?: WoDetailsHistoryEntry[];
-}) {
+export function WoDetailView({ data, history = [] }: { data: WoDetailWithRelations; history?: WoDetailsHistoryEntry[] }) {
     if (!data) return null;
 
-    const {
-        woBasicDetail,
-        billingBoq = [],
-        buybackBoq = [],
-        billingAddresses = [],
-        shippingAddresses = [],
-        amendments = [],
-        acceptance,
-    } = data;
+    const { woBasicDetail, billingBoq = [], buybackBoq = [], billingAddresses = [], shippingAddresses = [], amendments = [], acceptance } = data;
 
     const checklist = data.tenderDocumentsChecklist;
 
     return (
         <div className="divide-y divide-border/60">
-            <DetailSection
-                title="Project Information"
-                icon={<Building2 className="h-4 w-4 text-primary" />}
-            >
+            <DetailSection title="Project Information" icon={<Building2 className="h-4 w-4 text-primary" />}>
                 <InfoGrid>
                     <InfoItem
                         label="Current Stage"
                         value={
                             <Badge variant="outline" className="capitalize">
-                                {woBasicDetail?.currentStage?.replace(/_/g, ' ') || 'Not Started'}
+                                {woBasicDetail?.currentStage?.replace(/_/g, " ") || "Not Started"}
                             </Badge>
                         }
                     />
@@ -395,19 +253,9 @@ export function WoDetailView({
                 title="Project Handover (Page 1)"
                 icon={<FileText className="h-4 w-4 text-muted-foreground" />}
                 status={<PageStatusBadge data={data} history={history} pageNum={1} />}
-                description={
-                    data.checklistCompletedAt
-                        ? `Completed on ${formatDateTime(data.checklistCompletedAt)}`
-                        : undefined
-                }
+                description={data.checklistCompletedAt ? `Completed on ${formatDateTime(data.checklistCompletedAt)}` : undefined}
             >
-                {checklist ? (
-                    <ChecklistList checklist={checklist} />
-                ) : (
-                    <p className="text-sm italic text-muted-foreground">
-                        Checklist not yet filled.
-                    </p>
-                )}
+                {checklist ? <ChecklistList checklist={checklist} /> : <p className="text-sm italic text-muted-foreground">Checklist not yet filled.</p>}
             </DetailSection>
 
             <DetailSection
@@ -416,37 +264,16 @@ export function WoDetailView({
                 status={<PageStatusBadge data={data} history={history} pageNum={2} />}
             >
                 <InfoGrid>
-                    <InfoItem
-                        label="LD Applicable"
-                        value={<BoolBadge value={data.ldApplicable} />}
-                    />
-                    <InfoItem
-                        label="PBG Required"
-                        value={<BoolBadge value={data.isPbgApplicable} />}
-                    />
+                    <InfoItem label="LD Applicable" value={<BoolBadge value={data.ldApplicable} />} />
+                    <InfoItem label="PBG Required" value={<BoolBadge value={data.isPbgApplicable} />} />
                     {data.ldApplicable && (
                         <>
-                            <InfoItem label="Max LD %" value={data.maxLd ? `${data.maxLd}%` : '—'} />
-                            <InfoItem
-                                label="LD Start Date"
-                                value={data.ldStartDate ? formatDateTime(data.ldStartDate) : '—'}
-                            />
+                            <InfoItem label="Max LD %" value={data.maxLd ? `${data.maxLd}%` : "—"} />
+                            <InfoItem label="LD Start Date" value={data.ldStartDate ? formatDateTime(data.ldStartDate) : "—"} />
                         </>
                     )}
-                    <InfoItem
-                        label="Contract / Agreement"
-                        value={<BoolBadge value={data.isContractAgreement} />}
-                    />
-                    <InfoItem
-                        label="Detailed PO Follow-up"
-                        value={
-                            <BoolBadge
-                                value={data.detailedPoApplicable}
-                                trueLabel="Needed"
-                                falseLabel="Not Needed"
-                            />
-                        }
-                    />
+                    <InfoItem label="Contract / Agreement" value={<BoolBadge value={data.isContractAgreement} />} />
+                    <InfoItem label="Detailed PO Follow-up" value={<BoolBadge value={data.detailedPoApplicable} trueLabel="Needed" falseLabel="Not Needed" />} />
                 </InfoGrid>
             </DetailSection>
 
@@ -456,22 +283,10 @@ export function WoDetailView({
                 status={<PageStatusBadge data={data} history={history} pageNum={3} />}
             >
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <InfoItem
-                        label="Strengths"
-                        value={<p className="whitespace-pre-wrap">{data.swotStrengths || '—'}</p>}
-                    />
-                    <InfoItem
-                        label="Weaknesses"
-                        value={<p className="whitespace-pre-wrap">{data.swotWeaknesses || '—'}</p>}
-                    />
-                    <InfoItem
-                        label="Opportunities"
-                        value={<p className="whitespace-pre-wrap">{data.swotOpportunities || '—'}</p>}
-                    />
-                    <InfoItem
-                        label="Threats"
-                        value={<p className="whitespace-pre-wrap">{data.swotThreats || '—'}</p>}
-                    />
+                    <InfoItem label="Strengths" value={<p className="whitespace-pre-wrap">{data.swotStrengths || "—"}</p>} />
+                    <InfoItem label="Weaknesses" value={<p className="whitespace-pre-wrap">{data.swotWeaknesses || "—"}</p>} />
+                    <InfoItem label="Opportunities" value={<p className="whitespace-pre-wrap">{data.swotOpportunities || "—"}</p>} />
+                    <InfoItem label="Threats" value={<p className="whitespace-pre-wrap">{data.swotThreats || "—"}</p>} />
                 </div>
             </DetailSection>
 
@@ -493,16 +308,8 @@ export function WoDetailView({
                 )}
 
                 <div className="grid gap-4 md:grid-cols-2">
-                    <AddressList
-                        title="Billing Addresses"
-                        addresses={billingAddresses}
-                        emptyLabel="No billing addresses"
-                    />
-                    <AddressList
-                        title="Shipping Addresses"
-                        addresses={shippingAddresses}
-                        emptyLabel="No shipping addresses"
-                    />
+                    <AddressList title="Billing Addresses" addresses={billingAddresses} emptyLabel="No billing addresses" />
+                    <AddressList title="Shipping Addresses" addresses={shippingAddresses} emptyLabel="No shipping addresses" />
                 </div>
             </DetailSection>
 
@@ -512,10 +319,7 @@ export function WoDetailView({
                 status={<PageStatusBadge data={data} history={history} pageNum={5} />}
             >
                 <InfoGrid>
-                    <InfoItem
-                        label="Site Visit Required"
-                        value={<BoolBadge value={data.siteVisitNeeded} />}
-                    />
+                    <InfoItem label="Site Visit Required" value={<BoolBadge value={data.siteVisitNeeded} />} />
                     {data.siteVisitNeeded && data.siteVisitPerson && (
                         <InfoItem
                             label="Site Contact"
@@ -524,25 +328,15 @@ export function WoDetailView({
                                     <p className="font-medium">{data.siteVisitPerson.name}</p>
                                     <p className="text-muted-foreground">
                                         {data.siteVisitPerson.phone}
-                                        {data.siteVisitPerson.phone && data.siteVisitPerson.email
-                                            ? ' | '
-                                            : ''}
+                                        {data.siteVisitPerson.phone && data.siteVisitPerson.email ? " | " : ""}
                                         {data.siteVisitPerson.email}
                                     </p>
                                 </div>
                             }
                         />
                     )}
-                    <InfoItem
-                        label="Documents Needed from Client"
-                        value={<DocumentList documents={data.documentsNeeded} />}
-                        className="sm:col-span-2"
-                    />
-                    <InfoItem
-                        label="Documents Available In-House"
-                        value={<DocumentList documents={data.documentsInHouse} />}
-                        className="sm:col-span-2"
-                    />
+                    <InfoItem label="Documents Needed from Client" value={<DocumentList documents={data.documentsNeeded} />} className="sm:col-span-2" />
+                    <InfoItem label="Documents Available In-House" value={<DocumentList documents={data.documentsInHouse} />} className="sm:col-span-2" />
                 </InfoGrid>
             </DetailSection>
 
@@ -556,12 +350,7 @@ export function WoDetailView({
                         label="Costing Sheet Link"
                         value={
                             data.costingSheetLink ? (
-                                <a
-                                    href={data.costingSheetLink}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="break-all text-primary hover:underline"
-                                >
+                                <a href={data.costingSheetLink} target="_blank" rel="noopener noreferrer" className="break-all text-primary hover:underline">
                                     {data.costingSheetLink}
                                 </a>
                             ) : (
@@ -570,24 +359,11 @@ export function WoDetailView({
                         }
                         className="sm:col-span-2"
                     />
-                    <InfoItem
-                        label="PO / WO Discrepancies"
-                        value={
-                            <BoolBadge
-                                value={data.hasDiscrepancies}
-                                trueLabel="Identified"
-                                falseLabel="None"
-                            />
-                        }
-                    />
+                    <InfoItem label="PO / WO Discrepancies" value={<BoolBadge value={data.hasDiscrepancies} trueLabel="Identified" falseLabel="None" />} />
                     {data.hasDiscrepancies && data.discrepancyComments && (
                         <InfoItem
                             label="Discrepancy Comments"
-                            value={
-                                <p className="rounded-md border bg-muted/40 p-3 italic">
-                                    {data.discrepancyComments}
-                                </p>
-                            }
+                            value={<p className="rounded-md border bg-muted/40 p-3 italic">{data.discrepancyComments}</p>}
                             className="sm:col-span-2"
                         />
                     )}
@@ -600,26 +376,10 @@ export function WoDetailView({
                 status={<PageStatusBadge data={data} history={history} pageNum={7} />}
             >
                 <InfoGrid>
-                    <InfoItem
-                        label="Amendment Needed"
-                        value={<BoolBadge value={Boolean(data.oeWoAmendmentNeeded)} />}
-                    />
-                    <InfoItem
-                        label="Signature Ready"
-                        value={<BoolBadge value={data.oeSignaturePrepared} />}
-                    />
-                    <InfoItem
-                        label="Courier Notified"
-                        value={<BoolBadge value={data.courierRequestPrepared} />}
-                    />
-                    <InfoItem
-                        label="OE Submission Time"
-                        value={
-                            data.oeAmendmentSubmittedAt
-                                ? formatDateTime(data.oeAmendmentSubmittedAt)
-                                : '—'
-                        }
-                    />
+                    <InfoItem label="Amendment Needed" value={<BoolBadge value={Boolean(data.oeWoAmendmentNeeded)} />} />
+                    <InfoItem label="Signature Ready" value={<BoolBadge value={data.oeSignaturePrepared} />} />
+                    <InfoItem label="Courier Notified" value={<BoolBadge value={data.courierRequestPrepared} />} />
+                    <InfoItem label="OE Submission Time" value={data.oeAmendmentSubmittedAt ? formatDateTime(data.oeAmendmentSubmittedAt) : "—"} />
                 </InfoGrid>
 
                 {amendments.length > 0 && (
@@ -640,18 +400,14 @@ export function WoDetailView({
                                     <TableRow key={amd.id ?? index}>
                                         <TableCell>{index + 1}</TableCell>
                                         <TableCell className="text-xs text-muted-foreground">
-                                            <div>Page: {amd.pageNo || '—'}</div>
-                                            <div>Clause: {amd.clauseNo || '—'}</div>
+                                            <div>Page: {amd.pageNo || "—"}</div>
+                                            <div>Clause: {amd.clauseNo || "—"}</div>
                                         </TableCell>
                                         <TableCell>
-                                            <p className="text-sm text-muted-foreground line-through">
-                                                {amd.currentStatement}
-                                            </p>
+                                            <p className="text-sm text-muted-foreground line-through">{amd.currentStatement}</p>
                                         </TableCell>
                                         <TableCell>
-                                            <p className="text-sm font-medium">
-                                                {amd.correctedStatement}
-                                            </p>
+                                            <p className="text-sm font-medium">{amd.correctedStatement}</p>
                                         </TableCell>
                                         <TableCell>
                                             <Badge variant="outline">{amd.status}</Badge>
@@ -665,37 +421,17 @@ export function WoDetailView({
             </DetailSection>
 
             {acceptance && (
-                <DetailSection
-                    title="TL Acceptance & Review"
-                    icon={<CheckCircle2 className="h-4 w-4 text-primary" />}
-                >
+                <DetailSection title="TL Acceptance & Review" icon={<CheckCircle2 className="h-4 w-4 text-primary" />}>
                     <InfoGrid>
                         <InfoItem
                             label="Final Decision"
-                            value={
-                                <Badge
-                                    variant={acceptance.decision === 'accepted' ? 'success' : 'secondary'}
-                                >
-                                    {acceptance.decision?.toUpperCase() || 'PENDING'}
-                                </Badge>
-                            }
+                            value={<Badge variant={acceptance.decision === "accepted" ? "success" : "secondary"}>{acceptance.decision?.toUpperCase() || "PENDING"}</Badge>}
                         />
-                        <InfoItem
-                            label="Decided On"
-                            value={
-                                acceptance.finalDecisionAt
-                                    ? formatDateTime(acceptance.finalDecisionAt)
-                                    : '—'
-                            }
-                        />
+                        <InfoItem label="Decided On" value={acceptance.finalDecisionAt ? formatDateTime(acceptance.finalDecisionAt) : "—"} />
                         {acceptance.decisionRemarks && (
                             <InfoItem
                                 label="Decision Remarks"
-                                value={
-                                    <p className="rounded-md border-l-2 border-primary bg-muted/40 p-3 italic">
-                                        {acceptance.decisionRemarks}
-                                    </p>
-                                }
+                                value={<p className="rounded-md border-l-2 border-primary bg-muted/40 p-3 italic">{acceptance.decisionRemarks}</p>}
                                 className="sm:col-span-2"
                             />
                         )}
@@ -725,35 +461,15 @@ export function WoDetailView({
                                 )
                             }
                         />
-                        <InfoItem
-                            label="Authority Letter"
-                            value={
-                                <BoolBadge
-                                    value={Boolean(acceptance.authorityLetterGenerated)}
-                                    trueLabel="Generated"
-                                    falseLabel="Not yet"
-                                />
-                            }
-                        />
-                        <InfoItem
-                            label="Signed WO Upload"
-                            value={
-                                <BoolBadge
-                                    value={Boolean(acceptance.isCompleted)}
-                                    trueLabel="Completed"
-                                    falseLabel="Pending"
-                                />
-                            }
-                        />
+                        <InfoItem label="Authority Letter" value={<BoolBadge value={Boolean(acceptance.authorityLetterGenerated)} trueLabel="Generated" falseLabel="Not yet" />} />
+                        <InfoItem label="Signed WO Upload" value={<BoolBadge value={Boolean(acceptance.isCompleted)} trueLabel="Completed" falseLabel="Pending" />} />
                         <InfoItem
                             label="Courier Request"
                             value={
                                 acceptance.courierId ? (
                                     <Badge variant="default">ID: {acceptance.courierId}</Badge>
                                 ) : (
-                                    <span className="italic text-muted-foreground">
-                                        Awaiting completion
-                                    </span>
+                                    <span className="italic text-muted-foreground">Awaiting completion</span>
                                 )
                             }
                         />

@@ -1,7 +1,7 @@
-﻿import { Module } from '@nestjs/common';
-import { DatabaseModule } from '@db/database.module';
-import { TqTypesController } from '@/modules/master/tq-types/tq-types.controller';
-import { TqTypesService } from '@/modules/master/tq-types/tq-types.service';
+﻿import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@db/database.module";
+import { TqTypesController } from "@/modules/master/tq-types/tq-types.controller";
+import { TqTypesService } from "@/modules/master/tq-types/tq-types.service";
 
 @Module({
     imports: [DatabaseModule],
@@ -9,4 +9,4 @@ import { TqTypesService } from '@/modules/master/tq-types/tq-types.service';
     providers: [TqTypesService],
     exports: [TqTypesService],
 })
-export class TqTypesModule { }
+export class TqTypesModule {}

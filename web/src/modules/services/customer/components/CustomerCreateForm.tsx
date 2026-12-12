@@ -12,13 +12,7 @@ import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { FileUploader } from "@/components/file-upload/FileUploader";
 import { paths } from "@/app/routes/paths";
 import { useCustomer, useCreateCustomer, useUpdateCustomer } from "@/hooks/api/useCustomer";
-import {
-    CustomerFormSchema,
-    customerFormDefaultValues,
-    customerAttachmentUrl,
-    type CustomerFormValues,
-    type CreateCustomerComplaintDto,
-} from "../helpers/customer.types";
+import { CustomerFormSchema, customerFormDefaultValues, customerAttachmentUrl, type CustomerFormValues, type CreateCustomerComplaintDto } from "../helpers/customer.types";
 
 const inputCls =
     "border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent " +
@@ -94,164 +88,53 @@ export function CustomerCreateForm({ complaintId }: { complaintId?: number }) {
                 <Card className="overflow-hidden">
                     {/* Header */}
                     <div className="px-6 py-4 border-b bg-muted/30">
-                        <h2 className="text-base font-semibold">
-                            {isEdit ? "Edit Customer Complaint" : "Create New Customer Complaint"}
-                        </h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Fill in the details below and save.
-                        </p>
+                        <h2 className="text-base font-semibold">{isEdit ? "Edit Customer Complaint" : "Create New Customer Complaint"}</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">Fill in the details below and save.</p>
                     </div>
 
                     {/* Ticket no hint */}
                     <div className={sectionCls}>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-                            Ticket Number
-                        </p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Ticket Number</p>
                         {isEdit && complaint?.ticketNo ? (
-                            <p className="text-sm font-medium text-foreground">
-                                {complaint.ticketNo}
-                            </p>
+                            <p className="text-sm font-medium text-foreground">{complaint.ticketNo}</p>
                         ) : (
-                            <p className="text-xs text-muted-foreground">
-                                Auto-generated on save in format CC/mmyy/001
-                            </p>
+                            <p className="text-xs text-muted-foreground">Auto-generated on save in format CC/mmyy/001</p>
                         )}
                     </div>
 
                     {/* Complaint details */}
                     <div className={sectionCls}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FieldWrapper<CustomerFormValues, "name">
-                                control={form.control}
-                                name="name"
-                                label="Name *"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Customer Name"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "name"> control={form.control} name="name" label="Name *">
+                                {field => <Input className={inputCls} placeholder="Customer Name" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "organization">
-                                control={form.control}
-                                name="organization"
-                                label="Organization"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Organization"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "organization"> control={form.control} name="organization" label="Organization">
+                                {field => <Input className={inputCls} placeholder="Organization" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "designation">
-                                control={form.control}
-                                name="designation"
-                                label="Designation"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Designation"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "designation"> control={form.control} name="designation" label="Designation">
+                                {field => <Input className={inputCls} placeholder="Designation" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "email">
-                                control={form.control}
-                                name="email"
-                                label="Email *"
-                            >
-                                {field => (
-                                    <Input
-                                        type="email"
-                                        className={inputCls}
-                                        placeholder="Email"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "email"> control={form.control} name="email" label="Email *">
+                                {field => <Input type="email" className={inputCls} placeholder="Email" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "phone">
-                                control={form.control}
-                                name="phone"
-                                label="Phone No. *"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Phone No."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "phone"> control={form.control} name="phone" label="Phone No. *">
+                                {field => <Input className={inputCls} placeholder="Phone No." value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "siteProjectName">
-                                control={form.control}
-                                name="siteProjectName"
-                                label="Site/Project Name *"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Site / Project Name"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "siteProjectName"> control={form.control} name="siteProjectName" label="Site/Project Name *">
+                                {field => <Input className={inputCls} placeholder="Site / Project Name" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "poNo">
-                                control={form.control}
-                                name="poNo"
-                                label="PO No."
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="PO No."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "poNo"> control={form.control} name="poNo" label="PO No.">
+                                {field => <Input className={inputCls} placeholder="PO No." value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<CustomerFormValues, "siteLocation">
-                                control={form.control}
-                                name="siteLocation"
-                                label="Site Location *"
-                            >
-                                {field => (
-                                    <Input
-                                        className={inputCls}
-                                        placeholder="Site Location"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<CustomerFormValues, "siteLocation"> control={form.control} name="siteLocation" label="Site Location *">
+                                {field => <Input className={inputCls} placeholder="Site Location" value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
                         </div>
                     </div>
 
                     {/* Issue faced */}
                     <div className={sectionCls}>
-                        <FieldWrapper<CustomerFormValues, "issueFaced">
-                            control={form.control}
-                            name="issueFaced"
-                            label="Issue Faced"
-                        >
+                        <FieldWrapper<CustomerFormValues, "issueFaced"> control={form.control} name="issueFaced" label="Issue Faced">
                             {field => (
                                 <Textarea
                                     className="border-input dark:bg-input/30 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
@@ -281,29 +164,16 @@ export function CustomerCreateForm({ complaintId }: { complaintId?: number }) {
                                 <FileText className="h-3.5 w-3.5" /> Current attachment
                             </a>
                         )}
-                        <FileUploader
-                            context="customer-attachments"
-                            value={attachmentPaths}
-                            onChange={setAttachmentPaths}
-                            label=""
-                        />
+                        <FileUploader context="customer-attachments" value={attachmentPaths} onChange={setAttachmentPaths} label="" />
                     </div>
 
                     {/* Actions */}
                     <div className="px-6 py-4 border-t bg-muted/20 flex justify-end gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => navigate(paths.services.customer)}
-                        >
+                        <Button type="button" variant="outline" onClick={() => navigate(paths.services.customer)}>
                             Cancel
                         </Button>
                         <Button type="submit" disabled={saving}>
-                            {saving ? (
-                                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                            ) : (
-                                <Save className="h-4 w-4 mr-1" />
-                            )}
+                            {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                             {isEdit ? "Update Complaint" : "Submit"}
                         </Button>
                     </div>

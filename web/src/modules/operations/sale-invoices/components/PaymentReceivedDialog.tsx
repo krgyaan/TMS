@@ -47,7 +47,12 @@ const PaymentReceivedDialog = ({ row, open, onClose }: Props) => {
     }, [row, updateMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Payment Received</DialogTitle>
@@ -55,8 +60,12 @@ const PaymentReceivedDialog = ({ row, open, onClose }: Props) => {
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
-                        <p className="text-sm"><strong>Customer:</strong> {row.billingCustomerName}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Customer:</strong> {row.billingCustomerName}
+                        </p>
 
                         <div className="space-y-1">
                             <Label>Payment Advice Documents</Label>
@@ -74,25 +83,27 @@ const PaymentReceivedDialog = ({ row, open, onClose }: Props) => {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <Label>GST TDS</Label>
-                                <Input type="number" step="0.01" value={gstTds} onChange={(e) => setGstTds(e.target.value)} placeholder="0.00" />
+                                <Input type="number" step="0.01" value={gstTds} onChange={e => setGstTds(e.target.value)} placeholder="0.00" />
                             </div>
                             <div className="space-y-1">
                                 <Label>IT TDS</Label>
-                                <Input type="number" step="0.01" value={itTds} onChange={(e) => setItTds(e.target.value)} placeholder="0.00" />
+                                <Input type="number" step="0.01" value={itTds} onChange={e => setItTds(e.target.value)} placeholder="0.00" />
                             </div>
                             <div className="space-y-1">
                                 <Label>LD Deduction</Label>
-                                <Input type="number" step="0.01" value={ldDeduction} onChange={(e) => setLdDeduction(e.target.value)} placeholder="0.00" />
+                                <Input type="number" step="0.01" value={ldDeduction} onChange={e => setLdDeduction(e.target.value)} placeholder="0.00" />
                             </div>
                             <div className="space-y-1">
                                 <Label>Other Deduction</Label>
-                                <Input type="number" step="0.01" value={otherDeduction} onChange={(e) => setOtherDeduction(e.target.value)} placeholder="0.00" />
+                                <Input type="number" step="0.01" value={otherDeduction} onChange={e => setOtherDeduction(e.target.value)} placeholder="0.00" />
                             </div>
                         </div>
                     </div>
                 )}
                 <DialogFooter className="gap-2">
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button onClick={handleSubmit} disabled={updateMutation.isPending}>
                         {updateMutation.isPending ? "Saving..." : "Record Payment Received"}
                     </Button>

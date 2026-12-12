@@ -1,14 +1,4 @@
-import {
-    pgTable,
-    bigserial,
-    bigint,
-    varchar,
-    text,
-    decimal,
-    timestamp,
-    jsonb,
-    index,
-} from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, text, decimal, timestamp, jsonb, index } from "drizzle-orm/pg-core";
 import { tenderInfos } from "./tenders.schema";
 
 export const reverseAuctions = pgTable(
@@ -71,7 +61,7 @@ export const reverseAuctions = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     },
-    (table) => [
+    table => [
         // Indexes
         index("reverse_auctions_tender_id_idx").on(table.tenderId),
         index("reverse_auctions_status_idx").on(table.status),

@@ -1,20 +1,20 @@
-import { Inject, Injectable, OnModuleInit, Optional, forwardRef } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Job, Worker } from 'bullmq';
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
-import { Logger } from 'winston';
-import * as path from 'path';
-import * as fs from 'fs';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { tenderExtractions } from '@db/schemas/tendering';
-import { eq } from 'drizzle-orm';
-import { FileUploadService } from '@/modules/file-upload/file-upload.service';
-import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
-import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
-import { PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
-import { extractionFieldsUpsertValue } from './extraction-fields-merge';
-import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
+import { Inject, Injectable, OnModuleInit, Optional, forwardRef } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Job, Worker } from "bullmq";
+import { WINSTON_MODULE_PROVIDER } from "nest-winston";
+import { Logger } from "winston";
+import * as path from "path";
+import * as fs from "fs";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { tenderExtractions } from "@db/schemas/tendering";
+import { eq } from "drizzle-orm";
+import { FileUploadService } from "@/modules/file-upload/file-upload.service";
+import { ClaudeUsageService } from "@/modules/master/claude-usage/claude-usage.service";
+import { startHeartbeat } from "@/infra/queue/worker-heartbeat";
+import { PdfExtractionJobData, PdfExtractionJobResult } from "./types/pdf-extraction.types";
+import { extractionFieldsUpsertValue } from "./extraction-fields-merge";
+import { BiddingRequirementsService } from "@/modules/tendering/checklists/bidding-requirements.service";
 
 @Injectable()
 export class PdfExtractionProcessor implements OnModuleInit {
@@ -31,33 +31,26 @@ export class PdfExtractionProcessor implements OnModuleInit {
         private readonly db?: DbInstance,
         @Optional()
         @Inject(forwardRef(() => BiddingRequirementsService))
-        private readonly biddingRequirementsService?: BiddingRequirementsService,
+        private readonly biddingRequirementsService?: BiddingRequirementsService
     ) {}
 
-
     onModuleInit() {
-        const host = this.configService.get<string>('redis.host') || '127.0.0.1';
-        const port = this.configService.get<number>('redis.port') || 6379;
+        const host = this.configService.get<string>("redis.host") || "127.0.0.1";
+        const port = this.configService.get<number>("redis.port") || 6379;
 
-        const serviceUrl =
-            this.configService.get<string>('volksAi.serviceUrl') ||
-            this.configService.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
-            'http://localhost:8001';
+        const serviceUrl = this.configService.get<string>("volksAi.serviceUrl") || this.configService.get<string>("volksAi.VOLKS_AI_SERVICE_URL") || "http://localhost:8001";
 
-        const timeoutMs =
-            this.configService.get<number>('volksAi.timeoutMs') ||
-            this.configService.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
-            120000;
+        const timeoutMs = this.configService.get<number>("volksAi.timeoutMs") || this.configService.get<number>("volksAi.VOLKS_AI_TIMEOUT_MS") || 120000;
 
         startHeartbeat({
-            key: 'worker:pdf-extraction',
+            key: "worker:pdf-extraction",
             host,
             port,
-            queue: 'pdf-extraction-queue',
+            queue: "pdf-extraction-queue",
         });
 
         this.worker = new Worker<PdfExtractionJobData, PdfExtractionJobResult>(
-            'pdf-extraction-queue',
+            "pdf-extraction-queue",
             async (job: Job<PdfExtractionJobData, PdfExtractionJobResult>) => {
                 return this.processJob(job, serviceUrl, timeoutMs);
             },
@@ -66,11 +59,11 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 concurrency: 2,
                 lockDuration: 180000, // 3 minutes lock to cover long PDF processing
                 stalledInterval: 60000,
-            },
+            }
         );
 
-        this.worker.on('failed', (job, err) => {
-            this.logger.error('[PdfExtractionProcessor] Job failed', {
+        this.worker.on("failed", (job, err) => {
+            this.logger.error("[PdfExtractionProcessor] Job failed", {
                 jobId: job?.id,
                 tenderId: job?.data?.tenderId,
                 error: err.message,
@@ -78,13 +71,11 @@ export class PdfExtractionProcessor implements OnModuleInit {
             });
         });
 
-        this.worker.on('error', (err) => {
+        this.worker.on("error", err => {
             // Suppress unhandled error crash when Redis is offline in local development
         });
 
-        this.logger.info(
-            `[PdfExtractionProcessor] Worker initialized for 'pdf-extraction-queue' (target: ${serviceUrl}, timeout: ${timeoutMs}ms)`,
-        );
+        this.logger.info(`[PdfExtractionProcessor] Worker initialized for 'pdf-extraction-queue' (target: ${serviceUrl}, timeout: ${timeoutMs}ms)`);
     }
 
     /**
@@ -94,17 +85,13 @@ export class PdfExtractionProcessor implements OnModuleInit {
      * 3. Dispatches POST /extract to the VolksAI FastAPI service with timeout.
      * 4. Returns extraction result without writing to the database.
      */
-    async processJob(
-        job: Job<PdfExtractionJobData, PdfExtractionJobResult>,
-        serviceUrl: string,
-        timeoutMs: number,
-    ): Promise<PdfExtractionJobResult> {
+    async processJob(job: Job<PdfExtractionJobData, PdfExtractionJobResult>, serviceUrl: string, timeoutMs: number): Promise<PdfExtractionJobResult> {
         const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, userId } = job.data;
         const primaryPdf = mainTenderPath || pdfPath;
 
         this.logger.info(`[AutoExtract] Extraction started for tender ${tenderId}`, {
-            event_type: 'autoextract_save',
-            action: 'extraction_started',
+            event_type: "autoextract_save",
+            action: "extraction_started",
             jobId: job.id,
             tenderId,
             primaryPdf,
@@ -122,17 +109,14 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         const fileStats = await fs.promises.stat(resolvedPath);
-        this.logger.info(
-            `[PdfExtractionProcessor] Reading PDF '${path.basename(resolvedPath)}' (${fileStats.size} bytes)`,
-            { tenderId, resolvedPath, sizeBytes: fileStats.size },
-        );
+        this.logger.info(`[PdfExtractionProcessor] Reading PDF '${path.basename(resolvedPath)}' (${fileStats.size} bytes)`, { tenderId, resolvedPath, sizeBytes: fileStats.size });
 
         const fileBuffer = await fs.promises.readFile(resolvedPath);
         const fileName = path.basename(resolvedPath);
-        const blob = new Blob([fileBuffer], { type: 'application/pdf' });
+        const blob = new Blob([fileBuffer], { type: "application/pdf" });
 
         const formData = new FormData();
-        formData.append('pdf_file', blob, fileName);
+        formData.append("pdf_file", blob, fileName);
 
         // Attach ATC files if provided
         if (atcPaths && Array.isArray(atcPaths)) {
@@ -141,8 +125,8 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     const resolvedAtc = this.resolvePdfPath(atcPath);
                     if (fs.existsSync(resolvedAtc)) {
                         const atcBuffer = await fs.promises.readFile(resolvedAtc);
-                        const atcBlob = new Blob([atcBuffer], { type: 'application/pdf' });
-                        formData.append('atc_files', atcBlob, path.basename(resolvedAtc));
+                        const atcBlob = new Blob([atcBuffer], { type: "application/pdf" });
+                        formData.append("atc_files", atcBlob, path.basename(resolvedAtc));
                     }
                 } catch (atcErr) {
                     this.logger.warn(`[PdfExtractionProcessor] Could not load ATC file '${atcPath}': ${(atcErr as Error).message}`);
@@ -156,8 +140,8 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 const resolvedBoq = this.resolvePdfPath(boqPath);
                 if (fs.existsSync(resolvedBoq)) {
                     const boqBuffer = await fs.promises.readFile(resolvedBoq);
-                    const boqBlob = new Blob([boqBuffer], { type: 'application/pdf' });
-                    formData.append('boq_file', boqBlob, path.basename(resolvedBoq));
+                    const boqBlob = new Blob([boqBuffer], { type: "application/pdf" });
+                    formData.append("boq_file", boqBlob, path.basename(resolvedBoq));
                 }
             } catch (boqErr) {
                 this.logger.warn(`[PdfExtractionProcessor] Could not load BOQ file '${boqPath}': ${(boqErr as Error).message}`);
@@ -165,10 +149,10 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         if (userId) {
-            formData.append('user_id', String(userId));
+            formData.append("user_id", String(userId));
         }
 
-        const endpoint = `${serviceUrl.replace(/\/+$/, '')}/extract`;
+        const endpoint = `${serviceUrl.replace(/\/+$/, "")}/extract`;
         this.logger.info(`[PdfExtractionProcessor] Dispatching POST to ${endpoint} with ${timeoutMs}ms timeout...`, {
             tenderId,
             endpoint,
@@ -177,13 +161,13 @@ export class PdfExtractionProcessor implements OnModuleInit {
         let response: Response;
         try {
             response = await fetch(endpoint, {
-                method: 'POST',
+                method: "POST",
                 body: formData,
                 signal: AbortSignal.timeout(timeoutMs),
             });
         } catch (err: unknown) {
             const error = err as Error;
-            if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+            if (error.name === "TimeoutError" || error.name === "AbortError") {
                 const timeoutMsg = `VolksAI extraction service timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${endpoint})`;
                 this.logger.error(`[PdfExtractionProcessor] ${timeoutMsg}`);
                 throw new Error(timeoutMsg);
@@ -211,14 +195,14 @@ export class PdfExtractionProcessor implements OnModuleInit {
         this.logger.info(
             `[AutoExtract] Extraction result received for tender ${tenderId}: ${fieldCount} fields resolved, ${missingCount} missing, ${extractionResult.processing_time_ms}ms server time`,
             {
-                event_type: 'autoextract_save',
-                action: 'extraction_result_received',
+                event_type: "autoextract_save",
+                action: "extraction_result_received",
                 tenderId,
                 jobId: job.id,
                 fieldsCount: fieldCount,
                 missingCount,
                 processingTimeMs: extractionResult.processing_time_ms,
-            },
+            }
         );
 
         // Record Claude API token usage & per-stage metrics into claude_token_usage & sliding window TPM
@@ -233,7 +217,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 });
             } catch (usageErr: unknown) {
                 const fallbackUsagePayload = {
-                    tag: 'CLAUDE_USAGE_FALLBACK_RECOVERY',
+                    tag: "CLAUDE_USAGE_FALLBACK_RECOVERY",
                     tenderId,
                     jobId: job.id,
                     userId: userId || null,
@@ -241,18 +225,15 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     error: (usageErr as Error).message,
                     llm_usage: extractionResult.llm_usage,
                 };
-                this.logger.error(
-                    `[CLAUDE_USAGE_FALLBACK_RECOVERY] Failed to record Claude usage for job ${job.id}: ${JSON.stringify(fallbackUsagePayload)}`,
-                    {
-                        event_type: 'claude_usage_save',
-                        action: 'processor_usage_failure_fallback_logged',
-                        tenderId,
-                        jobId: job.id,
-                        error: (usageErr as Error).message,
-                        stack: (usageErr as Error).stack,
-                        fallbackUsagePayload,
-                    },
-                );
+                this.logger.error(`[CLAUDE_USAGE_FALLBACK_RECOVERY] Failed to record Claude usage for job ${job.id}: ${JSON.stringify(fallbackUsagePayload)}`, {
+                    event_type: "claude_usage_save",
+                    action: "processor_usage_failure_fallback_logged",
+                    tenderId,
+                    jobId: job.id,
+                    error: (usageErr as Error).message,
+                    stack: (usageErr as Error).stack,
+                    fallbackUsagePayload,
+                });
             }
         }
 
@@ -264,12 +245,8 @@ export class PdfExtractionProcessor implements OnModuleInit {
 
             if (callerLlmStatus === undefined || callerFailedCats === undefined) {
                 try {
-                    const [storedRow] = await this.db
-                        .select({ fields: tenderExtractions.fields })
-                        .from(tenderExtractions)
-                        .where(eq(tenderExtractions.tenderId, tenderId))
-                        .limit(1);
-                    if (storedRow && storedRow.fields && typeof storedRow.fields === 'object') {
+                    const [storedRow] = await this.db.select({ fields: tenderExtractions.fields }).from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId)).limit(1);
+                    if (storedRow && storedRow.fields && typeof storedRow.fields === "object") {
                         existingMetadata = (storedRow.fields as any)?.metadata;
                     }
                 } catch {
@@ -277,25 +254,16 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 }
             }
 
-            const effectiveLlmStatus =
-                callerLlmStatus !== undefined
-                    ? callerLlmStatus
-                    : existingMetadata?.llm_status !== undefined
-                    ? existingMetadata.llm_status
-                    : null; // NEVER default to "ok"
+            const effectiveLlmStatus = callerLlmStatus !== undefined ? callerLlmStatus : existingMetadata?.llm_status !== undefined ? existingMetadata.llm_status : null; // NEVER default to "ok"
 
             const effectiveFailedCategories =
-                callerFailedCats !== undefined
-                    ? callerFailedCats
-                    : existingMetadata?.failed_categories !== undefined
-                    ? existingMetadata.failed_categories
-                    : [];
+                callerFailedCats !== undefined ? callerFailedCats : existingMetadata?.failed_categories !== undefined ? existingMetadata.failed_categories : [];
 
             const fieldsToPersist: Record<string, any> = {};
             for (const [key, fieldVal] of Object.entries(extractionResult.fields || {})) {
-                if (key === 'metadata' || key === 'biddingRequirementsAnalysis') {
+                if (key === "metadata" || key === "biddingRequirementsAnalysis") {
                     fieldsToPersist[key] = fieldVal;
-                } else if (fieldVal && typeof fieldVal === 'object') {
+                } else if (fieldVal && typeof fieldVal === "object") {
                     fieldsToPersist[key] = {
                         ...(fieldVal as any),
                         reviewed: false,
@@ -304,15 +272,8 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     fieldsToPersist[key] = fieldVal;
                 }
             }
-            const callerLastError =
-                extractionResult.last_error ??
-                (extractionResult.fields as any)?.metadata?.last_error;
-            const effectiveLastError =
-                callerLastError !== undefined
-                    ? callerLastError
-                    : existingMetadata?.last_error !== undefined
-                    ? existingMetadata.last_error
-                    : null;
+            const callerLastError = extractionResult.last_error ?? (extractionResult.fields as any)?.metadata?.last_error;
+            const effectiveLastError = callerLastError !== undefined ? callerLastError : existingMetadata?.last_error !== undefined ? existingMetadata.last_error : null;
 
             fieldsToPersist.metadata = {
                 llm_status: effectiveLlmStatus,
@@ -324,8 +285,8 @@ export class PdfExtractionProcessor implements OnModuleInit {
 
             try {
                 this.logger.info(`[AutoExtract] Sending save request to persist extraction in single transaction for tender ${tenderId}`, {
-                    event_type: 'autoextract_save',
-                    action: 'save_request_sent',
+                    event_type: "autoextract_save",
+                    action: "save_request_sent",
                     tenderId,
                     fieldsCount: totalPersistFieldCount,
                 });
@@ -338,7 +299,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                             tenderId,
                             fields: fieldsToPersist,
                             missingFields: extractionResult.missing_fields,
-                            extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                            extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || "1.1.0",
                             processingTimeMs: extractionResult.processing_time_ms,
                             userId: userId || null,
                             updatedAt: new Date(),
@@ -350,7 +311,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                                 // (the bidding-requirements analysis) instead of wiping them.
                                 fields: extractionFieldsUpsertValue(fieldsToPersist),
                                 missingFields: extractionResult.missing_fields,
-                                extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                                extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || "1.1.0",
                                 processingTimeMs: extractionResult.processing_time_ms,
                                 userId: userId || null,
                                 updatedAt: new Date(),
@@ -359,25 +320,21 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 });
 
                 this.logger.info(`[AutoExtract] Extraction result saved successfully for tender ${tenderId}`, {
-                    event_type: 'autoextract_save',
-                    action: 'save_success',
+                    event_type: "autoextract_save",
+                    action: "save_success",
                     tenderId,
                     fieldsCount: totalPersistFieldCount,
                 });
 
                 // Follow-up check: confirm persisted data matches
-                const [persistedRow] = await this.db
-                    .select()
-                    .from(tenderExtractions)
-                    .where(eq(tenderExtractions.tenderId, tenderId))
-                    .limit(1);
+                const [persistedRow] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId)).limit(1);
 
                 const persistedFieldsCount = persistedRow ? Object.keys(persistedRow.fields || {}).length : 0;
                 const matches = Boolean(persistedRow && persistedFieldsCount === totalPersistFieldCount);
 
                 this.logger.info(`[AutoExtract] Follow-up check for tender ${tenderId}: verified=${matches}`, {
-                    event_type: 'autoextract_save',
-                    action: 'followup_check',
+                    event_type: "autoextract_save",
+                    action: "followup_check",
                     tenderId,
                     verified: matches,
                     persistedFieldsCount,
@@ -385,31 +342,28 @@ export class PdfExtractionProcessor implements OnModuleInit {
 
                 // AUTO_ENQUEUE_CHECKLIST_ANALYSIS: Behind a flag (default off), enqueue checklist analysis when extraction completes successfully
                 const autoEnqueue =
-                    this.configService.get<boolean>('volksAi.autoEnqueueChecklistAnalysis') ??
-                    (this.configService.get<string>('AUTO_ENQUEUE_CHECKLIST_ANALYSIS') === 'true' ||
-                     process.env.AUTO_ENQUEUE_CHECKLIST_ANALYSIS === 'true');
+                    this.configService.get<boolean>("volksAi.autoEnqueueChecklistAnalysis") ??
+                    (this.configService.get<string>("AUTO_ENQUEUE_CHECKLIST_ANALYSIS") === "true" || process.env.AUTO_ENQUEUE_CHECKLIST_ANALYSIS === "true");
 
                 if (autoEnqueue && this.biddingRequirementsService) {
                     try {
-                        this.logger.info(
-                            `[AutoExtract] Auto-enqueueing checklist analysis for tender ${tenderId} (flag AUTO_ENQUEUE_CHECKLIST_ANALYSIS enabled)`,
-                            { event_type: 'autoextract_save', action: 'auto_enqueue_checklist', tenderId },
-                        );
+                        this.logger.info(`[AutoExtract] Auto-enqueueing checklist analysis for tender ${tenderId} (flag AUTO_ENQUEUE_CHECKLIST_ANALYSIS enabled)`, {
+                            event_type: "autoextract_save",
+                            action: "auto_enqueue_checklist",
+                            tenderId,
+                        });
                         await this.biddingRequirementsService.startOrGetAnalysis(tenderId, false, userId);
                     } catch (enqueueErr: any) {
-                        this.logger.error(
-                            `[AutoExtract] Failed to auto-enqueue checklist analysis for tender ${tenderId}: ${enqueueErr?.message || enqueueErr}`,
-                            {
-                                error: enqueueErr?.message || enqueueErr,
-                                stack: enqueueErr?.stack,
-                            },
-                        );
+                        this.logger.error(`[AutoExtract] Failed to auto-enqueue checklist analysis for tender ${tenderId}: ${enqueueErr?.message || enqueueErr}`, {
+                            error: enqueueErr?.message || enqueueErr,
+                            stack: enqueueErr?.stack,
+                        });
                     }
                 }
             } catch (dbErr: any) {
                 const underlyingError = dbErr?.cause?.message || dbErr?.message || String(dbErr);
                 const fallbackRecoveryPayload = {
-                    tag: 'EXTRACTION_FALLBACK_RECOVERY',
+                    tag: "EXTRACTION_FALLBACK_RECOVERY",
                     tenderId,
                     jobId: job.id,
                     userId: userId || null,
@@ -418,23 +372,20 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     rawExtraction: {
                         fields: fieldsToPersist,
                         missing_fields: extractionResult.missing_fields,
-                        extraction_version: extractionResult.extraction_version || '1.1.0',
+                        extraction_version: extractionResult.extraction_version || "1.1.0",
                         processing_time_ms: extractionResult.processing_time_ms,
                     },
                 };
 
-                this.logger.error(
-                    `[EXTRACTION_FALLBACK_RECOVERY] Failed to persist extraction to database: ${JSON.stringify(fallbackRecoveryPayload)}`,
-                    {
-                        event_type: 'autoextract_save',
-                        action: 'save_failure_fallback_logged',
-                        tenderId,
-                        jobId: job.id,
-                        error: underlyingError,
-                        stack: dbErr?.stack,
-                        fallbackRecoveryPayload,
-                    },
-                );
+                this.logger.error(`[EXTRACTION_FALLBACK_RECOVERY] Failed to persist extraction to database: ${JSON.stringify(fallbackRecoveryPayload)}`, {
+                    event_type: "autoextract_save",
+                    action: "save_failure_fallback_logged",
+                    tenderId,
+                    jobId: job.id,
+                    error: underlyingError,
+                    stack: dbErr?.stack,
+                    fallbackRecoveryPayload,
+                });
 
                 const saveErrorMsg = `EXTRACTION_SAVE_FAILED: Failed to persist extraction result for tender ${tenderId} to database: ${underlyingError}`;
                 throw new Error(saveErrorMsg);
@@ -442,7 +393,6 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         return extractionResult;
-
     }
 
     /**

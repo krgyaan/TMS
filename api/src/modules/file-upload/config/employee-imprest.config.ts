@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, type FileConfig } from "./common";
 
 /**
  * Employee imprest module contexts (proof attachments).

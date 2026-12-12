@@ -78,25 +78,12 @@ export const ProjectClosureUploadDialog: React.FC<ProjectClosureUploadDialogProp
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>Upload Closure Document</DialogTitle>
-                    <DialogDescription>
-                        Select the document type and upload the required files.
-                    </DialogDescription>
+                    <DialogDescription>Select the document type and upload the required files.</DialogDescription>
                 </DialogHeader>
                 <FormProvider {...form}>
                     <form onSubmit={onSubmitForm} className="space-y-4">
-                        <SelectField
-                            control={control}
-                            name="documentName"
-                            label="File Type"
-                            options={documentOptions}
-                            placeholder="Select Required Document Name"
-                        />
-                        <FileUploader
-                            context="project-closure"
-                            value={files}
-                            onChange={setFiles}
-                            label="Upload Files"
-                        />
+                        <SelectField control={control} name="documentName" label="File Type" options={documentOptions} placeholder="Select Required Document Name" />
+                        <FileUploader context="project-closure" value={files} onChange={setFiles} label="Upload Files" />
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                                 <X className="h-4 w-4" />

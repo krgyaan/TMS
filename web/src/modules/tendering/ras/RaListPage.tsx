@@ -1,33 +1,33 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { useMemo, useState } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, Calendar, Upload, FileX2, Clock, CheckCircle2, Search } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { useReverseAuctionDashboard, useReverseAuctionDashboardCounts } from '@/hooks/api/useReverseAuctions';
-import type { RaDashboardRow, RaDashboardTab } from '@/modules/tendering/ras/helpers/reverseAuction.types';
-import { currencyCol, dateCol, tenderNameCol } from '@/components/data-grid/columns';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { QuickFilter } from '@/components/ui/quick-filter';
-import { ChangeStatusModal } from '../tenders/components/ChangeStatusModal';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { useMemo, useState } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, Calendar, Upload, FileX2, Clock, CheckCircle2, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { useReverseAuctionDashboard, useReverseAuctionDashboardCounts } from "@/hooks/api/useReverseAuctions";
+import type { RaDashboardRow, RaDashboardTab } from "@/modules/tendering/ras/helpers/reverseAuction.types";
+import { currencyCol, dateCol, tenderNameCol } from "@/components/data-grid/columns";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import { QuickFilter } from "@/components/ui/quick-filter";
+import { ChangeStatusModal } from "../tenders/components/ChangeStatusModal";
 
 const RA_STATUS = {
-    UNDER_EVALUATION: 'Under Evaluation',
-    RA_SCHEDULED: 'RA Scheduled',
-    DISQUALIFIED: 'Disqualified',
-    RA_STARTED: 'RA Started',
-    RA_ENDED: 'RA Ended',
-    WON: 'Won',
-    LOST: 'Lost',
-    LOST_H1: 'Lost - H1 Elimination',
+    UNDER_EVALUATION: "Under Evaluation",
+    RA_SCHEDULED: "RA Scheduled",
+    DISQUALIFIED: "Disqualified",
+    RA_STARTED: "RA Started",
+    RA_ENDED: "RA Ended",
+    WON: "Won",
+    LOST: "Lost",
+    LOST_H1: "Lost - H1 Elimination",
 } as const;
 
 type TabConfig = {
@@ -40,67 +40,57 @@ type TabConfig = {
 
 const TABS_CONFIG: TabConfig[] = [
     {
-        key: 'under-evaluation',
-        name: 'Under Evaluation',
+        key: "under-evaluation",
+        name: "Under Evaluation",
         icon: <Clock className="h-4 w-4" />,
-        description: 'Tenders awaiting technical qualification',
-        filterFn: (item) => item.raStatus === RA_STATUS.UNDER_EVALUATION,
+        description: "Tenders awaiting technical qualification",
+        filterFn: item => item.raStatus === RA_STATUS.UNDER_EVALUATION,
     },
     {
-        key: 'scheduled',
-        name: 'Scheduled',
+        key: "scheduled",
+        name: "Scheduled",
         icon: <Calendar className="h-4 w-4" />,
-        description: 'RAs that are scheduled, started, or ended',
-        filterFn: (item) =>
-            [RA_STATUS.RA_SCHEDULED, RA_STATUS.RA_STARTED, RA_STATUS.RA_ENDED].includes(
-                item.raStatus as any
-            ),
+        description: "RAs that are scheduled, started, or ended",
+        filterFn: item => [RA_STATUS.RA_SCHEDULED, RA_STATUS.RA_STARTED, RA_STATUS.RA_ENDED].includes(item.raStatus as any),
     },
     {
-        key: 'completed',
-        name: 'Completed',
+        key: "completed",
+        name: "Completed",
         icon: <CheckCircle2 className="h-4 w-4" />,
-        description: 'RAs with final results',
-        filterFn: (item) =>
-            [RA_STATUS.WON, RA_STATUS.LOST, RA_STATUS.LOST_H1, RA_STATUS.DISQUALIFIED].includes(
-                item.raStatus as any
-            ),
+        description: "RAs with final results",
+        filterFn: item => [RA_STATUS.WON, RA_STATUS.LOST, RA_STATUS.LOST_H1, RA_STATUS.DISQUALIFIED].includes(item.raStatus as any),
     },
 ];
 
 const getStatusVariant = (status: string): string => {
     switch (status) {
         case RA_STATUS.UNDER_EVALUATION:
-            return 'secondary';
+            return "secondary";
         case RA_STATUS.RA_SCHEDULED:
-            return 'info';
+            return "info";
         case RA_STATUS.RA_STARTED:
-            return 'warning';
+            return "warning";
         case RA_STATUS.RA_ENDED:
-            return 'outline';
+            return "outline";
         case RA_STATUS.WON:
-            return 'success';
+            return "success";
         case RA_STATUS.LOST:
         case RA_STATUS.LOST_H1:
         case RA_STATUS.DISQUALIFIED:
-            return 'destructive';
+            return "destructive";
         default:
-            return 'secondary';
+            return "secondary";
     }
 };
 
-const getCountForTab = (
-    tab: TabConfig,
-    data: RaDashboardRow[] | undefined,
-    counts: any
-): number => {
+const getCountForTab = (tab: TabConfig, data: RaDashboardRow[] | undefined, counts: any): number => {
     if (counts) {
         switch (tab.key) {
-            case 'under-evaluation':
+            case "under-evaluation":
                 return counts.underEvaluation;
-            case 'scheduled':
+            case "scheduled":
                 return counts.scheduled;
-            case 'completed':
+            case "completed":
                 return counts.completed;
         }
     }
@@ -109,25 +99,21 @@ const getCountForTab = (
 
 const ReverseAuctionListPage = () => {
     const navigate = useNavigate();
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'reverse-auctions',
-        defaultTab: 'under-evaluation' as RaDashboardTab,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "reverse-auctions",
+        defaultTab: "under-evaluation" as RaDashboardTab,
     });
     const [changeStatusModal, setChangeStatusModal] = useState<{ open: boolean; tenderId: number | null; currentStatus?: number | null }>({
         open: false,
-        tenderId: null
+        tenderId: null,
     });
 
     // Fetch data with the active tab filter
-    const { data: response, isLoading, error } = useReverseAuctionDashboard({
+    const {
+        data: response,
+        isLoading,
+        error,
+    } = useReverseAuctionDashboard({
         tabKey: activeTab,
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
@@ -144,24 +130,21 @@ const ReverseAuctionListPage = () => {
     const raActions: ActionItem<RaDashboardRow>[] = useMemo(
         () => [
             {
-                label: 'View Details',
+                label: "View Details",
                 onClick: (row: RaDashboardRow) => navigate(paths.tendering.rasShow(row.tenderId)),
                 icon: <Eye className="h-4 w-4" />,
             },
             {
-                label: 'Schedule RA',
+                label: "Schedule RA",
                 onClick: (row: RaDashboardRow) => navigate(paths.tendering.rasSchedule(row.tenderId)),
                 icon: <Calendar className="h-4 w-4" />,
-                visible: (row) => row.raStatus === RA_STATUS.UNDER_EVALUATION,
+                visible: row => row.raStatus === RA_STATUS.UNDER_EVALUATION,
             },
             {
-                label: 'Upload RA Result',
+                label: "Upload RA Result",
                 onClick: (row: RaDashboardRow) => navigate(paths.tendering.rasUploadResult(row.id)),
                 icon: <Upload className="h-4 w-4" />,
-                visible: (row) =>
-                    [RA_STATUS.RA_SCHEDULED, RA_STATUS.RA_STARTED, RA_STATUS.RA_ENDED].includes(
-                        row.raStatus as any
-                    ),
+                visible: row => [RA_STATUS.RA_SCHEDULED, RA_STATUS.RA_STARTED, RA_STATUS.RA_ENDED].includes(row.raStatus as any),
             },
         ],
         [navigate]
@@ -169,81 +152,93 @@ const ReverseAuctionListPage = () => {
 
     const colDefs = useMemo<ColDef<RaDashboardRow>[]>(
         () => [
-            tenderNameCol<RaDashboardRow>('tenderName', {
-                field: 'tenderName',
-                colId: 'tenderName',
-                headerName: 'Tender',
+            tenderNameCol<RaDashboardRow>("tenderName", {
+                field: "tenderName",
+                colId: "tenderName",
+                headerName: "Tender",
                 filter: true,
                 width: 200,
             }),
             {
-                field: 'teamMemberName',
-                headerName: 'Team Member',
+                field: "teamMemberName",
+                headerName: "Team Member",
                 width: 130,
-                valueGetter: (params) => params.data?.teamMemberName || '—',
+                valueGetter: params => params.data?.teamMemberName || "—",
                 sortable: true,
                 filter: true,
             },
-            currencyCol<RaDashboardRow>('tenderValue', {
-                field: 'tenderValue',
-                colId: 'tenderValue',
-                headerName: 'Tender Value',
+            currencyCol<RaDashboardRow>("tenderValue", {
+                field: "tenderValue",
+                colId: "tenderValue",
+                headerName: "Tender Value",
                 width: 130,
                 sortable: true,
                 filter: true,
             }),
             {
-                field: 'tenderStatus',
-                colId: 'tenderStatus',
-                headerName: 'Tender Status',
+                field: "tenderStatus",
+                colId: "tenderStatus",
+                headerName: "Tender Status",
                 width: 150,
-                valueGetter: (params) => params.data?.tenderStatus || '—',
+                valueGetter: params => params.data?.tenderStatus || "—",
                 sortable: true,
                 filter: true,
             },
-            dateCol<RaDashboardRow>('bidSubmissionDate', { includeTime: true }, {
-                field: 'bidSubmissionDate',
-                colId: 'bidSubmissionDate',
-                headerName: 'Bid Submission',
-                width: 150,
-                sortable: true,
-                filter: true,
-            }),
-            dateCol<RaDashboardRow>('raStartTime', { includeTime: true }, {
-                field: 'raStartTime',
-                colId: 'raStartTime',
-                headerName: 'RA Start Time',
-                width: 150,
-                sortable: true,
-                filter: true,
-            }),
-            dateCol<RaDashboardRow>('raEndTime', { includeTime: true }, {
-                field: 'raEndTime',
-                colId: 'raEndTime',
-                headerName: 'RA End Time',
-                width: 150,
-                sortable: true,
-                filter: true,
-            }),
+            dateCol<RaDashboardRow>(
+                "bidSubmissionDate",
+                { includeTime: true },
+                {
+                    field: "bidSubmissionDate",
+                    colId: "bidSubmissionDate",
+                    headerName: "Bid Submission",
+                    width: 150,
+                    sortable: true,
+                    filter: true,
+                }
+            ),
+            dateCol<RaDashboardRow>(
+                "raStartTime",
+                { includeTime: true },
+                {
+                    field: "raStartTime",
+                    colId: "raStartTime",
+                    headerName: "RA Start Time",
+                    width: 150,
+                    sortable: true,
+                    filter: true,
+                }
+            ),
+            dateCol<RaDashboardRow>(
+                "raEndTime",
+                { includeTime: true },
+                {
+                    field: "raEndTime",
+                    colId: "raEndTime",
+                    headerName: "RA End Time",
+                    width: 150,
+                    sortable: true,
+                    filter: true,
+                }
+            ),
             {
-                field: 'raStatus',
-                colId: 'raStatus',
-                headerName: 'RA Status',
+                field: "raStatus",
+                colId: "raStatus",
+                headerName: "RA Status",
                 width: 130,
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const status = params.value;
-                    if (!status) return '—';
+                    if (!status) return "—";
                     return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
                 },
             },
             {
-                headerName: '',
+                headerName: "",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(raActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 57,
             },
         ],
@@ -251,9 +246,9 @@ const ReverseAuctionListPage = () => {
     );
 
     const tabsWithData = useMemo(() => {
-        return TABS_CONFIG.map((tab) => ({
+        return TABS_CONFIG.map(tab => ({
             ...tab,
-            count: activeTab === tab.key ? totalRows : (counts ? getCountForTab(tab, [], counts) : 0),
+            count: activeTab === tab.key ? totalRows : counts ? getCountForTab(tab, [], counts) : 0,
         }));
     }, [activeTab, totalRows, counts]);
 
@@ -287,9 +282,7 @@ const ReverseAuctionListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load reverse auctions. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load reverse auctions. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -303,24 +296,15 @@ const ReverseAuctionListPage = () => {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Reverse Auction Dashboard</CardTitle>
-                            <CardDescription className="mt-2">
-                                Manage reverse auctions for tenders with RA applicable.
-                            </CardDescription>
+                            <CardDescription className="mt-2">Manage reverse auctions for tenders with RA applicable.</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="px-0">
-                    <Tabs
-                        value={activeTab}
-                        onValueChange={(value) => setActiveTab(value as RaDashboardTab)}
-                    >
+                    <Tabs value={activeTab} onValueChange={value => setActiveTab(value as RaDashboardTab)}>
                         <TabsList className="m-auto mb-4">
-                            {tabsWithData.map((tab) => (
-                                <TabsTrigger
-                                    key={tab.key}
-                                    value={tab.key}
-                                    className="data-[state=active]:shadow-md flex items-center gap-2"
-                                >
+                            {tabsWithData.map(tab => (
+                                <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-2">
                                     {tab.icon}
                                     <span className="font-semibold text-sm">{tab.name}</span>
                                     <Badge variant="secondary" className="text-xs ml-1">
@@ -333,37 +317,31 @@ const ReverseAuctionListPage = () => {
                         {/* Search Row: Quick Filters, Search Bar, Sort Filter */}
                         <div className="flex items-center gap-4 px-6 pb-4">
                             {/* Quick Filters (Left) */}
-                            <QuickFilter options={[
-                                { label: 'This Week', value: 'this-week' },
-                                { label: 'This Month', value: 'this-month' },
-                                { label: 'This Year', value: 'this-year' },
-                            ]} value={search} onChange={(value) => setSearch(value)} />
+                            <QuickFilter
+                                options={[
+                                    { label: "This Week", value: "this-week" },
+                                    { label: "This Month", value: "this-month" },
+                                    { label: "This Year", value: "this-year" },
+                                ]}
+                                value={search}
+                                onChange={value => setSearch(value)}
+                            />
 
                             {/* Search Bar (Center) - Flex grow */}
                             <div className="flex-1 flex justify-end">
                                 <div className="relative">
                                     <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        type="text"
-                                        placeholder="Search..."
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        className="pl-8 w-64"
-                                    />
+                                    <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                                 </div>
                             </div>
-
                         </div>
 
-                        {tabsWithData.map((tab) => (
+                        {tabsWithData.map(tab => (
                             <TabsContent key={tab.key} value={tab.key} className="px-0 m-0 data-[state=inactive]:hidden">
                                 {activeTab === tab.key && (
                                     <>
-                                        {(!raData || raData.length === 0) ? (
-                                            <EmptyState
-                                                title={`No ${tab.name.toLowerCase()} RAs`}
-                                                description={tab.description}
-                                            />
+                                        {!raData || raData.length === 0 ? (
+                                            <EmptyState title={`No ${tab.name.toLowerCase()} RAs`} description={tab.description} />
                                         ) : (
                                             <DataTable
                                                 data={raData}
@@ -397,7 +375,7 @@ const ReverseAuctionListPage = () => {
             </Card>
             <ChangeStatusModal
                 open={changeStatusModal.open}
-                onOpenChange={(open) => setChangeStatusModal({ ...changeStatusModal, open })}
+                onOpenChange={open => setChangeStatusModal({ ...changeStatusModal, open })}
                 tenderId={changeStatusModal.tenderId}
                 currentStatus={changeStatusModal.currentStatus}
                 onSuccess={() => {

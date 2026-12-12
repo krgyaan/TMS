@@ -1,5 +1,3 @@
 export const RoleForm = () => {
-    return (
-        <div>RoleForm</div>
-    )
-}
+    return <div>RoleForm</div>;
+};

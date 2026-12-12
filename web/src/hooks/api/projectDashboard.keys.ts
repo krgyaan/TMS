@@ -10,11 +10,9 @@ export const projectsDashboardKeys = {
         const base = [...projectsDashboardKeys.all, "overview", id] as const;
         return teamId != null ? ([...base, teamId] as const) : base;
     },
-    imprests: (id: number) =>
-        [...projectsDashboardKeys.all, "imprests", id] as const,
+    imprests: (id: number) => [...projectsDashboardKeys.all, "imprests", id] as const,
     list: () => [...projectsDashboardKeys.all, "list"] as const,
-    listFilters: (filters?: ProjectListFilters) =>
-        [...projectsDashboardKeys.list(), { filters }] as const,
+    listFilters: (filters?: ProjectListFilters) => [...projectsDashboardKeys.list(), { filters }] as const,
 };
 
 /**
@@ -22,13 +20,9 @@ export const projectsDashboardKeys = {
  * mutation exposes a usable project id. Falls back to the whole dashboard
  * prefix only when the identifier is genuinely unavailable.
  */
-export const overviewInvalidationKey = (
-    projectId: unknown,
-): readonly unknown[] => {
+export const overviewInvalidationKey = (projectId: unknown): readonly unknown[] => {
     const parsed = Number(projectId);
-    return Number.isFinite(parsed) && parsed > 0
-        ? projectsDashboardKeys.overview(parsed)
-        : projectsDashboardKeys.all;
+    return Number.isFinite(parsed) && parsed > 0 ? projectsDashboardKeys.overview(parsed) : projectsDashboardKeys.all;
 };
 
 /**
@@ -36,5 +30,4 @@ export const overviewInvalidationKey = (
  * concrete DTO shape. Returns `undefined` when the id is genuinely absent so
  * callers fall back to the dashboard prefix.
  */
-export const projectIdFromPayload = (payload: unknown): unknown =>
-    (payload as { projectId?: unknown } | null | undefined)?.projectId ?? undefined;
+export const projectIdFromPayload = (payload: unknown): unknown => (payload as { projectId?: unknown } | null | undefined)?.projectId ?? undefined;

@@ -1,26 +1,41 @@
-import { BaseApiService } from './base.service';
-import type { LeadEnquiry, LeadEnquiryWithNames, CreateLeadEnquiryRequest, UpdateLeadEnquiryRequest, LeadEnquiryListParams, SiteVisit, CreateSiteVisitRequest, UpdateSiteVisitRequest, SiteVisitContact, CreateSiteVisitContactRequest, UpdateSiteVisitDetailsRequest, CreateEnquiryWithLeadRequest } from '@/modules/crm/lead-enquiry/helpers/lead-enquiry.type';
-import type { PaginatedResult } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type {
+    LeadEnquiry,
+    LeadEnquiryWithNames,
+    CreateLeadEnquiryRequest,
+    UpdateLeadEnquiryRequest,
+    LeadEnquiryListParams,
+    SiteVisit,
+    CreateSiteVisitRequest,
+    UpdateSiteVisitRequest,
+    SiteVisitContact,
+    CreateSiteVisitContactRequest,
+    UpdateSiteVisitDetailsRequest,
+    CreateEnquiryWithLeadRequest,
+} from "@/modules/crm/lead-enquiry/helpers/lead-enquiry.type";
+import type { PaginatedResult } from "@/types/api.types";
 
 class LeadEnquiryService extends BaseApiService {
-    constructor() { super('/lead-enquiries'); }
+    constructor() {
+        super("/lead-enquiries");
+    }
 
     async getAll(params?: LeadEnquiryListParams): Promise<PaginatedResult<LeadEnquiryWithNames>> {
         const search = new URLSearchParams();
         if (params) {
-            if (params.page)      search.set('page',      String(params.page));
-            if (params.limit)     search.set('limit',     String(params.limit));
-            if (params.search)    search.set('search',    params.search);
-            if (params.status)    search.set('status',    params.status);
-            if (params.team)      search.set('team',      params.team);
-            if (params.leadId)    search.set('leadId',    String(params.leadId));
-            if (params.happyCallingId) search.set('happyCallingId', String(params.happyCallingId));
-            if (params.enquiryType) search.set('enquiryType', params.enquiryType);
-            if (params.sortBy)    search.set('sortBy',    params.sortBy);
-            if (params.sortOrder) search.set('sortOrder', params.sortOrder);
+            if (params.page) search.set("page", String(params.page));
+            if (params.limit) search.set("limit", String(params.limit));
+            if (params.search) search.set("search", params.search);
+            if (params.status) search.set("status", params.status);
+            if (params.team) search.set("team", params.team);
+            if (params.leadId) search.set("leadId", String(params.leadId));
+            if (params.happyCallingId) search.set("happyCallingId", String(params.happyCallingId));
+            if (params.enquiryType) search.set("enquiryType", params.enquiryType);
+            if (params.sortBy) search.set("sortBy", params.sortBy);
+            if (params.sortOrder) search.set("sortOrder", params.sortOrder);
         }
         const qs = search.toString();
-        return this.get<PaginatedResult<LeadEnquiryWithNames>>(qs ? `?${qs}` : '');
+        return this.get<PaginatedResult<LeadEnquiryWithNames>>(qs ? `?${qs}` : "");
     }
 
     async getById(id: number): Promise<LeadEnquiryWithNames> {
@@ -28,11 +43,11 @@ class LeadEnquiryService extends BaseApiService {
     }
 
     async create(data: CreateLeadEnquiryRequest): Promise<LeadEnquiry> {
-        return this.post<LeadEnquiry>('', data);
+        return this.post<LeadEnquiry>("", data);
     }
 
     async createWithLead(data: CreateEnquiryWithLeadRequest): Promise<{ lead: { id: number }; enquiry: LeadEnquiry }> {
-        return this.post<{ lead: { id: number }; enquiry: LeadEnquiry }>('/with-lead', data);
+        return this.post<{ lead: { id: number }; enquiry: LeadEnquiry }>("/with-lead", data);
     }
 
     async update(id: number, data: UpdateLeadEnquiryRequest): Promise<LeadEnquiry> {
@@ -44,7 +59,7 @@ class LeadEnquiryService extends BaseApiService {
     }
 
     async createSiteVisit(data: CreateSiteVisitRequest): Promise<SiteVisit> {
-        return this.post<SiteVisit>('/site-visits', data);
+        return this.post<SiteVisit>("/site-visits", data);
     }
 
     async getSiteVisitsByEnquiry(enquiryId: number): Promise<SiteVisit[]> {
@@ -81,7 +96,7 @@ class LeadEnquiryService extends BaseApiService {
     }
 
     async createSiteVisitContacts(siteVisitId: number, contacts: CreateSiteVisitContactRequest[]): Promise<SiteVisitContact[]> {
-        return this.post<SiteVisitContact[]>('/site-visits/contacts/bulk', { siteVisitId, contacts });
+        return this.post<SiteVisitContact[]>("/site-visits/contacts/bulk", { siteVisitId, contacts });
     }
 }
 

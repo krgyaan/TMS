@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { CalendarClock, CheckCircle2, Lock, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +13,7 @@ import type { Candidate, Interview, RecruitmentRole } from "../types";
 import { formatDdMmYyyy, todayIsoDate } from "../utils";
 import { StatusPill } from "./StatusPill";
 
-export type InterviewsChipFilter =
-    | "All"
-    | "Upcoming"
-    | "Awaiting Feedback"
-    | "Completed";
+export type InterviewsChipFilter = "All" | "Upcoming" | "Awaiting Feedback" | "Completed";
 
 export interface FlattenedInterviewRow {
     id: string;
@@ -53,10 +42,7 @@ interface InterviewsTabProps {
     search: string;
     onSearchChange: (q: string) => void;
     onSelectCandidate: (candidateId: string) => void;
-    onOpenInterviewDrawer: (
-        candidate: Candidate,
-        round: Interview["round"]
-    ) => void;
+    onOpenInterviewDrawer: (candidate: Candidate, round: Interview["round"]) => void;
     onFilteredRowsChange?: (rows: FlattenedInterviewRow[]) => void;
 }
 
@@ -69,10 +55,7 @@ const DEFAULT_COL_DEF: ColDef<FlattenedInterviewRow> = {
     cellStyle: { display: "flex", alignItems: "center" },
 };
 
-function canRoleEditInterviewRound(
-    role: RecruitmentRole,
-    round: Interview["round"]
-): boolean {
+function canRoleEditInterviewRound(role: RecruitmentRole, round: Interview["round"]): boolean {
     if (role === "HR") return true;
     if (role === "Team Leader" && round === "Technical") return true;
     if (role === "Director" && round === "Director") return true;
@@ -110,18 +93,10 @@ export const InterviewsTab = memo(function InterviewsTab({
                     continue;
                 }
 
-                const decision =
-                    int.hrRecommendation ||
-                    int.technicalRecommendation ||
-                    int.directorDecision ||
-                    null;
+                const decision = int.hrRecommendation || int.technicalRecommendation || int.directorDecision || null;
 
-                const isCompleted =
-                    int.status === "Completed" && Boolean(decision);
-                const isAwaitingFeedback =
-                    !isCompleted &&
-                    (int.interviewDate <= today ||
-                        (int.status === "Completed" && !decision));
+                const isCompleted = int.status === "Completed" && Boolean(decision);
+                const isAwaitingFeedback = !isCompleted && (int.interviewDate <= today || (int.status === "Completed" && !decision));
 
                 let bucket: FlattenedInterviewRow["bucket"];
                 if (isCompleted) {
@@ -135,20 +110,13 @@ export const InterviewsTab = memo(function InterviewsTab({
                     upcoming += 1;
                 }
 
-                const canSeeRatings = canViewStageFeedback(
-                    activeRole,
-                    int.round
-                );
+                const canSeeRatings = canViewStageFeedback(activeRole, int.round);
 
                 let ratingDisplay = "Pending";
                 if (!canSeeRatings) {
                     ratingDisplay = "Restricted";
                 } else if (int.round === "Technical") {
-                    if (
-                        int.technicalRating ||
-                        int.communicationRating ||
-                        int.domainKnowledgeRating
-                    ) {
+                    if (int.technicalRating || int.communicationRating || int.domainKnowledgeRating) {
                         ratingDisplay = `T:${int.technicalRating ?? "-"}/C:${int.communicationRating ?? "-"}/D:${int.domainKnowledgeRating ?? "-"}`;
                     }
                 } else if (int.overallRating) {
@@ -246,14 +214,9 @@ export const InterviewsTab = memo(function InterviewsTab({
                 cellRenderer: (p: { data?: FlattenedInterviewRow }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
-                            </span>
+                            <span className="truncate font-medium">{p.data.candidateName}</span>
                             {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
                                     SAMPLE
                                 </Badge>
                             )}
@@ -273,8 +236,7 @@ export const InterviewsTab = memo(function InterviewsTab({
                 headerName: "Round",
                 width: 110,
                 minWidth: 98,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: (p: { value?: string }) => (p.value ? <Badge variant="outline">{p.value}</Badge> : "—"),
             },
             {
                 field: "dateTimeLabel",
@@ -299,16 +261,9 @@ export const InterviewsTab = memo(function InterviewsTab({
                 headerName: "Queue Status",
                 width: 145,
                 minWidth: 135,
-                cellRenderer: (p: {
-                    value?: FlattenedInterviewRow["bucket"];
-                }) => {
+                cellRenderer: (p: { value?: FlattenedInterviewRow["bucket"] }) => {
                     if (!p.value) return "—";
-                    const variant =
-                        p.value === "Awaiting Feedback"
-                            ? "destructive"
-                            : p.value === "Completed"
-                              ? "secondary"
-                              : "outline";
+                    const variant = p.value === "Awaiting Feedback" ? "destructive" : p.value === "Completed" ? "secondary" : "outline";
                     return <Badge variant={variant}>{p.value}</Badge>;
                 },
             },
@@ -326,11 +281,7 @@ export const InterviewsTab = memo(function InterviewsTab({
                             </span>
                         );
                     }
-                    return (
-                        <span className="font-mono text-xs font-semibold">
-                            {p.value || "Pending"}
-                        </span>
-                    );
+                    return <span className="font-mono text-xs font-semibold">{p.value || "Pending"}</span>;
                 },
             },
             {
@@ -339,13 +290,7 @@ export const InterviewsTab = memo(function InterviewsTab({
                 width: 175,
                 minWidth: 155,
                 cellRenderer: (p: { value?: string | null }) =>
-                    p.value ? (
-                        <StatusPill status={p.value} />
-                    ) : (
-                        <span className="text-xs text-muted-foreground">
-                            Awaiting Feedback
-                        </span>
-                    ),
+                    p.value ? <StatusPill status={p.value} /> : <span className="text-xs text-muted-foreground">Awaiting Feedback</span>,
             },
             {
                 colId: "quickButtons",
@@ -365,10 +310,7 @@ export const InterviewsTab = memo(function InterviewsTab({
                                 className="h-7 px-2 text-xs"
                                 onClick={e => {
                                     e.stopPropagation();
-                                    onOpenInterviewDrawer(
-                                        row.candidate,
-                                        row.round
-                                    );
+                                    onOpenInterviewDrawer(row.candidate, row.round);
                                 }}
                             >
                                 <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -381,10 +323,7 @@ export const InterviewsTab = memo(function InterviewsTab({
                                 className="h-7 px-2 text-xs"
                                 onClick={e => {
                                     e.stopPropagation();
-                                    onOpenInterviewDrawer(
-                                        row.candidate,
-                                        row.round
-                                    );
+                                    onOpenInterviewDrawer(row.candidate, row.round);
                                 }}
                             >
                                 <CalendarClock className="mr-1 h-3 w-3" />
@@ -428,24 +367,14 @@ export const InterviewsTab = memo(function InterviewsTab({
         [chipCounts]
     );
 
-    const handleChipChange = useCallback(
-        (v: string) => setChip(v as InterviewsChipFilter),
-        []
-    );
+    const handleChipChange = useCallback((v: string) => setChip(v as InterviewsChipFilter), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleRowClicked = useCallback(
         (event: RowClickedEvent<FlattenedInterviewRow>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -472,43 +401,22 @@ export const InterviewsTab = memo(function InterviewsTab({
         <div className="rec-interviews-tab space-y-3">
             {(activeRole === "Team Leader" || activeRole === "Director") && (
                 <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                    Role View: <strong>{activeRole}</strong> — Showing only{" "}
-                    <strong>
-                        {activeRole === "Team Leader"
-                            ? "Technical / Team Leader"
-                            : "Director"}
-                    </strong>{" "}
-                    interviews assigned to your stage.
+                    Role View: <strong>{activeRole}</strong> — Showing only <strong>{activeRole === "Team Leader" ? "Technical / Team Leader" : "Director"}</strong> interviews
+                    assigned to your stage.
                 </div>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={quickFilterOptions}
-                    value={chip}
-                    onChange={handleChipChange}
-                />
+                <QuickFilter options={quickFilterOptions} value={chip} onChange={handleChipChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Interviews..."
-                        aria-label="Search Interviews"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Interviews..." aria-label="Search Interviews" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
             <div style={GRID_STYLE}>
-                <DataTable
-                    data={filteredRows}
-                    columnDefs={columns}
-                    loading={loading}
-                    pageSize={25}
-                    gridOptions={gridOptions}
-                />
+                <DataTable data={filteredRows} columnDefs={columns} loading={loading} pageSize={25} gridOptions={gridOptions} />
             </div>
         </div>
     );

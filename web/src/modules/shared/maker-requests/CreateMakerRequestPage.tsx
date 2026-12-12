@@ -51,83 +51,83 @@ const defaultFormValues: MakerRequestFormValues = {
 };
 
 const headings = [
-    {label: 'fixed', value: 'Fixed'},
-    {label: 'loan_return', value: 'Loan Repayment/Return'},
-    {label: 'own_bank', value: 'Own Bank'},
-    {label: 'capital_asset_purchase', value: 'Capital/Asset Purchase'},
-    {label: 'taxes', value: 'Taxes'},
-    {label: 'emd', value: 'EMD'},
-    {label: 'security', value: 'Security Deposit'},
+    { label: "fixed", value: "Fixed" },
+    { label: "loan_return", value: "Loan Repayment/Return" },
+    { label: "own_bank", value: "Own Bank" },
+    { label: "capital_asset_purchase", value: "Capital/Asset Purchase" },
+    { label: "taxes", value: "Taxes" },
+    { label: "emd", value: "EMD" },
+    { label: "security", value: "Security Deposit" },
 ];
 
 const fixedCategory = [
-    {label: 'imprest', value: 'Imprest'},
-    {label: 'communication', value: 'Communication'},
-    {label: 'courier', value: 'Courier'},
-    {label: 'electricity', value: 'Electricity'},
-    {label: 'rent', value: 'Rent'},
-    {label: 'emi', value: 'EMI'},
-    {label: 'salary', value: 'Salary'},
-    {label: 'software', value: 'Software'},
-    {label: 'office_expenses', value: 'Office Expenses'},
-    {label: 'printing_stationary', value: 'Printing & Stationary'},
-    {label: 'office_maintenance', value: 'Office Maintenance'},
-    {label: 'portal_renewal_charges', value: 'Portal Renewal Charges'},
-    {label: 'professional_charges', value: 'Professional Charges'},
-    {label: 'insurance', value: 'Insurance'},
-    {label: 'registration_charges', value: 'Registration Charges'},
-    {label: 'pop_charges', value: 'POP Charges'},
-    {label: 'bank_charges', value: 'Bank Charges'},
-    {label: 'diwali_gift_expenses', value: 'Diwali/Gift Expenses'},
-    {label: 'surety_bond', value: 'Surety Bond'},
+    { label: "imprest", value: "Imprest" },
+    { label: "communication", value: "Communication" },
+    { label: "courier", value: "Courier" },
+    { label: "electricity", value: "Electricity" },
+    { label: "rent", value: "Rent" },
+    { label: "emi", value: "EMI" },
+    { label: "salary", value: "Salary" },
+    { label: "software", value: "Software" },
+    { label: "office_expenses", value: "Office Expenses" },
+    { label: "printing_stationary", value: "Printing & Stationary" },
+    { label: "office_maintenance", value: "Office Maintenance" },
+    { label: "portal_renewal_charges", value: "Portal Renewal Charges" },
+    { label: "professional_charges", value: "Professional Charges" },
+    { label: "insurance", value: "Insurance" },
+    { label: "registration_charges", value: "Registration Charges" },
+    { label: "pop_charges", value: "POP Charges" },
+    { label: "bank_charges", value: "Bank Charges" },
+    { label: "diwali_gift_expenses", value: "Diwali/Gift Expenses" },
+    { label: "surety_bond", value: "Surety Bond" },
 ];
 
 const loanReturnCategory = [
-    {label: 'related_party', value: 'Related Party'},
-    {label: 'nbfc_od_acc', value: 'NBFC OD Account'},
-    {label: 'loan_principal_return', value: 'Loan Principal Return'},
-    {label: 'od_ac_interest', value: 'OD A/C Interest'},
-    {label: 'cc_ac_interest', value: 'CC A/C Interest'},
+    { label: "related_party", value: "Related Party" },
+    { label: "nbfc_od_acc", value: "NBFC OD Account" },
+    { label: "loan_principal_return", value: "Loan Principal Return" },
+    { label: "od_ac_interest", value: "OD A/C Interest" },
+    { label: "cc_ac_interest", value: "CC A/C Interest" },
 ];
 
 const ownBankCategory = [
-    {label: 'AU_5242', value: 'AU Current Account (AU_5242)'},
-    {label: 'AU_5180', value: 'AU Inflow Account (AU_5180)'},
-    {label: 'AU_5190', value: 'AU Expenses Account (AU_5190)'},
-    {label: 'AU_8316', value: 'AU Outflow Account (AU_8316)'},
-    {label: 'AU_9589', value: 'AU EMD Account (AU_9589)'},
-    {label: 'AU_9284', value: 'AU Cash Reserve Account (AU_9284)'},
-    {label: 'amex_cc', value: 'Amex Company Credit Card'},
-    {label: 'YES_BANK_2011', value: 'Yes Bank Inflow Account (2011)'},
-    {label: 'YES_BANK_0771', value: 'Yes Bank (0771)'},
+    { label: "AU_5242", value: "AU Current Account (AU_5242)" },
+    { label: "AU_5180", value: "AU Inflow Account (AU_5180)" },
+    { label: "AU_5190", value: "AU Expenses Account (AU_5190)" },
+    { label: "AU_8316", value: "AU Outflow Account (AU_8316)" },
+    { label: "AU_9589", value: "AU EMD Account (AU_9589)" },
+    { label: "AU_9284", value: "AU Cash Reserve Account (AU_9284)" },
+    { label: "amex_cc", value: "Amex Company Credit Card" },
+    { label: "YES_BANK_2011", value: "Yes Bank Inflow Account (2011)" },
+    { label: "YES_BANK_0771", value: "Yes Bank (0771)" },
 ];
 
 const capitalAssetPurchaseCategory = [
-    {label: 'investment', value: 'Investment'},
-    {label: 'asset_purchase', value: 'Asset Purchase'},
-    {label: 'inventory_purchase', value: 'Inventory Purchase'},
+    { label: "investment", value: "Investment" },
+    { label: "asset_purchase", value: "Asset Purchase" },
+    { label: "inventory_purchase", value: "Inventory Purchase" },
 ];
 
 const taxesCategory = [
-    {label: 'esi', value: 'ESI'},
-    {label: 'pf', value: 'PF'},
-    {label: 'gst', value: 'GST'},
-    {label: 'tds', value: 'TDS'},
-    {label: 'income_tax', value: 'Income Tax'},
+    { label: "esi", value: "ESI" },
+    { label: "pf", value: "PF" },
+    { label: "gst", value: "GST" },
+    { label: "tds", value: "TDS" },
+    { label: "income_tax", value: "Income Tax" },
 ];
 
 const emdCategory = [
-    {label: 'dd', value: 'Demand Draft'},
-    {label: 'bt', value: 'Bank Transfer'},
-    {label: 'pop', value: 'Pay On Portal'},
-    {label: 'bg', value: 'Bank Guarantee'},
-    {label: 'sb', value: 'Surety Bond'},
-    {label: 'fdr', value: 'Fixed Deposit Receipt'},
+    { label: "dd", value: "Demand Draft" },
+    { label: "bt", value: "Bank Transfer" },
+    { label: "pop", value: "Pay On Portal" },
+    { label: "bg", value: "Bank Guarantee" },
+    { label: "sb", value: "Surety Bond" },
+    { label: "fdr", value: "Fixed Deposit Receipt" },
 ];
 
 const securityCategory = [
-    {label: 'sd_vendor', value: 'Security Deposit - Vendor'},
-    {label: 'sd_landlord', value: 'Security Deposit - Landlord'},
+    { label: "sd_vendor", value: "Security Deposit - Vendor" },
+    { label: "sd_landlord", value: "Security Deposit - Landlord" },
 ];
 
 const CATEGORY_UPLOAD_CONFIG: Record<string, { allowedUserIds?: number[]; uploadInvoice: boolean; uploadPI: boolean; uploadInvoiceAfterPayment: boolean }> = {
@@ -196,13 +196,15 @@ export default function CreateMakerRequestPage() {
             security: securityCategory,
         };
         const cats = map[selectedHeading] || [];
-        return cats.filter(c => {
-            const config = CATEGORY_UPLOAD_CONFIG[c.label];
-            if (config?.allowedUserIds && user?.id) {
-                return config.allowedUserIds.includes(user.id);
-            }
-            return true;
-        }).map(c => ({ id: c.label, name: c.value }));
+        return cats
+            .filter(c => {
+                const config = CATEGORY_UPLOAD_CONFIG[c.label];
+                if (config?.allowedUserIds && user?.id) {
+                    return config.allowedUserIds.includes(user.id);
+                }
+                return true;
+            })
+            .map(c => ({ id: c.label, name: c.value }));
     }, [selectedHeading, user?.id]);
 
     const selectedCategoryConfig = categoryId ? CATEGORY_UPLOAD_CONFIG[categoryId] : null;
@@ -282,9 +284,7 @@ export default function CreateMakerRequestPage() {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>New Maker Request</CardTitle>
-                        <CardDescription className="mt-2">
-                            Create a non-project payment request
-                        </CardDescription>
+                        <CardDescription className="mt-2">Create a non-project payment request</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" size="sm" type="button" onClick={() => navigate(-1)} className="flex items-center space-x-2">
@@ -300,13 +300,7 @@ export default function CreateMakerRequestPage() {
                         <div className="border rounded-lg border-dashed p-4 space-y-4">
                             <h3 className="text-lg font-semibold">Payment Against</h3>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <SelectField
-                                    control={form.control}
-                                    name="selectedHeading"
-                                    label="Category Group"
-                                    options={headingOptions}
-                                    placeholder="Select category group..."
-                                />
+                                <SelectField control={form.control} name="selectedHeading" label="Category Group" options={headingOptions} placeholder="Select category group..." />
                                 <SelectField
                                     control={form.control}
                                     name="categoryId"
@@ -315,32 +309,40 @@ export default function CreateMakerRequestPage() {
                                     placeholder={selectedHeading ? "Select category..." : "Select a group first..."}
                                     disabled={!selectedHeading}
                                 />
-                                <FieldWrapper control={form.control} name="amount" label={<>Amount <span className="text-destructive">*</span></>}>
-                                    {(field) => (
+                                <FieldWrapper
+                                    control={form.control}
+                                    name="amount"
+                                    label={
+                                        <>
+                                            Amount <span className="text-destructive">*</span>
+                                        </>
+                                    }
+                                >
+                                    {field => (
                                         <Input
                                             type="number"
                                             step="0.01"
                                             placeholder="0.00"
                                             value={field.value ?? ""}
-                                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                            onChange={e => field.onChange(e.target.value ? Number(e.target.value) : null)}
                                         />
                                     )}
                                 </FieldWrapper>
                             </div>
-                            
+
                             <h3 className="text-lg font-semibold">Payment Mode</h3>
-                            <RadioGroup
-                                value={paymentMode}
-                                onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
-                                className="flex gap-6"
-                            >
+                            <RadioGroup value={paymentMode} onValueChange={v => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")} className="flex gap-6">
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="BANK_TRANSFER" id="bank-transfer" />
-                                    <Label htmlFor="bank-transfer" className="cursor-pointer">Bank Transfer</Label>
+                                    <Label htmlFor="bank-transfer" className="cursor-pointer">
+                                        Bank Transfer
+                                    </Label>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="PORTAL" id="pay-on-portal" />
-                                    <Label htmlFor="pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                                    <Label htmlFor="pay-on-portal" className="cursor-pointer">
+                                        Pay on Portal
+                                    </Label>
                                 </div>
                             </RadioGroup>
 
@@ -372,21 +374,46 @@ export default function CreateMakerRequestPage() {
                                                 </DialogHeader>
                                                 <div className="space-y-4 py-4">
                                                     <div className="space-y-1">
-                                                        <Label>Beneficiary Name <span className="text-destructive">*</span></Label>
-                                                        <Input value={newBeneficiary.name} onChange={(e) => setNewBeneficiary(prev => ({ ...prev, name: e.target.value }))} placeholder="Enter beneficiary name" />
+                                                        <Label>
+                                                            Beneficiary Name <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.name}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, name: e.target.value }))}
+                                                            placeholder="Enter beneficiary name"
+                                                        />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <Label>Account Number <span className="text-destructive">*</span></Label>
-                                                        <Input value={newBeneficiary.accountNumber} onChange={(e) => setNewBeneficiary(prev => ({ ...prev, accountNumber: e.target.value }))} placeholder="Enter account number" />
+                                                        <Label>
+                                                            Account Number <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.accountNumber}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, accountNumber: e.target.value }))}
+                                                            placeholder="Enter account number"
+                                                        />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <Label>IFSC Code <span className="text-destructive">*</span></Label>
-                                                        <Input value={newBeneficiary.ifsc} onChange={(e) => setNewBeneficiary(prev => ({ ...prev, ifsc: e.target.value.toUpperCase() }))} placeholder="e.g. SBIN0001234" className="font-mono" />
+                                                        <Label>
+                                                            IFSC Code <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.ifsc}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, ifsc: e.target.value.toUpperCase() }))}
+                                                            placeholder="e.g. SBIN0001234"
+                                                            className="font-mono"
+                                                        />
                                                     </div>
                                                 </div>
                                                 <DialogFooter>
-                                                    <Button variant="outline" type="button" onClick={() => setIsAddBeneficiaryOpen(false)}>Cancel</Button>
-                                                    <Button type="button" onClick={handleAddBeneficiary} disabled={!newBeneficiary.name || !newBeneficiary.accountNumber || !newBeneficiary.ifsc}>
+                                                    <Button variant="outline" type="button" onClick={() => setIsAddBeneficiaryOpen(false)}>
+                                                        Cancel
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        onClick={handleAddBeneficiary}
+                                                        disabled={!newBeneficiary.name || !newBeneficiary.accountNumber || !newBeneficiary.ifsc}
+                                                    >
                                                         <Plus className="mr-2 h-4 w-4" />
                                                         Add
                                                     </Button>
@@ -395,19 +422,43 @@ export default function CreateMakerRequestPage() {
                                         </Dialog>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                        <FieldWrapper control={form.control} name="partyName" label={<>Party Name <span className="text-destructive">*</span></>}>
-                                            {(field) => <Input {...field} placeholder="Enter party name" />}
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="partyName"
+                                            label={
+                                                <>
+                                                    Party Name <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => <Input {...field} placeholder="Enter party name" />}
                                         </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="accountNumber" label={<>Account Number <span className="text-destructive">*</span></>}>
-                                            {(field) => <Input {...field} placeholder="Enter account number" />}
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="accountNumber"
+                                            label={
+                                                <>
+                                                    Account Number <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => <Input {...field} placeholder="Enter account number" />}
                                         </FieldWrapper>
-                                        <FieldWrapper control={form.control} name="ifsc" label={<>IFSC <span className="text-destructive">*</span></>}>
-                                            {(field) => (
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="ifsc"
+                                            label={
+                                                <>
+                                                    IFSC <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => (
                                                 <Input
                                                     {...field}
                                                     placeholder="e.g. SBIN0001234"
                                                     className="font-mono"
-                                                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                 />
                                             )}
                                         </FieldWrapper>
@@ -420,12 +471,12 @@ export default function CreateMakerRequestPage() {
                                     <h4 className="text-md font-semibold">Portal Link</h4>
                                     <div className="max-w-md">
                                         <FieldWrapper control={form.control} name="portalLink" label="Portal URL">
-                                            {(field) => <Input {...field} placeholder="Enter portal payment link..." />}
+                                            {field => <Input {...field} placeholder="Enter portal payment link..." />}
                                         </FieldWrapper>
                                     </div>
                                 </div>
                             )}
-                            
+
                             <h3 className="text-lg font-semibold">Proof & Remark</h3>
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
                                 {selectedCategoryConfig?.uploadInvoice && (
@@ -434,11 +485,9 @@ export default function CreateMakerRequestPage() {
                                             label="Upload Invoice"
                                             context="tender-documents"
                                             value={form.watch("uploadInvoice")}
-                                            onChange={(paths) => form.setValue("uploadInvoice", paths)}
+                                            onChange={paths => form.setValue("uploadInvoice", paths)}
                                         />
-                                        {form.formState.errors.uploadInvoice && (
-                                            <p className="text-sm text-destructive mt-1">{form.formState.errors.uploadInvoice.message}</p>
-                                        )}
+                                        {form.formState.errors.uploadInvoice && <p className="text-sm text-destructive mt-1">{form.formState.errors.uploadInvoice.message}</p>}
                                     </div>
                                 )}
                                 {selectedCategoryConfig?.uploadPI && (
@@ -447,15 +496,13 @@ export default function CreateMakerRequestPage() {
                                             label="Upload PI"
                                             context="tender-documents"
                                             value={form.watch("uploadPI")}
-                                            onChange={(paths) => form.setValue("uploadPI", paths)}
+                                            onChange={paths => form.setValue("uploadPI", paths)}
                                         />
-                                        {form.formState.errors.uploadPI && (
-                                            <p className="text-sm text-destructive mt-1">{form.formState.errors.uploadPI.message}</p>
-                                        )}
+                                        {form.formState.errors.uploadPI && <p className="text-sm text-destructive mt-1">{form.formState.errors.uploadPI.message}</p>}
                                     </div>
                                 )}
                                 <FieldWrapper control={form.control} name="remark" label="Remark (if any)">
-                                    {(field) => <Input {...field} placeholder="Optional remarks" />}
+                                    {field => <Input {...field} placeholder="Optional remarks" />}
                                 </FieldWrapper>
                             </div>
                         </div>
@@ -464,10 +511,15 @@ export default function CreateMakerRequestPage() {
 
                         <div className="flex items-end justify-end">
                             <div className="flex items-center gap-4">
-                                <Button type="button" variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+                                <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+                                    Cancel
+                                </Button>
                                 <Button type="submit" className="min-w-[160px]" disabled={createMakerMutation.isPending}>
                                     {createMakerMutation.isPending ? (
-                                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</>
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Creating...
+                                        </>
                                     ) : (
                                         "Create Request"
                                     )}

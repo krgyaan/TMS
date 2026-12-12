@@ -1,7 +1,7 @@
-import LoanAdvanceForm from "./components/LoanAdvanceForm"
+import LoanAdvanceForm from "./components/LoanAdvanceForm";
 
 const LoanAdvanceCreatePage = () => {
-    return <LoanAdvanceForm mode="create" />
-}
+    return <LoanAdvanceForm mode="create" />;
+};
 
-export default LoanAdvanceCreatePage
+export default LoanAdvanceCreatePage;

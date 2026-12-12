@@ -109,8 +109,8 @@ export const useLogout = () => {
             // Store current URL for redirect after re-login
             const currentPath = location.pathname + location.search;
 
-            if (currentPath !== '/') {
-                sessionStorage.setItem('auth_redirect', currentPath);
+            if (currentPath !== "/") {
+                sessionStorage.setItem("auth_redirect", currentPath);
             }
         },
         onSuccess: () => {
@@ -169,8 +169,7 @@ export const useVerifyOtp = () => {
 
 export const useResetPassword = () => {
     return useMutation({
-        mutationFn: ({ token, newPassword }: { token: string; newPassword: string }) =>
-            authService.resetPassword(token, newPassword),
+        mutationFn: ({ token, newPassword }: { token: string; newPassword: string }) => authService.resetPassword(token, newPassword),
         onSuccess: data => {
             toast.success(data.message || "Password updated successfully");
         },
@@ -182,8 +181,7 @@ export const useResetPassword = () => {
 
 export const useChangePassword = () => {
     return useMutation({
-        mutationFn: ({ currentPassword, newPassword }: { currentPassword: string; newPassword: string }) =>
-            authService.changePassword(currentPassword, newPassword),
+        mutationFn: ({ currentPassword, newPassword }: { currentPassword: string; newPassword: string }) => authService.changePassword(currentPassword, newPassword),
         onSuccess: data => {
             toast.success(data.message || "Password updated successfully");
         },

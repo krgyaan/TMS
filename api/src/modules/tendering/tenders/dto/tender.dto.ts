@@ -1,43 +1,44 @@
-import { z } from 'zod';
-import {
-    optionalString,
-    optionalTextField,
-    bigintField,
-    textField,
-    dateField,
-    requiredDateField,
-    decimalField,
-} from '@/utils/zod-schema-generator';
+import { z } from "zod";
+import { optionalString, optionalTextField, bigintField, textField, dateField, requiredDateField, decimalField } from "@/utils/zod-schema-generator";
 
 /**
  * Create Tender Schema - Enhanced version based on tenders.schema.ts
  */
 export const CreateTenderSchema = z.object({
-    team: bigintField().positive('Team is required'),
-    tenderNo: textField(255).min(1, 'Tender number is required'),
+    team: bigintField().positive("Team is required"),
+    tenderNo: textField(255).min(1, "Tender number is required"),
     organization: bigintField().positive().optional(),
-    tenderName: textField(255).min(1, 'Tender name is required'),
-    item: bigintField().positive('Item is required'),
-    gstValues: z.string().default('0').transform((val) => {
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? '0' : val;
-    }),
-    tenderFees: z.string().default('0').transform((val) => {
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? '0' : val;
-    }),
-    emd: z.string().default('0').transform((val) => {
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? '0' : val;
-    }),
+    tenderName: textField(255).min(1, "Tender name is required"),
+    item: bigintField().positive("Item is required"),
+    gstValues: z
+        .string()
+        .default("0")
+        .transform(val => {
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? "0" : val;
+        }),
+    tenderFees: z
+        .string()
+        .default("0")
+        .transform(val => {
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? "0" : val;
+        }),
+    emd: z
+        .string()
+        .default("0")
+        .transform(val => {
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? "0" : val;
+        }),
     teamMember: bigintField().positive().nullable().optional(),
     dueDate: requiredDateField,
     location: bigintField().positive().optional(),
     website: bigintField().positive().optional(),
-    status: z.coerce.number().int().min(0, 'Invalid status').default(1),
+    status: z.coerce.number().int().min(0, "Invalid status").default(1),
     remarks: optionalTextField(200),
-    deleteStatus: z.coerce.number().int().min(0, 'Invalid delete status').default(0).optional(),
-    tlStatus: z.coerce.number().int().min(0, 'Invalid TL status').default(0).optional(),
+    deleteStatus: z.coerce.number().int().min(0, "Invalid delete status").default(0).optional(),
+    tlStatus: z.coerce.number().int().min(0, "Invalid TL status").default(0).optional(),
     tlRemarks: optionalTextField(200),
     rfqTo: optionalTextField(15),
     courierAddress: optionalString,
@@ -50,34 +51,43 @@ export type CreateTenderDto = z.infer<typeof CreateTenderSchema>;
  * Update Tender Schema - Enhanced version
  */
 export const UpdateTenderSchema = z.object({
-    team: bigintField().positive('Team is required').optional(),
-    tenderNo: textField(255).min(1, 'Tender number is required').optional(),
+    team: bigintField().positive("Team is required").optional(),
+    tenderNo: textField(255).min(1, "Tender number is required").optional(),
     organization: bigintField().positive().optional(),
-    tenderName: textField(255).min(1, 'Tender name is required').optional(),
-    item: bigintField().positive('Item is required').optional(),
-    gstValues: z.string().transform((val) => {
-        if (!val) return undefined;
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? undefined : val;
-    }).optional(),
-    tenderFees: z.string().transform((val) => {
-        if (!val) return undefined;
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? undefined : val;
-    }).optional(),
-    emd: z.string().transform((val) => {
-        if (!val) return undefined;
-        const num = Number(val);
-        return isNaN(num) || num < 0 ? undefined : val;
-    }).optional(),
+    tenderName: textField(255).min(1, "Tender name is required").optional(),
+    item: bigintField().positive("Item is required").optional(),
+    gstValues: z
+        .string()
+        .transform(val => {
+            if (!val) return undefined;
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? undefined : val;
+        })
+        .optional(),
+    tenderFees: z
+        .string()
+        .transform(val => {
+            if (!val) return undefined;
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? undefined : val;
+        })
+        .optional(),
+    emd: z
+        .string()
+        .transform(val => {
+            if (!val) return undefined;
+            const num = Number(val);
+            return isNaN(num) || num < 0 ? undefined : val;
+        })
+        .optional(),
     teamMember: bigintField().positive().nullable().optional(),
     dueDate: dateField,
     location: bigintField().positive().optional(),
     website: bigintField().positive().optional(),
-    status: z.coerce.number().int().min(0, 'Invalid status').optional(),
+    status: z.coerce.number().int().min(0, "Invalid status").optional(),
     remarks: optionalTextField(200),
-    deleteStatus: z.coerce.number().int().min(0, 'Invalid delete status').default(0).optional(),
-    tlStatus: z.coerce.number().int().min(0, 'Invalid TL status').default(0).optional(),
+    deleteStatus: z.coerce.number().int().min(0, "Invalid delete status").default(0).optional(),
+    tlStatus: z.coerce.number().int().min(0, "Invalid TL status").default(0).optional(),
     tlRemarks: optionalTextField(200),
     rfqTo: optionalTextField(15),
     courierAddress: optionalString,
@@ -97,8 +107,8 @@ export type UpdateTenderDto = z.infer<typeof UpdateTenderSchema>;
  * Update Status Schema - Move from controller
  */
 export const UpdateStatusSchema = z.object({
-    status: z.coerce.number().int().positive('Status must be a positive number'),
-    comment: textField().min(10, 'Comment must be at least 10 characters'),
+    status: z.coerce.number().int().positive("Status must be a positive number"),
+    comment: textField().min(10, "Comment must be at least 10 characters"),
 });
 
 export type UpdateStatusDto = z.infer<typeof UpdateStatusSchema>;
@@ -107,8 +117,8 @@ export type UpdateStatusDto = z.infer<typeof UpdateStatusSchema>;
  * Generate Tender Name Schema - Move from controller
  */
 export const GenerateTenderNameSchema = z.object({
-    organization: bigintField().positive('Organization is required'),
-    item: bigintField().positive('Item is required'),
+    organization: bigintField().positive("Organization is required"),
+    item: bigintField().positive("Item is required"),
     location: bigintField().positive().optional(),
 });
 

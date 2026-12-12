@@ -407,11 +407,7 @@ export default function LocationPerformanceDashboard() {
                                 <Tabs value={appliedParams.tab ?? DEFAULT_LOCATION_TAB} onValueChange={handleTabChange}>
                                     <TabsList className="mx-auto mb-4 h-auto max-w-full flex-wrap justify-center">
                                         {LOCATION_TABS.map(tab => (
-                                            <TabsTrigger
-                                                key={tab.key}
-                                                value={tab.key}
-                                                className="data-[state=active]:shadow-md flex flex-none items-center gap-1 px-1"
-                                            >
+                                            <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex flex-none items-center gap-1 px-1">
                                                 <span className="font-semibold text-[11px] whitespace-nowrap">{tab.label}</span>
                                                 <Badge variant="secondary" className="h-5 px-1 text-[10px]">
                                                     {tabCounts[tab.key] ?? 0}

@@ -36,13 +36,7 @@ export class TransportersService {
     async search(query: string, ids: number[] = []): Promise<Transporter[]> {
         const searchPattern = `%${query}%`;
         const isActive = eq(transporters.status, true);
-        const matchesQuery = query
-            ? or(
-                ilike(transporters.name, searchPattern),
-                ilike(transporters.gstNo, searchPattern),
-                ilike(transporters.phone, searchPattern),
-            )
-            : isActive;
+        const matchesQuery = query ? or(ilike(transporters.name, searchPattern), ilike(transporters.gstNo, searchPattern), ilike(transporters.phone, searchPattern)) : isActive;
         const pinned = ids.length > 0 ? inArray(transporters.id, ids) : undefined;
 
         const rows = await this.db
@@ -54,8 +48,8 @@ export class TransportersService {
 
         if (!pinned) return rows;
 
-        const seen = new Set(rows.map((r) => r.id));
-        const extra = (await this.db.select().from(transporters).where(pinned)).filter((r) => !seen.has(r.id));
+        const seen = new Set(rows.map(r => r.id));
+        const extra = (await this.db.select().from(transporters).where(pinned)).filter(r => !seen.has(r.id));
         return [...extra, ...rows];
     }
 }

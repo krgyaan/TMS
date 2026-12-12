@@ -10,14 +10,7 @@ interface StarRatingProps {
     className?: string;
 }
 
-export function StarRatingInput({
-    value,
-    onChange,
-    max = 5,
-    size = "md",
-    readonly = false,
-    className,
-}: StarRatingProps) {
+export function StarRatingInput({ value, onChange, max = 5, size = "md", readonly = false, className }: StarRatingProps) {
     const sizeClass = {
         sm: "h-4 w-4",
         md: "h-5 w-5",
@@ -41,10 +34,8 @@ export function StarRatingInput({
                         className={cn(
                             sizeClass,
                             "transition-colors",
-                            display(index)
-                                ? "fill-yellow-400 text-yellow-400"
-                                : "fill-transparent text-muted-foreground/40",
-                            !readonly && "cursor-pointer hover:text-yellow-400",
+                            display(index) ? "fill-yellow-400 text-yellow-400" : "fill-transparent text-muted-foreground/40",
+                            !readonly && "cursor-pointer hover:text-yellow-400"
                         )}
                         onClick={() => handleClick(index)}
                         aria-label={`${index} star`}

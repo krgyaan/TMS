@@ -1,12 +1,12 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
-import { eq, and } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { permissions } from '@db/schemas/auth/permissions.schema';
-import { rolePermissions } from '@db/schemas/auth/role-permissions.schema';
-import { userPermissions } from '@db/schemas/auth/user-permissions.schema';
-import { DataScope, RoleName } from '@/common/constants/roles.constant';
-import { users } from '@/db/schemas';
+import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
+import { eq, and } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { permissions } from "@db/schemas/auth/permissions.schema";
+import { rolePermissions } from "@db/schemas/auth/role-permissions.schema";
+import { userPermissions } from "@db/schemas/auth/user-permissions.schema";
+import { DataScope, RoleName } from "@/common/constants/roles.constant";
+import { users } from "@/db/schemas";
 
 export type PermissionCheck = {
     module: string;
@@ -21,7 +21,7 @@ export type UserPermissionContext = {
     dataScope: DataScope;
 };
 
-const USER_ONLY_MODULES = new Set(['tenders']);
+const USER_ONLY_MODULES = new Set(["tenders"]);
 
 // Cache structure for permissions
 type PermissionCache = {
@@ -40,7 +40,7 @@ export class PermissionService implements OnModuleInit {
 
     private readonly CACHE_TTL = 1 * 60 * 1000; // 1 minute
 
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async onModuleInit() {
         await this.refreshCache();
@@ -49,15 +49,9 @@ export class PermissionService implements OnModuleInit {
     /**
      * Check if user has permission for a specific action on a module
      */
-    async hasPermission(
-        context: UserPermissionContext,
-        check: PermissionCheck
-    ): Promise<boolean> {
+    async hasPermission(context: UserPermissionContext, check: PermissionCheck): Promise<boolean> {
         // Super User and Admin have all permissions
-        if (
-            context.roleName === RoleName.SUPER_USER ||
-            context.roleName === RoleName.ADMIN
-        ) {
+        if (context.roleName === RoleName.SUPER_USER || context.roleName === RoleName.ADMIN) {
             return true;
         }
 
@@ -91,10 +85,7 @@ export class PermissionService implements OnModuleInit {
     /**
      * Check multiple permissions at once
      */
-    async hasAnyPermission(
-        context: UserPermissionContext,
-        checks: PermissionCheck[]
-    ): Promise<boolean> {
+    async hasAnyPermission(context: UserPermissionContext, checks: PermissionCheck[]): Promise<boolean> {
         for (const check of checks) {
             if (await this.hasPermission(context, check)) {
                 return true;
@@ -125,20 +116,14 @@ export class PermissionService implements OnModuleInit {
                 return true;
             }
             // Also allow if user owns the resource
-            if (
-                resource.ownerId === context.userId ||
-                resource.createdById === context.userId
-            ) {
+            if (resource.ownerId === context.userId || resource.createdById === context.userId) {
                 return true;
             }
         }
 
         // SELF scope can only access own resources
         if (context.dataScope === DataScope.SELF) {
-            return (
-                resource.ownerId === context.userId ||
-                resource.createdById === context.userId
-            );
+            return resource.ownerId === context.userId || resource.createdById === context.userId;
         }
 
         return false;
@@ -156,8 +141,8 @@ export class PermissionService implements OnModuleInit {
         if (roleId) {
             const rolePerms = this.cache.rolePermissions.get(roleId);
             if (rolePerms) {
-                rolePerms.forEach((p) => {
-                    const module = p.split(':')[0];
+                rolePerms.forEach(p => {
+                    const module = p.split(":")[0];
                     if (!USER_ONLY_MODULES.has(module)) {
                         perms.add(p);
                     }
@@ -170,7 +155,7 @@ export class PermissionService implements OnModuleInit {
         if (userOverrides) {
             userOverrides.forEach((granted, perm) => {
                 // For user-only modules access exists solely from grants
-                if (USER_ONLY_MODULES.has(perm.split(':')[0])) {
+                if (USER_ONLY_MODULES.has(perm.split(":")[0])) {
                     if (granted) {
                         perms.add(perm);
                     } else {
@@ -191,19 +176,18 @@ export class PermissionService implements OnModuleInit {
         console.log(`[PermissionService] getUserPermissions(userId=${userId}, roleId=${roleId}) => ${result.length} permissions`);
         return result;
     }
-    
-    
+
     async getUserPermissionsWithId(id: number): Promise<string[]> {
         await this.ensureCacheValid();
-        
+
         const user = await this.db
             .select()
             .from(users)
             .where(eq(users.id, id))
             .limit(1)
-            .then((rows) => rows[0]);
+            .then(rows => rows[0]);
 
-        if(!user){
+        if (!user) {
             throw new Error("User not found");
         }
 
@@ -214,8 +198,8 @@ export class PermissionService implements OnModuleInit {
         if (roleId) {
             const rolePerms = this.cache.rolePermissions.get(roleId);
             if (rolePerms) {
-                rolePerms.forEach((p) => {
-                    const module = p.split(':')[0];
+                rolePerms.forEach(p => {
+                    const module = p.split(":")[0];
                     if (!USER_ONLY_MODULES.has(module)) {
                         perms.add(p);
                     }
@@ -228,7 +212,7 @@ export class PermissionService implements OnModuleInit {
         if (userOverrides) {
             userOverrides.forEach((granted, perm) => {
                 // For user-only modules access exists solely from grants
-                if (USER_ONLY_MODULES.has(perm.split(':')[0])) {
+                if (USER_ONLY_MODULES.has(perm.split(":")[0])) {
                     if (granted) {
                         perms.add(perm);
                     } else {
@@ -251,11 +235,7 @@ export class PermissionService implements OnModuleInit {
     /**
      * Grant permission to user (override)
      */
-    async grantUserPermission(
-        userId: number,
-        module: string,
-        action: string
-    ): Promise<void> {
+    async grantUserPermission(userId: number, module: string, action: string): Promise<void> {
         const perm = await this.getOrCreatePermission(module, action);
 
         await this.db
@@ -276,11 +256,7 @@ export class PermissionService implements OnModuleInit {
     /**
      * Revoke permission from user (override)
      */
-    async revokeUserPermission(
-        userId: number,
-        module: string,
-        action: string
-    ): Promise<void> {
+    async revokeUserPermission(userId: number, module: string, action: string): Promise<void> {
         const perm = await this.getOrCreatePermission(module, action);
 
         await this.db
@@ -301,11 +277,7 @@ export class PermissionService implements OnModuleInit {
     /**
      * Remove a user's permission row entirely
      */
-    async removeUserPermissionOverride(
-        userId: number,
-        module: string,
-        action: string
-    ): Promise<void> {
+    async removeUserPermissionOverride(userId: number, module: string, action: string): Promise<void> {
         const [perm] = await this.db
             .select()
             .from(permissions)
@@ -313,14 +285,7 @@ export class PermissionService implements OnModuleInit {
             .limit(1);
 
         if (perm) {
-            await this.db
-                .delete(userPermissions)
-                .where(
-                    and(
-                        eq(userPermissions.userId, userId),
-                        eq(userPermissions.permissionId, perm.id)
-                    )
-                );
+            await this.db.delete(userPermissions).where(and(eq(userPermissions.userId, userId), eq(userPermissions.permissionId, perm.id)));
         }
 
         await this.refreshUserOverrides(userId);
@@ -329,19 +294,14 @@ export class PermissionService implements OnModuleInit {
     /**
      * Assign permissions to role
      */
-    async setRolePermissions(
-        roleId: number,
-        permissionIds: number[]
-    ): Promise<void> {
+    async setRolePermissions(roleId: number, permissionIds: number[]): Promise<void> {
         // Remove existing
-        await this.db
-            .delete(rolePermissions)
-            .where(eq(rolePermissions.roleId, roleId));
+        await this.db.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId));
 
         // Add new
         if (permissionIds.length > 0) {
             await this.db.insert(rolePermissions).values(
-                permissionIds.map((permissionId) => ({
+                permissionIds.map(permissionId => ({
                     roleId,
                     permissionId,
                 }))
@@ -369,10 +329,7 @@ export class PermissionService implements OnModuleInit {
 
         if (existing) return existing;
 
-        const [created] = await this.db
-            .insert(permissions)
-            .values({ module, action })
-            .returning();
+        const [created] = await this.db.insert(permissions).values({ module, action }).returning();
 
         return created;
     }
@@ -384,10 +341,7 @@ export class PermissionService implements OnModuleInit {
     }
 
     async refreshCache() {
-        await Promise.all([
-            this.refreshAllRolePermissions(),
-            this.refreshAllUserOverrides(),
-        ]);
+        await Promise.all([this.refreshAllRolePermissions(), this.refreshAllUserOverrides()]);
         this.cache.lastUpdated = Date.now();
     }
 
@@ -445,9 +399,7 @@ export class PermissionService implements OnModuleInit {
             if (!this.cache.userOverrides.has(row.userId)) {
                 this.cache.userOverrides.set(row.userId, new Map());
             }
-            this.cache.userOverrides
-                .get(row.userId)!
-                .set(`${row.module}:${row.action}`, row.granted);
+            this.cache.userOverrides.get(row.userId)!.set(`${row.module}:${row.action}`, row.granted);
         }
     }
 

@@ -14,9 +14,7 @@ export const conferenceCallReports = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("fk_ccr_complaint_id").on(table.complaintId),
-    ],
+    table => [index("fk_ccr_complaint_id").on(table.complaintId)]
 );
 
 export type ConferenceCallReport = typeof conferenceCallReports.$inferSelect;

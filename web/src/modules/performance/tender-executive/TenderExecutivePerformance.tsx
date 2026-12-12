@@ -12,21 +12,7 @@ import type { TenderKpiKey } from "./helpers/tender-executive.types";
 /* Icons */
 import { Combobox } from "@/components/form/SelectField";
 import { useUsersByRole } from "@/hooks/api/useUsers";
-import {
-    AlertTriangle,
-    Briefcase,
-    Calendar as CalendarIcon,
-    CheckCircle2,
-    Clock,
-    Download,
-    FileText,
-    Filter,
-    Info,
-    Trophy,
-    X,
-    XCircle,
-    type LucideIcon,
-} from "lucide-react";
+import { AlertTriangle, Briefcase, Calendar as CalendarIcon, CheckCircle2, Clock, Download, FileText, Filter, Info, Trophy, X, XCircle, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { EmdBacklogTable } from "./components/EmdBacklogTable";
@@ -34,9 +20,7 @@ import { EmdTotalsSummary } from "./components/EmdTotalsSummary";
 import { StageBacklogV4Table } from "./components/StageBacklogV4Table";
 import { ScoreDrilldownPopover } from "./components/ScoreDrilldownPopover";
 
-
 const UNRESTRICTED_ROLES = new Set(["Super User", "Admin", "Coordinator"]);
-
 
 const STAGE_ROW_TYPE_MAP: Record<string, string> = {
     done: "default",
@@ -54,11 +38,7 @@ const formatLabel = (label: string) => {
         .join(" ");
 };
 
-export type Scope =
-    | { view: "user"; userId: number }
-    | { view: "team"; teamId: number }
-    | { view: "all" }
-    | { view: null };
+export type Scope = { view: "user"; userId: number } | { view: "team"; teamId: number } | { view: "all" } | { view: null };
 
 const SCOPE_STORAGE_KEY = "tms:tender-executive-scope";
 
@@ -87,13 +67,7 @@ function readFiltersFrom(source: URLSearchParams): InitialFilters {
     const rawTo = source.get("toDate");
 
     return {
-        scope: viewAll
-            ? { view: "all" }
-            : userId
-              ? { view: "user", userId }
-              : teamId
-                ? { view: "team", teamId }
-                : { view: null },
+        scope: viewAll ? { view: "all" } : userId ? { view: "user", userId } : teamId ? { view: "team", teamId } : { view: null },
         fromDate: isDateString(rawFrom) ? rawFrom : null,
         toDate: isDateString(rawTo) ? rawTo : null,
     };
@@ -130,10 +104,7 @@ function isSameScope(a: Scope, b: Scope) {
  * own team. Returns the restored scope unchanged while auth is still loading, so
  * the effect that follows auth arrival can do the pinning instead.
  */
-function resolveInitialScope(
-    restored: Scope,
-    access: { unrestricted: boolean; selfOnly: boolean; teamId: number | null; userId: number | null }
-): Scope {
+function resolveInitialScope(restored: Scope, access: { unrestricted: boolean; selfOnly: boolean; teamId: number | null; userId: number | null }): Scope {
     if (access.unrestricted) return restored;
     if (access.selfOnly) return access.userId ? { view: "user", userId: access.userId } : restored;
     return access.teamId ? { view: "team", teamId: access.teamId } : restored;
@@ -182,8 +153,8 @@ export default function TenderExecutivePerformance() {
     const [appliedFromDate, setAppliedFromDate] = useState<string | null>(initialFilters.fromDate);
     const [appliedToDate, setAppliedToDate] = useState<string | null>(initialFilters.toDate);
 
-const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
-      const lastWrittenRef = useRef<string>(searchParams.toString());
+    const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
+    const lastWrittenRef = useRef<string>(searchParams.toString());
     const restoredRef = useRef(false);
     const hydratedRef = useRef(false);
 
@@ -228,13 +199,7 @@ const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
         const userId = parsePositiveId(searchParams.get("userId"));
         const teamId = parsePositiveId(searchParams.get("teamId"));
         const viewAll = searchParams.get("view") === "all";
-        const urlScope: Scope = viewAll
-            ? { view: "all" }
-            : userId
-              ? { view: "user", userId }
-              : teamId
-                ? { view: "team", teamId }
-                : { view: null };
+        const urlScope: Scope = viewAll ? { view: "all" } : userId ? { view: "user", userId } : teamId ? { view: "team", teamId } : { view: null };
         const rawFrom = searchParams.get("fromDate");
         const rawTo = searchParams.get("toDate");
         const urlFrom = isDateString(rawFrom) ? rawFrom : null;
@@ -506,208 +471,207 @@ const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
                     <CardContent className="p-0">
                         {/* FILTER BAR */}
                         <div className="p-6 border-b border-border/60">
-                        <div className="flex flex-wrap items-end gap-4">
-                            {/* TEAM SELECT */}
-                            <div className="min-w-[200px] flex-1 space-y-2">
-                                <label className="text-sm font-medium">Team</label>
-                                <Combobox
-                                    disabled={teamLocked}
-                                    value={
-                                        teamLocked
-                                            ? String(draftScope.view === "team" ? draftScope.teamId : authTeamId ?? "")
-                                            : draftScope.view === "team"
-                                              ? String(draftScope.teamId)
-                                              : draftScope.view === "all"
-                                                ? "all"
-                                                : ""
-                                    }
-                                    onChange={v => {
-                                        if (v === "all") {
-                                            setDraftScope({ view: "all" });
-                                            return;
+                            <div className="flex flex-wrap items-end gap-4">
+                                {/* TEAM SELECT */}
+                                <div className="min-w-[200px] flex-1 space-y-2">
+                                    <label className="text-sm font-medium">Team</label>
+                                    <Combobox
+                                        disabled={teamLocked}
+                                        value={
+                                            teamLocked
+                                                ? String(draftScope.view === "team" ? draftScope.teamId : (authTeamId ?? ""))
+                                                : draftScope.view === "team"
+                                                  ? String(draftScope.teamId)
+                                                  : draftScope.view === "all"
+                                                    ? "all"
+                                                    : ""
                                         }
-                                        const teamId = parsePositiveId(v);
-                                        setDraftScope(teamId ? { view: "team", teamId } : { view: null });
-                                    }}
-                                    options={
-                                        teamLocked && authTeamId
-                                            ? [{ id: String(authTeamId), name: authTeamName ?? "Your Team" }]
-                                            : [
-                                                  { id: "all", name: "All Teams" },
-                                                  { id: "1", name: "AC Team" },
-                                                  { id: "2", name: "DC Team" },
-                                              ]
-                                    }
-                                    placeholder="Select Team"
-                                />
-                            </div>
+                                        onChange={v => {
+                                            if (v === "all") {
+                                                setDraftScope({ view: "all" });
+                                                return;
+                                            }
+                                            const teamId = parsePositiveId(v);
+                                            setDraftScope(teamId ? { view: "team", teamId } : { view: null });
+                                        }}
+                                        options={
+                                            teamLocked && authTeamId
+                                                ? [{ id: String(authTeamId), name: authTeamName ?? "Your Team" }]
+                                                : [
+                                                      { id: "all", name: "All Teams" },
+                                                      { id: "1", name: "AC Team" },
+                                                      { id: "2", name: "DC Team" },
+                                                  ]
+                                        }
+                                        placeholder="Select Team"
+                                    />
+                                </div>
 
-                            {/* USER SELECT */}
-                            <div className="min-w-[200px] flex-1 space-y-2">
-                                <label className="text-sm font-medium">Team Member</label>
-                                <Combobox
-                                    disabled={selfOnly || draftScope.view === "all"}
-                                    value={
-                                        selfOnly
-                                            ? String(authUserId ?? "")
-                                            : draftScope.view === "user"
-                                              ? String(draftScope.userId)
-                                              : draftScope.view === "team"
-                                                ? "all"
-                                                : ""
-                                    }
-                                    onChange={v => {
-                                        /* "All Team Members" is the team view, not a member. */
-                                        if (v === "all") {
-                                            if (memberScopeTeamId != null) setDraftScope({ view: "team", teamId: memberScopeTeamId });
-                                            return;
+                                {/* USER SELECT */}
+                                <div className="min-w-[200px] flex-1 space-y-2">
+                                    <label className="text-sm font-medium">Team Member</label>
+                                    <Combobox
+                                        disabled={selfOnly || draftScope.view === "all"}
+                                        value={
+                                            selfOnly ? String(authUserId ?? "") : draftScope.view === "user" ? String(draftScope.userId) : draftScope.view === "team" ? "all" : ""
                                         }
-                                        const userId = parsePositiveId(v);
-                                        setDraftScope(userId ? { view: "user", userId } : { view: null });
-                                    }}
-                                    options={[
-                                        /* Omitted when the team view is "All Teams", where it
+                                        onChange={v => {
+                                            /* "All Team Members" is the team view, not a member. */
+                                            if (v === "all") {
+                                                if (memberScopeTeamId != null) setDraftScope({ view: "team", teamId: memberScopeTeamId });
+                                                return;
+                                            }
+                                            const userId = parsePositiveId(v);
+                                            setDraftScope(userId ? { view: "user", userId } : { view: null });
+                                        }}
+                                        options={[
+                                            /* Omitted when the team view is "All Teams", where it
                                            would just repeat the same selection. */
-                                        ...(memberScopeTeamId != null && draftScope.view !== "all" ? [{ id: "all", name: "All Team Members" }] : []),
-                                        ...(users?.map(u => ({ id: u.id.toString(), name: u.name })) ?? []),
-                                    ]}
-                                    placeholder="Select User"
-                                />
-                            </div>
-                            {/* FROM DATE */}
-                            <div className="w-[165px] shrink-0 space-y-2">
-                                <label className="text-sm font-medium">From Date</label>
-                                <div className="relative">
-                                    <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input type="date" className="pl-9" value={draftFromDate ?? ""} onChange={e => setDraftFromDate(e.target.value || null)} />
+                                            ...(memberScopeTeamId != null && draftScope.view !== "all" ? [{ id: "all", name: "All Team Members" }] : []),
+                                            ...(users?.map(u => ({ id: u.id.toString(), name: u.name })) ?? []),
+                                        ]}
+                                        placeholder="Select User"
+                                    />
+                                </div>
+                                {/* FROM DATE */}
+                                <div className="w-[165px] shrink-0 space-y-2">
+                                    <label className="text-sm font-medium">From Date</label>
+                                    <div className="relative">
+                                        <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Input type="date" className="pl-9" value={draftFromDate ?? ""} onChange={e => setDraftFromDate(e.target.value || null)} />
+                                    </div>
+                                </div>
+
+                                {/* TO DATE */}
+                                <div className="w-[165px] shrink-0 space-y-2">
+                                    <label className="text-sm font-medium">To Date</label>
+                                    <div className="relative">
+                                        <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Input type="date" className="pl-9" value={draftToDate ?? ""} onChange={e => setDraftToDate(e.target.value || null)} />
+                                    </div>
+                                </div>
+
+                                {/* ACTIONS */}
+                                <div className="flex shrink-0 gap-2">
+                                    <Button onClick={handleSubmit} disabled={!canSubmit}>
+                                        <Filter className="mr-2 h-4 w-4" /> Submit
+                                    </Button>
+                                    <Button variant="outline" onClick={handleClear} disabled={!hasAnyFilter}>
+                                        <X className="mr-2 h-4 w-4" /> Clear
+                                    </Button>
                                 </div>
                             </div>
+                            {dateError && <p className="mt-2 text-sm text-destructive">{dateError}</p>}
 
-                            {/* TO DATE */}
-                            <div className="w-[165px] shrink-0 space-y-2">
-                                <label className="text-sm font-medium">To Date</label>
-                                <div className="relative">
-                                    <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input type="date" className="pl-9" value={draftToDate ?? ""} onChange={e => setDraftToDate(e.target.value || null)} />
-                                </div>
-                            </div>
-
-                            {/* ACTIONS */}
-                            <div className="flex shrink-0 gap-2">
-                                <Button onClick={handleSubmit} disabled={!canSubmit}>
-                                    <Filter className="mr-2 h-4 w-4" /> Submit
-                                </Button>
-                                <Button variant="outline" onClick={handleClear} disabled={!hasAnyFilter}>
-                                    <X className="mr-2 h-4 w-4" /> Clear
-                                </Button>
-                            </div>
-                        </div>
-                        {dateError && <p className="mt-2 text-sm text-destructive">{dateError}</p>}
-
-                        {/* SCOPE NOTE - spells out whose data the grid is showing, so the
+                            {/* SCOPE NOTE - spells out whose data the grid is showing, so the
                             effect of the Team / Team Member dropdowns is never ambiguous. */}
-                        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
-                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                            <span>{scopeNote}</span>
-                        </p>
+                            <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
+                                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>{scopeNote}</span>
+                            </p>
                         </div>
 
                         {/* divide-y draws the thin line above every section except the first,
                             so the final section has no trailing border - the card's own border
                             closes the box. */}
                         <div className="divide-y divide-border/60">
-                        {/* ===== STAGE BACKLOG ===== */}
-                        {sharedQuery && <StageBacklogV4Table {...sharedQuery} />}
+                            {/* ===== STAGE BACKLOG ===== */}
+                            {sharedQuery && <StageBacklogV4Table {...sharedQuery} />}
 
-                        {/* ===== EMD BACKLOG ===== */}
-                        {sharedQuery && <EmdBacklogTable {...sharedQuery} />}
+                            {/* ===== EMD BACKLOG ===== */}
+                            {sharedQuery && <EmdBacklogTable {...sharedQuery} />}
 
-                        {sharedQuery && <EmdTotalsSummary {...sharedQuery} />}
+                            {sharedQuery && <EmdTotalsSummary {...sharedQuery} />}
 
-                        {appliedScope.view === "user" && (
-                            <>
-                        {/* ===== KPI CARDS ===== */}
-                        <div className="space-y-6 hidden">
-                            <div>
-                                <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">Pre-Bid</h3>
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{PRE_BID_KPIS.map(renderKpiCard)}</div>
-                            </div>
+                            {appliedScope.view === "user" && (
+                                <>
+                                    {/* ===== KPI CARDS ===== */}
+                                    <div className="space-y-6 hidden">
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">Pre-Bid</h3>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{PRE_BID_KPIS.map(renderKpiCard)}</div>
+                                        </div>
 
-                            <div>
-                                <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">Post-Bid</h3>
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">{POST_BID_KPIS.map(renderKpiCard)}</div>
-                            </div>
-                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">Post-Bid</h3>
+                                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">{POST_BID_KPIS.map(renderKpiCard)}</div>
+                                        </div>
+                                    </div>
 
-{/* ===== STAGE MATRIX / KANBAN METRICS ===== */}
-                        <div>
-                            <div className="p-6 pb-4">
-                                <h2 className="text-xl font-bold flex items-center gap-2">
-                                    <Briefcase className="h-5 w-5 text-primary" />
-                                    Stage Efficiency Matrix
-                                </h2>
-                                <p className="text-sm text-muted-foreground">Detailed breakdown of tender counts per stage and status.</p>
-                            </div>
+                                    {/* ===== STAGE MATRIX / KANBAN METRICS ===== */}
+                                    <div>
+                                        <div className="p-6 pb-4">
+                                            <h2 className="text-xl font-bold flex items-center gap-2">
+                                                <Briefcase className="h-5 w-5 text-primary" />
+                                                Stage Efficiency Matrix
+                                            </h2>
+                                            <p className="text-sm text-muted-foreground">Detailed breakdown of tender counts per stage and status.</p>
+                                        </div>
 
-                            <div>
-                                <Table className="w-full table-fixed border-collapse">
-                                    <TableHeader className="bg-muted/30">
-                                        <TableRow className="hover:bg-muted/30 border-b border-border/60">
-                                            <TableHead className="w-[120px] h-auto px-2 pt-3 pb-2 align-top font-bold text-foreground bg-muted/30 sticky left-0 z-10 border-r">Metric / Stage</TableHead>
-                                            {STAGES.map((stage, i) => (
-                                                <TableHead key={i} className="h-auto px-1 pt-3 pb-2 text-center text-xs uppercase font-semibold text-muted-foreground whitespace-normal break-words align-top leading-tight">
-                                                    <div className="flex flex-wrap items-start justify-center gap-x-1 text-center leading-tight">
-                                                        {formatLabel(stage)}
-                                                    </div>
-                                                </TableHead>
-                                            ))}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {STAGE_MATRIX.map((row, i) => {
-                                            const rowType = STAGE_ROW_TYPE_MAP[row.key];
-                                            return (
-                                                <TableRow
-                                                    key={i}
-                                                    className={`
+                                        <div>
+                                            <Table className="w-full table-fixed border-collapse">
+                                                <TableHeader className="bg-muted/30">
+                                                    <TableRow className="hover:bg-muted/30 border-b border-border/60">
+                                                        <TableHead className="w-[120px] h-auto px-2 pt-3 pb-2 align-top font-bold text-foreground bg-muted/30 sticky left-0 z-10 border-r">
+                                                            Metric / Stage
+                                                        </TableHead>
+                                                        {STAGES.map((stage, i) => (
+                                                            <TableHead
+                                                                key={i}
+                                                                className="h-auto px-1 pt-3 pb-2 text-center text-xs uppercase font-semibold text-muted-foreground whitespace-normal break-words align-top leading-tight"
+                                                            >
+                                                                <div className="flex flex-wrap items-start justify-center gap-x-1 text-center leading-tight">
+                                                                    {formatLabel(stage)}
+                                                                </div>
+                                                            </TableHead>
+                                                        ))}
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {STAGE_MATRIX.map((row, i) => {
+                                                        const rowType = STAGE_ROW_TYPE_MAP[row.key];
+                                                        return (
+                                                            <TableRow
+                                                                key={i}
+                                                                className={`
                                         ${row.label === "Approved" ? "bg-primary/5" : ""} 
                                         hover:bg-muted/20
                                     `}
-                                                >
-                                                    <TableCell
-                                                        className={`
+                                                            >
+                                                                <TableCell
+                                                                    className={`
                                             font-semibold sticky left-0 z-10 border-r bg-background whitespace-normal break-words
                                             ${rowType === "info" ? "text-primary" : ""}
                                             ${rowType === "success" ? "text-emerald-600" : ""}
                                             ${rowType === "warning" ? "text-amber-600" : ""}
                                             ${rowType === "destructive" ? "text-destructive" : ""}
                                         `}
-                                                    >
-                                                        <div className="flex flex-wrap items-center justify-start gap-x-2 gap-y-1 text-left leading-tight">
-                                                            <span>{row.label}</span>
-                                                        </div>
-                                                    </TableCell>
-                                                    {row.data.map((val, j) => (
-                                                        <TableCell key={j} className="text-center p-1.5">
-                                                            {val !== null ? (
-                                                                (() => {
-                                                                    const drilldown = row.drilldown[j] ?? [];
-                                                                    const tenders = drilldown.map(item => ({
-                                                                        tenderId: item.tenderId,
-                                                                        tenderNo: item.tenderNo ?? `Tender #${item.tenderId}`,
-                                                                        tenderName: item.tenderName ?? "Tender name unavailable",
-                                                                        value: item.value ?? 0,
-                                                                        date: item.completedAt ?? item.deadline ?? null,
-                                                                        status: item.status ?? null,
-                                                                    }));
+                                                                >
+                                                                    <div className="flex flex-wrap items-center justify-start gap-x-2 gap-y-1 text-left leading-tight">
+                                                                        <span>{row.label}</span>
+                                                                    </div>
+                                                                </TableCell>
+                                                                {row.data.map((val, j) => (
+                                                                    <TableCell key={j} className="text-center p-1.5">
+                                                                        {val !== null ? (
+                                                                            (() => {
+                                                                                const drilldown = row.drilldown[j] ?? [];
+                                                                                const tenders = drilldown.map(item => ({
+                                                                                    tenderId: item.tenderId,
+                                                                                    tenderNo: item.tenderNo ?? `Tender #${item.tenderId}`,
+                                                                                    tenderName: item.tenderName ?? "Tender name unavailable",
+                                                                                    value: item.value ?? 0,
+                                                                                    date: item.completedAt ?? item.deadline ?? null,
+                                                                                    status: item.status ?? null,
+                                                                                }));
 
-                                                                    return (
-                                                                        <ScoreDrilldownPopover
-                                                                            title={`${row.label} · ${formatLabel(STAGES[j])}`}
-                                                                            tenders={tenders}
-                                                                            trigger={
-                                                                                <div
-                                                                                    className={`
+                                                                                return (
+                                                                                    <ScoreDrilldownPopover
+                                                                                        title={`${row.label} · ${formatLabel(STAGES[j])}`}
+                                                                                        tenders={tenders}
+                                                                                        trigger={
+                                                                                            <div
+                                                                                                className={`
                                                                                     mx-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-sm font-bold
                                                                                     ${rowType === "success" ? "bg-emerald-100/70 text-emerald-700" : ""}
                                                                                     ${rowType === "completed" ? "bg-green-100/70 text-green-700" : ""}
@@ -716,28 +680,27 @@ const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
                                                                                     ${rowType === "destructive" ? "bg-destructive/10 text-destructive" : ""}
                                                                                     ${rowType === "default" ? "bg-muted text-muted-foreground" : ""}
                                                                                 `}
-                                                                                >
-                                                                                    {val}
-                                                                                </div>
-                                                                            }
-                                                                        />
-                                                                    );
-                                                                })()
-                                                            ) : (
-                                                                <span className="text-muted-foreground/20 text-xl">·</span>
-                                                            )}
-                                                        </TableCell>
-                                                    ))}
-                                                </TableRow>
-                                            );
-                                        })}
-
-                                    </TableBody>
-                                    </Table>
-                            </div>
-                        </div>
-                            </>
-                        )}
+                                                                                            >
+                                                                                                {val}
+                                                                                            </div>
+                                                                                        }
+                                                                                    />
+                                                                                );
+                                                                            })()
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground/20 text-xl">·</span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                ))}
+                                                            </TableRow>
+                                                        );
+                                                    })}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </CardContent>
                 </Card>

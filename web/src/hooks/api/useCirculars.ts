@@ -26,7 +26,6 @@ export const useActiveCirculars = () => {
     });
 };
 
-
 export const useCreateCircular = () => {
     const queryClient = useQueryClient();
 

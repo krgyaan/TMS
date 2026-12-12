@@ -5,9 +5,23 @@ import { TransportersService } from "@/modules/master/transporters/transporters.
 
 const CreateTransporterSchema = z.object({
     name: z.string().min(1, "Name is required").max(255, "Name cannot be longer than 255 characters"),
-    gstNo: z.string().max(15).optional().nullable().transform((v) => v || null),
-    phone: z.string().max(50).optional().nullable().transform((v) => v || null),
-    address: z.string().optional().nullable().transform((v) => v || null),
+    gstNo: z
+        .string()
+        .max(15)
+        .optional()
+        .nullable()
+        .transform(v => v || null),
+    phone: z
+        .string()
+        .max(50)
+        .optional()
+        .nullable()
+        .transform(v => v || null),
+    address: z
+        .string()
+        .optional()
+        .nullable()
+        .transform(v => v || null),
     status: z.boolean().optional().default(true),
 });
 
@@ -20,8 +34,8 @@ function parseIds(raw?: string): number[] {
     if (!raw) return [];
     return raw
         .split(",")
-        .map((s) => Number.parseInt(s.trim(), 10))
-        .filter((n) => Number.isFinite(n) && n > 0);
+        .map(s => Number.parseInt(s.trim(), 10))
+        .filter(n => Number.isFinite(n) && n > 0);
 }
 
 @Controller("transporters")

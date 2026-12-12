@@ -122,8 +122,6 @@ export interface RfqSentToOemRow {
     createdAt: string;
 }
 
-
-
 export interface OemPerformanceResponse {
     summary: OemSummary;
     notAllowedTenders: NotAllowedTenderRow[];

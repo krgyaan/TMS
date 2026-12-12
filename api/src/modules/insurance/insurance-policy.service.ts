@@ -594,7 +594,10 @@ export class InsurancePolicyService {
 
     /* ----------------------------- HELPERS ----------------------------- */
 
-    private toValues(dto: CreateInsurancePolicyDto | InsurancePayload, userId: number): {
+    private toValues(
+        dto: CreateInsurancePolicyDto | InsurancePayload,
+        userId: number
+    ): {
         insuranceType: string;
         policyNumber: string | null;
         insurerName: string | null;
@@ -623,7 +626,7 @@ export class InsurancePolicyService {
             location: dto.location ?? null,
             itemsCovered: dto.itemsCovered ?? null,
             lrCopy: dto.lrCopy == null ? null : Array.isArray(dto.lrCopy) ? dto.lrCopy : [dto.lrCopy],
-            projectId: "projectId" in dto ? dto.projectId ?? null : null,
+            projectId: "projectId" in dto ? (dto.projectId ?? null) : null,
             createdBy: userId,
         };
     }
@@ -675,13 +678,7 @@ export class InsurancePolicyService {
         const [row] = await this.db
             .select({ id: insurancePolicies.id })
             .from(insurancePolicies)
-            .where(
-                and(
-                    eq(insurancePolicies.projectId, projectId),
-                    eq(insurancePolicies.insuranceType, "WC"),
-                    gte(insurancePolicies.endDate, today)
-                )
-            )
+            .where(and(eq(insurancePolicies.projectId, projectId), eq(insurancePolicies.insuranceType, "WC"), gte(insurancePolicies.endDate, today)))
             .limit(1);
 
         return !!row;

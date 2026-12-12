@@ -28,14 +28,14 @@ export function LeadEnquiryView({ enquiry: manualEnquiry, enquiryId, isLoading: 
     const { data: locations = [] } = useLocations();
     const enquiry = manualEnquiry || queryData;
     const isLoading = manualLoading || queryLoading;
-    const locationName = enquiry?.locationCode
-        ? locations.find((l) => String(l.id) === enquiry.locationCode)?.name ?? enquiry.locationCode
-        : "—";
+    const locationName = enquiry?.locationCode ? (locations.find(l => String(l.id) === enquiry.locationCode)?.name ?? enquiry.locationCode) : "—";
 
     if (isLoading) {
         return (
             <Card className={className}>
-                <CardHeader><CardTitle>Enquiry Details</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>Enquiry Details</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-4">
                     {Array.from({ length: 8 }).map((_, i) => (
                         <Skeleton key={i} className="h-6 w-full" />
@@ -127,10 +127,14 @@ export function LeadEnquiryView({ enquiry: manualEnquiry, enquiryId, isLoading: 
                         {enquiry.notes && (
                             <>
                                 <TableRow className="bg-muted/50">
-                                    <TableCell colSpan={4} className="font-semibold text-sm">Notes</TableCell>
+                                    <TableCell colSpan={4} className="font-semibold text-sm">
+                                        Notes
+                                    </TableCell>
                                 </TableRow>
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-sm">{enquiry.notes}</TableCell>
+                                    <TableCell colSpan={4} className="text-sm">
+                                        {enquiry.notes}
+                                    </TableCell>
                                 </TableRow>
                             </>
                         )}
@@ -161,9 +165,7 @@ export function EnquiryDetailsSection({ enquiryId }: { enquiryId: number | null 
 }
 
 export function LeadEnquiriesSection({ leadId }: { leadId: number }) {
-    const { data: apiResponse, isLoading } = useLeadEnquiries(
-        { page: 1, limit: 50, leadId },
-    );
+    const { data: apiResponse, isLoading } = useLeadEnquiries({ page: 1, limit: 50, leadId });
 
     if (isLoading) {
         return <div className="flex items-center justify-center py-8 text-muted-foreground">Loading enquiries...</div>;
@@ -175,7 +177,7 @@ export function LeadEnquiriesSection({ leadId }: { leadId: number }) {
 
     return (
         <div className="space-y-4">
-            {apiResponse.data.map((enquiry) => (
+            {apiResponse.data.map(enquiry => (
                 <LeadEnquiryView key={enquiry.id} enquiry={enquiry} />
             ))}
         </div>
@@ -191,20 +193,24 @@ export default function LeadEnquiryShowPage() {
     const leadId = enquiry?.leadId ?? null;
     const stepStatuses = useLeadStepStatuses(leadId);
 
-    const steps = useMemo<StepConfig[]>(() => stepStatuses.map(s => ({
-        id: s.id,
-        label: s.label,
-        shortLabel: s.shortLabel,
-        stepNumber: s.stepNumber,
-        status: s.status,
-        hasData: s.hasData,
-        isLoading: s.isLoading,
-    })), [stepStatuses]);
+    const steps = useMemo<StepConfig[]>(
+        () =>
+            stepStatuses.map(s => ({
+                id: s.id,
+                label: s.label,
+                shortLabel: s.shortLabel,
+                stepNumber: s.stepNumber,
+                status: s.status,
+                hasData: s.hasData,
+                isLoading: s.isLoading,
+            })),
+        [stepStatuses]
+    );
 
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["enquiries"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -212,27 +218,30 @@ export default function LeadEnquiryShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map((s) => s.id))), [steps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map(s => s.id))), [steps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
-    const renderSectionContent = useCallback((stepId: string) => {
-        if (stepId === "enquiries") {
-            return <EnquiryDetailsSection enquiryId={enquiryId} />;
-        }
-        if (!leadId) {
-            return <div className="flex items-center justify-center py-8 text-muted-foreground">Loading...</div>;
-        }
-        switch (stepId) {
-            case "lead-details":
-                return <LeadDetailsSection leadId={leadId} />;
-            case "followups":
-                return <LeadFollowupViewPage source={{ sourceType: 'lead', sourceId: leadId }} />;
-            case "site-visits":
-                return <LeadSiteVisitsSection leadId={leadId} />;
-            default:
-                return null;
-        }
-    }, [leadId, enquiryId]);
+    const renderSectionContent = useCallback(
+        (stepId: string) => {
+            if (stepId === "enquiries") {
+                return <EnquiryDetailsSection enquiryId={enquiryId} />;
+            }
+            if (!leadId) {
+                return <div className="flex items-center justify-center py-8 text-muted-foreground">Loading...</div>;
+            }
+            switch (stepId) {
+                case "lead-details":
+                    return <LeadDetailsSection leadId={leadId} />;
+                case "followups":
+                    return <LeadFollowupViewPage source={{ sourceType: "lead", sourceId: leadId }} />;
+                case "site-visits":
+                    return <LeadSiteVisitsSection leadId={leadId} />;
+                default:
+                    return null;
+            }
+        },
+        [leadId, enquiryId]
+    );
 
     if (!enquiryId || isNaN(enquiryId)) {
         return (

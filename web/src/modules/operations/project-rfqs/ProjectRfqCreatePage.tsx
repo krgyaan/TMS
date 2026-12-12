@@ -1,20 +1,16 @@
-import { useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
-import { paths } from '@/app/routes/paths';
-import { useProjectOverview } from '@/hooks/api/useProjectDashboard';
-import {
-    useCreateProjectRfq,
-    useProjectRfqs,
-    useUpdateProjectRfq,
-} from '@/hooks/api/useProjectRfqs';
-import { RfqForm } from '@/modules/tendering/rfqs/components/RfqForm';
-import type { ProjectRfqContext } from '@/modules/tendering/rfqs/helpers/rfq.types';
+import { paths } from "@/app/routes/paths";
+import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { useCreateProjectRfq, useProjectRfqs, useUpdateProjectRfq } from "@/hooks/api/useProjectRfqs";
+import { RfqForm } from "@/modules/tendering/rfqs/components/RfqForm";
+import type { ProjectRfqContext } from "@/modules/tendering/rfqs/helpers/rfq.types";
 
 export default function ProjectRfqCreatePage() {
     const navigate = useNavigate();
@@ -35,7 +31,7 @@ export default function ProjectRfqCreatePage() {
             projectName: project.projectName ?? null,
             teamName: project.teamName ?? null,
             rfqs,
-            create: (payload) => createProjectRfq.mutateAsync(payload),
+            create: payload => createProjectRfq.mutateAsync(payload),
             update: (id, payload) => updateProjectRfq.mutateAsync({ id, data: payload }),
         };
     }, [projectId, overview?.project, rfqs, createProjectRfq, updateProjectRfq]);

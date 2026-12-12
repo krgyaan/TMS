@@ -44,18 +44,14 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
         defaultValues: { ...defaultValues, ...initialData },
     });
 
-    const {
-        fields: amendmentFields,
-        append: appendAmendment,
-        remove: removeAmendment,
-    } = useFieldArray({ control: form.control, name: "amendments" });
+    const { fields: amendmentFields, append: appendAmendment, remove: removeAmendment } = useFieldArray({ control: form.control, name: "amendments" });
 
     const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 7, true, 4000, formToApi.page7);
 
     const watchAmendmentNeeded = form.watch("oeWoAmendmentNeeded");
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -98,7 +94,7 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -108,13 +104,7 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                     </CardHeader>
                     <CardContent className="space-y-8">
                         <div className="max-w-xs">
-                            <SelectField
-                                control={form.control}
-                                name="oeWoAmendmentNeeded"
-                                label="Amendment Needed?"
-                                options={YES_NO_OPTIONS}
-                                placeholder="Select"
-                            />
+                            <SelectField control={form.control} name="oeWoAmendmentNeeded" label="Amendment Needed?" options={YES_NO_OPTIONS} placeholder="Select" />
                         </div>
 
                         <ConditionalSection show={watchAmendmentNeeded === "true"}>
@@ -129,55 +119,32 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                                         <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
                                             <div className="flex justify-between items-center">
                                                 <h4 className="font-semibold text-sm">Amendment #{index + 1}</h4>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    type="button"
-                                                    onClick={() => removeAmendment(index)}
-                                                    className="text-destructive h-8 w-8"
-                                                >
+                                                <Button variant="ghost" size="icon" type="button" onClick={() => removeAmendment(index)} className="text-destructive h-8 w-8">
                                                     <Trash2 className="h-4 w-4" />
                                                 </Button>
                                             </div>
 
                                             <div className="grid gap-4 md:grid-cols-6 items-start">
                                                 <FieldWrapper control={form.control} name={`amendments.${index}.pageNo`} label="Page Number">
-                                                    {(field) => <Input {...field} placeholder="e.g., 12" />}
+                                                    {field => <Input {...field} placeholder="e.g., 12" />}
                                                 </FieldWrapper>
                                                 <FieldWrapper control={form.control} name={`amendments.${index}.clauseNo`} label="Clause Number">
-                                                    {(field) => <Input {...field} placeholder="e.g., 5.1.a" />}
+                                                    {field => <Input {...field} placeholder="e.g., 5.1.a" />}
                                                 </FieldWrapper>
 
                                                 <div className="md:col-span-4 grid grid-cols-2 gap-4">
                                                     <FieldWrapper control={form.control} name={`amendments.${index}.currentStatement`} label="Current Statement in WO">
-                                                        {(field) => (
-                                                            <Textarea
-                                                                {...field}
-                                                                placeholder="Copy the exact text from the PO/WO..."
-                                                                rows={2}
-                                                            />
-                                                        )}
+                                                        {field => <Textarea {...field} placeholder="Copy the exact text from the PO/WO..." rows={2} />}
                                                     </FieldWrapper>
                                                     <FieldWrapper control={form.control} name={`amendments.${index}.correctedStatement`} label="Proposed Corrected Statement">
-                                                        {(field) => (
-                                                            <Textarea
-                                                                {...field}
-                                                                placeholder="How it should read after amendment..."
-                                                                rows={2}
-                                                            />
-                                                        )}
+                                                        {field => <Textarea {...field} placeholder="How it should read after amendment..." rows={2} />}
                                                     </FieldWrapper>
                                                 </div>
                                             </div>
                                         </div>
                                     ))}
 
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => appendAmendment(defaultAmendment)}
-                                        className="w-full border-dashed border-2 py-4"
-                                    >
+                                    <Button type="button" variant="outline" onClick={() => appendAmendment(defaultAmendment)} className="w-full border-dashed border-2 py-4">
                                         <Plus className="h-4 w-4 mr-2" />
                                         Add Another Amendment
                                     </Button>
@@ -198,13 +165,7 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                                             <Pen className="h-4 w-4 text-muted-foreground" />
                                             <h4 className="font-semibold text-sm">Digital Signature</h4>
                                         </div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="oeSignaturePrepared"
-                                            label="Signature Applied?"
-                                            options={YES_NO_OPTIONS}
-                                            placeholder="Select"
-                                        />
+                                        <SelectField control={form.control} name="oeSignaturePrepared" label="Signature Applied?" options={YES_NO_OPTIONS} placeholder="Select" />
                                     </div>
 
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/5">
@@ -225,7 +186,8 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                                 <Alert>
                                     <Info className="h-4 w-4" />
                                     <AlertDescription>
-                                        Upon submission, an authority letter will be automatically generated authorizing the TL to sign on behalf of the company for this specific project.
+                                        Upon submission, an authority letter will be automatically generated authorizing the TL to sign on behalf of the company for this specific
+                                        project.
                                     </AlertDescription>
                                 </Alert>
                             </div>

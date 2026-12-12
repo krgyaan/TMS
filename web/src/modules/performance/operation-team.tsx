@@ -1,7 +1,5 @@
 const OperationTteam = () => {
-    return (
-        <div>OperationTteam</div>
-    )
-}
+    return <div>OperationTteam</div>;
+};
 
-export default OperationTteam
+export default OperationTteam;

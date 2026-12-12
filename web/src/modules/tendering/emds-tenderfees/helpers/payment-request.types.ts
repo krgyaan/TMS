@@ -1,18 +1,18 @@
-import type { PaymentRequestFormValues, PaymentDetailsFormValues, OldEntryPaymentRequestFormValues, BiOtherThanTenderRequestFormValues } from './payment-request.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { PaymentRequestFormValues, PaymentDetailsFormValues, OldEntryPaymentRequestFormValues, BiOtherThanTenderRequestFormValues } from "./payment-request.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 /**
  * Props for EmdTenderFeeRequestForm component
  */
 export interface EmdTenderFeeRequestFormProps {
     tenderId: number;
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     existingData?: any; // TODO: Define proper type for existing payment request data
 }
 
 // Re-export form value types
 export type { PaymentRequestFormValues, PaymentDetailsFormValues };
-export type { OldEntryPaymentRequestFormValues, BiOtherThanTenderRequestFormValues } from './payment-request.schema';
+export type { OldEntryPaymentRequestFormValues, BiOtherThanTenderRequestFormValues } from "./payment-request.schema";
 
 // Backward-compatible aliases (deprecated - use new names)
 export type EmdRequestFormValues = PaymentRequestFormValues;
@@ -81,7 +81,7 @@ export type DashboardTab = "pending" | "sent" | "paid" | "rejected" | "returned"
 
 export type EmdDashboardFilters = {
     search?: string;
-    tab?: 'pending' | 'sent' | 'paid' | 'rejected' | 'returned' | 'fees' | 'others' | 'dnb';
+    tab?: "pending" | "sent" | "paid" | "rejected" | "returned" | "fees" | "others" | "dnb";
     userId?: number;
     teamId?: number;
     page?: number;
@@ -254,7 +254,7 @@ export interface SuretyBondDocumentsData {
     expiryDate: string | null;
     applicationNo: string | null;
     bondNo: string | null;
-    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondType: "OFFLINE" | "ONLINE" | null;
     bondStartDate: string | null;
     bondEndDate: string | null;
     bondValidity: number | null;

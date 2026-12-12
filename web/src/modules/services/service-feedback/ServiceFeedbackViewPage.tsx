@@ -49,7 +49,7 @@ export default function ServiceFeedbackViewPage() {
                     return null;
             }
         },
-        [feedback, complaint, conference, visitReport],
+        [feedback, complaint, conference, visitReport]
     );
 
     if (isFeedbackLoading) {

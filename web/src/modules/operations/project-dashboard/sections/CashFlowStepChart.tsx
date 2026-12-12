@@ -1,14 +1,6 @@
 import { formatINR } from "@/hooks/useINRFormatter";
 import React, { useMemo } from "react";
-import {
-    CartesianGrid,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const GRAPH_EVENT_TYPES = new Set([
     "emd_outflow",
@@ -49,7 +41,7 @@ const formatLakh = (value: number) => {
     return value < 0 ? `-₹${rounded}L` : `₹${rounded}L`;
 };
 
-const formatEventLabel = (eventType?: string) => EVENT_LABELS[eventType ?? ""] ?? (eventType ?? "Event");
+const formatEventLabel = (eventType?: string) => EVENT_LABELS[eventType ?? ""] ?? eventType ?? "Event";
 
 export interface CashFlowStepChartProps {
     cashFlows: Array<{
@@ -66,7 +58,7 @@ export interface CashFlowStepChartProps {
 export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows }) => {
     const chartData = useMemo(() => {
         const rows = (cashFlows ?? [])
-            .filter((row) => row?.eventType && GRAPH_EVENT_TYPES.has(row.eventType))
+            .filter(row => row?.eventType && GRAPH_EVENT_TYPES.has(row.eventType))
             .sort((a, b) => {
                 const aTime = new Date(a.createdAt ?? 0).getTime();
                 const bTime = new Date(b.createdAt ?? 0).getTime();
@@ -78,19 +70,16 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
         const firstDate = new Date(rows[0].createdAt ?? Date.now());
         let cumulative = 0;
 
-        return rows.map((row) => {
+        return rows.map(row => {
             const date = new Date(row.createdAt ?? Date.now());
-            const projectDay = Math.max(
-                0,
-                Math.floor((date.getTime() - firstDate.getTime()) / 86400000),
-            );
+            const projectDay = Math.max(0, Math.floor((date.getTime() - firstDate.getTime()) / 86400000));
 
             const eventAmount =
                 row.eventType === "gst_booked"
                     ? toNumber(row.gstAmount ?? row.amount)
                     : row.eventType === "tds_deducted"
-                        ? toNumber(row.tdsAmount ?? row.amount)
-                        : toNumber(row.amount);
+                      ? toNumber(row.tdsAmount ?? row.amount)
+                      : toNumber(row.amount);
 
             const signedAmount = row.direction === "inflow" ? eventAmount : -eventAmount;
             cumulative += signedAmount;
@@ -106,7 +95,7 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
 
     if (!chartData.length) return null;
 
-    const values = chartData.map((point) => point.cashFlow);
+    const values = chartData.map(point => point.cashFlow);
     const minValue = Math.min(0, ...values);
     const maxValue = Math.max(0, ...values);
     const padding = Math.max(100000, (maxValue - minValue || 100000) * 0.2);
@@ -118,7 +107,9 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
         return (
             <div className="border border-slate-600 bg-slate-900/95 px-3 py-2 text-sm text-slate-100 shadow-xl">
                 <div className="mb-1 text-slate-100">Day {point.projectDay}</div>
-                <div>{point.label}: {formatINR(point.delta)}</div>
+                <div>
+                    {point.label}: {formatINR(point.delta)}
+                </div>
             </div>
         );
     };
@@ -126,10 +117,7 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
     return (
         <div className="mt-4 h-[500px] w-full border border-border/60 bg-slate-950/20 p-2">
             <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                    data={chartData}
-                    margin={{ top: 18, right: 18, left: 48, bottom: 18 }}
-                >
+                <LineChart data={chartData} margin={{ top: 18, right: 18, left: 48, bottom: 18 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
 
                     <XAxis
@@ -152,7 +140,7 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
                     <YAxis
                         type="number"
                         domain={[Math.floor((minValue - padding) / 100000) * 100000, Math.ceil((maxValue + padding) / 100000) * 100000]}
-                        tickFormatter={(value) => formatLakh(Number(value))}
+                        tickFormatter={value => formatLakh(Number(value))}
                         tickLine={false}
                         axisLine={{ stroke: "rgba(148,163,184,0.4)" }}
                         tick={{ fill: "#cbd5e1", fontSize: 12 }}
@@ -166,10 +154,7 @@ export const CashFlowStepChart: React.FC<CashFlowStepChartProps> = ({ cashFlows 
                         }}
                     />
 
-                    <Tooltip
-                        cursor={{ stroke: "#fbbf24", strokeDasharray: "4 4" }}
-                        content={<CustomTooltip />}
-                    />
+                    <Tooltip cursor={{ stroke: "#fbbf24", strokeDasharray: "4 4" }} content={<CustomTooltip />} />
 
                     <Line
                         type="stepAfter"

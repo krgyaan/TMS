@@ -28,7 +28,12 @@ const HoldReleasedDialog = ({ row, open, onClose }: Props) => {
     }, [row, releasedAmount, releasedAt, updateMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Release Hold Amount</DialogTitle>
@@ -36,19 +41,23 @@ const HoldReleasedDialog = ({ row, open, onClose }: Props) => {
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
                         <div className="space-y-1">
                             <Label>Released Amount</Label>
-                            <Input type="number" step="0.01" value={releasedAmount} onChange={(e) => setReleasedAmount(e.target.value)} placeholder="0.00" />
+                            <Input type="number" step="0.01" value={releasedAmount} onChange={e => setReleasedAmount(e.target.value)} placeholder="0.00" />
                         </div>
                         <div className="space-y-1">
                             <Label>Released At</Label>
-                            <Input type="datetime-local" value={releasedAt} onChange={(e) => setReleasedAt(e.target.value)} />
+                            <Input type="datetime-local" value={releasedAt} onChange={e => setReleasedAt(e.target.value)} />
                         </div>
                     </div>
                 )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button onClick={handleSubmit} disabled={updateMutation.isPending}>
                         {updateMutation.isPending ? "Saving..." : "Record Release"}
                     </Button>

@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
 
 const CreateStatePage = () => {
     const navigate = useNavigate();
@@ -11,6 +11,6 @@ const CreateStatePage = () => {
     }, [navigate]);
 
     return null;
-}
+};
 
 export default CreateStatePage;

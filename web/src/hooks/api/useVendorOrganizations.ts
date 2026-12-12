@@ -43,7 +43,7 @@ export const useVendorOrganizationsPaginated = (params: VendorOrganizationListPa
     return useQuery<PaginatedResult<VendorOrganizationListItem>>({
         queryKey: [...vendorOrganizationsKey.paginated(), params],
         queryFn: () => vendorApi.getOrganizationsPaginated(params),
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
@@ -57,7 +57,7 @@ export const useVendorOrganization = (id: number | null) => {
 
 export const useVendorOrganizationWithRelations = (id: number | null) => {
     return useQuery({
-        queryKey: [...vendorOrganizationsKey.detail(id!), 'withRelations'],
+        queryKey: [...vendorOrganizationsKey.detail(id!), "withRelations"],
         queryFn: () => vendorApi.getOrganizationByIdWithRelations(id!),
         enabled: !!id,
     });
@@ -133,8 +133,7 @@ export const useCreateVendorOrganizationWithRelations = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (data: CreateVendorOrganizationWithRelationsDto) =>
-            vendorApi.createOrganizationWithRelations(data),
+        mutationFn: (data: CreateVendorOrganizationWithRelationsDto) => vendorApi.createOrganizationWithRelations(data),
         onSuccess: () => {
             queryClient.invalidateQueries({
                 queryKey: vendorOrganizationsKey.lists(),
@@ -145,9 +144,9 @@ export const useCreateVendorOrganizationWithRelations = () => {
             queryClient.invalidateQueries({
                 queryKey: vendorOrganizationsKey.paginated(),
             });
-            toast.success('Vendor Organization with relations created successfully');
+            toast.success("Vendor Organization with relations created successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -157,13 +156,7 @@ export const useUpdateVendorOrganizationWithRelations = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: UpdateVendorOrganizationWithRelationsDto;
-        }) => vendorApi.updateOrganizationWithRelations(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateVendorOrganizationWithRelationsDto }) => vendorApi.updateOrganizationWithRelations(id, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({
                 queryKey: vendorOrganizationsKey.lists(),
@@ -177,9 +170,9 @@ export const useUpdateVendorOrganizationWithRelations = () => {
             queryClient.invalidateQueries({
                 queryKey: vendorOrganizationsKey.detail(variables.id),
             });
-            toast.success('Vendor Organization with relations updated successfully');
+            toast.success("Vendor Organization with relations updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

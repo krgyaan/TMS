@@ -80,7 +80,7 @@ export const titleCaseStatus = (status: string) =>
     status
         .toLowerCase()
         .replaceAll("_", " ")
-        .replace(/\b\w/g, (char) => char.toUpperCase());
+        .replace(/\b\w/g, char => char.toUpperCase());
 
 export const formatStatusLabel = (status?: string | null, instrumentType?: string | null) => {
     if (!status) return "-";
@@ -108,6 +108,4 @@ export const formatInstrumentStatus = (instrument?: BiInstrumentRow | null) => {
 };
 
 export const pickInstrument = (row?: BiRequestRow | null): BiInstrumentRow | null =>
-    row?.instruments?.find((instrument) => instrument.instrumentType !== "Cheque")
-    ?? row?.instruments?.[0]
-    ?? null;
+    row?.instruments?.find(instrument => instrument.instrumentType !== "Cheque") ?? row?.instruments?.[0] ?? null;

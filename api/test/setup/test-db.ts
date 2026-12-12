@@ -1,6 +1,6 @@
-import { Pool } from 'pg';
-import { createPool, createDb, type DbInstance } from '@db';
-import { DRIZZLE, DB_POOL } from '@db/database.module';
+import { Pool } from "pg";
+import { createPool, createDb, type DbInstance } from "@db";
+import { DRIZZLE, DB_POOL } from "@db/database.module";
 
 /**
  * Test database utilities
@@ -16,7 +16,7 @@ export class TestDatabase {
     async init(): Promise<{ pool: Pool; db: DbInstance }> {
         const dbUrl = process.env.DATABASE_URL;
         if (!dbUrl) {
-            throw new Error('DATABASE_URL environment variable is required for tests');
+            throw new Error("DATABASE_URL environment variable is required for tests");
         }
 
         this.pool = createPool(dbUrl, 5, false);
@@ -30,7 +30,7 @@ export class TestDatabase {
      */
     getDb(): DbInstance {
         if (!this.db) {
-            throw new Error('Database not initialized. Call init() first.');
+            throw new Error("Database not initialized. Call init() first.");
         }
         return this.db;
     }
@@ -40,7 +40,7 @@ export class TestDatabase {
      */
     getPool(): Pool {
         if (!this.pool) {
-            throw new Error('Database pool not initialized. Call init() first.');
+            throw new Error("Database pool not initialized. Call init() first.");
         }
         return this.pool;
     }
@@ -62,7 +62,7 @@ export class TestDatabase {
      */
     async cleanup(tables: string[]): Promise<void> {
         if (!this.db) {
-            throw new Error('Database not initialized');
+            throw new Error("Database not initialized");
         }
 
         // Delete in reverse dependency order
@@ -76,7 +76,7 @@ export class TestDatabase {
      */
     async execute(sql: string): Promise<void> {
         if (!this.db) {
-            throw new Error('Database not initialized');
+            throw new Error("Database not initialized");
         }
         await this.db.execute(sql);
     }
@@ -92,7 +92,7 @@ export function getTestDatabaseProviders() {
             useFactory: () => {
                 const dbUrl = process.env.DATABASE_URL;
                 if (!dbUrl) {
-                    throw new Error('DATABASE_URL environment variable is required for tests');
+                    throw new Error("DATABASE_URL environment variable is required for tests");
                 }
                 return createPool(dbUrl, 5, false);
             },

@@ -96,7 +96,6 @@ type RfqDetails = {
         path: string;
         metadata: any;
     }>;
-
 };
 
 /**
@@ -118,7 +117,7 @@ export const responseStatuses = [
     { id: 2, name: "Product not available" },
     { id: 3, name: "OEM docs not provided" },
     { id: 4, name: "Not allowed by OEM" },
-    { id: 5, name: "Not Quoted by OEM" }
+    { id: 5, name: "Not Quoted by OEM" },
 ] as const;
 
 @Injectable()
@@ -144,7 +143,7 @@ export class RfqsService {
         const roleFilterConditions: any[] = [];
 
         if (user?.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -152,7 +151,7 @@ export class RfqsService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -244,7 +243,6 @@ export class RfqsService {
                     WHERE ${vendors.id} = ${rfqResponses.vendorId}
                     AND (${vendors.name} ILIKE ${searchStr} OR ${vendorOrganizations.name} ILIKE ${searchStr})
                 )`);
-                
             }
 
             conditions.push(sql`(${sql.join(searchConditions, sql` OR `)})`);
@@ -346,9 +344,7 @@ export class RfqsService {
 
             const data: RfqRow[] = rows.map(row => {
                 const vendorName = row.vendorName || null;
-                const responseStatusLabel = row.responseStatus
-                    ? responseStatuses.find(s => s.id === Number(row.responseStatus))?.name || "Awaiting Response"
-                    : "Awaiting Response";
+                const responseStatusLabel = row.responseStatus ? responseStatuses.find(s => s.id === Number(row.responseStatus))?.name || "Awaiting Response" : "Awaiting Response";
 
                 return {
                     tenderId: row.tenderId,
@@ -433,10 +429,7 @@ export class RfqsService {
                         .filter(id => Number.isInteger(id) && id > 0);
 
                     if (vendorOrganizationIds.length > 0) {
-                        fetchedVendorOrganizations = await this.db
-                            .select()
-                            .from(vendorOrganizations)
-                            .where(inArray(vendorOrganizations.id, vendorOrganizationIds));
+                        fetchedVendorOrganizations = await this.db.select().from(vendorOrganizations).where(inArray(vendorOrganizations.id, vendorOrganizationIds));
                     }
                 } else {
                     const orgIdsStr = row.vendorOrganizationIds || "";
@@ -446,10 +439,7 @@ export class RfqsService {
                         .filter(id => Number.isInteger(id) && id > 0);
 
                     if (vendorOrganizationIds.length > 0) {
-                        fetchedVendorOrganizations = await this.db
-                            .select()
-                            .from(vendorOrganizations)
-                            .where(inArray(vendorOrganizations.id, vendorOrganizationIds));
+                        fetchedVendorOrganizations = await this.db.select().from(vendorOrganizations).where(inArray(vendorOrganizations.id, vendorOrganizationIds));
                     }
                 }
 
@@ -480,22 +470,16 @@ export class RfqsService {
     }
 
     //TO DO : use this later -> still deciding how i am going to use it
-    private async getVendorOrgName(vendorId: number) : Promise<VendorOrganization | undefined> {
+    private async getVendorOrgName(vendorId: number): Promise<VendorOrganization | undefined> {
         //getting the orgId from our vendor ID
-        const [vendor] = await this.db
-            .select()
-            .from(vendors)
-            .where(eq(vendors.id, vendorId));
+        const [vendor] = await this.db.select().from(vendors).where(eq(vendors.id, vendorId));
 
         if (!vendor || vendor.orgId === null) {
             return undefined;
         }
 
-        const [org] = await this.db
-            .select()
-            .from(vendorOrganizations)
-            .where(eq(vendorOrganizations.id, vendor.orgId));
-        
+        const [org] = await this.db.select().from(vendorOrganizations).where(eq(vendorOrganizations.id, vendor.orgId));
+
         return org;
     }
 
@@ -510,19 +494,14 @@ export class RfqsService {
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
             inArray(tenderInfos.rfqRequired, ["yes", "Yes", "YES"]),
-            ...this.buildRoleFilterConditions(user, teamId),
+            ...this.buildRoleFilterConditions(user, teamId)
         );
 
         const lostIds = StatusCache.getIds("lost").filter(Boolean);
 
-        const notLost = lostIds.length > 0
-            ? notInArray(tenderInfos.status, lostIds)
-            : sql`1 = 1`;
+        const notLost = lostIds.length > 0 ? notInArray(tenderInfos.status, lostIds) : sql`1 = 1`;
 
-        const notTenderMissed = or(
-            ne(bidSubmissions.status, "Tender Missed"),
-            isNull(bidSubmissions.status)
-        );
+        const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status));
 
         const { rows } = await this.db.execute(sql`
             SELECT
@@ -559,11 +538,7 @@ export class RfqsService {
     }
 
     private buildDashboardConditions(user?: ValidatedUser, teamId?: number, tab?: string): any[] {
-        const baseConditions = [
-            TenderInfosService.getActiveCondition(),
-            TenderInfosService.getApprovedCondition(),
-            inArray(tenderInfos.rfqRequired, ["yes", "Yes", "YES"])
-        ];
+        const baseConditions = [TenderInfosService.getActiveCondition(), TenderInfosService.getApprovedCondition(), inArray(tenderInfos.rfqRequired, ["yes", "Yes", "YES"])];
 
         const roleFilterConditions = this.buildRoleFilterConditions(user, teamId);
         const conditions = [...baseConditions, ...roleFilterConditions];
@@ -601,32 +576,29 @@ export class RfqsService {
     async findResponseStatuses() {
         return {
             status: responseStatuses,
-            count: responseStatuses.length
+            count: responseStatuses.length,
         };
     }
 
-    private async getVendorOrganizations(
-        requestedOrganization: string | null,
-        requestedVendor: string | null = null
-    ): Promise<any[]> {
+    private async getVendorOrganizations(requestedOrganization: string | null, requestedVendor: string | null = null): Promise<any[]> {
         const orgIds = requestedOrganization
             ? requestedOrganization
-                .split(',')
-                .map(id => parseInt(id.trim(), 10))
-                .filter(id => !isNaN(id))
+                  .split(",")
+                  .map(id => parseInt(id.trim(), 10))
+                  .filter(id => !isNaN(id))
             : [];
 
         const vendorIds = requestedVendor
             ? requestedVendor
-                .split(',')
-                .map(id => parseInt(id.trim(), 10))
-                .filter(id => !isNaN(id))
+                  .split(",")
+                  .map(id => parseInt(id.trim(), 10))
+                  .filter(id => !isNaN(id))
             : [];
 
         if (orgIds.length === 0 && vendorIds.length === 0) return [];
 
         const conditions: SQL[] = [];
-        
+
         if (orgIds.length > 0) {
             conditions.push(inArray(vendorOrganizations.id, orgIds));
         }
@@ -634,9 +606,10 @@ export class RfqsService {
             conditions.push(inArray(vendors.id, vendorIds));
         }
 
-        const rawOrgData = await this.db.select({
+        const rawOrgData = await this.db
+            .select({
                 organization: vendorOrganizations,
-                vendor: vendors
+                vendor: vendors,
             })
             .from(vendorOrganizations)
             .leftJoin(vendors, eq(vendors.orgId, vendorOrganizations.id))
@@ -647,22 +620,22 @@ export class RfqsService {
             const org = row.organization;
             const vendor = row.vendor;
             if (!org) return;
-            
+
             if (!groupsMap.has(org.id)) {
                 groupsMap.set(org.id, {
                     organizationId: org.id,
                     organizationName: org.name,
-                    vendors: []
+                    vendors: [],
                 });
             }
-            
+
             if (vendor) {
                 const group = groupsMap.get(org.id);
                 if (!group.vendors.some((v: any) => v.id === vendor.id)) {
                     group.vendors.push({
                         id: vendor.id,
                         name: vendor.name,
-                        email: vendor.email
+                        email: vendor.email,
                     });
                 }
             }
@@ -684,9 +657,7 @@ export class RfqsService {
         const [rfqItemsData, rfqDocumentsData, tender, project, vendorOrganizations] = await Promise.all([
             this.db.select().from(rfqItems).where(eq(rfqItems.rfqId, id)),
             this.db.select().from(rfqDocuments).where(eq(rfqDocuments.rfqId, id)),
-            rfqRow.tenderId
-                ? this.db.select().from(tenderInfos).where(eq(tenderInfos.id, rfqRow.tenderId)).limit(1)
-                : Promise.resolve([]),
+            rfqRow.tenderId ? this.db.select().from(tenderInfos).where(eq(tenderInfos.id, rfqRow.tenderId)).limit(1) : Promise.resolve([]),
             rfqRow.projectId
                 ? this.db
                       .select({
@@ -699,7 +670,7 @@ export class RfqsService {
                       .where(eq(projects.id, rfqRow.projectId))
                       .limit(1)
                 : Promise.resolve([]),
-            this.getVendorOrganizations(rfqRow.requestedOrganization, rfqRow.requestedVendor)
+            this.getVendorOrganizations(rfqRow.requestedOrganization, rfqRow.requestedVendor),
         ]);
 
         return {
@@ -711,7 +682,6 @@ export class RfqsService {
             vendorOrganizations,
         } as RfqDetails;
     }
-
 
     // Updated findByTenderId
     async findByTenderId(tenderId: number): Promise<RfqDetails | null> {
@@ -824,14 +794,8 @@ export class RfqsService {
      * Resolve Item Master snapshots (code + HSN) for optional inventory links.
      * Item code and HSN are never taken from the client, mirroring WO BOQ.
      */
-    private async resolveInventoryItems(
-        items: Array<{ inventoryItemId?: number | null }>,
-    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
-        const ids = [...new Set(
-            items
-                .map(item => this.normalizeInventoryItemId(item.inventoryItemId))
-                .filter((id): id is number => id !== null),
-        )];
+    private async resolveInventoryItems(items: Array<{ inventoryItemId?: number | null }>): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(items.map(item => this.normalizeInventoryItemId(item.inventoryItemId)).filter((id): id is number => id !== null))];
         if (ids.length === 0) return new Map();
 
         const rows = await this.db
@@ -870,7 +834,7 @@ export class RfqsService {
                 items: data.items,
                 documents: data.documents,
             },
-            changedBy,
+            changedBy
         );
 
         // AUTO STATUS CHANGE: Update tender status to 4 (RFQ Sent) and track it
@@ -922,7 +886,7 @@ export class RfqsService {
                 items: data.items,
                 documents: data.documents,
             },
-            changedBy,
+            changedBy
         );
 
         this.handleProjectBackgroundOperations(project, rfqDetails, changedBy).catch(error => {
@@ -947,7 +911,7 @@ export class RfqsService {
             items: CreateRfqDto["items"];
             documents?: CreateRfqDto["documents"];
         },
-        createdBy: number,
+        createdBy: number
     ): Promise<RfqDetails> {
         const rfqData: NewRfq = {
             tenderId: data.tenderId ?? null,
@@ -1051,7 +1015,7 @@ export class RfqsService {
     private async handleProjectBackgroundOperations(
         project: { id: number; projectCode: string | null; projectName: string | null; teamName: string | null },
         rfqDetails: RfqDetails,
-        sentBy: number,
+        sentBy: number
     ): Promise<void> {
         await this.sendProjectRfqSentEmail(project, rfqDetails, sentBy);
     }
@@ -1143,11 +1107,7 @@ export class RfqsService {
      * change is rejected.
      */
     async updateForProject(id: number, data: UpdateRfqDto): Promise<RfqDetails> {
-        const [existing] = await this.db
-            .select({ id: rfqs.id, projectId: rfqs.projectId })
-            .from(rfqs)
-            .where(eq(rfqs.id, id))
-            .limit(1);
+        const [existing] = await this.db.select({ id: rfqs.id, projectId: rfqs.projectId }).from(rfqs).where(eq(rfqs.id, id)).limit(1);
 
         if (!existing) {
             throw new NotFoundException(`RFQ with ID ${id} not found`);
@@ -1170,13 +1130,10 @@ export class RfqsService {
                 ]);
 
                 const itemsChanged = data.items !== undefined && !this.sameRfqItems(existingItems, data.items);
-                const documentsChanged =
-                    data.documents !== undefined && !this.sameRfqDocuments(existingDocuments, data.documents);
+                const documentsChanged = data.documents !== undefined && !this.sameRfqDocuments(existingDocuments, data.documents);
 
                 if (itemsChanged || documentsChanged) {
-                    throw new ConflictException(
-                        "RFQ items and documents cannot be changed after a vendor response has been recorded.",
-                    );
+                    throw new ConflictException("RFQ items and documents cannot be changed after a vendor response has been recorded.");
                 }
 
                 // Unchanged: drop them so update() does not delete/re-insert rows.
@@ -1190,10 +1147,7 @@ export class RfqsService {
         return this.update(id, data);
     }
 
-    private sameRfqItems(
-        existing: Array<typeof rfqItems.$inferSelect>,
-        incoming: NonNullable<UpdateRfqDto["items"]>,
-    ): boolean {
+    private sameRfqItems(existing: Array<typeof rfqItems.$inferSelect>, incoming: NonNullable<UpdateRfqDto["items"]>): boolean {
         if (existing.length !== incoming.length) return false;
         const normalizeQty = (value: unknown) => (value === null || value === undefined ? "" : String(Number(value)));
         return existing.every((item, index) => {
@@ -1207,10 +1161,7 @@ export class RfqsService {
         });
     }
 
-    private sameRfqDocuments(
-        existing: Array<typeof rfqDocuments.$inferSelect>,
-        incoming: NonNullable<UpdateRfqDto["documents"]>,
-    ): boolean {
+    private sameRfqDocuments(existing: Array<typeof rfqDocuments.$inferSelect>, incoming: NonNullable<UpdateRfqDto["documents"]>): boolean {
         if (existing.length !== incoming.length) return false;
         return existing.every((doc, index) => {
             const next = incoming[index];
@@ -1224,7 +1175,6 @@ export class RfqsService {
             throw new NotFoundException(`RFQ with ID ${id} not found`);
         }
     }
-
 
     /**
      * Helper method to send email notifications
@@ -1443,7 +1393,7 @@ export class RfqsService {
     private async sendProjectRfqSentEmail(
         project: { id: number; projectCode: string | null; projectName: string | null; teamName: string | null },
         rfqDetails: RfqDetails,
-        sentBy: number,
+        sentBy: number
     ) {
         const recipients = await this.resolveRfqVendorRecipients(rfqDetails);
         if (!recipients) {
@@ -1461,9 +1411,7 @@ export class RfqsService {
         const [userProfile] = await this.db.select({ mobile: users.mobile }).from(users).where(eq(users.id, sentBy)).limit(1);
 
         // Resolve the numeric team id used by the email recipient resolver
-        const [team] = project.teamName
-            ? await this.db.select({ id: teams.id }).from(teams).where(eq(teams.name, project.teamName)).limit(1)
-            : [];
+        const [team] = project.teamName ? await this.db.select({ id: teams.id }).from(teams).where(eq(teams.name, project.teamName)).limit(1) : [];
 
         const dueDate = rfqDetails.dueDate
             ? new Date(rfqDetails.dueDate).toLocaleDateString("en-IN", {
@@ -1521,9 +1469,7 @@ export class RfqsService {
                 sender_email: sender.email,
             };
 
-            this.logger.log(
-                `sendProjectRfqSentEmail: projectId=${project.id}, rfqId=${rfqDetails.id}, orgId=${orgId} has ${attachmentFiles.length} attachment file(s)`,
-            );
+            this.logger.log(`sendProjectRfqSentEmail: projectId=${project.id}, rfqId=${rfqDetails.id}, orgId=${orgId} has ${attachmentFiles.length} attachment file(s)`);
 
             await this.emailService.send({
                 referenceType: "project",

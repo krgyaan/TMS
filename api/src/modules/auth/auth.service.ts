@@ -33,7 +33,7 @@ export type JwtPayload = {
     canSwitchTeams: boolean;
     iat?: number;
     exp?: number;
-    permissions : string[];
+    permissions: string[];
 };
 
 export type RefreshTokenPayload = {
@@ -89,7 +89,7 @@ export class AuthService {
     async getPermissionsWithId(id: number): Promise<UserWithRelations & { permissions: string[] }> {
         const user = await this.usersService.findDetailById(id);
         console.log("User fetched in getPermissionsWithId:", user);
-        
+
         if (!user) {
             throw new NotFoundException("User not found");
         }
@@ -192,7 +192,9 @@ export class AuthService {
 
         // Get all permissions (role + user overrides)
         const permissions = await this.permissionService.getUserPermissions(userId, authInfo?.roleId ?? null);
-        console.log(`[AuthService] issueSession(userId=${userId}) roleId=${authInfo?.roleId} permissions=${permissions.length} [${permissions.slice(0, 10).join(', ')}${permissions.length > 10 ? '...' : ''}]`);
+        console.log(
+            `[AuthService] issueSession(userId=${userId}) roleId=${authInfo?.roleId} permissions=${permissions.length} [${permissions.slice(0, 10).join(", ")}${permissions.length > 10 ? "..." : ""}]`
+        );
 
         // Update last login timestamp (fire-and-forget)
         await this.usersService.updateLastLogin(userId);
@@ -210,10 +212,7 @@ export class AuthService {
         };
 
         const accessToken = await this.jwtService.signAsync(payload);
-        const refreshToken = await this.jwtService.signAsync(
-            { sub: userId } as any,
-            { secret: this.config.jwtRefreshSecret, expiresIn: this.config.jwtRefreshExpiration } as any
-        );
+        const refreshToken = await this.jwtService.signAsync({ sub: userId } as any, { secret: this.config.jwtRefreshSecret, expiresIn: this.config.jwtRefreshExpiration } as any);
 
         return {
             accessToken,
@@ -239,9 +238,7 @@ export class AuthService {
         }
 
         // Invalidate any previous unused OTPs for this user
-        await this.db
-            .delete(passwordResetOtps)
-            .where(and(eq(passwordResetOtps.userId, user.id), eq(passwordResetOtps.used, false)));
+        await this.db.delete(passwordResetOtps).where(and(eq(passwordResetOtps.userId, user.id), eq(passwordResetOtps.used, false)));
 
         const otp = this.generateOtp();
         const expiresAt = new Date(Date.now() + this.RESET_OTP_TTL_MS);
@@ -262,9 +259,7 @@ export class AuthService {
         const senderIdStr = process.env.MAIL_SENDER_ID;
         const senderId = senderIdStr ? parseInt(senderIdStr, 10) : NaN;
 
-        const connection = !isNaN(senderId)
-            ? await this.googleService.getSanitizedGoogleConnection(senderId)
-            : null;
+        const connection = !isNaN(senderId) ? await this.googleService.getSanitizedGoogleConnection(senderId) : null;
 
         if (!connection) {
             // No system sender configured — log the OTP so the flow is still testable
@@ -300,14 +295,7 @@ export class AuthService {
         const [record] = await this.db
             .select()
             .from(passwordResetOtps)
-            .where(
-                and(
-                    eq(passwordResetOtps.userId, user.id),
-                    eq(passwordResetOtps.otp, otp),
-                    eq(passwordResetOtps.used, false),
-                    gt(passwordResetOtps.expiresAt, new Date())
-                )
-            )
+            .where(and(eq(passwordResetOtps.userId, user.id), eq(passwordResetOtps.otp, otp), eq(passwordResetOtps.used, false), gt(passwordResetOtps.expiresAt, new Date())))
             .orderBy(desc(passwordResetOtps.id))
             .limit(1);
 
@@ -317,10 +305,7 @@ export class AuthService {
 
         await this.db.update(passwordResetOtps).set({ used: true }).where(eq(passwordResetOtps.id, record.id));
 
-        const token = await this.jwtService.signAsync(
-            { userId: user.id, email: user.email, purpose: "password-reset" },
-            { secret: this.config.stateSecret, expiresIn: "5m" }
-        );
+        const token = await this.jwtService.signAsync({ userId: user.id, email: user.email, purpose: "password-reset" }, { secret: this.config.stateSecret, expiresIn: "5m" });
 
         return { token };
     }

@@ -71,10 +71,10 @@ export class UsersController {
         return this.usersService.findUsersByRole(roleId);
     }
 
-    @Get('of-ops')
-    async getUsersOfOps(@Query('team') team?: string) {
+    @Get("of-ops")
+    async getUsersOfOps(@Query("team") team?: string) {
         // If team is "undefined", "null", or empty string, treat as undefined
-        const isInvalid = !team || team === 'undefined' || team === 'null';
+        const isInvalid = !team || team === "undefined" || team === "null";
         const teamId = isInvalid ? undefined : parseInt(team, 10);
 
         // Final sanity check: if the string was something like "abc", parseInt returns NaN

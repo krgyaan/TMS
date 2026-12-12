@@ -1,18 +1,13 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { sql, desc, eq, and, gte } from 'drizzle-orm';
-import type { DbInstance } from '@/db';
-import { DRIZZLE } from '@/db/database.module';
-import type IORedis from 'ioredis';
-import { claudeTokenUsage } from '@/db/schemas/shared/claude-token-usage.schema';
-import { users } from '@/db/schemas/auth/users.schema';
-import {
-    calculateClaudeCostUsd,
-    CLAUDE_PRICING,
-    DEFAULT_ROLE1_MODEL,
-    DEFAULT_ROLE2_MODEL,
-} from '@/config/claude-pricing.config';
-import * as crypto from 'crypto';
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { sql, desc, eq, and, gte } from "drizzle-orm";
+import type { DbInstance } from "@/db";
+import { DRIZZLE } from "@/db/database.module";
+import type IORedis from "ioredis";
+import { claudeTokenUsage } from "@/db/schemas/shared/claude-token-usage.schema";
+import { users } from "@/db/schemas/auth/users.schema";
+import { calculateClaudeCostUsd, CLAUDE_PRICING, DEFAULT_ROLE1_MODEL, DEFAULT_ROLE2_MODEL } from "@/config/claude-pricing.config";
+import * as crypto from "crypto";
 
 export interface StageUsageDetail {
     call_type: string;
@@ -100,7 +95,7 @@ export interface CurrencyMeta {
     usdToInrRateAsOf: string;
 }
 
-const TPM_ZSET_KEY = 'claude:tpm:zset';
+const TPM_ZSET_KEY = "claude:tpm:zset";
 const TPM_WINDOW_MS = 60 * 1000; // 60 seconds
 const TPM_KEY_EXPIRE_SECONDS = 7200; // 2 hours backstop TTL
 
@@ -113,8 +108,8 @@ export class ClaudeUsageService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        @Inject('REDIS_CONNECTION') private readonly redis: IORedis | null,
-        private readonly configService: ConfigService,
+        @Inject("REDIS_CONNECTION") private readonly redis: IORedis | null,
+        private readonly configService: ConfigService
     ) {}
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -127,8 +122,8 @@ export class ClaudeUsageService {
      * every conversion so a stale rate is never mistaken for a live one.
      */
     private getCurrencyMeta(): CurrencyMeta {
-        const usdToInrRate = this.configService.get<number>('currency.usdToInrRate') ?? 94.83;
-        const usdToInrRateAsOf = this.configService.get<string>('currency.usdToInrRateAsOf') ?? 'unknown';
+        const usdToInrRate = this.configService.get<number>("currency.usdToInrRate") ?? 94.83;
+        const usdToInrRateAsOf = this.configService.get<string>("currency.usdToInrRateAsOf") ?? "unknown";
         return { usdToInrRate, usdToInrRateAsOf };
     }
 
@@ -154,7 +149,7 @@ export class ClaudeUsageService {
         const entryId = crypto.randomUUID();
         const member = `${now}:${tokens}:${entryId}`;
 
-        if (this.redis && this.redis.status === 'ready') {
+        if (this.redis && this.redis.status === "ready") {
             try {
                 const pipe = this.redis.pipeline();
                 pipe.zadd(TPM_ZSET_KEY, now, member);
@@ -168,7 +163,7 @@ export class ClaudeUsageService {
         }
 
         // In-memory sliding window fallback
-        this.memoryTpmEntries = this.memoryTpmEntries.filter((e) => e.timestamp > cutoff);
+        this.memoryTpmEntries = this.memoryTpmEntries.filter(e => e.timestamp > cutoff);
         this.memoryTpmEntries.push({ timestamp: now, tokens, id: entryId });
     }
 
@@ -182,13 +177,13 @@ export class ClaudeUsageService {
         const now = Date.now();
         const cutoff = now - TPM_WINDOW_MS;
 
-        if (this.redis && this.redis.status === 'ready') {
+        if (this.redis && this.redis.status === "ready") {
             try {
                 await this.redis.zremrangebyscore(TPM_ZSET_KEY, 0, cutoff);
                 const entries = await this.redis.zrangebyscore(TPM_ZSET_KEY, cutoff, now);
                 let sumTokens = 0;
                 for (const item of entries) {
-                    const parts = item.split(':');
+                    const parts = item.split(":");
                     if (parts.length >= 2) {
                         const count = parseInt(parts[1], 10);
                         if (!isNaN(count)) sumTokens += count;
@@ -201,7 +196,7 @@ export class ClaudeUsageService {
         }
 
         // In-memory fallback
-        this.memoryTpmEntries = this.memoryTpmEntries.filter((e) => e.timestamp > cutoff);
+        this.memoryTpmEntries = this.memoryTpmEntries.filter(e => e.timestamp > cutoff);
         return this.memoryTpmEntries.reduce((sum, e) => sum + e.tokens, 0);
     }
 
@@ -221,12 +216,12 @@ export class ClaudeUsageService {
         const stages = usage.stages;
         const insertedRows: Array<typeof claudeTokenUsage.$inferInsert> = [];
 
-        if (stages && typeof stages === 'object') {
+        if (stages && typeof stages === "object") {
             for (const [stageKey, stageData] of Object.entries(stages)) {
                 const stageTokens = stageData.total_tokens ?? 0;
                 if (stageTokens <= 0 && !stageData.calls_count) continue;
 
-                const model = stageData.model || (stageKey === 'ambiguity_resolution' ? DEFAULT_ROLE2_MODEL : DEFAULT_ROLE1_MODEL);
+                const model = stageData.model || (stageKey === "ambiguity_resolution" ? DEFAULT_ROLE2_MODEL : DEFAULT_ROLE1_MODEL);
                 const cost =
                     stageData.estimated_cost_usd != null && stageData.estimated_cost_usd > 0
                         ? stageData.estimated_cost_usd
@@ -274,7 +269,7 @@ export class ClaudeUsageService {
                 userId: userId ?? null,
                 tenderId: tenderId ?? null,
                 jobId: jobId ?? null,
-                callType: 'main_extraction',
+                callType: "main_extraction",
                 model,
                 inputTokens: usage.input_tokens ?? 0,
                 outputTokens: usage.output_tokens ?? 0,
@@ -289,19 +284,17 @@ export class ClaudeUsageService {
         // Persist to Postgres database via Drizzle
         try {
             await this.db.insert(claudeTokenUsage).values(insertedRows);
-            this.logger.log(
-                `Recorded ${insertedRows.length} Claude token usage row(s) for tender ${tenderId}, user ${userId}`,
-            );
+            this.logger.log(`Recorded ${insertedRows.length} Claude token usage row(s) for tender ${tenderId}, user ${userId}`);
         } catch (dbErr: unknown) {
             const underlyingError = (dbErr as any)?.cause?.message || (dbErr as Error).message || String(dbErr);
             const fallbackUsagePayload = {
-                tag: 'CLAUDE_USAGE_FALLBACK_RECOVERY',
+                tag: "CLAUDE_USAGE_FALLBACK_RECOVERY",
                 tenderId: tenderId ?? null,
                 jobId: jobId ?? null,
                 userId: userId ?? null,
                 failureTimestamp: new Date().toISOString(),
                 error: underlyingError,
-                records: insertedRows.map((row) => ({
+                records: insertedRows.map(row => ({
                     tenderId: row.tenderId,
                     userId: row.userId,
                     jobId: row.jobId,
@@ -317,19 +310,16 @@ export class ClaudeUsageService {
                 })),
             };
 
-            this.logger.error(
-                `[CLAUDE_USAGE_FALLBACK_RECOVERY] Failed to insert claude_token_usage: ${JSON.stringify(fallbackUsagePayload)}`,
-                {
-                    event_type: 'claude_usage_save',
-                    action: 'save_failure_fallback_logged',
-                    tenderId,
-                    jobId,
-                    userId,
-                    error: underlyingError,
-                    stack: (dbErr as Error).stack,
-                    fallbackUsagePayload,
-                },
-            );
+            this.logger.error(`[CLAUDE_USAGE_FALLBACK_RECOVERY] Failed to insert claude_token_usage: ${JSON.stringify(fallbackUsagePayload)}`, {
+                event_type: "claude_usage_save",
+                action: "save_failure_fallback_logged",
+                tenderId,
+                jobId,
+                userId,
+                error: underlyingError,
+                stack: (dbErr as Error).stack,
+                fallbackUsagePayload,
+            });
         }
 
         // Update real-time sliding window TPM for each stage's tokens
@@ -341,7 +331,6 @@ export class ClaudeUsageService {
                 await this.recordTpmEntry(toks);
             }
         }
-
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -359,11 +348,11 @@ export class ClaudeUsageService {
         ]);
 
         this.logger.log(
-            `[CURRENCY] Claude telemetry cost converted using USD->INR rate ${currencyMeta.usdToInrRate} (as of ${currencyMeta.usdToInrRateAsOf}). Update USD_TO_INR_RATE periodically.`,
+            `[CURRENCY] Claude telemetry cost converted using USD->INR rate ${currencyMeta.usdToInrRate} (as of ${currencyMeta.usdToInrRateAsOf}). Update USD_TO_INR_RATE periodically.`
         );
 
         return {
-            status: 'ok',
+            status: "ok",
             summary: {
                 currentTpm,
                 peakTpm: statsRes.peakTpm,
@@ -411,10 +400,7 @@ export class ClaudeUsageService {
                 peakTpm: 0,
             };
         } catch (err: unknown) {
-            this.logger.error(
-                `Failed to query aggregate Claude stats: ${(err as Error).message}`,
-                (err as Error).stack,
-            );
+            this.logger.error(`Failed to query aggregate Claude stats: ${(err as Error).message}`, (err as Error).stack);
             return {
                 totalTokens: 0,
                 inputTokens: 0,
@@ -463,7 +449,7 @@ export class ClaudeUsageService {
                 const key = d.toISOString().slice(0, 16);
                 const entry = map.get(key) || { tokens: 0, inputTokens: 0, outputTokens: 0, requests: 0 };
                 timeline.push({
-                    minute: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    minute: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                     timestamp: d.getTime(),
                     tokens: entry.tokens,
                     inputTokens: entry.inputTokens,
@@ -472,14 +458,11 @@ export class ClaudeUsageService {
                 });
             }
         } catch (err: unknown) {
-            this.logger.error(
-                `Failed to query minute timeline for Claude usage: ${(err as Error).message}`,
-                (err as Error).stack,
-            );
+            this.logger.error(`Failed to query minute timeline for Claude usage: ${(err as Error).message}`, (err as Error).stack);
             for (let i = minutes - 1; i >= 0; i--) {
                 const d = new Date(now.getTime() - i * 60 * 1000);
                 timeline.push({
-                    minute: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    minute: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                     timestamp: d.getTime(),
                     tokens: 0,
                     inputTokens: 0,
@@ -511,7 +494,7 @@ export class ClaudeUsageService {
                 ORDER BY total_tokens DESC
             `);
 
-            return ((res.rows as Array<Record<string, unknown>>) || []).map((row) => {
+            return ((res.rows as Array<Record<string, unknown>>) || []).map(row => {
                 const estimatedCostUsd = Number(parseFloat(String(row.estimated_cost_usd || 0)).toFixed(4));
                 return {
                     userId: Number(row.user_id || 0),
@@ -527,10 +510,7 @@ export class ClaudeUsageService {
                 };
             });
         } catch (err: unknown) {
-            this.logger.error(
-                `Failed to query Claude user breakdown: ${(err as Error).message}`,
-                (err as Error).stack,
-            );
+            this.logger.error(`Failed to query Claude user breakdown: ${(err as Error).message}`, (err as Error).stack);
             return [];
         }
     }
@@ -558,7 +538,7 @@ export class ClaudeUsageService {
                 LIMIT ${limit}
             `);
 
-            return ((res.rows as Array<Record<string, unknown>>) || []).map((row) => {
+            return ((res.rows as Array<Record<string, unknown>>) || []).map(row => {
                 const estimatedCostUsd = Number(parseFloat(String(row.estimated_cost_usd || 0)).toFixed(4));
                 return {
                     id: Number(row.id),
@@ -577,10 +557,7 @@ export class ClaudeUsageService {
                 };
             });
         } catch (err: unknown) {
-            this.logger.error(
-                `Failed to query recent Claude calls: ${(err as Error).message}`,
-                (err as Error).stack,
-            );
+            this.logger.error(`Failed to query recent Claude calls: ${(err as Error).message}`, (err as Error).stack);
             return [];
         }
     }
@@ -589,7 +566,7 @@ export class ClaudeUsageService {
     // NEW REQUIREMENT: PER-TENDER BREAKDOWN (Grouped by tender_id)
     // ─────────────────────────────────────────────────────────────────────────
 
-    async getTendersBreakdown(sortBy: 'cost' | 'tokens' | 'recent' = 'cost'): Promise<TenderBreakdownItem[]> {
+    async getTendersBreakdown(sortBy: "cost" | "tokens" | "recent" = "cost"): Promise<TenderBreakdownItem[]> {
         const currencyMeta = this.getCurrencyMeta();
         try {
             // First fetch all calls ordered by tender with tender info joined
@@ -666,9 +643,9 @@ export class ClaudeUsageService {
             const list = Array.from(grouped.values());
 
             // Sort
-            if (sortBy === 'tokens') {
+            if (sortBy === "tokens") {
                 list.sort((a, b) => b.totalTokens - a.totalTokens);
-            } else if (sortBy === 'recent') {
+            } else if (sortBy === "recent") {
                 list.sort((a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime());
             } else {
                 // Default: cost

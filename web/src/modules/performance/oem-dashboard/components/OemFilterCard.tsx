@@ -19,12 +19,7 @@ export default function OemFilterCard({ oemOptions, selectedOemId, onSelectOem, 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="space-y-2">
                 <label className="text-sm font-medium">Select OEM</label>
-                <Combobox
-                    value={selectedOemId ? selectedOemId.toString() : ""}
-                    onChange={v => onSelectOem(v ? Number(v) : null)}
-                    options={oemOptions}
-                    placeholder="Select OEM"
-                />
+                <Combobox value={selectedOemId ? selectedOemId.toString() : ""} onChange={v => onSelectOem(v ? Number(v) : null)} options={oemOptions} placeholder="Select OEM" />
             </div>
             <div className="space-y-2">
                 <label className="text-sm font-medium">From Date</label>

@@ -1,23 +1,10 @@
 import { useEffect, useState } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
     APPLIANCE_CLEANING_FREQUENCIES,
@@ -72,14 +59,7 @@ interface ModalsProps {
     mutations: ReturnType<typeof import("../useOfficeInventory").useOfficeInventoryMutations>;
 }
 
-export function OfficeInventoryModals({
-    modal,
-    onClose,
-    items,
-    equipment,
-    appliances,
-    mutations,
-}: ModalsProps) {
+export function OfficeInventoryModals({ modal, onClose, items, equipment, appliances, mutations }: ModalsProps) {
     // --- Item form ---
     const [itemCategory, setItemCategory] = useState<ItemCategory>("Housekeeping");
     const [itemCode, setItemCode] = useState("");
@@ -179,15 +159,7 @@ export function OfficeInventoryModals({
         } else if (modal.type === "purchase") {
             const e = modal.editing;
             setPDate(e?.purchaseDate?.slice(0, 10) || todayIso());
-            setPItemId(
-                e
-                    ? String(e.itemId)
-                    : modal.presetItemId
-                      ? String(modal.presetItemId)
-                      : items[0]
-                        ? String(items[0].id)
-                        : ""
-            );
+            setPItemId(e ? String(e.itemId) : modal.presetItemId ? String(modal.presetItemId) : items[0] ? String(items[0].id) : "");
             setPQty(e ? String(e.qtyPurchased) : "");
             setPRate(e ? String(e.rate) : "");
             setPSupplier(e?.supplier || "");
@@ -195,15 +167,7 @@ export function OfficeInventoryModals({
         } else if (modal.type === "consumption") {
             const e = modal.editing;
             setCDate(e?.consumptionDate?.slice(0, 10) || todayIso());
-            setCItemId(
-                e
-                    ? String(e.itemId)
-                    : modal.presetItemId
-                      ? String(modal.presetItemId)
-                      : items[0]
-                        ? String(items[0].id)
-                        : ""
-            );
+            setCItemId(e ? String(e.itemId) : modal.presetItemId ? String(modal.presetItemId) : items[0] ? String(items[0].id) : "");
             setCQty(e ? String(e.qtyIssued) : "");
             setCIssuedTo(e?.issuedTo || "");
             setCNotes(e?.notes || "");
@@ -325,15 +289,8 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "item"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "item" && modal.editing
-                                ? `Edit Item (${modal.editing.itemCode})`
-                                : "Add Inventory Item"}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Item code follows HK / PN / ST numbering automatically and can be
-                            customized.
-                        </DialogDescription>
+                        <DialogTitle>{modal.type === "item" && modal.editing ? `Edit Item (${modal.editing.itemCode})` : "Add Inventory Item"}</DialogTitle>
+                        <DialogDescription>Item code follows HK / PN / ST numbering automatically and can be customized.</DialogDescription>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -361,10 +318,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Category *</Label>
-                                <Select
-                                    value={itemCategory}
-                                    onValueChange={v => handleItemCategoryChange(v as ItemCategory)}
-                                >
+                                <Select value={itemCategory} onValueChange={v => handleItemCategoryChange(v as ItemCategory)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -379,72 +333,35 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Item Code *</Label>
-                                <Input
-                                    className="font-mono"
-                                    value={itemCode}
-                                    onChange={e => setItemCode(e.target.value)}
-                                    placeholder="HK-001"
-                                    required
-                                />
+                                <Input className="font-mono" value={itemCode} onChange={e => setItemCode(e.target.value)} placeholder="HK-001" required />
                             </div>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                             <div className="col-span-2 space-y-1">
                                 <Label>Item Name *</Label>
-                                <Input
-                                    value={itemName}
-                                    onChange={e => setItemName(e.target.value)}
-                                    placeholder="e.g. Floor Cleaner (5L)"
-                                    required
-                                />
+                                <Input value={itemName} onChange={e => setItemName(e.target.value)} placeholder="e.g. Floor Cleaner (5L)" required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Unit *</Label>
-                                <Input
-                                    value={itemUnit}
-                                    onChange={e => setItemUnit(e.target.value)}
-                                    placeholder="Bottle / Packet"
-                                    required
-                                />
+                                <Input value={itemUnit} onChange={e => setItemUnit(e.target.value)} placeholder="Bottle / Packet" required />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Minimum Stock Level</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={itemMinStock}
-                                    onChange={e => setItemMinStock(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0" step="0.01" value={itemMinStock} onChange={e => setItemMinStock(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Opening Stock</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={itemOpening}
-                                    onChange={e => setItemOpening(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0" step="0.01" value={itemOpening} onChange={e => setItemOpening(e.target.value)} required />
                             </div>
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    mutations.createItem.isPending || mutations.updateItem.isPending
-                                }
-                            >
-                                {modal.type === "item" && modal.editing
-                                    ? "Save Changes"
-                                    : "Add Item"}
+                            <Button type="submit" disabled={mutations.createItem.isPending || mutations.updateItem.isPending}>
+                                {modal.type === "item" && modal.editing ? "Save Changes" : "Add Item"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -464,9 +381,7 @@ export function OfficeInventoryModals({
                             </DialogHeader>
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div className="rounded-md border bg-muted/30 p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Current Stock
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Current Stock</div>
                                     <div className="mt-0.5 text-lg font-bold tabular-nums">
                                         {formatQty(modal.item.currentStock)} {modal.item.unit}
                                     </div>
@@ -474,48 +389,24 @@ export function OfficeInventoryModals({
                                 <div className="rounded-md border bg-muted/30 p-3">
                                     <div className="text-xs text-muted-foreground">Status</div>
                                     <div className="mt-1">
-                                        <Badge
-                                            variant={
-                                                modal.item.status === "LOW STOCK"
-                                                    ? "destructive"
-                                                    : "secondary"
-                                            }
-                                        >
-                                            {modal.item.status}
-                                        </Badge>
+                                        <Badge variant={modal.item.status === "LOW STOCK" ? "destructive" : "secondary"}>{modal.item.status}</Badge>
                                     </div>
                                 </div>
                                 <div className="rounded-md border p-2.5">
-                                    <div className="text-xs text-muted-foreground">
-                                        Opening Stock
-                                    </div>
-                                    <div className="font-semibold tabular-nums">
-                                        {formatQty(modal.item.openingStock)}
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Opening Stock</div>
+                                    <div className="font-semibold tabular-nums">{formatQty(modal.item.openingStock)}</div>
                                 </div>
                                 <div className="rounded-md border p-2.5">
-                                    <div className="text-xs text-muted-foreground">
-                                        Min Stock Level
-                                    </div>
-                                    <div className="font-semibold tabular-nums">
-                                        {formatQty(modal.item.minStockLevel)}
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Min Stock Level</div>
+                                    <div className="font-semibold tabular-nums">{formatQty(modal.item.minStockLevel)}</div>
                                 </div>
                                 <div className="rounded-md border p-2.5">
-                                    <div className="text-xs text-muted-foreground">
-                                        Total Purchased
-                                    </div>
-                                    <div className="font-semibold tabular-nums">
-                                        +{formatQty(modal.item.totalPurchased)}
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Total Purchased</div>
+                                    <div className="font-semibold tabular-nums">+{formatQty(modal.item.totalPurchased)}</div>
                                 </div>
                                 <div className="rounded-md border p-2.5">
-                                    <div className="text-xs text-muted-foreground">
-                                        Total Consumed
-                                    </div>
-                                    <div className="font-semibold tabular-nums">
-                                        -{formatQty(modal.item.totalConsumed)}
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Total Consumed</div>
+                                    <div className="font-semibold tabular-nums">-{formatQty(modal.item.totalConsumed)}</div>
                                 </div>
                             </div>
                             <DialogFooter>
@@ -530,11 +421,7 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "purchase"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "purchase" && modal.editing
-                                ? "Edit Purchase Entry"
-                                : "Log Purchase"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "purchase" && modal.editing ? "Edit Purchase Entry" : "Log Purchase"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -563,12 +450,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Date *</Label>
-                                <Input
-                                    type="date"
-                                    value={pDate}
-                                    onChange={e => setPDate(e.target.value)}
-                                    required
-                                />
+                                <Input type="date" value={pDate} onChange={e => setPDate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Item *</Label>
@@ -589,65 +471,31 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
                                 <Label>Qty Purchased *</Label>
-                                <Input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={pQty}
-                                    onChange={e => setPQty(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0.01" step="0.01" value={pQty} onChange={e => setPQty(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Rate (₹) *</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={pRate}
-                                    onChange={e => setPRate(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0" step="0.01" value={pRate} onChange={e => setPRate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Amount (Auto)</Label>
-                                <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm font-semibold tabular-nums">
-                                    {formatINR(purchaseAmountPreview)}
-                                </div>
+                                <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm font-semibold tabular-nums">{formatINR(purchaseAmountPreview)}</div>
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Supplier / Vendor</Label>
-                            <Input
-                                value={pSupplier}
-                                onChange={e => setPSupplier(e.target.value)}
-                                placeholder="e.g. CleanKart Supplies"
-                            />
+                            <Input value={pSupplier} onChange={e => setPSupplier(e.target.value)} placeholder="e.g. CleanKart Supplies" />
                         </div>
                         <div className="space-y-1">
                             <Label>Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={pNotes}
-                                onChange={e => setPNotes(e.target.value)}
-                                placeholder="Invoice no. or remarks"
-                            />
+                            <Textarea rows={2} value={pNotes} onChange={e => setPNotes(e.target.value)} placeholder="Invoice no. or remarks" />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    !pItemId ||
-                                    mutations.createPurchase.isPending ||
-                                    mutations.updatePurchase.isPending
-                                }
-                            >
-                                {modal.type === "purchase" && modal.editing
-                                    ? "Save Changes"
-                                    : "Log Purchase"}
+                            <Button type="submit" disabled={!pItemId || mutations.createPurchase.isPending || mutations.updatePurchase.isPending}>
+                                {modal.type === "purchase" && modal.editing ? "Save Changes" : "Log Purchase"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -658,11 +506,7 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "consumption"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "consumption" && modal.editing
-                                ? "Edit Consumption Entry"
-                                : "Log Consumption / Issue"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "consumption" && modal.editing ? "Edit Consumption Entry" : "Log Consumption / Issue"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -690,12 +534,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Date *</Label>
-                                <Input
-                                    type="date"
-                                    value={cDate}
-                                    onChange={e => setCDate(e.target.value)}
-                                    required
-                                />
+                                <Input type="date" value={cDate} onChange={e => setCDate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Item *</Label>
@@ -706,8 +545,7 @@ export function OfficeInventoryModals({
                                     <SelectContent>
                                         {items.map(i => (
                                             <SelectItem key={i.id} value={String(i.id)}>
-                                                {i.itemCode} — {i.itemName} (Stock:{" "}
-                                                {formatQty(i.currentStock)})
+                                                {i.itemCode} — {i.itemName} (Stock: {formatQty(i.currentStock)})
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -720,52 +558,27 @@ export function OfficeInventoryModals({
                                     Qty Issued *{" "}
                                     {selectedConsumeItem && (
                                         <span className="text-xs font-normal text-muted-foreground">
-                                            (Avail: {formatQty(selectedConsumeItem.currentStock)}{" "}
-                                            {selectedConsumeItem.unit})
+                                            (Avail: {formatQty(selectedConsumeItem.currentStock)} {selectedConsumeItem.unit})
                                         </span>
                                     )}
                                 </Label>
-                                <Input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={cQty}
-                                    onChange={e => setCQty(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0.01" step="0.01" value={cQty} onChange={e => setCQty(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Issued To / Department</Label>
-                                <Input
-                                    value={cIssuedTo}
-                                    onChange={e => setCIssuedTo(e.target.value)}
-                                    placeholder="e.g. Pantry / Admin / Housekeeping"
-                                />
+                                <Input value={cIssuedTo} onChange={e => setCIssuedTo(e.target.value)} placeholder="e.g. Pantry / Admin / Housekeeping" />
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={cNotes}
-                                onChange={e => setCNotes(e.target.value)}
-                            />
+                            <Textarea rows={2} value={cNotes} onChange={e => setCNotes(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    !cItemId ||
-                                    mutations.createConsumption.isPending ||
-                                    mutations.updateConsumption.isPending
-                                }
-                            >
-                                {modal.type === "consumption" && modal.editing
-                                    ? "Save Changes"
-                                    : "Log Consumption"}
+                            <Button type="submit" disabled={!cItemId || mutations.createConsumption.isPending || mutations.updateConsumption.isPending}>
+                                {modal.type === "consumption" && modal.editing ? "Save Changes" : "Log Consumption"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -776,11 +589,7 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "equipment"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "equipment" && modal.editing
-                                ? `Edit Equipment (${modal.editing.equipmentCode})`
-                                : "Add Equipment"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "equipment" && modal.editing ? `Edit Equipment (${modal.editing.equipmentCode})` : "Add Equipment"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -811,12 +620,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Category *</Label>
-                                <Select
-                                    value={eqCategory}
-                                    onValueChange={v =>
-                                        handleEqCategoryChange(v as EquipmentCategory)
-                                    }
-                                >
+                                <Select value={eqCategory} onValueChange={v => handleEqCategoryChange(v as EquipmentCategory)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -831,49 +635,27 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Equipment Code *</Label>
-                                <Input
-                                    className="font-mono"
-                                    value={eqCode}
-                                    onChange={e => setEqCode(e.target.value)}
-                                    placeholder="EQ-HK-001"
-                                    required
-                                />
+                                <Input className="font-mono" value={eqCode} onChange={e => setEqCode(e.target.value)} placeholder="EQ-HK-001" required />
                             </div>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                             <div className="col-span-2 space-y-1">
                                 <Label>Equipment Name *</Label>
-                                <Input
-                                    value={eqName}
-                                    onChange={e => setEqName(e.target.value)}
-                                    placeholder="e.g. Broom (Soft)"
-                                    required
-                                />
+                                <Input value={eqName} onChange={e => setEqName(e.target.value)} placeholder="e.g. Broom (Soft)" required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Unit *</Label>
-                                <Input
-                                    value={eqUnit}
-                                    onChange={e => setEqUnit(e.target.value)}
-                                    required
-                                />
+                                <Input value={eqUnit} onChange={e => setEqUnit(e.target.value)} required />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Location</Label>
-                                <Input
-                                    value={eqLocation}
-                                    onChange={e => setEqLocation(e.target.value)}
-                                    placeholder="e.g. All Floors / Pantry"
-                                />
+                                <Input value={eqLocation} onChange={e => setEqLocation(e.target.value)} placeholder="e.g. All Floors / Pantry" />
                             </div>
                             <div className="space-y-1">
                                 <Label>Condition</Label>
-                                <Select
-                                    value={eqCondition}
-                                    onValueChange={v => setEqCondition(v as EquipmentCondition)}
-                                >
+                                <Select value={eqCondition} onValueChange={v => setEqCondition(v as EquipmentCondition)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -890,47 +672,23 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Opening Qty</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={eqOpening}
-                                    onChange={e => setEqOpening(e.target.value)}
-                                />
+                                <Input type="number" min="0" step="0.01" value={eqOpening} onChange={e => setEqOpening(e.target.value)} />
                             </div>
                             <div className="space-y-1">
                                 <Label>Unit Cost (₹)</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={eqUnitCost}
-                                    onChange={e => setEqUnitCost(e.target.value)}
-                                />
+                                <Input type="number" min="0" step="0.01" value={eqUnitCost} onChange={e => setEqUnitCost(e.target.value)} />
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Remarks</Label>
-                            <Textarea
-                                rows={2}
-                                value={eqRemarks}
-                                onChange={e => setEqRemarks(e.target.value)}
-                            />
+                            <Textarea rows={2} value={eqRemarks} onChange={e => setEqRemarks(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    mutations.createEquipment.isPending ||
-                                    mutations.updateEquipment.isPending
-                                }
-                            >
-                                {modal.type === "equipment" && modal.editing
-                                    ? "Save Changes"
-                                    : "Add Equipment"}
+                            <Button type="submit" disabled={mutations.createEquipment.isPending || mutations.updateEquipment.isPending}>
+                                {modal.type === "equipment" && modal.editing ? "Save Changes" : "Add Equipment"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -941,11 +699,7 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "equipment-log"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "equipment-log" && modal.editing
-                                ? "Edit Equipment Movement"
-                                : "Log Equipment Movement"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "equipment-log" && modal.editing ? "Edit Equipment Movement" : "Log Equipment Movement"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -975,12 +729,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Date *</Label>
-                                <Input
-                                    type="date"
-                                    value={elDate}
-                                    onChange={e => setElDate(e.target.value)}
-                                    required
-                                />
+                                <Input type="date" value={elDate} onChange={e => setElDate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Equipment *</Label>
@@ -1001,10 +750,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-3 gap-3">
                             <div className="col-span-2 space-y-1">
                                 <Label>Movement Type *</Label>
-                                <Select
-                                    value={elType}
-                                    onValueChange={v => setElType(v as EquipmentMovementType)}
-                                >
+                                <Select value={elType} onValueChange={v => setElType(v as EquipmentMovementType)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1019,60 +765,29 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Qty *</Label>
-                                <Input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={elQty}
-                                    onChange={e => setElQty(e.target.value)}
-                                    required
-                                />
+                                <Input type="number" min="0.01" step="0.01" value={elQty} onChange={e => setElQty(e.target.value)} required />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Cost (₹)</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={elCost}
-                                    onChange={e => setElCost(e.target.value)}
-                                    placeholder="Optional"
-                                />
+                                <Input type="number" min="0" step="0.01" value={elCost} onChange={e => setElCost(e.target.value)} placeholder="Optional" />
                             </div>
                             <div className="space-y-1">
                                 <Label>Approved By</Label>
-                                <Input
-                                    value={elApprovedBy}
-                                    onChange={e => setElApprovedBy(e.target.value)}
-                                    placeholder="e.g. Admin Head"
-                                />
+                                <Input value={elApprovedBy} onChange={e => setElApprovedBy(e.target.value)} placeholder="e.g. Admin Head" />
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Reason / Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={elReason}
-                                onChange={e => setElReason(e.target.value)}
-                            />
+                            <Textarea rows={2} value={elReason} onChange={e => setElReason(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    !elEqId ||
-                                    mutations.createEquipmentLog.isPending ||
-                                    mutations.updateEquipmentLog.isPending
-                                }
-                            >
-                                {modal.type === "equipment-log" && modal.editing
-                                    ? "Save Changes"
-                                    : "Log Movement"}
+                            <Button type="submit" disabled={!elEqId || mutations.createEquipmentLog.isPending || mutations.updateEquipmentLog.isPending}>
+                                {modal.type === "equipment-log" && modal.editing ? "Save Changes" : "Log Movement"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -1083,11 +798,7 @@ export function OfficeInventoryModals({
             <Dialog open={modal.type === "appliance"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "appliance" && modal.editing
-                                ? `Edit Appliance (${modal.editing.applianceCode})`
-                                : "Add Pantry Appliance"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "appliance" && modal.editing ? `Edit Appliance (${modal.editing.applianceCode})` : "Add Pantry Appliance"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -1121,78 +832,41 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
                                 <Label>Appliance Code *</Label>
-                                <Input
-                                    className="font-mono"
-                                    value={apCode}
-                                    onChange={e => setApCode(e.target.value)}
-                                    placeholder="AP-001"
-                                    required
-                                />
+                                <Input className="font-mono" value={apCode} onChange={e => setApCode(e.target.value)} placeholder="AP-001" required />
                             </div>
                             <div className="col-span-2 space-y-1">
                                 <Label>Appliance Name *</Label>
-                                <Input
-                                    value={apName}
-                                    onChange={e => setApName(e.target.value)}
-                                    placeholder="e.g. Refrigerator"
-                                    required
-                                />
+                                <Input value={apName} onChange={e => setApName(e.target.value)} placeholder="e.g. Refrigerator" required />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Brand / Model</Label>
-                                <Input
-                                    value={apBrand}
-                                    onChange={e => setApBrand(e.target.value)}
-                                    placeholder="e.g. Samsung 253L Double Door"
-                                />
+                                <Input value={apBrand} onChange={e => setApBrand(e.target.value)} placeholder="e.g. Samsung 253L Double Door" />
                             </div>
                             <div className="space-y-1">
                                 <Label>Location</Label>
-                                <Input
-                                    value={apLocation}
-                                    onChange={e => setApLocation(e.target.value)}
-                                />
+                                <Input value={apLocation} onChange={e => setApLocation(e.target.value)} />
                             </div>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
                                 <Label>Purchase Date</Label>
-                                <Input
-                                    type="date"
-                                    value={apPurchaseDate}
-                                    onChange={e => setApPurchaseDate(e.target.value)}
-                                />
+                                <Input type="date" value={apPurchaseDate} onChange={e => setApPurchaseDate(e.target.value)} />
                             </div>
                             <div className="space-y-1">
                                 <Label>Purchase Cost (₹)</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={apPurchaseCost}
-                                    onChange={e => setApPurchaseCost(e.target.value)}
-                                />
+                                <Input type="number" min="0" step="0.01" value={apPurchaseCost} onChange={e => setApPurchaseCost(e.target.value)} />
                             </div>
                             <div className="space-y-1">
                                 <Label>Warranty / AMC Expiry</Label>
-                                <Input
-                                    type="date"
-                                    value={apWarranty}
-                                    onChange={e => setApWarranty(e.target.value)}
-                                />
+                                <Input type="date" value={apWarranty} onChange={e => setApWarranty(e.target.value)} />
                             </div>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
                                 <Label>Service Frequency</Label>
-                                <Select
-                                    value={apServiceFreq}
-                                    onValueChange={v =>
-                                        setApServiceFreq(v as ApplianceServiceFrequency)
-                                    }
-                                >
+                                <Select value={apServiceFreq} onValueChange={v => setApServiceFreq(v as ApplianceServiceFrequency)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1207,12 +881,7 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Cleaning Frequency</Label>
-                                <Select
-                                    value={apCleaningFreq}
-                                    onValueChange={v =>
-                                        setApCleaningFreq(v as ApplianceCleaningFrequency)
-                                    }
-                                >
+                                <Select value={apCleaningFreq} onValueChange={v => setApCleaningFreq(v as ApplianceCleaningFrequency)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1227,10 +896,7 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Status</Label>
-                                <Select
-                                    value={apStatus}
-                                    onValueChange={v => setApStatus(v as ApplianceStatus)}
-                                >
+                                <Select value={apStatus} onValueChange={v => setApStatus(v as ApplianceStatus)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1247,35 +913,19 @@ export function OfficeInventoryModals({
                         {apStatus === "Discarded" && (
                             <div className="space-y-1">
                                 <Label>Discard Date</Label>
-                                <Input
-                                    type="date"
-                                    value={apDiscardDate}
-                                    onChange={e => setApDiscardDate(e.target.value)}
-                                />
+                                <Input type="date" value={apDiscardDate} onChange={e => setApDiscardDate(e.target.value)} />
                             </div>
                         )}
                         <div className="space-y-1">
                             <Label>Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={apNotes}
-                                onChange={e => setApNotes(e.target.value)}
-                            />
+                            <Textarea rows={2} value={apNotes} onChange={e => setApNotes(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    mutations.createAppliance.isPending ||
-                                    mutations.updateAppliance.isPending
-                                }
-                            >
-                                {modal.type === "appliance" && modal.editing
-                                    ? "Save Changes"
-                                    : "Add Appliance"}
+                            <Button type="submit" disabled={mutations.createAppliance.isPending || mutations.updateAppliance.isPending}>
+                                {modal.type === "appliance" && modal.editing ? "Save Changes" : "Add Appliance"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -1283,17 +933,10 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 7. APPLIANCE SERVICE VISIT ADD / EDIT */}
-            <Dialog
-                open={modal.type === "appliance-service"}
-                onOpenChange={open => !open && onClose()}
-            >
+            <Dialog open={modal.type === "appliance-service"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "appliance-service" && modal.editing
-                                ? "Edit Service Visit"
-                                : "Log Service / Maintenance Visit"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "appliance-service" && modal.editing ? "Edit Service Visit" : "Log Service / Maintenance Visit"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -1323,12 +966,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Service Date *</Label>
-                                <Input
-                                    type="date"
-                                    value={svDate}
-                                    onChange={e => setSvDate(e.target.value)}
-                                    required
-                                />
+                                <Input type="date" value={svDate} onChange={e => setSvDate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Appliance *</Label>
@@ -1349,10 +987,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Visit Type *</Label>
-                                <Select
-                                    value={svType}
-                                    onValueChange={v => setSvType(v as ApplianceVisitType)}
-                                >
+                                <Select value={svType} onValueChange={v => setSvType(v as ApplianceVisitType)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1367,56 +1002,29 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Vendor / Technician</Label>
-                                <Input
-                                    value={svVendor}
-                                    onChange={e => setSvVendor(e.target.value)}
-                                    placeholder="e.g. Kent Service Centre"
-                                />
+                                <Input value={svVendor} onChange={e => setSvVendor(e.target.value)} placeholder="e.g. Kent Service Centre" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Expense (₹)</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={svExpense}
-                                    onChange={e => setSvExpense(e.target.value)}
-                                />
+                                <Input type="number" min="0" step="0.01" value={svExpense} onChange={e => setSvExpense(e.target.value)} />
                             </div>
                             <div className="space-y-1">
                                 <Label>Next Service Due</Label>
-                                <Input
-                                    type="date"
-                                    value={svNextDue}
-                                    onChange={e => setSvNextDue(e.target.value)}
-                                />
+                                <Input type="date" value={svNextDue} onChange={e => setSvNextDue(e.target.value)} />
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={svNotes}
-                                onChange={e => setSvNotes(e.target.value)}
-                            />
+                            <Textarea rows={2} value={svNotes} onChange={e => setSvNotes(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    !svAppId ||
-                                    mutations.createApplianceService.isPending ||
-                                    mutations.updateApplianceService.isPending
-                                }
-                            >
-                                {modal.type === "appliance-service" && modal.editing
-                                    ? "Save Changes"
-                                    : "Log Service Visit"}
+                            <Button type="submit" disabled={!svAppId || mutations.createApplianceService.isPending || mutations.updateApplianceService.isPending}>
+                                {modal.type === "appliance-service" && modal.editing ? "Save Changes" : "Log Service Visit"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -1424,17 +1032,10 @@ export function OfficeInventoryModals({
             </Dialog>
 
             {/* 8. APPLIANCE CLEANING LOG ADD / EDIT */}
-            <Dialog
-                open={modal.type === "appliance-cleaning"}
-                onOpenChange={open => !open && onClose()}
-            >
+            <Dialog open={modal.type === "appliance-cleaning"} onOpenChange={open => !open && onClose()}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>
-                            {modal.type === "appliance-cleaning" && modal.editing
-                                ? "Edit Cleaning Entry"
-                                : "Log Appliance Cleaning"}
-                        </DialogTitle>
+                        <DialogTitle>{modal.type === "appliance-cleaning" && modal.editing ? "Edit Cleaning Entry" : "Log Appliance Cleaning"}</DialogTitle>
                     </DialogHeader>
                     <form
                         className="space-y-4"
@@ -1463,12 +1064,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Cleaning Date *</Label>
-                                <Input
-                                    type="date"
-                                    value={clDate}
-                                    onChange={e => setClDate(e.target.value)}
-                                    required
-                                />
+                                <Input type="date" value={clDate} onChange={e => setClDate(e.target.value)} required />
                             </div>
                             <div className="space-y-1">
                                 <Label>Appliance *</Label>
@@ -1489,10 +1085,7 @@ export function OfficeInventoryModals({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Cleaning Type *</Label>
-                                <Select
-                                    value={clType}
-                                    onValueChange={v => setClType(v as ApplianceCleaningType)}
-                                >
+                                <Select value={clType} onValueChange={v => setClType(v as ApplianceCleaningType)}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1507,46 +1100,23 @@ export function OfficeInventoryModals({
                             </div>
                             <div className="space-y-1">
                                 <Label>Done By</Label>
-                                <Input
-                                    value={clDoneBy}
-                                    onChange={e => setClDoneBy(e.target.value)}
-                                    placeholder="e.g. Pantry Boy / Housekeeping"
-                                />
+                                <Input value={clDoneBy} onChange={e => setClDoneBy(e.target.value)} placeholder="e.g. Pantry Boy / Housekeeping" />
                             </div>
                         </div>
                         <div className="space-y-1">
                             <Label>Cost (₹)</Label>
-                            <Input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={clCost}
-                                onChange={e => setClCost(e.target.value)}
-                            />
+                            <Input type="number" min="0" step="0.01" value={clCost} onChange={e => setClCost(e.target.value)} />
                         </div>
                         <div className="space-y-1">
                             <Label>Notes</Label>
-                            <Textarea
-                                rows={2}
-                                value={clNotes}
-                                onChange={e => setClNotes(e.target.value)}
-                            />
+                            <Textarea rows={2} value={clNotes} onChange={e => setClNotes(e.target.value)} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    !clAppId ||
-                                    mutations.createApplianceCleaning.isPending ||
-                                    mutations.updateApplianceCleaning.isPending
-                                }
-                            >
-                                {modal.type === "appliance-cleaning" && modal.editing
-                                    ? "Save Changes"
-                                    : "Log Cleaning"}
+                            <Button type="submit" disabled={!clAppId || mutations.createApplianceCleaning.isPending || mutations.updateApplianceCleaning.isPending}>
+                                {modal.type === "appliance-cleaning" && modal.editing ? "Save Changes" : "Log Cleaning"}
                             </Button>
                         </DialogFooter>
                     </form>

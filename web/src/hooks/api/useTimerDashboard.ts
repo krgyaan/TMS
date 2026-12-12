@@ -30,13 +30,12 @@ export const useStopTimer = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (data: { entityType: string; entityId: number; stage: string }) =>
-            timerDashboardService.stopTimer(data),
+        mutationFn: (data: { entityType: string; entityId: number; stage: string }) => timerDashboardService.stopTimer(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: timerDashboardKeys.all });
             toast.success("Timer stopped successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

@@ -16,10 +16,7 @@ const getIsStandalone = () => {
     if (sessionStorage.getItem(FIELD_MODE_STORAGE_KEY) === "1") {
         return true;
     }
-    return (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true
-    );
+    return window.matchMedia("(display-mode: standalone)").matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
 };
 
 /**

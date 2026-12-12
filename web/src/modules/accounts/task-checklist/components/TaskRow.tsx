@@ -5,7 +5,6 @@ import type { Checklist, ChecklistReport } from "@/modules/accounts/task-checkli
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { format } from "date-fns";
 
-
 // ==================== Task Row Component for User View ====================
 interface TaskRowProps {
     task: ChecklistReport;
@@ -24,28 +23,17 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, type, onViewDetails, onOpenRema
                 <td className="p-4">
                     <div className="font-medium">{task?.taskName || "-"}</div>
                 </td>
-                <td className="p-4 text-sm text-muted-foreground">
-                    {task.dueDate ? format(new Date(task.dueDate), "dd MMM yyyy, hh:mm a") : "-"}
-                </td>
-                <td className="p-4">
-                    {task.dueDate ? <Timer dueDate={task.dueDate} /> : "-"}
-                </td>
+                <td className="p-4 text-sm text-muted-foreground">{task.dueDate ? format(new Date(task.dueDate), "dd MMM yyyy, hh:mm a") : "-"}</td>
+                <td className="p-4">{task.dueDate ? <Timer dueDate={task.dueDate} /> : "-"}</td>
                 <td className="p-4">
                     <div className="flex gap-2">
                         {task.id && (
                             <>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => onViewDetails(task!)}
-                                >
+                                <Button size="sm" variant="outline" onClick={() => onViewDetails(task!)}>
                                     <Eye className="h-4 w-4 mr-1" />
                                     Details
                                 </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={() => onOpenRemark(task.id!, "responsibility", task!)}
-                                >
+                                <Button size="sm" onClick={() => onOpenRemark(task.id!, "responsibility", task!)}>
                                     Complete
                                 </Button>
                             </>
@@ -69,7 +57,9 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, type, onViewDetails, onOpenRema
                         {format(new Date(task.respCompletedAt), "dd MMM yyyy")}
                     </Badge>
                 ) : (
-                    <Badge variant="outline" className="font-normal">Pending</Badge>
+                    <Badge variant="outline" className="font-normal">
+                        Pending
+                    </Badge>
                 )}
             </td>
             <td className="p-4 text-sm max-w-[200px]">
@@ -80,9 +70,7 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, type, onViewDetails, onOpenRema
             <td className="p-4 text-sm">
                 {task.respResultFile ? (
                     <a
-                        href={task.respResultFile.includes("/")
-                            ? fileUploadService.getFileUrl(task.respResultFile)
-                            : `/uploads/accounts/checklist/${task.respResultFile}`}
+                        href={task.respResultFile.includes("/") ? fileUploadService.getFileUrl(task.respResultFile) : `/uploads/accounts/checklist/${task.respResultFile}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary hover:underline inline-flex items-center gap-1"
@@ -94,26 +82,16 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, type, onViewDetails, onOpenRema
                     "-"
                 )}
             </td>
-            <td className="p-4">
-                {task.dueDate ? <Timer dueDate={task.dueDate} isSaturday={isSaturday} /> : "-"}
-            </td>
+            <td className="p-4">{task.dueDate ? <Timer dueDate={task.dueDate} isSaturday={isSaturday} /> : "-"}</td>
             <td className="p-4">
                 <div className="flex gap-2">
                     {task.id && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onViewDetails(task)}
-                        >
+                        <Button size="sm" variant="outline" onClick={() => onViewDetails(task)}>
                             <Eye className="h-4 w-4" />
                         </Button>
                     )}
                     {task.id && canComplete ? (
-                        <Button 
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => onOpenRemark(task.id!, "accountability", task)}
-                        >
+                        <Button size="sm" variant="secondary" onClick={() => onOpenRemark(task.id!, "accountability", task)}>
                             Complete
                         </Button>
                     ) : (
@@ -129,6 +107,5 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, type, onViewDetails, onOpenRema
         </tr>
     );
 };
-
 
 export default TaskRow;

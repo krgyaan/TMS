@@ -1,24 +1,23 @@
-﻿import { Module, Global } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';
-import { ConfigModule } from '@nestjs/config';
-import authConfig, { type AuthConfig } from '@/config/auth.config';
-import { UsersModule } from '@/modules/master/users/users.module';
-import { GoogleIntegrationModule } from '@/modules/integrations/google/google.module';
-import { MailerModule } from '@/mailer/mailer.module';
-import { DatabaseModule } from '@db/database.module';
+﻿import { Module, Global } from "@nestjs/common";
+import { JwtModule } from "@nestjs/jwt";
+import { PassportModule } from "@nestjs/passport";
+import { ConfigModule } from "@nestjs/config";
+import authConfig, { type AuthConfig } from "@/config/auth.config";
+import { UsersModule } from "@/modules/master/users/users.module";
+import { GoogleIntegrationModule } from "@/modules/integrations/google/google.module";
+import { MailerModule } from "@/mailer/mailer.module";
+import { DatabaseModule } from "@db/database.module";
 
-import { AuthService } from '@/modules/auth/auth.service';
-import { AuthController } from '@/modules/auth/auth.controller';
-import { PermissionService } from '@/modules/auth/services/permission.service';
-import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
-import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
-import { RolesGuard } from '@/modules/auth/guards/roles.guard';
-import { PermissionGuard } from '@/modules/auth/guards/permission.guard';
-import { ResourceAccessGuard } from '@/modules/auth/guards/resource-access.guard';
+import { AuthService } from "@/modules/auth/auth.service";
+import { AuthController } from "@/modules/auth/auth.controller";
+import { PermissionService } from "@/modules/auth/services/permission.service";
+import { JwtStrategy } from "@/modules/auth/strategies/jwt.strategy";
+import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
+import { RolesGuard } from "@/modules/auth/guards/roles.guard";
+import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
+import { ResourceAccessGuard } from "@/modules/auth/guards/resource-access.guard";
 
-import type { StringValue } from 'ms';
-
+import type { StringValue } from "ms";
 
 @Global()
 @Module({
@@ -39,23 +38,7 @@ import type { StringValue } from 'ms';
         MailerModule,
     ],
     controllers: [AuthController],
-    providers: [
-        AuthService,
-        PermissionService,
-        JwtStrategy,
-        JwtAuthGuard,
-        RolesGuard,
-        PermissionGuard,
-        ResourceAccessGuard,
-    ],
-    exports: [
-        AuthService,
-        PermissionService,
-        JwtAuthGuard,
-        RolesGuard,
-        PermissionGuard,
-        ResourceAccessGuard,
-        JwtModule,
-    ],
+    providers: [AuthService, PermissionService, JwtStrategy, JwtAuthGuard, RolesGuard, PermissionGuard, ResourceAccessGuard],
+    exports: [AuthService, PermissionService, JwtAuthGuard, RolesGuard, PermissionGuard, ResourceAccessGuard, JwtModule],
 })
-export class AuthModule { }
+export class AuthModule {}

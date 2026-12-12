@@ -54,7 +54,7 @@ export const createSaleInvoiceSchema = z.object({
                 gstRate: z.number().default(18),
                 unit: z.string().optional(),
                 hsnSac: z.string().optional(),
-            }),
+            })
         )
         .min(1, "At least one item is required"),
     remarks: z.string().optional().default(""),

@@ -39,7 +39,7 @@ const IconAction: React.FC<{
                         "inline-flex items-center justify-center h-7 w-7 rounded transition-colors",
                         "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                         "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        disabled && "opacity-50 cursor-not-allowed",
+                        disabled && "opacity-50 cursor-not-allowed"
                     )}
                 >
                     <Icon className="h-4 w-4" />
@@ -94,14 +94,7 @@ const SourceCell: React.FC<{ row: ProjectMasterListRow }> = ({ row }) => {
 };
 
 export default function ProjectListPage() {
-    const {
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        handlePageSizeChange,
-    } = usePersistentTableState({
+    const { search, setSearch, debouncedSearch, pagination, setPagination, handlePageSizeChange } = usePersistentTableState({
         storageKey: "project-list",
         defaultTab: "default",
     });
@@ -119,7 +112,11 @@ export default function ProjectListPage() {
 
     const navigate = useNavigate();
 
-    const { data: apiResponse, isLoading, error } = useProjectList({
+    const {
+        data: apiResponse,
+        isLoading,
+        error,
+    } = useProjectList({
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         search: debouncedSearch || undefined,
@@ -168,14 +165,18 @@ export default function ProjectListPage() {
                 sortable: true,
                 filter: true,
             },
-            dateCol<ProjectMasterListRow>("poDate", { includeTime: false }, {
-                field: "poDate",
-                colId: "poDate",
-                headerName: "PO Date",
-                filter: true,
-                sortable: true,
-                width: 120,
-            }),
+            dateCol<ProjectMasterListRow>(
+                "poDate",
+                { includeTime: false },
+                {
+                    field: "poDate",
+                    colId: "poDate",
+                    headerName: "PO Date",
+                    filter: true,
+                    sortable: true,
+                    width: 120,
+                }
+            ),
             {
                 headerName: "Source",
                 minWidth: 120,
@@ -193,7 +194,7 @@ export default function ProjectListPage() {
                 sortable: true,
                 filter: true,
                 width: 160,
-                valueFormatter: (p) => formatINR(Number(p.data?.totalPaymentDone)),
+                valueFormatter: p => formatINR(Number(p.data?.totalPaymentDone)),
             },
             {
                 field: "totalInvoicesReceived",
@@ -201,7 +202,7 @@ export default function ProjectListPage() {
                 sortable: true,
                 filter: true,
                 width: 180,
-                valueFormatter: (p) => formatINR(Number(p.data?.totalInvoicesReceived)),
+                valueFormatter: p => formatINR(Number(p.data?.totalInvoicesReceived)),
             },
             {
                 headerName: "",
@@ -214,22 +215,14 @@ export default function ProjectListPage() {
                     if (!row) return null;
                     return (
                         <div className="flex items-center justify-end gap-1">
-                            <IconAction
-                                icon={LayoutDashboard}
-                                label="Open Dashboard"
-                                onClick={() => navigate(paths.operations.projectDashboard(row.id))}
-                            />
-                            <IconAction
-                                icon={Eye}
-                                label="View Details"
-                                onClick={() => navigate(paths.operations.projectShowPage(row.id))}
-                            />
+                            <IconAction icon={LayoutDashboard} label="Open Dashboard" onClick={() => navigate(paths.operations.projectDashboard(row.id))} />
+                            <IconAction icon={Eye} label="View Details" onClick={() => navigate(paths.operations.projectShowPage(row.id))} />
                         </div>
                     );
                 },
             },
         ],
-        [navigate],
+        [navigate]
     );
 
     if (error) {
@@ -241,9 +234,7 @@ export default function ProjectListPage() {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load projects. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load projects. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -257,19 +248,11 @@ export default function ProjectListPage() {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Projects</CardTitle>
-                            <CardDescription className="mt-2">
-                                Select a project to open its dashboard or view full details.
-                            </CardDescription>
+                            <CardDescription className="mt-2">Select a project to open its dashboard or view full details.</CardDescription>
                         </div>
                         <div className="relative w-64">
                             <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search projects..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8"
-                            />
+                            <Input type="text" placeholder="Search projects..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
                     </div>
                 </CardHeader>
@@ -284,9 +267,7 @@ export default function ProjectListPage() {
                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                             <FileText className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No projects</p>
-                            <p className="text-sm mt-2">
-                                {search ? "Try adjusting your search." : "No projects are available."}
-                            </p>
+                            <p className="text-sm mt-2">{search ? "Try adjusting your search." : "No projects are available."}</p>
                         </div>
                     ) : (
                         <DataTable
@@ -307,8 +288,7 @@ export default function ProjectListPage() {
                                     sortable: false,
                                     resizable: true,
                                 },
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No projects found</span>',
+                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No projects found</span>',
                             }}
                         />
                     )}

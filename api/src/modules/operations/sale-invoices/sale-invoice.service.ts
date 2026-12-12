@@ -69,7 +69,7 @@ export const getGstStateCode = (gstin: string | null | undefined): string | null
     let sum = 0;
     for (let index = normalized.length - 2; index >= 0; index--) {
         const product = factor * characters.indexOf(normalized[index]);
-        sum += Math.floor(product / 36) + product % 36;
+        sum += Math.floor(product / 36) + (product % 36);
         factor = factor === 2 ? 1 : 2;
     }
     const checksum = characters[(36 - (sum % 36)) % 36];
@@ -101,44 +101,42 @@ export interface AggregatedSaleInvoicePdfItem extends SaleInvoicePdfSourceItem {
     poDescriptions: string[];
 }
 
-export const buildSaleInvoicePdfItems = (
-    items: SaleInvoicePdfSourceItem[],
-    isInterstate: boolean,
-) => items.map((item, index) => {
-    const quantity = Number(item.quantity ?? 0);
-    const rate = Number(item.rate ?? 0);
-    const gstRate = Number(item.gstRate ?? 0);
-    const grossAmount = Number(item.amount ?? quantity * rate);
-    const discountPercent = Number(item.discountPercent ?? 0);
-    const discountAmount = Number(item.discountAmount ?? (grossAmount * discountPercent) / 100);
-    const taxableValue = grossAmount - discountAmount;
-    const taxAmount = Number(item.gstAmount ?? (taxableValue * gstRate) / 100);
-    const igstAmount = isInterstate ? taxAmount : 0;
-    const cgstAmount = isInterstate ? 0 : Math.round((taxAmount / 2) * 100) / 100;
-    const sgstAmount = isInterstate ? 0 : taxAmount - cgstAmount;
+export const buildSaleInvoicePdfItems = (items: SaleInvoicePdfSourceItem[], isInterstate: boolean) =>
+    items.map((item, index) => {
+        const quantity = Number(item.quantity ?? 0);
+        const rate = Number(item.rate ?? 0);
+        const gstRate = Number(item.gstRate ?? 0);
+        const grossAmount = Number(item.amount ?? quantity * rate);
+        const discountPercent = Number(item.discountPercent ?? 0);
+        const discountAmount = Number(item.discountAmount ?? (grossAmount * discountPercent) / 100);
+        const taxableValue = grossAmount - discountAmount;
+        const taxAmount = Number(item.gstAmount ?? (taxableValue * gstRate) / 100);
+        const igstAmount = isInterstate ? taxAmount : 0;
+        const cgstAmount = isInterstate ? 0 : Math.round((taxAmount / 2) * 100) / 100;
+        const sgstAmount = isInterstate ? 0 : taxAmount - cgstAmount;
 
-    return {
-        sr_no: item.srNo ?? index + 1,
-        description: item.itemDescription || "",
-        hsn_sac: item.hsnSac || "",
-        quantity,
-        rate,
-        unit: item.unit || "",
-        discount_percent: discountPercent,
-        discount_amount: discountAmount,
-        taxable_value: taxableValue,
-        boq_quantity: item.boqQuantity != null ? Number(item.boqQuantity) : null,
-        gst_rate: gstRate,
-        igst_rate: isInterstate ? gstRate : 0,
-        igst_amount: igstAmount,
-        cgst_rate: isInterstate ? 0 : gstRate / 2,
-        cgst_amount: cgstAmount,
-        sgst_rate: isInterstate ? 0 : gstRate / 2,
-        sgst_amount: sgstAmount,
-        tax_amount: taxAmount,
-        total: Number(item.totalAmount ?? taxableValue + taxAmount),
-    };
-});
+        return {
+            sr_no: item.srNo ?? index + 1,
+            description: item.itemDescription || "",
+            hsn_sac: item.hsnSac || "",
+            quantity,
+            rate,
+            unit: item.unit || "",
+            discount_percent: discountPercent,
+            discount_amount: discountAmount,
+            taxable_value: taxableValue,
+            boq_quantity: item.boqQuantity != null ? Number(item.boqQuantity) : null,
+            gst_rate: gstRate,
+            igst_rate: isInterstate ? gstRate : 0,
+            igst_amount: igstAmount,
+            cgst_rate: isInterstate ? 0 : gstRate / 2,
+            cgst_amount: cgstAmount,
+            sgst_rate: isInterstate ? 0 : gstRate / 2,
+            sgst_amount: sgstAmount,
+            tax_amount: taxAmount,
+            total: Number(item.totalAmount ?? taxableValue + taxAmount),
+        };
+    });
 
 /**
  * Collapses every PO-mapping row of a WO Billing BOQ line into a single invoice
@@ -149,7 +147,7 @@ export const buildSaleInvoicePdfItems = (
 export const aggregateSaleInvoiceItemsByBoq = (
     items: Array<SaleInvoicePdfSourceItem & { lineItemSrNo: number | null; purchaseOrderProductId: number | null }>,
     boqBySrNo: Map<number, { itemDescription: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
-    poDescriptionById: Map<number, string | null>,
+    poDescriptionById: Map<number, string | null>
 ): AggregatedSaleInvoicePdfItem[] => {
     const grouped = new Map<number, AggregatedSaleInvoicePdfItem>();
     const order: number[] = [];
@@ -214,7 +212,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
         }
     }
 
-    return [...order.map((srNo) => grouped.get(srNo)!), ...singleRows].map((row) => ({
+    return [...order.map(srNo => grouped.get(srNo)!), ...singleRows].map(row => ({
         ...row,
         totalAmount: Number(row.amount) - Number(row.discountAmount) + Number(row.gstAmount),
     }));
@@ -274,7 +272,7 @@ export const roundCurrency = (value: number): number => Math.round((value + Numb
 export const resolveSaleInvoiceItems = (
     items: SaleInvoiceItemInput[],
     boqBySrNo: Map<number, BoqPricingRow>,
-    poProductMap: Map<number, PoProductPricingRow>,
+    poProductMap: Map<number, PoProductPricingRow>
 ): ResolvedSaleInvoiceItem[] => {
     const groups = new Map<number, SaleInvoiceItemInput[]>();
     const order: number[] = [];
@@ -339,12 +337,8 @@ export const resolveSaleInvoiceItems = (
         group.forEach((item, index) => {
             const isLast = index === group.length - 1;
             const share = totalMappedQty > 0 ? item.qty / totalMappedQty : 1 / group.length;
-            const grossAmount = isLast
-                ? roundCurrency(lineGross - allocatedGross)
-                : roundCurrency(lineGross * share);
-            const discountAmount = isLast
-                ? roundCurrency(lineDiscount - allocatedDiscount)
-                : roundCurrency(lineDiscount * share);
+            const grossAmount = isLast ? roundCurrency(lineGross - allocatedGross) : roundCurrency(lineGross * share);
+            const discountAmount = isLast ? roundCurrency(lineDiscount - allocatedDiscount) : roundCurrency(lineDiscount * share);
             allocatedGross += grossAmount;
             allocatedDiscount += discountAmount;
 
@@ -379,12 +373,9 @@ export const resolveSaleInvoiceItems = (
 };
 
 export const buildSaleInvoiceHsnSummary = (
-    items: ReturnType<typeof buildSaleInvoicePdfItems>,
+    items: ReturnType<typeof buildSaleInvoicePdfItems>
 ): Array<{ hsn_sac: string; rate: number; taxable_value: number; igst_amount: number; cgst_amount: number; sgst_amount: number; tax_amount: number }> => {
-    const groups = new Map<
-        string,
-        { hsn_sac: string; rate: number; taxable_value: number; igst_amount: number; cgst_amount: number; sgst_amount: number; tax_amount: number }
-    >();
+    const groups = new Map<string, { hsn_sac: string; rate: number; taxable_value: number; igst_amount: number; cgst_amount: number; sgst_amount: number; tax_amount: number }>();
     for (const item of items) {
         const hsnSac = item.hsn_sac?.trim() || "—";
         const group = groups.get(hsnSac) ?? {
@@ -404,7 +395,7 @@ export const buildSaleInvoiceHsnSummary = (
         groups.set(hsnSac, group);
     }
     return [...groups.values()]
-        .map((row) => ({
+        .map(row => ({
             ...row,
             taxable_value: roundCurrency(row.taxable_value),
             igst_amount: roundCurrency(row.igst_amount),
@@ -421,29 +412,23 @@ export const buildSaleInvoiceHsnSummary = (
 };
 
 export const computeSaleInvoicePdfHash = (data: Record<string, unknown>): string =>
-    createHash("sha256").update(JSON.stringify({ templateRevision: 4, data })).digest("hex");
+    createHash("sha256")
+        .update(JSON.stringify({ templateRevision: 4, data }))
+        .digest("hex");
 
 @Injectable()
 export class SaleInvoiceService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
-        private readonly pdfGenerator: PdfGeneratorService,
+        private readonly pdfGenerator: PdfGeneratorService
     ) {}
 
     async getWoBillingData(projectId: number) {
-        const [project] = await this.db
-            .select({ tenderId: projects.tenderId })
-            .from(projects)
-            .where(eq(projects.id, projectId));
+        const [project] = await this.db.select({ tenderId: projects.tenderId }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        const [basicDetail] = project.tenderId
-            ? await this.db
-                .select({ id: woBasicDetails.id })
-                .from(woBasicDetails)
-                .where(eq(woBasicDetails.tenderId, project.tenderId))
-            : [];
+        const [basicDetail] = project.tenderId ? await this.db.select({ id: woBasicDetails.id }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, project.tenderId)) : [];
 
         if (!basicDetail) {
             return { billingBoq: [], buybackBoq: [], billingAddresses: [], shippingAddresses: [] };
@@ -490,9 +475,7 @@ export class SaleInvoiceService {
         const [last] = await this.db
             .select({ num: saleInvoices.invoiceNumber })
             .from(saleInvoices)
-            .where(
-                sql`${saleInvoices.invoiceNumber} LIKE ${`VE/${sanitizedName}/${fyString}/%`}`
-            )
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`VE/${sanitizedName}/${fyString}/%`}`)
             .orderBy(desc(saleInvoices.id))
             .limit(1);
 
@@ -509,20 +492,13 @@ export class SaleInvoiceService {
     async create(body: CreateSaleInvoiceDto, userId: number) {
         const projectId = body.projectId;
 
-        const [project] = await this.db
-            .select({ projectName: projects.projectName, tenderId: projects.tenderId })
-            .from(projects)
-            .where(eq(projects.id, projectId));
+        const [project] = await this.db.select({ projectName: projects.projectName, tenderId: projects.tenderId }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
         const tenderId = project.tenderId;
         let teamId: number | null = null;
         if (tenderId) {
-            const [woBasic] = await this.db
-                .select({ team: woBasicDetails.team })
-                .from(woBasicDetails)
-                .where(eq(woBasicDetails.tenderId, tenderId))
-                .limit(1);
+            const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1);
             teamId = woBasic?.team ?? null;
         }
 
@@ -541,27 +517,23 @@ export class SaleInvoiceService {
                 })
                 .from(woBillingBoq)
                 .where(eq(woBillingBoq.woDetailId, body.woDetailId));
-            boqRows.forEach((row) => boqBySrNo.set(row.srNo, row));
+            boqRows.forEach(row => boqBySrNo.set(row.srNo, row));
             // An empty billing BOQ means there is nothing to map against (free-form
             // line items, srNo 0 from the no-BOQ fallback in the create form) — skip.
             if (boqBySrNo.size > 0) {
                 for (const item of body.items) {
                     if (!boqBySrNo.has(item.lineItemSrNo)) {
-                        throw new BadRequestException(
-                            `Line item ${item.lineItemSrNo} does not exist in the WO Billing BOQ for this project`,
-                        );
+                        throw new BadRequestException(`Line item ${item.lineItemSrNo} does not exist in the WO Billing BOQ for this project`);
                     }
                 }
             }
         }
 
-        const linkedIds = body.items.map((i) => Number(i.purchaseOrderProductId));
+        const linkedIds = body.items.map(i => Number(i.purchaseOrderProductId));
         const seenProductIds = new Set<number>();
         for (const id of linkedIds) {
             if (seenProductIds.has(id)) {
-                throw new BadRequestException(
-                    "The same PO item is mapped more than once - combine quantities into a single row",
-                );
+                throw new BadRequestException("The same PO item is mapped more than once - combine quantities into a single row");
             }
             seenProductIds.add(id);
         }
@@ -585,14 +557,12 @@ export class SaleInvoiceService {
                 .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
                 .where(inArray(purchaseOrderProducts.id, linkedIds));
 
-            poProducts.forEach((p) => poProductMap.set(p.id, p));
+            poProducts.forEach(p => poProductMap.set(p.id, p));
 
             for (const item of body.items) {
                 const prod = poProductMap.get(Number(item.purchaseOrderProductId));
                 if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
-                    throw new BadRequestException(
-                        `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
-                    );
+                    throw new BadRequestException(`Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`);
                 }
             }
         }
@@ -619,7 +589,7 @@ export class SaleInvoiceService {
         // The BOQ line amount is allocated across the mapped PO rows so inventory
         // consumption stays per-PO while revenue reconciles with the BOQ.
         const resolvedItems = resolveSaleInvoiceItems(
-            body.items.map((item) => ({
+            body.items.map(item => ({
                 ...item,
                 qty: Number(item.qty),
                 rate: Number(item.rate),
@@ -627,7 +597,7 @@ export class SaleInvoiceService {
                 discountPercent: Number(item.discountPercent ?? 0),
             })),
             boqBySrNo,
-            poProductMap,
+            poProductMap
         );
 
         let totalPreGst = 0;
@@ -742,11 +712,7 @@ export class SaleInvoiceService {
         }
     }
 
-    async addWoAddress(
-        type: string,
-        body: { woDetailId: number; customerName: string; address: string; gst?: string },
-        userId: number,
-    ) {
+    async addWoAddress(type: string, body: { woDetailId: number; customerName: string; address: string; gst?: string }, userId: number) {
         if (type !== "billing" && type !== "shipping") {
             throw new BadRequestException(`Address type must be "billing" or "shipping"`);
         }
@@ -757,10 +723,7 @@ export class SaleInvoiceService {
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
 
-        const [woDetail] = await this.db
-            .select({ id: woDetails.id })
-            .from(woDetails)
-            .where(eq(woDetails.id, woDetailId));
+        const [woDetail] = await this.db.select({ id: woDetails.id }).from(woDetails).where(eq(woDetails.id, woDetailId));
         if (!woDetail) throw new NotFoundException("Work order detail not found");
 
         const table = type === "billing" ? woBillingAddresses : woShippingAddresses;
@@ -914,10 +877,7 @@ export class SaleInvoiceService {
             throw new BadRequestException(`Cannot finalize invoice in "${si.status}" status. Only approved drafts can be finalized.`);
         }
 
-        const items = await this.db
-            .select()
-            .from(saleInvoiceItems)
-            .where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
 
         // One PO item can be split across several BOQ line-item rows — validate the
         // summed quantity per purchase order product, not per row.
@@ -934,18 +894,13 @@ export class SaleInvoiceService {
         }
 
         for (const [productId, { qty: requestedQty, label }] of qtyByProduct) {
-            const [prod] = await this.db
-                .select({ qty: purchaseOrderProducts.qty })
-                .from(purchaseOrderProducts)
-                .where(eq(purchaseOrderProducts.id, productId));
+            const [prod] = await this.db.select({ qty: purchaseOrderProducts.qty }).from(purchaseOrderProducts).where(eq(purchaseOrderProducts.id, productId));
             if (!prod) continue;
 
             const invoicedQty = await this.getInvoicedQtyForProduct(productId, id);
             const remaining = Number(prod.qty) - invoicedQty;
             if (requestedQty > remaining) {
-                throw new BadRequestException(
-                    `Cannot finalize invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`
-                );
+                throw new BadRequestException(`Cannot finalize invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`);
             }
         }
 
@@ -984,10 +939,7 @@ export class SaleInvoiceService {
             })
             .from(saleInvoiceItems)
             .innerJoin(saleInvoices, eq(saleInvoices.id, saleInvoiceItems.saleInvoiceId))
-            .where(and(
-                eq(saleInvoiceItems.purchaseOrderProductId, productId),
-                excludeInvoiceId != null ? ne(saleInvoiceItems.saleInvoiceId, excludeInvoiceId) : undefined,
-            ));
+            .where(and(eq(saleInvoiceItems.purchaseOrderProductId, productId), excludeInvoiceId != null ? ne(saleInvoiceItems.saleInvoiceId, excludeInvoiceId) : undefined));
         return Number(row?.qty || 0);
     }
 
@@ -1007,32 +959,29 @@ export class SaleInvoiceService {
             })
             .from(projects)
             .where(eq(projects.id, si.projectId));
-        const [creator] = si.raisedBy
-            ? await this.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, si.raisedBy))
-            : [];
+        const [creator] = si.raisedBy ? await this.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, si.raisedBy)) : [];
         const billingBoqRows = si.woDetailId
             ? await this.db
-                .select({
-                    srNo: woBillingBoq.srNo,
-                    itemDescription: woBillingBoq.itemDescription,
-                    quantity: woBillingBoq.quantity,
-                    rate: woBillingBoq.rate,
-                    gstRate: woBillingBoq.gstRate,
-                })
-                .from(woBillingBoq)
-                .where(eq(woBillingBoq.woDetailId, si.woDetailId))
+                  .select({
+                      srNo: woBillingBoq.srNo,
+                      itemDescription: woBillingBoq.itemDescription,
+                      quantity: woBillingBoq.quantity,
+                      rate: woBillingBoq.rate,
+                      gstRate: woBillingBoq.gstRate,
+                  })
+                  .from(woBillingBoq)
+                  .where(eq(woBillingBoq.woDetailId, si.woDetailId))
             : [];
-        const boqBySrNo = new Map(billingBoqRows.map((row) => [row.srNo, row]));
-        const linkedProductIds = items
-            .map((item) => item.purchaseOrderProductId)
-            .filter((id): id is number => id != null);
-        const poProducts = linkedProductIds.length > 0
-            ? await this.db
-                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description })
-                .from(purchaseOrderProducts)
-                .where(inArray(purchaseOrderProducts.id, linkedProductIds))
-            : [];
-        const poDescriptionById = new Map(poProducts.map((row) => [row.id, row.description]));
+        const boqBySrNo = new Map(billingBoqRows.map(row => [row.srNo, row]));
+        const linkedProductIds = items.map(item => item.purchaseOrderProductId).filter((id): id is number => id != null);
+        const poProducts =
+            linkedProductIds.length > 0
+                ? await this.db
+                      .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description })
+                      .from(purchaseOrderProducts)
+                      .where(inArray(purchaseOrderProducts.id, linkedProductIds))
+                : [];
+        const poDescriptionById = new Map(poProducts.map(row => [row.id, row.description]));
         const isInterstate = buyerStateCode !== "07";
         const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
         const rows = buildSaleInvoicePdfItems(groupedItems, isInterstate).map((row, index) => ({
@@ -1181,7 +1130,7 @@ export class SaleInvoiceService {
                 break;
             } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== "ENOENT" || attempt === 2) throw error;
-                await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+                await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
             }
         }
 
@@ -1196,13 +1145,15 @@ export class SaleInvoiceService {
                 .set({
                     generatedPdfVersions: sql`COALESCE(${saleInvoices.generatedPdfVersions}, '{}'::jsonb) || ${JSON.stringify({ [label]: version })}::jsonb`,
                 })
-                .where(and(
-                    eq(saleInvoices.id, si.id),
-                    sql`NOT EXISTS (
+                .where(
+                    and(
+                        eq(saleInvoices.id, si.id),
+                        sql`NOT EXISTS (
                         SELECT 1 FROM jsonb_each(${saleInvoices.generatedPdfVersions}) AS entry
                         WHERE entry.value->>'hash' = ${contentHash}
-                    )`,
-                ))
+                    )`
+                    )
+                )
                 .returning({ id: saleInvoices.id });
         } catch (error) {
             await unlink(newPath).catch(() => undefined);
@@ -1261,18 +1212,20 @@ export class SaleInvoiceService {
         const [updated] = await this.db
             .update(saleInvoices)
             .set({ generatedPdfVersions: sql`${saleInvoices.generatedPdfVersions} - ${version}` })
-            .where(and(
-                eq(saleInvoices.id, id),
-                sql`jsonb_exists(COALESCE(${saleInvoices.generatedPdfVersions}, '{}'::jsonb), ${version})`,
-                sql`NOT EXISTS (
+            .where(
+                and(
+                    eq(saleInvoices.id, id),
+                    sql`jsonb_exists(COALESCE(${saleInvoices.generatedPdfVersions}, '{}'::jsonb), ${version})`,
+                    sql`NOT EXISTS (
                     SELECT 1 FROM jsonb_object_keys(COALESCE(${saleInvoices.generatedPdfVersions}, '{}'::jsonb)) AS keys(key)
                     WHERE keys.key > ${version}
-                )`,
-            ))
+                )`
+                )
+            )
             .returning({ id: saleInvoices.id });
         if (!updated) throw new BadRequestException("The latest PDF version cannot be deleted");
 
-        await unlink(join(process.cwd(), "uploads", versions[version].path)).catch((error) => {
+        await unlink(join(process.cwd(), "uploads", versions[version].path)).catch(error => {
             this.logger.warn(`Failed to remove SI ${id} PDF version file: ${error instanceof Error ? error.message : String(error)}`);
         });
     }
@@ -1302,10 +1255,7 @@ export class SaleInvoiceService {
     }
 
     async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
-        const [existing] = await this.db
-            .select()
-            .from(saleInvoices)
-            .where(eq(saleInvoices.id, id));
+        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
         const validTransitions: Record<string, string[]> = {
@@ -1317,9 +1267,7 @@ export class SaleInvoiceService {
         const currentStatus = existing.status ?? "oe_request";
         if (body.status !== currentStatus) {
             if (!validTransitions[currentStatus]?.includes(body.status)) {
-                throw new BadRequestException(
-                    `Cannot transition from "${currentStatus}" to "${body.status}"`
-                );
+                throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${body.status}"`);
             }
         }
 
@@ -1332,21 +1280,14 @@ export class SaleInvoiceService {
             updateData.invoiceDocPaths = body.invoiceDocPaths;
         }
 
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set(updateData)
-            .where(eq(saleInvoices.id, id))
-            .returning();
+        const [updated] = await this.db.update(saleInvoices).set(updateData).where(eq(saleInvoices.id, id)).returning();
 
         this.logger.info(`Sale Invoice #${id} status updated to "${body.status}"`);
         return updated;
     }
 
     async update(id: number, body: Record<string, any>, userId: number) {
-        const [existing] = await this.db
-            .select()
-            .from(saleInvoices)
-            .where(eq(saleInvoices.id, id));
+        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
         const currentStatus = existing.status ?? "oe_request";
@@ -1359,9 +1300,7 @@ export class SaleInvoiceService {
                 payment_received: ["completed"],
             };
             if (!validTransitions[currentStatus]?.includes(body.status)) {
-                throw new BadRequestException(
-                    `Cannot transition from "${currentStatus}" to "${body.status}"`
-                );
+                throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${body.status}"`);
             }
             newStatus = body.status;
         }
@@ -1417,8 +1356,15 @@ export class SaleInvoiceService {
         if (body.holdBuyback !== undefined) updateData.holdBuyback = body.holdBuyback.toString();
         if (body.holdOther !== undefined) updateData.holdOther = body.holdOther.toString();
 
-        if (body.holdGstIgst !== undefined || body.holdGstCgst !== undefined || body.holdGstSgst !== undefined ||
-            body.holdItc !== undefined || body.holdRetention !== undefined || body.holdBuyback !== undefined || body.holdOther !== undefined) {
+        if (
+            body.holdGstIgst !== undefined ||
+            body.holdGstCgst !== undefined ||
+            body.holdGstSgst !== undefined ||
+            body.holdItc !== undefined ||
+            body.holdRetention !== undefined ||
+            body.holdBuyback !== undefined ||
+            body.holdOther !== undefined
+        ) {
             updateData.totalHoldAmount = (
                 Number(body.holdGstIgst ?? existing.holdGstIgst ?? 0) +
                 Number(body.holdGstCgst ?? existing.holdGstCgst ?? 0) +
@@ -1440,28 +1386,25 @@ export class SaleInvoiceService {
 
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
-            action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
+            action:
+                newStatus !== currentStatus
+                    ? `status_changed_to_${newStatus}`
+                    : `${Object.keys(body)
+                          .filter(k => k !== "status")
+                          .join("_")}_updated`,
             data: body,
             updatedBy: userId,
             updatedAt: new Date().toISOString(),
         };
         updateData.actionLogs = [...actionLog, actionEntry];
 
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set(updateData)
-            .where(eq(saleInvoices.id, id))
-            .returning();
+        const [updated] = await this.db.update(saleInvoices).set(updateData).where(eq(saleInvoices.id, id)).returning();
 
         this.logger.info(`Sale Invoice #${id} updated`);
         return updated;
     }
 
-    async updateBillingDetails(
-        id: number,
-        body: { billingCustomerName: string; billingAddress: string; billingGst: string },
-        userId: number,
-    ) {
+    async updateBillingDetails(id: number, body: { billingCustomerName: string; billingAddress: string; billingGst: string }, userId: number) {
         const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
         if (!["oe_request", "draft", "changes_requested"].includes(existing.status ?? "oe_request")) {
@@ -1514,11 +1457,7 @@ export class SaleInvoiceService {
     }
 
     async getByProject(projectId: number) {
-        const rows = await this.db
-            .select()
-            .from(saleInvoices)
-            .where(eq(saleInvoices.projectId, projectId))
-            .orderBy(desc(saleInvoices.createdAt));
+        const rows = await this.db.select().from(saleInvoices).where(eq(saleInvoices.projectId, projectId)).orderBy(desc(saleInvoices.createdAt));
         return { saleInvoices: rows };
     }
 
@@ -1621,9 +1560,7 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id));
         if (!row) throw new NotFoundException("Sale invoice not found");
 
-        const [approvedByNameRow] = row.approvedBy
-            ? await this.db.select({ name: users.name }).from(users).where(eq(users.id, row.approvedBy))
-            : [];
+        const [approvedByNameRow] = row.approvedBy ? await this.db.select({ name: users.name }).from(users).where(eq(users.id, row.approvedBy)) : [];
 
         const items = await this.db
             .select({

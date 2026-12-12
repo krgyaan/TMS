@@ -19,13 +19,16 @@ const GoogleIntegrationStatus = () => {
     // If opened as a popup, notify opener and close
     useEffect(() => {
         if (window.opener) {
-            window.opener.postMessage({
-                type: 'GOOGLE_DRIVE_AUTH',
-                status: success ? 'success' : 'error',
-                userId: userId ? Number(userId) : undefined,
-                connectionId: connectionId ? Number(connectionId) : undefined,
-                error: errorMessage || undefined,
-            }, '*');
+            window.opener.postMessage(
+                {
+                    type: "GOOGLE_DRIVE_AUTH",
+                    status: success ? "success" : "error",
+                    userId: userId ? Number(userId) : undefined,
+                    connectionId: connectionId ? Number(connectionId) : undefined,
+                    error: errorMessage || undefined,
+                },
+                "*"
+            );
             window.close();
         }
     }, [success, userId, connectionId, errorMessage]);
@@ -33,7 +36,7 @@ const GoogleIntegrationStatus = () => {
     const heading = success ? "Google account linked" : "Google connection failed";
     const description = success
         ? "The Google account is now linked. You can close this window or return to the integrations page."
-        : errorMessage ?? "Google rejected the request. Please try again.";
+        : (errorMessage ?? "Google rejected the request. Please try again.");
 
     const handleBack = () => {
         navigate(paths.integrations.google, { replace: true });
@@ -61,9 +64,7 @@ const GoogleIntegrationStatus = () => {
                             <p>User id: {userId ?? "unknown"}</p>
                         </div>
                     ) : null}
-                    {!success && errorMessage ? (
-                        <p className="text-sm text-red-500">{errorMessage}</p>
-                    ) : null}
+                    {!success && errorMessage ? <p className="text-sm text-red-500">{errorMessage}</p> : null}
                     <div className="flex flex-wrap gap-3">
                         <Button onClick={handleBack}>Back to integrations</Button>
                         <Button variant="outline" onClick={handleClose}>

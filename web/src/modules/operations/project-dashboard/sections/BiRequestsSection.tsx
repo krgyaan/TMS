@@ -21,12 +21,7 @@ import {
     WorkspaceSectionQueryFallback,
     WorkspaceStaleAlert,
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
-import {
-    formatInstrumentStatus,
-    formatStatusLabel,
-    pickInstrument,
-    type BiRequestRow,
-} from "@/modules/operations/bi-requests/helpers/biRequestStatus";
+import { formatInstrumentStatus, formatStatusLabel, pickInstrument, type BiRequestRow } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
 
 interface BiRequestsSectionProps {
     projectId: number | null;
@@ -38,100 +33,100 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
     const canApproveBg = isAdminOrAbove(user?.role?.name) || user?.role?.name === "Team Leader";
     const { data, isLoading, isError, error, refetch } = useProjectBiRequests(projectId ?? 0);
 
-    const requests = useMemo<BiRequestRow[]>(
-        () => (data?.requests ?? []) as BiRequestRow[],
-        [data],
+    const requests = useMemo<BiRequestRow[]>(() => (data?.requests ?? []) as BiRequestRow[], [data]);
+
+    const actions = useMemo<ActionItem<BiRequestRow>[]>(
+        () => [
+            {
+                label: "View Details",
+                icon: <Eye className="h-4 w-4" />,
+                onClick: row => navigate(paths.operations.biRequestView(projectId!, row.id)),
+            },
+            {
+                label: "Approval",
+                icon: <ShieldCheck className="h-4 w-4" />,
+                visible: row => canApproveBg && pickInstrument(row)?.instrumentType === "BG",
+                onClick: row => {
+                    const instrument = pickInstrument(row);
+                    if (instrument) {
+                        navigate(paths.bi.bankGuaranteeApproval(instrument.id));
+                    }
+                },
+            },
+        ],
+        [navigate, projectId, canApproveBg]
     );
 
-    const actions = useMemo<ActionItem<BiRequestRow>[]>(() => [
-        {
-            label: "View Details",
-            icon: <Eye className="h-4 w-4" />,
-            onClick: (row) => navigate(paths.operations.biRequestView(projectId!, row.id)),
-        },
-        {
-            label: "Approval",
-            icon: <ShieldCheck className="h-4 w-4" />,
-            visible: (row) => canApproveBg && pickInstrument(row)?.instrumentType === "BG",
-            onClick: (row) => {
-                const instrument = pickInstrument(row);
-                if (instrument) {
-                    navigate(paths.bi.bankGuaranteeApproval(instrument.id));
-                }
+    const columns = useMemo<ColDef<BiRequestRow>[]>(
+        () => [
+            {
+                field: "tenderNo",
+                headerName: "Reference No.",
+                sortable: true,
+                filter: true,
+                flex: 1,
+                minWidth: 160,
+                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
             },
-        },
-    ], [navigate, projectId, canApproveBg]);
-
-    const columns = useMemo<ColDef<BiRequestRow>[]>(() => [
-        {
-            field: "tenderNo",
-            headerName: "Reference No.",
-            sortable: true,
-            filter: true,
-            flex: 1,
-            minWidth: 160,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
-        },
-        {
-            field: "projectName",
-            headerName: "Project / Work",
-            sortable: true,
-            filter: true,
-            flex: 1,
-            minWidth: 160,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
-        },
-        {
-            headerName: "Instrument",
-            sortable: false,
-            filter: false,
-            width: 130,
-            valueGetter: (p) => pickInstrument(p.data)?.instrumentType || "-",
-        },
-        {
-            field: "purpose",
-            headerName: "Purpose",
-            sortable: true,
-            filter: true,
-            width: 150,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
-        },
-        {
-            field: "amountRequired",
-            headerName: "Amount",
-            sortable: true,
-            width: 140,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => formatINR(Number(p.value || 0)),
-        },
-        {
-            headerName: "Status",
-            sortable: true,
-            filter: true,
-            width: 150,
-            valueGetter: (p) => {
-                const instrument = pickInstrument(p.data);
-                return instrument
-                    ? formatInstrumentStatus(instrument)
-                    : formatStatusLabel(p.data?.status);
+            {
+                field: "projectName",
+                headerName: "Project / Work",
+                sortable: true,
+                filter: true,
+                flex: 1,
+                minWidth: 160,
+                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
             },
-        },
-        {
-            field: "createdAt",
-            headerName: "Request Date",
-            sortable: true,
-            width: 140,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) =>
-                p.value ? new Date(p.value).toLocaleDateString() : "-",
-        },
-        {
-            headerName: "Actions",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer<BiRequestRow>(actions),
-            width: 80,
-            pinned: "right" as "right" | "left",
-        },
-    ], [actions]);
+            {
+                headerName: "Instrument",
+                sortable: false,
+                filter: false,
+                width: 130,
+                valueGetter: p => pickInstrument(p.data)?.instrumentType || "-",
+            },
+            {
+                field: "purpose",
+                headerName: "Purpose",
+                sortable: true,
+                filter: true,
+                width: 150,
+                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+            },
+            {
+                field: "amountRequired",
+                headerName: "Amount",
+                sortable: true,
+                width: 140,
+                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => formatINR(Number(p.value || 0)),
+            },
+            {
+                headerName: "Status",
+                sortable: true,
+                filter: true,
+                width: 150,
+                valueGetter: p => {
+                    const instrument = pickInstrument(p.data);
+                    return instrument ? formatInstrumentStatus(instrument) : formatStatusLabel(p.data?.status);
+                },
+            },
+            {
+                field: "createdAt",
+                headerName: "Request Date",
+                sortable: true,
+                width: 140,
+                valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => (p.value ? new Date(p.value).toLocaleDateString() : "-"),
+            },
+            {
+                headerName: "Actions",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer<BiRequestRow>(actions),
+                width: 80,
+                pinned: "right" as "right" | "left",
+            },
+        ],
+        [actions]
+    );
 
     if (!projectId) return null;
 
@@ -140,14 +135,7 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
     }
 
     if (isError && (!data || isBlockingOverviewError(error))) {
-        return (
-            <WorkspaceSectionQueryFallback
-                title="BI Requests"
-                description="Bank instruments requested for this project"
-                error={error}
-                onRetry={() => void refetch()}
-            />
-        );
+        return <WorkspaceSectionQueryFallback title="BI Requests" description="Bank instruments requested for this project" error={error} onRetry={() => void refetch()} />;
     }
 
     return (
@@ -166,40 +154,13 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                    className="cursor-pointer"
-                                    onClick={() =>
-                                        navigate(
-                                            paths.operations.biRequestBgCreate(
-                                                projectId,
-                                            ),
-                                        )
-                                    }
-                                >
+                                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate(paths.operations.biRequestBgCreate(projectId))}>
                                     Bank Guarantee
                                 </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    className="cursor-pointer"
-                                    onClick={() =>
-                                        navigate(
-                                            paths.operations.biRequestFdrCreate(
-                                                projectId,
-                                            ),
-                                        )
-                                    }
-                                >
+                                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate(paths.operations.biRequestFdrCreate(projectId))}>
                                     FDR
                                 </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    className="cursor-pointer"
-                                    onClick={() =>
-                                        navigate(
-                                            paths.operations.biRequestDdCreate(
-                                                projectId,
-                                            ),
-                                        )
-                                    }
-                                >
+                                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate(paths.operations.biRequestDdCreate(projectId))}>
                                     Demand Draft
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -208,9 +169,7 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
                 />
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
-                {isError && (
-                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
-                )}
+                {isError && <WorkspaceStaleAlert onRetry={() => void refetch()} />}
                 {requests.length > 0 ? (
                     <DataTable
                         data={requests}
@@ -222,10 +181,7 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
                         }}
                     />
                 ) : (
-                    <WorkspaceSectionEmpty
-                        title="No BI requests"
-                        description="No bank instruments have been requested for this project."
-                    />
+                    <WorkspaceSectionEmpty title="No BI requests" description="No bank instruments have been requested for this project." />
                 )}
             </CardContent>
         </Card>

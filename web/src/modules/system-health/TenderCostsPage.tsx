@@ -1,33 +1,19 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import {
-    ArrowLeft,
-    Bot,
-    ChevronDown,
-    ChevronRight,
-    ExternalLink,
-    RefreshCw,
-} from 'lucide-react';
-import { useClaudeTenders } from '@/hooks/api/useHealth';
-import { paths } from '@/app/routes/paths';
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ArrowLeft, Bot, ChevronDown, ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
+import { useClaudeTenders } from "@/hooks/api/useHealth";
+import { paths } from "@/app/routes/paths";
 
 function relativeTime(value?: string | null): string {
-    if (!value) return '—';
+    if (!value) return "—";
     const ms = Date.now() - Date.parse(value);
-    if (Number.isNaN(ms)) return '—';
+    if (Number.isNaN(ms)) return "—";
     const s = Math.floor(ms / 1000);
-    if (s < 10) return 'just now';
+    if (s < 10) return "just now";
     if (s < 60) return `${s}s ago`;
     const m = Math.floor(s / 60);
     if (m < 60) return `${m}m ago`;
@@ -37,9 +23,9 @@ function relativeTime(value?: string | null): string {
     return `${d}d ago`;
 }
 
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
 });
@@ -49,37 +35,37 @@ function formatInr(value?: number | null): string {
 }
 
 function formatCallType(callType: string): string {
-    if (!callType) return 'Unknown';
+    if (!callType) return "Unknown";
     return callType
-        .split('_')
+        .split("_")
         .filter(Boolean)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
 }
 
 export function CallTypeBadge({ callType }: { callType: string }) {
-    if (callType === 'missing_field_fallback') {
+    if (callType === "missing_field_fallback") {
         return (
             <Badge variant="outline" className="border-blue-500/30 bg-blue-500/10 text-blue-600 text-[11px]">
                 Role 1: Missing Fields
             </Badge>
         );
     }
-    if (callType === 'ambiguity_resolution') {
+    if (callType === "ambiguity_resolution") {
         return (
             <Badge variant="outline" className="border-purple-500/30 bg-purple-500/10 text-purple-600 text-[11px]">
                 Role 2: Ambiguity Review
             </Badge>
         );
     }
-    if (callType === 'bidding_requirements') {
+    if (callType === "bidding_requirements") {
         return (
             <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 text-[11px]">
                 Requirement Analysis
             </Badge>
         );
     }
-    if (callType === 'main_extraction') {
+    if (callType === "main_extraction") {
         return (
             <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-[11px]">
                 Main Extraction
@@ -100,7 +86,7 @@ function renderTenderIdentity(item: { tenderId: number; tenderName?: string | nu
     const isMeaningful = (val?: string | null) => {
         if (!val) return false;
         const v = val.trim();
-        return v !== '' && v !== '0' && v !== '000' && v.toLowerCase() !== 'null' && v.toLowerCase() !== 'undefined';
+        return v !== "" && v !== "0" && v !== "000" && v.toLowerCase() !== "null" && v.toLowerCase() !== "undefined";
     };
 
     const hasName = isMeaningful(rawName);
@@ -109,17 +95,11 @@ function renderTenderIdentity(item: { tenderId: number; tenderName?: string | nu
     if (hasName) {
         return (
             <div className="flex flex-col">
-                <span className="font-semibold text-xs text-foreground leading-tight">
-                    {rawName}
-                </span>
+                <span className="font-semibold text-xs text-foreground leading-tight">{rawName}</span>
                 {hasNo ? (
-                    <span className="text-[11px] text-muted-foreground leading-normal mt-0.5">
-                        {rawNo}
-                    </span>
+                    <span className="text-[11px] text-muted-foreground leading-normal mt-0.5">{rawNo}</span>
                 ) : (
-                    <span className="text-[10px] text-muted-foreground leading-normal mt-0.5">
-                        #{item.tenderId}
-                    </span>
+                    <span className="text-[10px] text-muted-foreground leading-normal mt-0.5">#{item.tenderId}</span>
                 )}
             </div>
         );
@@ -128,30 +108,22 @@ function renderTenderIdentity(item: { tenderId: number; tenderName?: string | nu
     if (hasNo) {
         return (
             <div className="flex flex-col">
-                <span className="font-semibold text-xs text-foreground leading-tight">
-                    {rawNo}
-                </span>
-                <span className="text-[10px] text-muted-foreground leading-normal mt-0.5">
-                    Tender #{item.tenderId}
-                </span>
+                <span className="font-semibold text-xs text-foreground leading-tight">{rawNo}</span>
+                <span className="text-[10px] text-muted-foreground leading-normal mt-0.5">Tender #{item.tenderId}</span>
             </div>
         );
     }
 
-    return (
-        <span className="font-semibold text-xs text-foreground">
-            Tender #{item.tenderId}
-        </span>
-    );
+    return <span className="font-semibold text-xs text-foreground">Tender #{item.tenderId}</span>;
 }
 
 export default function TenderCostsPage() {
-    const [tenderSortBy, setTenderSortBy] = useState<'cost' | 'tokens' | 'recent'>('cost');
+    const [tenderSortBy, setTenderSortBy] = useState<"cost" | "tokens" | "recent">("cost");
     const { data: tendersData, isLoading: tendersLoading, refetch: refetchTenders, isFetching } = useClaudeTenders(tenderSortBy);
     const [expandedTenders, setExpandedTenders] = useState<Record<number, boolean>>({});
 
     const toggleTenderExpand = (tenderId: number) => {
-        setExpandedTenders((prev) => ({
+        setExpandedTenders(prev => ({
             ...prev,
             [tenderId]: !prev[tenderId],
         }));
@@ -169,14 +141,8 @@ export default function TenderCostsPage() {
                         </Link>
                     </Button>
                 </div>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => refetchTenders()}
-                    disabled={isFetching}
-                    className="h-8 gap-1.5 text-xs self-start sm:self-auto"
-                >
-                    <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                <Button variant="outline" size="sm" onClick={() => refetchTenders()} disabled={isFetching} className="h-8 gap-1.5 text-xs self-start sm:self-auto">
+                    <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
                     Refresh
                 </Button>
             </div>
@@ -193,34 +159,17 @@ export default function TenderCostsPage() {
                                     All-time
                                 </Badge>
                             </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                Detailed token usage and dollar cost grouped by tender, expandable by pipeline stage
-                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">Detailed token usage and dollar cost grouped by tender, expandable by pipeline stage</p>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs">
                             <span className="text-muted-foreground mr-1">Sort by:</span>
-                            <Button
-                                variant={tenderSortBy === 'cost' ? 'secondary' : 'ghost'}
-                                size="sm"
-                                className="h-7 text-xs"
-                                onClick={() => setTenderSortBy('cost')}
-                            >
+                            <Button variant={tenderSortBy === "cost" ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" onClick={() => setTenderSortBy("cost")}>
                                 Cost
                             </Button>
-                            <Button
-                                variant={tenderSortBy === 'tokens' ? 'secondary' : 'ghost'}
-                                size="sm"
-                                className="h-7 text-xs"
-                                onClick={() => setTenderSortBy('tokens')}
-                            >
+                            <Button variant={tenderSortBy === "tokens" ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" onClick={() => setTenderSortBy("tokens")}>
                                 Tokens
                             </Button>
-                            <Button
-                                variant={tenderSortBy === 'recent' ? 'secondary' : 'ghost'}
-                                size="sm"
-                                className="h-7 text-xs"
-                                onClick={() => setTenderSortBy('recent')}
-                            >
+                            <Button variant={tenderSortBy === "recent" ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" onClick={() => setTenderSortBy("recent")}>
                                 Recent
                             </Button>
                         </div>
@@ -254,7 +203,7 @@ export default function TenderCostsPage() {
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    tendersData.map((item) => {
+                                    tendersData.map(item => {
                                         const isExpanded = !!expandedTenders[item.tenderId];
                                         return (
                                             <React.Fragment key={item.tenderId}>
@@ -266,9 +215,7 @@ export default function TenderCostsPage() {
                                                             <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                                         )}
                                                     </TableCell>
-                                                    <TableCell className="text-xs max-w-[280px]">
-                                                        {renderTenderIdentity(item)}
-                                                    </TableCell>
+                                                    <TableCell className="text-xs max-w-[280px]">{renderTenderIdentity(item)}</TableCell>
                                                     <TableCell className="text-xs">
                                                         <Badge variant="outline" className="font-mono text-xs">
                                                             {item.totalTokens.toLocaleString()}
@@ -279,10 +226,8 @@ export default function TenderCostsPage() {
                                                         <div className="text-[10px] text-muted-foreground">${item.estimatedCostUsd.toFixed(4)}</div>
                                                     </TableCell>
                                                     <TableCell className="text-xs">{item.totalCalls} pass(es)</TableCell>
-                                                    <TableCell className="text-xs text-muted-foreground">
-                                                        {relativeTime(item.lastActiveAt)}
-                                                    </TableCell>
-                                                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                                    <TableCell className="text-xs text-muted-foreground">{relativeTime(item.lastActiveAt)}</TableCell>
+                                                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                                                         <Link
                                                             to={paths.tendering.infoSheetEdit(item.tenderId)}
                                                             className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
@@ -298,7 +243,8 @@ export default function TenderCostsPage() {
                                                         <TableCell colSpan={7} className="p-3 pl-10">
                                                             <div className="rounded-md border bg-background p-3">
                                                                 <div className="mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                                                    Stage Breakdown for {item.tenderName?.trim() ? `${item.tenderName.trim()} (#${item.tenderId})` : `Tender #${item.tenderId}`}
+                                                                    Stage Breakdown for{" "}
+                                                                    {item.tenderName?.trim() ? `${item.tenderName.trim()} (#${item.tenderId})` : `Tender #${item.tenderId}`}
                                                                 </div>
                                                                 <Table>
                                                                     <TableHeader>
@@ -314,31 +260,27 @@ export default function TenderCostsPage() {
                                                                         </TableRow>
                                                                     </TableHeader>
                                                                     <TableBody>
-                                                                        {item.calls.map((c) => (
+                                                                        {item.calls.map(c => (
                                                                             <TableRow key={c.id} className="text-xs">
                                                                                 <TableCell className="py-1.5">
                                                                                     <CallTypeBadge callType={c.callType} />
                                                                                 </TableCell>
-                                                                                <TableCell className="py-1.5 text-muted-foreground text-[11px]">
-                                                                                    {c.model}
-                                                                                </TableCell>
+                                                                                <TableCell className="py-1.5 text-muted-foreground text-[11px]">{c.model}</TableCell>
                                                                                 <TableCell className="py-1.5">{c.inputTokens.toLocaleString()}</TableCell>
                                                                                 <TableCell className="py-1.5">{c.outputTokens.toLocaleString()}</TableCell>
-                                                                                <TableCell className="py-1.5 font-semibold">
-                                                                                    {c.totalTokens.toLocaleString()}
-                                                                                </TableCell>
+                                                                                <TableCell className="py-1.5 font-semibold">{c.totalTokens.toLocaleString()}</TableCell>
                                                                                 <TableCell className="py-1.5">
                                                                                     <div className="text-emerald-600 font-medium">{formatInr(c.estimatedCostInr)}</div>
                                                                                     <div className="text-[10px] text-muted-foreground">${c.estimatedCostUsd.toFixed(4)}</div>
                                                                                 </TableCell>
                                                                                 <TableCell className="py-1.5 text-muted-foreground">
-                                                                                    {c.durationMs ? `${c.durationMs}ms` : '—'}
+                                                                                    {c.durationMs ? `${c.durationMs}ms` : "—"}
                                                                                 </TableCell>
                                                                                 <TableCell className="py-1.5 text-right text-muted-foreground">
                                                                                     {new Date(c.createdAt).toLocaleTimeString([], {
-                                                                                        hour: '2-digit',
-                                                                                        minute: '2-digit',
-                                                                                        second: '2-digit',
+                                                                                        hour: "2-digit",
+                                                                                        minute: "2-digit",
+                                                                                        second: "2-digit",
                                                                                     })}
                                                                                 </TableCell>
                                                                             </TableRow>

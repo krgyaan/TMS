@@ -1,14 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
-import {
-    CommandDialog,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { useFieldMode } from "@/hooks/useFieldMode";
 import { buildFieldMenu, filterMenu, navMain } from "@/lib/nav-config";
@@ -32,10 +25,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     const { data: currentUser } = useCurrentUser();
     const isFieldMode = useFieldMode();
 
-    const groups = React.useMemo(
-        () => (isFieldMode ? buildFieldMenu(currentUser ?? null) : filterMenu(currentUser ?? null, navMain)),
-        [currentUser, isFieldMode]
-    );
+    const groups = React.useMemo(() => (isFieldMode ? buildFieldMenu(currentUser ?? null) : filterMenu(currentUser ?? null, navMain)), [currentUser, isFieldMode]);
 
     const grouped = React.useMemo(() => {
         const byGroup = new Map<string, SearchEntry[]>();
@@ -70,19 +60,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     );
 
     return (
-        <CommandDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title="Search"
-            description="Search the menu and jump to a page"
-            className="sm:max-w-lg"
-        >
+        <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Search the menu and jump to a page" className="sm:max-w-lg">
             <CommandInput placeholder="Search menu..." />
             <CommandList>
                 <CommandEmpty>No results found.</CommandEmpty>
                 {grouped.map(([group, items]) => (
                     <CommandGroup key={group} heading={group}>
-                        {items.map((entry) => (
+                        {items.map(entry => (
                             <CommandItem
                                 key={`${group}::${entry.title}`}
                                 value={`${group}::${entry.title}`}

@@ -29,11 +29,11 @@ export class QueueStatsResponseDto {
     "timestamp": Date;
     "queues": QueueStatsDto[];
     "summary": {
-        "totalWaiting": number;
-        "totalActive": number;
-        "totalFailed": number;
-        "criticalQueues": number;
-        "degradedQueues": number;
-        "healthScore": number; // 0-100
+        totalWaiting: number;
+        totalActive: number;
+        totalFailed: number;
+        criticalQueues: number;
+        degradedQueues: number;
+        healthScore: number; // 0-100
     };
 }

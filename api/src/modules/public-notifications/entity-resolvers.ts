@@ -72,12 +72,7 @@ export interface PublicWoBasicDetailDto {
     updatedAt: Date;
 }
 
-export type PublicEntityDto =
-    | PublicPaymentRequestDto
-    | PublicOrderDto
-    | PublicVendorWorkOrderDto
-    | PublicTenderDto
-    | PublicWoBasicDetailDto;
+export type PublicEntityDto = PublicPaymentRequestDto | PublicOrderDto | PublicVendorWorkOrderDto | PublicTenderDto | PublicWoBasicDetailDto;
 
 export type EntityResolver = (db: DbInstance, id: number) => Promise<PublicEntityDto | null>;
 

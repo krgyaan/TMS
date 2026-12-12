@@ -9,11 +9,7 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
     z
         .object({
             itemCode: z.number().int().positive().nullable(),
-            itemDescription: z
-                .string()
-                .trim()
-                .min(1, "Item Description is required")
-                .max(500, "Item Description must be at most 500 characters"),
+            itemDescription: z.string().trim().min(1, "Item Description is required").max(500, "Item Description must be at most 500 characters"),
             warehouse: z.enum(["HO", "Project"], {
                 message: "Warehouse is required",
             }),

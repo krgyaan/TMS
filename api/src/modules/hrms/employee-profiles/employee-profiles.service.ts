@@ -18,7 +18,10 @@ export class EmployeeProfilesService {
 
     async create(data: NewEmployeeProfile): Promise<EmployeeProfile> {
         const cleanData = stripUndefined(data);
-        const rows = await this.db.insert(employeeProfiles).values(cleanData as any).returning();
+        const rows = await this.db
+            .insert(employeeProfiles)
+            .values(cleanData as any)
+            .returning();
         return rows[0];
     }
 

@@ -3,12 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createDb, createPool } from "./index";
 import { itemTemplateFields, itemTemplates } from "./schemas/accounts/inventory-items.schema";
 import { AC_ITEM_CATALOG, DC_ITEM_CATALOG } from "../modules/accounts/inventory-items/item-catalog";
-import {
-    formatConversionPairs,
-    formatFieldOptions,
-    formatUnitOptions,
-    formatVisibilityRules,
-} from "../modules/accounts/inventory-items/item-catalog-mapper";
+import { formatConversionPairs, formatFieldOptions, formatUnitOptions, formatVisibilityRules } from "../modules/accounts/inventory-items/item-catalog-mapper";
 
 async function seedItemCatalog() {
     const databaseUrl = process.env.DATABASE_URL;
@@ -24,10 +19,7 @@ async function seedItemCatalog() {
         let fieldCount = 0;
         let templateOrder = 0;
 
-        for (const [group, categories] of [
-            ["DC", DC_ITEM_CATALOG] as const,
-            ["AC", AC_ITEM_CATALOG] as const,
-        ]) {
+        for (const [group, categories] of [["DC", DC_ITEM_CATALOG] as const, ["AC", AC_ITEM_CATALOG] as const]) {
             for (const category of categories) {
                 for (const item of category.items) {
                     templateOrder += 1;
@@ -42,11 +34,8 @@ async function seedItemCatalog() {
                         unitOptions: formatUnitOptions(item.unitOptions),
                         unitOptionsByField: item.unitOptionsByField
                             ? Object.fromEntries(
-                                Object.entries(item.unitOptionsByField).map(([k, v]) => [
-                                    k,
-                                    Object.fromEntries(Object.entries(v).map(([vk, units]) => [vk, [...units]])),
-                                ]),
-                            )
+                                  Object.entries(item.unitOptionsByField).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([vk, units]) => [vk, [...units]]))])
+                              )
                             : null,
                         defaultUnitByField: item.defaultUnitByField ?? null,
                         conversionPairs: formatConversionPairs(item.conversionPairs),
@@ -66,16 +55,10 @@ async function seedItemCatalog() {
 
                     let templateId: number;
                     if (existing) {
-                        await db
-                            .update(itemTemplates)
-                            .set(templateValues)
-                            .where(eq(itemTemplates.id, existing.id));
+                        await db.update(itemTemplates).set(templateValues).where(eq(itemTemplates.id, existing.id));
                         templateId = existing.id;
                     } else {
-                        const [inserted] = await db
-                            .insert(itemTemplates)
-                            .values(templateValues)
-                            .returning({ id: itemTemplates.id });
+                        const [inserted] = await db.insert(itemTemplates).values(templateValues).returning({ id: itemTemplates.id });
                         templateId = inserted.id;
                     }
                     templateCount += 1;

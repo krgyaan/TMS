@@ -1,39 +1,31 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { useMemo, useState } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, FileX2, Search, CheckCircle } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipTrigger } from '@radix-ui/react-tooltip';
-import { TooltipContent } from '@/components/ui/tooltip';
-import type { ContractAgreementListDto } from '@/modules/operations/types/wo.types';
-import { currencyCol, dateCol } from '@/components/data-grid';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useContractAgreementDashboardCounts, useContractAgreements } from '@/hooks/api/useContractAgreement';
-import { UploadContractAgreementDialog } from './components/UploadContractAgreement';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { useMemo, useState } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, FileX2, Search, CheckCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipTrigger } from "@radix-ui/react-tooltip";
+import { TooltipContent } from "@/components/ui/tooltip";
+import type { ContractAgreementListDto } from "@/modules/operations/types/wo.types";
+import { currencyCol, dateCol } from "@/components/data-grid";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import { useContractAgreementDashboardCounts, useContractAgreements } from "@/hooks/api/useContractAgreement";
+import { UploadContractAgreementDialog } from "./components/UploadContractAgreement";
 
-type TabKey = 'uploaded' | 'not_uploaded';
+type TabKey = "uploaded" | "not_uploaded";
 
 const ContractAgreementListPage = () => {
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'contract-agreements',
-        defaultTab: 'not_uploaded' as TabKey,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "contract-agreements",
+        defaultTab: "not_uploaded" as TabKey,
     });
     const navigate = useNavigate();
 
@@ -41,7 +33,11 @@ const ContractAgreementListPage = () => {
     const [selectedWo, setSelectedWo] = useState<ContractAgreementListDto | null>(null);
 
     // Fetch data
-    const { data: apiResponse, isLoading: loading, error } = useContractAgreements(
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+    } = useContractAgreements(
         activeTab,
         { page: pagination.pageIndex + 1, limit: pagination.pageSize, search: debouncedSearch || undefined },
         { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
@@ -51,8 +47,8 @@ const ContractAgreementListPage = () => {
 
     const allRows = apiResponse?.data || [];
     const tableData = useMemo(() => {
-        return allRows.filter((row) => {
-            if (activeTab === 'not_uploaded') {
+        return allRows.filter(row => {
+            if (activeTab === "not_uploaded") {
                 return !(row.veSigned && row.clientAndVeSigned);
             }
             return row.veSigned && row.clientAndVeSigned;
@@ -64,87 +60,102 @@ const ContractAgreementListPage = () => {
     // Tab configuration with counts
     const tabsConfig = useMemo(() => {
         return [
-            { key: 'not_uploaded' as const, name: 'Not Uploaded', count: counts?.not_uploaded ?? 0 },
-            { key: 'uploaded' as const, name: 'Uploaded', count: counts?.uploaded ?? 0 },
+            { key: "not_uploaded" as const, name: "Not Uploaded", count: counts?.not_uploaded ?? 0 },
+            { key: "uploaded" as const, name: "Uploaded", count: counts?.uploaded ?? 0 },
         ];
     }, [counts]);
 
     // Action items for "Not Uploaded" tab
-    const rowActions: ActionItem<ContractAgreementListDto>[] = useMemo(() => [
-        {
-            label: 'Upload Contract Agreement',
-            onClick: (row) => {
-                setSelectedWo(row);
-                setIsUploadContractOpen(true);
+    const rowActions: ActionItem<ContractAgreementListDto>[] = useMemo(
+        () => [
+            {
+                label: "Upload Contract Agreement",
+                onClick: row => {
+                    setSelectedWo(row);
+                    setIsUploadContractOpen(true);
+                },
+                icon: <CheckCircle className="h-4 w-4" />,
             },
-            icon: <CheckCircle className="h-4 w-4" />,
-        },
-        {
-            label: 'View Details',
-            onClick: (row) => navigate(paths.operations.contractAgreementShowPage(row.woDetailId)),
-            icon: <Eye className="h-4 w-4" />,
-        },
-    ], [navigate]);
+            {
+                label: "View Details",
+                onClick: row => navigate(paths.operations.contractAgreementShowPage(row.woDetailId)),
+                icon: <Eye className="h-4 w-4" />,
+            },
+        ],
+        [navigate]
+    );
 
     // Column definitions
     const colDefs = useMemo<ColDef<ContractAgreementListDto>[]>(
         () => [
             {
-                field: 'projectName',
-                colId: 'projectName',
-                headerName: 'Project Name',
+                field: "projectName",
+                colId: "projectName",
+                headerName: "Project Name",
                 width: 200,
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'woNumber',
-                colId: 'woNumber',
-                headerName: 'WO Number',
+                field: "woNumber",
+                colId: "woNumber",
+                headerName: "WO Number",
                 width: 200,
                 sortable: true,
                 filter: true,
             },
-            dateCol<ContractAgreementListDto>('woDate', { includeTime: false }, {
-                headerName: 'WO Date',
+            dateCol<ContractAgreementListDto>(
+                "woDate",
+                { includeTime: false },
+                {
+                    headerName: "WO Date",
+                    width: 120,
+                    colId: "woDate",
+                }
+            ),
+            currencyCol<ContractAgreementListDto>("woValuePreGst", {
+                headerName: "WO Value",
                 width: 120,
-                colId: 'woDate',
+                colId: "woValuePreGst",
             }),
-            currencyCol<ContractAgreementListDto>('woValuePreGst', {
-                headerName: 'WO Value',
+            currencyCol<ContractAgreementListDto>("woValueGstAmt", {
+                headerName: "GST Amount",
                 width: 120,
-                colId: 'woValuePreGst',
-            }),
-            currencyCol<ContractAgreementListDto>('woValueGstAmt', {
-                headerName: 'GST Amount',
-                width: 120,
-                colId: 'woValueGstAmt',
+                colId: "woValueGstAmt",
             }),
             {
-                field: 'woStatus',
-                colId: 'woStatus',
-                headerName: 'WO Status',
+                field: "woStatus",
+                colId: "woStatus",
+                headerName: "WO Status",
                 width: 120,
                 cellRenderer: (params: any) => (
                     <Badge variant="outline" className="capitalize">
-                        {params.value?.replaceAll('_', ' ') || '—'}
+                        {params.value?.replaceAll("_", " ") || "—"}
                     </Badge>
                 ),
             },
-            dateCol<ContractAgreementListDto>('veSignedDate', { includeTime: false }, {
-                colId: 'veSignedDate',
-                headerName: 'VE Date',
-                width: 150,
-            }),
-            dateCol<ContractAgreementListDto>('clientAndVeSignedDate', { includeTime: false }, {
-                colId: 'clientAndVeSignedDate',
-                headerName: 'Client & VE Date',
-                width: 150,
-            }),
+            dateCol<ContractAgreementListDto>(
+                "veSignedDate",
+                { includeTime: false },
+                {
+                    colId: "veSignedDate",
+                    headerName: "VE Date",
+                    width: 150,
+                }
+            ),
+            dateCol<ContractAgreementListDto>(
+                "clientAndVeSignedDate",
+                { includeTime: false },
+                {
+                    colId: "clientAndVeSignedDate",
+                    headerName: "Client & VE Date",
+                    width: 150,
+                }
+            ),
             {
-                field: 'oeFirstName',
-                colId: 'oeFirstName',
-                headerName: 'OE',
+                field: "oeFirstName",
+                colId: "oeFirstName",
+                headerName: "OE",
                 width: 150,
                 cellRenderer: (params: { value: string | null; data: ContractAgreementListDto }) => {
                     const { oeFirstName, oeSiteVisitName, oeDocsPrepName } = params.data;
@@ -170,19 +181,19 @@ const ContractAgreementListPage = () => {
                                     <Badge variant="outline" className="text-xs cursor-pointer">
                                         {primaryName}
                                     </Badge>
-                                    {additionalCount > 0 && (<span>+{additionalCount}</span>)}
+                                    {additionalCount > 0 && <span>+{additionalCount}</span>}
                                 </div>
                             </TooltipTrigger>
                             <TooltipContent>
                                 <div className="text-xs space-y-1">
-                                    <p><strong>Primary OE:</strong>{' '}
-                                        {oeFirstName || <span className="text-muted-foreground">—</span>}
+                                    <p>
+                                        <strong>Primary OE:</strong> {oeFirstName || <span className="text-muted-foreground">—</span>}
                                     </p>
-                                    <p><strong>Site Visit:</strong>{' '}
-                                        {oeSiteVisitName || <span className="text-muted-foreground">—</span>}
+                                    <p>
+                                        <strong>Site Visit:</strong> {oeSiteVisitName || <span className="text-muted-foreground">—</span>}
                                     </p>
-                                    <p><strong>Docs Prep:</strong>{' '}
-                                        {oeDocsPrepName || <span className="text-muted-foreground">—</span>}
+                                    <p>
+                                        <strong>Docs Prep:</strong> {oeDocsPrepName || <span className="text-muted-foreground">—</span>}
                                     </p>
                                 </div>
                             </TooltipContent>
@@ -191,11 +202,11 @@ const ContractAgreementListPage = () => {
                 },
             },
             {
-                headerName: '',
+                headerName: "",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(rowActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 57,
             },
         ],
@@ -234,9 +245,7 @@ const ContractAgreementListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load contract agreements. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load contract agreements. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -249,24 +258,15 @@ const ContractAgreementListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Contract Agreements</CardTitle>
-                        <CardDescription className="mt-2">
-                            Manage and schedule Contract Agreements for Accepted Work Orders.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Manage and schedule Contract Agreements for Accepted Work Orders.</CardDescription>
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="px-0">
-                <Tabs
-                    value={activeTab}
-                    onValueChange={(value) => setActiveTab(value as TabKey)}
-                >
+                <Tabs value={activeTab} onValueChange={value => setActiveTab(value as TabKey)}>
                     <TabsList className="m-auto mb-4 flex-wrap">
-                        {tabsConfig.map((tab) => (
-                            <TabsTrigger
-                                key={tab.key}
-                                value={tab.key}
-                                className="data-[state=active]:shadow-md flex items-center gap-1"
-                            >
+                        {tabsConfig.map(tab => (
+                            <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                 <span className="font-semibold text-sm">{tab.name}</span>
                                 <Badge variant="secondary" className="text-xs">
                                     {tab.count}
@@ -284,31 +284,23 @@ const ContractAgreementListPage = () => {
                                     type="text"
                                     placeholder="Search by project name, WO number..."
                                     value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
+                                    onChange={e => setSearch(e.target.value)}
                                     className="pl-8 w-80"
                                 />
                             </div>
                         </div>
                     </div>
 
-                    {tabsConfig.map((tab) => (
-                        <TabsContent
-                            key={tab.key}
-                            value={tab.key}
-                            className="px-0 m-0 data-[state=inactive]:hidden"
-                        >
+                    {tabsConfig.map(tab => (
+                        <TabsContent key={tab.key} value={tab.key} className="px-0 m-0 data-[state=inactive]:hidden">
                             {activeTab === tab.key && (
                                 <>
                                     {tableData.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
                                             <FileX2 className="h-12 w-12 mb-4" />
-                                            <p className="text-lg font-medium">
-                                                No contract agreements found
-                                            </p>
+                                            <p className="text-lg font-medium">No contract agreements found</p>
                                             <p className="text-sm mt-2">
-                                                {tab.key === 'not_uploaded'
-                                                    ? 'All contract agreements have been uploaded.'
-                                                    : 'No contract agreements have been uploaded yet.'}
+                                                {tab.key === "not_uploaded" ? "All contract agreements have been uploaded." : "No contract agreements have been uploaded yet."}
                                             </p>
                                         </div>
                                     ) : (
@@ -331,8 +323,7 @@ const ContractAgreementListPage = () => {
                                                     resizable: true,
                                                 },
                                                 onSortChanged: handleSortChanged,
-                                                overlayNoRowsTemplate:
-                                                    '<span style="padding: 10px; text-align: center;">No contract agreements found</span>',
+                                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No contract agreements found</span>',
                                             }}
                                         />
                                     )}
@@ -344,13 +335,7 @@ const ContractAgreementListPage = () => {
             </CardContent>
 
             {/* Upload Contract Agreement Modal */}
-            {selectedWo && (
-                <UploadContractAgreementDialog
-                    isOpen={isUploadContractOpen}
-                    onOpenChange={setIsUploadContractOpen}
-                    woDetail={selectedWo}
-                />
-            )}
+            {selectedWo && <UploadContractAgreementDialog isOpen={isUploadContractOpen} onOpenChange={setIsUploadContractOpen} woDetail={selectedWo} />}
         </Card>
     );
 };

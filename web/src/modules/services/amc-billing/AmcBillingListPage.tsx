@@ -2,22 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import type { ColDef } from "ag-grid-community";
-import {
-    Eye,
-    ReceiptText,
-    Banknote,
-    PhoneCall,
-    Loader2,
-} from "lucide-react";
-import {
-    startOfWeek,
-    endOfWeek,
-    startOfMonth,
-    endOfMonth,
-    startOfYear,
-    endOfYear,
-    startOfDay,
-} from "date-fns";
+import { Eye, ReceiptText, Banknote, PhoneCall, Loader2 } from "lucide-react";
+import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfDay } from "date-fns";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -70,10 +56,7 @@ function billInPeriod(bill: AmcBillDetail, period: BillPeriodTab) {
     const due = new Date(`${bill.billDueDate}T00:00:00`);
     const today = new Date();
     if (period === "week") {
-        return (
-            due >= startOfWeek(today, { weekStartsOn: 1 }) &&
-            due <= endOfWeek(today, { weekStartsOn: 1 })
-        );
+        return due >= startOfWeek(today, { weekStartsOn: 1 }) && due <= endOfWeek(today, { weekStartsOn: 1 });
     }
     if (period === "month") {
         return due >= startOfMonth(today) && due <= endOfMonth(today);
@@ -154,10 +137,7 @@ export default function AmcBillingListPage() {
         setSearchParams(next, { replace: true });
     };
 
-    const {
-        activeTab: statusTab,
-        setActiveTab: setStatusTab,
-    } = usePersistentTableState({
+    const { activeTab: statusTab, setActiveTab: setStatusTab } = usePersistentTableState({
         storageKey: "amc-billing",
         defaultTab: "due" as BillStatusTab,
         tabParam: "tab",
@@ -188,10 +168,7 @@ export default function AmcBillingListPage() {
         return map;
     }, [bills]);
 
-    const periodRows = useMemo(
-        () => bills.filter(bill => billInPeriod(bill, periodTab)),
-        [bills, periodTab],
-    );
+    const periodRows = useMemo(() => bills.filter(bill => billInPeriod(bill, periodTab)), [bills, periodTab]);
 
     const statusCounts = useMemo<Record<BillStatusTab, number>>(() => {
         return {
@@ -202,10 +179,7 @@ export default function AmcBillingListPage() {
         };
     }, [periodRows]);
 
-    const rows = useMemo(
-        () => periodRows.filter(bill => billMatchesStatus(bill, statusTab)),
-        [periodRows, statusTab],
-    );
+    const rows = useMemo(() => periodRows.filter(bill => billMatchesStatus(bill, statusTab)), [periodRows, statusTab]);
 
     const colDefs = useMemo<ColDef<AmcBillDetail>[]>(() => {
         const actions: ActionItem<AmcBillDetail>[] = [
@@ -232,115 +206,97 @@ export default function AmcBillingListPage() {
         ];
 
         return [
-        {
-            colId: "projectName",
-            headerName: "Project Name",
-            width: 220,
-            valueGetter: params => params.data?.amc?.projectName ?? "—",
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => (
-                <span>{params.data?.amc?.projectName ?? "—"}</span>
-            ),
-        },
-        {
-            colId: "siteName",
-            headerName: "Site Name",
-            width: 180,
-            valueGetter: params => params.data?.site?.name ?? "—",
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => (
-                <span>{params.data?.site?.name ?? "—"}</span>
-            ),
-        },
-        {
-            colId: "amount",
-            headerName: "Amount",
-            width: 140,
-            valueGetter: params => params.data?.amount ?? null,
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => (
-                <span>{params.data?.amount != null ? formatINR(params.data.amount) : "—"}</span>
-            ),
-        },
-        {
-            colId: "billDueDate",
-            headerName: "Billing Due",
-            width: 140,
-            sort: "asc",
-            valueGetter: params => params.data?.billDueDate ?? "",
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
-                const value = params.data?.billDueDate ?? null;
-                if (!value) return <span className="text-muted-foreground">—</span>;
-                const paid = params.data?.status === "Payment Received";
-                const due = new Date(`${value}T00:00:00`);
-                const crossed = due < startOfDay(new Date());
-                return (
-                    <span className={cn("font-medium", !paid && crossed ? "text-red-600" : "", !paid && !crossed ? "text-green-600" : "")}>
-                        {formatDate(value)}
-                    </span>
-                );
+            {
+                colId: "projectName",
+                headerName: "Project Name",
+                width: 220,
+                valueGetter: params => params.data?.amc?.projectName ?? "—",
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => <span>{params.data?.amc?.projectName ?? "—"}</span>,
             },
-        },
-        {
-            colId: "te",
-            headerName: "TE",
-            width: 140,
-            sortable: false,
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
-                const teId = params.data?.amc?.allocatedTe;
-                const name = teId != null ? (userMap.get(teId)?.name ?? null) : null;
-                return <span>{name ?? "—"}</span>;
+            {
+                colId: "siteName",
+                headerName: "Site Name",
+                width: 180,
+                valueGetter: params => params.data?.site?.name ?? "—",
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => <span>{params.data?.site?.name ?? "—"}</span>,
             },
-        },
-        {
-            colId: "billNo",
-            headerName: "Bill No.",
-            width: 100,
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
-                const row = params.data;
-                if (!row) return null;
-                const total = billCountBySite.get(row.amcSiteId) ?? 0;
-                return (
-                    <span className="font-medium tabular-nums">
-                        {row.billNo}/{total}
-                    </span>
-                );
+            {
+                colId: "amount",
+                headerName: "Amount",
+                width: 140,
+                valueGetter: params => params.data?.amount ?? null,
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => <span>{params.data?.amount != null ? formatINR(params.data.amount) : "—"}</span>,
             },
-        },
-        {
-            colId: "status",
-            headerName: "Status",
-            width: 150,
-            valueGetter: params => params.data?.status ?? "",
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
-                const value = params.data?.status ?? "";
-                return (
-                    <Badge
-                        variant="outline"
-                        className={cn(
-                            "font-medium",
-                            STATUS_STYLES[value] ?? "bg-muted text-muted-foreground border-transparent",
-                        )}
-                    >
-                        {value || "—"}
-                    </Badge>
-                );
+            {
+                colId: "billDueDate",
+                headerName: "Billing Due",
+                width: 140,
+                sort: "asc",
+                valueGetter: params => params.data?.billDueDate ?? "",
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
+                    const value = params.data?.billDueDate ?? null;
+                    if (!value) return <span className="text-muted-foreground">—</span>;
+                    const paid = params.data?.status === "Payment Received";
+                    const due = new Date(`${value}T00:00:00`);
+                    const crossed = due < startOfDay(new Date());
+                    return <span className={cn("font-medium", !paid && crossed ? "text-red-600" : "", !paid && !crossed ? "text-green-600" : "")}>{formatDate(value)}</span>;
+                },
             },
-        },
-        {
-            colId: "timer",
-            headerName: "Invoice Timer",
-            width: 130,
-            cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => (
-                <TimerCell services={params.data?.services} />
-            ),
-        },
-        {
-            colId: "actions",
-            headerName: "Actions",
-            width: 120,
-            pinned: "right",
-            sortable: false,
-            filter: false,
-            cellRenderer: createActionColumnRenderer(actions),
-        },
+            {
+                colId: "te",
+                headerName: "TE",
+                width: 140,
+                sortable: false,
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
+                    const teId = params.data?.amc?.allocatedTe;
+                    const name = teId != null ? (userMap.get(teId)?.name ?? null) : null;
+                    return <span>{name ?? "—"}</span>;
+                },
+            },
+            {
+                colId: "billNo",
+                headerName: "Bill No.",
+                width: 100,
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
+                    const row = params.data;
+                    if (!row) return null;
+                    const total = billCountBySite.get(row.amcSiteId) ?? 0;
+                    return (
+                        <span className="font-medium tabular-nums">
+                            {row.billNo}/{total}
+                        </span>
+                    );
+                },
+            },
+            {
+                colId: "status",
+                headerName: "Status",
+                width: 150,
+                valueGetter: params => params.data?.status ?? "",
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => {
+                    const value = params.data?.status ?? "";
+                    return (
+                        <Badge variant="outline" className={cn("font-medium", STATUS_STYLES[value] ?? "bg-muted text-muted-foreground border-transparent")}>
+                            {value || "—"}
+                        </Badge>
+                    );
+                },
+            },
+            {
+                colId: "timer",
+                headerName: "Invoice Timer",
+                width: 130,
+                cellRenderer: (params: CustomCellRendererProps<AmcBillDetail>) => <TimerCell services={params.data?.services} />,
+            },
+            {
+                colId: "actions",
+                headerName: "Actions",
+                width: 120,
+                pinned: "right",
+                sortable: false,
+                filter: false,
+                cellRenderer: createActionColumnRenderer(actions),
+            },
         ];
     }, [userMap, billCountBySite, navigate]);
 
@@ -350,9 +306,7 @@ export default function AmcBillingListPage() {
                 <div className="flex items-center justify-between gap-4">
                     <div>
                         <CardTitle>AMC Billing Dashboard</CardTitle>
-                        <CardDescription>
-                            One row per bill. Manage invoices and receipts per bill.
-                        </CardDescription>
+                        <CardDescription>One row per bill. Manage invoices and receipts per bill.</CardDescription>
                     </div>
                     <div className="flex items-center gap-1 bg-muted p-1 rounded-lg">
                         {PERIOD_TABS.map(tab => (
@@ -362,9 +316,7 @@ export default function AmcBillingListPage() {
                                 onClick={() => setPeriodTab(tab.key)}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                    periodTab === tab.key
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground",
+                                    periodTab === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 {tab.label}
@@ -383,19 +335,11 @@ export default function AmcBillingListPage() {
                             onClick={() => setStatusTab(tab.key)}
                             className={cn(
                                 "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                statusTab === tab.key
-                                    ? "bg-background text-foreground shadow-sm"
-                                    : "text-muted-foreground hover:text-foreground",
+                                statusTab === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             {tab.label}
-                            <Badge
-                                variant="secondary"
-                                className={cn(
-                                    "text-xs h-4 min-w-4 px-1",
-                                    statusTab === tab.key && "bg-primary/10 text-primary",
-                                )}
-                            >
+                            <Badge variant="secondary" className={cn("text-xs h-4 min-w-4 px-1", statusTab === tab.key && "bg-primary/10 text-primary")}>
                                 {statusCounts[tab.key]}
                             </Badge>
                         </button>
@@ -420,16 +364,8 @@ export default function AmcBillingListPage() {
                 )}
             </CardContent>
 
-            <ManageInvoicesModal
-                open={invoiceModal.open}
-                onOpenChange={open => setInvoiceModal(prev => ({ ...prev, open }))}
-                billingId={invoiceModal.id}
-            />
-            <ManageReceiptsModal
-                open={receiptModal.open}
-                onOpenChange={open => setReceiptModal(prev => ({ ...prev, open }))}
-                billingId={receiptModal.id}
-            />
+            <ManageInvoicesModal open={invoiceModal.open} onOpenChange={open => setInvoiceModal(prev => ({ ...prev, open }))} billingId={invoiceModal.id} />
+            <ManageReceiptsModal open={receiptModal.open} onOpenChange={open => setReceiptModal(prev => ({ ...prev, open }))} billingId={receiptModal.id} />
         </Card>
     );
 }

@@ -1,21 +1,21 @@
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef, RowSelectionOptions } from 'ag-grid-community';
-import { useState } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useTeams, useDeleteTeam } from '@/hooks/api/useTeams';
-import type { Team } from '@/types/api.types';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Plus } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { TeamModal } from './components/TeamModal';
-import { useAuth } from '@/contexts/AuthContext';
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef, RowSelectionOptions } from "ag-grid-community";
+import { useState } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useTeams, useDeleteTeam } from "@/hooks/api/useTeams";
+import type { Team } from "@/types/api.types";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { TeamModal } from "./components/TeamModal";
+import { useAuth } from "@/contexts/AuthContext";
 
 const rowSelection: RowSelectionOptions = {
-    mode: 'multiRow',
+    mode: "multiRow",
     headerCheckbox: false,
 };
 
@@ -26,69 +26,67 @@ const TeamsPage = () => {
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
 
-    const teamActions = ([
-        {
-            label: 'Edit',
-            onClick: (row) => {
-                setSelectedTeam(row);
-                setModalOpen(true);
+    const teamActions = (
+        [
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedTeam(row);
+                    setModalOpen(true);
+                },
             },
-        },
-        {
-            label: 'Delete',
-            className: 'text-red-600',
-            onClick: async (row) => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        await deleteTeam.mutateAsync(row.id);
-                    } catch (error) {
-                        console.error('Delete failed:', error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            await deleteTeam.mutateAsync(row.id);
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<Team>[]).filter(() => canWriteMasterData);
+        ] as ActionItem<Team>[]
+    ).filter(() => canWriteMasterData);
 
     const [colDefs] = useState<ColDef<Team>[]>([
         {
-            headerName: 'S.No.',
-            valueGetter: 'node.rowIndex + 1',
+            headerName: "S.No.",
+            valueGetter: "node.rowIndex + 1",
             width: 80,
             filter: false,
             sortable: false,
         },
         {
-            field: 'name',
-            headerName: 'Team Name',
+            field: "name",
+            headerName: "Team Name",
             flex: 2,
-            filter: 'agTextColumnFilter',
+            filter: "agTextColumnFilter",
         },
         {
-            field: 'description',
-            headerName: 'Description',
+            field: "description",
+            headerName: "Description",
             flex: 2,
-            filter: 'agTextColumnFilter',
+            filter: "agTextColumnFilter",
             cellRenderer: (params: any) => {
                 return params.value || <span className="text-gray-400">—</span>;
             },
         },
         {
-            field: 'status',
-            headerName: 'Status',
+            field: "status",
+            headerName: "Status",
             width: 120,
-            filter: 'agSetColumnFilter',
-            cellRenderer: (params: any) => (
-                <Badge variant={params.value ? 'default' : 'secondary'}>
-                    {params.value ? 'Active' : 'Inactive'}
-                </Badge>
-            ),
+            filter: "agSetColumnFilter",
+            cellRenderer: (params: any) => <Badge variant={params.value ? "default" : "secondary"}>{params.value ? "Active" : "Inactive"}</Badge>,
         },
         {
-            headerName: 'Actions',
+            headerName: "Actions",
             filter: false,
             sortable: false,
             cellRenderer: createActionColumnRenderer(teamActions),
-            pinned: 'right',
+            pinned: "right",
             width: 100,
         },
     ]);
@@ -169,13 +167,13 @@ const TeamsPage = () => {
                     enablePagination={true}
                     enableRowSelection={true}
                     selectionType="multiple"
-                    onSelectionChanged={(rows) => console.log('Selected rows:', rows)}
+                    onSelectionChanged={rows => console.log("Selected rows:", rows)}
                     height="100%"
                 />
             </CardContent>
             <TeamModal
                 open={modalOpen}
-                onOpenChange={(open) => {
+                onOpenChange={open => {
                     setModalOpen(open);
                     if (!open) {
                         setSelectedTeam(null);

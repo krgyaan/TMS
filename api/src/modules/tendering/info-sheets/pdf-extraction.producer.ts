@@ -1,27 +1,21 @@
-import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
-import { forwardRef, Inject, Injectable, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Queue } from 'bullmq';
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
-import { Logger } from 'winston';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { tenderExtractions } from '@db/schemas/tendering';
-import { eq } from 'drizzle-orm';
-import {
-    DocumentIdentityCheck,
-    PdfExtractionJobData,
-    PdfExtractionJobResult,
-    PdfExtractionJobState,
-    PdfExtractionJobStatusResponse,
-} from './types/pdf-extraction.types';
-import { PdfExtractionProcessor } from './pdf-extraction.processor';
+import * as crypto from "crypto";
+import * as fs from "fs";
+import * as path from "path";
+import { forwardRef, Inject, Injectable, Optional } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Queue } from "bullmq";
+import { WINSTON_MODULE_PROVIDER } from "nest-winston";
+import { Logger } from "winston";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { tenderExtractions } from "@db/schemas/tendering";
+import { eq } from "drizzle-orm";
+import { DocumentIdentityCheck, PdfExtractionJobData, PdfExtractionJobResult, PdfExtractionJobState, PdfExtractionJobStatusResponse } from "./types/pdf-extraction.types";
+import { PdfExtractionProcessor } from "./pdf-extraction.processor";
 
 export interface EnqueueExtractionResult {
     jobId: string;
-    status: 'enqueued' | 'existing_active' | 'existing_completed';
+    status: "enqueued" | "existing_active" | "existing_completed";
     fields?: Record<string, any>;
     missing_fields?: string[];
     self_classified_atc?: boolean;
@@ -47,7 +41,7 @@ export class PdfExtractionProducer {
     private readonly inMemoryJobs = new Map<string, InMemoryJobRecord>();
 
     constructor(
-        @Inject('PDF_EXTRACTION_QUEUE')
+        @Inject("PDF_EXTRACTION_QUEUE")
         private readonly queue: Queue<PdfExtractionJobData, PdfExtractionJobResult>,
         @Inject(WINSTON_MODULE_PROVIDER)
         private readonly logger: Logger,
@@ -58,10 +52,10 @@ export class PdfExtractionProducer {
         private readonly configService?: ConfigService,
         @Optional()
         @Inject(DRIZZLE)
-        private readonly db?: DbInstance,
+        private readonly db?: DbInstance
     ) {}
 
-    public static readonly EXTRACTION_VERSION = '1.1.0';
+    public static readonly EXTRACTION_VERSION = "1.1.0";
 
     /**
      * Computes a SHA-256 hash across the main tender PDF, any ATC PDFs,
@@ -69,7 +63,7 @@ export class PdfExtractionProducer {
      * Reuses the BiddingRequirementsService.computeDocumentHash approach.
      */
     public async computeDocumentHash(data: PdfExtractionJobData): Promise<string> {
-        const hash = crypto.createHash('sha256');
+        const hash = crypto.createHash("sha256");
         hash.update(`extraction_v${PdfExtractionProducer.EXTRACTION_VERSION}:`);
         let hasMissingOrUnreadable = false;
 
@@ -108,11 +102,11 @@ export class PdfExtractionProducer {
             data.isNonCacheable = true;
         }
 
-        return hash.digest('hex');
+        return hash.digest("hex");
     }
 
     private resolvePath(filePath?: string | null): string {
-        if (!filePath) return '';
+        if (!filePath) return "";
         if (this.processor?.resolvePdfPath) {
             try {
                 return this.processor.resolvePdfPath(filePath);
@@ -123,13 +117,7 @@ export class PdfExtractionProducer {
         if (path.isAbsolute(filePath)) {
             return filePath;
         }
-        const relativeUploads = path.resolve(
-            process.cwd(),
-            'uploads',
-            'tendering',
-            'tender-documents',
-            path.basename(filePath),
-        );
+        const relativeUploads = path.resolve(process.cwd(), "uploads", "tendering", "tender-documents", path.basename(filePath));
         if (fs.existsSync(relativeUploads)) {
             return relativeUploads;
         }
@@ -138,8 +126,8 @@ export class PdfExtractionProducer {
 
     private isRedisReady(): boolean {
         const client = (this.queue as any)?.opts?.connection;
-        if (client && typeof client.status === 'string') {
-            return client.status === 'ready';
+        if (client && typeof client.status === "string") {
+            return client.status === "ready";
         }
         return true;
     }
@@ -162,21 +150,17 @@ export class PdfExtractionProducer {
         // 1. Check PostgreSQL durable storage first (unless force re-extraction is requested or non-cacheable)
         if (!data.force && isCacheable && this.db) {
             try {
-                const [saved] = await this.db
-                    .select()
-                    .from(tenderExtractions)
-                    .where(eq(tenderExtractions.tenderId, data.tenderId))
-                    .limit(1);
+                const [saved] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, data.tenderId)).limit(1);
 
                 if (saved && saved.fields && Object.keys(saved.fields).length > 0) {
                     if (saved.extractionVersion === expectedVersion) {
                         this.logger.info(
                             `[PdfExtractionProducer] Durable extraction already exists in database for tender ${data.tenderId} with matching hash. Returning existing completed extraction without re-running (saving Claude tokens).`,
-                            { tenderId: data.tenderId, jobId },
+                            { tenderId: data.tenderId, jobId }
                         );
                         let selfClassifiedAtc = false;
                         let hasAtc = false;
-                        if (saved.fields && typeof saved.fields === 'object') {
+                        if (saved.fields && typeof saved.fields === "object") {
                             for (const val of Object.values(saved.fields) as any[]) {
                                 if (val?.sources?.self_classified_atc) {
                                     selfClassifiedAtc = true;
@@ -189,12 +173,12 @@ export class PdfExtractionProducer {
                         const metadata = (saved.fields as any)?.metadata;
                         return {
                             jobId,
-                            status: 'existing_completed',
+                            status: "existing_completed",
                             fields: saved.fields as Record<string, any>,
                             missing_fields: saved.missingFields || [],
                             self_classified_atc: selfClassifiedAtc,
                             has_atc: hasAtc,
-                            llm_status: metadata?.llm_status || 'ok',
+                            llm_status: metadata?.llm_status || "ok",
                             failed_categories: metadata?.failed_categories || [],
                             // Not persisted in tender_extractions (needs a column + migration), so a
                             // DB-cached result cannot report the identity check. null = unknown, not a match.
@@ -203,7 +187,7 @@ export class PdfExtractionProducer {
                     } else {
                         this.logger.info(
                             `[PdfExtractionProducer] Existing DB extraction for tender ${data.tenderId} is stale (version mismatch: saved=${saved.extractionVersion}, expected=${expectedVersion}). Enqueuing fresh extraction.`,
-                            { tenderId: data.tenderId, jobId, savedVersion: saved.extractionVersion, expectedVersion },
+                            { tenderId: data.tenderId, jobId, savedVersion: saved.extractionVersion, expectedVersion }
                         );
                     }
                 }
@@ -214,24 +198,25 @@ export class PdfExtractionProducer {
 
         if (!this.isRedisReady()) {
             const existing = this.inMemoryJobs.get(jobId);
-            if (existing && (existing.state === 'active' || existing.state === 'waiting')) {
-                this.logger.info(
-                    `[PdfExtractionProducer] Job ${jobId} is currently '${existing.state}' (in-memory). Returning existing job without re-queueing.`,
-                    { tenderId: data.tenderId, jobId, state: existing.state },
-                );
-                return { jobId, status: 'existing_active' };
+            if (existing && (existing.state === "active" || existing.state === "waiting")) {
+                this.logger.info(`[PdfExtractionProducer] Job ${jobId} is currently '${existing.state}' (in-memory). Returning existing job without re-queueing.`, {
+                    tenderId: data.tenderId,
+                    jobId,
+                    state: existing.state,
+                });
+                return { jobId, status: "existing_active" };
             }
 
-            if (existing && existing.state === 'completed' && !data.force && isCacheable) {
+            if (existing && existing.state === "completed" && !data.force && isCacheable) {
                 const existingVersion = existing.data?.extractionVersion || existing.result?.extraction_version;
                 if (!existingVersion || existingVersion === expectedVersion) {
-                    this.logger.info(
-                        `[PdfExtractionProducer] In-memory job ${jobId} already completed with matching hash. Returning existing extraction without re-queueing.`,
-                        { tenderId: data.tenderId, jobId },
-                    );
+                    this.logger.info(`[PdfExtractionProducer] In-memory job ${jobId} already completed with matching hash. Returning existing extraction without re-queueing.`, {
+                        tenderId: data.tenderId,
+                        jobId,
+                    });
                     return {
                         jobId,
-                        status: 'existing_completed',
+                        status: "existing_completed",
                         fields: existing.result?.fields,
                         missing_fields: existing.result?.missing_fields,
                         self_classified_atc: existing.result?.self_classified_atc,
@@ -244,91 +229,81 @@ export class PdfExtractionProducer {
 
             this.inMemoryJobs.set(jobId, {
                 jobId,
-                state: 'active',
+                state: "active",
                 data,
                 progress: 0,
                 result: null,
                 failedReason: null,
             });
 
-            this.logger.info(
-                `[PdfExtractionProducer] Redis is offline. Enqueued extraction job ${jobId} for tender ${data.tenderId} in-process.`,
-                { tenderId: data.tenderId, jobId, pdfPath: data.pdfPath, userId: data.userId },
-            );
+            this.logger.info(`[PdfExtractionProducer] Redis is offline. Enqueued extraction job ${jobId} for tender ${data.tenderId} in-process.`, {
+                tenderId: data.tenderId,
+                jobId,
+                pdfPath: data.pdfPath,
+                userId: data.userId,
+            });
 
             if (this.processor) {
                 const serviceUrl =
-                    this.configService?.get<string>('volksAi.serviceUrl') ||
-                    this.configService?.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
-                    'http://localhost:8001';
+                    this.configService?.get<string>("volksAi.serviceUrl") || this.configService?.get<string>("volksAi.VOLKS_AI_SERVICE_URL") || "http://localhost:8001";
 
-                const timeoutMs =
-                    this.configService?.get<number>('volksAi.timeoutMs') ||
-                    this.configService?.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
-                    120000;
+                const timeoutMs = this.configService?.get<number>("volksAi.timeoutMs") || this.configService?.get<number>("volksAi.VOLKS_AI_TIMEOUT_MS") || 120000;
 
                 setImmediate(async () => {
                     try {
-                        const result = await this.processor!.processJob(
-                            { id: jobId, data } as any,
-                            serviceUrl,
-                            timeoutMs,
-                        );
+                        const result = await this.processor!.processJob({ id: jobId, data } as any, serviceUrl, timeoutMs);
                         this.inMemoryJobs.set(jobId, {
                             jobId,
-                            state: 'completed',
+                            state: "completed",
                             data,
                             progress: 100,
                             result,
                             failedReason: null,
                         });
-                        this.logger.info(
-                            `[PdfExtractionProducer] In-process extraction completed for ${jobId}`,
-                            { tenderId: data.tenderId, jobId },
-                        );
+                        this.logger.info(`[PdfExtractionProducer] In-process extraction completed for ${jobId}`, { tenderId: data.tenderId, jobId });
                     } catch (err: any) {
                         this.inMemoryJobs.set(jobId, {
                             jobId,
-                            state: 'failed',
+                            state: "failed",
                             data,
                             progress: null,
                             result: null,
-                            failedReason: err?.message || 'In-process PDF extraction failed',
+                            failedReason: err?.message || "In-process PDF extraction failed",
                         });
-                        this.logger.error(
-                            `[PdfExtractionProducer] In-process extraction failed for ${jobId}: ${err?.message}`,
-                            { tenderId: data.tenderId, jobId, error: err?.stack },
-                        );
+                        this.logger.error(`[PdfExtractionProducer] In-process extraction failed for ${jobId}: ${err?.message}`, {
+                            tenderId: data.tenderId,
+                            jobId,
+                            error: err?.stack,
+                        });
                     }
                 });
             }
 
-            return { jobId, status: 'enqueued' };
+            return { jobId, status: "enqueued" };
         }
 
         const existingJob = await this.queue.getJob(jobId);
         if (existingJob) {
             const state = await existingJob.getState();
-            if (state === 'active' || state === 'waiting' || state === 'delayed') {
-                this.logger.info(
-                    `[PdfExtractionProducer] Job ${jobId} is currently '${state}'. Returning existing job without re-queueing.`,
-                    { tenderId: data.tenderId, jobId, state },
-                );
-                return { jobId, status: 'existing_active' };
+            if (state === "active" || state === "waiting" || state === "delayed") {
+                this.logger.info(`[PdfExtractionProducer] Job ${jobId} is currently '${state}'. Returning existing job without re-queueing.`, {
+                    tenderId: data.tenderId,
+                    jobId,
+                    state,
+                });
+                return { jobId, status: "existing_active" };
             }
 
-            if (state === 'completed' && !data.force && isCacheable) {
-                const existingVersion =
-                    (existingJob.data as any)?.extractionVersion ||
-                    existingJob.returnvalue?.extraction_version;
+            if (state === "completed" && !data.force && isCacheable) {
+                const existingVersion = (existingJob.data as any)?.extractionVersion || existingJob.returnvalue?.extraction_version;
                 if (!existingVersion || existingVersion === expectedVersion) {
                     this.logger.info(
                         `[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}' and matching hash. Returning existing extraction without re-queueing (saving tokens).`,
-                        { tenderId: data.tenderId, jobId, state },
+                        { tenderId: data.tenderId, jobId, state }
                     );
                     return {
                         jobId,
-                        status: 'existing_completed',
+                        status: "existing_completed",
                         fields: existingJob.returnvalue?.fields,
                         missing_fields: existingJob.returnvalue?.missing_fields,
                         self_classified_atc: existingJob.returnvalue?.self_classified_atc,
@@ -339,18 +314,19 @@ export class PdfExtractionProducer {
                 }
             }
 
-            this.logger.info(
-                `[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}'. Removing old job for fresh run.`,
-                { tenderId: data.tenderId, jobId, state },
-            );
+            this.logger.info(`[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}'. Removing old job for fresh run.`, {
+                tenderId: data.tenderId,
+                jobId,
+                state,
+            });
             await existingJob.remove();
         }
 
-        await this.queue.add('extract-pdf', data, {
+        await this.queue.add("extract-pdf", data, {
             jobId,
             attempts: 1, // Heavy PDF extraction does not benefit from blind retries if it timed out after 120s
             backoff: {
-                type: 'exponential',
+                type: "exponential",
                 delay: 5000,
             },
             removeOnComplete: {
@@ -363,12 +339,14 @@ export class PdfExtractionProducer {
             },
         });
 
-        this.logger.info(
-            `[PdfExtractionProducer] Enqueued extraction job ${jobId} for tender ${data.tenderId}`,
-            { tenderId: data.tenderId, jobId, pdfPath: data.pdfPath, userId: data.userId },
-        );
+        this.logger.info(`[PdfExtractionProducer] Enqueued extraction job ${jobId} for tender ${data.tenderId}`, {
+            tenderId: data.tenderId,
+            jobId,
+            pdfPath: data.pdfPath,
+            userId: data.userId,
+        });
 
-        return { jobId, status: 'enqueued' };
+        return { jobId, status: "enqueued" };
     }
 
     /**
@@ -382,8 +360,8 @@ export class PdfExtractionProducer {
                 state: inMem.state,
                 progress: inMem.progress,
                 data: inMem.data,
-                result: inMem.state === 'completed' ? inMem.result : null,
-                failedReason: inMem.state === 'failed' ? inMem.failedReason : null,
+                result: inMem.state === "completed" ? inMem.result : null,
+                failedReason: inMem.state === "failed" ? inMem.failedReason : null,
             };
         }
 
@@ -396,35 +374,31 @@ export class PdfExtractionProducer {
                     state,
                     progress: job.progress,
                     data: job.data,
-                    result: state === 'completed' ? (job.returnvalue as PdfExtractionJobResult) : null,
-                    failedReason: state === 'failed' ? job.failedReason : null,
+                    result: state === "completed" ? (job.returnvalue as PdfExtractionJobResult) : null,
+                    failedReason: state === "failed" ? job.failedReason : null,
                 };
             }
         }
 
         // Fallback: check PostgreSQL durable storage if job is not in Redis or Redis is offline
         if (this.db) {
-            const numericTenderId = Number(jobId.replace(/^extract-tender-/, ''));
+            const numericTenderId = Number(jobId.replace(/^extract-tender-/, ""));
             if (!Number.isNaN(numericTenderId) && numericTenderId > 0) {
                 try {
-                    const [saved] = await this.db
-                        .select()
-                        .from(tenderExtractions)
-                        .where(eq(tenderExtractions.tenderId, numericTenderId))
-                        .limit(1);
+                    const [saved] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, numericTenderId)).limit(1);
 
                     if (saved && saved.fields) {
                         const metadata = (saved.fields as any)?.metadata;
                         return {
                             jobId,
-                            state: 'completed',
-                            data: { tenderId: numericTenderId, pdfPath: '', userId: saved.userId || 0 },
+                            state: "completed",
+                            data: { tenderId: numericTenderId, pdfPath: "", userId: saved.userId || 0 },
                             result: {
-                                extraction_version: saved.extractionVersion || '1.1.0',
+                                extraction_version: saved.extractionVersion || "1.1.0",
                                 fields: saved.fields as any,
                                 missing_fields: saved.missingFields || [],
                                 processing_time_ms: saved.processingTimeMs || 0,
-                                llm_status: metadata?.llm_status || 'ok',
+                                llm_status: metadata?.llm_status || "ok",
                                 failed_categories: metadata?.failed_categories || [],
                             },
                         };

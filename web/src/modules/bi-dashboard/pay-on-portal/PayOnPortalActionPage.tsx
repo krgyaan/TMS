@@ -1,14 +1,14 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import { PayOnPortalActionForm } from './components/PayOnPortalActionForm';
-import { usePayOnPortalActionFormData, usePayOnPortalFollowupData } from '@/hooks/api/usePayOnPortals';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { useParams, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { PayOnPortalActionForm } from "./components/PayOnPortalActionForm";
+import { usePayOnPortalActionFormData, usePayOnPortalFollowupData } from "@/hooks/api/usePayOnPortals";
+import { formatINR } from "@/hooks/useINRFormatter";
 
-const STORAGE_KEY = 'pay_on_portal_action_data';
+const STORAGE_KEY = "pay_on_portal_action_data";
 
 interface StoredData {
     action: number;
@@ -55,7 +55,7 @@ export default function PayOnPortalActionPage() {
                 }
             }
         } catch (e) {
-            console.error('Error reading stored data:', e);
+            console.error("Error reading stored data:", e);
         }
         return null;
     };
@@ -125,7 +125,7 @@ export default function PayOnPortalActionPage() {
 
                                 instrumentData?.amount && formatINR(instrumentData.amount),
 
-                                instrumentData?.portalName
+                                instrumentData?.portalName,
                             ]
                                 .filter(Boolean)
                                 .join(" / ")}
@@ -145,30 +145,41 @@ export default function PayOnPortalActionPage() {
                     instrumentData={instrumentData}
                     tenderId={actionFormData?.tenderId ?? null}
                     formHistory={{
-                        accountsForm: actionFormData ? {
-                            popReq: actionFormData.rejectionReason ? 'Rejected' : 
-                                    (actionFormData.utrNo || actionFormData.transactionDate || actionFormData.utrMsg || actionFormData.paymentDateTime) ? 'Accepted' : undefined,
-                            reasonReq: actionFormData.rejectionReason ?? undefined,
-                            paymentDatetime: actionFormData.paymentDateTime ?? undefined,
-                            utrNo: actionFormData.utrNo ?? undefined,
-                            utrMessage: actionFormData.utrMsg ?? undefined,
-                        } : undefined,
-                        initiateFollowup: followupData ? {
-                            organisationName: followupData.organisationName ?? undefined,
-                            contacts: followupData.contacts ?? [],
-                            followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
-                            frequency: followupData.frequency ?? undefined,
-                            stopReason: followupData.stopReason ?? undefined,
-                            proofText: followupData.proofText ?? undefined,
-                            stopRemarks: followupData.stopRemarks ?? undefined,
-                        } : undefined,
-                        returned: actionFormData ? {
-                            transferDate: actionFormData.returnTransferDate ? new Date(actionFormData.returnTransferDate).toISOString() : undefined,
-                            returnUtr: actionFormData.returnUtr ?? undefined,
-                        } : undefined,
-                        settled: actionFormData ? {
-                            remarks: actionFormData.remarks ?? undefined,
-                        } : undefined,
+                        accountsForm: actionFormData
+                            ? {
+                                  popReq: actionFormData.rejectionReason
+                                      ? "Rejected"
+                                      : actionFormData.utrNo || actionFormData.transactionDate || actionFormData.utrMsg || actionFormData.paymentDateTime
+                                        ? "Accepted"
+                                        : undefined,
+                                  reasonReq: actionFormData.rejectionReason ?? undefined,
+                                  paymentDatetime: actionFormData.paymentDateTime ?? undefined,
+                                  utrNo: actionFormData.utrNo ?? undefined,
+                                  utrMessage: actionFormData.utrMsg ?? undefined,
+                              }
+                            : undefined,
+                        initiateFollowup: followupData
+                            ? {
+                                  organisationName: followupData.organisationName ?? undefined,
+                                  contacts: followupData.contacts ?? [],
+                                  followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
+                                  frequency: followupData.frequency ?? undefined,
+                                  stopReason: followupData.stopReason ?? undefined,
+                                  proofText: followupData.proofText ?? undefined,
+                                  stopRemarks: followupData.stopRemarks ?? undefined,
+                              }
+                            : undefined,
+                        returned: actionFormData
+                            ? {
+                                  transferDate: actionFormData.returnTransferDate ? new Date(actionFormData.returnTransferDate).toISOString() : undefined,
+                                  returnUtr: actionFormData.returnUtr ?? undefined,
+                              }
+                            : undefined,
+                        settled: actionFormData
+                            ? {
+                                  remarks: actionFormData.remarks ?? undefined,
+                              }
+                            : undefined,
                     }}
                 />
             </CardContent>

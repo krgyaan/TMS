@@ -1,25 +1,25 @@
-import { bidSubmissions } from '@/db/schemas';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import type { RecipientSource } from '@/modules/email/dto/send-email.dto';
-import { EmailService } from '@/modules/email/email.service';
-import { RecipientResolver } from '@/modules/email/recipient.resolver';
-import { GoogleDriveService } from '@/modules/integrations/google/google-drive.service';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import { TenderInfosService } from '@/modules/tendering/tenders/tenders.service';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { TimersService } from '@/modules/timers/timers.service';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { tenderCostingDetails } from '@db/schemas/tendering/tender-costing-details.schema';
-import { tenderCostingSheets } from '@db/schemas/tendering/tender-costing-sheets.schema';
-import { tenderInformation } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { bidSubmissions } from "@/db/schemas";
+import { AppLogger } from "@/logger/app-logger.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { RecipientSource } from "@/modules/email/dto/send-email.dto";
+import { EmailService } from "@/modules/email/email.service";
+import { RecipientResolver } from "@/modules/email/recipient.resolver";
+import { GoogleDriveService } from "@/modules/integrations/google/google-drive.service";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import { TenderInfosService } from "@/modules/tendering/tenders/tenders.service";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { TimersService } from "@/modules/timers/timers.service";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { tenderCostingDetails } from "@db/schemas/tendering/tender-costing-details.schema";
+import { tenderCostingSheets } from "@db/schemas/tendering/tender-costing-sheets.schema";
+import { tenderInformation } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 
 export type CostingSheetDashboardRow = {
     tenderId: number;
@@ -31,19 +31,19 @@ export type CostingSheetDashboardRow = {
     dueDate: Date | null;
     emdAmount: string | null;
     gstValues: number;
-    costingStatus: 'Pending' | 'Created' | 'Submitted' | 'Approved' | 'Rejected/Redo';
+    costingStatus: "Pending" | "Created" | "Submitted" | "Approved" | "Rejected/Redo";
     submittedFinalPrice: string | null;
     submittedBudgetPrice: string | null;
     googleSheetUrl: string | null;
     costingSheetId: number | null;
-}
+};
 
 export type CostingSheetFilters = {
-    costingStatus?: 'pending' | 'submitted' | 'rejected';
+    costingStatus?: "pending" | "submitted" | "rejected";
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -58,7 +58,7 @@ export class CostingSheetsService {
         private readonly googleDriveService: GoogleDriveService,
         private readonly emailService: EmailService,
         private readonly recipientResolver: RecipientResolver,
-        private readonly timersService: TimersService,
+        private readonly timersService: TimersService
     ) {
         this.logger = this.appLogger.withContext(CostingSheetsService.name);
     }
@@ -69,13 +69,13 @@ export class CostingSheetsService {
 
         const roleFilterConditions: any[] = [];
         if (user?.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
                 }
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
                 } else {
@@ -94,9 +94,9 @@ export class CostingSheetsService {
 
         const conditions = [...baseConditions, ...roleFilterConditions];
 
-        if (tab === 'pending') {
+        if (tab === "pending") {
             conditions.push(
-                TenderInfosService.getExcludeStatusCondition(['lost']), 
+                TenderInfosService.getExcludeStatusCondition(["lost"]),
                 sql`(EXISTS (SELECT 1 FROM ${tenderCostingDetails}
                     WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                     AND ${tenderCostingDetails.status} IN ('Pending', 'Rejected/Redo'))
@@ -105,11 +105,11 @@ export class CostingSheetsService {
                     WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                     AND ${tenderCostingDetails.submittedFinalPrice} IS NOT NULL)
                 )`,
-                or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions))
+                or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions))
             );
-        } else if (tab === 'submitted') {
+        } else if (tab === "submitted") {
             conditions.push(
-                TenderInfosService.getExcludeStatusCondition(['dnb']), 
+                TenderInfosService.getExcludeStatusCondition(["dnb"]),
                 sql`(EXISTS (SELECT 1 FROM ${tenderCostingDetails}
                     WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                     AND ${tenderCostingDetails.status} = 'Submitted')
@@ -119,17 +119,17 @@ export class CostingSheetsService {
                     AND ${tenderCostingDetails.submittedFinalPrice} IS NOT NULL)
                 )`
             );
-            conditions.push(or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions)));
-        } else if (tab === 'tender-dnb') {
-            conditions.push(eq(bidSubmissions.status, 'Tender Missed'));
+            conditions.push(or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions)));
+        } else if (tab === "tender-dnb") {
+            conditions.push(eq(bidSubmissions.status, "Tender Missed"));
         }
 
         return conditions;
     }
 
     async getDashboardData(
-        tabKey?: 'pending' | 'submitted' | 'tender-dnb',
-        filters?: { page?: number; limit?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; search?: string },
+        tabKey?: "pending" | "submitted" | "tender-dnb",
+        filters?: { page?: number; limit?: number; sortBy?: string; sortOrder?: "asc" | "desc"; search?: string },
         user?: ValidatedUser,
         teamId?: number
     ): Promise<PaginatedResult<CostingSheetDashboardRow>> {
@@ -137,9 +137,9 @@ export class CostingSheetsService {
         const limit = filters?.limit || 50;
         const offset = (page - 1) * limit;
 
-        const activeTab = tabKey || 'pending';
+        const activeTab = tabKey || "pending";
 
-        if (!['pending', 'submitted', 'tender-dnb'].includes(activeTab)) {
+        if (!["pending", "submitted", "tender-dnb"].includes(activeTab)) {
             throw new BadRequestException(`Invalid tab: ${activeTab}`);
         }
 
@@ -161,38 +161,38 @@ export class CostingSheetsService {
         const whereClause = and(...conditions);
 
         const sortBy = filters?.sortBy;
-        const sortOrder = filters?.sortOrder || 'desc';
+        const sortOrder = filters?.sortOrder || "desc";
         let orderByClause: any = desc(tenderInfos.dueDate);
 
         if (sortBy) {
-            const sortFn = sortOrder === 'desc' ? desc : asc;
+            const sortFn = sortOrder === "desc" ? desc : asc;
             switch (sortBy) {
-                case 'tenderNo':
+                case "tenderNo":
                     orderByClause = sortFn(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderByClause = sortFn(tenderInfos.tenderName);
                     break;
-                case 'teamMemberName':
+                case "teamMemberName":
                     orderByClause = sortFn(users.name);
                     break;
-                case 'dueDate':
+                case "dueDate":
                     orderByClause = sortFn(tenderInfos.dueDate);
                     break;
-                case 'submissionDate':
+                case "submissionDate":
                     orderByClause = sortFn(sql`(
                         SELECT COALESCE(MIN(${tenderCostingDetails.createdAt}), ${tenderInfos.updatedAt})
                         FROM ${tenderCostingDetails}
                         WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                     )`);
                     break;
-                case 'statusChangeDate':
+                case "statusChangeDate":
                     orderByClause = sortFn(tenderInfos.updatedAt);
                     break;
-                case 'gstValues':
+                case "gstValues":
                     orderByClause = sortFn(tenderInfos.gstValues);
                     break;
-                case 'statusName':
+                case "statusName":
                     orderByClause = sortFn(statuses.name);
                     break;
                 default:
@@ -259,7 +259,7 @@ export class CostingSheetsService {
             .limit(limit)
             .offset(offset);
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             tenderId: row.tenderId,
             tenderNo: row.tenderNo,
             tenderName: row.tenderName,
@@ -269,7 +269,7 @@ export class CostingSheetsService {
             dueDate: row.dueDate,
             emdAmount: row.emdAmount,
             gstValues: row.gstValues ? Number(row.gstValues) : 0,
-            costingStatus: (row.costingDetailStatus || 'Pending') as CostingSheetDashboardRow['costingStatus'],
+            costingStatus: (row.costingDetailStatus || "Pending") as CostingSheetDashboardRow["costingStatus"],
             submittedFinalPrice: row.submittedFinalPrice,
             submittedBudgetPrice: row.submittedBudgetPrice,
             googleSheetUrl: row.googleSheetUrl,
@@ -279,16 +279,16 @@ export class CostingSheetsService {
         return wrapPaginatedResponse(data, total, page, limit);
     }
 
-    async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{ pending: number; submitted: number; 'tender-dnb': number; total: number }> {
+    async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{ pending: number; submitted: number; "tender-dnb": number; total: number }> {
         const roleFilterConditions: any[] = [];
         if (user?.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
                 }
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
                 } else {
@@ -305,16 +305,12 @@ export class CostingSheetsService {
             roleFilterConditions.push(sql`1 = 0`);
         }
 
-        const baseWhere = and(
-            TenderInfosService.getActiveCondition(),
-            TenderInfosService.getApprovedCondition(),
-            ...roleFilterConditions,
-        );
+        const baseWhere = and(TenderInfosService.getActiveCondition(), TenderInfosService.getApprovedCondition(), ...roleFilterConditions);
 
         const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions));
 
         const pendingFilter = and(
-            TenderInfosService.getExcludeStatusCondition(['lost']),
+            TenderInfosService.getExcludeStatusCondition(["lost"]),
             sql`(
                 EXISTS (SELECT 1 FROM ${tenderCostingDetails}
                         WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
@@ -324,11 +320,11 @@ export class CostingSheetsService {
                             WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                             AND ${tenderCostingDetails.submittedFinalPrice} IS NOT NULL)
             )`,
-            notTenderMissed,
+            notTenderMissed
         );
 
         const submittedFilter = and(
-            TenderInfosService.getExcludeStatusCondition(['dnb']),
+            TenderInfosService.getExcludeStatusCondition(["dnb"]),
             sql`(
                 EXISTS (SELECT 1 FROM ${tenderCostingDetails}
                         WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
@@ -338,18 +334,17 @@ export class CostingSheetsService {
                         WHERE ${tenderCostingDetails.tenderCostingSheetId} = ${tenderCostingSheets.id}
                         AND ${tenderCostingDetails.submittedFinalPrice} IS NOT NULL)
             )`,
-            notTenderMissed,
+            notTenderMissed
         );
 
-        const dnbFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-        );
+        const dnbFilter = and(eq(bidSubmissions.status, "Tender Missed"));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
-            submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
-            'tender-dnb': sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
+                submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
+                "tender-dnb": sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
+            })
             .from(tenderInfos)
             .leftJoin(tenderInformation, eq(tenderInfos.id, tenderInformation.tenderId))
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
@@ -360,31 +355,23 @@ export class CostingSheetsService {
 
         const pending = Number(counts?.pending ?? 0);
         const submitted = Number(counts?.submitted ?? 0);
-        const dnb = Number(counts?.['tender-dnb'] ?? 0);
+        const dnb = Number(counts?.["tender-dnb"] ?? 0);
 
         return {
             pending,
             submitted,
-            'tender-dnb': dnb,
+            "tender-dnb": dnb,
             total: pending + submitted + dnb,
         };
     }
 
     async findByTenderId(tenderId: number) {
-        this.logger.debug(`Getting Sheet for tenderId: ${tenderId}`)
-        const [sheet] = await this.db
-            .select()
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.tenderId, tenderId))
-            .limit(1);
-            
+        this.logger.debug(`Getting Sheet for tenderId: ${tenderId}`);
+        const [sheet] = await this.db.select().from(tenderCostingSheets).where(eq(tenderCostingSheets.tenderId, tenderId)).limit(1);
+
         if (!sheet) return null;
 
-        const details = await this.db
-            .select()
-            .from(tenderCostingDetails)
-            .where(eq(tenderCostingDetails.tenderCostingSheetId, sheet.id))
-            .orderBy(asc(tenderCostingDetails.id));
+        const details = await this.db.select().from(tenderCostingDetails).where(eq(tenderCostingDetails.tenderCostingSheetId, sheet.id)).orderBy(asc(tenderCostingDetails.id));
 
         return {
             ...sheet,
@@ -393,19 +380,11 @@ export class CostingSheetsService {
     }
 
     async findById(id: number) {
-        const [sheet] = await this.db
-            .select()
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.id, id))
-            .limit(1);
+        const [sheet] = await this.db.select().from(tenderCostingSheets).where(eq(tenderCostingSheets.id, id)).limit(1);
 
-        if (!sheet) throw new NotFoundException('Costing sheet not found');
+        if (!sheet) throw new NotFoundException("Costing sheet not found");
 
-        const details = await this.db
-            .select()
-            .from(tenderCostingDetails)
-            .where(eq(tenderCostingDetails.tenderCostingSheetId, id))
-            .orderBy(asc(tenderCostingDetails.id));
+        const details = await this.db.select().from(tenderCostingDetails).where(eq(tenderCostingDetails.tenderCostingSheetId, id)).orderBy(asc(tenderCostingDetails.id));
 
         return {
             ...sheet,
@@ -425,13 +404,15 @@ export class CostingSheetsService {
         }
         // Backward compat: single-field format
         if (data.submittedFinalPrice) {
-            return [{
-                submittedFinalPrice: data.submittedFinalPrice,
-                submittedReceiptPrice: data.submittedReceiptPrice,
-                submittedBudgetPrice: data.submittedBudgetPrice,
-                submittedGrossMargin: data.submittedGrossMargin,
-                teRemarks: data.teRemarks,
-            }];
+            return [
+                {
+                    submittedFinalPrice: data.submittedFinalPrice,
+                    submittedReceiptPrice: data.submittedReceiptPrice,
+                    submittedBudgetPrice: data.submittedBudgetPrice,
+                    submittedGrossMargin: data.submittedGrossMargin,
+                    teRemarks: data.teRemarks,
+                },
+            ];
         }
         return [];
     }
@@ -458,24 +439,17 @@ export class CostingSheetsService {
         const detailsInput = this.normalizeDetails(data);
 
         if (detailsInput.length === 0) {
-            throw new BadRequestException('At least one costing detail is required');
+            throw new BadRequestException("At least one costing detail is required");
         }
 
         // Ensure sheet exists
-        let [sheet] = await this.db
-            .select()
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.tenderId, data.tenderId))
-            .limit(1);
+        let [sheet] = await this.db.select().from(tenderCostingSheets).where(eq(tenderCostingSheets.tenderId, data.tenderId)).limit(1);
 
         if (!sheet) {
-            [sheet] = await this.db
-                .insert(tenderCostingSheets)
-                .values({ tenderId: data.tenderId })
-                .returning();
+            [sheet] = await this.db.insert(tenderCostingSheets).values({ tenderId: data.tenderId }).returning();
         }
 
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             const created: any[] = [];
             for (const detail of detailsInput) {
                 const [d] = await tx
@@ -488,26 +462,16 @@ export class CostingSheetsService {
                         submittedGrossMargin: detail.submittedGrossMargin,
                         teRemarks: detail.teRemarks,
                         submittedBy: data.submittedBy,
-                        status: 'Submitted',
+                        status: "Submitted",
                         submittedAt: new Date(),
                     })
                     .returning();
                 created.push(d);
             }
 
-            await tx
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, data.tenderId));
+            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
-            await this.tenderStatusHistoryService.trackStatusChange(
-                data.tenderId,
-                newStatus,
-                data.submittedBy,
-                prevStatus,
-                'Price bid ready',
-                tx
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, data.submittedBy, prevStatus, "Price bid ready", tx);
 
             return created;
         });
@@ -516,11 +480,11 @@ export class CostingSheetsService {
 
         try {
             await this.timersService.stopTimer({
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: data.tenderId,
-                stage: 'costing_sheets',
+                stage: "costing_sheets",
                 userId: data.submittedBy,
-                reason: 'Costing sheet submitted'
+                reason: "Costing sheet submitted",
             });
         } catch (error) {
             if (error instanceof ConflictException) {
@@ -533,9 +497,9 @@ export class CostingSheetsService {
         // Start costing_sheet_approval timer
         try {
             const timerInput: any = {
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: data.tenderId,
-                stage: 'costing_sheet_approval',
+                stage: "costing_sheet_approval",
                 userId: data.submittedBy,
                 assignedUserId: currentTender?.teamMember ?? data.submittedBy,
             };
@@ -544,12 +508,12 @@ export class CostingSheetsService {
                 const hoursBeforeDeadline = -48;
                 timerInput.deadlineAt = new Date(dueDate.getTime() + hoursBeforeDeadline * 60 * 60 * 1000);
                 timerInput.timerConfig = {
-                    type: 'NEGATIVE_COUNTDOWN',
+                    type: "NEGATIVE_COUNTDOWN",
                     hoursBeforeDeadline,
                 };
             } else {
                 timerInput.timerConfig = {
-                    type: 'FIXED_DURATION',
+                    type: "FIXED_DURATION",
                     durationHours: 24,
                 };
             }
@@ -565,27 +529,27 @@ export class CostingSheetsService {
         return result;
     }
 
-    async update(id: number, data: {
-        details?: Array<{
+    async update(
+        id: number,
+        data: {
+            details?: Array<{
+                submittedFinalPrice?: string;
+                submittedReceiptPrice?: string;
+                submittedBudgetPrice?: string;
+                submittedGrossMargin?: string;
+                teRemarks?: string;
+            }>;
             submittedFinalPrice?: string;
             submittedReceiptPrice?: string;
             submittedBudgetPrice?: string;
             submittedGrossMargin?: string;
             teRemarks?: string;
-        }>;
-        submittedFinalPrice?: string;
-        submittedReceiptPrice?: string;
-        submittedBudgetPrice?: string;
-        submittedGrossMargin?: string;
-        teRemarks?: string;
-    }, changedBy: number) {
-        const [sheet] = await this.db
-            .select()
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.id, id))
-            .limit(1);
+        },
+        changedBy: number
+    ) {
+        const [sheet] = await this.db.select().from(tenderCostingSheets).where(eq(tenderCostingSheets.id, id)).limit(1);
 
-        if (!sheet) throw new NotFoundException('Costing sheet not found');
+        if (!sheet) throw new NotFoundException("Costing sheet not found");
 
         const currentTender = await this.tenderInfosService.findById(sheet.tenderId);
         const prevStatus = currentTender?.status ?? null;
@@ -593,22 +557,18 @@ export class CostingSheetsService {
         const detailsInput = this.normalizeDetails(data);
 
         if (detailsInput.length === 0) {
-            throw new BadRequestException('At least one costing detail is required');
+            throw new BadRequestException("At least one costing detail is required");
         }
 
-        const existingDetails = await this.db
-            .select()
-            .from(tenderCostingDetails)
-            .where(eq(tenderCostingDetails.tenderCostingSheetId, id))
-            .orderBy(asc(tenderCostingDetails.id));
+        const existingDetails = await this.db.select().from(tenderCostingDetails).where(eq(tenderCostingDetails.tenderCostingSheetId, id)).orderBy(asc(tenderCostingDetails.id));
 
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             const updated: any[] = [];
 
             for (let i = 0; i < detailsInput.length; i++) {
                 const detailData = detailsInput[i];
                 const updateFields: any = {
-                    status: 'Submitted',
+                    status: "Submitted",
                     submittedAt: new Date(),
                     updatedAt: new Date(),
                 };
@@ -620,11 +580,7 @@ export class CostingSheetsService {
 
                 if (i < existingDetails.length) {
                     // Update existing detail
-                    const [d] = await tx
-                        .update(tenderCostingDetails)
-                        .set(updateFields)
-                        .where(eq(tenderCostingDetails.id, existingDetails[i].id))
-                        .returning();
+                    const [d] = await tx.update(tenderCostingDetails).set(updateFields).where(eq(tenderCostingDetails.id, existingDetails[i].id)).returning();
                     updated.push(d);
                 } else {
                     // Insert new detail
@@ -640,19 +596,9 @@ export class CostingSheetsService {
                 }
             }
 
-            await tx
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, sheet.tenderId));
+            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, sheet.tenderId));
 
-            await this.tenderStatusHistoryService.trackStatusChange(
-                sheet.tenderId,
-                newStatus,
-                changedBy,
-                prevStatus,
-                'Price bid ready',
-                tx
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(sheet.tenderId, newStatus, changedBy, prevStatus, "Price bid ready", tx);
 
             return updated;
         });
@@ -661,11 +607,11 @@ export class CostingSheetsService {
 
         try {
             await this.timersService.stopTimer({
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: sheet.tenderId,
-                stage: 'costing_sheets',
+                stage: "costing_sheets",
                 userId: changedBy,
-                reason: 'Costing sheet resubmitted'
+                reason: "Costing sheet resubmitted",
             });
         } catch (error) {
             if (error instanceof ConflictException) {
@@ -678,9 +624,9 @@ export class CostingSheetsService {
         // Start costing_sheet_approval timer
         try {
             const timerInput: any = {
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: sheet.tenderId,
-                stage: 'costing_sheet_approval',
+                stage: "costing_sheet_approval",
                 userId: changedBy,
                 assignedUserId: currentTender?.teamMember ?? changedBy,
             };
@@ -689,12 +635,12 @@ export class CostingSheetsService {
                 const hoursBeforeDeadline = -48;
                 timerInput.deadlineAt = new Date(dueDate.getTime() + hoursBeforeDeadline * 60 * 60 * 1000);
                 timerInput.timerConfig = {
-                    type: 'NEGATIVE_COUNTDOWN',
+                    type: "NEGATIVE_COUNTDOWN",
                     hoursBeforeDeadline,
                 };
             } else {
                 timerInput.timerConfig = {
-                    type: 'FIXED_DURATION',
+                    type: "FIXED_DURATION",
                     durationHours: 24,
                 };
             }
@@ -710,20 +656,20 @@ export class CostingSheetsService {
         return result;
     }
 
-    async addDetail(sheetId: number, data: {
-        submittedFinalPrice: string;
-        submittedReceiptPrice: string;
-        submittedBudgetPrice: string;
-        submittedGrossMargin: string;
-        teRemarks: string;
-    }, submittedBy: number) {
-        const [sheet] = await this.db
-            .select()
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.id, sheetId))
-            .limit(1);
+    async addDetail(
+        sheetId: number,
+        data: {
+            submittedFinalPrice: string;
+            submittedReceiptPrice: string;
+            submittedBudgetPrice: string;
+            submittedGrossMargin: string;
+            teRemarks: string;
+        },
+        submittedBy: number
+    ) {
+        const [sheet] = await this.db.select().from(tenderCostingSheets).where(eq(tenderCostingSheets.id, sheetId)).limit(1);
 
-        if (!sheet) throw new NotFoundException('Costing sheet not found');
+        if (!sheet) throw new NotFoundException("Costing sheet not found");
 
         const [detail] = await this.db
             .insert(tenderCostingDetails)
@@ -735,7 +681,7 @@ export class CostingSheetsService {
                 submittedGrossMargin: data.submittedGrossMargin,
                 teRemarks: data.teRemarks,
                 submittedBy,
-                status: 'Submitted',
+                status: "Submitted",
                 submittedAt: new Date(),
             })
             .returning();
@@ -744,20 +690,14 @@ export class CostingSheetsService {
     }
 
     async removeDetail(detailId: number) {
-        const [detail] = await this.db
-            .select()
-            .from(tenderCostingDetails)
-            .where(eq(tenderCostingDetails.id, detailId))
-            .limit(1);
+        const [detail] = await this.db.select().from(tenderCostingDetails).where(eq(tenderCostingDetails.id, detailId)).limit(1);
 
-        if (!detail) throw new NotFoundException('Costing detail not found');
-        if (detail.status !== 'Pending' && detail.status !== 'Rejected/Redo') {
-            throw new BadRequestException('Can only remove pending or rejected details');
+        if (!detail) throw new NotFoundException("Costing detail not found");
+        if (detail.status !== "Pending" && detail.status !== "Rejected/Redo") {
+            throw new BadRequestException("Can only remove pending or rejected details");
         }
 
-        await this.db
-            .delete(tenderCostingDetails)
-            .where(eq(tenderCostingDetails.id, detailId));
+        await this.db.delete(tenderCostingDetails).where(eq(tenderCostingDetails.id, detailId));
 
         return { success: true };
     }
@@ -769,11 +709,7 @@ export class CostingSheetsService {
         detailsCount: number;
         approvedCount: number;
     }> {
-        const sheet = await this.db
-            .select({ id: tenderCostingSheets.id })
-            .from(tenderCostingSheets)
-            .where(eq(tenderCostingSheets.tenderId, tenderId))
-            .limit(1);
+        const sheet = await this.db.select({ id: tenderCostingSheets.id }).from(tenderCostingSheets).where(eq(tenderCostingSheets.tenderId, tenderId)).limit(1);
 
         if (!sheet[0]) {
             return { totalFinalPrice: null, totalReceiptPrice: null, totalBudgetPrice: null, detailsCount: 0, approvedCount: 0 };
@@ -803,7 +739,10 @@ export class CostingSheetsService {
         return this.googleDriveService.checkUserHasDriveScopes(userId);
     }
 
-    async createGoogleSheet(tenderId: number, userId: number): Promise<{
+    async createGoogleSheet(
+        tenderId: number,
+        userId: number
+    ): Promise<{
         success: boolean;
         sheetUrl?: string;
         sheetId?: string;
@@ -832,7 +771,7 @@ export class CostingSheetsService {
         if (existingSheet?.googleSheetUrl) {
             return {
                 success: false,
-                message: 'Costing sheet already exists for this tender',
+                message: "Costing sheet already exists for this tender",
                 sheetUrl: existingSheet.googleSheetUrl,
                 sheetId: existingSheet.googleSheetId || undefined,
             };
@@ -843,7 +782,7 @@ export class CostingSheetsService {
             duplicateCheck = await this.googleDriveService.checkDuplicateInFolder(userId, teamId, sheetName);
         } catch (error) {
             this.logger.error(`Error checking for duplicate sheet: ${error instanceof Error ? error.message : String(error)}`);
-            throw new BadRequestException(`Failed to check for duplicate sheet: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw new BadRequestException(`Failed to check for duplicate sheet: ${error instanceof Error ? error.message : "Unknown error"}`);
         }
 
         if (duplicateCheck.isDuplicate) {
@@ -861,7 +800,7 @@ export class CostingSheetsService {
             sheetResult = await this.googleDriveService.createSheet(userId, teamId, sheetName);
         } catch (error) {
             if (error instanceof BadRequestException || error instanceof NotFoundException || error instanceof ForbiddenException) throw error;
-            throw new BadRequestException(`Failed to create Google Sheet: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw new BadRequestException(`Failed to create Google Sheet: ${error instanceof Error ? error.message : "Unknown error"}`);
         }
 
         const now = new Date();
@@ -893,7 +832,11 @@ export class CostingSheetsService {
         return { success: true, sheetUrl: sheetResult.sheetUrl, sheetId: sheetResult.sheetId };
     }
 
-    async createGoogleSheetWithName(tenderId: number, userId: number, customName: string): Promise<{
+    async createGoogleSheetWithName(
+        tenderId: number,
+        userId: number,
+        customName: string
+    ): Promise<{
         success: boolean;
         sheetUrl?: string;
         sheetId?: string;
@@ -914,7 +857,7 @@ export class CostingSheetsService {
             .then(r => r[0] || null);
 
         if (existingSheet?.googleSheetUrl) {
-            return { success: false, message: 'Costing sheet already exists for this tender', sheetUrl: existingSheet.googleSheetUrl };
+            return { success: false, message: "Costing sheet already exists for this tender", sheetUrl: existingSheet.googleSheetUrl };
         }
 
         const sheetResult = await this.googleDriveService.createSheet(userId, teamId, customName);
@@ -959,21 +902,21 @@ export class CostingSheetsService {
     ) {
         try {
             await this.emailService.sendTenderEmail({
-                tenderId, eventType, fromUserId,
+                tenderId,
+                eventType,
+                fromUserId,
                 to: recipients.to || [],
                 cc: recipients.cc,
-                subject, template, data,
+                subject,
+                template,
+                data,
             });
         } catch (error) {
             this.logger.error(`Failed to send email for tender ${tenderId}: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
-    private async sendCostingSheetSubmittedEmail(
-        tenderId: number,
-        costingDetails: any[],
-        submittedBy: number
-    ) {
+    private async sendCostingSheetSubmittedEmail(tenderId: number, costingDetails: any[], submittedBy: number) {
         const sheet = await this.db
             .select({ googleSheetUrl: tenderCostingSheets.googleSheetUrl })
             .from(tenderCostingSheets)
@@ -984,61 +927,58 @@ export class CostingSheetsService {
         const tender = await this.tenderInfosService.findById(tenderId);
         if (!tender?.teamMember) return;
 
-        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole('Team Leader', tender.team);
-        let tlName = 'Team Leader';
+        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole("Team Leader", tender.team);
+        let tlName = "Team Leader";
         if (teamLeaderEmails.length > 0) {
-            const [tlUser] = await this.db
-                .select({ name: users.name })
-                .from(users)
-                .where(eq(users.email, teamLeaderEmails[0]))
-                .limit(1);
+            const [tlUser] = await this.db.select({ name: users.name }).from(users).where(eq(users.email, teamLeaderEmails[0])).limit(1);
             if (tlUser?.name) tlName = tlUser.name;
         }
 
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
-        const teName = teUser?.name || 'Tender Executive';
+        const teName = teUser?.name || "Tender Executive";
 
-        const dueDate = tender.dueDate ? new Date(tender.dueDate).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not specified';
-        const dueTime = tender.dueDate ? new Date(tender.dueDate).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Not specified';
+        const dueDate = tender.dueDate ? new Date(tender.dueDate).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }) : "Not specified";
+        const dueTime = tender.dueDate ? new Date(tender.dueDate).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "Not specified";
 
         const formatCurrency = (value: string | null) => {
-            if (!value) return '₹0';
+            if (!value) return "₹0";
             const num = Number(value);
-            return Number.isNaN(num) ? value : `₹${num.toLocaleString('en-IN')}`;
+            return Number.isNaN(num) ? value : `₹${num.toLocaleString("en-IN")}`;
         };
 
-        const totals = costingDetails.reduce((acc, d) => ({
-            finalPrice: acc.finalPrice + Number(d.submittedFinalPrice || 0),
-            receipt: acc.receipt + Number(d.submittedReceiptPrice || 0),
-            budget: acc.budget + Number(d.submittedBudgetPrice || 0),
-        }), { finalPrice: 0, receipt: 0, budget: 0 });
+        const totals = costingDetails.reduce(
+            (acc, d) => ({
+                finalPrice: acc.finalPrice + Number(d.submittedFinalPrice || 0),
+                receipt: acc.receipt + Number(d.submittedReceiptPrice || 0),
+                budget: acc.budget + Number(d.submittedBudgetPrice || 0),
+            }),
+            { finalPrice: 0, receipt: 0, budget: 0 }
+        );
 
         const emailData = {
             tlName,
             tender_name: tender.tenderName,
-            costingSheetLink: sheet?.googleSheetUrl || '#',
+            costingSheetLink: sheet?.googleSheetUrl || "#",
             tenderValue: formatCurrency(tender.gstValues),
             details: costingDetails.map((d: any, i: number) => ({
                 index: i + 1,
                 finalPrice: formatCurrency(d.submittedFinalPrice),
                 receipt: formatCurrency(d.submittedReceiptPrice),
                 budget: formatCurrency(d.submittedBudgetPrice),
-                grossMargin: d.submittedGrossMargin ? `${d.submittedGrossMargin}%` : '0%',
-                remarks: d.teRemarks || '—',
+                grossMargin: d.submittedGrossMargin ? `${d.submittedGrossMargin}%` : "0%",
+                remarks: d.teRemarks || "—",
             })),
             totalFinalPrice: formatCurrency(totals.finalPrice.toString()),
             totalReceipt: formatCurrency(totals.receipt.toString()),
             totalBudget: formatCurrency(totals.budget.toString()),
-            dueDate, dueTime, teName,
+            dueDate,
+            dueTime,
+            teName,
         };
 
-        await this.sendEmail('costing-sheet.submitted', tenderId, submittedBy,
-            `Costing Sheet submitted - ${tender.tenderName}`,
-            'costing-sheet-submitted', emailData,
-            {
-                to: [{ type: 'role', role: 'Team Leader', teamId: tender.team }],
-                cc: [{ type: 'role', role: 'Admin', teamId: tender.team }],
-            }
-        );
+        await this.sendEmail("costing-sheet.submitted", tenderId, submittedBy, `Costing Sheet submitted - ${tender.tenderName}`, "costing-sheet-submitted", emailData, {
+            to: [{ type: "role", role: "Team Leader", teamId: tender.team }],
+            cc: [{ type: "role", role: "Admin", teamId: tender.team }],
+        });
     }
 }

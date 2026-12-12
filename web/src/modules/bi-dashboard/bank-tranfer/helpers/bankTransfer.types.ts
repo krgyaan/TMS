@@ -1,12 +1,12 @@
-export type BankTransferDashboardTab = 'pending' | 'accepted' | 'rejected' | 'returned' | 'settled';
-export type BankTransferExportTab = BankTransferDashboardTab | 'all';
+export type BankTransferDashboardTab = "pending" | "accepted" | "rejected" | "returned" | "settled";
+export type BankTransferExportTab = BankTransferDashboardTab | "all";
 
 export type BankTransferDashboardFilters = {
     tab?: BankTransferDashboardTab;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 };
@@ -98,14 +98,14 @@ export interface BankTransferViewProps {
 }
 
 export const ALL_ACTION_OPTIONS = [
-    { value: 'accounts-form', label: 'Accounts Form' },
-    { value: 'initiate-followup', label: 'Initiate Followup' },
-    { value: 'returned', label: 'Returned via Bank Transfer' },
-    { value: 'settled', label: 'Settled with Project Account' },
+    { value: "accounts-form", label: "Accounts Form" },
+    { value: "initiate-followup", label: "Initiate Followup" },
+    { value: "returned", label: "Returned via Bank Transfer" },
+    { value: "settled", label: "Settled with Project Account" },
 ];
 
 export interface AccountsFormHistory {
-    btReq?: 'Accepted' | 'Rejected';
+    btReq?: "Accepted" | "Rejected";
     reasonReq?: string;
     paymentDatetime?: string;
     utrNo?: string;

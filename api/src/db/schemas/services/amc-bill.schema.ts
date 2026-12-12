@@ -15,10 +15,7 @@ export const amcBills = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("amc_bill_amc_id_foreign").on(table.amcId),
-        index("amc_bill_amc_site_id_foreign").on(table.amcSiteId),
-    ]
+    table => [index("amc_bill_amc_id_foreign").on(table.amcId), index("amc_bill_amc_site_id_foreign").on(table.amcSiteId)]
 );
 
 export type AmcBill = typeof amcBills.$inferSelect;

@@ -14,8 +14,7 @@ function createMockSelectChain(rows: any[]) {
         where: jest.fn(() => chain),
         for: jest.fn(() => chain),
         limit: jest.fn(() => Promise.resolve(rows)),
-        then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) =>
-            Promise.resolve(rows).then(resolve, reject),
+        then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) => Promise.resolve(rows).then(resolve, reject),
     };
     return chain;
 }
@@ -37,8 +36,7 @@ function createMockDb(selectResponses: any[][], returningRow: any = {}) {
                         const result = [returningRow];
                         const whereResult: any = {
                             returning: jest.fn(() => Promise.resolve(result)),
-                            then: (resolve: (value: any) => any, reject?: (reason: any) => any) =>
-                                Promise.resolve(result).then(resolve, reject),
+                            then: (resolve: (value: any) => any, reject?: (reason: any) => any) => Promise.resolve(result).then(resolve, reject),
                         };
                         return whereResult;
                     }),
@@ -94,28 +92,15 @@ describe("PoApprovalService.submitTlApproval", () => {
         const vendorDispatch = {
             sendCopy: jest.fn().mockResolvedValue({ status: "sent", emailSent: 0, whatsappSent: 0, failures: [] }),
         };
-        const service = new PoApprovalService(
-            db,
-            logger as any,
-            notifications as any,
-            undefined,
-            vendorDispatch as any
-        );
+        const service = new PoApprovalService(db, logger as any, notifications as any, undefined, vendorDispatch as any);
         return { service, db, updateCalls, notifications, vendorDispatch };
     }
 
     it("allows Super User (roleId = 1) to approve a PO and triggers notifyPoTlDecision", async () => {
         const updatedPo = { ...basePo, tlStatus: 1, tlComment: "Looks good" };
-        const { service, updateCalls, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 2, team: 2 }], products, extraCharges],
-            updatedPo
-        );
+        const { service, updateCalls, notifications } = buildService([[basePo], [{ primaryTeamId: 2, team: 2 }], products, extraCharges], updatedPo);
 
-        const result = await service.submitTlApproval(
-            42,
-            { tlStatus: 1, tlComment: "Looks good" },
-            makeUser({ id: 1, role: "Super User", roleId: 1, teamId: 9 })
-        );
+        const result = await service.submitTlApproval(42, { tlStatus: 1, tlComment: "Looks good" }, makeUser({ id: 1, role: "Super User", roleId: 1, teamId: 9 }));
 
         expect(result).toEqual(updatedPo);
         expect(updateCalls).toHaveLength(1);
@@ -139,16 +124,9 @@ describe("PoApprovalService.submitTlApproval", () => {
 
     it("allows a same-team Admin (roleId = 2) to approve a PO", async () => {
         const updatedPo = { ...basePo, tlStatus: 1, tlComment: null };
-        const { service, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 4, team: 4 }], products, []],
-            updatedPo
-        );
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 4, team: 4 }], products, []], updatedPo);
 
-        const result = await service.submitTlApproval(
-            42,
-            { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 4 })
-        );
+        const result = await service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 4 }));
 
         expect(result).toEqual(updatedPo);
         expect(notifications.notifyPoTlDecision).toHaveBeenCalledWith(
@@ -162,34 +140,18 @@ describe("PoApprovalService.submitTlApproval", () => {
     });
 
     it("throws ForbiddenException for an Admin from a different team", async () => {
-        const { service, notifications } = buildService([
-            [basePo],
-            [{ primaryTeamId: 4, team: 4 }],
-        ]);
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 4, team: 4 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a PO", async () => {
         const updatedPo = { ...basePo, tlStatus: 1, tlComment: "Approved by TL" };
-        const { service, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 3, team: 3 }], products, []],
-            updatedPo
-        );
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 3, team: 3 }], products, []], updatedPo);
 
-        const result = await service.submitTlApproval(
-            42,
-            { tlStatus: 1, tlComment: "Approved by TL" },
-            makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 3 })
-        );
+        const result = await service.submitTlApproval(42, { tlStatus: 1, tlComment: "Approved by TL" }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 3 }));
 
         expect(result).toEqual(updatedPo);
         expect(notifications.notifyPoTlDecision).toHaveBeenCalledTimes(1);
@@ -198,13 +160,7 @@ describe("PoApprovalService.submitTlApproval", () => {
     it("throws ForbiddenException for a Team Leader from a different team", async () => {
         const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 2, team: 2 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 31, role: "Team Leader", roleId: 3, teamId: 5 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 31, role: "Team Leader", roleId: 3, teamId: 5 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
@@ -212,13 +168,7 @@ describe("PoApprovalService.submitTlApproval", () => {
     it("throws ForbiddenException for a regular employee (roleId > 3) even on the same team", async () => {
         const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 50, role: "Operation Executive", roleId: 5, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 50, role: "Operation Executive", roleId: 5, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
@@ -230,25 +180,14 @@ describe("PoApprovalService.submitTlApproval", () => {
             { tlStatus: 2, tlComment: "Rejected by the raiser" },
             {
                 tlStatus: 3,
-                editFields: [
-                    { field: "pricing", label: "Pricing", oldValue: "1", newValue: "2" },
-                ],
+                editFields: [{ field: "pricing", label: "Pricing", oldValue: "1", newValue: "2" }],
             },
         ];
 
         for (const payload of payloads) {
-            const { service, notifications } = buildService([
-                [ownPo],
-                [{ primaryTeamId: 1, team: 1, roleId: 3 }],
-            ]);
+            const { service, notifications } = buildService([[ownPo], [{ primaryTeamId: 1, team: 1, roleId: 3 }]]);
 
-            await expect(
-                service.submitTlApproval(
-                    42,
-                    payload as any,
-                    makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
-                )
-            ).rejects.toThrow(
+            await expect(service.submitTlApproval(42, payload as any, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(
                 "You cannot approve, reject, or request edits on an order you raised yourself."
             );
 
@@ -257,56 +196,30 @@ describe("PoApprovalService.submitTlApproval", () => {
     });
 
     it("does not let a peer Team Leader approve an order raised by another Team Leader", async () => {
-        const { service, notifications } = buildService([
-            [basePo],
-            [{ primaryTeamId: 1, team: 1, roleId: 3 }],
-        ]);
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1, roleId: 3 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
 
     it("lets a same-team Admin approve an order raised by a Team Leader", async () => {
         const updatedPo = { ...basePo, tlStatus: 1 };
-        const { service, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 1, team: 1, roleId: 3 }], products, []],
-            updatedPo
-        );
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1, roleId: 3 }], products, []], updatedPo);
 
-        const result = await service.submitTlApproval(
-            42,
-            { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-        );
+        const result = await service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 }));
 
         expect(result).toEqual(updatedPo);
         expect(notifications.notifyPoTlDecision).toHaveBeenCalledTimes(1);
     });
 
     it("does not let a Team Leader approve an order raised by an Admin", async () => {
-        const { service, notifications } = buildService([
-            [basePo],
-            [{ primaryTeamId: 1, team: 1, roleId: 2 }],
-        ]);
+        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1, roleId: 2 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
-
 
     it("on valid rejection sets tlStatus = 2, poApproved = false, rejects pending PRs, and notifies", async () => {
         const rejectedPo = {
@@ -316,16 +229,9 @@ describe("PoApprovalService.submitTlApproval", () => {
             poApproved: false,
             poApprovalRemark: "Rate mismatch",
         };
-        const { service, updateCalls, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 1, team: 1 }], products, []],
-            rejectedPo
-        );
+        const { service, updateCalls, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }], products, []], rejectedPo);
 
-        const result = await service.submitTlApproval(
-            42,
-            { tlStatus: 2, tlComment: "Rate mismatch" },
-            makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
-        );
+        const result = await service.submitTlApproval(42, { tlStatus: 2, tlComment: "Rate mismatch" }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }));
 
         expect(result).toEqual(rejectedPo);
         expect(updateCalls).toHaveLength(2);
@@ -352,25 +258,13 @@ describe("PoApprovalService.submitTlApproval", () => {
     it("throws BadRequestException if the PO is already finally approved by Accounts", async () => {
         const { service } = buildService([[{ ...basePo, poApproved: true }]]);
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 1, role: "Super User", roleId: 1 })
-            )
-        ).rejects.toThrow(BadRequestException);
+        await expect(service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 1, role: "Super User", roleId: 1 }))).rejects.toThrow(BadRequestException);
     });
 
     it("throws NotFoundException when PO does not exist", async () => {
         const { service } = buildService([[]]);
 
-        await expect(
-            service.submitTlApproval(
-                999,
-                { tlStatus: 1 },
-                makeUser({ id: 1, role: "Super User", roleId: 1 })
-            )
-        ).rejects.toThrow(NotFoundException);
+        await expect(service.submitTlApproval(999, { tlStatus: 1 }, makeUser({ id: 1, role: "Super User", roleId: 1 }))).rejects.toThrow(NotFoundException);
     });
 
     it("persists structured multi-field rejection feedback (tlFeedback) and formatted tlComment", async () => {
@@ -380,10 +274,7 @@ describe("PoApprovalService.submitTlApproval", () => {
             tlComment: "Unit Rates / Pricing: 10% above quotation | GST / Taxes: Use 18% GST",
             poApproved: false,
         };
-        const { service, updateCalls, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 1, team: 1 }], products, []],
-            rejectedPo
-        );
+        const { service, updateCalls, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }], products, []], rejectedPo);
 
         await service.submitTlApproval(
             42,
@@ -426,10 +317,7 @@ describe("PoApprovalService.submitTlApproval", () => {
             tlStatus: 3,
             tlComment: 'Delivery / Ship-To Address: "Warehouse A" → "Site Gate 3" (Confirmed with PM)',
         };
-        const { service, updateCalls, notifications } = buildService(
-            [[basePo], [{ primaryTeamId: 1, team: 1 }], products, []],
-            editPo
-        );
+        const { service, updateCalls, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }], products, []], editPo);
 
         const result = await service.submitTlApproval(
             42,
@@ -484,17 +372,12 @@ describe("PoApprovalService.submitTlApproval", () => {
     it("blocks Stage 2 Accounts approval (setTdsPercentage) when Stage 1 TL approval is not completed", async () => {
         const { service } = buildService([[{ ...basePo, tlStatus: 0 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, 33)
-        ).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
+        await expect(service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, 33)).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
     });
 
     it("captures the TL's vendor recipients without sending anything", async () => {
         const updatedPo = { ...basePo, tlStatus: 1 };
-        const { service, updateCalls, vendorDispatch } = buildService(
-            [[basePo], [{ primaryTeamId: 1, team: 1 }], products, extraCharges],
-            updatedPo
-        );
+        const { service, updateCalls, vendorDispatch } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }], products, extraCharges], updatedPo);
 
         await service.submitTlApproval(
             42,
@@ -514,10 +397,7 @@ describe("PoApprovalService.submitTlApproval", () => {
 
     it("keeps the saved recipients when a re-approval omits vendorSend", async () => {
         const approvedByTl = { ...basePo, tlStatus: 1 };
-        const { service, updateCalls } = buildService(
-            [[approvedByTl], [{ primaryTeamId: 1, team: 1 }], products, extraCharges],
-            approvedByTl
-        );
+        const { service, updateCalls } = buildService([[approvedByTl], [{ primaryTeamId: 1, team: 1 }], products, extraCharges], approvedByTl);
 
         await service.submitTlApproval(42, { tlStatus: 1 }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }));
 
@@ -527,10 +407,7 @@ describe("PoApprovalService.submitTlApproval", () => {
 
     it("dispatches the vendor copy when Accounts approves", async () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true, tdsPercentage: "2" };
-        const { service, vendorDispatch } = buildService(
-            [[{ ...basePo, tlStatus: 1 }], products, extraCharges, [], []],
-            approvedPo
-        );
+        const { service, vendorDispatch } = buildService([[{ ...basePo, tlStatus: 1 }], products, extraCharges, [], []], approvedPo);
 
         await service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, 33);
 
@@ -574,10 +451,7 @@ describe("PoApprovalService.submitTlApproval", () => {
             vendorSendEmails: { tl: ["tl@x.com"], accounts: ["added@x.com"] },
             vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
         };
-        const { service, updateCalls, vendorDispatch } = buildService(
-            [[poWithTl], [], [], products],
-            { ...poWithTl, poApproved: false }
-        );
+        const { service, updateCalls, vendorDispatch } = buildService([[poWithTl], [], [], products], { ...poWithTl, poApproved: false });
 
         await service.setTdsPercentage(42, { approve: false, remark: "Rates too high" }, 33);
 
@@ -594,9 +468,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [{ id: 9 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
-        ).rejects.toThrow(/payment has been marked done/);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)).rejects.toThrow(/payment has been marked done/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
@@ -605,9 +477,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [], [{ id: 5 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)
-        ).rejects.toThrow(/invoice has been received/);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Too late" }, 33)).rejects.toThrow(/invoice has been received/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });

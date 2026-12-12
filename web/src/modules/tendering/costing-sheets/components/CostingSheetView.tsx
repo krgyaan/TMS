@@ -1,13 +1,13 @@
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { ExternalLink, FileText } from 'lucide-react';
-import type { TenderCostingSheet, TenderCostingDetail } from '../helpers/costingSheet.types';
-import type { VendorOrganization } from '@/types/api.types';
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { ExternalLink, FileText } from "lucide-react";
+import type { TenderCostingSheet, TenderCostingDetail } from "../helpers/costingSheet.types";
+import type { VendorOrganization } from "@/types/api.types";
 
 interface CostingSheetViewProps {
     costingSheet?: TenderCostingSheet | null;
@@ -17,24 +17,23 @@ interface CostingSheetViewProps {
 
 function getStatusBadgeClass(status: string) {
     const variants: Record<string, string> = {
-        Approved: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 border-green-300 dark:border-green-700',
-        Submitted: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-700',
-        Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 border-yellow-300 dark:border-yellow-700',
-        'Rejected/Redo': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 border-red-300 dark:border-red-700',
+        Approved: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 border-green-300 dark:border-green-700",
+        Submitted: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-700",
+        Pending: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 border-yellow-300 dark:border-yellow-700",
+        "Rejected/Redo": "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 border-red-300 dark:border-red-700",
     };
-    return variants[status] || 'bg-gray-100 text-gray-800 border-gray-300 dark:border-gray-700';
+    return variants[status] || "bg-gray-100 text-gray-800 border-gray-300 dark:border-gray-700";
 }
 
 export function CostingSheetView({ costingSheet, details, vendors }: CostingSheetViewProps) {
     if (!costingSheet && !details?.length) return null;
 
     const allStatuses = [...new Set(details?.map(d => d.status) || [])];
-    const hasApproved = details?.some(d => d.status === 'Approved') || false;
+    const hasApproved = details?.some(d => d.status === "Approved") || false;
     const rejectionDetail = details?.find(d => d.rejectionReason);
 
     const totalSubmittedFinal = details?.reduce((s, d) => s + Number(d.submittedFinalPrice || 0), 0) || 0;
-    const totalApprovedFinal = details?.filter(d => d.status === 'Approved')
-        .reduce((s, d) => s + Number(d.finalPrice || 0), 0) || 0;
+    const totalApprovedFinal = details?.filter(d => d.status === "Approved").reduce((s, d) => s + Number(d.finalPrice || 0), 0) || 0;
 
     return (
         <div className="space-y-6">
@@ -52,19 +51,23 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                             {costingSheet?.googleSheetUrl && (
                                 <>
                                     <TableRow className="bg-muted/50">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">Google Sheet</TableCell>
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Google Sheet
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Sheet Title</TableCell>
-                                        <TableCell className="text-sm">{costingSheet.sheetTitle || '—'}</TableCell>
+                                        <TableCell className="text-sm">{costingSheet.sheetTitle || "—"}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">Sheet URL</TableCell>
                                         <TableCell className="text-sm">
                                             {costingSheet.googleSheetUrl ? (
-                                                <Button variant="link" size="sm" onClick={() => window.open(costingSheet.googleSheetUrl!, '_blank')}>
+                                                <Button variant="link" size="sm" onClick={() => window.open(costingSheet.googleSheetUrl!, "_blank")}>
                                                     <ExternalLink className="h-4 w-4 mr-1" />
                                                     Open Sheet
                                                 </Button>
-                                            ) : '—'}
+                                            ) : (
+                                                "—"
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 </>
@@ -74,21 +77,23 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                             {details && details.length > 0 && (
                                 <>
                                     <TableRow className="bg-muted/50">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">Status</TableCell>
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Status
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Overall Status</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
                                             <div className="flex flex-wrap gap-2">
                                                 {allStatuses.map(status => (
-                                                    <Badge key={status} variant="outline" className={getStatusBadgeClass(status)}>{status}</Badge>
+                                                    <Badge key={status} variant="outline" className={getStatusBadgeClass(status)}>
+                                                        {status}
+                                                    </Badge>
                                                 ))}
                                             </div>
                                             <p className="text-xs text-muted-foreground mt-1">
-                                                {details.filter(d => d.status === 'Approved').length} approved,{' '}
-                                                {details.filter(d => d.status === 'Submitted').length} submitted,{' '}
-                                                {details.filter(d => d.status === 'Pending').length} pending,{' '}
-                                                {details.filter(d => d.status === 'Rejected/Redo').length} rejected
+                                                {details.filter(d => d.status === "Approved").length} approved, {details.filter(d => d.status === "Submitted").length} submitted,{" "}
+                                                {details.filter(d => d.status === "Pending").length} pending, {details.filter(d => d.status === "Rejected/Redo").length} rejected
                                             </p>
                                         </TableCell>
                                     </TableRow>
@@ -99,19 +104,21 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                             {details && details.length > 0 && (
                                 <>
                                     <TableRow className="bg-muted/50">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">Pricing Summary</TableCell>
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Pricing Summary
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Total Submitted Final Price</TableCell>
                                         <TableCell className="text-sm font-semibold">{formatINR(totalSubmittedFinal)}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">Total Approved Final Price</TableCell>
-                                        <TableCell className="text-sm font-semibold">{hasApproved ? formatINR(totalApprovedFinal) : '—'}</TableCell>
+                                        <TableCell className="text-sm font-semibold">{hasApproved ? formatINR(totalApprovedFinal) : "—"}</TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Total Details</TableCell>
                                         <TableCell className="text-sm">{details.length}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">Approved Details</TableCell>
-                                        <TableCell className="text-sm">{details.filter(d => d.status === 'Approved').length}</TableCell>
+                                        <TableCell className="text-sm">{details.filter(d => d.status === "Approved").length}</TableCell>
                                     </TableRow>
                                 </>
                             )}
@@ -124,9 +131,13 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                                         <div className="flex flex-wrap gap-2 mt-2">
                                             {vendors && vendors.length > 0 ? (
                                                 vendors.map(vendorOrg => (
-                                                    <Badge key={vendorOrg.id} variant="outline" className="border-green-200 dark:border-green-800">{vendorOrg.name}</Badge>
+                                                    <Badge key={vendorOrg.id} variant="outline" className="border-green-200 dark:border-green-800">
+                                                        {vendorOrg.name}
+                                                    </Badge>
                                                 ))
-                                            ) : <p className="text-sm text-muted-foreground">—</p>}
+                                            ) : (
+                                                <p className="text-sm text-muted-foreground">—</p>
+                                            )}
                                         </div>
                                     </TableCell>
                                 </TableRow>
@@ -136,14 +147,14 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                             {rejectionDetail?.rejectionReason && (
                                 <>
                                     <TableRow className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">Rejection Details</TableCell>
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Rejection Details
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Rejection Reason</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
-                                            <div className="bg-destructive/10 p-3 rounded-md break-words">
-                                                {rejectionDetail.rejectionReason}
-                                            </div>
+                                            <div className="bg-destructive/10 p-3 rounded-md break-words">{rejectionDetail.rejectionReason}</div>
                                         </TableCell>
                                     </TableRow>
                                 </>
@@ -153,7 +164,9 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                             {costingSheet && (
                                 <>
                                     <TableRow className="bg-muted/50">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">Timeline</TableCell>
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Timeline
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Created At</TableCell>
@@ -180,33 +193,64 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
                     <CardContent>
                         <div className="space-y-3">
                             {details.map((detail: TenderCostingDetail) => (
-                                <Card key={detail.id} className={`border-l-4 ${detail.status === 'Approved' ? 'border-l-green-500' : detail.status === 'Rejected/Redo' ? 'border-l-red-500' : 'border-l-primary'}`}>
+                                <Card
+                                    key={detail.id}
+                                    className={`border-l-4 ${detail.status === "Approved" ? "border-l-green-500" : detail.status === "Rejected/Redo" ? "border-l-red-500" : "border-l-primary"}`}
+                                >
                                     <CardContent className="py-2">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-xs font-semibold text-muted-foreground uppercase">
-                                                Detail #{detail.id}
-                                            </span>
-                                            <Badge variant="outline" className={getStatusBadgeClass(detail.status)}>{detail.status}</Badge>
+                                            <span className="text-xs font-semibold text-muted-foreground uppercase">Detail #{detail.id}</span>
+                                            <Badge variant="outline" className={getStatusBadgeClass(detail.status)}>
+                                                {detail.status}
+                                            </Badge>
                                         </div>
                                         <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-sm">
-                                            <div>Submitted Final Price <br /><strong className="text-lg">{formatINR(detail.submittedFinalPrice || 0)}</strong></div>
-                                            <div>Submitted Receipt <br /><strong className="text-lg">{formatINR(detail.submittedReceiptPrice || 0)}</strong></div>
-                                            <div>Submitted Budget <br /><strong className="text-lg">{formatINR(detail.submittedBudgetPrice || 0)}</strong></div>
-                                            <div>Gross Margin <br /><strong className="text-lg">{detail.submittedGrossMargin || '0'}%</strong></div>
-                                            <div>TE Remark <br /><strong>{detail.teRemarks || '—'}</strong></div>
+                                            <div>
+                                                Submitted Final Price <br />
+                                                <strong className="text-lg">{formatINR(detail.submittedFinalPrice || 0)}</strong>
+                                            </div>
+                                            <div>
+                                                Submitted Receipt <br />
+                                                <strong className="text-lg">{formatINR(detail.submittedReceiptPrice || 0)}</strong>
+                                            </div>
+                                            <div>
+                                                Submitted Budget <br />
+                                                <strong className="text-lg">{formatINR(detail.submittedBudgetPrice || 0)}</strong>
+                                            </div>
+                                            <div>
+                                                Gross Margin <br />
+                                                <strong className="text-lg">{detail.submittedGrossMargin || "0"}%</strong>
+                                            </div>
+                                            <div>
+                                                TE Remark <br />
+                                                <strong>{detail.teRemarks || "—"}</strong>
+                                            </div>
                                         </div>
                                         {detail.approvedBy && (
                                             <div className="grid grid-cols-1 md:grid-cols-5 gap-2 m-2 p-2 text-sm bg-green-50 dark:bg-green-950/20 rounded">
-                                                <div>Approved Final Price <br /><strong className="text-lg">{formatINR(detail.finalPrice || 0)}</strong></div>
-                                                <div>Approved Receipt <br /><strong className="text-lg">{formatINR(detail.receiptPrice || 0)}</strong></div>
-                                                <div>Approved Budget <br /><strong className="text-lg">{formatINR(detail.budgetPrice || 0)}</strong></div>
-                                                <div>Approved Gross Margin <br /><strong className="text-lg">{detail.grossMargin || '0'}%</strong></div>
-                                                <div>TL Remark <br /><strong>{detail.tlRemarks || '—'}</strong></div>
+                                                <div>
+                                                    Approved Final Price <br />
+                                                    <strong className="text-lg">{formatINR(detail.finalPrice || 0)}</strong>
+                                                </div>
+                                                <div>
+                                                    Approved Receipt <br />
+                                                    <strong className="text-lg">{formatINR(detail.receiptPrice || 0)}</strong>
+                                                </div>
+                                                <div>
+                                                    Approved Budget <br />
+                                                    <strong className="text-lg">{formatINR(detail.budgetPrice || 0)}</strong>
+                                                </div>
+                                                <div>
+                                                    Approved Gross Margin <br />
+                                                    <strong className="text-lg">{detail.grossMargin || "0"}%</strong>
+                                                </div>
+                                                <div>
+                                                    TL Remark <br />
+                                                    <strong>{detail.tlRemarks || "—"}</strong>
+                                                </div>
                                             </div>
                                         )}
-                                        {detail.rejectionReason && (
-                                            <div className="mt-2 p-2 bg-destructive/10 rounded text-sm">{detail.rejectionReason}</div>
-                                        )}
+                                        {detail.rejectionReason && <div className="mt-2 p-2 bg-destructive/10 rounded text-sm">{detail.rejectionReason}</div>}
                                     </CardContent>
                                 </Card>
                             ))}
@@ -218,8 +262,8 @@ export function CostingSheetView({ costingSheet, details, vendors }: CostingShee
     );
 }
 
-import { useCostingSheetByTender, useCostingDetailsByTender, useCostingDetailsCombined } from '@/hooks/api/useCostingSheets';
-import { useVendorOrganizations } from '@/hooks/api/useVendorOrganizations';
+import { useCostingSheetByTender, useCostingDetailsByTender, useCostingDetailsCombined } from "@/hooks/api/useCostingSheets";
+import { useVendorOrganizations } from "@/hooks/api/useVendorOrganizations";
 
 /** Smart Section component for Costing Sheet and Approval Details */
 export function CostingSheetSection({ tenderId }: { tenderId: number | null }) {
@@ -245,19 +289,13 @@ export function CostingSheetSection({ tenderId }: { tenderId: number | null }) {
         );
     }
 
-    const selectedVendorOrganizations = vendorOrganizations?.filter(vo =>
-        costingSheet?.oemVendorIds?.includes(vo.id) || false
-    ) || [];
+    const selectedVendorOrganizations = vendorOrganizations?.filter(vo => costingSheet?.oemVendorIds?.includes(vo.id) || false) || [];
 
     const hasAnyData = costingSheet || (details && details.length > 0);
 
     return (
         <div className="space-y-6">
-            <CostingSheetView
-                costingSheet={costingSheet}
-                details={details}
-                vendors={selectedVendorOrganizations}
-            />
+            <CostingSheetView costingSheet={costingSheet} details={details} vendors={selectedVendorOrganizations} />
 
             {combined && combined.detailsCount > 0 && (
                 <Card>
@@ -269,10 +307,21 @@ export function CostingSheetSection({ tenderId }: { tenderId: number | null }) {
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-4 gap-2 text-sm">
-                            <div>Final Price <br /> <strong>{formatINR(combined.totalFinalPrice || 0)}</strong></div>
-                            <div>Receipt <br /> <strong>{formatINR(combined.totalReceiptPrice || 0)}</strong></div>
-                            <div>Budget <br /> <strong>{formatINR(combined.totalBudgetPrice || 0)}</strong></div>
-                            <div>Approved <br /> <strong>{combined.approvedCount}/{combined.detailsCount}</strong></div>
+                            <div>
+                                Final Price <br /> <strong>{formatINR(combined.totalFinalPrice || 0)}</strong>
+                            </div>
+                            <div>
+                                Receipt <br /> <strong>{formatINR(combined.totalReceiptPrice || 0)}</strong>
+                            </div>
+                            <div>
+                                Budget <br /> <strong>{formatINR(combined.totalBudgetPrice || 0)}</strong>
+                            </div>
+                            <div>
+                                Approved <br />{" "}
+                                <strong>
+                                    {combined.approvedCount}/{combined.detailsCount}
+                                </strong>
+                            </div>
                         </div>
                     </CardContent>
                 </Card>

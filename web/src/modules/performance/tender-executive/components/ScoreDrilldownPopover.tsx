@@ -53,8 +53,7 @@ export function ScoreDrilldownPopover({ title, tenders, trigger }: { title: stri
         return tenders.filter(tender => `${tender.tenderName} ${tender.tenderNo} ${tender.status ?? ""}`.toLowerCase().includes(term));
     }, [search, tenders]);
 
-    const summaryFor = (tender: ScoreDrilldownTender) =>
-        `${formatCurrency(Number(tender.value ?? 0))} · ${tender.status ?? "—"} · ${formatDate(tender.date)}`;
+    const summaryFor = (tender: ScoreDrilldownTender) => `${formatCurrency(Number(tender.value ?? 0))} · ${tender.status ?? "—"} · ${formatDate(tender.date)}`;
 
     const lifecycleFor = (tender: ScoreDrilldownTender) => {
         const parts: string[] = [];

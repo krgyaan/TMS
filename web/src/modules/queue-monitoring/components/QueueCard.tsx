@@ -1,36 +1,27 @@
-import React from 'react'
-import { Button } from '@/components/ui/button'
-import type { QueueStats } from '../types/queue.types'
-import { QueueHealthIndicator } from './QueueHealthIndicator'
+import React from "react";
+import { Button } from "@/components/ui/button";
+import type { QueueStats } from "../types/queue.types";
+import { QueueHealthIndicator } from "./QueueHealthIndicator";
 
 interface QueueCardProps {
-    queue: QueueStats
-    onViewDetails?: () => void
+    queue: QueueStats;
+    onViewDetails?: () => void;
 }
 
-export const QueueCard: React.FC<QueueCardProps> = ({
-    queue,
-    onViewDetails,
-}) => {
-    const totalJobs = queue.counts.waiting + queue.counts.active + queue.counts.completed + queue.counts.failed + queue.counts.delayed
+export const QueueCard: React.FC<QueueCardProps> = ({ queue, onViewDetails }) => {
+    const totalJobs = queue.counts.waiting + queue.counts.active + queue.counts.completed + queue.counts.failed + queue.counts.delayed;
 
     return (
         <div className="bg-card rounded-lg border border-border p-6 shadow-sm hover:shadow-md transition-shadow">
             {/* Header */}
             <div className="flex items-start justify-between mb-4">
                 <div>
-                    <h3 className="text-lg font-semibold text-foreground">
-                        {queue.displayName}
-                    </h3>
+                    <h3 className="text-lg font-semibold text-foreground">{queue.displayName}</h3>
                     <p className="text-xs text-muted-foreground mt-1">{queue.name}</p>
                 </div>
                 <div className="flex gap-2">
                     <QueueHealthIndicator health={queue.health} size="sm" />
-                    {queue.isPaused && (
-                        <span className="px-2 py-1 bg-muted text-muted-foreground text-xs font-medium rounded">
-                            Paused
-                        </span>
-                    )}
+                    {queue.isPaused && <span className="px-2 py-1 bg-muted text-muted-foreground text-xs font-medium rounded">Paused</span>}
                 </div>
             </div>
 
@@ -77,27 +68,19 @@ export const QueueCard: React.FC<QueueCardProps> = ({
             {/* Primary Metrics */}
             <div className="grid grid-cols-4 gap-3 mb-4">
                 <div className="text-center">
-                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                        {queue.counts.waiting}
-                    </p>
+                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{queue.counts.waiting}</p>
                     <p className="text-xs text-muted-foreground">Waiting</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                        {queue.counts.active}
-                    </p>
+                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{queue.counts.active}</p>
                     <p className="text-xs text-muted-foreground">Active</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-2xl font-bold text-foreground">
-                        {queue.counts.completed}
-                    </p>
+                    <p className="text-2xl font-bold text-foreground">{queue.counts.completed}</p>
                     <p className="text-xs text-muted-foreground">Done</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">
-                        {queue.counts.failed}
-                    </p>
+                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">{queue.counts.failed}</p>
                     <p className="text-xs text-muted-foreground">Failed</p>
                 </div>
             </div>
@@ -115,21 +98,14 @@ export const QueueCard: React.FC<QueueCardProps> = ({
             </div>
 
             {/* Last Activity */}
-            <div className="text-xs text-muted-foreground mb-4">
-                Last activity: {new Date(queue.lastActivity).toLocaleTimeString()}
-            </div>
+            <div className="text-xs text-muted-foreground mb-4">Last activity: {new Date(queue.lastActivity).toLocaleTimeString()}</div>
 
             {/* Actions */}
             <div className="flex gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onViewDetails}
-                    className="flex-1"
-                >
+                <Button variant="outline" size="sm" onClick={onViewDetails} className="flex-1">
                     View Details
                 </Button>
             </div>
         </div>
-    )
-}
+    );
+};

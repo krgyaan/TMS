@@ -41,11 +41,7 @@ export const JD_STATUSES: JDStatus[] = ["Not Started", "In Progress", "Finalized
 
 export const SALARY_PERIODS: SalaryPeriod[] = ["Per Month", "Per Annum"];
 
-export const PROGRESS_STEP_STATUSES: ProgressStepStatus[] = [
-    "Not Started",
-    "In Progress",
-    "Done",
-];
+export const PROGRESS_STEP_STATUSES: ProgressStepStatus[] = ["Not Started", "In Progress", "Done"];
 
 export const ROLE_PROGRESS_ITEMS: Array<{ key: ProgressKey; label: string }> = [
     { key: "jd", label: "JD" },
@@ -57,79 +53,29 @@ export const ROLE_PROGRESS_ITEMS: Array<{ key: ProgressKey; label: string }> = [
     { key: "offer", label: "Offer" },
 ];
 
-export const CANDIDATE_SOURCES: CandidateSource[] = [
-    "Naukri Resdex",
-    "LinkedIn",
-    "Employee Referral",
-    "Website",
-    "Direct Contact",
-    "Walk-in",
-    "Consultant",
-];
+export const CANDIDATE_SOURCES: CandidateSource[] = ["Naukri Resdex", "LinkedIn", "Employee Referral", "Website", "Direct Contact", "Walk-in", "Consultant"];
 
-export const SCREENING_DECISIONS: ScreeningDecision[] = [
-    "Pruning Cleared",
-    "Pruning Rejected",
-];
+export const SCREENING_DECISIONS: ScreeningDecision[] = ["Pruning Cleared", "Pruning Rejected"];
 
-export const CALL_OUTCOMES: CallOutcome[] = [
-    "Interested",
-    "Semi Interested",
-    "Call Back",
-    "Not Reachable",
-    "Perpetually Not Reachable",
-    "Not Interested",
-];
+export const CALL_OUTCOMES: CallOutcome[] = ["Interested", "Semi Interested", "Call Back", "Not Reachable", "Perpetually Not Reachable", "Not Interested"];
 
-export const INTERVIEW_MODES: InterviewMode[] = [
-    "Offline",
-    "Online (Google Meet / Teams)",
-    "Telephonic",
-];
+export const INTERVIEW_MODES: InterviewMode[] = ["Offline", "Online (Google Meet / Teams)", "Telephonic"];
 
-export const INTERVIEW_STATUSES: InterviewStatus[] = [
-    "Scheduled",
-    "Completed",
-    "Rescheduled",
-    "Cancelled",
-    "No Show",
-];
+export const INTERVIEW_STATUSES: InterviewStatus[] = ["Scheduled", "Completed", "Rescheduled", "Cancelled", "No Show"];
 
-export const HR_RECOMMENDATIONS: HrRecommendation[] = [
-    "Shortlist for Technical Interview",
-    "Hold",
-    "Reject",
-];
+export const HR_RECOMMENDATIONS: HrRecommendation[] = ["Shortlist for Technical Interview", "Hold", "Reject"];
 
-export const TECHNICAL_RECOMMENDATIONS: TechnicalRecommendation[] = [
-    "Selected for Director Interview",
-    "Hold",
-    "Reject",
-];
+export const TECHNICAL_RECOMMENDATIONS: TechnicalRecommendation[] = ["Selected for Director Interview", "Hold", "Reject"];
 
 export const DIRECTOR_DECISIONS: DirectorDecision[] = ["Selected", "Hold", "Rejected"];
 
 export const OFFER_RESPONSES: OfferResponseStatus[] = ["Accepted", "Rejected", "Pending"];
 
-export const JOINING_STATUSES: JoiningOutcomeStatus[] = [
-    "Joined",
-    "Did Not Join",
-    "Deferred Joining",
-];
+export const JOINING_STATUSES: JoiningOutcomeStatus[] = ["Joined", "Did Not Join", "Deferred Joining"];
 
-export const REFERRAL_PAYMENT_STATUSES: ReferralPaymentStatus[] = [
-    "Pending",
-    "Approved",
-    "Paid",
-];
+export const REFERRAL_PAYMENT_STATUSES: ReferralPaymentStatus[] = ["Pending", "Approved", "Paid"];
 
-export const CLOSURE_FINAL_STATUSES: ClosureFinalStatus[] = [
-    "Joined",
-    "Rejected",
-    "Offer Declined",
-    "Position Closed",
-    "Did Not Join",
-];
+export const CLOSURE_FINAL_STATUSES: ClosureFinalStatus[] = ["Joined", "Rejected", "Offer Declined", "Position Closed", "Did Not Join"];
 
 export const DEFAULT_DOCUMENT_CHECKLIST: DocumentChecklistItem[] = [
     { key: "aadhaar_pan", label: "Aadhaar & PAN Card", submitted: false },
@@ -167,14 +113,4 @@ export function createEmptySearchStrings(): VacancySearchString {
     };
 }
 
-export const VACANCY_STAGE_BUCKETS = [
-    "Pruning",
-    "Called",
-    "HR Shortlisted",
-    "With Team Leader",
-    "With Director",
-    "Selected",
-    "Offered",
-    "Joined",
-    "Closed",
-] as const;
+export const VACANCY_STAGE_BUCKETS = ["Pruning", "Called", "HR Shortlisted", "With Team Leader", "With Director", "Selected", "Offered", "Joined", "Closed"] as const;

@@ -1,12 +1,12 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { paths } from "@/app/routes/paths";
-import { useTender } from '@/hooks/api/useTenders';
-import { RfqForm } from './components/RfqForm';
+import { useTender } from "@/hooks/api/useTenders";
+import { RfqForm } from "./components/RfqForm";
 
 export default function RfqCreatePage() {
     const navigate = useNavigate();
@@ -55,13 +55,13 @@ export default function RfqCreatePage() {
     // Map tender data to the format expected by RfqForm
     const tenderData = {
         tenderId: tender.id,
-        tenderNo: tender.tenderNo || '',
-        tenderName: tender.tenderName || '',
-        rfqTo: tender.rfqTo || '',
-        itemName: tender.itemName || '',
-        teamMemberName: tender.teamMemberName || '',
+        tenderNo: tender.tenderNo || "",
+        tenderName: tender.tenderName || "",
+        rfqTo: tender.rfqTo || "",
+        itemName: tender.itemName || "",
+        teamMemberName: tender.teamMemberName || "",
         status: tender.status || 0,
-        statusName: tender.statusName || '',
+        statusName: tender.statusName || "",
         dueDate: tender.dueDate as Date,
         rfqId: null,
         // vendorOrganizationNames: null,

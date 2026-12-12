@@ -1,10 +1,7 @@
-import type { DbInstance } from '@db';
-import { sql } from 'drizzle-orm';
+import type { DbInstance } from "@db";
+import { sql } from "drizzle-orm";
 
-export async function recomputeWorkflowStage(
-    db: DbInstance,
-    woDetailId: number,
-): Promise<void> {
+export async function recomputeWorkflowStage(db: DbInstance, woDetailId: number): Promise<void> {
     await db.execute(sql`
         UPDATE wo_basic_details b
         SET current_stage = CASE

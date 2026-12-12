@@ -59,7 +59,7 @@ export class EmployeeProfilesController {
             inductionDate: toDateString(parsed.inductionDate),
             idCardIssuedDate: toDateString(parsed.idCardIssuedDate),
         };
-        
+
         return this.employeeProfilesService.create(cleanParsed as any);
     }
 

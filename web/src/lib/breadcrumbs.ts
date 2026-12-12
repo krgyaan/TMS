@@ -97,9 +97,7 @@ function isDynamicId(segment: string): boolean {
 }
 
 function humanizeSegment(segment: string): string {
-    return segment
-        .replace(/[-_]+/g, " ")
-        .replace(/\b\w/g, char => char.toUpperCase());
+    return segment.replace(/[-_]+/g, " ").replace(/\b\w/g, char => char.toUpperCase());
 }
 
 function normalizePath(pathname: string): string {
@@ -124,10 +122,7 @@ function labelForSegment(segment: string, isLast: boolean): string {
     return SEGMENT_LABELS[segment] ?? humanizeSegment(segment);
 }
 
-export function buildBreadcrumbs(
-    pathname: string,
-    nav: BreadcrumbNavGroup[]
-): Crumb[] {
+export function buildBreadcrumbs(pathname: string, nav: BreadcrumbNavGroup[]): Crumb[] {
     const path = normalizePath(pathname);
     const segments = segmentize(path);
 
@@ -140,11 +135,7 @@ export function buildBreadcrumbs(
     let consumed = 0;
 
     for (const group of nav) {
-        const candidates: BreadcrumbNavItem[] = group.items?.length
-            ? group.items
-            : group.url
-                ? [{ title: group.title, url: group.url }]
-                : [];
+        const candidates: BreadcrumbNavItem[] = group.items?.length ? group.items : group.url ? [{ title: group.title, url: group.url }] : [];
 
         for (const item of candidates) {
             const itemSegments = segmentize(item.url);
@@ -174,12 +165,7 @@ export function buildBreadcrumbs(
         leftover = segments.slice(consumed);
     } else {
         const groupByPrefix = nav.find(group => {
-            const firstSegments = (group.items?.length
-                ? group.items.map(item => segmentize(item.url)[0])
-                : group.url
-                    ? [segmentize(group.url)[0]]
-                    : []
-            ).filter(Boolean);
+            const firstSegments = (group.items?.length ? group.items.map(item => segmentize(item.url)[0]) : group.url ? [segmentize(group.url)[0]] : []).filter(Boolean);
             return firstSegments.includes(segments[0]);
         });
 

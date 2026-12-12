@@ -1,5 +1,5 @@
-import type { TqReceivedFormValues, TqRepliedFormValues, TqMissedFormValues } from './tqManagement.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { TqReceivedFormValues, TqRepliedFormValues, TqMissedFormValues } from "./tqManagement.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 /**
  * Tender details for TQ management forms
@@ -17,7 +17,7 @@ export interface TenderDetails {
 export interface TqReceivedFormProps {
     tenderId: number;
     tenderDetails: TenderDetails;
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     existingData?: TenderQuery;
 }
 
@@ -27,7 +27,7 @@ export interface TqReceivedFormProps {
 export interface TqRepliedFormProps {
     tqData: TenderQuery;
     tenderDetails: TenderDetails;
-    mode: 'replied' | 'edit';
+    mode: "replied" | "edit";
 }
 
 /**
@@ -36,13 +36,13 @@ export interface TqRepliedFormProps {
 export interface TqMissedFormProps {
     tqData: TenderQuery;
     tenderDetails: TenderDetails;
-    mode: 'missed' | 'edit';
+    mode: "missed" | "edit";
 }
 
 // Re-export form value types
 export type { TqReceivedFormValues, TqRepliedFormValues, TqMissedFormValues };
 
-export type TabKey = 'awaited' | 'received' | 'replied' | 'qualified' | 'disqualified';
+export type TabKey = "awaited" | "received" | "replied" | "qualified" | "disqualified";
 
 export type TqManagementFilters = {
     tqStatus?: TenderQueryStatus | TenderQueryStatus[];
@@ -50,7 +50,7 @@ export type TqManagementFilters = {
     limit?: number;
     search?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     teamId?: number;
 };
 
@@ -63,7 +63,8 @@ export interface TqManagementDashboardCounts {
     total: number;
 }
 
-export type TenderQueryStatus = 'TQ awaited' | 'TQ received' | 'TQ replied' | 'Disqualified, TQ missed' | 'Disqualified, No TQ received' | 'TQ replied, Qualified' | 'Qualified, No TQ received';
+export type TenderQueryStatus =
+    "TQ awaited" | "TQ received" | "TQ replied" | "Disqualified, TQ missed" | "Disqualified, No TQ received" | "TQ replied, Qualified" | "Qualified, No TQ received";
 
 export type TenderQuery = {
     id: number;
@@ -148,7 +149,6 @@ export type UpdateTqMissedDto = {
     preventionMeasures: string;
     tmsImprovements: string;
 };
-
 
 export interface TqManagementDashboardCounts {
     awaited: number;

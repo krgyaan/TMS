@@ -3,7 +3,11 @@ import { z } from "zod";
 import { UNIT_OPTIONS } from "../item-catalog";
 
 const ITEM_GROUPS = ["Raw Materials", "Finished Goods", "Supplies"] as const;
-const HSN_CODE = z.string().trim().max(8).refine(value => value === "" || /^\d{4,8}$/.test(value), "HSN code must contain 4 to 8 digits");
+const HSN_CODE = z
+    .string()
+    .trim()
+    .max(8)
+    .refine(value => value === "" || /^\d{4,8}$/.test(value), "HSN code must contain 4 to 8 digits");
 
 export const itemSchema = z.object({
     teamId: z.number().int().positive().nullable().optional(),

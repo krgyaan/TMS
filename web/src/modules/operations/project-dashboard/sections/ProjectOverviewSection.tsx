@@ -38,12 +38,7 @@ import {
     type ProcurementCategoryKey,
     type ProjectOverviewFinancials,
 } from "../helpers/overviewFinancials";
-import {
-    formatProjectAmount,
-    getHttpStatus,
-    isBlockingOverviewError,
-    UNAVAILABLE_AMOUNT,
-} from "../helpers/overviewDisplay";
+import { formatProjectAmount, getHttpStatus, isBlockingOverviewError, UNAVAILABLE_AMOUNT } from "../helpers/overviewDisplay";
 
 interface ProjectOverviewSectionProps {
     projectId: number | null;
@@ -156,49 +151,27 @@ function daysRemaining(dateStr: string | null | undefined): number | null {
     const target = new Date(dateStr);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    return Math.ceil(
-        (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-    );
+    return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-function LdDetails({
-    infoSheet,
-    woDetail,
-}: {
-    infoSheet: OverviewTenderInfo;
-    woDetail: OverviewWoDetail;
-}) {
+function LdDetails({ infoSheet, woDetail }: { infoSheet: OverviewTenderInfo; woDetail: OverviewWoDetail }) {
     const ldStartRemaining = daysRemaining(woDetail.ldStartDate);
     const maxLdRemaining = daysRemaining(woDetail.maxLdDate);
-    const hasTenderLd = Boolean(
-        infoSheet.ldRequired || infoSheet.ldPercentagePerWeek,
-    );
+    const hasTenderLd = Boolean(infoSheet.ldRequired || infoSheet.ldPercentagePerWeek);
     const hasWoWorkOrderLd = Boolean(woDetail.ldApplicable);
-    const showLdStatus =
-        hasWoWorkOrderLd &&
-        (ldStartRemaining !== null || maxLdRemaining !== null);
+    const showLdStatus = hasWoWorkOrderLd && (ldStartRemaining !== null || maxLdRemaining !== null);
 
     if (!hasTenderLd && !hasWoWorkOrderLd) {
-        return (
-            <p className="text-sm text-muted-foreground">
-                No LD information available for this project.
-            </p>
-        );
+        return <p className="text-sm text-muted-foreground">No LD information available for this project.</p>;
     }
 
     return (
         <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">
-                Liquidated Damages
-            </h3>
+            <h3 className="text-sm font-semibold text-foreground">Liquidated Damages</h3>
 
             {hasTenderLd && (
                 <p className="text-sm text-muted-foreground">
-                    LD is{" "}
-                    {infoSheet.ldRequired === "YES"
-                        ? "applicable"
-                        : "not applicable"}
-                    , at{" "}
+                    LD is {infoSheet.ldRequired === "YES" ? "applicable" : "not applicable"}, at{" "}
                     <Badge variant="secondary" className="mx-1">
                         {infoSheet.ldPercentagePerWeek ?? "-"}%
                     </Badge>
@@ -207,49 +180,33 @@ function LdDetails({
                         {infoSheet.maxLdPercentage ?? "-"}%
                     </Badge>
                     Max LD.
-                        {hasWoWorkOrderLd && (
-                            <span className="text-sm text-muted-foreground">
-                                {" "}Start Date on{" "}
-                                <Badge variant="outline" className="mx-1">
-                                    {formatDate(woDetail.ldStartDate)}
-                                </Badge>
-                                and Max LD Date on{" "}
-                                <Badge variant="outline" className="mx-1">
-                                    {formatDate(woDetail.maxLdDate)}
-                                </Badge>
-                                .
-                            </span>
-                        )}
+                    {hasWoWorkOrderLd && (
+                        <span className="text-sm text-muted-foreground">
+                            {" "}
+                            Start Date on{" "}
+                            <Badge variant="outline" className="mx-1">
+                                {formatDate(woDetail.ldStartDate)}
+                            </Badge>
+                            and Max LD Date on{" "}
+                            <Badge variant="outline" className="mx-1">
+                                {formatDate(woDetail.maxLdDate)}
+                            </Badge>
+                            .
+                        </span>
+                    )}
                 </p>
             )}
-
 
             {showLdStatus && (
                 <div className="flex flex-wrap items-center gap-2">
                     {ldStartRemaining !== null && (
-                        <Badge
-                            variant={
-                                ldStartRemaining > 0
-                                    ? "success"
-                                    : "destructive"
-                            }
-                        >
-                            LD starts in:{" "}
-                            {ldStartRemaining > 0
-                                ? `${ldStartRemaining} days`
-                                : `Overdue ${Math.abs(ldStartRemaining)} days`}
+                        <Badge variant={ldStartRemaining > 0 ? "success" : "destructive"}>
+                            LD starts in: {ldStartRemaining > 0 ? `${ldStartRemaining} days` : `Overdue ${Math.abs(ldStartRemaining)} days`}
                         </Badge>
                     )}
                     {maxLdRemaining !== null && (
-                        <Badge
-                            variant={
-                                maxLdRemaining > 0 ? "success" : "destructive"
-                            }
-                        >
-                            Max LD:{" "}
-                            {maxLdRemaining > 0
-                                ? `${maxLdRemaining} days`
-                                : `Overdue ${Math.abs(maxLdRemaining)} days`}
+                        <Badge variant={maxLdRemaining > 0 ? "success" : "destructive"}>
+                            Max LD: {maxLdRemaining > 0 ? `${maxLdRemaining} days` : `Overdue ${Math.abs(maxLdRemaining)} days`}
                         </Badge>
                     )}
                 </div>
@@ -258,24 +215,13 @@ function LdDetails({
     );
 }
 
-function PlannedGpValue({
-    plannedGp,
-}: {
-    plannedGp: PlannedGpBreakdown | null;
-}) {
+function PlannedGpValue({ plannedGp }: { plannedGp: PlannedGpBreakdown | null }) {
     const sourceLabel = getPlannedGpSourceLabel(plannedGp);
-    const percentage = formatPlannedGpPercentage(
-        plannedGp?.marginPercentage ?? null,
-    );
+    const percentage = formatPlannedGpPercentage(plannedGp?.marginPercentage ?? null);
 
     return (
-        <div
-            className="flex flex-col items-end gap-0.5"
-            title={sourceLabel}
-        >
-            <span className="font-mono tabular-nums text-foreground">
-                {percentage}
-            </span>
+        <div className="flex flex-col items-end gap-0.5" title={sourceLabel}>
+            <span className="font-mono tabular-nums text-foreground">{percentage}</span>
             <span className="text-xs tabular-nums text-muted-foreground">
                 {formatProjectAmount(plannedGp?.amount ?? null)} ({sourceLabel})
             </span>
@@ -301,39 +247,35 @@ function ProjectInformationCard({
     const rows: FinancialFieldRow[] = [
         {
             label: "WO Value (Pre-GST)",
-            value: formatProjectAmount(woBasicDetail.woValuePreGst)
+            value: formatProjectAmount(woBasicDetail.woValuePreGst),
         },
         {
             label: "WO Value (GST)",
-            value: formatProjectAmount(woBasicDetail.woValueGstAmt)
+            value: formatProjectAmount(woBasicDetail.woValueGstAmt),
         },
         {
             label: "Total Budget",
-            value: formatProjectAmount(woBasicDetail.budget)
+            value: formatProjectAmount(woBasicDetail.budget),
         },
         {
             label: "Expenses Done",
-            value: formatProjectAmount(woBasicDetail.expenses_done)
+            value: formatProjectAmount(woBasicDetail.expenses_done),
         },
         {
             label: "PO Raised",
-            value: formatProjectAmount(woBasicDetail.poRaised)
+            value: formatProjectAmount(woBasicDetail.poRaised),
         },
         {
             label: "WO Raised",
-            value: formatProjectAmount(woBasicDetail.woRaised)
+            value: formatProjectAmount(woBasicDetail.woRaised),
         },
         {
             label: "Planned GP",
-            value: (
-                <PlannedGpValue
-                    plannedGp={financials ? getPlannedGp(financials) : null}
-                />
-            )
+            value: <PlannedGpValue plannedGp={financials ? getPlannedGp(financials) : null} />,
         },
         {
             label: "Actual GP",
-            value: UNAVAILABLE_AMOUNT
+            value: UNAVAILABLE_AMOUNT,
         },
     ];
 
@@ -341,9 +283,7 @@ function ProjectInformationCard({
         <Card>
             <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-base font-semibold">
-                        Project Information
-                    </CardTitle>
+                    <CardTitle className="text-base font-semibold">Project Information</CardTitle>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
                         {tender ? (
                             <Badge variant="success">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
@@ -359,20 +299,14 @@ function ProjectInformationCard({
                         <TableHeader>
                             <TableRow className="bg-muted">
                                 <TableHead>Field</TableHead>
-                                <TableHead className="text-right">
-                                    Amount
-                                </TableHead>
+                                <TableHead className="text-right">Amount</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {rows.map(row => (
                                 <TableRow key={row.label}>
-                                    <TableCell className="font-medium text-foreground">
-                                        {row.label}
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-foreground">
-                                        {row.value}
-                                    </TableCell>
+                                    <TableCell className="font-medium text-foreground">{row.label}</TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-foreground">{row.value}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -381,9 +315,7 @@ function ProjectInformationCard({
 
                 {!hasWoBasicDetails && (
                     <p className="text-xs text-muted-foreground">
-                        WO basic details are not configured for this project
-                        yet. WO value and budget fields are unavailable until
-                        they are added.
+                        WO basic details are not configured for this project yet. WO value and budget fields are unavailable until they are added.
                     </p>
                 )}
 
@@ -395,63 +327,23 @@ function ProjectInformationCard({
     );
 }
 
-function ProcurementCell({
-    amounts,
-    emphasis = false,
-}: {
-    amounts: ProcurementAmounts | null | undefined;
-    emphasis?: boolean;
-}) {
+function ProcurementCell({ amounts, emphasis = false }: { amounts: ProcurementAmounts | null | undefined; emphasis?: boolean }) {
     const primary = formatProcurementPrimary(amounts);
     const gst = formatProcurementGst(amounts);
 
     return (
         <div className="flex flex-col items-end gap-0.5">
-            <span
-                className={
-                    emphasis
-                        ? "font-mono font-semibold tabular-nums text-foreground"
-                        : "font-mono tabular-nums text-foreground"
-                }
-            >
-                {primary}
-            </span>
-            {gst !== null && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                    GST: {gst}
-                </span>
-            )}
+            <span className={emphasis ? "font-mono font-semibold tabular-nums text-foreground" : "font-mono tabular-nums text-foreground"}>{primary}</span>
+            {gst !== null && <span className="text-xs tabular-nums text-muted-foreground">GST: {gst}</span>}
         </div>
     );
 }
 
-function PaymentCell({
-    amounts,
-    emphasis = false,
-}: {
-    amounts: PaymentAmounts | null | undefined;
-    emphasis?: boolean;
-}) {
-    return (
-        <span
-            className={
-                emphasis
-                    ? "font-mono font-semibold tabular-nums text-foreground"
-                    : "font-mono tabular-nums text-foreground"
-            }
-        >
-            {formatPaymentAmount(amounts)}
-        </span>
-    );
+function PaymentCell({ amounts, emphasis = false }: { amounts: PaymentAmounts | null | undefined; emphasis?: boolean }) {
+    return <span className={emphasis ? "font-mono font-semibold tabular-nums text-foreground" : "font-mono tabular-nums text-foreground"}>{formatPaymentAmount(amounts)}</span>;
 }
 
-function BudgetBreakdownCard({
-    woBasicDetail,
-    financials,
-}: {
-    woBasicDetail: OverviewWoBasicDetail;
-    financials: ProjectOverviewFinancials | null;
-}) {
+function BudgetBreakdownCard({ woBasicDetail, financials }: { woBasicDetail: OverviewWoBasicDetail; financials: ProjectOverviewFinancials | null }) {
     const procurementTotals = getProcurementTotals(financials);
     const nonOrder = getExcludedNonOrderPayments(financials);
     const unresolved = getUnresolvedAssociations(financials);
@@ -462,9 +354,7 @@ function BudgetBreakdownCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="text-base font-semibold">
-                    Budget Breakdown
-                </CardTitle>
+                <CardTitle className="text-base font-semibold">Budget Breakdown</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
                 <div className="overflow-x-auto">
@@ -472,69 +362,36 @@ function BudgetBreakdownCard({
                         <TableHeader>
                             <TableRow className="bg-muted">
                                 <TableHead>Type</TableHead>
-                                <TableHead className="text-right bg-green-400/20 dark:bg-green-400/10">
-                                    Budget
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Approved PO/WO
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Payment Done
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Invoice Received
-                                </TableHead>
+                                <TableHead className="text-right bg-green-400/20 dark:bg-green-400/10">Budget</TableHead>
+                                <TableHead className="text-right">Approved PO/WO</TableHead>
+                                <TableHead className="text-right">Payment Done</TableHead>
+                                <TableHead className="text-right">Invoice Received</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {BUDGET_LINES.map(line => (
                                 <TableRow key={line.key}>
-                                    <TableCell className="font-medium text-foreground">
-                                        {line.label}
-                                    </TableCell>
+                                    <TableCell className="font-medium text-foreground">{line.label}</TableCell>
                                     <TableCell className="text-right font-mono tabular-nums bg-green-400/20 dark:bg-green-400/10">
-                                        {formatProjectAmount(
-                                            woBasicDetail[line.key],
-                                        )}
+                                        {formatProjectAmount(woBasicDetail[line.key])}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {line.procurementKey ? (
-                                            <ProcurementCell
-                                                amounts={getProcurementAmounts(
-                                                    financials,
-                                                    line.procurementKey,
-                                                )}
-                                            />
+                                            <ProcurementCell amounts={getProcurementAmounts(financials, line.procurementKey)} />
                                         ) : (
-                                            <span
-                                                className="text-sm text-muted-foreground"
-                                                title="GeM charges do not use the PO/VWO workflow"
-                                            >
+                                            <span className="text-sm text-muted-foreground" title="GeM charges do not use the PO/VWO workflow">
                                                 N/A
                                             </span>
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <PaymentCell
-                                            amounts={getPaymentAmounts(
-                                                financials,
-                                                line.paymentKey,
-                                            )}
-                                        />
+                                        <PaymentCell amounts={getPaymentAmounts(financials, line.paymentKey)} />
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {line.invoiceKey ? (
-                                            <ProcurementCell
-                                                amounts={getInvoiceAmounts(
-                                                    financials,
-                                                    line.invoiceKey,
-                                                )}
-                                            />
+                                            <ProcurementCell amounts={getInvoiceAmounts(financials, line.invoiceKey)} />
                                         ) : (
-                                            <span
-                                                className="text-sm text-muted-foreground"
-                                                title="GeM invoice amounts are not reported in this phase"
-                                            >
+                                            <span className="text-sm text-muted-foreground" title="GeM invoice amounts are not reported in this phase">
                                                 N/A
                                             </span>
                                         )}
@@ -543,139 +400,79 @@ function BudgetBreakdownCard({
                             ))}
                             {showUncategorised && (
                                 <TableRow>
-                                    <TableCell className="font-medium text-foreground">
-                                        Uncategorised
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="font-medium text-foreground">Uncategorised</TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">{UNAVAILABLE_AMOUNT}</TableCell>
+                                    <TableCell className="text-right">
+                                        <ProcurementCell amounts={getProcurementAmounts(financials, "uncategorised")} />
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <ProcurementCell
-                                            amounts={getProcurementAmounts(
-                                                financials,
-                                                "uncategorised",
-                                            )}
-                                        />
+                                        <PaymentCell amounts={getPaymentAmounts(financials, "uncategorised")} />
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <PaymentCell
-                                            amounts={getPaymentAmounts(
-                                                financials,
-                                                "uncategorised",
-                                            )}
-                                        />
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <ProcurementCell
-                                            amounts={getInvoiceAmounts(
-                                                financials,
-                                                "uncategorised",
-                                            )}
-                                        />
+                                        <ProcurementCell amounts={getInvoiceAmounts(financials, "uncategorised")} />
                                     </TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
                         <TableFooter>
                             <TableRow>
-                                <TableCell className="font-semibold text-foreground">
-                                    Total
-                                </TableCell>
-                                <TableCell  className="bg-green-400/20 dark:bg-green-400/10 text-right font-mono font-semibold tabular-nums text-foreground">
+                                <TableCell className="font-semibold text-foreground">Total</TableCell>
+                                <TableCell className="bg-green-400/20 dark:bg-green-400/10 text-right font-mono font-semibold tabular-nums text-foreground">
                                     {formatProjectAmount(woBasicDetail.budget)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <ProcurementCell
-                                        amounts={procurementTotals}
-                                        emphasis
-                                    />
+                                    <ProcurementCell amounts={procurementTotals} emphasis />
                                 </TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
-                                    {getPaymentTotalAmount(financials)}
-                                </TableCell>
+                                <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">{getPaymentTotalAmount(financials)}</TableCell>
                                 <TableCell className="text-right">
-                                    <ProcurementCell
-                                        amounts={getInvoiceTotals(financials)}
-                                        emphasis
-                                    />
+                                    <ProcurementCell amounts={getInvoiceTotals(financials)} emphasis />
                                 </TableCell>
                             </TableRow>
                         </TableFooter>
                     </Table>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                    Budget and primary Approved PO/WO amounts exclude GST; GST
-                    is shown separately. Approved orders include closed orders.
-                    Order items and extra charges are grouped under the parent
-                    order category.
+                    Budget and primary Approved PO/WO amounts exclude GST; GST is shown separately. Approved orders include closed orders. Order items and extra charges are grouped
+                    under the parent order category.
                 </p>
+                <p className="text-xs text-muted-foreground">Invoice Received uses the recorded invoice pre-GST and GST amounts, allocated to the parent order category.</p>
                 <p className="text-xs text-muted-foreground">
-                    Invoice Received uses the recorded invoice pre-GST and GST
-                    amounts, allocated to the parent order category.
+                    Payment Done includes completed PO/VWO payment requests before TDS and recorded completed GeM payments. Employee imprest expenses are reported separately under
+                    Expenses Done in Project Information.
                 </p>
-                <p className="text-xs text-muted-foreground">
-                    Payment Done includes completed PO/VWO payment requests
-                    before TDS and recorded completed GeM payments. Employee
-                    imprest expenses are reported separately under Expenses Done
-                    in Project Information.
-                </p>
-                <p className="text-xs text-muted-foreground">
-                    Non-order payments outside these categories are excluded
-                    from the total and disclosed separately.
-                </p>
+                <p className="text-xs text-muted-foreground">Non-order payments outside these categories are excluded from the total and disclosed separately.</p>
                 {showUncategorised && (
                     <p className="text-xs text-muted-foreground">
-                        Uncategorised covers approved orders, completed payments
-                        and purchase invoices whose parent order category is
-                        missing or not recognised. Invalid invoice associations
-                        are disclosed separately and are not included here.
+                        Uncategorised covers approved orders, completed payments and purchase invoices whose parent order category is missing or not recognised. Invalid invoice
+                        associations are disclosed separately and are not included here.
                     </p>
                 )}
                 {nonOrder && nonOrder.paymentRequestCount > 0 && (
                     <p className="text-xs text-muted-foreground">
-                        Other completed payments excluded from the total:{" "}
-                        {formatPaymentAmount(nonOrder)} (
-                        {nonOrder.paymentRequestCount}{" "}
-                        {nonOrder.paymentRequestCount === 1
-                            ? "request"
-                            : "requests"}
+                        Other completed payments excluded from the total: {formatPaymentAmount(nonOrder)} ({nonOrder.paymentRequestCount}{" "}
+                        {nonOrder.paymentRequestCount === 1 ? "request" : "requests"}
                         ).
                     </p>
                 )}
                 {unresolved && unresolved.paymentRequestCount > 0 && (
                     <p className="text-xs text-destructive">
-                        Unresolved payment associations excluded from the
-                        total: {formatPaymentAmount(unresolved)} (
-                        {unresolved.paymentRequestCount}{" "}
-                        {unresolved.paymentRequestCount === 1
-                            ? "request"
-                            : "requests"}
+                        Unresolved payment associations excluded from the total: {formatPaymentAmount(unresolved)} ({unresolved.paymentRequestCount}{" "}
+                        {unresolved.paymentRequestCount === 1 ? "request" : "requests"}
                         ). These require review.
                     </p>
                 )}
                 {represented && represented.paymentRequestCount > 0 && (
                     <p className="text-xs text-muted-foreground">
-                        Completed imprest-related payment requests excluded:{" "}
-                        {formatPaymentAmount(represented)} (
-                        {represented.paymentRequestCount}{" "}
-                        {represented.paymentRequestCount === 1
-                            ? "request"
-                            : "requests"}
-                        ). Approved employee imprests are included separately;
-                        a direct settlement relationship is unavailable.
+                        Completed imprest-related payment requests excluded: {formatPaymentAmount(represented)} ({represented.paymentRequestCount}{" "}
+                        {represented.paymentRequestCount === 1 ? "request" : "requests"}
+                        ). Approved employee imprests are included separately; a direct settlement relationship is unavailable.
                     </p>
                 )}
                 {excludedInvoices && excludedInvoices.invoiceCount > 0 && (
                     <p className="text-xs text-destructive">
-                        Purchase invoices excluded due to unresolved order
-                        associations: {formatProjectAmount(excludedInvoices.preGst)}{" "}
-                        + GST {formatProjectAmount(excludedInvoices.gst)} (
-                        {excludedInvoices.invoiceCount}{" "}
-                        {excludedInvoices.invoiceCount === 1
-                            ? "invoice"
-                            : "invoices"}
-                        ). Excluded amounts are not included in Invoice Received
-                        Total.
+                        Purchase invoices excluded due to unresolved order associations: {formatProjectAmount(excludedInvoices.preGst)} + GST{" "}
+                        {formatProjectAmount(excludedInvoices.gst)} ({excludedInvoices.invoiceCount} {excludedInvoices.invoiceCount === 1 ? "invoice" : "invoices"}
+                        ). Excluded amounts are not included in Invoice Received Total.
                     </p>
                 )}
             </CardContent>
@@ -708,9 +505,7 @@ function OverviewSkeleton() {
     );
 }
 
-export function ProjectOverviewSection({
-    projectId,
-}: ProjectOverviewSectionProps) {
+export function ProjectOverviewSection({ projectId }: ProjectOverviewSectionProps) {
     const query = useProjectOverview(projectId ?? 0);
 
     if (!projectId) return null;
@@ -720,31 +515,21 @@ export function ProjectOverviewSection({
     }
 
     const hasUsableData = query.data !== undefined && query.data !== null;
-    const blockingError =
-        query.isError &&
-        (isBlockingOverviewError(query.error) || !hasUsableData);
+    const blockingError = query.isError && (isBlockingOverviewError(query.error) || !hasUsableData);
 
     if (blockingError) {
         return (
             <Card>
                 <CardHeader className="pb-3">
-                    <CardTitle className="text-base font-semibold">
-                        Project Overview
-                    </CardTitle>
-                    <CardDescription>
-                        Financial summary and key metrics
-                    </CardDescription>
+                    <CardTitle className="text-base font-semibold">Project Overview</CardTitle>
+                    <CardDescription>Financial summary and key metrics</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                             <span>{getOverviewErrorMessage(query.error)}</span>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void query.refetch()}
-                            >
+                            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
                                 Try again
                             </Button>
                         </AlertDescription>
@@ -759,10 +544,8 @@ export function ProjectOverviewSection({
     const woDetail = (data?.woDetail ?? {}) as OverviewWoDetail;
     const infoSheet = (data?.tenderInfoSheet ?? {}) as OverviewTenderInfo;
     const tender = (data?.tender ?? null) as OverviewTender | null;
-    const financials = (data?.financials ??
-        null) as ProjectOverviewFinancials | null;
-    const hasWoBasicDetails =
-        typeof woBasicDetail.id === "number" && woBasicDetail.id > 0;
+    const financials = (data?.financials ?? null) as ProjectOverviewFinancials | null;
+    const hasWoBasicDetails = typeof woBasicDetail.id === "number" && woBasicDetail.id > 0;
 
     return (
         <div className="space-y-4">
@@ -770,15 +553,8 @@ export function ProjectOverviewSection({
                 <Alert>
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                            Project overview could not be refreshed. Displayed
-                            information may be stale.
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void query.refetch()}
-                        >
+                        <span>Project overview could not be refreshed. Displayed information may be stale.</span>
+                        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
                             Try again
                         </Button>
                     </AlertDescription>
@@ -795,10 +571,7 @@ export function ProjectOverviewSection({
                     financials={financials}
                 />
                 <div className="md:col-span-2">
-                    <BudgetBreakdownCard
-                        woBasicDetail={woBasicDetail}
-                        financials={financials}
-                    />
+                    <BudgetBreakdownCard woBasicDetail={woBasicDetail} financials={financials} />
                 </div>
             </div>
         </div>

@@ -10,7 +10,7 @@ import type { ProfileResponse, DocumentData, ProfileData, AddressData, Emergency
 import { OnboardingStageCard } from "./OnboardingStageCard";
 import type { StageDetail, DocumentDetail, EducationInfo, ExperienceInfo, BankAccountInfo, InductionTask } from "./onboarding.types";
 import { ProfileHeader } from "../ProfileHeader";
-import type {ApprovalStatus} from "./onboarding.types";
+import type { ApprovalStatus } from "./onboarding.types";
 // ─────────────────────────────────────────────────────────────────────────────
 // Types & Constants
 // ─────────────────────────────────────────────────────────────────────────────
@@ -80,7 +80,6 @@ const STAGE_TO_TAB: Record<StageKey, string> = {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-
 function buildProfileDetails(data: ProfileResponse | undefined): StageDetail[] {
     const p = data?.profile;
     const addr = data?.address;
@@ -115,7 +114,7 @@ function buildProfileDetails(data: ProfileResponse | undefined): StageDetail[] {
 function buildDocumentDetails(data: ProfileResponse | undefined): DocumentDetail[] {
     if (!data?.documents) return [];
 
-    return data.documents.map((d) => {
+    return data.documents.map(d => {
         const doc = d as DocumentData & { status?: string; hrStatus?: string; hrRemark?: string };
         return {
             id: doc.id,
@@ -133,9 +132,8 @@ function buildDocumentDetails(data: ProfileResponse | undefined): DocumentDetail
 // Sub-components
 // ─────────────────────────────────────────────────────────────────────────────
 
-
 function buildEducationDetails(data?: ProfileResponse): EducationInfo[] {
-    return (data?.education || []).map((e) => ({
+    return (data?.education || []).map(e => ({
         id: e.id,
         degree: e.degree || "",
         institution: e.institution || "",
@@ -150,7 +148,7 @@ function buildEducationDetails(data?: ProfileResponse): EducationInfo[] {
 }
 
 function buildExperienceDetails(data?: ProfileResponse): ExperienceInfo[] {
-    return (data?.experience || []).map((x) => ({
+    return (data?.experience || []).map(x => ({
         id: x.id,
         companyName: x.companyName || "",
         designation: x.designation || "",
@@ -165,7 +163,7 @@ function buildExperienceDetails(data?: ProfileResponse): ExperienceInfo[] {
 }
 
 function buildBankDetails(data?: ProfileResponse): BankAccountInfo[] {
-    return (data?.bankAccounts || []).map((b) => ({
+    return (data?.bankAccounts || []).map(b => ({
         id: b.id,
         bankName: b.bankName || "",
         accountHolderName: b.accountHolderName || "",
@@ -179,7 +177,7 @@ function buildBankDetails(data?: ProfileResponse): BankAccountInfo[] {
 }
 
 function buildInductionTasks(data?: ProfileResponse): InductionTask[] {
-    return (data?.inductionTasks || []).map((task) => ({
+    return (data?.inductionTasks || []).map(task => ({
         id: task.id,
         name: task.taskName || "",
         type: (task.taskType === "AFTER" ? "AFTER" : "BEFORE") as InductionTask["type"],
@@ -193,9 +191,7 @@ function WelcomeState({ onBegin }: { onBegin: () => void }) {
     const userName = data?.currentUser?.name?.split(" ")[0] || "there";
 
     return (
-        <div
-            className="relative overflow-hidden rounded-3xl border border-border/40 bg-background/70 backdrop-blur-xl shadow-xl shadow-black/[0.03]"
-        >
+        <div className="relative overflow-hidden rounded-3xl border border-border/40 bg-background/70 backdrop-blur-xl shadow-xl shadow-black/[0.03]">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/[0.03] via-transparent to-primary/[0.02] pointer-events-none" />
             <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary/[0.04] blur-[80px] pointer-events-none" />
 
@@ -204,9 +200,7 @@ function WelcomeState({ onBegin }: { onBegin: () => void }) {
                     <div className="rounded-2xl bg-primary/10 p-4">
                         <Sparkles className="h-8 w-8 text-primary" />
                     </div>
-                    <div
-                        className="absolute -top-1 -right-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 p-1"
-                    >
+                    <div className="absolute -top-1 -right-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 p-1">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                     </div>
                 </div>
@@ -238,17 +232,7 @@ function WelcomeState({ onBegin }: { onBegin: () => void }) {
 // Navigation Card (Assets / Support) — matches the closed stage-card styling
 // ─────────────────────────────────────────────────────────────────────────────
 
-function NavCard({
-    label,
-    description,
-    icon: Icon,
-    onClick,
-}: {
-    label: string;
-    description: string;
-    icon: LucideIcon;
-    onClick: () => void;
-}) {
+function NavCard({ label, description, icon: Icon, onClick }: { label: string; description: string; icon: LucideIcon; onClick: () => void }) {
     return (
         <div className="group/card">
             <button
@@ -268,14 +252,10 @@ function NavCard({
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-3 mb-1">
-                            <h3 className="text-sm sm:text-base font-semibold text-foreground group-hover/card:text-primary transition-colors duration-300 truncate">
-                                {label}
-                            </h3>
+                            <h3 className="text-sm sm:text-base font-semibold text-foreground group-hover/card:text-primary transition-colors duration-300 truncate">{label}</h3>
                             <ArrowRight className="h-4 w-4 mt-0.5 text-muted-foreground" />
                         </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-2">
-                            {description}
-                        </p>
+                        <p className="text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-2">{description}</p>
                     </div>
                 </div>
             </button>
@@ -302,7 +282,7 @@ export function OnboardingView() {
 
     // ── View state ─────────────────────────────────────────────────────────
     const viewState = useMemo(() => {
-        if (data?.profileStatus === 'pending') return "welcome";
+        if (data?.profileStatus === "pending") return "welcome";
         // Show welcome state if profile hasn't been submitted yet
         if (onboardingStatus?.profileStatus === "pending" && !employeeCompleted) return "welcome";
         if (employeeCompleted) return "submitted";
@@ -330,8 +310,7 @@ export function OnboardingView() {
 
     // ── Handlers ───────────────────────────────────────────────────────────
 
-    const stagePath = (key: StageKey, viewOnly = false) =>
-        "/profile/" + STAGE_TO_TAB[key] + (viewOnly ? "?mode=view" : "");
+    const stagePath = (key: StageKey, viewOnly = false) => "/profile/" + STAGE_TO_TAB[key] + (viewOnly ? "?mode=view" : "");
 
     const openStage = async (key: StageKey, viewOnly = false) => {
         if (creatingRequest) return;
@@ -437,18 +416,8 @@ export function OnboardingView() {
 
             {/* Assets & Support — below the stage cards */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <NavCard
-                    label="Assets"
-                    description="Company assets assigned to you"
-                    icon={Laptop}
-                    onClick={() => navigate("/profile/assets")}
-                />
-                <NavCard
-                    label="Support"
-                    description="Raise and track complaints"
-                    icon={MessageSquare}
-                    onClick={() => navigate("/profile/support")}
-                />
+                <NavCard label="Assets" description="Company assets assigned to you" icon={Laptop} onClick={() => navigate("/profile/assets")} />
+                <NavCard label="Support" description="Raise and track complaints" icon={MessageSquare} onClick={() => navigate("/profile/support")} />
             </div>
         </div>
     );

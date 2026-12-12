@@ -1,36 +1,30 @@
-import { followUps } from '@/db/schemas/shared/follow-ups.schema';
-import { followUpPersons } from '@/db/schemas/shared/follow-up-persons.schema';
-import { couriers } from '@/db/schemas/shared/couriers.schema';
-import { AppLogger } from '@/logger/app-logger.service';
-import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
-import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
-import type { BankGuaranteeDashboardCounts, BankGuaranteeDashboardRow } from '@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types';
-import { FollowUpService } from '@/modules/follow-up/follow-up.service';
-import type { CreateFollowUpDto } from '@/modules/follow-up/dto';
-import { BG_STATUSES, FDR_STATUSES } from '@/modules/tendering/payment-requests/constants/payment-request-statuses';
-import { extractProjectBgPurpose } from '@/modules/tendering/payment-requests/services/payment-requests.shared';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { roles } from '@db/schemas/auth/roles.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { projects } from '@db/schemas/master/projects.schema';
-import {
-    instrumentBgDetails,
-    instrumentFdrDetails,
-    instrumentStatusHistory,
-    paymentInstruments,
-    paymentRequests,
-} from '@db/schemas/tendering/payment-requests.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { beneficiaries } from '@db/schemas/operations/beneficiaries.schema';
-import { MakerRequestService } from '@/modules/operations/maker-requests/maker-request.service';
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
+import { followUps } from "@/db/schemas/shared/follow-ups.schema";
+import { followUpPersons } from "@/db/schemas/shared/follow-up-persons.schema";
+import { couriers } from "@/db/schemas/shared/couriers.schema";
+import { AppLogger } from "@/logger/app-logger.service";
+import { PaymentRequestsNotificationService } from "@/modules/tendering/payment-requests/services/payment-requests-notification.service";
+import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import type { BankGuaranteeDashboardCounts, BankGuaranteeDashboardRow } from "@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types";
+import { FollowUpService } from "@/modules/follow-up/follow-up.service";
+import type { CreateFollowUpDto } from "@/modules/follow-up/dto";
+import { BG_STATUSES, FDR_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
+import { extractProjectBgPurpose } from "@/modules/tendering/payment-requests/services/payment-requests.shared";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { roles } from "@db/schemas/auth/roles.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { projects } from "@db/schemas/master/projects.schema";
+import { instrumentBgDetails, instrumentFdrDetails, instrumentStatusHistory, paymentInstruments, paymentRequests } from "@db/schemas/tendering/payment-requests.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { beneficiaries } from "@db/schemas/operations/beneficiaries.schema";
+import { MakerRequestService } from "@/modules/operations/maker-requests/maker-request.service";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { alias } from "drizzle-orm/pg-core";
+import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 
 @Injectable()
 export class BankGuaranteeService {
@@ -42,87 +36,57 @@ export class BankGuaranteeService {
         private readonly followUpService: FollowUpService,
         private readonly paymentRequestsNotificationService: PaymentRequestsNotificationService,
         private readonly operationNotification: OperationNotificationService,
-        private readonly makerRequestService: MakerRequestService,
+        private readonly makerRequestService: MakerRequestService
     ) {
         this.logger = this.appLogger.withContext(BankGuaranteeService.name);
     }
 
     private statusMap() {
         return {
-            [BG_STATUSES.PENDING]: 'Pending',
-            [BG_STATUSES.ACCOUNTS_FORM_ACCEPTED]: 'Format Accepted',
-            [BG_STATUSES.ACCOUNTS_FORM_REJECTED]: 'Rejected',
-            [BG_STATUSES.BG_CREATED]: 'Created',
+            [BG_STATUSES.PENDING]: "Pending",
+            [BG_STATUSES.ACCOUNTS_FORM_ACCEPTED]: "Format Accepted",
+            [BG_STATUSES.ACCOUNTS_FORM_REJECTED]: "Rejected",
+            [BG_STATUSES.BG_CREATED]: "Created",
             // Accounts Form 3 now captures the SFMS confirmation + charges.
-            [BG_STATUSES.FDR_DETAILS_CAPTURED]: 'SFMS Submitted',
-            [BG_STATUSES.FOLLOWUP_INITIATED]: 'Followup Initiated',
-            [BG_STATUSES.EXTENSION_REQUESTED]: 'Extension Request',
-            [BG_STATUSES.RETURN_VIA_COURIER]: 'Returned via courier',
-            [BG_STATUSES.CANCELLATION_REQUESTED]: 'Cancellation Request',
-            [BG_STATUSES.BG_CANCELLATION_CONFIRMED]: 'BG Cancelled',
-            [BG_STATUSES.FDR_CANCELLED_CONFIRMED]: 'FDR released',
+            [BG_STATUSES.FDR_DETAILS_CAPTURED]: "SFMS Submitted",
+            [BG_STATUSES.FOLLOWUP_INITIATED]: "Followup Initiated",
+            [BG_STATUSES.EXTENSION_REQUESTED]: "Extension Request",
+            [BG_STATUSES.RETURN_VIA_COURIER]: "Returned via courier",
+            [BG_STATUSES.CANCELLATION_REQUESTED]: "Cancellation Request",
+            [BG_STATUSES.BG_CANCELLATION_CONFIRMED]: "BG Cancelled",
+            [BG_STATUSES.FDR_CANCELLED_CONFIRMED]: "FDR released",
             // Legacy rows written with pre-migration status strings.
-            RETURNED_VIA_COURIER: 'Returned via courier',
-            BG_CANCELLED: 'BG Cancelled',
-            FDR_CANCELLED: 'FDR released',
+            RETURNED_VIA_COURIER: "Returned via courier",
+            BG_CANCELLED: "BG Cancelled",
+            FDR_CANCELLED: "FDR released",
         };
     }
 
     private buildDashboardConditions(tab?: string) {
         const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'BG'),
+            eq(paymentInstruments.instrumentType, "BG"),
             eq(paymentInstruments.isActive, true),
-            or(
-                eq(instrumentBgDetails.tlApprovalStatus, 'APPROVED'),
-                isNull(instrumentBgDetails.tlApprovalStatus),
-            ),
+            or(eq(instrumentBgDetails.tlApprovalStatus, "APPROVED"), isNull(instrumentBgDetails.tlApprovalStatus)),
         ];
 
-        if (tab === 'new-requests') {
-            conditions.push(
-                and(
-                    inArray(paymentInstruments.action, [0, 1]),
-                    inArray(paymentInstruments.status, [BG_STATUSES.PENDING, BG_STATUSES.ACCOUNTS_FORM_ACCEPTED]),
-                )
-            );
-        } else if (tab === 'live-pnb') {
-            conditions.push(
-                inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-                eq(instrumentBgDetails.bankName, 'PNB_6011')
-            );
-        } else if (tab === 'live-bg-limit') {
-            conditions.push(
-                inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-                eq(instrumentBgDetails.bankName, 'BGLIMIT_0771')
-            );
-        } else if (tab === 'live-sbi') {
-            conditions.push(
-                inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-                eq(instrumentBgDetails.bankName, 'SBI')
-            );
-        } else if (tab === 'live-yes') {
-            conditions.push(
-                inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-                inArray(instrumentBgDetails.bankName, ['YESBANK_2011', 'YESBANK_0771'])
-            );
-        } else if (tab === 'live-au') {
+        if (tab === "new-requests") {
+            conditions.push(and(inArray(paymentInstruments.action, [0, 1]), inArray(paymentInstruments.status, [BG_STATUSES.PENDING, BG_STATUSES.ACCOUNTS_FORM_ACCEPTED])));
+        } else if (tab === "live-pnb") {
+            conditions.push(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "PNB_6011"));
+        } else if (tab === "live-bg-limit") {
+            conditions.push(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "BGLIMIT_0771"));
+        } else if (tab === "live-sbi") {
+            conditions.push(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "SBI"));
+        } else if (tab === "live-yes") {
+            conditions.push(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), inArray(instrumentBgDetails.bankName, ["YESBANK_2011", "YESBANK_0771"]));
+        } else if (tab === "live-au") {
             // AU Small Finance Bank — bank names are stored as AU_<branch code>
             // (AU_8316, AU_5190, AU_5180, AU_5242, …).
-            conditions.push(
-                inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-                like(instrumentBgDetails.bankName, 'AU_%')
-            );
-        } else if (tab === 'cancelled') {
-            conditions.push(
-                inArray(paymentInstruments.action, [8, 9])
-            );
-        } else if (tab === 'rejected') {
-            conditions.push(
-                and(
-                    inArray(paymentInstruments.action, [1, 2]),
-                    eq(paymentInstruments.status, BG_STATUSES.ACCOUNTS_FORM_REJECTED)
-                )
-            );
+            conditions.push(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), like(instrumentBgDetails.bankName, "AU_%"));
+        } else if (tab === "cancelled") {
+            conditions.push(inArray(paymentInstruments.action, [8, 9]));
+        } else if (tab === "rejected") {
+            conditions.push(and(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, BG_STATUSES.ACCOUNTS_FORM_REJECTED)));
         }
 
         return conditions;
@@ -134,9 +98,9 @@ export class BankGuaranteeService {
             page?: number;
             limit?: number;
             sortBy?: string;
-            sortOrder?: 'asc' | 'desc';
+            sortOrder?: "asc" | "desc";
             search?: string;
-        },
+        }
     ): Promise<PaginatedResult<BankGuaranteeDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
@@ -179,24 +143,24 @@ export class BankGuaranteeService {
         const defaultOrder = sql`coalesce(${paymentInstruments.expiryDate}, ${instrumentBgDetails.bgExpiryDate}) DESC NULLS LAST, ${paymentInstruments.createdAt} DESC`;
         let orderClause: any = defaultOrder;
         if (options?.sortBy) {
-            const direction = options.sortOrder === 'desc' ? desc : asc;
+            const direction = options.sortOrder === "desc" ? desc : asc;
             switch (options.sortBy) {
-                case 'bgDate':
+                case "bgDate":
                     orderClause = direction(instrumentBgDetails.bgDate);
                     break;
-                case 'bgNo':
+                case "bgNo":
                     orderClause = direction(instrumentBgDetails.bgNo);
                     break;
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(paymentRequests.tenderNo);
                     break;
-                case 'amount':
+                case "amount":
                     orderClause = direction(paymentInstruments.amount);
                     break;
-                case 'bgExpiryDateCoalesced':
+                case "bgExpiryDateCoalesced":
                     orderClause = direction(sql`coalesce(${paymentInstruments.expiryDate}, ${instrumentBgDetails.bgExpiryDate})`);
                     break;
-                case 'bgClaimExpiryDate':
+                case "bgClaimExpiryDate":
                     orderClause = direction(instrumentBgDetails.claimExpiryDate);
                     break;
                 default:
@@ -226,7 +190,9 @@ export class BankGuaranteeService {
                 tenderNo: tenderInfos.tenderNo,
                 tenderDueDate: tenderInfos.dueDate,
                 requestDueDate: paymentRequests.dueDate,
-                form1At: sql<string | null>`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
+                form1At: sql<
+                    string | null
+                >`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
                 projectName: paymentRequests.projectName,
                 projectNo: paymentRequests.tenderNo,
                 requestType: paymentRequests.type,
@@ -250,10 +216,7 @@ export class BankGuaranteeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0)
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .where(whereClause)
             .orderBy(orderClause)
@@ -268,10 +231,7 @@ export class BankGuaranteeService {
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id));
         if (searchTerm) {
             countQueryBuilder = countQueryBuilder
-                .leftJoin(tenderInfos, and(
-                    eq(tenderInfos.id, paymentRequests.tenderId),
-                    ne(paymentRequests.tenderId, 0)
-                ))
+                .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
                 .leftJoin(statuses, eq(statuses.id, tenderInfos.status));
         }
         const [countResult] = await countQueryBuilder.where(whereClause);
@@ -281,64 +241,57 @@ export class BankGuaranteeService {
         // Follow-ups that have been stopped: used to show "Followup Stopped"
         // instead of "Followup Initiated" on the dashboard.
         const stoppedFollowupIds = new Set<number>();
-        const instrumentIds = rows.map((row) => row.id);
+        const instrumentIds = rows.map(row => row.id);
         if (instrumentIds.length > 0) {
             const stoppedRows = await this.db
                 .select({ emdId: followUps.emdId })
                 .from(followUps)
-                .where(and(
-                    inArray(followUps.emdId, instrumentIds),
-                    isNull(followUps.deletedAt),
-                    sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`,
-                ));
+                .where(
+                    and(inArray(followUps.emdId, instrumentIds), isNull(followUps.deletedAt), sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`)
+                );
             for (const stopped of stoppedRows) {
                 if (stopped.emdId != null) stoppedFollowupIds.add(Number(stopped.emdId));
             }
         }
 
         // Map rows and apply calculations using helper functions
-        const data: BankGuaranteeDashboardRow[] = rows.map((row) => {
+        const data: BankGuaranteeDashboardRow[] = rows.map(row => {
             const bgDate = row.bgDate ? new Date(row.bgDate) : null;
             const bgExpiryDate = row.bgExpiryDate ? new Date(row.bgExpiryDate) : null;
             const claimExpiryDate = row.claimExpiryDate ? new Date(row.claimExpiryDate) : null;
             const effectiveClaimDate = claimExpiryDate ?? (row.bgClaim ? new Date(row.bgClaim) : null);
-            const effectiveValidityDate = (row.validityDate ? new Date(row.validityDate) : null)
-                ?? (row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null);
+            const effectiveValidityDate = (row.validityDate ? new Date(row.validityDate) : null) ?? (row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null);
             const amount = row.amount ? Number(row.amount) : null;
 
             // Show the real project/tender name whenever one exists; only fall
             // back to "Accounts/Admin" when no name was captured at all.
             const projectLabel = this.resolveProjectLabel(row.projectName, row.tenderName);
 
-            const bgStatusLabel = row.bgStatus === BG_STATUSES.FOLLOWUP_INITIATED
-                && stoppedFollowupIds.has(row.id)
-                ? 'Followup Stopped'
-                : this.statusMap()[row.bgStatus] ?? null;
+            const bgStatusLabel = row.bgStatus === BG_STATUSES.FOLLOWUP_INITIATED && stoppedFollowupIds.has(row.id) ? "Followup Stopped" : (this.statusMap()[row.bgStatus] ?? null);
 
             // Stage 1 gets a fixed 12h window; once Stage 1 is accepted (action
             // 1) Stage 2 counts down the "BG Needed In" hours. Both are measured
             // from the request creation time.
-            const bgNeedsHours = Number.parseInt(String(row.bgNeeds ?? '').replace(/[^0-9]/g, ''), 10);
-            const timerHours = row.action === 0
-                ? 12
-                : row.action === 1
-                    && row.bgStatus === BG_STATUSES.ACCOUNTS_FORM_ACCEPTED
-                    && Number.isFinite(bgNeedsHours)
-                    && bgNeedsHours > 0
-                    ? bgNeedsHours
-                    : null;
+            const bgNeedsHours = Number.parseInt(String(row.bgNeeds ?? "").replace(/[^0-9]/g, ""), 10);
+            const timerHours =
+                row.action === 0
+                    ? 12
+                    : row.action === 1 && row.bgStatus === BG_STATUSES.ACCOUNTS_FORM_ACCEPTED && Number.isFinite(bgNeedsHours) && bgNeedsHours > 0
+                      ? bgNeedsHours
+                      : null;
             const elapsedSeconds = Number(row.elapsedSeconds ?? 0);
-            const timer: BankGuaranteeDashboardRow['timer'] = timerHours && Number.isFinite(elapsedSeconds)
-                ? (() => {
-                    const remainingSeconds = Math.floor(timerHours * 60 * 60 - elapsedSeconds);
-                    return {
-                        remainingSeconds,
-                        status: remainingSeconds < 0 ? 'OVERDUE' : 'RUNNING',
-                        // Absolute instant, so the client can tick against it.
-                        deadline: new Date(Date.now() + remainingSeconds * 1000),
-                    };
-                })()
-                : null;
+            const timer: BankGuaranteeDashboardRow["timer"] =
+                timerHours && Number.isFinite(elapsedSeconds)
+                    ? (() => {
+                          const remainingSeconds = Math.floor(timerHours * 60 * 60 - elapsedSeconds);
+                          return {
+                              remainingSeconds,
+                              status: remainingSeconds < 0 ? "OVERDUE" : "RUNNING",
+                              // Absolute instant, so the client can tick against it.
+                              deadline: new Date(Date.now() + remainingSeconds * 1000),
+                          };
+                      })()
+                    : null;
 
             return {
                 id: row.id,
@@ -372,21 +325,16 @@ export class BankGuaranteeService {
                 bidValidity: row.tenderDueDate || row.requestDueDate,
                 bgStatus: bgStatusLabel,
                 timer,
-                expiryStatus: this.calculateExpiryStatus(
-                    row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null,
-                    claimExpiryDate,
-                ),
+                expiryStatus: this.calculateExpiryStatus(row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null, claimExpiryDate),
                 expiryDate: effectiveClaimDate,
-                isOldEntry: row.requestType === 'Old Entries',
+                isOldEntry: row.requestType === "Old Entries",
             };
         });
 
         return wrapPaginatedResponse(data, total, page, limit);
     }
 
-    async getExportData(
-        tab?: string,
-    ): Promise<{ data: any[] }> {
+    async getExportData(tab?: string): Promise<{ data: any[] }> {
         const conditions = this.buildDashboardConditions(tab);
         const whereClause = and(...conditions);
 
@@ -401,7 +349,9 @@ export class BankGuaranteeService {
                 projectId: paymentRequests.projectId,
                 tenderDueDate: tenderInfos.dueDate,
                 requestDueDate: paymentRequests.dueDate,
-                form1At: sql<string | null>`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
+                form1At: sql<
+                    string | null
+                >`(SELECT MIN(created_at) FROM instrument_status_history WHERE instrument_id = ${paymentInstruments.id} AND to_status IN ('ACCOUNTS_FORM_ACCEPTED', 'ACCOUNTS_FORM_REJECTED'))`,
                 projectName: paymentRequests.projectName,
                 projectNo: paymentRequests.tenderNo,
                 requestType: paymentRequests.type,
@@ -432,21 +382,17 @@ export class BankGuaranteeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0)
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .where(whereClause)
             .orderBy(sql`coalesce(${paymentInstruments.expiryDate}, ${instrumentBgDetails.bgExpiryDate}) DESC NULLS LAST, ${paymentInstruments.createdAt} DESC`);
 
-        const data = rows.map((row) => {
+        const data = rows.map(row => {
             const bgDate = row.bgDate ? new Date(row.bgDate) : null;
             const bgExpiryDate = row.bgExpiryDate ? new Date(row.bgExpiryDate) : null;
             const claimExpiryDate = row.claimExpiryDate ? new Date(row.claimExpiryDate) : null;
             const effectiveClaimDate = claimExpiryDate ?? (row.bgClaim ? new Date(row.bgClaim) : null);
-            const effectiveValidityDate = (row.validityDate ? new Date(row.validityDate) : null)
-                ?? (row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null);
+            const effectiveValidityDate = (row.validityDate ? new Date(row.validityDate) : null) ?? (row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null);
             const amount = row.amount ? Number(row.amount) : null;
 
             const projectLabel = this.resolveProjectLabel(row.projectName, null);
@@ -482,10 +428,7 @@ export class BankGuaranteeService {
                 tenderStatus: row.tenderStatusFromTender,
                 bidValidity: row.tenderDueDate || row.requestDueDate,
                 bgStatus: this.statusMap()[row.bgStatus],
-                expiryStatus: this.calculateExpiryStatus(
-                    row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null,
-                    claimExpiryDate,
-                ),
+                expiryStatus: this.calculateExpiryStatus(row.bgExpiryDateBg ? new Date(row.bgExpiryDateBg) : null, claimExpiryDate),
                 expiryDate: effectiveValidityDate,
                 bgPurpose: row.bgPurpose,
                 bgNeeds: row.bgNeeds,
@@ -501,67 +444,41 @@ export class BankGuaranteeService {
 
     async getDashboardCounts(): Promise<BankGuaranteeDashboardCounts> {
         const baseWhere = and(
-            eq(paymentInstruments.instrumentType, 'BG'),
+            eq(paymentInstruments.instrumentType, "BG"),
             eq(paymentInstruments.isActive, true),
-            or(
-                eq(instrumentBgDetails.tlApprovalStatus, 'APPROVED'),
-                isNull(instrumentBgDetails.tlApprovalStatus),
-            ),
+            or(eq(instrumentBgDetails.tlApprovalStatus, "APPROVED"), isNull(instrumentBgDetails.tlApprovalStatus))
         );
 
-        const newRequestsFilter = and(
-            inArray(paymentInstruments.action, [0, 1]),
-            inArray(paymentInstruments.status, [BG_STATUSES.PENDING, BG_STATUSES.ACCOUNTS_FORM_ACCEPTED]),
-        );
+        const newRequestsFilter = and(inArray(paymentInstruments.action, [0, 1]), inArray(paymentInstruments.status, [BG_STATUSES.PENDING, BG_STATUSES.ACCOUNTS_FORM_ACCEPTED]));
 
-        const livePnbFilter = and(
-            inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-            eq(instrumentBgDetails.bankName, 'PNB_6011'),
-        );
+        const livePnbFilter = and(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "PNB_6011"));
 
-        const liveBgLimitFilter = and(
-            inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-            eq(instrumentBgDetails.bankName, 'BGLIMIT_0771'),
-        );
+        const liveBgLimitFilter = and(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "BGLIMIT_0771"));
 
-        const liveSbiFilter = and(
-            inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-            eq(instrumentBgDetails.bankName, 'SBI'),
-        );
+        const liveSbiFilter = and(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), eq(instrumentBgDetails.bankName, "SBI"));
 
-        const liveYesFilter = and(
-            inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-            inArray(instrumentBgDetails.bankName, ['YESBANK_2011', 'YESBANK_0771']),
-        );
+        const liveYesFilter = and(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), inArray(instrumentBgDetails.bankName, ["YESBANK_2011", "YESBANK_0771"]));
 
-        const liveAuFilter = and(
-            inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]),
-            like(instrumentBgDetails.bankName, 'AU_%'),
-        );
+        const liveAuFilter = and(inArray(paymentInstruments.action, [2, 3, 4, 5, 6, 7]), like(instrumentBgDetails.bankName, "AU_%"));
 
         const cancelledFilter = inArray(paymentInstruments.action, [8, 9]);
 
-        const rejectedFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            eq(paymentInstruments.status, BG_STATUSES.ACCOUNTS_FORM_REJECTED),
-        );
+        const rejectedFilter = and(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, BG_STATUSES.ACCOUNTS_FORM_REJECTED));
 
-        const [counts] = await this.db.select({
-            newRequests: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${newRequestsFilter})`,
-            livePnb: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${livePnbFilter})`,
-            liveBgLimit: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveBgLimitFilter})`,
-            liveSbi: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveSbiFilter})`,
-            liveYes: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveYesFilter})`,
-            liveAu: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveAuFilter})`,
-            cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
-            rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                newRequests: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${newRequestsFilter})`,
+                livePnb: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${livePnbFilter})`,
+                liveBgLimit: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveBgLimitFilter})`,
+                liveSbi: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveSbiFilter})`,
+                liveYes: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveYesFilter})`,
+                liveAu: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${liveAuFilter})`,
+                cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
+                rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
+            })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
-            .leftJoin(
-                instrumentBgDetails,
-                eq(instrumentBgDetails.instrumentId, paymentInstruments.id),
-            )
+            .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
             .where(baseWhere);
 
         const newRequests = Number(counts?.newRequests ?? 0);
@@ -574,12 +491,12 @@ export class BankGuaranteeService {
         const rejected = Number(counts?.rejected ?? 0);
 
         return {
-            'new-requests': newRequests,
-            'live-pnb': livePnb,
-            'live-bg-limit': liveBgLimit,
-            'live-sbi': liveSbi,
-            'live-yes': liveYes,
-            'live-au': liveAu,
+            "new-requests": newRequests,
+            "live-pnb": livePnb,
+            "live-bg-limit": liveBgLimit,
+            "live-sbi": liveSbi,
+            "live-yes": liveYes,
+            "live-au": liveAu,
             cancelled,
             rejected,
             total: newRequests + livePnb + liveBgLimit + liveSbi + liveYes + liveAu + cancelled + rejected,
@@ -587,25 +504,25 @@ export class BankGuaranteeService {
     }
 
     async getDashboardCardStats(): Promise<{
-        bankStats: Record<string, {
-            count: number;
-            percentage: number;
-            amount: number;
-            fdrAmount10: number;
-            fdrAmount15: number;
-            fdrAmount100: number;
-        }>;
+        bankStats: Record<
+            string,
+            {
+                count: number;
+                percentage: number;
+                amount: number;
+                fdrAmount10: number;
+                fdrAmount15: number;
+                fdrAmount100: number;
+            }
+        >;
         totalBgCount: number;
         totalBgAmount: number;
     }> {
         const conditions = [
-            eq(paymentInstruments.instrumentType, 'BG'),
+            eq(paymentInstruments.instrumentType, "BG"),
             eq(paymentInstruments.isActive, true),
             inArray(paymentInstruments.action, [1, 2, 3, 4, 5, 6, 7]),
-            or(
-                eq(instrumentBgDetails.tlApprovalStatus, 'APPROVED'),
-                isNull(instrumentBgDetails.tlApprovalStatus),
-            ),
+            or(eq(instrumentBgDetails.tlApprovalStatus, "APPROVED"), isNull(instrumentBgDetails.tlApprovalStatus)),
         ];
 
         const rows = await this.db
@@ -624,7 +541,7 @@ export class BankGuaranteeService {
         // Group by bank name
         const groupedByBank: Record<string, typeof rows> = {};
         for (const row of rows) {
-            const bankName = row.bankName || 'UNKNOWN';
+            const bankName = row.bankName || "UNKNOWN";
             if (!groupedByBank[bankName]) {
                 groupedByBank[bankName] = [];
             }
@@ -636,39 +553,34 @@ export class BankGuaranteeService {
         const totalBgAmount = rows.reduce((sum, row) => sum + (row.amount ? Number(row.amount) : 0), 0);
 
         // Calculate stats for each bank
-        const bankStats: Record<string, {
-            count: number;
-            percentage: number;
-            amount: number;
-            fdrAmount10: number;
-            fdrAmount15: number;
-            fdrAmount100: number;
-        }> = {};
+        const bankStats: Record<
+            string,
+            {
+                count: number;
+                percentage: number;
+                amount: number;
+                fdrAmount10: number;
+                fdrAmount15: number;
+                fdrAmount100: number;
+            }
+        > = {};
 
         for (const [bankName, bgs] of Object.entries(groupedByBank)) {
             // Count BGs with bg_no not null
-            const bankCount = bgs.filter(bg => bg.bgNo !== null && bg.bgNo !== '').length;
+            const bankCount = bgs.filter(bg => bg.bgNo !== null && bg.bgNo !== "").length;
 
             // 👉 Skip banks with 0 count
             if (bankCount === 0) {
                 continue;
             }
 
-            const bankAmount = bgs
-                .filter(bg => bg.bgNo !== null && bg.bgNo !== '')
-                .reduce((sum, bg) => sum + (bg.amount ? Number(bg.amount) : 0), 0);
+            const bankAmount = bgs.filter(bg => bg.bgNo !== null && bg.bgNo !== "").reduce((sum, bg) => sum + (bg.amount ? Number(bg.amount) : 0), 0);
 
-            const fdrAmount10 = bgs
-                .filter(bg => bg.bgNo && Number(bg.fdrPer) === 10)
-                .reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
+            const fdrAmount10 = bgs.filter(bg => bg.bgNo && Number(bg.fdrPer) === 10).reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
 
-            const fdrAmount15 = bgs
-                .filter(bg => bg.bgNo && Number(bg.fdrPer) === 15)
-                .reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
+            const fdrAmount15 = bgs.filter(bg => bg.bgNo && Number(bg.fdrPer) === 15).reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
 
-            const fdrAmount100 = bgs
-                .filter(bg => bg.bgNo && Number(bg.fdrPer) === 100)
-                .reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
+            const fdrAmount100 = bgs.filter(bg => bg.bgNo && Number(bg.fdrPer) === 100).reduce((sum, bg) => sum + (bg.fdrAmt ? Number(bg.fdrAmt) : 0), 0);
 
             const percentage = totalBgCount > 0 ? (bankCount / totalBgCount) * 100 : 0;
 
@@ -683,9 +595,7 @@ export class BankGuaranteeService {
         }
 
         // 👉 Filter out banks with 0 count
-        const filteredBankStats = Object.fromEntries(
-            Object.entries(bankStats).filter(([_, stats]) => stats.count > 0)
-        );
+        const filteredBankStats = Object.fromEntries(Object.entries(bankStats).filter(([_, stats]) => stats.count > 0));
 
         return {
             bankStats: filteredBankStats,
@@ -708,16 +618,13 @@ export class BankGuaranteeService {
      * used when no name was captured at all (tender/project id presence is not
      * a reliable signal — most Accounts/Admin rows still carry a real name).
      */
-    private resolveProjectLabel(
-        projectName: string | null | undefined,
-        tenderName: string | null | undefined,
-    ): string {
+    private resolveProjectLabel(projectName: string | null | undefined, tenderName: string | null | undefined): string {
         const isRealName = (value: string | null | undefined) => {
             const trimmed = value?.trim();
-            return trimmed && trimmed.toUpperCase() !== 'NA' ? trimmed : null;
+            return trimmed && trimmed.toUpperCase() !== "NA" ? trimmed : null;
         };
 
-        return isRealName(projectName) ?? isRealName(tenderName) ?? 'Accounts/Admin';
+        return isRealName(projectName) ?? isRealName(tenderName) ?? "Accounts/Admin";
     }
 
     /**
@@ -731,12 +638,7 @@ export class BankGuaranteeService {
      * and every later quarter counts as a full quarter. The quarter that
      * contains the claim date is therefore counted in full.
      */
-    private calculateBgChargesCalculated(
-        bgValue: number | null,
-        issueDate: Date | null,
-        claimExpiryDate: Date | null,
-        bgStampPaperValue: number | null
-    ): number | null {
+    private calculateBgChargesCalculated(bgValue: number | null, issueDate: Date | null, claimExpiryDate: Date | null, bgStampPaperValue: number | null): number | null {
         if (!bgValue || !issueDate || !claimExpiryDate) {
             return null;
         }
@@ -776,8 +678,7 @@ export class BankGuaranteeService {
 
         while (quarterStart.getTime() <= end.getTime()) {
             const quarterEnd = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 0);
-            const isFirstQuarter = quarterStart.getTime() <= start.getTime()
-                && start.getTime() < new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 1).getTime();
+            const isFirstQuarter = quarterStart.getTime() <= start.getTime() && start.getTime() < new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 1).getTime();
 
             if (isFirstQuarter) {
                 const lastDay = end.getTime() <= quarterEnd.getTime() ? end : quarterEnd;
@@ -805,10 +706,7 @@ export class BankGuaranteeService {
         sfmsChargesDeducted: number | null,
         otherChargesDeducted: number | null
     ): number | null {
-        const total = (bgChargeDeducted ?? 0) +
-            (stampChargesDeducted ?? 0) +
-            (sfmsChargesDeducted ?? 0) +
-            (otherChargesDeducted ?? 0);
+        const total = (bgChargeDeducted ?? 0) + (stampChargesDeducted ?? 0) + (sfmsChargesDeducted ?? 0) + (otherChargesDeducted ?? 0);
 
         return total > 0 ? total : null;
     }
@@ -817,12 +715,9 @@ export class BankGuaranteeService {
      * Calculate expiry status based on current date
      * Returns: "Valid", "Claim Period", "Expired", or "N/A"
      */
-    private calculateExpiryStatus(
-        bgExpiryDate: Date | null,
-        claimExpiryDate: Date | null
-    ): string | null {
+    private calculateExpiryStatus(bgExpiryDate: Date | null, claimExpiryDate: Date | null): string | null {
         if (!bgExpiryDate || !claimExpiryDate) {
-            return '-';
+            return "-";
         }
 
         const now = new Date();
@@ -830,21 +725,18 @@ export class BankGuaranteeService {
         const claimExpiry = new Date(claimExpiryDate);
 
         if (now <= bgExpiry) {
-            return 'Valid';
+            return "Valid";
         } else if (now <= claimExpiry) {
-            return 'Claim Period';
+            return "Claim Period";
         } else {
-            return 'Expired';
+            return "Expired";
         }
     }
 
     /**
      * Calculate BG claim period in days
      */
-    private calculateBgClaimPeriod(
-        validityDate: Date | null,
-        claimExpiryDate: Date | null
-    ): number | null {
+    private calculateBgClaimPeriod(validityDate: Date | null, claimExpiryDate: Date | null): number | null {
         if (!validityDate || !claimExpiryDate) {
             return null;
         }
@@ -862,15 +754,15 @@ export class BankGuaranteeService {
      */
     private mapActionToNumber(action: string): number {
         const actionMap: Record<string, number> = {
-            'accounts-form-1': 1, // Request to Bank
-            'accounts-form-2': 2, // After BG Creation
-            'accounts-form-3': 3, // FDR Details Captured
-            'initiate-followup': 4,
-            'request-extension': 5,
-            'returned-courier': 6,
-            'request-cancellation': 7,
-            'bg-cancellation-confirmation': 8,
-            'fdr-cancellation-confirmation': 9,
+            "accounts-form-1": 1, // Request to Bank
+            "accounts-form-2": 2, // After BG Creation
+            "accounts-form-3": 3, // FDR Details Captured
+            "initiate-followup": 4,
+            "request-extension": 5,
+            "returned-courier": 6,
+            "request-cancellation": 7,
+            "bg-cancellation-confirmation": 8,
+            "fdr-cancellation-confirmation": 9,
         };
         return actionMap[action] || 1;
     }
@@ -879,12 +771,7 @@ export class BankGuaranteeService {
      * Get single file for a field by checking if body field exists
      * Files are processed in order as they appear in the files array
      */
-    private getFileForField(
-        fieldname: string,
-        files: Express.Multer.File[],
-        body: any,
-        fileIndexTracker: { current: number }
-    ): Express.Multer.File | null {
+    private getFileForField(fieldname: string, files: Express.Multer.File[], body: any, fileIndexTracker: { current: number }): Express.Multer.File | null {
         // Check if body has this field (indicating a file was uploaded)
         if (body[fieldname] !== undefined && files.length > fileIndexTracker.current) {
             const file = files[fileIndexTracker.current];
@@ -898,12 +785,7 @@ export class BankGuaranteeService {
      * Get multiple files for a field (like prefilled_signed_bg)
      * Takes remaining files from current index
      */
-    private getMultipleFilesForField(
-        fieldname: string,
-        files: Express.Multer.File[],
-        body: any,
-        fileIndexTracker: { current: number }
-    ): Express.Multer.File[] {
+    private getMultipleFilesForField(fieldname: string, files: Express.Multer.File[], body: any, fileIndexTracker: { current: number }): Express.Multer.File[] {
         if (body[fieldname] !== undefined && files.length > fileIndexTracker.current) {
             // For multiple files, take all remaining files
             // This works because prefilled_signed_bg is typically the last file field in accounts-form-1
@@ -924,58 +806,65 @@ export class BankGuaranteeService {
         return `bi-dashboard/bank-guarantee/${context}/${filename}`;
     }
 
-/**
- * Parse a repeatable string field sent from a form as a JSON string.
- * Tolerates a bare string too, and returns null when absent so an omitted field
- * leaves the column alone (an emptied list arrives as "[]" and clears it).
- */
-private parseStringArray(v: unknown): string[] | null {
-    if (v === undefined || v === null) return null;
-    const arr = typeof v === 'string'
-        ? (() => { try { return JSON.parse(v); } catch { return [v]; } })()
-        : v;
-    if (!Array.isArray(arr)) return null;
-    return arr.map((x) => String(x).trim()).filter(Boolean);
-}
-
-private parseAuthorizationPersons(v: unknown): Array<{ name: string; aadharNo: string }> | null {
-    if (v === undefined || v === null) return null;
-    let arr: unknown = v;
-    if (typeof v === 'string') {
-        try {
-            arr = JSON.parse(v);
-        } catch {
-            return null;
-        }
+    /**
+     * Parse a repeatable string field sent from a form as a JSON string.
+     * Tolerates a bare string too, and returns null when absent so an omitted field
+     * leaves the column alone (an emptied list arrives as "[]" and clears it).
+     */
+    private parseStringArray(v: unknown): string[] | null {
+        if (v === undefined || v === null) return null;
+        const arr =
+            typeof v === "string"
+                ? (() => {
+                      try {
+                          return JSON.parse(v);
+                      } catch {
+                          return [v];
+                      }
+                  })()
+                : v;
+        if (!Array.isArray(arr)) return null;
+        return arr.map(x => String(x).trim()).filter(Boolean);
     }
-    if (!Array.isArray(arr)) return null;
-    return arr
-        .map((item: any) => ({
-            name: String(item?.name ?? '').trim(),
-            aadharNo: String(item?.aadharNo ?? item?.aadhar_no ?? '').trim(),
-        }))
-        .filter((person) => person.name.length > 0);
-}
 
-private hasFileValue(v: unknown): boolean {
-    return (this.parseStringArray(v)?.length ?? 0) > 0;
-}
+    private parseAuthorizationPersons(v: unknown): Array<{ name: string; aadharNo: string }> | null {
+        if (v === undefined || v === null) return null;
+        let arr: unknown = v;
+        if (typeof v === "string") {
+            try {
+                arr = JSON.parse(v);
+            } catch {
+                return null;
+            }
+        }
+        if (!Array.isArray(arr)) return null;
+        return arr
+            .map((item: any) => ({
+                name: String(item?.name ?? "").trim(),
+                aadharNo: String(item?.aadharNo ?? item?.aadhar_no ?? "").trim(),
+            }))
+            .filter(person => person.name.length > 0);
+    }
 
-private isEmptyFileValue(v: unknown): boolean {
-    if (Array.isArray(v)) return v.length === 0;
-    return typeof v === 'string' && v.trim() === '[]';
-}
+    private hasFileValue(v: unknown): boolean {
+        return (this.parseStringArray(v)?.length ?? 0) > 0;
+    }
 
-private readBodyFileValue(body: unknown, field: string): unknown {
-    if (body === null || typeof body !== 'object') return undefined;
-    return (body as Record<string, unknown>)[field];
-}
+    private isEmptyFileValue(v: unknown): boolean {
+        if (Array.isArray(v)) return v.length === 0;
+        return typeof v === "string" && v.trim() === "[]";
+    }
 
-/**
- * Get file path from body if it's a string (from FileUploader)
- */
+    private readBodyFileValue(body: unknown, field: string): unknown {
+        if (body === null || typeof body !== "object") return undefined;
+        return (body as Record<string, unknown>)[field];
+    }
+
+    /**
+     * Get file path from body if it's a string (from FileUploader)
+     */
     private getFilePathFromBody(fieldname: string, body: any): string | null {
-        if (body[fieldname] && typeof body[fieldname] === 'string') {
+        if (body[fieldname] && typeof body[fieldname] === "string") {
             return body[fieldname];
         }
         return null;
@@ -984,34 +873,25 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     /**
      * Update instrument with form data (general edit)
      */
-    async update(
-        instrumentId: number,
-        body: any,
-        files: Express.Multer.File[],
-        user: any,
-    ) {
+    async update(instrumentId: number, body: any, files: Express.Multer.File[], user: any) {
         // Get instrument
-        const [instrument] = await this.db
-            .select()
-            .from(paymentInstruments)
-            .where(eq(paymentInstruments.id, instrumentId))
-            .limit(1);
+        const [instrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, instrumentId)).limit(1);
 
         if (!instrument) {
             throw new NotFoundException(`Instrument ${instrumentId} not found`);
         }
 
-        if (instrument.instrumentType !== 'BG') {
-            throw new BadRequestException('Instrument is not a Bank Guarantee');
+        if (instrument.instrumentType !== "BG") {
+            throw new BadRequestException("Instrument is not a Bank Guarantee");
         }
 
         // Parse contacts if provided
         let contacts: any[] = [];
         if (body.contacts) {
             try {
-                contacts = typeof body.contacts === 'string' ? JSON.parse(body.contacts) : body.contacts;
+                contacts = typeof body.contacts === "string" ? JSON.parse(body.contacts) : body.contacts;
             } catch (e) {
-                this.logger.warn('Failed to parse contacts', e);
+                this.logger.warn("Failed to parse contacts", e);
             }
         }
 
@@ -1034,87 +914,115 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         if (body.docketNo !== undefined) updateData.docketNo = body.docketNo;
         if (body.courierAddress !== undefined) updateData.courierAddress = body.courierAddress;
         if (body.courierDeadline !== undefined) updateData.courierDeadline = body.courierDeadline;
-        if (body.req_no !== undefined && body.req_no !== null && body.req_no !== '') {
+        if (body.req_no !== undefined && body.req_no !== null && body.req_no !== "") {
             updateData.reqNo = String(body.req_no);
         }
         if (body.courier_address_json) {
             try {
-                updateData.courierAddressJson = typeof body.courier_address_json === 'string'
-                    ? JSON.parse(body.courier_address_json)
-                    : body.courier_address_json;
+                updateData.courierAddressJson = typeof body.courier_address_json === "string" ? JSON.parse(body.courier_address_json) : body.courier_address_json;
             } catch {
                 updateData.courierAddressJson = null;
             }
         }
 
         // Handle files for payment_instruments (if any were uploaded)
-        const docketSlipFile = this.getFileForField('docket_slip', files, body, fileIndexTracker);
+        const docketSlipFile = this.getFileForField("docket_slip", files, body, fileIndexTracker);
         if (docketSlipFile) {
-            updateData.docketSlip = this.bgFileStoredPath('bg-docket-slip', docketSlipFile.filename);
-        } else if (this.isEmptyFileValue(this.readBodyFileValue(body, 'docket_slip'))) {
+            updateData.docketSlip = this.bgFileStoredPath("bg-docket-slip", docketSlipFile.filename);
+        } else if (this.isEmptyFileValue(this.readBodyFileValue(body, "docket_slip"))) {
             updateData.docketSlip = null;
-        } else if (body.docket_slip && typeof body.docket_slip === 'string' && !body.docket_slip.includes('[object File]')) {
+        } else if (body.docket_slip && typeof body.docket_slip === "string" && !body.docket_slip.includes("[object File]")) {
             updateData.docketSlip = body.docket_slip;
         }
 
-        const coveringLetterFile = this.getFileForField('covering_letter', files, body, fileIndexTracker);
+        const coveringLetterFile = this.getFileForField("covering_letter", files, body, fileIndexTracker);
         if (coveringLetterFile) {
-            updateData.coveringLetter = this.bgFileStoredPath('bg-stamp-covering-letter', coveringLetterFile.filename);
-        } else if (body.covering_letter && typeof body.covering_letter === 'string' && !body.covering_letter.includes('[object File]')) {
+            updateData.coveringLetter = this.bgFileStoredPath("bg-stamp-covering-letter", coveringLetterFile.filename);
+        } else if (body.covering_letter && typeof body.covering_letter === "string" && !body.covering_letter.includes("[object File]")) {
             updateData.coveringLetter = body.covering_letter;
         }
 
-        const cancelPdfFile = this.getFileForField('cancel_pdf', files, body, fileIndexTracker);
+        const cancelPdfFile = this.getFileForField("cancel_pdf", files, body, fileIndexTracker);
         if (cancelPdfFile) {
-            updateData.cancelPdf = this.bgFileStoredPath('bg-cancell-confirm', cancelPdfFile.filename);
-        } else if (body.cancel_pdf && typeof body.cancel_pdf === 'string' && !body.cancel_pdf.includes('[object File]')) {
+            updateData.cancelPdf = this.bgFileStoredPath("bg-cancell-confirm", cancelPdfFile.filename);
+        } else if (body.cancel_pdf && typeof body.cancel_pdf === "string" && !body.cancel_pdf.includes("[object File]")) {
             updateData.cancelPdf = body.cancel_pdf;
         }
 
-        await this.db
-            .update(paymentInstruments)
-            .set(updateData)
-            .where(eq(paymentInstruments.id, instrumentId));
+        await this.db.update(paymentInstruments).set(updateData).where(eq(paymentInstruments.id, instrumentId));
 
         // Update instrument_bg_details
         const bgDetailsUpdate: any = {};
 
         // All possible BG details fields
         const directFields = [
-            'bgNo', 'bgDate', 'bgExpiryDate', 'bgClaim',
-            'validityDate', 'claimExpiryDate',
-            'beneficiaryName', 'beneficiaryAddress', 'bankName',
-            'cashMarginPercent', 'fdrMarginPercent',
-            'stampCharges', 'sfmsCharges',
-            'stampChargesDeducted', 'sfmsChargesDeducted', 'otherChargesDeducted',
-            'extendedAmount', 'extendedValidityDate', 'extendedClaimExpiryDate',
-            'extendedBankName', 'bgNeeds', 'bgPurpose', 'bgSoftCopy',
-            'bgPo', 'bgClientUser', 'bgClientCp', 'bgClientFin',
-            'bgBankAcc', 'bgBankIfsc', 'bgBankAccName', 'courierNo',
-            'extensionLetter', 'newBgClaim', 'approveBg',
-            'fdrAmt', 'fdrPer', 'fdrNo', 'fdrValidity', 'fdrRoi',
-            'bankMailIds', 'bankMailIdsCc',
-            'bgChargeDeducted', 'newStampChargeDeducted', 'cancelRemark',
-            'bgFdrCancelDate', 'bgFdrCancelAmount', 'bgFdrCancelRefNo',
-            'bg2Remark', 'reasonReq'
+            "bgNo",
+            "bgDate",
+            "bgExpiryDate",
+            "bgClaim",
+            "validityDate",
+            "claimExpiryDate",
+            "beneficiaryName",
+            "beneficiaryAddress",
+            "bankName",
+            "cashMarginPercent",
+            "fdrMarginPercent",
+            "stampCharges",
+            "sfmsCharges",
+            "stampChargesDeducted",
+            "sfmsChargesDeducted",
+            "otherChargesDeducted",
+            "extendedAmount",
+            "extendedValidityDate",
+            "extendedClaimExpiryDate",
+            "extendedBankName",
+            "bgNeeds",
+            "bgPurpose",
+            "bgSoftCopy",
+            "bgPo",
+            "bgClientUser",
+            "bgClientCp",
+            "bgClientFin",
+            "bgBankAcc",
+            "bgBankIfsc",
+            "bgBankAccName",
+            "courierNo",
+            "extensionLetter",
+            "newBgClaim",
+            "approveBg",
+            "fdrAmt",
+            "fdrPer",
+            "fdrNo",
+            "fdrValidity",
+            "fdrRoi",
+            "bankMailIds",
+            "bankMailIdsCc",
+            "bgChargeDeducted",
+            "newStampChargeDeducted",
+            "cancelRemark",
+            "bgFdrCancelDate",
+            "bgFdrCancelAmount",
+            "bgFdrCancelRefNo",
+            "bg2Remark",
+            "reasonReq",
         ];
 
         directFields.forEach(field => {
             if (body[field] !== undefined) {
-                bgDetailsUpdate[field] = body[field] === '' ? null : body[field];
+                bgDetailsUpdate[field] = body[field] === "" ? null : body[field];
             }
         });
 
         // Handle file fields for BG details
         const fileFields = [
-            { body: 'extension_letter_path', db: 'extensionLetterPath', ctx: 'bg-ext-letter' },
-            { body: 'cancellation_letter_path', db: 'cancellationLetterPath', ctx: 'bg-stamp-covering-letter' },
-            { body: 'bg_format_te', db: 'bgFormatTe', ctx: 'bg-format-imran' },
-            { body: 'bg_format_tl', db: 'bgFormatTl', ctx: 'bg-format-imran' },
-            { body: 'sfms_conf', db: 'sfmsConf', ctx: 'bg-sfms-conf' },
-            { body: 'fdr_copy', db: 'fdrCopy', ctx: 'bg-fdr-copy' },
-            { body: 'stamp_covering_letter', db: 'stampCoveringLetter', ctx: 'bg-stamp-covering-letter' },
-            { body: 'cancell_confirm', db: 'cancellConfirm', ctx: 'bg-cancell-confirm' },
+            { body: "extension_letter_path", db: "extensionLetterPath", ctx: "bg-ext-letter" },
+            { body: "cancellation_letter_path", db: "cancellationLetterPath", ctx: "bg-stamp-covering-letter" },
+            { body: "bg_format_te", db: "bgFormatTe", ctx: "bg-format-imran" },
+            { body: "bg_format_tl", db: "bgFormatTl", ctx: "bg-format-imran" },
+            { body: "sfms_conf", db: "sfmsConf", ctx: "bg-sfms-conf" },
+            { body: "fdr_copy", db: "fdrCopy", ctx: "bg-fdr-copy" },
+            { body: "stamp_covering_letter", db: "stampCoveringLetter", ctx: "bg-stamp-covering-letter" },
+            { body: "cancell_confirm", db: "cancellConfirm", ctx: "bg-cancell-confirm" },
         ];
 
         fileFields.forEach(f => {
@@ -1123,21 +1031,21 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 bgDetailsUpdate[f.db] = this.bgFileStoredPath(f.ctx, uploadedFile.filename);
             } else if (this.isEmptyFileValue(this.readBodyFileValue(body, f.body))) {
                 bgDetailsUpdate[f.db] = null;
-            } else if (body[f.body] && typeof body[f.body] === 'string') {
+            } else if (body[f.body] && typeof body[f.body] === "string") {
                 // If it's a string path, keep it if it's not a dummy marker
-                if (!body[f.body].includes('[object File]')) {
+                if (!body[f.body].includes("[object File]")) {
                     bgDetailsUpdate[f.db] = body[f.body];
                 }
             }
         });
 
         // Handle prefilledSignedBg separately (it's often JSON or multiple files)
-        const prefilledFiles = this.getMultipleFilesForField('prefilled_signed_bg', files, body, fileIndexTracker);
+        const prefilledFiles = this.getMultipleFilesForField("prefilled_signed_bg", files, body, fileIndexTracker);
         if (prefilledFiles.length > 0) {
-            const filePaths = prefilledFiles.map(f => this.bgFileStoredPath('bg-prefilled-signed', f.filename));
+            const filePaths = prefilledFiles.map(f => this.bgFileStoredPath("bg-prefilled-signed", f.filename));
             bgDetailsUpdate.prefilledSignedBg = JSON.stringify(filePaths);
-        } else if (body.prefilled_signed_bg && typeof body.prefilled_signed_bg === 'string') {
-            if (!body.prefilled_signed_bg.includes('[object File]')) {
+        } else if (body.prefilled_signed_bg && typeof body.prefilled_signed_bg === "string") {
+            if (!body.prefilled_signed_bg.includes("[object File]")) {
                 bgDetailsUpdate.prefilledSignedBg = body.prefilled_signed_bg;
             }
         }
@@ -1145,22 +1053,15 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         if (Object.keys(bgDetailsUpdate).length > 0) {
             bgDetailsUpdate.updatedAt = new Date();
 
-            const [existingBgDetails] = await this.db
-                .select()
-                .from(instrumentBgDetails)
-                .where(eq(instrumentBgDetails.instrumentId, instrumentId))
-                .limit(1);
+            const [existingBgDetails] = await this.db.select().from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrumentId)).limit(1);
 
             if (existingBgDetails) {
-                await this.db
-                    .update(instrumentBgDetails)
-                    .set(bgDetailsUpdate)
-                    .where(eq(instrumentBgDetails.instrumentId, instrumentId));
+                await this.db.update(instrumentBgDetails).set(bgDetailsUpdate).where(eq(instrumentBgDetails.instrumentId, instrumentId));
             } else {
                 await this.db.insert(instrumentBgDetails).values({
                     instrumentId,
                     ...bgDetailsUpdate,
-                    tlApprovalStatus: 'APPROVED',
+                    tlApprovalStatus: "APPROVED",
                     createdAt: new Date(),
                 });
             }
@@ -1177,7 +1078,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         docketNo?: string | null;
         docketSlip?: string | null;
     }): Promise<{ linked: boolean; missing: string[] }> => {
-        const reqNo = instrument.reqNo?.trim() || '';
+        const reqNo = instrument.reqNo?.trim() || "";
         if (!reqNo) {
             return { linked: false, missing: [] };
         }
@@ -1186,71 +1087,67 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const [courier] = isNaN(courierId)
             ? []
             : await this.db
-                .select({
-                    courierProvider: couriers.courierProvider,
-                    docketNo: couriers.docketNo,
-                    docketSlip: couriers.docketSlip,
-                })
-                .from(couriers)
-                .where(eq(couriers.id, courierId))
-                .limit(1);
+                  .select({
+                      courierProvider: couriers.courierProvider,
+                      docketNo: couriers.docketNo,
+                      docketSlip: couriers.docketSlip,
+                  })
+                  .from(couriers)
+                  .where(eq(couriers.id, courierId))
+                  .limit(1);
 
-        const provider = courier?.courierProvider?.trim() || '';
-        const docketNo = courier?.docketNo?.trim() || instrument.docketNo?.trim() || '';
-        const docketSlip = courier?.docketSlip?.trim() || instrument.docketSlip?.trim() || '';
+        const provider = courier?.courierProvider?.trim() || "";
+        const docketNo = courier?.docketNo?.trim() || instrument.docketNo?.trim() || "";
+        const docketSlip = courier?.docketSlip?.trim() || instrument.docketSlip?.trim() || "";
 
         const missing: string[] = [];
-        if (!provider) missing.push('Courier Provider');
-        if (!docketNo) missing.push('Docket No.');
-        if (!docketSlip) missing.push('Docket Slip');
+        if (!provider) missing.push("Courier Provider");
+        if (!docketNo) missing.push("Docket No.");
+        if (!docketSlip) missing.push("Docket Slip");
 
         return { linked: true, missing };
     };
 
-    private async createBgCourierDispatch(instrument: {
-        id: number;
-        reqNo?: string | null;
-        courierAddressJson?: unknown;
-        courierAddress?: string | null;
-    }, userId: number): Promise<void> {
+    private async createBgCourierDispatch(
+        instrument: {
+            id: number;
+            reqNo?: string | null;
+            courierAddressJson?: unknown;
+            courierAddress?: string | null;
+        },
+        userId: number
+    ): Promise<void> {
         if (instrument.reqNo?.trim()) {
             return;
         }
 
         let rawJson: any = instrument.courierAddressJson;
-        if (typeof rawJson === 'string') {
+        if (typeof rawJson === "string") {
             try {
                 rawJson = JSON.parse(rawJson);
             } catch {
                 rawJson = null;
             }
         }
-        const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson)
-            ? rawJson as Record<string, any>
-            : {};
+        const json = rawJson !== null && typeof rawJson === "object" && !Array.isArray(rawJson) ? (rawJson as Record<string, any>) : {};
 
-        const org = String(json.org ?? '').trim();
+        const org = String(json.org ?? "").trim();
         if (!org) {
             return;
         }
 
-        const toAddr = [
-            json.line1,
-            json.line2,
-            json.city,
-            json.state,
-        ].filter(Boolean).join(', ') || (instrument.courierAddress ?? '');
+        const toAddr = [json.line1, json.line2, json.city, json.state].filter(Boolean).join(", ") || (instrument.courierAddress ?? "");
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             const [row] = await tx
                 .insert(couriers)
                 .values({
                     userId: userId || 0,
                     toOrg: org,
-                    toName: String(json.name ?? '').trim(),
+                    toName: String(json.name ?? "").trim(),
                     toAddr,
-                    toPin: String(json.pincode ?? '').trim(),
-                    toMobile: String(json.phone ?? '').trim(),
+                    toPin: String(json.pincode ?? "").trim(),
+                    toMobile: String(json.phone ?? "").trim(),
                     empFrom: Number(json.empFrom) || userId || 0,
                     delDate: json.delDate ? new Date(json.delDate) : new Date(),
                     urgency: Number(json.urgency) || 1,
@@ -1273,7 +1170,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     async getMailPreview(instrumentId: number, body: { stage?: number | string; files?: Record<string, string[]> } = {}) {
         const stage = Number(body.stage);
         if (![1, 2, 3].includes(stage)) {
-            throw new BadRequestException('mail-preview stage must be 1, 2 or 3');
+            throw new BadRequestException("mail-preview stage must be 1, 2 or 3");
         }
         return this.paymentRequestsNotificationService.getBgMailPreview(instrumentId, stage, body.files ?? {});
     }
@@ -1282,17 +1179,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return this.paymentRequestsNotificationService.generateBgPrefilledApplication(instrumentId, fdrNo);
     }
 
-    async generateCoveringLetter(
-        instrumentId: number,
-        overrides: { bgNo?: string; bgDate?: string } = {},
-    ) {
+    async generateCoveringLetter(instrumentId: number, overrides: { bgNo?: string; bgDate?: string } = {}) {
         return this.paymentRequestsNotificationService.generateBgCoveringLetter(instrumentId, overrides);
     }
 
-    async generateAuthorizationLetter(
-        instrumentId: number,
-        persons?: Array<{ name: string; aadharNo: string }>,
-    ) {
+    async generateAuthorizationLetter(instrumentId: number, persons?: Array<{ name: string; aadharNo: string }>) {
         return this.paymentRequestsNotificationService.generateBgAuthorizationLetter(instrumentId, persons);
     }
 
@@ -1323,14 +1214,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const fdrAmount = bg.fdrAmt != null ? bg.fdrAmt : bg.amount;
         const userId = Number(user?.id ?? user?.sub ?? 0);
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             const [sameRequest] = await tx
                 .select({ id: paymentInstruments.id })
                 .from(paymentInstruments)
-                .where(and(
-                    eq(paymentInstruments.requestId, bg.requestId),
-                    eq(paymentInstruments.instrumentType, 'FDR'),
-                ))
+                .where(and(eq(paymentInstruments.requestId, bg.requestId), eq(paymentInstruments.instrumentType, "FDR")))
                 .limit(1);
 
             let existing = sameRequest;
@@ -1339,10 +1227,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     .select({ id: paymentInstruments.id })
                     .from(paymentInstruments)
                     .innerJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
-                    .where(and(
-                        eq(paymentInstruments.instrumentType, 'FDR'),
-                        eq(instrumentFdrDetails.fdrNo, fdrNo),
-                    ))
+                    .where(and(eq(paymentInstruments.instrumentType, "FDR"), eq(instrumentFdrDetails.fdrNo, fdrNo)))
                     .limit(1);
                 existing = sameNumber;
             }
@@ -1351,7 +1236,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 await tx
                     .update(paymentInstruments)
                     .set({
-                        amount: fdrAmount != null ? String(fdrAmount) : '0',
+                        amount: fdrAmount != null ? String(fdrAmount) : "0",
                         favouring: bg.beneficiaryName ?? null,
                         expiryDate: bg.fdrValidity ?? null,
                         updatedAt: new Date(),
@@ -1376,8 +1261,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .insert(paymentInstruments)
                 .values({
                     requestId: bg.requestId,
-                    instrumentType: 'FDR',
-                    amount: fdrAmount != null ? String(fdrAmount) : '0',
+                    instrumentType: "FDR",
+                    amount: fdrAmount != null ? String(fdrAmount) : "0",
                     favouring: bg.beneficiaryName ?? null,
                     expiryDate: bg.fdrValidity ?? null,
                     status: FDR_STATUSES.ACCOUNTS_FORM_ACCEPTED,
@@ -1386,49 +1271,41 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 })
                 .returning();
 
-            await tx
-                .insert(instrumentFdrDetails)
-                .values({
-                    instrumentId: fdrInstrument.id,
-                    fdrNo: fdrNo,
-                    fdrValidity: bg.fdrValidity ?? null,
-                    roi: bg.fdrRoi ?? null,
-                    marginPercent: bg.fdrPer ?? null,
-                    fdrPurpose: 'BANK_GUARANTEE',
-                    fdrCopy: bg.fdrCopy ?? null,
-                    fdrRemark: `Auto-created from BG ${bg.bgNo || bg.requestId}`,
-                });
+            await tx.insert(instrumentFdrDetails).values({
+                instrumentId: fdrInstrument.id,
+                fdrNo: fdrNo,
+                fdrValidity: bg.fdrValidity ?? null,
+                roi: bg.fdrRoi ?? null,
+                marginPercent: bg.fdrPer ?? null,
+                fdrPurpose: "BANK_GUARANTEE",
+                fdrCopy: bg.fdrCopy ?? null,
+                fdrRemark: `Auto-created from BG ${bg.bgNo || bg.requestId}`,
+            });
 
-            await tx
-                .insert(instrumentStatusHistory)
-                .values({
-                    instrumentId: fdrInstrument.id,
-                    fromStatus: 'PENDING',
-                    toStatus: FDR_STATUSES.ACCOUNTS_FORM_ACCEPTED,
-                    fromAction: 0,
-                    toAction: 1,
-                    fromStage: 0,
-                    toStage: 0,
-                    formData: { source: 'BG', bgInstrumentId: instrumentId },
-                    changedBy: userId,
-                    changedByName: user?.name ?? '',
-                    changedByRole: String(user?.roleId ?? 0),
-                    ipAddress: '',
-                    userAgent: '',
-                });
+            await tx.insert(instrumentStatusHistory).values({
+                instrumentId: fdrInstrument.id,
+                fromStatus: "PENDING",
+                toStatus: FDR_STATUSES.ACCOUNTS_FORM_ACCEPTED,
+                fromAction: 0,
+                toAction: 1,
+                fromStage: 0,
+                toStage: 0,
+                formData: { source: "BG", bgInstrumentId: instrumentId },
+                changedBy: userId,
+                changedByName: user?.name ?? "",
+                changedByRole: String(user?.roleId ?? 0),
+                ipAddress: "",
+                userAgent: "",
+            });
         });
     }
 
     private async cancelBgFdrInstrument(
         instrumentId: number,
         user: any,
-        details?: { date?: string | null; amount?: string | number | null; referenceNo?: string | null },
+        details?: { date?: string | null; amount?: string | number | null; referenceNo?: string | null }
     ): Promise<void> {
-        const [bg] = await this.db
-            .select({ requestId: paymentInstruments.requestId })
-            .from(paymentInstruments)
-            .where(eq(paymentInstruments.id, instrumentId))
-            .limit(1);
+        const [bg] = await this.db.select({ requestId: paymentInstruments.requestId }).from(paymentInstruments).where(eq(paymentInstruments.id, instrumentId)).limit(1);
 
         if (!bg) {
             return;
@@ -1442,17 +1319,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 legacyData: paymentInstruments.legacyData,
             })
             .from(paymentInstruments)
-            .where(and(
-                eq(paymentInstruments.requestId, bg.requestId),
-                eq(paymentInstruments.instrumentType, 'FDR'),
-            ))
+            .where(and(eq(paymentInstruments.requestId, bg.requestId), eq(paymentInstruments.instrumentType, "FDR")))
             .limit(1);
 
         if (!fdr || fdr.status === FDR_STATUSES.CANCELLED) {
             return;
         }
 
-        const cancelledDate = details?.date || new Date().toISOString().split('T')[0];
+        const cancelledDate = details?.date || new Date().toISOString().split("T")[0];
         const legacyData: Record<string, any> = {
             ...((fdr.legacyData as Record<string, any> | null) ?? {}),
             fdr_cancellation_date: details?.date ?? cancelledDate,
@@ -1461,7 +1335,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         };
         const userId = Number(user?.id ?? user?.sub ?? 0);
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             await tx
                 .update(paymentInstruments)
                 .set({
@@ -1474,52 +1348,41 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 })
                 .where(eq(paymentInstruments.id, fdr.id));
 
-            await tx
-                .insert(instrumentStatusHistory)
-                .values({
-                    instrumentId: fdr.id,
-                    fromStatus: fdr.status,
-                    toStatus: FDR_STATUSES.CANCELLED,
-                    fromAction: fdr.action ?? 0,
-                    toAction: 7,
-                    fromStage: 0,
-                    toStage: 0,
-                    formData: { source: 'BG', bgInstrumentId: instrumentId },
-                    changedBy: userId,
-                    changedByName: user?.name ?? '',
-                    changedByRole: String(user?.roleId ?? 0),
-                    ipAddress: '',
-                    userAgent: '',
-                });
+            await tx.insert(instrumentStatusHistory).values({
+                instrumentId: fdr.id,
+                fromStatus: fdr.status,
+                toStatus: FDR_STATUSES.CANCELLED,
+                fromAction: fdr.action ?? 0,
+                toAction: 7,
+                fromStage: 0,
+                toStage: 0,
+                formData: { source: "BG", bgInstrumentId: instrumentId },
+                changedBy: userId,
+                changedByName: user?.name ?? "",
+                changedByRole: String(user?.roleId ?? 0),
+                ipAddress: "",
+                userAgent: "",
+            });
         });
     }
 
-    async updateAction(
-        instrumentId: number,
-        body: any,
-        files: Express.Multer.File[],
-        user: any,
-    ) {
+    async updateAction(instrumentId: number, body: any, files: Express.Multer.File[], user: any) {
         // Get instrument
-        const [instrument] = await this.db
-            .select()
-            .from(paymentInstruments)
-            .where(eq(paymentInstruments.id, instrumentId))
-            .limit(1);
+        const [instrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, instrumentId)).limit(1);
 
         if (!instrument) {
             throw new NotFoundException(`Instrument ${instrumentId} not found`);
         }
 
-        if (instrument.instrumentType !== 'BG') {
-            throw new BadRequestException('Instrument is not a Bank Guarantee');
+        if (instrument.instrumentType !== "BG") {
+            throw new BadRequestException("Instrument is not a Bank Guarantee");
         }
 
-        if (body.action === 'accounts-form-3') {
+        if (body.action === "accounts-form-3") {
             const courierReadiness = await this.getBgCourierReadiness(instrument);
             if (courierReadiness.linked && courierReadiness.missing.length > 0) {
                 throw new BadRequestException(
-                    `Courier details are incomplete for courier request ${instrument.reqNo}: ${courierReadiness.missing.join(', ')}. Update the courier request before submitting stage 3.`,
+                    `Courier details are incomplete for courier request ${instrument.reqNo}: ${courierReadiness.missing.join(", ")}. Update the courier request before submitting stage 3.`
                 );
             }
         }
@@ -1534,9 +1397,9 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         let contacts: any[] = [];
         if (body.contacts) {
             try {
-                contacts = typeof body.contacts === 'string' ? JSON.parse(body.contacts) : body.contacts;
+                contacts = typeof body.contacts === "string" ? JSON.parse(body.contacts) : body.contacts;
             } catch (e) {
-                this.logger.warn('Failed to parse contacts', e);
+                this.logger.warn("Failed to parse contacts", e);
             }
         }
 
@@ -1551,67 +1414,64 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         // Update status based on action
         let nextStatus: string | undefined;
-        if (body.action === 'accounts-form-1') {
-            if (body.bg_req === 'Accepted') {
-                nextStatus = 'ACCOUNTS_FORM_ACCEPTED';
-            } else if (body.bg_req === 'Rejected') {
-                nextStatus = 'ACCOUNTS_FORM_REJECTED';
+        if (body.action === "accounts-form-1") {
+            if (body.bg_req === "Accepted") {
+                nextStatus = "ACCOUNTS_FORM_ACCEPTED";
+            } else if (body.bg_req === "Rejected") {
+                nextStatus = "ACCOUNTS_FORM_REJECTED";
                 updateData.rejectionReason = body.reason_req || null;
             }
-        } else if (body.action === 'accounts-form-2') {
-            nextStatus = 'BG_CREATED';
-        } else if (body.action === 'accounts-form-3') {
-            nextStatus = 'FDR_DETAILS_CAPTURED';
-        } else if (body.action === 'initiate-followup') {
-            nextStatus = 'FOLLOWUP_INITIATED';
-        } else if (body.action === 'request-extension') {
-            nextStatus = 'EXTENSION_REQUESTED';
-        } else if (body.action === 'returned-courier') {
+        } else if (body.action === "accounts-form-2") {
+            nextStatus = "BG_CREATED";
+        } else if (body.action === "accounts-form-3") {
+            nextStatus = "FDR_DETAILS_CAPTURED";
+        } else if (body.action === "initiate-followup") {
+            nextStatus = "FOLLOWUP_INITIATED";
+        } else if (body.action === "request-extension") {
+            nextStatus = "EXTENSION_REQUESTED";
+        } else if (body.action === "returned-courier") {
             nextStatus = BG_STATUSES.RETURN_VIA_COURIER;
-            const docketSlipFile = this.getFileForField('docket_slip', files, body, fileIndexTracker);
-            const docketSlipPath = this.getFilePathFromBody('docket_slip', body);
+            const docketSlipFile = this.getFileForField("docket_slip", files, body, fileIndexTracker);
+            const docketSlipPath = this.getFilePathFromBody("docket_slip", body);
             if (docketSlipFile) {
-                updateData.docketSlip = this.bgFileStoredPath('bg-docket-slip', docketSlipFile.filename);
+                updateData.docketSlip = this.bgFileStoredPath("bg-docket-slip", docketSlipFile.filename);
             } else if (docketSlipPath) {
                 updateData.docketSlip = docketSlipPath;
             }
-        } else if (body.action === 'request-cancellation') {
-            nextStatus = 'CANCELLATION_REQUESTED';
-            const coveringLetterFile = this.getFileForField('stamp_covering_letter', files, body, fileIndexTracker);
-            const coveringLetterPath = this.getFilePathFromBody('stamp_covering_letter', body);
+        } else if (body.action === "request-cancellation") {
+            nextStatus = "CANCELLATION_REQUESTED";
+            const coveringLetterFile = this.getFileForField("stamp_covering_letter", files, body, fileIndexTracker);
+            const coveringLetterPath = this.getFilePathFromBody("stamp_covering_letter", body);
             if (coveringLetterFile) {
-                updateData.coveringLetter = this.bgFileStoredPath('bg-stamp-covering-letter', coveringLetterFile.filename);
+                updateData.coveringLetter = this.bgFileStoredPath("bg-stamp-covering-letter", coveringLetterFile.filename);
             } else if (coveringLetterPath) {
                 updateData.coveringLetter = coveringLetterPath;
             }
-        } else if (body.action === 'bg-cancellation-confirmation') {
+        } else if (body.action === "bg-cancellation-confirmation") {
             nextStatus = BG_STATUSES.BG_CANCELLATION_CONFIRMED;
-            const cancellConfirmFile = this.getFileForField('cancell_confirm', files, body, fileIndexTracker);
-            const cancellConfirmPath = this.getFilePathFromBody('cancell_confirm', body);
+            const cancellConfirmFile = this.getFileForField("cancell_confirm", files, body, fileIndexTracker);
+            const cancellConfirmPath = this.getFilePathFromBody("cancell_confirm", body);
             if (cancellConfirmFile) {
-                updateData.cancelPdf = this.bgFileStoredPath('bg-cancell-confirm', cancellConfirmFile.filename);
+                updateData.cancelPdf = this.bgFileStoredPath("bg-cancell-confirm", cancellConfirmFile.filename);
             } else if (cancellConfirmPath) {
                 updateData.cancelPdf = cancellConfirmPath;
             }
-        } else if (body.action === 'fdr-cancellation-confirmation') {
+        } else if (body.action === "fdr-cancellation-confirmation") {
             nextStatus = BG_STATUSES.FDR_CANCELLED_CONFIRMED;
         }
 
         const toStatus = nextStatus ?? fromStatus;
         if (nextStatus) updateData.status = nextStatus;
 
-        await this.db
-            .update(paymentInstruments)
-            .set(updateData)
-            .where(eq(paymentInstruments.id, instrumentId));
+        await this.db.update(paymentInstruments).set(updateData).where(eq(paymentInstruments.id, instrumentId));
 
         // Update instrument_bg_details
         const bgDetailsUpdate: any = {};
 
-        if (body.action === 'accounts-form-1') {
+        if (body.action === "accounts-form-1") {
             if (body.approve_bg) bgDetailsUpdate.approveBg = body.approve_bg;
 
-            if (body.bg_req === 'Rejected' && body.reason_req) {
+            if (body.bg_req === "Rejected" && body.reason_req) {
                 bgDetailsUpdate.reasonReq = body.reason_req;
                 // Send BG rejection email to Tender Executive
                 try {
@@ -1621,10 +1481,10 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 }
             }
 
-            if (body.bg_req === 'Accepted') {
-                nextStatus = 'ACCOUNTS_FORM_ACCEPTED';
-            } else if (body.bg_req === 'Rejected') {
-                nextStatus = 'ACCOUNTS_FORM_REJECTED';
+            if (body.bg_req === "Accepted") {
+                nextStatus = "ACCOUNTS_FORM_ACCEPTED";
+            } else if (body.bg_req === "Rejected") {
+                nextStatus = "ACCOUNTS_FORM_REJECTED";
             }
 
             // FDR % agreed at approval time. Accounts Form 1 and Form 3 share the
@@ -1649,32 +1509,32 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             if (body.fdr_no) bgDetailsUpdate.fdrNo = body.fdr_no;
             if (body.fdr_validity) bgDetailsUpdate.fdrValidity = body.fdr_validity;
             if (body.fdr_roi) bgDetailsUpdate.fdrRoi = body.fdr_roi;
-            if (body.fdr_amt !== undefined && body.fdr_amt !== null && body.fdr_amt !== '') {
+            if (body.fdr_amt !== undefined && body.fdr_amt !== null && body.fdr_amt !== "") {
                 bgDetailsUpdate.fdrAmt = body.fdr_amt;
             }
 
-            const fdrCopyFile = this.getFileForField('fdr_copy', files, body, fileIndexTracker);
-            const fdrCopyPath = this.getFilePathFromBody('fdr_copy', body);
+            const fdrCopyFile = this.getFileForField("fdr_copy", files, body, fileIndexTracker);
+            const fdrCopyPath = this.getFilePathFromBody("fdr_copy", body);
             if (fdrCopyFile) {
-                bgDetailsUpdate.fdrCopy = this.bgFileStoredPath('bg-fdr-copy', fdrCopyFile.filename);
+                bgDetailsUpdate.fdrCopy = this.bgFileStoredPath("bg-fdr-copy", fdrCopyFile.filename);
             } else if (fdrCopyPath) {
                 bgDetailsUpdate.fdrCopy = fdrCopyPath;
             }
 
             // Handle bg_format_imran file (single file)
-            const bgFormatImranFile = this.getFileForField('bg_format_imran', files, body, fileIndexTracker);
-            const bgFormatImranPath = this.getFilePathFromBody('bg_format_imran', body);
+            const bgFormatImranFile = this.getFileForField("bg_format_imran", files, body, fileIndexTracker);
+            const bgFormatImranPath = this.getFilePathFromBody("bg_format_imran", body);
             if (bgFormatImranFile) {
-                bgDetailsUpdate.bgFormatTe = this.bgFileStoredPath('bg-format-imran', bgFormatImranFile.filename);
+                bgDetailsUpdate.bgFormatTe = this.bgFileStoredPath("bg-format-imran", bgFormatImranFile.filename);
             } else if (bgFormatImranPath) {
                 bgDetailsUpdate.bgFormatTe = bgFormatImranPath;
             }
 
             // Handle prefilled_signed_bg files (multiple files)
-            const prefilledFiles = this.getMultipleFilesForField('prefilled_signed_bg', files, body, fileIndexTracker);
-            const prefilledPath = this.getFilePathFromBody('prefilled_signed_bg', body);
+            const prefilledFiles = this.getMultipleFilesForField("prefilled_signed_bg", files, body, fileIndexTracker);
+            const prefilledPath = this.getFilePathFromBody("prefilled_signed_bg", body);
             if (prefilledFiles.length > 0) {
-                const filePaths = prefilledFiles.map(f => this.bgFileStoredPath('bg-prefilled-signed', f.filename));
+                const filePaths = prefilledFiles.map(f => this.bgFileStoredPath("bg-prefilled-signed", f.filename));
                 bgDetailsUpdate.prefilledSignedBg = JSON.stringify(filePaths);
             } else if (prefilledPath) {
                 // If it's a string path (from FileUploader), parse it if it's JSON array or use as single path
@@ -1689,7 +1549,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     bgDetailsUpdate.prefilledSignedBg = JSON.stringify([prefilledPath]);
                 }
             }
-        } else if (body.action === 'accounts-form-2') {
+        } else if (body.action === "accounts-form-2") {
             if (body.bg_no) bgDetailsUpdate.bgNo = body.bg_no;
             if (body.bg_date) bgDetailsUpdate.bgDate = body.bg_date;
             if (body.bg_validity) bgDetailsUpdate.validityDate = body.bg_validity;
@@ -1697,23 +1557,23 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             if (body.bg2_remark) bgDetailsUpdate.bg2Remark = body.bg2_remark;
 
             // The issued BG document uploaded with the form.
-            const bgUploadFile = this.getFileForField('bg_upload', files, body, fileIndexTracker);
-            const bgUploadPath = this.getFilePathFromBody('bg_upload', body);
+            const bgUploadFile = this.getFileForField("bg_upload", files, body, fileIndexTracker);
+            const bgUploadPath = this.getFilePathFromBody("bg_upload", body);
             if (bgUploadFile) {
-                bgDetailsUpdate.bgUpload = this.bgFileStoredPath('bg-upload', bgUploadFile.filename);
+                bgDetailsUpdate.bgUpload = this.bgFileStoredPath("bg-upload", bgUploadFile.filename);
             } else if (bgUploadPath) {
                 bgDetailsUpdate.bgUpload = bgUploadPath;
             }
 
             // The signed covering letter received back from the bank/client.
-            const signedCoveringFile = this.getFileForField('bg_signed_covering_letter', files, body, fileIndexTracker);
-            const signedCoveringPath = this.getFilePathFromBody('bg_signed_covering_letter', body);
+            const signedCoveringFile = this.getFileForField("bg_signed_covering_letter", files, body, fileIndexTracker);
+            const signedCoveringPath = this.getFilePathFromBody("bg_signed_covering_letter", body);
             if (signedCoveringFile) {
-                bgDetailsUpdate.bgSignedCoveringLetter = this.bgFileStoredPath('bg-signed-covering-letter', signedCoveringFile.filename);
+                bgDetailsUpdate.bgSignedCoveringLetter = this.bgFileStoredPath("bg-signed-covering-letter", signedCoveringFile.filename);
             } else if (signedCoveringPath) {
                 bgDetailsUpdate.bgSignedCoveringLetter = signedCoveringPath;
             }
-        } else if (body.action === 'accounts-form-3') {
+        } else if (body.action === "accounts-form-3") {
             if (body.fdr_no) bgDetailsUpdate.fdrNo = body.fdr_no;
             if (body.fdr_amt) bgDetailsUpdate.fdrAmt = body.fdr_amt;
             if (body.fdr_per) bgDetailsUpdate.fdrPer = body.fdr_per;
@@ -1725,25 +1585,25 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             if (body.other_charge_deducted) bgDetailsUpdate.otherChargesDeducted = body.other_charge_deducted;
 
             // Handle sfms_conf file
-            const sfmsConfFile = this.getFileForField('sfms_conf', files, body, fileIndexTracker);
-            const sfmsConfPath = this.getFilePathFromBody('sfms_conf', body);
+            const sfmsConfFile = this.getFileForField("sfms_conf", files, body, fileIndexTracker);
+            const sfmsConfPath = this.getFilePathFromBody("sfms_conf", body);
             if (sfmsConfFile) {
-                bgDetailsUpdate.sfmsConf = this.bgFileStoredPath('bg-sfms-conf', sfmsConfFile.filename);
+                bgDetailsUpdate.sfmsConf = this.bgFileStoredPath("bg-sfms-conf", sfmsConfFile.filename);
             } else if (sfmsConfPath) {
                 bgDetailsUpdate.sfmsConf = sfmsConfPath;
             }
 
             // Handle fdr_copy file
-            const fdrCopyFile = this.getFileForField('fdr_copy', files, body, fileIndexTracker);
-            const fdrCopyPath = this.getFilePathFromBody('fdr_copy', body);
+            const fdrCopyFile = this.getFileForField("fdr_copy", files, body, fileIndexTracker);
+            const fdrCopyPath = this.getFilePathFromBody("fdr_copy", body);
             if (fdrCopyFile) {
-                bgDetailsUpdate.fdrCopy = this.bgFileStoredPath('bg-fdr-copy', fdrCopyFile.filename);
+                bgDetailsUpdate.fdrCopy = this.bgFileStoredPath("bg-fdr-copy", fdrCopyFile.filename);
             } else if (fdrCopyPath) {
                 bgDetailsUpdate.fdrCopy = fdrCopyPath;
             }
-        } else if (body.action === 'request-extension') {
+        } else if (body.action === "request-extension") {
             // Handle modification fields only if modification_required is 'Yes'
-            if (body.modification_required === 'Yes') {
+            if (body.modification_required === "Yes") {
                 if (body.new_bg_amt) bgDetailsUpdate.extendedAmount = body.new_bg_amt;
                 if (body.new_bg_expiry) bgDetailsUpdate.extendedValidityDate = body.new_bg_expiry;
                 if (body.new_bg_claim) bgDetailsUpdate.extendedClaimExpiryDate = body.new_bg_claim;
@@ -1752,34 +1612,34 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             }
 
             // Handle extension letter file
-            const extLetterFile = this.getFileForField('ext_letter', files, body, fileIndexTracker);
-            const extLetterPath = this.getFilePathFromBody('ext_letter', body);
+            const extLetterFile = this.getFileForField("ext_letter", files, body, fileIndexTracker);
+            const extLetterPath = this.getFilePathFromBody("ext_letter", body);
             if (extLetterFile) {
-                bgDetailsUpdate.extensionLetterPath = this.bgFileStoredPath('bg-ext-letter', extLetterFile.filename);
+                bgDetailsUpdate.extensionLetterPath = this.bgFileStoredPath("bg-ext-letter", extLetterFile.filename);
             } else if (extLetterPath) {
                 bgDetailsUpdate.extensionLetterPath = extLetterPath;
             }
-        } else if (body.action === 'returned-courier') {
+        } else if (body.action === "returned-courier") {
             if (body.docket_no) bgDetailsUpdate.courierNo = body.docket_no;
             // Note: docket_slip file is already handled in updateData section (paymentInstruments.docketSlip)
-        } else if (body.action === 'request-cancellation') {
+        } else if (body.action === "request-cancellation") {
             if (body.cancel_remark) bgDetailsUpdate.cancelRemark = body.cancel_remark;
-            const coveringLetterFile = this.getFileForField('stamp_covering_letter', files, body, fileIndexTracker);
-            const coveringLetterPath = this.getFilePathFromBody('stamp_covering_letter', body);
+            const coveringLetterFile = this.getFileForField("stamp_covering_letter", files, body, fileIndexTracker);
+            const coveringLetterPath = this.getFilePathFromBody("stamp_covering_letter", body);
             if (coveringLetterFile) {
-                bgDetailsUpdate.stampCoveringLetter = this.bgFileStoredPath('bg-stamp-covering-letter', coveringLetterFile.filename);
+                bgDetailsUpdate.stampCoveringLetter = this.bgFileStoredPath("bg-stamp-covering-letter", coveringLetterFile.filename);
             } else if (coveringLetterPath) {
                 bgDetailsUpdate.stampCoveringLetter = coveringLetterPath;
             }
-        } else if (body.action === 'bg-cancellation-confirmation') {
-            const cancellConfirmFile = this.getFileForField('cancell_confirm', files, body, fileIndexTracker);
-            const cancellConfirmPath = this.getFilePathFromBody('cancell_confirm', body);
+        } else if (body.action === "bg-cancellation-confirmation") {
+            const cancellConfirmFile = this.getFileForField("cancell_confirm", files, body, fileIndexTracker);
+            const cancellConfirmPath = this.getFilePathFromBody("cancell_confirm", body);
             if (cancellConfirmFile) {
-                bgDetailsUpdate.cancellConfirm = this.bgFileStoredPath('bg-cancell-confirm', cancellConfirmFile.filename);
+                bgDetailsUpdate.cancellConfirm = this.bgFileStoredPath("bg-cancell-confirm", cancellConfirmFile.filename);
             } else if (cancellConfirmPath) {
                 bgDetailsUpdate.cancellConfirm = cancellConfirmPath;
             }
-        } else if (body.action === 'fdr-cancellation-confirmation') {
+        } else if (body.action === "fdr-cancellation-confirmation") {
             if (body.bg_fdr_cancel_date) bgDetailsUpdate.bgFdrCancelDate = body.bg_fdr_cancel_date;
             if (body.bg_fdr_cancel_amount) bgDetailsUpdate.bgFdrCancelAmount = body.bg_fdr_cancel_amount;
             if (body.bg_fdr_cancel_ref_no) bgDetailsUpdate.bgFdrCancelRefNo = body.bg_fdr_cancel_ref_no;
@@ -1790,29 +1650,22 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             bgDetailsUpdate.updatedAt = new Date();
 
             // Check if bgDetails record exists
-            const [existingBgDetails] = await this.db
-                .select()
-                .from(instrumentBgDetails)
-                .where(eq(instrumentBgDetails.instrumentId, instrumentId))
-                .limit(1);
+            const [existingBgDetails] = await this.db.select().from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrumentId)).limit(1);
 
             if (existingBgDetails) {
-                await this.db
-                    .update(instrumentBgDetails)
-                    .set(bgDetailsUpdate)
-                    .where(eq(instrumentBgDetails.instrumentId, instrumentId));
+                await this.db.update(instrumentBgDetails).set(bgDetailsUpdate).where(eq(instrumentBgDetails.instrumentId, instrumentId));
             } else {
                 // Create new bgDetails record
                 await this.db.insert(instrumentBgDetails).values({
                     instrumentId,
                     ...bgDetailsUpdate,
-                    tlApprovalStatus: 'APPROVED',
+                    tlApprovalStatus: "APPROVED",
                     createdAt: new Date(),
                 });
             }
         }
 
-        if ((body.action === 'accounts-form-1' && body.bg_req === 'Accepted') || body.action === 'accounts-form-3') {
+        if ((body.action === "accounts-form-1" && body.bg_req === "Accepted") || body.action === "accounts-form-3") {
             try {
                 await this.syncBgFdrInstrument(instrumentId, user);
             } catch (error) {
@@ -1820,7 +1673,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             }
         }
 
-        if (body.action === 'fdr-cancellation-confirmation') {
+        if (body.action === "fdr-cancellation-confirmation") {
             try {
                 await this.cancelBgFdrInstrument(instrumentId, user, {
                     date: body.bg_fdr_cancel_date ?? null,
@@ -1832,7 +1685,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             }
         }
 
-        if (body.action === 'bg-cancellation-confirmation') {
+        if (body.action === "bg-cancellation-confirmation") {
             try {
                 await this.cancelBgFdrInstrument(instrumentId, user);
             } catch (error) {
@@ -1840,41 +1693,35 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             }
         }
 
-        if (body.action === 'accounts-form-1' && body.bg_req === 'Accepted') {
+        if (body.action === "accounts-form-1" && body.bg_req === "Accepted") {
             this.paymentRequestsNotificationService
                 .sendBgBankRequestEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(`BG bank request email failed for instrument ${instrumentId}:`, error),
-                );
+                .catch(error => this.logger.error(`BG bank request email failed for instrument ${instrumentId}:`, error));
             await this.createBgChargesMakerRequest(instrumentId, user?.id ?? user?.sub);
             void this.operationNotification.notifyBgAccountsApproved(instrumentId, {
                 actorName: user?.name ?? null,
             });
         }
 
-        if (body.action === 'accounts-form-1' && body.bg_req === 'Rejected') {
+        if (body.action === "accounts-form-1" && body.bg_req === "Rejected") {
             void this.operationNotification.notifyBgAccountsRejected(instrumentId, {
                 actorName: user?.name ?? null,
                 remarks: body.reason_req || null,
             });
         }
 
-        if (body.action === 'accounts-form-2') {
+        if (body.action === "accounts-form-2") {
             await this.createBgCourierDispatch(instrument, user?.id ?? user?.sub ?? 0);
             this.paymentRequestsNotificationService
                 .sendBgCreatedCourieredEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(`BG creation couriered email failed for instrument ${instrumentId}:`, error),
-                );
+                .catch(error => this.logger.error(`BG creation couriered email failed for instrument ${instrumentId}:`, error));
         }
 
         // NEW: Send BG submitted email to client department after Form 3 data is persisted
-        if (body.action === 'accounts-form-3') {
+        if (body.action === "accounts-form-3") {
             this.paymentRequestsNotificationService
                 .sendBgSubmittedEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(`BG submitted email failed for instrument ${instrumentId}:`, error),
-                );
+                .catch(error => this.logger.error(`BG submitted email failed for instrument ${instrumentId}:`, error));
         }
 
         // initiate-followup: no immediate email here. The follow-up is persisted below
@@ -1882,21 +1729,17 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         // (assigned mail on create + scheduled reminder mails using its followup templates).
 
         // NEW: Send BG cancellation request email to the bank after request-cancellation data is persisted
-        if (body.action === 'request-cancellation') {
+        if (body.action === "request-cancellation") {
             this.paymentRequestsNotificationService
                 .sendBgCancellationRequestEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(`BG cancellation request email failed for instrument ${instrumentId}:`, error),
-                );
+                .catch(error => this.logger.error(`BG cancellation request email failed for instrument ${instrumentId}:`, error));
         }
 
         // NEW: Send BG extension/modification request email to the bank after request-extension data is persisted
-        if (body.action === 'request-extension') {
+        if (body.action === "request-extension") {
             this.paymentRequestsNotificationService
                 .sendBgExtensionRequestEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(`BG extension request email failed for instrument ${instrumentId}:`, error),
-                );
+                .catch(error => this.logger.error(`BG extension request email failed for instrument ${instrumentId}:`, error));
         }
 
         try {
@@ -1910,22 +1753,20 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 toStage: 0,
                 formData: body,
                 remarks: null,
-                rejectionReason: body.action === 'accounts-form-1' && body.bg_req === 'Rejected'
-                    ? body.reason_req || null
-                    : null,
+                rejectionReason: body.action === "accounts-form-1" && body.bg_req === "Rejected" ? body.reason_req || null : null,
                 isResubmission: false,
                 previousInstrumentId: null,
                 changedBy: user?.id ?? user?.sub ?? 0,
-                changedByName: user?.name ?? '',
+                changedByName: user?.name ?? "",
                 changedByRole: String(user?.roleId ?? 0),
-                ipAddress: '',
-                userAgent: '',
+                ipAddress: "",
+                userAgent: "",
             });
         } catch (error) {
             this.logger.warn(`Status history write failed for BG instrument ${instrumentId}: ${error}`);
         }
 
-        if (body.action === 'initiate-followup') {
+        if (body.action === "initiate-followup") {
             try {
                 const mappedContacts = contacts
                     .filter((c: any) => c?.name && String(c.name).trim().length > 0)
@@ -1937,14 +1778,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     }));
 
                 if (mappedContacts.length === 0) {
-                    throw new BadRequestException('At least one contact with a name is required');
+                    throw new BadRequestException("At least one contact with a name is required");
                 }
 
                 const followUpDto: CreateFollowUpDto = {
                     emdId: instrumentId,
-                    area: body.area || 'Accounts',
-                    partyName: body.organisation_name || 'Unknown',
-                    followupFor: 'Bank Guarantee',
+                    area: body.area || "Accounts",
+                    partyName: body.organisation_name || "Unknown",
+                    followupFor: "Bank Guarantee",
                     amount: instrument.amount ? Number(instrument.amount) : 0,
                     contacts: mappedContacts,
                     frequency: body.frequency ? Number(body.frequency) : 1,
@@ -2004,9 +1845,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             }
 
             if (!requestedBy) {
-                this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: requestedBy missing`,
-                );
+                this.logger.warn(`BG charges maker request skipped for instrument ${instrumentId}: requestedBy missing`);
                 return;
             }
 
@@ -2023,9 +1862,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             const claimDate = bgDetails?.bgClaim ? new Date(bgDetails.bgClaim) : null;
 
             if (!bgValue || !claimDate) {
-                this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: amount or claim date missing`,
-                );
+                this.logger.warn(`BG charges maker request skipped for instrument ${instrumentId}: amount or claim date missing`);
                 return;
             }
 
@@ -2036,27 +1873,20 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             const sfmsFixedCharges = 590;
             const total = interestWithGST + stampPaperValue + sfmsFixedCharges;
 
-            const [beneficiary] = await this.db
-                .select()
-                .from(beneficiaries)
-                .where(eq(beneficiaries.accountNumber, '2502245699295242'))
-                .limit(1);
+            const [beneficiary] = await this.db.select().from(beneficiaries).where(eq(beneficiaries.accountNumber, "2502245699295242")).limit(1);
 
             if (!beneficiary) {
-                this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: beneficiary account not found`,
-                );
+                this.logger.warn(`BG charges maker request skipped for instrument ${instrumentId}: beneficiary account not found`);
                 return;
             }
 
-            const money = (value: number) =>
-                value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const money = (value: number) => value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
             const created = await this.makerRequestService.create(
                 {
-                    paymentMode: 'BANK_TRANSFER',
+                    paymentMode: "BANK_TRANSFER",
                     amount: total.toFixed(2),
-                    category: 'own_bank',
+                    category: "own_bank",
                     beneficiaryId: beneficiary.id,
                     partyName: beneficiary.name,
                     accountNumber: beneficiary.accountNumber,
@@ -2064,56 +1894,49 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     ifsc: beneficiary.ifsc,
                     billFiles: [],
                     remark:
-                        `Auto-created from BG request #${instrument.requestId} — `
-                        + `BG charges: ₹${money(interestWithGST)}; `
-                        + `Stamp charges: ₹${money(stampPaperValue)}; `
-                        + `SFMS charges: ₹${money(sfmsFixedCharges)}; `
-                        + `Total: ₹${money(total)}`,
+                        `Auto-created from BG request #${instrument.requestId} — ` +
+                        `BG charges: ₹${money(interestWithGST)}; ` +
+                        `Stamp charges: ₹${money(stampPaperValue)}; ` +
+                        `SFMS charges: ₹${money(sfmsFixedCharges)}; ` +
+                        `Total: ₹${money(total)}`,
                 },
-                requestedBy,
+                requestedBy
             );
 
-            await this.db
-                .update(paymentInstruments)
-                .set({ makerRequestId: created.id })
-                .where(eq(paymentInstruments.id, instrumentId));
+            await this.db.update(paymentInstruments).set({ makerRequestId: created.id }).where(eq(paymentInstruments.id, instrumentId));
 
-            this.logger.log(
-                `BG charges maker request ${created.requestNo ?? created.id} created for instrument ${instrumentId}`,
-            );
+            this.logger.log(`BG charges maker request ${created.requestNo ?? created.id} created for instrument ${instrumentId}`);
         } catch (error) {
-            this.logger.warn(
-                `BG charges maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            this.logger.warn(`BG charges maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
     async createOldBg(payload: Record<string, any>, user?: any) {
-        const purposeCode = String(payload?.purpose || '').trim();
-        const bgNo = String(payload?.bgNo || '').trim();
-        const bankName = String(payload?.bankName || '').trim();
+        const purposeCode = String(payload?.purpose || "").trim();
+        const bgNo = String(payload?.bgNo || "").trim();
+        const bankName = String(payload?.bankName || "").trim();
         const amount = Number(payload?.amount);
 
         if (!purposeCode) {
-            throw new BadRequestException('Purpose is required');
+            throw new BadRequestException("Purpose is required");
         }
         if (!bgNo) {
-            throw new BadRequestException('BG No. is required');
+            throw new BadRequestException("BG No. is required");
         }
         if (!bankName) {
-            throw new BadRequestException('Bank is required');
+            throw new BadRequestException("Bank is required");
         }
         if (!Number.isFinite(amount) || amount <= 0) {
-            throw new BadRequestException('BG Amount must be greater than 0');
+            throw new BadRequestException("BG Amount must be greater than 0");
         }
 
         const toDate = (value: any): string | null => {
-            const text = typeof value === 'string' ? value.trim() : '';
+            const text = typeof value === "string" ? value.trim() : "";
             return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
         };
 
         const toNumber = (value: any): number | null => {
-            if (value === '' || value === null || value === undefined) return null;
+            if (value === "" || value === null || value === undefined) return null;
             const parsed = Number(value);
             return Number.isFinite(parsed) ? parsed : null;
         };
@@ -2125,24 +1948,24 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         const toFirstPath = (value: any): string | null => {
             if (Array.isArray(value)) {
-                const first = value.find((item) => typeof item === 'string' && item.trim().length > 0);
+                const first = value.find(item => typeof item === "string" && item.trim().length > 0);
                 return first ? first.trim() : null;
             }
-            if (typeof value === 'string' && value.trim().length > 0) {
+            if (typeof value === "string" && value.trim().length > 0) {
                 return value.trim();
             }
             return null;
         };
 
         const toText = (value: any): string | null => {
-            const text = typeof value === 'string' ? value.trim() : '';
+            const text = typeof value === "string" ? value.trim() : "";
             return text.length > 0 ? text : null;
         };
 
         const tenderId = Number(payload?.tenderId) > 0 ? Number(payload.tenderId) : 0;
         const projectId = tenderId === 0 && Number(payload?.projectId) > 0 ? Number(payload.projectId) : null;
-        const tenderNo = toText(payload?.tenderNo) ?? 'NA';
-        const projectName = toText(payload?.projectName) ?? 'Accounts/Admin';
+        const tenderNo = toText(payload?.tenderNo) ?? "NA";
+        const projectName = toText(payload?.projectName) ?? "Accounts/Admin";
         const purpose = extractProjectBgPurpose({ bgPurpose: purposeCode });
         const remarks = toText(payload?.remarks);
         const courierId = Number(payload?.courierId) > 0 ? Number(payload.courierId) : null;
@@ -2151,13 +1974,13 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const bgDate = toDate(payload?.bgDate);
         const userId = Number(user?.id ?? user?.sub ?? 0);
 
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             const [request] = await tx
                 .insert(paymentRequests)
                 .values({
                     tenderId,
                     projectId,
-                    type: 'Old Entries',
+                    type: "Old Entries",
                     tenderNo,
                     projectName,
                     requestedBy: userId || null,
@@ -2171,7 +1994,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .insert(paymentInstruments)
                 .values({
                     requestId: request.id,
-                    instrumentType: 'BG',
+                    instrumentType: "BG",
                     purpose: purposeCode,
                     amount: amount.toString(),
                     favouring: toText(payload?.bgFavour),
@@ -2181,7 +2004,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     claimExpiryDate: bgClaimDate,
                     reqNo: courierId ? String(courierId) : null,
                     action: 2,
-                    status: 'BG_CREATED',
+                    status: "BG_CREATED",
                     isActive: true,
                 })
                 .returning();
@@ -2218,56 +2041,44 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 sfmsConf: toFirstPath(payload?.sfmsConf),
                 fdrCopy: toFirstPath(payload?.fdrCopy),
                 bg2Remark: remarks,
-                tlApprovalStatus: 'APPROVED',
+                tlApprovalStatus: "APPROVED",
             });
 
-            const [changedBy] = userId
-                ? await tx
-                    .select({ name: users.name, roleId: users.roleId })
-                    .from(users)
-                    .where(eq(users.id, userId))
-                    .limit(1)
-                : [];
+            const [changedBy] = userId ? await tx.select({ name: users.name, roleId: users.roleId }).from(users).where(eq(users.id, userId)).limit(1) : [];
 
             await tx.insert(instrumentStatusHistory).values({
                 instrumentId: instrument.id,
-                fromStatus: '',
-                toStatus: 'BG_CREATED',
+                fromStatus: "",
+                toStatus: "BG_CREATED",
                 fromAction: 0,
                 toAction: 2,
                 fromStage: 0,
                 toStage: 2,
-                formData: { source: 'Old BG' },
+                formData: { source: "Old BG" },
                 remarks,
                 changedBy: userId,
-                changedByName: changedBy?.name || '',
-                changedByRole: String(changedBy?.roleId ?? ''),
-                ipAddress: '',
-                userAgent: '',
+                changedByName: changedBy?.name || "",
+                changedByRole: String(changedBy?.roleId ?? ""),
+                ipAddress: "",
+                userAgent: "",
             });
 
             return { requestId: request.id, instrumentId: instrument.id };
         });
 
-        this.logger.log(
-            `Old BG created: request ${result.requestId}, instrument ${result.instrumentId} (BG No. ${bgNo})`,
-        );
+        this.logger.log(`Old BG created: request ${result.requestId}, instrument ${result.instrumentId} (BG No. ${bgNo})`);
 
         return result;
     }
 
     async getOldBgForEdit(requestId: number) {
-        const [request] = await this.db
-            .select()
-            .from(paymentRequests)
-            .where(eq(paymentRequests.id, requestId))
-            .limit(1);
+        const [request] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, requestId)).limit(1);
 
         if (!request) {
             throw new NotFoundException(`Payment request ${requestId} not found`);
         }
-        if (request.type !== 'Old Entries') {
-            throw new BadRequestException('Only old BG entries can be edited here');
+        if (request.type !== "Old Entries") {
+            throw new BadRequestException("Only old BG entries can be edited here");
         }
 
         const [instrument] = await this.db
@@ -2280,15 +2091,10 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             throw new NotFoundException(`No instrument found for payment request ${requestId}`);
         }
 
-        const [bg] = await this.db
-            .select()
-            .from(instrumentBgDetails)
-            .where(eq(instrumentBgDetails.instrumentId, instrument.id))
-            .limit(1);
+        const [bg] = await this.db.select().from(instrumentBgDetails).where(eq(instrumentBgDetails.instrumentId, instrument.id)).limit(1);
 
         const toArray = (value: string | null) => (value ? [value] : []);
-        const toNumber = (value: any) =>
-            value === null || value === undefined || value === '' ? null : Number(value);
+        const toNumber = (value: any) => (value === null || value === undefined || value === "" ? null : Number(value));
 
         return {
             id: request.id,
@@ -2296,36 +2102,36 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             instrumentId: instrument.id,
             tenderId: request.tenderId ?? 0,
             projectId: request.projectId ?? null,
-            tenderNo: request.tenderNo ?? '',
-            projectName: request.projectName ?? '',
-            purpose: bg?.bgPurpose ?? instrument.purpose ?? '',
-            bgFavour: bg?.beneficiaryName ?? instrument.favouring ?? '',
-            bgAddress: bg?.beneficiaryAddress ?? instrument.payableAt ?? '',
-            bgExpiryDate: bg?.bgExpiryDate ?? instrument.expiryDate ?? '',
-            bgClaimPeriod: bg?.bgClaim ?? instrument.claimExpiryDate ?? '',
+            tenderNo: request.tenderNo ?? "",
+            projectName: request.projectName ?? "",
+            purpose: bg?.bgPurpose ?? instrument.purpose ?? "",
+            bgFavour: bg?.beneficiaryName ?? instrument.favouring ?? "",
+            bgAddress: bg?.beneficiaryAddress ?? instrument.payableAt ?? "",
+            bgExpiryDate: bg?.bgExpiryDate ?? instrument.expiryDate ?? "",
+            bgClaimPeriod: bg?.bgClaim ?? instrument.claimExpiryDate ?? "",
             amount: instrument.amount ? Number(instrument.amount) : null,
             stampValue: toNumber(bg?.stampCharges),
             bgPoFiles: toArray(bg?.bgPo ?? null),
-            clientUserEmail: bg?.bgClientUser ?? '',
-            clientCpEmail: bg?.bgClientCp ?? '',
-            clientFinanceEmail: bg?.bgClientFin ?? '',
-            accountName: bg?.bgBankAccName ?? '',
-            accountNo: bg?.bgBankAcc ?? '',
-            ifsc: bg?.bgBankIfsc ?? '',
-            bankName: bg?.bankName ?? '',
-            bgNo: bg?.bgNo ?? '',
-            bgDate: bg?.bgDate ?? instrument.issueDate ?? '',
-            remarks: request.remarks ?? bg?.bg2Remark ?? '',
+            clientUserEmail: bg?.bgClientUser ?? "",
+            clientCpEmail: bg?.bgClientCp ?? "",
+            clientFinanceEmail: bg?.bgClientFin ?? "",
+            accountName: bg?.bgBankAccName ?? "",
+            accountNo: bg?.bgBankAcc ?? "",
+            ifsc: bg?.bgBankIfsc ?? "",
+            bankName: bg?.bankName ?? "",
+            bgNo: bg?.bgNo ?? "",
+            bgDate: bg?.bgDate ?? instrument.issueDate ?? "",
+            remarks: request.remarks ?? bg?.bg2Remark ?? "",
             fdrPer: toNumber(bg?.fdrPer),
             fdrAmt: toNumber(bg?.fdrAmt),
-            fdrNo: bg?.fdrNo ?? '',
-            fdrValidity: bg?.fdrValidity ?? '',
+            fdrNo: bg?.fdrNo ?? "",
+            fdrValidity: bg?.fdrValidity ?? "",
             fdrRoi: toNumber(bg?.fdrRoi),
             bgChargeDeducted: toNumber(bg?.bgChargeDeducted),
             sfmsChargeDeducted: toNumber(bg?.sfmsChargesDeducted),
             stampChargeDeducted: toNumber(bg?.stampChargesDeducted),
             otherChargeDeducted: toNumber(bg?.otherChargesDeducted),
-            courierId: instrument.reqNo ?? '',
+            courierId: instrument.reqNo ?? "",
             bgUpload: toArray(bg?.bgUpload ?? null),
             sfmsConf: toArray(bg?.sfmsConf ?? null),
             fdrCopy: toArray(bg?.fdrCopy ?? null),
@@ -2333,31 +2139,31 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     async updateOldBg(requestId: number, payload: Record<string, any>, user?: any) {
-        const purposeCode = String(payload?.purpose || '').trim();
-        const bgNo = String(payload?.bgNo || '').trim();
-        const bankName = String(payload?.bankName || '').trim();
+        const purposeCode = String(payload?.purpose || "").trim();
+        const bgNo = String(payload?.bgNo || "").trim();
+        const bankName = String(payload?.bankName || "").trim();
         const amount = Number(payload?.amount);
 
         if (!purposeCode) {
-            throw new BadRequestException('Purpose is required');
+            throw new BadRequestException("Purpose is required");
         }
         if (!bgNo) {
-            throw new BadRequestException('BG No. is required');
+            throw new BadRequestException("BG No. is required");
         }
         if (!bankName) {
-            throw new BadRequestException('Bank is required');
+            throw new BadRequestException("Bank is required");
         }
         if (!Number.isFinite(amount) || amount <= 0) {
-            throw new BadRequestException('BG Amount must be greater than 0');
+            throw new BadRequestException("BG Amount must be greater than 0");
         }
 
         const toDate = (value: any): string | null => {
-            const text = typeof value === 'string' ? value.trim() : '';
+            const text = typeof value === "string" ? value.trim() : "";
             return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
         };
 
         const toNumber = (value: any): number | null => {
-            if (value === '' || value === null || value === undefined) return null;
+            if (value === "" || value === null || value === undefined) return null;
             const parsed = Number(value);
             return Number.isFinite(parsed) ? parsed : null;
         };
@@ -2369,31 +2175,27 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         const toFirstPath = (value: any): string | null => {
             if (Array.isArray(value)) {
-                const first = value.find((item) => typeof item === 'string' && item.trim().length > 0);
+                const first = value.find(item => typeof item === "string" && item.trim().length > 0);
                 return first ? first.trim() : null;
             }
-            if (typeof value === 'string' && value.trim().length > 0) {
+            if (typeof value === "string" && value.trim().length > 0) {
                 return value.trim();
             }
             return null;
         };
 
         const toText = (value: any): string | null => {
-            const text = typeof value === 'string' ? value.trim() : '';
+            const text = typeof value === "string" ? value.trim() : "";
             return text.length > 0 ? text : null;
         };
 
-        const [request] = await this.db
-            .select()
-            .from(paymentRequests)
-            .where(eq(paymentRequests.id, requestId))
-            .limit(1);
+        const [request] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, requestId)).limit(1);
 
         if (!request) {
             throw new NotFoundException(`Payment request ${requestId} not found`);
         }
-        if (request.type !== 'Old Entries') {
-            throw new BadRequestException('Only old BG entries can be edited here');
+        if (request.type !== "Old Entries") {
+            throw new BadRequestException("Only old BG entries can be edited here");
         }
 
         const [instrument] = await this.db
@@ -2408,8 +2210,8 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         const tenderId = Number(payload?.tenderId) > 0 ? Number(payload.tenderId) : 0;
         const projectId = tenderId === 0 && Number(payload?.projectId) > 0 ? Number(payload.projectId) : null;
-        const tenderNo = toText(payload?.tenderNo) ?? 'NA';
-        const projectName = toText(payload?.projectName) ?? 'Accounts/Admin';
+        const tenderNo = toText(payload?.tenderNo) ?? "NA";
+        const projectName = toText(payload?.projectName) ?? "Accounts/Admin";
         const purpose = extractProjectBgPurpose({ bgPurpose: purposeCode });
         const remarks = toText(payload?.remarks);
         const courierId = Number(payload?.courierId) > 0 ? Number(payload.courierId) : null;
@@ -2417,7 +2219,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const bgClaimDate = toDate(payload?.bgClaimPeriod);
         const bgDate = toDate(payload?.bgDate);
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             await tx
                 .update(paymentRequests)
                 .set({
@@ -2494,7 +2296,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     private async getApprovalActor(user: any) {
         const userId = Number(user?.id ?? user?.sub ?? 0);
         if (!userId) {
-            throw new ForbiddenException('User not identified');
+            throw new ForbiddenException("User not identified");
         }
         const [actor] = await this.db
             .select({ id: users.id, name: users.name, team: users.primaryTeamId, roleName: roles.name })
@@ -2503,20 +2305,16 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .where(eq(users.id, userId))
             .limit(1);
         if (!actor) {
-            throw new ForbiddenException('User not found');
+            throw new ForbiddenException("User not found");
         }
         return actor;
     }
 
     private isApprovalAdmin(roleName: string | null) {
-        return roleName === 'Admin' || roleName === 'Super User';
+        return roleName === "Admin" || roleName === "Super User";
     }
 
-    private async resolveBgApprovalTeam(request: {
-        projectId?: number | null;
-        tenderId?: number | null;
-        requestedBy?: number | null;
-    }): Promise<number | null> {
+    private async resolveBgApprovalTeam(request: { projectId?: number | null; tenderId?: number | null; requestedBy?: number | null }): Promise<number | null> {
         if (request.projectId) {
             const [project] = await this.db
                 .select({ teamName: projects.teamName })
@@ -2524,11 +2322,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .where(eq(projects.id, Number(request.projectId)))
                 .limit(1);
             if (project?.teamName) {
-                const [team] = await this.db
-                    .select({ id: teams.id })
-                    .from(teams)
-                    .where(eq(teams.name, project.teamName))
-                    .limit(1);
+                const [team] = await this.db.select({ id: teams.id }).from(teams).where(eq(teams.name, project.teamName)).limit(1);
                 if (team) {
                     return team.id;
                 }
@@ -2557,25 +2351,18 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return null;
     }
 
-    async getBgApprovals(
-        user: any,
-        options: { status?: string; page?: number; limit?: number; search?: string } = {},
-    ) {
+    async getBgApprovals(user: any, options: { status?: string; page?: number; limit?: number; search?: string } = {}) {
         const actor = await this.getApprovalActor(user);
         const isAdmin = this.isApprovalAdmin(actor.roleName);
-        if (!isAdmin && actor.roleName !== 'Team Leader') {
-            throw new ForbiddenException('Only Team Leaders can view BG approvals');
+        if (!isAdmin && actor.roleName !== "Team Leader") {
+            throw new ForbiddenException("Only Team Leaders can view BG approvals");
         }
 
-        const status = options.status && options.status !== 'ALL' ? options.status : 'PENDING';
+        const status = options.status && options.status !== "ALL" ? options.status : "PENDING";
         const page = options.page && options.page > 0 ? options.page : 1;
         const limit = options.limit && options.limit > 0 ? options.limit : 50;
 
-        const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'BG'),
-            eq(paymentInstruments.isActive, true),
-            eq(instrumentBgDetails.tlApprovalStatus, status),
-        ];
+        const conditions: any[] = [eq(paymentInstruments.instrumentType, "BG"), eq(paymentInstruments.isActive, true), eq(instrumentBgDetails.tlApprovalStatus, status)];
 
         const searchTerm = options.search?.trim();
         if (searchTerm) {
@@ -2617,25 +2404,19 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0),
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .where(and(...conditions))
             .orderBy(desc(paymentInstruments.createdAt));
 
-        const projectIds = [...new Set(rows.map((row) => Number(row.projectId)).filter((id) => id > 0))];
-        const tenderIds = [...new Set(rows.map((row) => Number(row.tenderId)).filter((id) => id > 0))];
-        const requesterIds = [...new Set(rows.map((row) => Number(row.requestedBy)).filter((id) => id > 0))];
+        const projectIds = [...new Set(rows.map(row => Number(row.projectId)).filter(id => id > 0))];
+        const tenderIds = [...new Set(rows.map(row => Number(row.tenderId)).filter(id => id > 0))];
+        const requesterIds = [...new Set(rows.map(row => Number(row.requestedBy)).filter(id => id > 0))];
 
         const projectTeamNameById = new Map<number, string>();
         if (projectIds.length > 0) {
-            const projectRows = await this.db
-                .select({ id: projects.id, teamName: projects.teamName })
-                .from(projects)
-                .where(inArray(projects.id, projectIds));
-            projectRows.forEach((project) => {
+            const projectRows = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(inArray(projects.id, projectIds));
+            projectRows.forEach(project => {
                 if (project.teamName) {
                     projectTeamNameById.set(project.id, project.teamName);
                 }
@@ -2645,20 +2426,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const teamIdByName = new Map<string, number>();
         const teamNames = [...new Set(Array.from(projectTeamNameById.values()))];
         if (teamNames.length > 0) {
-            const teamRows = await this.db
-                .select({ id: teams.id, name: teams.name })
-                .from(teams)
-                .where(inArray(teams.name, teamNames));
-            teamRows.forEach((team) => teamIdByName.set(team.name, team.id));
+            const teamRows = await this.db.select({ id: teams.id, name: teams.name }).from(teams).where(inArray(teams.name, teamNames));
+            teamRows.forEach(team => teamIdByName.set(team.name, team.id));
         }
 
         const tenderTeamById = new Map<number, number>();
         if (tenderIds.length > 0) {
-            const tenderRows = await this.db
-                .select({ id: tenderInfos.id, team: tenderInfos.team })
-                .from(tenderInfos)
-                .where(inArray(tenderInfos.id, tenderIds));
-            tenderRows.forEach((tender) => {
+            const tenderRows = await this.db.select({ id: tenderInfos.id, team: tenderInfos.team }).from(tenderInfos).where(inArray(tenderInfos.id, tenderIds));
+            tenderRows.forEach(tender => {
                 if (tender.team) {
                     tenderTeamById.set(tender.id, tender.team);
                 }
@@ -2667,18 +2442,15 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         const requesterTeamById = new Map<number, number>();
         if (requesterIds.length > 0) {
-            const requesterRows = await this.db
-                .select({ id: users.id, team: users.team })
-                .from(users)
-                .where(inArray(users.id, requesterIds));
-            requesterRows.forEach((requester) => {
+            const requesterRows = await this.db.select({ id: users.id, team: users.team }).from(users).where(inArray(users.id, requesterIds));
+            requesterRows.forEach(requester => {
                 if (requester.team) {
                     requesterTeamById.set(requester.id, requester.team);
                 }
             });
         }
 
-        const resolveTeam = (row: typeof rows[number]): number | null => {
+        const resolveTeam = (row: (typeof rows)[number]): number | null => {
             if (row.projectId) {
                 const teamName = projectTeamNameById.get(Number(row.projectId));
                 const teamId = teamName ? teamIdByName.get(teamName) : undefined;
@@ -2701,14 +2473,12 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             return null;
         };
 
-        const visibleRows = isAdmin
-            ? rows
-            : rows.filter((row) => Number(resolveTeam(row)) === Number(actor.team));
+        const visibleRows = isAdmin ? rows : rows.filter(row => Number(resolveTeam(row)) === Number(actor.team));
 
         const total = visibleRows.length;
         const pagedRows = visibleRows.slice((page - 1) * limit, page * limit);
 
-        const data = pagedRows.map((row) => ({
+        const data = pagedRows.map(row => ({
             instrumentId: row.instrumentId,
             requestId: row.requestId,
             projectId: row.projectId,
@@ -2741,36 +2511,25 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             return [];
         }
         if (Array.isArray(value)) {
-            return value.filter(
-                (path): path is string =>
-                    typeof path === 'string' &&
-                    path.trim().length > 0 &&
-                    !path.includes('[object File]'),
-            );
+            return value.filter((path): path is string => typeof path === "string" && path.trim().length > 0 && !path.includes("[object File]"));
         }
-        if (typeof value !== 'string') {
+        if (typeof value !== "string") {
             return [];
         }
         const trimmed = value.trim();
-        if (trimmed.length === 0 || trimmed.includes('[object File]')) {
+        if (trimmed.length === 0 || trimmed.includes("[object File]")) {
             return [];
         }
-        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
+        if (trimmed.startsWith("[") || trimmed.startsWith('"')) {
             try {
                 const parsed = JSON.parse(trimmed);
-                if (typeof parsed === 'string') {
+                if (typeof parsed === "string") {
                     return this.toBgDocumentPaths(parsed);
                 }
                 if (Array.isArray(parsed)) {
-                    return parsed.filter(
-                        (path): path is string =>
-                            typeof path === 'string' &&
-                            path.trim().length > 0 &&
-                            !path.includes('[object File]'),
-                    );
+                    return parsed.filter((path): path is string => typeof path === "string" && path.trim().length > 0 && !path.includes("[object File]"));
                 }
-            } catch {
-            }
+            } catch {}
         }
         return [trimmed];
     }
@@ -2781,12 +2540,12 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         try {
             const parsed = JSON.parse(trimmed);
             if (Array.isArray(parsed)) {
-                const first = parsed.find((path) => typeof path === 'string' && path.trim().length > 0);
-                return typeof first === 'string' ? first.trim() : null;
+                const first = parsed.find(path => typeof path === "string" && path.trim().length > 0);
+                return typeof first === "string" ? first.trim() : null;
             }
-            if (parsed && typeof parsed === 'object') {
+            if (parsed && typeof parsed === "object") {
                 const main = (parsed as Record<string, any>).mainTender;
-                return typeof main === 'string' && main.trim().length > 0 ? main.trim() : null;
+                return typeof main === "string" && main.trim().length > 0 ? main.trim() : null;
             }
         } catch {
             return trimmed;
@@ -2794,11 +2553,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return trimmed;
     }
 
-    private async resolveBgSupportingDocuments(request: {
-        projectId?: number | null;
-        tenderId?: number | null;
-        bgPo?: string | null;
-    }) {
+    private async resolveBgSupportingDocuments(request: { projectId?: number | null; tenderId?: number | null; bgPo?: string | null }) {
         const uploaded = this.toBgDocumentPaths(request.bgPo);
 
         if (request.projectId) {
@@ -2810,7 +2565,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             const poPaths = this.toBgDocumentPaths(project?.poUpload);
             return {
                 supportingDocuments: poPaths.length > 0 ? poPaths : uploaded,
-                supportingDocumentLabel: 'PO Document',
+                supportingDocumentLabel: "PO Document",
             };
         }
 
@@ -2823,13 +2578,13 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             const mainDoc = this.parseBgTenderMainDoc(tender?.documents);
             return {
                 supportingDocuments: mainDoc ? [mainDoc] : uploaded,
-                supportingDocumentLabel: 'Tender Document',
+                supportingDocumentLabel: "Tender Document",
             };
         }
 
         return {
             supportingDocuments: uploaded,
-            supportingDocumentLabel: 'Supporting Document',
+            supportingDocumentLabel: "Supporting Document",
         };
     }
 
@@ -2867,15 +2622,9 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0),
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentInstruments.id, instrumentId),
-                eq(paymentInstruments.instrumentType, 'BG'),
-            ))
+            .where(and(eq(paymentInstruments.id, instrumentId), eq(paymentInstruments.instrumentType, "BG")))
             .limit(1);
 
         if (!row) {
@@ -2902,13 +2651,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 changedAt: instrumentStatusHistory.createdAt,
             })
             .from(instrumentStatusHistory)
-            .where(and(
-                eq(instrumentStatusHistory.instrumentId, instrumentId),
-                inArray(instrumentStatusHistory.toStatus, [
-                    'ACCOUNTS_FORM_ACCEPTED',
-                    'ACCOUNTS_FORM_REJECTED',
-                ]),
-            ))
+            .where(and(eq(instrumentStatusHistory.instrumentId, instrumentId), inArray(instrumentStatusHistory.toStatus, ["ACCOUNTS_FORM_ACCEPTED", "ACCOUNTS_FORM_REJECTED"])))
             .orderBy(desc(instrumentStatusHistory.id))
             .limit(1);
 
@@ -2919,22 +2662,22 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             ...supporting,
             stage1: stage1
                 ? {
-                    status: stage1.toStatus === 'ACCOUNTS_FORM_ACCEPTED' ? 'ACCEPTED' : 'REJECTED',
-                    name: stage1.changedByName || null,
-                    at: stage1.changedAt,
-                    remarks: stage1.rejectionReason || stage1.remarks || null,
-                }
+                      status: stage1.toStatus === "ACCOUNTS_FORM_ACCEPTED" ? "ACCEPTED" : "REJECTED",
+                      name: stage1.changedByName || null,
+                      at: stage1.changedAt,
+                      remarks: stage1.rejectionReason || stage1.remarks || null,
+                  }
                 : null,
         };
     }
 
     async actOnBgApproval(instrumentId: number, user: any, body: { status?: string; remarks?: string }) {
-        const action = String(body?.status || '').toUpperCase();
-        if (!['APPROVED', 'REJECTED', 'INCOMPLETE'].includes(action)) {
-            throw new BadRequestException('status must be APPROVED, REJECTED or INCOMPLETE');
+        const action = String(body?.status || "").toUpperCase();
+        if (!["APPROVED", "REJECTED", "INCOMPLETE"].includes(action)) {
+            throw new BadRequestException("status must be APPROVED, REJECTED or INCOMPLETE");
         }
 
-        const remarks = String(body?.remarks ?? '').trim();
+        const remarks = String(body?.remarks ?? "").trim();
 
         const [result] = await this.db
             .select({
@@ -2945,10 +2688,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .where(and(
-                eq(paymentInstruments.id, instrumentId),
-                eq(paymentInstruments.instrumentType, 'BG'),
-            ))
+            .where(and(eq(paymentInstruments.id, instrumentId), eq(paymentInstruments.instrumentType, "BG")))
             .limit(1);
 
         if (!result?.instrument || !result.request) {
@@ -2958,12 +2698,10 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const actor = await this.getApprovalActor(user);
         const approvalTeam = await this.resolveBgApprovalTeam(result.request);
         const isAdmin = this.isApprovalAdmin(actor.roleName);
-        const isTeamLeader = actor.roleName === 'Team Leader'
-            && approvalTeam !== null
-            && Number(actor.team) === Number(approvalTeam);
+        const isTeamLeader = actor.roleName === "Team Leader" && approvalTeam !== null && Number(actor.team) === Number(approvalTeam);
 
         if (!isAdmin && !isTeamLeader) {
-            throw new ForbiddenException('Only the Team Leader of this request can approve it');
+            throw new ForbiddenException("Only the Team Leader of this request can approve it");
         }
 
         const decidedAt = new Date();
@@ -2971,37 +2709,32 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             tlApprovalStatus: action,
             tlApprovedBy: actor.id,
             tlApprovedAt: decidedAt,
-            tlApprovalRemarks: action === 'APPROVED' ? (remarks || null) : null,
-            tlRejectedRemarks: action === 'REJECTED' ? remarks : null,
-            tlIncompleteRemarks: action === 'INCOMPLETE' ? remarks : null,
+            tlApprovalRemarks: action === "APPROVED" ? remarks || null : null,
+            tlRejectedRemarks: action === "REJECTED" ? remarks : null,
+            tlIncompleteRemarks: action === "INCOMPLETE" ? remarks : null,
             updatedAt: decidedAt,
         };
 
-        await this.db
-            .update(instrumentBgDetails)
-            .set(update)
-            .where(eq(instrumentBgDetails.instrumentId, instrumentId));
+        await this.db.update(instrumentBgDetails).set(update).where(eq(instrumentBgDetails.instrumentId, instrumentId));
 
-        if (action === 'APPROVED') {
+        if (action === "APPROVED") {
             try {
                 await this.paymentRequestsNotificationService.sendPaymentInstrumentEmail(
                     instrumentId,
-                    'BG',
+                    "BG",
                     result.request.purpose,
                     result.request.tenderId,
                     null,
-                    result.request.requestedBy ?? 0,
+                    result.request.requestedBy ?? 0
                 );
             } catch (error) {
-                this.logger.error(
-                    `Failed to send BG request mail after approval for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
-                );
+                this.logger.error(`Failed to send BG request mail after approval for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`);
             }
             await this.operationNotification.notifyBgApproved(instrumentId, {
                 actorName: actor.name,
                 remarks,
             });
-        } else if (action === 'REJECTED') {
+        } else if (action === "REJECTED") {
             await this.operationNotification.notifyBgRejected(instrumentId, {
                 actorName: actor.name,
                 remarks,
@@ -3028,10 +2761,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
-            .where(and(
-                eq(paymentInstruments.id, instrumentId),
-                eq(paymentInstruments.instrumentType, 'BG'),
-            ))
+            .where(and(eq(paymentInstruments.id, instrumentId), eq(paymentInstruments.instrumentType, "BG")))
             .limit(1);
 
         if (!result?.instrument || !result.request) {
@@ -3042,18 +2772,16 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         const approvalTeam = await this.resolveBgApprovalTeam(result.request);
         const isAdmin = this.isApprovalAdmin(actor.roleName);
         const isRequester = Number(result.request.requestedBy) === Number(actor.id);
-        const isTeamLeader = actor.roleName === 'Team Leader'
-            && approvalTeam !== null
-            && Number(actor.team) === Number(approvalTeam);
+        const isTeamLeader = actor.roleName === "Team Leader" && approvalTeam !== null && Number(actor.team) === Number(approvalTeam);
 
         if (!isAdmin && !isRequester && !isTeamLeader) {
-            throw new ForbiddenException('Only the requester or Team Leader can resubmit this request');
+            throw new ForbiddenException("Only the requester or Team Leader can resubmit this request");
         }
 
         await this.db
             .update(instrumentBgDetails)
             .set({
-                tlApprovalStatus: 'PENDING',
+                tlApprovalStatus: "PENDING",
                 tlApprovalRemarks: null,
                 tlRejectedRemarks: null,
                 tlIncompleteRemarks: null,
@@ -3065,11 +2793,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
 
         await this.operationNotification.notifyBgCreated(instrumentId);
 
-        return { instrumentId, requestId: result.request.id, tlApprovalStatus: 'PENDING' };
+        return { instrumentId, requestId: result.request.id, tlApprovalStatus: "PENDING" };
     }
 
     async getById(id: number) {
-        const tlApprover = alias(users, 'bg_tl_approver');
+        const tlApprover = alias(users, "bg_tl_approver");
         const [result] = await this.db
             .select({
                 // Payment Instrument fields
@@ -3212,18 +2940,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0)
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .leftJoin(tlApprover, eq(tlApprover.id, instrumentBgDetails.tlApprovedBy))
-            .where(and(
-                eq(paymentRequests.id, id),
-                eq(paymentInstruments.instrumentType, 'BG'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentRequests.id, id), eq(paymentInstruments.instrumentType, "BG"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -3351,17 +3072,10 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-            .leftJoin(tenderInfos, and(
-                eq(tenderInfos.id, paymentRequests.tenderId),
-                ne(paymentRequests.tenderId, 0)
-            ))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentInstruments.id, id),
-                eq(paymentInstruments.instrumentType, 'BG'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentInstruments.id, id), eq(paymentInstruments.instrumentType, "BG"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -3389,19 +3103,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         if (result.reqNo) {
             const courierId = Number(result.reqNo);
             if (!isNaN(courierId)) {
-                const [courier] = await this.db
-                    .select()
-                    .from(couriers)
-                    .where(eq(couriers.id, courierId))
-                    .limit(1);
+                const [courier] = await this.db.select().from(couriers).where(eq(couriers.id, courierId)).limit(1);
                 if (courier) {
                     let empFromName: string | null = null;
                     if (courier.empFrom) {
-                        const [sender] = await this.db
-                            .select({ name: users.name })
-                            .from(users)
-                            .where(eq(users.id, courier.empFrom))
-                            .limit(1);
+                        const [sender] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, courier.empFrom)).limit(1);
                         empFromName = sender?.name ?? null;
                     }
                     courierDetails = {
@@ -3429,30 +3135,27 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         // payment_instruments.courier_address_json; the shared couriers row is
         // only a fallback for older records.
         const rawJson = result.courierAddressJson;
-        const jsonDocs = rawJson !== null && typeof rawJson === 'object' && 'docs' in rawJson
-            ? (rawJson as { docs?: unknown }).docs
-            : undefined;
-        const fallbackDocs = this.parseStringArray(
-            courierDetails?.courierDocs ?? null
-        );
-        courierDocs = Array.isArray(jsonDocs) && jsonDocs.length > 0
-            ? jsonDocs.filter((d): d is string => typeof d === 'string')
-            : (fallbackDocs ?? []);
+        const jsonDocs = rawJson !== null && typeof rawJson === "object" && "docs" in rawJson ? (rawJson as { docs?: unknown }).docs : undefined;
+        const fallbackDocs = this.parseStringArray(courierDetails?.courierDocs ?? null);
+        courierDocs = Array.isArray(jsonDocs) && jsonDocs.length > 0 ? jsonDocs.filter((d): d is string => typeof d === "string") : (fallbackDocs ?? []);
 
         const currentStep = Number(result.action ?? 0);
         const hasAccountsForm1Data = currentStep >= 1;
         const hasAccountsForm2Data = currentStep >= 2;
         const hasAccountsForm3Data = currentStep >= 3;
-        const hasExtensionData = !!(result.extendedAmount || result.extendedValidityDate
-            || result.extendedClaimExpiryDate || result.extendedBankName
-            || result.newStampChargeDeducted) || this.hasFileValue(result.extensionLetterPath);
-        const hasExtensionModification = !!(result.extendedAmount || result.extendedValidityDate
-            || result.extendedClaimExpiryDate || result.extendedBankName || result.newStampChargeDeducted);
-        const hasReturnedData = !!(result.docketNo || result.courierNo)
-            || this.hasFileValue(result.docketSlip);
-        const hasRequestCancellationData = !!(result.coveringLetter || result.cancelRemark)
-            || this.hasFileValue(result.stampCoveringLetter)
-            || this.hasFileValue(result.cancellationLetterPath);
+        const hasExtensionData =
+            !!(result.extendedAmount || result.extendedValidityDate || result.extendedClaimExpiryDate || result.extendedBankName || result.newStampChargeDeducted) ||
+            this.hasFileValue(result.extensionLetterPath);
+        const hasExtensionModification = !!(
+            result.extendedAmount ||
+            result.extendedValidityDate ||
+            result.extendedClaimExpiryDate ||
+            result.extendedBankName ||
+            result.newStampChargeDeducted
+        );
+        const hasReturnedData = !!(result.docketNo || result.courierNo) || this.hasFileValue(result.docketSlip);
+        const hasRequestCancellationData =
+            !!(result.coveringLetter || result.cancelRemark) || this.hasFileValue(result.stampCoveringLetter) || this.hasFileValue(result.cancellationLetterPath);
         const hasBgCancellationData = this.hasFileValue(result.cancellConfirm);
         const hasFdrCancellationData = !!(result.bgFdrCancelDate || result.bgFdrCancelAmount);
 
@@ -3604,10 +3307,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 createdAt: followUps.createdAt,
             })
             .from(followUps)
-            .where(and(
-                eq(followUps.emdId, instrumentId),
-                isNull(followUps.deletedAt)
-            ))
+            .where(and(eq(followUps.emdId, instrumentId), isNull(followUps.deletedAt)))
             .orderBy(desc(followUps.createdAt))
             .limit(1);
 
@@ -3631,7 +3331,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             organisationName: result.partyName,
             area: result.area,
             amount: result.amount ? Number(result.amount) : null,
-            contacts: contactRows.map((contact) => ({
+            contacts: contactRows.map(contact => ({
                 name: contact.name,
                 email: contact.email,
                 phone: contact.phone,

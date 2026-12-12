@@ -68,13 +68,10 @@ export function VendorSellerSection<T extends SellerFormValues>({
                 name: g.gstNo || "No GSTIN",
                 description: [g.gstState, g.address].filter(Boolean).join(" - ") || undefined,
             })),
-        [sellerGsts],
+        [sellerGsts]
     );
 
-    const sellerPersonOptions = useMemo(
-        () => sellerPersons.map(p => ({ id: String(p.id), name: p.name || "Unnamed person" })),
-        [sellerPersons],
-    );
+    const sellerPersonOptions = useMemo(() => sellerPersons.map(p => ({ id: String(p.id), name: p.name || "Unnamed person" })), [sellerPersons]);
 
     // Org selection fills the organisation-owned fields. The GST selection owns
     // the address and GST number, so those are never written here.
@@ -142,12 +139,7 @@ export function VendorSellerSection<T extends SellerFormValues>({
                         </FieldWrapper>
                         <FieldWrapper control={form.control} name={"sellerMsmeNo" as never} label="MSME Number">
                             {field => (
-                                <Input
-                                    {...field}
-                                    placeholder="e.g. UDYAM-XX-00-0000000"
-                                    className="font-mono"
-                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                />
+                                <Input {...field} placeholder="e.g. UDYAM-XX-00-0000000" className="font-mono" onChange={e => field.onChange(e.target.value.toUpperCase())} />
                             )}
                         </FieldWrapper>
                         <FieldWrapper
@@ -161,12 +153,7 @@ export function VendorSellerSection<T extends SellerFormValues>({
                             }
                         >
                             {field => (
-                                <Input
-                                    {...field}
-                                    placeholder="e.g. U74999KA2020PTC123456"
-                                    className="font-mono"
-                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                />
+                                <Input {...field} placeholder="e.g. U74999KA2020PTC123456" className="font-mono" onChange={e => field.onChange(e.target.value.toUpperCase())} />
                             )}
                         </FieldWrapper>
                     </div>
@@ -208,13 +195,7 @@ export function VendorSellerSection<T extends SellerFormValues>({
                         </FieldWrapper>
                         <FieldWrapper control={form.control} name={"sellerPanNo" as never} label="PAN Number">
                             {field => (
-                                <Input
-                                    {...field}
-                                    placeholder="e.g. ABCDE1234F"
-                                    className="font-mono"
-                                    maxLength={10}
-                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                />
+                                <Input {...field} placeholder="e.g. ABCDE1234F" className="font-mono" maxLength={10} onChange={e => field.onChange(e.target.value.toUpperCase())} />
                             )}
                         </FieldWrapper>
                         <div className="md:col-span-2">

@@ -1,7 +1,7 @@
 // web/src/app/providers/AuthProvider.tsx
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { AuthProvider as AuthContextProvider } from '@/contexts/AuthContext';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import { AuthProvider as AuthContextProvider } from "@/contexts/AuthContext";
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -20,9 +20,7 @@ interface ProvidersProps {
 export function Providers({ children }: ProvidersProps) {
     return (
         <QueryClientProvider client={queryClient}>
-            <AuthContextProvider>
-                {children}
-            </AuthContextProvider>
+            <AuthContextProvider>{children}</AuthContextProvider>
             <ReactQueryDevtools initialIsOpen={false} />
         </QueryClientProvider>
     );
@@ -30,9 +28,5 @@ export function Providers({ children }: ProvidersProps) {
 
 // If you have a separate AuthProvider component, simplify it:
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    return (
-        <AuthContextProvider>
-            {children}
-        </AuthContextProvider>
-    );
+    return <AuthContextProvider>{children}</AuthContextProvider>;
 }

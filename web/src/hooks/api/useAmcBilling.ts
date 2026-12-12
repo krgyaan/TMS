@@ -29,8 +29,7 @@ export const useAmcBilling = (id: number) => {
 export const useAddInvoices = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, paths }: { id: number; paths: string[] }) =>
-            amcBillingService.addInvoices(id, paths),
+        mutationFn: ({ id, paths }: { id: number; paths: string[] }) => amcBillingService.addInvoices(id, paths),
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.lists() });
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.detail(variables.id) });
@@ -43,8 +42,7 @@ export const useAddInvoices = () => {
 export const useAddReceipts = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, paths }: { id: number; paths: string[] }) =>
-            amcBillingService.addReceipts(id, paths),
+        mutationFn: ({ id, paths }: { id: number; paths: string[] }) => amcBillingService.addReceipts(id, paths),
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.lists() });
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.detail(variables.id) });
@@ -57,8 +55,7 @@ export const useAddReceipts = () => {
 export const useRemoveInvoice = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, index }: { id: number; index: number }) =>
-            amcBillingService.removeInvoice(id, index),
+        mutationFn: ({ id, index }: { id: number; index: number }) => amcBillingService.removeInvoice(id, index),
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.lists() });
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.detail(variables.id) });
@@ -71,8 +68,7 @@ export const useRemoveInvoice = () => {
 export const useRemoveReceipt = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, index }: { id: number; index: number }) =>
-            amcBillingService.removeReceipt(id, index),
+        mutationFn: ({ id, index }: { id: number; index: number }) => amcBillingService.removeReceipt(id, index),
         onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.lists() });
             queryClient.invalidateQueries({ queryKey: amcBillingKeys.detail(variables.id) });

@@ -156,7 +156,7 @@ export const navMain: NavGroup[] = [
             { title: "Onboarding", url: paths.hrms.onboardingDashboard, permission: "hrms.admin" },
             { title: "Induction", url: paths.hrms.inductionDashboard, permission: "hrms.admin" },
             { title: "Assets", url: "/hrms/admin/assets", permission: "hrms.admin" },
-            { title: "Training", url: "/hrms/training", permission: "hrms.admin"},
+            { title: "Training", url: "/hrms/training", permission: "hrms.admin" },
             { title: "Complaints", url: paths.hrms.complaints.list, permission: "hrms.admin" },
             { title: "Office Inventory", url: paths.hrms.officeInventory, permission: "hrms.office-inventory" },
             // { title: "Probation", url: "", permission: "hrms.admin" },
@@ -183,7 +183,7 @@ export const navMain: NavGroup[] = [
             { title: "Lead Types", url: paths.master.leadTypes, permission: "master.lead-types" },
             { title: "TQ Types", url: paths.master.tqTypes, permission: "master.tq-types" },
             { title: "Loan Parties", url: paths.master.loanParties, permission: "master.loan-parties" },
-            { title: "Circulars" , url: paths.master.circulars, permission: "master.circulars"},
+            { title: "Circulars", url: paths.master.circulars, permission: "master.circulars" },
         ],
     },
     {

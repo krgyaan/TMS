@@ -127,14 +127,11 @@ const GoogleLoginCallback = () => {
                 setTimeout(() => {
                     navigate(redirectTo, { replace: true });
                 }, 500);
-
             } catch (err) {
                 console.error("❌ Google callback failed:", err);
 
                 const errorData =
-                    err && typeof err === "object" && "response" in err
-                        ? (err as { response?: { data?: { errorCode?: string; email?: string } } }).response?.data
-                        : undefined;
+                    err && typeof err === "object" && "response" in err ? (err as { response?: { data?: { errorCode?: string; email?: string } } }).response?.data : undefined;
                 if (errorData?.errorCode === "NO_ACCOUNT_FOUND") {
                     const email = errorData?.email ?? "";
                     const signupUrl = email ? `/sign-up?email=${encodeURIComponent(email)}` : "/sign-up";
@@ -145,9 +142,7 @@ const GoogleLoginCallback = () => {
                     return;
                 }
 
-                const errorMessage = err instanceof Error
-                    ? err.message
-                    : "Failed to complete Google sign-in";
+                const errorMessage = err instanceof Error ? err.message : "Failed to complete Google sign-in";
 
                 setError(errorMessage);
                 setMessage("");

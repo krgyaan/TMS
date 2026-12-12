@@ -1,30 +1,28 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { tenderResultService } from '@/services/api/tender-result.service';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenderResultService } from "@/services/api/tender-result.service";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 import type {
     ResultDashboardResponse,
     ResultDashboardRow,
     ResultDashboardCounts,
     TenderResult,
     ResultDashboardFilters,
-} from '@/modules/tendering/results/helpers/tenderResult.types';
-import type { PaginatedResult } from '@/types/api.types';
+} from "@/modules/tendering/results/helpers/tenderResult.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const tenderResultKey = {
-    all: ['tender-results'] as const,
-    lists: () => [...tenderResultKey.all, 'list'] as const,
+    all: ["tender-results"] as const,
+    lists: () => [...tenderResultKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...tenderResultKey.lists(), { filters }] as const,
-    details: () => [...tenderResultKey.all, 'detail'] as const,
+    details: () => [...tenderResultKey.all, "detail"] as const,
     detail: (id: number) => [...tenderResultKey.details(), id] as const,
-    byTender: (tenderId: number) => [...tenderResultKey.all, 'by-tender', tenderId] as const,
-    counts: () => [...tenderResultKey.all, 'counts'] as const,
+    byTender: (tenderId: number) => [...tenderResultKey.all, "by-tender", tenderId] as const,
+    counts: () => [...tenderResultKey.all, "counts"] as const,
 };
 
-export const useResultDashboard = (
-    filters?: ResultDashboardFilters
-) => {
+export const useResultDashboard = (filters?: ResultDashboardFilters) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
 
@@ -51,8 +49,8 @@ export const useResultDashboard = (
             const result = await tenderResultService.getAll(params);
             return result;
         },
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -110,8 +108,7 @@ export const useUploadResult = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ tenderId, data }: { tenderId: number; data: any }) =>
-            tenderResultService.uploadResultByTenderId(tenderId, data),
+        mutationFn: ({ tenderId, data }: { tenderId: number; data: any }) => tenderResultService.uploadResultByTenderId(tenderId, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: tenderResultKey.lists() });
             queryClient.invalidateQueries({ queryKey: tenderResultKey.byTender(variables.tenderId) });
@@ -124,11 +121,11 @@ export const useUploadResult = () => {
     });
 };
 
-export const uploadChangeStatusResult= () => {
+export const uploadChangeStatusResult = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({tenderId, data} : {tenderId: number, data: any}) => tenderResultService.uploadChangeStatusResult(tenderId, data),
+        mutationFn: ({ tenderId, data }: { tenderId: number; data: any }) => tenderResultService.uploadChangeStatusResult(tenderId, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: tenderResultKey.lists() });
             queryClient.invalidateQueries({ queryKey: tenderResultKey.byTender(variables.tenderId) });
@@ -138,7 +135,7 @@ export const uploadChangeStatusResult= () => {
         onError: error => {
             toast.error(handleQueryError(error));
         },
-    })
-}
+    });
+};
 
 export type { ResultDashboardRow, ResultDashboardCounts, ResultDashboardResponse };

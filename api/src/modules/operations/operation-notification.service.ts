@@ -1,1465 +1,1363 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, ne } from 'drizzle-orm';
-import { DRIZZLE } from '../../db/database.module';
-import type { DbInstance } from '../../db';
-import { users } from '../../db/schemas/';
-import { projects } from '../../db/schemas/master/projects.schema';
-import { teams } from '../../db/schemas/master/teams.schema';
-import { instrumentBgDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
-import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
-import { OpenwaService } from '../../openwa/openwa.service';
-import { GROUPS, resolveTeamPoGroup } from '../../config/groups';
-import { WhatsappJidResolver } from '../notifications/helpers/whatsapp-jid.resolver';
-import { PublicLinkService } from '../public-notifications/public-link.service';
-import type { VendorSendInput } from './vendor-dispatch/vendor-dispatch.types';
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { and, eq, ne } from "drizzle-orm";
+import { DRIZZLE } from "../../db/database.module";
+import type { DbInstance } from "../../db";
+import { users } from "../../db/schemas/";
+import { projects } from "../../db/schemas/master/projects.schema";
+import { teams } from "../../db/schemas/master/teams.schema";
+import { instrumentBgDetails, paymentInstruments, paymentRequests } from "../../db/schemas/tendering/payment-requests.schema";
+import { tenderInfos } from "../../db/schemas/tendering/tenders.schema";
+import { OpenwaService } from "../../openwa/openwa.service";
+import { GROUPS, resolveTeamPoGroup } from "../../config/groups";
+import { WhatsappJidResolver } from "../notifications/helpers/whatsapp-jid.resolver";
+import { PublicLinkService } from "../public-notifications/public-link.service";
+import type { VendorSendInput } from "./vendor-dispatch/vendor-dispatch.types";
 
 // Accounts approver (Sunil) tagged when a TL approves a PO / WO
 const ACCOUNTS_APPROVER_USER_ID = 42;
-const ACCOUNTS_APPROVER_FALLBACK_JID = '917042977096@c.us';
+const ACCOUNTS_APPROVER_FALLBACK_JID = "917042977096@c.us";
 
 const BG_PURPOSE_LABELS: Record<string, string> = {
-  ADVANCE_PAYMENT: 'Advance Payment',
-  SECURITY_DEPOSIT: 'Security Deposit',
-  SECURITY: 'Security Deposit',
-  SECURITY_BOND_DEPOSIT: 'Security Bond/Deposit',
-  COUNTER_GUARANTEE: 'Counter Guarantee',
-  FINANCIAL: 'Financial',
-  PERFORMANCE: 'Performance BG',
-  PERFORMANCE_BG: 'Performance BG',
+    ADVANCE_PAYMENT: "Advance Payment",
+    SECURITY_DEPOSIT: "Security Deposit",
+    SECURITY: "Security Deposit",
+    SECURITY_BOND_DEPOSIT: "Security Bond/Deposit",
+    COUNTER_GUARANTEE: "Counter Guarantee",
+    FINANCIAL: "Financial",
+    PERFORMANCE: "Performance BG",
+    PERFORMANCE_BG: "Performance BG",
 };
 
 const formatBgPurposeLabel = (value?: string | null): string => {
-  const raw = value?.trim();
-  if (!raw) return 'N/A';
-  return BG_PURPOSE_LABELS[raw.toUpperCase()] ?? raw;
+    const raw = value?.trim();
+    if (!raw) return "N/A";
+    return BG_PURPOSE_LABELS[raw.toUpperCase()] ?? raw;
 };
 
-
 export interface PaymentRequestNotificationData {
-  requestNo: string;
-  amount: string | number;
-  partyName: string | null;
-  portalLink: string | null;
-  requestedBy: number;
-  category: string;
+    requestNo: string;
+    amount: string | number;
+    partyName: string | null;
+    portalLink: string | null;
+    requestedBy: number;
+    category: string;
 }
 
 export interface PaymentDoneNotificationData {
-  requestNo?: string;
-  amount: string | number;
-  partyName: string | null;
-  portalLink: string | null;
-  utrNumber: string | null;
-  requestedBy: number;
-  category: string;
+    requestNo?: string;
+    amount: string | number;
+    partyName: string | null;
+    portalLink: string | null;
+    utrNumber: string | null;
+    requestedBy: number;
+    category: string;
 }
 
 export interface RejectionNotificationData {
-  requestNo?: string;
-  amount: string | number;
-  partyName: string | null;
-  portalLink: string | null;
-  rejectionReason: string | null;
-  requestedBy: number;
-  category: string;
+    requestNo?: string;
+    amount: string | number;
+    partyName: string | null;
+    portalLink: string | null;
+    rejectionReason: string | null;
+    requestedBy: number;
+    category: string;
 }
 
 export interface MakerDoneNotificationData {
-  requestNo?: string;
-  amount: string | number;
-  partyName: string | null;
-  portalLink: string | null;
-  requestedBy: number;
-  category: string;
+    requestNo?: string;
+    amount: string | number;
+    partyName: string | null;
+    portalLink: string | null;
+    requestedBy: number;
+    category: string;
 }
 
 export interface TlRejectFieldFeedback {
-  field: string;
-  label?: string;
-  remark: string;
+    field: string;
+    label?: string;
+    remark: string;
 }
 
 export interface TlEditFieldFeedback {
-  field: string;
-  label?: string;
-  oldValue: string;
-  newValue: string;
-  remark?: string;
+    field: string;
+    label?: string;
+    oldValue: string;
+    newValue: string;
+    remark?: string;
 }
 
 export interface TlFeedbackPayload {
-  action: 'approve' | 'reject' | 'edit';
-  generalRemark?: string | null;
-  rejectionFields?: TlRejectFieldFeedback[];
-  editFields?: TlEditFieldFeedback[];
-  actedBy?: number;
-  actedAt?: string;
+    action: "approve" | "reject" | "edit";
+    generalRemark?: string | null;
+    rejectionFields?: TlRejectFieldFeedback[];
+    editFields?: TlEditFieldFeedback[];
+    actedBy?: number;
+    actedAt?: string;
 }
 
 export interface SubmitTlApprovalDto {
-  tlStatus: number; // 1 = Approve, 2 = Reject, 3 = Edit Requested
-  tlComment?: string;
-  rejectionFields?: TlRejectFieldFeedback[];
-  editFields?: TlEditFieldFeedback[];
-  /** Only used with tlStatus 1: whether to send the PO/VWO copy to the vendor after Accounts approves. */
-  vendorSend?: VendorSendInput;
+    tlStatus: number; // 1 = Approve, 2 = Reject, 3 = Edit Requested
+    tlComment?: string;
+    rejectionFields?: TlRejectFieldFeedback[];
+    editFields?: TlEditFieldFeedback[];
+    /** Only used with tlStatus 1: whether to send the PO/VWO copy to the vendor after Accounts approves. */
+    vendorSend?: VendorSendInput;
 }
 
 export interface PoCreatedNotificationData {
-  purchaseOrderId?: number;
-  poNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  projectName: string | null;
-  tenderNo?: string | null;
-  tenderName?: string | null;
-  teamId?: number | null;
-  createdBy: number;
+    purchaseOrderId?: number;
+    poNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    projectName: string | null;
+    tenderNo?: string | null;
+    tenderName?: string | null;
+    teamId?: number | null;
+    createdBy: number;
 }
 
 export interface PoTlDecisionNotificationData {
-  purchaseOrderId: number;
-  poNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  projectName: string | null;
-  tdsPercentage?: string | null;
-  amountAfterTds?: string | null;
-  tlStatus: 1 | 2 | 3;
-  tlComment: string | null;
-  rejectionFields?: TlRejectFieldFeedback[];
-  editFields?: TlEditFieldFeedback[];
-  actedBy: number;
-  createdBy: number | null;
-  teamId: number | null;
+    purchaseOrderId: number;
+    poNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    projectName: string | null;
+    tdsPercentage?: string | null;
+    amountAfterTds?: string | null;
+    tlStatus: 1 | 2 | 3;
+    tlComment: string | null;
+    rejectionFields?: TlRejectFieldFeedback[];
+    editFields?: TlEditFieldFeedback[];
+    actedBy: number;
+    createdBy: number | null;
+    teamId: number | null;
 }
 
 export interface PoApprovalNotificationData {
-  purchaseOrderId?: number;
-  poNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  tdsPercentage: string | null;
-  amountAfterTds: string | null;
-  approvedBy: number;
+    purchaseOrderId?: number;
+    poNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    tdsPercentage: string | null;
+    amountAfterTds: string | null;
+    approvedBy: number;
 }
 
 export interface PoRejectedNotificationData {
-  purchaseOrderId?: number;
-  poNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  remark: string | null;
-  rejectedBy: number;
+    purchaseOrderId?: number;
+    poNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    remark: string | null;
+    rejectedBy: number;
 }
 
 export interface PoUpdatedNotificationData {
-  purchaseOrderId?: number;
-  poNumber: string;
-  sellerName: string | null;
-  projectName?: string | null;
-  grandTotal?: string | number;
-  teamId?: number | null;
-  updatedBy: number;
+    purchaseOrderId?: number;
+    poNumber: string;
+    sellerName: string | null;
+    projectName?: string | null;
+    grandTotal?: string | number;
+    teamId?: number | null;
+    updatedBy: number;
 }
 
 export interface VwoCreatedNotificationData {
-  vendorWorkOrderId?: number;
-  woNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  projectName: string | null;
-  tenderNo?: string | null;
-  tenderName?: string | null;
-  teamId?: number | null;
-  createdBy: number;
+    vendorWorkOrderId?: number;
+    woNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    projectName: string | null;
+    tenderNo?: string | null;
+    tenderName?: string | null;
+    teamId?: number | null;
+    createdBy: number;
 }
 
 export interface VwoTlDecisionNotificationData {
-  vendorWorkOrderId: number;
-  woNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  projectName: string | null;
-  tdsPercentage?: string | null;
-  amountAfterTds?: string | null;
-  tlStatus: 1 | 2 | 3;
-  tlComment: string | null;
-  rejectionFields?: TlRejectFieldFeedback[];
-  editFields?: TlEditFieldFeedback[];
-  actedBy: number;
-  createdBy: number | null;
-  teamId: number | null;
+    vendorWorkOrderId: number;
+    woNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    projectName: string | null;
+    tdsPercentage?: string | null;
+    amountAfterTds?: string | null;
+    tlStatus: 1 | 2 | 3;
+    tlComment: string | null;
+    rejectionFields?: TlRejectFieldFeedback[];
+    editFields?: TlEditFieldFeedback[];
+    actedBy: number;
+    createdBy: number | null;
+    teamId: number | null;
 }
 
 export interface VwoApprovalNotificationData {
-  vendorWorkOrderId?: number;
-  woNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  tdsPercentage: string | null;
-  amountAfterTds: string | null;
-  approvedBy: number;
+    vendorWorkOrderId?: number;
+    woNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    tdsPercentage: string | null;
+    amountAfterTds: string | null;
+    approvedBy: number;
 }
 
 export interface VwoRejectedNotificationData {
-  vendorWorkOrderId?: number;
-  woNumber: string;
-  sellerName: string | null;
-  grandTotal: string | number;
-  remark: string | null;
-  rejectedBy: number;
+    vendorWorkOrderId?: number;
+    woNumber: string;
+    sellerName: string | null;
+    grandTotal: string | number;
+    remark: string | null;
+    rejectedBy: number;
 }
 
 export interface VwoUpdatedNotificationData {
-  vendorWorkOrderId?: number;
-  woNumber: string;
-  sellerName: string | null;
-  projectName?: string | null;
-  grandTotal?: string | number | null;
-  teamId?: number | null;
-  updatedBy: number;
+    vendorWorkOrderId?: number;
+    woNumber: string;
+    sellerName: string | null;
+    projectName?: string | null;
+    grandTotal?: string | number | null;
+    teamId?: number | null;
+    updatedBy: number;
 }
 
 export interface WoBasicDetailsCreatedData {
-  woBasicDetailId: number;
-  organizationName: string | null;
-  projectName: string | null;
-  projectCode: string | null;
-  woValuePreGst: string | null;
-  actorName?: string | null;
-  teamMemberName?: string | null;
+    woBasicDetailId: number;
+    organizationName: string | null;
+    projectName: string | null;
+    projectCode: string | null;
+    woValuePreGst: string | null;
+    actorName?: string | null;
+    teamMemberName?: string | null;
 }
 
 export interface WoBasicDetailsUpdatedData extends WoBasicDetailsCreatedData {}
 
 export interface WoBasicDetailsRevisedData extends WoBasicDetailsCreatedData {
-  revisionNumber: number;
-  revisionNotes?: string | null;
+    revisionNumber: number;
+    revisionNotes?: string | null;
 }
 
 @Injectable()
 export class OperationNotificationService {
-  private readonly logger = new Logger(OperationNotificationService.name);
+    private readonly logger = new Logger(OperationNotificationService.name);
 
-  private readonly OPEN_CATEGORIES = new Set([
-    'imprest', 'communication', 'courier', 'insurance', 'software',
-    'office_expenses', 'printing_stationary', 'office_maintenance',
-    'portal_renewal_charges', 'professional_charges', 'od_ac_interest',
-    'asset_purchase', 'po', 'vwo', 'others', 'gem_charges',
-    'registration_charges', 'pop_charges', 'bank_charges', 'diwali_gift_expenses',
-    'inventory_purchase', 'dd', 'bt', 'pop', 'bg', 'sb', 'fdr',
-    'sd_vendor', 'sd_landlord', 'emd', 'EMD', 'Tender Fee', 'Processing Fee',
-  ]);
+    private readonly OPEN_CATEGORIES = new Set([
+        "imprest",
+        "communication",
+        "courier",
+        "insurance",
+        "software",
+        "office_expenses",
+        "printing_stationary",
+        "office_maintenance",
+        "portal_renewal_charges",
+        "professional_charges",
+        "od_ac_interest",
+        "asset_purchase",
+        "po",
+        "vwo",
+        "others",
+        "gem_charges",
+        "registration_charges",
+        "pop_charges",
+        "bank_charges",
+        "diwali_gift_expenses",
+        "inventory_purchase",
+        "dd",
+        "bt",
+        "pop",
+        "bg",
+        "sb",
+        "fdr",
+        "sd_vendor",
+        "sd_landlord",
+        "emd",
+        "EMD",
+        "Tender Fee",
+        "Processing Fee",
+    ]);
 
-  private readonly CATEGORY_LABELS: Record<string, string> = {
-    upload_invoice: 'Upload Invoice',
-    new_pi: 'New PI',
-    po: 'PO',
-    vwo: 'Work Order (V)',
-    others: 'Imprest',
-    imprest: 'Imprest',
-    fixed: 'Fixed',
-    loan_return: 'Loan Repayment/Return',
-    own_bank: 'Own Bank',
-    capital_asset_purchase: 'Capital/Asset Purchase',
-    communication: 'Communication',
-    courier: 'Courier',
-    electricity: 'Electricity',
-    rent: 'Rent',
-    emi: 'EMI',
-    salary: 'Salary',
-    software: 'Software',
-    office_expenses: 'Office Expenses',
-    od_ac_interest: 'OD A/C Interest',
-    printing_stationary: 'Printing & Stationary',
-    office_maintenance: 'Office Maintenance',
-    related_party: 'Related Party',
-    nbfc_oc_acc: 'NBFC OC Account',
-    nbfc_od_acc: 'NBFC OD Account',
-    loan_principal_return: 'Loan Principal Return',
-    AU_5242: 'AU Current Account (AU_5242)',
-    AU_5180: 'AU Inflow Account (AU_5180)',
-    AU_5190: 'AU Expenses Account (AU_5190)',
-    AU_8316: 'AU Outflow Account (AU_8316)',
-    AU_9589: 'AU EMD Account (AU_9589)',
-    AU_9284: 'AU Cash Reserve Account (AU_9284)',
-    amex_cc: 'Amex Company Credit Card',
-    investment: 'Investment',
-    asset_purchase: 'Asset Purchase',
-    portal_renewal_charges: 'Portal Renewal Charges',
-    professional_charges: 'Professional Charges',
-    insurance: 'Insurance',
-    YES_BANK_2011: 'Yes Bank Inflow Account (2011)',
-    YES_BANK_0771: 'Yes Bank (0771)',
-    inventory_purchase: 'Inventory Purchase',
-    gem_charges: 'GeM Charges',
-    registration_charges: 'Registration Charges',
-    pop_charges: 'POP Charges',
-    bank_charges: 'Bank Charges',
-    cc_ac_interest: 'CC A/C Interest',
-    esi: 'ESI',
-    pf: 'PF',
-    gst: 'GST',
-    tds: 'TDS',
-    income_tax: 'Income Tax',
-    diwali_gift_expenses: 'Diwali/Gift Expenses',
-    dd: 'Demand Draft',
-    bt: 'Bank Transfer',
-    pop: 'Pay On Portal',
-    bg: 'Bank Guarantee',
-    sb: 'Surity Bond',
-    fdr: 'Fixed Deposit Receipt',
-    sd_vendor: 'Security Deposit - Vendor',
-    sd_landlord: 'Security Deposit - Landlord',
-    emd: 'EMD',
-    EMD: 'EMD',
-    'Tender Fee': 'Tender Fee',
-    'Processing Fee': 'Processing Fee',
-  };
+    private readonly CATEGORY_LABELS: Record<string, string> = {
+        upload_invoice: "Upload Invoice",
+        new_pi: "New PI",
+        po: "PO",
+        vwo: "Work Order (V)",
+        others: "Imprest",
+        imprest: "Imprest",
+        fixed: "Fixed",
+        loan_return: "Loan Repayment/Return",
+        own_bank: "Own Bank",
+        capital_asset_purchase: "Capital/Asset Purchase",
+        communication: "Communication",
+        courier: "Courier",
+        electricity: "Electricity",
+        rent: "Rent",
+        emi: "EMI",
+        salary: "Salary",
+        software: "Software",
+        office_expenses: "Office Expenses",
+        od_ac_interest: "OD A/C Interest",
+        printing_stationary: "Printing & Stationary",
+        office_maintenance: "Office Maintenance",
+        related_party: "Related Party",
+        nbfc_oc_acc: "NBFC OC Account",
+        nbfc_od_acc: "NBFC OD Account",
+        loan_principal_return: "Loan Principal Return",
+        AU_5242: "AU Current Account (AU_5242)",
+        AU_5180: "AU Inflow Account (AU_5180)",
+        AU_5190: "AU Expenses Account (AU_5190)",
+        AU_8316: "AU Outflow Account (AU_8316)",
+        AU_9589: "AU EMD Account (AU_9589)",
+        AU_9284: "AU Cash Reserve Account (AU_9284)",
+        amex_cc: "Amex Company Credit Card",
+        investment: "Investment",
+        asset_purchase: "Asset Purchase",
+        portal_renewal_charges: "Portal Renewal Charges",
+        professional_charges: "Professional Charges",
+        insurance: "Insurance",
+        YES_BANK_2011: "Yes Bank Inflow Account (2011)",
+        YES_BANK_0771: "Yes Bank (0771)",
+        inventory_purchase: "Inventory Purchase",
+        gem_charges: "GeM Charges",
+        registration_charges: "Registration Charges",
+        pop_charges: "POP Charges",
+        bank_charges: "Bank Charges",
+        cc_ac_interest: "CC A/C Interest",
+        esi: "ESI",
+        pf: "PF",
+        gst: "GST",
+        tds: "TDS",
+        income_tax: "Income Tax",
+        diwali_gift_expenses: "Diwali/Gift Expenses",
+        dd: "Demand Draft",
+        bt: "Bank Transfer",
+        pop: "Pay On Portal",
+        bg: "Bank Guarantee",
+        sb: "Surity Bond",
+        fdr: "Fixed Deposit Receipt",
+        sd_vendor: "Security Deposit - Vendor",
+        sd_landlord: "Security Deposit - Landlord",
+        emd: "EMD",
+        EMD: "EMD",
+        "Tender Fee": "Tender Fee",
+        "Processing Fee": "Processing Fee",
+    };
 
-  private readonly USER_RESTRICTED_CATEGORIES: Record<string, number[]> = {
-    salary: [7, 21, 26],
-    related_party: [7, 21, 26],
-    investment: [7, 21, 26],
-  };
+    private readonly USER_RESTRICTED_CATEGORIES: Record<string, number[]> = {
+        salary: [7, 21, 26],
+        related_party: [7, 21, 26],
+        investment: [7, 21, 26],
+    };
 
-  private readonly TEAM5_CATEGORIES = new Set([
-    'electricity', 'rent', 'emi', 'nbfc_oc_acc', 'loan_principal_return',
-    'AU_5242', 'AU_5180', 'AU_5190', 'AU_8316', 'AU_9589', 'AU_9284',
-    'amex_cc', 'YES_BANK_2011', 'YES_BANK_0771',
-  ]);
+    private readonly TEAM5_CATEGORIES = new Set([
+        "electricity",
+        "rent",
+        "emi",
+        "nbfc_oc_acc",
+        "loan_principal_return",
+        "AU_5242",
+        "AU_5180",
+        "AU_5190",
+        "AU_8316",
+        "AU_9589",
+        "AU_9284",
+        "amex_cc",
+        "YES_BANK_2011",
+        "YES_BANK_0771",
+    ]);
 
-  constructor(
-    private readonly openwa: OpenwaService,
-    @Inject(DRIZZLE) private readonly db: DbInstance,
-    private readonly jidResolver: WhatsappJidResolver,
-    private readonly publicLink: PublicLinkService,
-  ) {}
+    constructor(
+        private readonly openwa: OpenwaService,
+        @Inject(DRIZZLE) private readonly db: DbInstance,
+        private readonly jidResolver: WhatsappJidResolver,
+        private readonly publicLink: PublicLinkService
+    ) {}
 
-  private resolveTargets(category: string): { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' } | null {
-    if (this.OPEN_CATEGORIES.has(category)) {
-      return { type: 'group', group: GROUPS.PAYMENTS };
+    private resolveTargets(category: string): { type: "group"; group: string } | { type: "users"; userIds: number[] } | { type: "accounts_group" } | null {
+        if (this.OPEN_CATEGORIES.has(category)) {
+            return { type: "group", group: GROUPS.PAYMENTS };
+        }
+        const userIds = this.USER_RESTRICTED_CATEGORIES[category];
+        if (userIds) {
+            return { type: "users", userIds };
+        }
+        if (this.TEAM5_CATEGORIES.has(category)) {
+            return { type: "accounts_group" };
+        }
+        return null;
     }
-    const userIds = this.USER_RESTRICTED_CATEGORIES[category];
-    if (userIds) {
-      return { type: 'users', userIds };
-    }
-    if (this.TEAM5_CATEGORIES.has(category)) {
-      return { type: 'accounts_group' };
-    }
-    return null;
-  }
 
-  private async sendToTargets(
-    text: string,
-    target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' },
-    mentions?: string[],
-  ): Promise<void> {
-    switch (target.type) {
-      case 'group': {
-        if (mentions && mentions.length > 0) {
-          await this.openwa.sendText(target.group, text, mentions);
+    private async sendToTargets(
+        text: string,
+        target: { type: "group"; group: string } | { type: "users"; userIds: number[] } | { type: "accounts_group" },
+        mentions?: string[]
+    ): Promise<void> {
+        switch (target.type) {
+            case "group": {
+                if (mentions && mentions.length > 0) {
+                    await this.openwa.sendText(target.group, text, mentions);
+                } else {
+                    await this.openwa.sendText(target.group, text);
+                }
+                break;
+            }
+            case "users": {
+                const jidPromises = target.userIds.map(id => this.jidResolver.toJid(id));
+                const jids = (await Promise.all(jidPromises)).filter((jid): jid is string => jid !== null);
+                await Promise.all(jids.map(jid => this.openwa.sendText(jid, text)));
+                break;
+            }
+            case "accounts_group": {
+                this.logger.log(`[ACCOUNTS_GROUP] Notification (not sent - no JID configured):\n${text}`);
+                break;
+            }
+        }
+    }
+
+    private labelForCategory(category: string): string {
+        const label = this.CATEGORY_LABELS[category];
+        if (label) {
+            return label;
+        }
+        if (!category) {
+            return "N/A";
+        }
+        return category
+            .split("_")
+            .map(word => (word === word.toUpperCase() && word.length > 1 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+            .join(" ");
+    }
+
+    private async buildText(
+        header: string,
+        data: {
+            amount: string | number;
+            partyName: string | null;
+            portalLink: string | null;
+            category: string;
+            requestNo?: string;
+            utrNumber?: string | null;
+            rejectionReason?: string | null;
+        },
+        userName: string,
+        isPaymentDone: boolean = false,
+        isRejection: boolean = false
+    ): Promise<string> {
+        const lines: string[] = [];
+
+        if (isPaymentDone) {
+            lines.push(`*Payment Done* @${userName}`);
+        } else if (isRejection) {
+            lines.push(`*Maker Rejected* @${userName}`);
+        } else if (header === "Maker Done") {
+            lines.push(`*Maker Done* @${userName}`);
         } else {
-          await this.openwa.sendText(target.group, text);
-        }
-        break;
-      }
-      case 'users': {
-        const jidPromises = target.userIds.map(id => this.jidResolver.toJid(id));
-        const jids = (await Promise.all(jidPromises)).filter((jid): jid is string => jid !== null);
-        await Promise.all(jids.map(jid => this.openwa.sendText(jid, text)));
-        break;
-      }
-      case 'accounts_group': {
-        this.logger.log(`[ACCOUNTS_GROUP] Notification (not sent - no JID configured):\n${text}`);
-        break;
-      }
-    }
-  }
-
-  private labelForCategory(category: string): string {
-    const label = this.CATEGORY_LABELS[category];
-    if (label) {
-      return label;
-    }
-    if (!category) {
-      return 'N/A';
-    }
-    return category
-      .split('_')
-      .map(word => (word === word.toUpperCase() && word.length > 1 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
-      .join(' ');
-  }
-
-  private async buildText(
-    header: string,
-    data: { amount: string | number; partyName: string | null; portalLink: string | null; category: string; requestNo?: string; utrNumber?: string | null; rejectionReason?: string | null },
-    userName: string,
-    isPaymentDone: boolean = false,
-    isRejection: boolean = false,
-  ): Promise<string> {
-    const lines: string[] = [];
-
-    if (isPaymentDone) {
-      lines.push(`*Payment Done* @${userName}`);
-    } else if (isRejection) {
-      lines.push(`*Maker Rejected* @${userName}`);
-    } else if (header === 'Maker Done') {
-      lines.push(`*Maker Done* @${userName}`);
-    } else {
-      lines.push(header);
-    }
-
-    lines.push(`Request: ${data.requestNo || 'N/A'}`);
-    lines.push(`Amount: ₹${data.amount}`);
-    lines.push(`Party: ${data.partyName || data.portalLink || 'N/A'}`);
-    lines.push(`Category: ${this.labelForCategory(data.category)}`);
-
-    if (isPaymentDone && data.utrNumber) {
-      lines.push(`UTR: ${data.utrNumber}`);
-    }
-
-    if (isRejection && data.rejectionReason) {
-      lines.push(`Reason: ${data.rejectionReason}`);
-    }
-
-    if (header === '*New Payment Request*') {
-      lines.push(`Requested by: ${userName}`);
-    }
-
-    return lines.join('\n');
-  }
-
-  async notifyNewPaymentRequest(data: PaymentRequestNotificationData): Promise<void> {
-    try {
-      const target = this.resolveTargets(data.category);
-      if (!target) {
-        this.logger.warn(`No notification target for category: ${data.category}`);
-        return;
-      }
-
-      if (target.type === 'accounts_group') {
-        this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
-        return;
-      }
-
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.requestedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const text = await this.buildText('*New Payment Request*', {
-        amount: data.amount,
-        partyName: data.partyName,
-        portalLink: data.portalLink,
-        category: data.category,
-        requestNo: data.requestNo,
-      }, userName);
-
-      await this.sendToTargets(text, target);
-    } catch (err) {
-      this.logger.warn(`Failed to send payment request notification: ${err}`);
-    }
-  }
-
-  async notifyPaymentDone(data: PaymentDoneNotificationData): Promise<void> {
-    try {
-      const target = this.resolveTargets(data.category);
-      if (!target) {
-        this.logger.warn(`No notification target for category: ${data.category}`);
-        return;
-      }
-
-      if (target.type === 'accounts_group') {
-        this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
-        return;
-      }
-
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.requestedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const text = await this.buildText('Payment Done', {
-        requestNo: data.requestNo,
-        amount: data.amount,
-        partyName: data.partyName,
-        portalLink: data.portalLink,
-        category: data.category,
-        utrNumber: data.utrNumber,
-      }, userName, true);
-
-      await this.sendToTargets(text, target);
-    } catch (err) {
-      this.logger.warn(`Failed to send payment done notification: ${err}`);
-    }
-  }
-
-  async notifyRejection(data: RejectionNotificationData): Promise<void> {
-    try {
-      const target = this.resolveTargets(data.category);
-      if (!target) {
-        this.logger.warn(`No notification target for category: ${data.category}`);
-        return;
-      }
-
-      if (target.type === 'accounts_group') {
-        this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
-        return;
-      }
-
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.requestedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const text = await this.buildText('Rejection', {
-        requestNo: data.requestNo,
-        amount: data.amount,
-        partyName: data.partyName,
-        portalLink: data.portalLink,
-        category: data.category,
-        rejectionReason: data.rejectionReason,
-      }, userName, false, true);
-
-      await this.sendToTargets(text, target);
-    } catch (err) {
-      this.logger.warn(`Failed to send rejection notification: ${err}`);
-    }
-  }
-
-  async notifyMakerDone(data: MakerDoneNotificationData): Promise<void> {
-    try {
-      const target = this.resolveTargets(data.category);
-      if (!target) {
-        this.logger.warn(`No notification target for category: ${data.category}`);
-        return;
-      }
-
-      if (target.type === 'accounts_group') {
-        this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
-        return;
-      }
-
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.requestedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const text = await this.buildText('Maker Done', {
-        requestNo: data.requestNo,
-        amount: data.amount,
-        partyName: data.partyName,
-        portalLink: data.portalLink,
-        category: data.category,
-      }, userName);
-
-      await this.sendToTargets(text, target);
-    } catch (err) {
-      this.logger.warn(`Failed to send maker done notification: ${err}`);
-    }
-  }
-
-  private resolveBgGroup(teamId?: number | null): string | null {
-    if (teamId === 1) return GROUPS.ACBG;
-    if (teamId === 2) return GROUPS.DCBG;
-    return null;
-  }
-
-  private async resolveBgTeamId(request: {
-    projectId?: number | null;
-    tenderId?: number | null;
-    requestedBy?: number | null;
-  }): Promise<number | null> {
-    if (request.projectId) {
-      const [project] = await this.db
-        .select({ teamName: projects.teamName })
-        .from(projects)
-        .where(eq(projects.id, Number(request.projectId)))
-        .limit(1);
-      if (project?.teamName) {
-        const [team] = await this.db
-          .select({ id: teams.id })
-          .from(teams)
-          .where(eq(teams.name, project.teamName))
-          .limit(1);
-        if (team) return team.id;
-      }
-    }
-
-    if (request.tenderId) {
-      const [tender] = await this.db
-        .select({ team: tenderInfos.team })
-        .from(tenderInfos)
-        .where(eq(tenderInfos.id, Number(request.tenderId)))
-        .limit(1);
-      if (tender?.team) return tender.team;
-    }
-
-    if (request.requestedBy) {
-      const [requester] = await this.db
-        .select({ team: users.team })
-        .from(users)
-        .where(eq(users.id, Number(request.requestedBy)))
-        .limit(1);
-      if (requester?.team) return requester.team;
-    }
-
-    return null;
-  }
-
-  private async buildDirectBgApprovalAppUrl(instrumentId?: number | null): Promise<string | null> {
-    if (!instrumentId) return null;
-    const relativePath = `/bi-dashboard/bank-guarantee/approval/${instrumentId}`;
-    const baseUrl = (
-      process.env.PUBLIC_APP_URL ||
-      process.env.FRONTEND_URL ||
-      'http://localhost:5173'
-    ).replace(/\/+$/, '');
-    const fallbackUrl = `${baseUrl}${relativePath}`;
-
-    try {
-      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'bg-tl-approval');
-      if (shortUrl) return shortUrl;
-    } catch (err) {
-      this.logger.warn(`Failed to build short BG approval URL: ${err}`);
-    }
-    return fallbackUrl;
-  }
-
-  private async loadBgWhatsAppContext(instrumentId: number) {
-    const [row] = await this.db
-      .select({
-        amount: paymentInstruments.amount,
-        requestId: paymentRequests.id,
-        projectId: paymentRequests.projectId,
-        tenderId: paymentRequests.tenderId,
-        projectName: paymentRequests.projectName,
-        tenderNo: paymentRequests.tenderNo,
-        requestedBy: paymentRequests.requestedBy,
-        requestedByName: users.name,
-        bgPurpose: instrumentBgDetails.bgPurpose,
-        beneficiaryName: instrumentBgDetails.beneficiaryName,
-        tenderName: tenderInfos.tenderName,
-      })
-      .from(paymentInstruments)
-      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
-      .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
-      .leftJoin(tenderInfos, and(
-        eq(tenderInfos.id, paymentRequests.tenderId),
-        ne(paymentRequests.tenderId, 0),
-      ))
-      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-      .where(and(
-        eq(paymentInstruments.id, instrumentId),
-        eq(paymentInstruments.instrumentType, 'BG'),
-      ))
-      .limit(1);
-
-    if (!row) {
-      this.logger.warn(`BG instrument ${instrumentId} not found for WhatsApp notification`);
-      return null;
-    }
-
-    const teamId = await this.resolveBgTeamId(row);
-    const group = this.resolveBgGroup(teamId);
-    if (!group) {
-      this.logger.warn(`No BG WhatsApp group mapped for team ${teamId ?? 'unknown'} — skipping instrument ${instrumentId}`);
-      return null;
-    }
-
-    const url = await this.buildDirectBgApprovalAppUrl(instrumentId);
-    return { row, group, url };
-  }
-
-  private buildBgWhatsAppLines(row: any): string[] {
-    const isProject = Number(row.projectId) > 0;
-    const projectOrTender = isProject
-      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
-      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
-
-    return [
-      `Purpose: ${formatBgPurposeLabel(row.bgPurpose)}`,
-      projectOrTender,
-      `Beneficiary: ${row.beneficiaryName || 'N/A'}`,
-      `Amount: ₹${row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A'}`,
-    ];
-  }
-
-  private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
-    await this.sendToTargets(lines.join('\n'), { type: 'group', group });
-  }
-
-  async notifyBgCreated(instrumentId: number): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const lines: string[] = [
-        `*New BG Requested - TL Approval Required*`,
-        ...this.buildBgWhatsAppLines(ctx.row),
-        `Created By: ${ctx.row.requestedByName || 'Unknown'}`,
-      ];
-
-      if (ctx.url) {
-        lines.push(`Review and Approve: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG TL approval notification: ${err}`);
-    }
-  }
-
-  async notifyBgApproved(
-    instrumentId: number,
-    data: { actorName?: string | null; remarks?: string | null } = {},
-  ): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const lines: string[] = [
-        `*BG Approved by TL — Pending Accounts Approval*`,
-        ...this.buildBgWhatsAppLines(ctx.row),
-      ];
-
-      if (data.actorName) {
-        lines.push(`Approved By: ${data.actorName}`);
-      }
-      if (data.remarks?.trim()) {
-        lines.push(`Remarks: ${data.remarks.trim()}`);
-      }
-      if (ctx.url) {
-        lines.push(`View in TMS: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG approved notification: ${err}`);
-    }
-  }
-
-  async notifyBgRejected(
-    instrumentId: number,
-    data: { actorName?: string | null; remarks?: string | null } = {},
-  ): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const lines: string[] = [
-        `*BG Rejected by TL*`,
-        ...this.buildBgWhatsAppLines(ctx.row),
-      ];
-
-      if (data.actorName) {
-        lines.push(`Rejected By: ${data.actorName}`);
-      }
-      if (data.remarks?.trim()) {
-        lines.push(`Remarks: ${data.remarks.trim()}`);
-      }
-      if (ctx.url) {
-        lines.push(`View in TMS: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG rejected notification: ${err}`);
-    }
-  }
-
-  async notifyBgAccountsApproved(
-    instrumentId: number,
-    data: { actorName?: string | null } = {},
-  ): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const heading = data.actorName
-        ? `*BG Approved* @${data.actorName}`
-        : `*BG Approved*`;
-
-      const lines: string[] = [
-        heading,
-        ...this.buildBgWhatsAppLines(ctx.row),
-      ];
-
-      if (ctx.url) {
-        lines.push(`View in TMS: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG accounts-approved notification: ${err}`);
-    }
-  }
-
-  async notifyBgAccountsRejected(
-    instrumentId: number,
-    data: { actorName?: string | null; remarks?: string | null } = {},
-  ): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const heading = data.actorName
-        ? `*BG Rejected* @${data.actorName}`
-        : `*BG Rejected*`;
-
-      const lines: string[] = [
-        heading,
-        ...this.buildBgWhatsAppLines(ctx.row),
-      ];
-
-      if (data.remarks?.trim()) {
-        lines.push(`Remarks: ${data.remarks.trim()}`);
-      }
-      if (ctx.url) {
-        lines.push(`View in TMS: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG accounts-rejected notification: ${err}`);
-    }
-  }
-
-  async notifyBgUpdated(
-    instrumentId: number,
-    data: { updatedByName?: string | null } = {},
-  ): Promise<void> {
-    try {
-      const ctx = await this.loadBgWhatsAppContext(instrumentId);
-      if (!ctx) return;
-
-      const heading = data.updatedByName
-        ? `*BG Updated — TL Approval Required* @${data.updatedByName}`
-        : `*BG Updated — TL Approval Required*`;
-
-      const lines: string[] = [
-        heading,
-        ...this.buildBgWhatsAppLines(ctx.row),
-      ];
-
-      if (ctx.url) {
-        lines.push(`Review & Approve: ${ctx.url}`);
-      }
-
-      await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
-    } catch (err) {
-      this.logger.warn(`Failed to send BG updated notification: ${err}`);
-    }
-  }
-
-  async notifyPoApproved(data: PoApprovalNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.approvedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
-      const lines: string[] = [
-        `*PO Approved by ${userName} (Accounts)*`,
-        '',
-        `PO No: ${data.poNumber}`,
-        '',
-        `Amount: ₹${data.grandTotal}`,
-        '',
-        `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
-        `Party: ${data.sellerName || 'N/A'}`,
-      ];
-      if (poUrl) {
-        lines.push('', `View in TMS: ${poUrl}`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send PO approval notification: ${err}`);
-    }
-  }
-
-  async notifyVwoApproved(data: VwoApprovalNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.approvedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
-      const lines: string[] = [
-        `*WO Approved by ${userName} (Accounts)*`,
-        '',
-        `WO No: ${data.woNumber}`,
-        '',
-        `Amount: ₹${data.grandTotal}`,
-        '',
-        `After TDS (${data.tdsPercentage || '0'}%): ₹${data.amountAfterTds || 'N/A'}`,
-        `Party: ${data.sellerName || 'N/A'}`,
-      ];
-      if (vwoUrl) {
-        lines.push('', `View in TMS: ${vwoUrl}`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send VWO approval notification: ${err}`);
-    }
-  }
-
-  private async buildDirectPoAppUrl(purchaseOrderId?: number | null): Promise<string | null> {
-    if (!purchaseOrderId) return null;
-    const relativePath = `/operations/po/${purchaseOrderId}/approval`;
-    const baseUrl = (
-      process.env.PUBLIC_APP_URL ||
-      process.env.FRONTEND_URL ||
-      'http://localhost:5173'
-    ).replace(/\/+$/, '');
-    const fallbackUrl = `${baseUrl}${relativePath}`;
-
-    if (typeof (this.publicLink as any)?.buildAppShortUrl === 'function') {
-      try {
-        const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'po-tl-approval');
-        if (shortUrl) return shortUrl;
-      } catch (err) {
-        this.logger.warn(`Failed to build short PO approval URL: ${err}`);
-      }
-    }
-    return fallbackUrl;
-  }
-
-  private async buildDirectVwoAppUrl(vendorWorkOrderId?: number | null): Promise<string | null> {
-    if (!vendorWorkOrderId) return null;
-    const relativePath = `/operations/wo/${vendorWorkOrderId}/approval`;
-    const baseUrl = (
-      process.env.PUBLIC_APP_URL ||
-      process.env.FRONTEND_URL ||
-      'http://localhost:5173'
-    ).replace(/\/+$/, '');
-    const fallbackUrl = `${baseUrl}${relativePath}`;
-
-    if (typeof (this.publicLink as any)?.buildAppShortUrl === 'function') {
-      try {
-        const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'wo-tl-approval');
-        if (shortUrl) return shortUrl;
-      } catch (err) {
-        this.logger.warn(`Failed to build short VWO approval URL: ${err}`);
-      }
-    }
-    return fallbackUrl;
-  }
-
-  async notifyPoCreated(data: PoCreatedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({
-          name: users.name,
-          primaryTeamId: users.primaryTeamId,
-          team: users.team,
-        })
-        .from(users)
-        .where(eq(users.id, data.createdBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
-      const tenderOrProject =
-        [data.tenderNo, data.tenderName].filter(Boolean).join(' - ') ||
-        data.projectName ||
-        'N/A';
-
-      const lines: string[] = [
-        `*New PO Raised — TL Approval Required*`,
-        '',
-        `PO No: ${data.poNumber}`,
-        '',
-        `Tender / Project: ${tenderOrProject}`,
-        `Vendor: ${data.sellerName || 'N/A'}`,
-        '',
-        `Grand Total: ₹${data.grandTotal}`,
-        '',
-        `Raised By: ${userName}`,
-      ];
-
-      if (poUrl) {
-        lines.push(`Review PDF & Approve: ${poUrl}`);
-      } else {
-        lines.push(`Kindly review and approve in TMS.`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send PO created notification: ${err}`);
-    }
-  }
-
-  /** WhatsApp mention (tag + JID) for the Accounts PO approver, via the shared JID resolver. */
-  private async resolveAccountsApproverMention(): Promise<{ tag: string; jid: string }> {
-    let jid: string | null = null;
-    try {
-      jid = await this.jidResolver.toJid(ACCOUNTS_APPROVER_USER_ID);
-    } catch (err) {
-      this.logger.warn(`Failed to resolve Accounts approver JID: ${err}`);
-    }
-    jid ??= ACCOUNTS_APPROVER_FALLBACK_JID;
-    return { tag: `@${jid.split('@')[0]}`, jid };
-  }
-
-  async notifyPoTlDecision(data: PoTlDecisionNotificationData): Promise<void> {
-    try {
-      const [actor] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.actedBy))
-        .limit(1);
-
-      const actorName = actor?.name ?? 'Team Leader';
-      const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
-
-      if (data.tlStatus === 1) {
-        const { tag, jid } = await this.resolveAccountsApproverMention();
-
-        const lines: string[] = [
-          `*PO Approved by ${actorName}*`,
-          '',
-          `${tag} Accounts approval requested.`,
-          '',
-          `PO No: ${data.poNumber}`,
-          '',
-          `Amount: ₹${data.grandTotal}`,
-        ];
-        // TDS is only entered when the Accounts team approves, so it must never
-        // appear in the TL-approval handoff message.
-        lines.push(`Party: ${data.sellerName || 'N/A'}`);
-        if (poUrl) {
-          lines.push('', `View in TMS: ${poUrl}`);
+            lines.push(header);
         }
 
-        const text = lines.join('\n');
-        await this.sendToTargets(
-          text,
-          { type: 'group', group: GROUPS.POVWO },
-          [jid],
-        );
-      } else if (data.tlStatus === 3) {
-        const lines: string[] = [
-          `*PO Edit Requested by Team Leader*`,
-          `PO No: ${data.poNumber}`,
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          `Grand Total: ₹${data.grandTotal}`,
-          `Requested By: ${actorName}`,
-        ];
-        if (data.editFields && data.editFields.length > 0) {
-          lines.push(`Requested Changes:`);
-          for (const ef of data.editFields) {
-            lines.push(
-              `- ${ef.label || ef.field}: "${ef.oldValue || '—'}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ''}`
+        lines.push(`Request: ${data.requestNo || "N/A"}`);
+        lines.push(`Amount: ₹${data.amount}`);
+        lines.push(`Party: ${data.partyName || data.portalLink || "N/A"}`);
+        lines.push(`Category: ${this.labelForCategory(data.category)}`);
+
+        if (isPaymentDone && data.utrNumber) {
+            lines.push(`UTR: ${data.utrNumber}`);
+        }
+
+        if (isRejection && data.rejectionReason) {
+            lines.push(`Reason: ${data.rejectionReason}`);
+        }
+
+        if (header === "*New Payment Request*") {
+            lines.push(`Requested by: ${userName}`);
+        }
+
+        return lines.join("\n");
+    }
+
+    async notifyNewPaymentRequest(data: PaymentRequestNotificationData): Promise<void> {
+        try {
+            const target = this.resolveTargets(data.category);
+            if (!target) {
+                this.logger.warn(`No notification target for category: ${data.category}`);
+                return;
+            }
+
+            if (target.type === "accounts_group") {
+                this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
+                return;
+            }
+
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.requestedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const text = await this.buildText(
+                "*New Payment Request*",
+                {
+                    amount: data.amount,
+                    partyName: data.partyName,
+                    portalLink: data.portalLink,
+                    category: data.category,
+                    requestNo: data.requestNo,
+                },
+                userName
             );
-          }
-        } else if (data.tlComment) {
-          lines.push(`Details: ${data.tlComment}`);
-        }
-        if (poUrl) {
-          lines.push(`View in TMS: ${poUrl}`);
-        }
 
-        const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-      } else {
-        const lines: string[] = [
-          `*PO Rejected by Team Leader*`,
-          '',
-          `PO No: ${data.poNumber}`,
-          '',
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          '',
-          `Grand Total: ₹${data.grandTotal}`,
-          `Rejected By: ${actorName}`,
-          `Reason: ${data.tlComment || 'N/A'}`,
-        ];
-        if (data.rejectionFields && data.rejectionFields.length > 0) {
-          lines.push('', 'Rejected Fields:');
-          for (const rf of data.rejectionFields) {
-            lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
-          }
+            await this.sendToTargets(text, target);
+        } catch (err) {
+            this.logger.warn(`Failed to send payment request notification: ${err}`);
         }
-        if (poUrl) {
-          lines.push('', `View in TMS: ${poUrl}`);
-        }
-
-        const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-      }
-    } catch (err) {
-      this.logger.warn(`Failed to send PO TL decision notification: ${err}`);
     }
-  }
 
-  async notifyPoRejected(data: PoRejectedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.rejectedBy))
-        .limit(1);
+    async notifyPaymentDone(data: PaymentDoneNotificationData): Promise<void> {
+        try {
+            const target = this.resolveTargets(data.category);
+            if (!target) {
+                this.logger.warn(`No notification target for category: ${data.category}`);
+                return;
+            }
 
-      const userName = user?.name ?? 'Unknown';
-      const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
-      const lines: string[] = [
-        `*PO Rejected by ${userName}*`,
-        '',
-        `PO No: ${data.poNumber}`,
-        '',
-        `Amount: ₹${data.grandTotal}`,
-        `Party: ${data.sellerName || 'N/A'}`,
-        '',
-        `Reason: ${data.remark || 'N/A'}`,
-      ];
-      if (poUrl) {
-        lines.push('', `View in TMS: ${poUrl}`);
-      }
+            if (target.type === "accounts_group") {
+                this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
+                return;
+            }
 
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send PO rejected notification: ${err}`);
-    }
-  }
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.requestedBy)).limit(1);
 
-  async notifyPoUpdated(data: PoUpdatedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.updatedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
-
-      const lines: string[] = [
-        `*PO Updated — TL Approval Required* @${userName}`,
-        '',
-        `PO No: ${data.poNumber}`,
-        '',
-        `Vendor: ${data.sellerName || 'N/A'}`,
-      ];
-      if (data.projectName) {
-        lines.push(`Project: ${data.projectName}`);
-      }
-      if (data.grandTotal != null) {
-        lines.push('', `Grand Total: ₹${data.grandTotal}`);
-      }
-      if (poUrl) {
-        lines.push('', `Review PDF & Approve: ${poUrl}`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send PO updated notification: ${err}`);
-    }
-  }
-
-  async notifyVwoCreated(data: VwoCreatedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.createdBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
-      const tenderOrProject =
-        [data.tenderNo, data.tenderName].filter(Boolean).join(' - ') ||
-        data.projectName ||
-        'N/A';
-
-      const lines: string[] = [
-        `*New WO Raised — TL Approval Required*`,
-        '',
-        `WO No: ${data.woNumber}`,
-        '',
-        `Tender / Project: ${tenderOrProject}`,
-        `Vendor: ${data.sellerName || 'N/A'}`,
-        '',
-        `Grand Total: ₹${data.grandTotal}`,
-        '',
-        `Raised By: ${userName}`,
-      ];
-
-      if (vwoUrl) {
-        lines.push(`Review PDF & Approve: ${vwoUrl}`);
-      } else {
-        lines.push(`Kindly review and approve in TMS.`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send VWO created notification: ${err}`);
-    }
-  }
-
-  async notifyVwoTlDecision(data: VwoTlDecisionNotificationData): Promise<void> {
-    try {
-      const [actor] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.actedBy))
-        .limit(1);
-
-      const actorName = actor?.name ?? 'Team Leader';
-      const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
-
-      if (data.tlStatus === 1) {
-        const { tag, jid } = await this.resolveAccountsApproverMention();
-
-        const lines: string[] = [
-          `*WO Approved by ${actorName}*`,
-          '',
-          `${tag} Accounts approval requested.`,
-          '',
-          `WO No: ${data.woNumber}`,
-          '',
-          `Amount: ₹${data.grandTotal}`,
-        ];
-        if (data.tdsPercentage != null && data.amountAfterTds != null) {
-          lines.push(`After TDS (${data.tdsPercentage}%): ₹${data.amountAfterTds}`);
-        }
-        lines.push(`Party: ${data.sellerName || 'N/A'}`);
-        if (vwoUrl) {
-          lines.push('', `View in TMS: ${vwoUrl}`);
-        }
-
-        const text = lines.join('\n');
-        await this.sendToTargets(
-          text,
-          { type: 'group', group: GROUPS.POVWO },
-          [jid],
-        );
-      } else if (data.tlStatus === 3) {
-        const lines: string[] = [
-          `*WO Edit Requested by Team Leader*`,
-          `WO No: ${data.woNumber}`,
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          `Grand Total: ₹${data.grandTotal}`,
-          `Requested By: ${actorName}`,
-        ];
-        if (data.editFields && data.editFields.length > 0) {
-          lines.push(`Requested Changes:`);
-          for (const ef of data.editFields) {
-            lines.push(
-              `- ${ef.label || ef.field}: "${ef.oldValue || '—'}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ''}`
+            const userName = user?.name ?? "Unknown";
+            const text = await this.buildText(
+                "Payment Done",
+                {
+                    requestNo: data.requestNo,
+                    amount: data.amount,
+                    partyName: data.partyName,
+                    portalLink: data.portalLink,
+                    category: data.category,
+                    utrNumber: data.utrNumber,
+                },
+                userName,
+                true
             );
-          }
-        } else if (data.tlComment) {
-          lines.push(`Details: ${data.tlComment}`);
+
+            await this.sendToTargets(text, target);
+        } catch (err) {
+            this.logger.warn(`Failed to send payment done notification: ${err}`);
         }
-        if (vwoUrl) {
-          lines.push(`View in TMS: ${vwoUrl}`);
+    }
+
+    async notifyRejection(data: RejectionNotificationData): Promise<void> {
+        try {
+            const target = this.resolveTargets(data.category);
+            if (!target) {
+                this.logger.warn(`No notification target for category: ${data.category}`);
+                return;
+            }
+
+            if (target.type === "accounts_group") {
+                this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
+                return;
+            }
+
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.requestedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const text = await this.buildText(
+                "Rejection",
+                {
+                    requestNo: data.requestNo,
+                    amount: data.amount,
+                    partyName: data.partyName,
+                    portalLink: data.portalLink,
+                    category: data.category,
+                    rejectionReason: data.rejectionReason,
+                },
+                userName,
+                false,
+                true
+            );
+
+            await this.sendToTargets(text, target);
+        } catch (err) {
+            this.logger.warn(`Failed to send rejection notification: ${err}`);
+        }
+    }
+
+    async notifyMakerDone(data: MakerDoneNotificationData): Promise<void> {
+        try {
+            const target = this.resolveTargets(data.category);
+            if (!target) {
+                this.logger.warn(`No notification target for category: ${data.category}`);
+                return;
+            }
+
+            if (target.type === "accounts_group") {
+                this.logger.log(`[SKIP] Accounts group notification not sent (no JID configured): category=${data.category}`);
+                return;
+            }
+
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.requestedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const text = await this.buildText(
+                "Maker Done",
+                {
+                    requestNo: data.requestNo,
+                    amount: data.amount,
+                    partyName: data.partyName,
+                    portalLink: data.portalLink,
+                    category: data.category,
+                },
+                userName
+            );
+
+            await this.sendToTargets(text, target);
+        } catch (err) {
+            this.logger.warn(`Failed to send maker done notification: ${err}`);
+        }
+    }
+
+    private resolveBgGroup(teamId?: number | null): string | null {
+        if (teamId === 1) return GROUPS.ACBG;
+        if (teamId === 2) return GROUPS.DCBG;
+        return null;
+    }
+
+    private async resolveBgTeamId(request: { projectId?: number | null; tenderId?: number | null; requestedBy?: number | null }): Promise<number | null> {
+        if (request.projectId) {
+            const [project] = await this.db
+                .select({ teamName: projects.teamName })
+                .from(projects)
+                .where(eq(projects.id, Number(request.projectId)))
+                .limit(1);
+            if (project?.teamName) {
+                const [team] = await this.db.select({ id: teams.id }).from(teams).where(eq(teams.name, project.teamName)).limit(1);
+                if (team) return team.id;
+            }
         }
 
-        const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-      } else {
-        const lines: string[] = [
-          `*WO Rejected by Team Leader*`,
-          '',
-          `WO No: ${data.woNumber}`,
-          '',
-          `Project: ${data.projectName || 'N/A'}`,
-          `Vendor: ${data.sellerName || 'N/A'}`,
-          '',
-          `Grand Total: ₹${data.grandTotal}`,
-          `Rejected By: ${actorName}`,
-          `Reason: ${data.tlComment || 'N/A'}`,
+        if (request.tenderId) {
+            const [tender] = await this.db
+                .select({ team: tenderInfos.team })
+                .from(tenderInfos)
+                .where(eq(tenderInfos.id, Number(request.tenderId)))
+                .limit(1);
+            if (tender?.team) return tender.team;
+        }
+
+        if (request.requestedBy) {
+            const [requester] = await this.db
+                .select({ team: users.team })
+                .from(users)
+                .where(eq(users.id, Number(request.requestedBy)))
+                .limit(1);
+            if (requester?.team) return requester.team;
+        }
+
+        return null;
+    }
+
+    private async buildDirectBgApprovalAppUrl(instrumentId?: number | null): Promise<string | null> {
+        if (!instrumentId) return null;
+        const relativePath = `/bi-dashboard/bank-guarantee/approval/${instrumentId}`;
+        const baseUrl = (process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+        const fallbackUrl = `${baseUrl}${relativePath}`;
+
+        try {
+            const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, "bg-tl-approval");
+            if (shortUrl) return shortUrl;
+        } catch (err) {
+            this.logger.warn(`Failed to build short BG approval URL: ${err}`);
+        }
+        return fallbackUrl;
+    }
+
+    private async loadBgWhatsAppContext(instrumentId: number) {
+        const [row] = await this.db
+            .select({
+                amount: paymentInstruments.amount,
+                requestId: paymentRequests.id,
+                projectId: paymentRequests.projectId,
+                tenderId: paymentRequests.tenderId,
+                projectName: paymentRequests.projectName,
+                tenderNo: paymentRequests.tenderNo,
+                requestedBy: paymentRequests.requestedBy,
+                requestedByName: users.name,
+                bgPurpose: instrumentBgDetails.bgPurpose,
+                beneficiaryName: instrumentBgDetails.beneficiaryName,
+                tenderName: tenderInfos.tenderName,
+            })
+            .from(paymentInstruments)
+            .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(instrumentBgDetails, eq(instrumentBgDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(tenderInfos, and(eq(tenderInfos.id, paymentRequests.tenderId), ne(paymentRequests.tenderId, 0)))
+            .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+            .where(and(eq(paymentInstruments.id, instrumentId), eq(paymentInstruments.instrumentType, "BG")))
+            .limit(1);
+
+        if (!row) {
+            this.logger.warn(`BG instrument ${instrumentId} not found for WhatsApp notification`);
+            return null;
+        }
+
+        const teamId = await this.resolveBgTeamId(row);
+        const group = this.resolveBgGroup(teamId);
+        if (!group) {
+            this.logger.warn(`No BG WhatsApp group mapped for team ${teamId ?? "unknown"} — skipping instrument ${instrumentId}`);
+            return null;
+        }
+
+        const url = await this.buildDirectBgApprovalAppUrl(instrumentId);
+        return { row, group, url };
+    }
+
+    private buildBgWhatsAppLines(row: any): string[] {
+        const isProject = Number(row.projectId) > 0;
+        const projectOrTender = isProject
+            ? `Project: ${row.projectName || row.tenderNo || "N/A"}`
+            : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(" - ") || "N/A"}`;
+
+        return [
+            `Purpose: ${formatBgPurposeLabel(row.bgPurpose)}`,
+            projectOrTender,
+            `Beneficiary: ${row.beneficiaryName || "N/A"}`,
+            `Amount: ₹${row.amount ? Number(row.amount).toLocaleString("en-IN") : "N/A"}`,
         ];
-        if (data.rejectionFields && data.rejectionFields.length > 0) {
-          lines.push('', 'Rejected Fields:');
-          for (const rf of data.rejectionFields) {
-            lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
-          }
+    }
+
+    private async sendBgWhatsAppMessage(instrumentId: number, group: string, lines: string[]): Promise<void> {
+        await this.sendToTargets(lines.join("\n"), { type: "group", group });
+    }
+
+    async notifyBgCreated(instrumentId: number): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const lines: string[] = [`*New BG Requested - TL Approval Required*`, ...this.buildBgWhatsAppLines(ctx.row), `Created By: ${ctx.row.requestedByName || "Unknown"}`];
+
+            if (ctx.url) {
+                lines.push(`Review and Approve: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG TL approval notification: ${err}`);
         }
-        if (vwoUrl) {
-          lines.push('', `View in TMS: ${vwoUrl}`);
+    }
+
+    async notifyBgApproved(instrumentId: number, data: { actorName?: string | null; remarks?: string | null } = {}): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const lines: string[] = [`*BG Approved by TL — Pending Accounts Approval*`, ...this.buildBgWhatsAppLines(ctx.row)];
+
+            if (data.actorName) {
+                lines.push(`Approved By: ${data.actorName}`);
+            }
+            if (data.remarks?.trim()) {
+                lines.push(`Remarks: ${data.remarks.trim()}`);
+            }
+            if (ctx.url) {
+                lines.push(`View in TMS: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG approved notification: ${err}`);
+        }
+    }
+
+    async notifyBgRejected(instrumentId: number, data: { actorName?: string | null; remarks?: string | null } = {}): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const lines: string[] = [`*BG Rejected by TL*`, ...this.buildBgWhatsAppLines(ctx.row)];
+
+            if (data.actorName) {
+                lines.push(`Rejected By: ${data.actorName}`);
+            }
+            if (data.remarks?.trim()) {
+                lines.push(`Remarks: ${data.remarks.trim()}`);
+            }
+            if (ctx.url) {
+                lines.push(`View in TMS: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG rejected notification: ${err}`);
+        }
+    }
+
+    async notifyBgAccountsApproved(instrumentId: number, data: { actorName?: string | null } = {}): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const heading = data.actorName ? `*BG Approved* @${data.actorName}` : `*BG Approved*`;
+
+            const lines: string[] = [heading, ...this.buildBgWhatsAppLines(ctx.row)];
+
+            if (ctx.url) {
+                lines.push(`View in TMS: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG accounts-approved notification: ${err}`);
+        }
+    }
+
+    async notifyBgAccountsRejected(instrumentId: number, data: { actorName?: string | null; remarks?: string | null } = {}): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const heading = data.actorName ? `*BG Rejected* @${data.actorName}` : `*BG Rejected*`;
+
+            const lines: string[] = [heading, ...this.buildBgWhatsAppLines(ctx.row)];
+
+            if (data.remarks?.trim()) {
+                lines.push(`Remarks: ${data.remarks.trim()}`);
+            }
+            if (ctx.url) {
+                lines.push(`View in TMS: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG accounts-rejected notification: ${err}`);
+        }
+    }
+
+    async notifyBgUpdated(instrumentId: number, data: { updatedByName?: string | null } = {}): Promise<void> {
+        try {
+            const ctx = await this.loadBgWhatsAppContext(instrumentId);
+            if (!ctx) return;
+
+            const heading = data.updatedByName ? `*BG Updated — TL Approval Required* @${data.updatedByName}` : `*BG Updated — TL Approval Required*`;
+
+            const lines: string[] = [heading, ...this.buildBgWhatsAppLines(ctx.row)];
+
+            if (ctx.url) {
+                lines.push(`Review & Approve: ${ctx.url}`);
+            }
+
+            await this.sendBgWhatsAppMessage(instrumentId, ctx.group, lines);
+        } catch (err) {
+            this.logger.warn(`Failed to send BG updated notification: ${err}`);
+        }
+    }
+
+    async notifyPoApproved(data: PoApprovalNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.approvedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
+            const lines: string[] = [
+                `*PO Approved by ${userName} (Accounts)*`,
+                "",
+                `PO No: ${data.poNumber}`,
+                "",
+                `Amount: ₹${data.grandTotal}`,
+                "",
+                `After TDS (${data.tdsPercentage || "0"}%): ₹${data.amountAfterTds || "N/A"}`,
+                `Party: ${data.sellerName || "N/A"}`,
+            ];
+            if (poUrl) {
+                lines.push("", `View in TMS: ${poUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send PO approval notification: ${err}`);
+        }
+    }
+
+    async notifyVwoApproved(data: VwoApprovalNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.approvedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
+            const lines: string[] = [
+                `*WO Approved by ${userName} (Accounts)*`,
+                "",
+                `WO No: ${data.woNumber}`,
+                "",
+                `Amount: ₹${data.grandTotal}`,
+                "",
+                `After TDS (${data.tdsPercentage || "0"}%): ₹${data.amountAfterTds || "N/A"}`,
+                `Party: ${data.sellerName || "N/A"}`,
+            ];
+            if (vwoUrl) {
+                lines.push("", `View in TMS: ${vwoUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send VWO approval notification: ${err}`);
+        }
+    }
+
+    private async buildDirectPoAppUrl(purchaseOrderId?: number | null): Promise<string | null> {
+        if (!purchaseOrderId) return null;
+        const relativePath = `/operations/po/${purchaseOrderId}/approval`;
+        const baseUrl = (process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+        const fallbackUrl = `${baseUrl}${relativePath}`;
+
+        if (typeof (this.publicLink as any)?.buildAppShortUrl === "function") {
+            try {
+                const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, "po-tl-approval");
+                if (shortUrl) return shortUrl;
+            } catch (err) {
+                this.logger.warn(`Failed to build short PO approval URL: ${err}`);
+            }
+        }
+        return fallbackUrl;
+    }
+
+    private async buildDirectVwoAppUrl(vendorWorkOrderId?: number | null): Promise<string | null> {
+        if (!vendorWorkOrderId) return null;
+        const relativePath = `/operations/wo/${vendorWorkOrderId}/approval`;
+        const baseUrl = (process.env.PUBLIC_APP_URL || process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+        const fallbackUrl = `${baseUrl}${relativePath}`;
+
+        if (typeof (this.publicLink as any)?.buildAppShortUrl === "function") {
+            try {
+                const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, "wo-tl-approval");
+                if (shortUrl) return shortUrl;
+            } catch (err) {
+                this.logger.warn(`Failed to build short VWO approval URL: ${err}`);
+            }
+        }
+        return fallbackUrl;
+    }
+
+    async notifyPoCreated(data: PoCreatedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db
+                .select({
+                    name: users.name,
+                    primaryTeamId: users.primaryTeamId,
+                    team: users.team,
+                })
+                .from(users)
+                .where(eq(users.id, data.createdBy))
+                .limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
+            const tenderOrProject = [data.tenderNo, data.tenderName].filter(Boolean).join(" - ") || data.projectName || "N/A";
+
+            const lines: string[] = [
+                `*New PO Raised — TL Approval Required*`,
+                "",
+                `PO No: ${data.poNumber}`,
+                "",
+                `Tender / Project: ${tenderOrProject}`,
+                `Vendor: ${data.sellerName || "N/A"}`,
+                "",
+                `Grand Total: ₹${data.grandTotal}`,
+                "",
+                `Raised By: ${userName}`,
+            ];
+
+            if (poUrl) {
+                lines.push(`Review PDF & Approve: ${poUrl}`);
+            } else {
+                lines.push(`Kindly review and approve in TMS.`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send PO created notification: ${err}`);
+        }
+    }
+
+    /** WhatsApp mention (tag + JID) for the Accounts PO approver, via the shared JID resolver. */
+    private async resolveAccountsApproverMention(): Promise<{ tag: string; jid: string }> {
+        let jid: string | null = null;
+        try {
+            jid = await this.jidResolver.toJid(ACCOUNTS_APPROVER_USER_ID);
+        } catch (err) {
+            this.logger.warn(`Failed to resolve Accounts approver JID: ${err}`);
+        }
+        jid ??= ACCOUNTS_APPROVER_FALLBACK_JID;
+        return { tag: `@${jid.split("@")[0]}`, jid };
+    }
+
+    async notifyPoTlDecision(data: PoTlDecisionNotificationData): Promise<void> {
+        try {
+            const [actor] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.actedBy)).limit(1);
+
+            const actorName = actor?.name ?? "Team Leader";
+            const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
+
+            if (data.tlStatus === 1) {
+                const { tag, jid } = await this.resolveAccountsApproverMention();
+
+                const lines: string[] = [
+                    `*PO Approved by ${actorName}*`,
+                    "",
+                    `${tag} Accounts approval requested.`,
+                    "",
+                    `PO No: ${data.poNumber}`,
+                    "",
+                    `Amount: ₹${data.grandTotal}`,
+                ];
+                // TDS is only entered when the Accounts team approves, so it must never
+                // appear in the TL-approval handoff message.
+                lines.push(`Party: ${data.sellerName || "N/A"}`);
+                if (poUrl) {
+                    lines.push("", `View in TMS: ${poUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO }, [jid]);
+            } else if (data.tlStatus === 3) {
+                const lines: string[] = [
+                    `*PO Edit Requested by Team Leader*`,
+                    `PO No: ${data.poNumber}`,
+                    `Project: ${data.projectName || "N/A"}`,
+                    `Vendor: ${data.sellerName || "N/A"}`,
+                    `Grand Total: ₹${data.grandTotal}`,
+                    `Requested By: ${actorName}`,
+                ];
+                if (data.editFields && data.editFields.length > 0) {
+                    lines.push(`Requested Changes:`);
+                    for (const ef of data.editFields) {
+                        lines.push(`- ${ef.label || ef.field}: "${ef.oldValue || "—"}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ""}`);
+                    }
+                } else if (data.tlComment) {
+                    lines.push(`Details: ${data.tlComment}`);
+                }
+                if (poUrl) {
+                    lines.push(`View in TMS: ${poUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+            } else {
+                const lines: string[] = [
+                    `*PO Rejected by Team Leader*`,
+                    "",
+                    `PO No: ${data.poNumber}`,
+                    "",
+                    `Project: ${data.projectName || "N/A"}`,
+                    `Vendor: ${data.sellerName || "N/A"}`,
+                    "",
+                    `Grand Total: ₹${data.grandTotal}`,
+                    `Rejected By: ${actorName}`,
+                    `Reason: ${data.tlComment || "N/A"}`,
+                ];
+                if (data.rejectionFields && data.rejectionFields.length > 0) {
+                    lines.push("", "Rejected Fields:");
+                    for (const rf of data.rejectionFields) {
+                        lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
+                    }
+                }
+                if (poUrl) {
+                    lines.push("", `View in TMS: ${poUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+            }
+        } catch (err) {
+            this.logger.warn(`Failed to send PO TL decision notification: ${err}`);
+        }
+    }
+
+    async notifyPoRejected(data: PoRejectedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.rejectedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
+            const lines: string[] = [
+                `*PO Rejected by ${userName}*`,
+                "",
+                `PO No: ${data.poNumber}`,
+                "",
+                `Amount: ₹${data.grandTotal}`,
+                `Party: ${data.sellerName || "N/A"}`,
+                "",
+                `Reason: ${data.remark || "N/A"}`,
+            ];
+            if (poUrl) {
+                lines.push("", `View in TMS: ${poUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send PO rejected notification: ${err}`);
+        }
+    }
+
+    async notifyPoUpdated(data: PoUpdatedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.updatedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const poUrl = await this.buildDirectPoAppUrl(data.purchaseOrderId);
+
+            const lines: string[] = [`*PO Updated — TL Approval Required* @${userName}`, "", `PO No: ${data.poNumber}`, "", `Vendor: ${data.sellerName || "N/A"}`];
+            if (data.projectName) {
+                lines.push(`Project: ${data.projectName}`);
+            }
+            if (data.grandTotal != null) {
+                lines.push("", `Grand Total: ₹${data.grandTotal}`);
+            }
+            if (poUrl) {
+                lines.push("", `Review PDF & Approve: ${poUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send PO updated notification: ${err}`);
+        }
+    }
+
+    async notifyVwoCreated(data: VwoCreatedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.createdBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
+            const tenderOrProject = [data.tenderNo, data.tenderName].filter(Boolean).join(" - ") || data.projectName || "N/A";
+
+            const lines: string[] = [
+                `*New WO Raised — TL Approval Required*`,
+                "",
+                `WO No: ${data.woNumber}`,
+                "",
+                `Tender / Project: ${tenderOrProject}`,
+                `Vendor: ${data.sellerName || "N/A"}`,
+                "",
+                `Grand Total: ₹${data.grandTotal}`,
+                "",
+                `Raised By: ${userName}`,
+            ];
+
+            if (vwoUrl) {
+                lines.push(`Review PDF & Approve: ${vwoUrl}`);
+            } else {
+                lines.push(`Kindly review and approve in TMS.`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send VWO created notification: ${err}`);
+        }
+    }
+
+    async notifyVwoTlDecision(data: VwoTlDecisionNotificationData): Promise<void> {
+        try {
+            const [actor] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.actedBy)).limit(1);
+
+            const actorName = actor?.name ?? "Team Leader";
+            const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
+
+            if (data.tlStatus === 1) {
+                const { tag, jid } = await this.resolveAccountsApproverMention();
+
+                const lines: string[] = [
+                    `*WO Approved by ${actorName}*`,
+                    "",
+                    `${tag} Accounts approval requested.`,
+                    "",
+                    `WO No: ${data.woNumber}`,
+                    "",
+                    `Amount: ₹${data.grandTotal}`,
+                ];
+                if (data.tdsPercentage != null && data.amountAfterTds != null) {
+                    lines.push(`After TDS (${data.tdsPercentage}%): ₹${data.amountAfterTds}`);
+                }
+                lines.push(`Party: ${data.sellerName || "N/A"}`);
+                if (vwoUrl) {
+                    lines.push("", `View in TMS: ${vwoUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO }, [jid]);
+            } else if (data.tlStatus === 3) {
+                const lines: string[] = [
+                    `*WO Edit Requested by Team Leader*`,
+                    `WO No: ${data.woNumber}`,
+                    `Project: ${data.projectName || "N/A"}`,
+                    `Vendor: ${data.sellerName || "N/A"}`,
+                    `Grand Total: ₹${data.grandTotal}`,
+                    `Requested By: ${actorName}`,
+                ];
+                if (data.editFields && data.editFields.length > 0) {
+                    lines.push(`Requested Changes:`);
+                    for (const ef of data.editFields) {
+                        lines.push(`- ${ef.label || ef.field}: "${ef.oldValue || "—"}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ""}`);
+                    }
+                } else if (data.tlComment) {
+                    lines.push(`Details: ${data.tlComment}`);
+                }
+                if (vwoUrl) {
+                    lines.push(`View in TMS: ${vwoUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+            } else {
+                const lines: string[] = [
+                    `*WO Rejected by Team Leader*`,
+                    "",
+                    `WO No: ${data.woNumber}`,
+                    "",
+                    `Project: ${data.projectName || "N/A"}`,
+                    `Vendor: ${data.sellerName || "N/A"}`,
+                    "",
+                    `Grand Total: ₹${data.grandTotal}`,
+                    `Rejected By: ${actorName}`,
+                    `Reason: ${data.tlComment || "N/A"}`,
+                ];
+                if (data.rejectionFields && data.rejectionFields.length > 0) {
+                    lines.push("", "Rejected Fields:");
+                    for (const rf of data.rejectionFields) {
+                        lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
+                    }
+                }
+                if (vwoUrl) {
+                    lines.push("", `View in TMS: ${vwoUrl}`);
+                }
+
+                const text = lines.join("\n");
+                await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+            }
+        } catch (err) {
+            this.logger.warn(`Failed to send VWO TL decision notification: ${err}`);
+        }
+    }
+
+    async notifyVwoRejected(data: VwoRejectedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.rejectedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
+            const lines: string[] = [
+                `*WO Rejected by ${userName}*`,
+                "",
+                `WO No: ${data.woNumber}`,
+                "",
+                `Amount: ₹${data.grandTotal}`,
+                `Party: ${data.sellerName || "N/A"}`,
+                "",
+                `Reason: ${data.remark || "N/A"}`,
+            ];
+            if (vwoUrl) {
+                lines.push("", `View in TMS: ${vwoUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send VWO rejected notification: ${err}`);
+        }
+    }
+
+    async notifyVwoUpdated(data: VwoUpdatedNotificationData): Promise<void> {
+        try {
+            const [user] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, data.updatedBy)).limit(1);
+
+            const userName = user?.name ?? "Unknown";
+            const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
+
+            const lines: string[] = [`*WO Updated — TL Approval Required* @${userName}`, "", `WO No: ${data.woNumber}`, "", `Vendor: ${data.sellerName || "N/A"}`];
+            if (data.projectName) {
+                lines.push(`Project: ${data.projectName}`);
+            }
+            if (data.grandTotal != null) {
+                lines.push("", `Grand Total: ₹${data.grandTotal}`);
+            }
+            if (vwoUrl) {
+                lines.push("", `Review PDF & Approve: ${vwoUrl}`);
+            }
+
+            const text = lines.join("\n");
+            await this.sendToTargets(text, { type: "group", group: GROUPS.POVWO });
+        } catch (err) {
+            this.logger.warn(`Failed to send VWO updated notification: ${err}`);
+        }
+    }
+
+    async notifyWoBasicDetailsCreated(data: WoBasicDetailsCreatedData): Promise<void> {
+        await this.sendWoBasicDetailsMessage({
+            data,
+            header: `Congrats!! We got new  Work Order (PO) From ${data.organizationName || "N/A"}.`,
+            event: "New Work Order (PO)",
+            actorLabel: "Created by",
+        });
+    }
+
+    async notifyWoBasicDetailsUpdated(data: WoBasicDetailsUpdatedData): Promise<void> {
+        await this.sendWoBasicDetailsMessage({
+            data,
+            header: `Work Order (PO) has been updated from ${data.organizationName || "N/A"}.`,
+            event: "Work Order (PO) Updated",
+            actorLabel: "Updated by",
+        });
+    }
+
+    async notifyWoBasicDetailsRevised(data: WoBasicDetailsRevisedData): Promise<void> {
+        const extraLines = [`- Revision: ${data.revisionNumber}`, `- Notes: ${data.revisionNotes || "N/A"}`];
+        await this.sendWoBasicDetailsMessage({
+            data,
+            header: `Work Order (PO) has been revised (Rev ${data.revisionNumber}) from ${data.organizationName || "N/A"}.`,
+            event: "Work Order (PO) Revised",
+            extraLines,
+            actorLabel: "Revised by",
+        });
+    }
+
+    private async sendWoBasicDetailsMessage(options: { data: WoBasicDetailsCreatedData; header: string; event: string; actorLabel: string; extraLines?: string[] }): Promise<void> {
+        const { data, header, event, actorLabel, extraLines } = options;
+
+        let detailsUrl: string | undefined;
+        try {
+            detailsUrl = await this.publicLink.buildUrl({
+                type: "wobd",
+                id: data.woBasicDetailId,
+                event,
+            });
+        } catch (linkError) {
+            this.logger.warn(
+                `Failed to build public WO basic details link for WO basic detail ${data.woBasicDetailId}: ${linkError instanceof Error ? linkError.message : String(linkError)}`
+            );
         }
 
-        const text = lines.join('\n');
-        await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-      }
-    } catch (err) {
-      this.logger.warn(`Failed to send VWO TL decision notification: ${err}`);
+        const formattedValue = data.woValuePreGst != null && data.woValuePreGst !== "" ? `₹${Number(data.woValuePreGst).toLocaleString("en-IN")}` : "N/A";
+
+        const lines: string[] = [header, `- Project Name: ${data.projectName || "N/A"}`, `- Project Code: ${data.projectCode || "N/A"}`, `- Value (preGST): ${formattedValue}`];
+        if (data.actorName) {
+            lines.push(`- ${actorLabel}: ${data.actorName}`);
+        }
+        if (data.teamMemberName) {
+            lines.push(`- TE Name: ${data.teamMemberName}`);
+        }
+        if (extraLines?.length) {
+            lines.push(...extraLines);
+        }
+        if (detailsUrl) {
+            lines.push(`View full details. ${detailsUrl}`);
+        }
+
+        const text = lines.join("\n");
+        await this.sendToTargets(text, { type: "group", group: GROUPS.WORKORDER });
     }
-  }
-
-  async notifyVwoRejected(data: VwoRejectedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.rejectedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
-      const lines: string[] = [
-        `*WO Rejected by ${userName}*`,
-        '',
-        `WO No: ${data.woNumber}`,
-        '',
-        `Amount: ₹${data.grandTotal}`,
-        `Party: ${data.sellerName || 'N/A'}`,
-        '',
-        `Reason: ${data.remark || 'N/A'}`,
-      ];
-      if (vwoUrl) {
-        lines.push('', `View in TMS: ${vwoUrl}`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send VWO rejected notification: ${err}`);
-    }
-  }
-
-  async notifyVwoUpdated(data: VwoUpdatedNotificationData): Promise<void> {
-    try {
-      const [user] = await this.db
-        .select({ name: users.name })
-        .from(users)
-        .where(eq(users.id, data.updatedBy))
-        .limit(1);
-
-      const userName = user?.name ?? 'Unknown';
-      const vwoUrl = await this.buildDirectVwoAppUrl(data.vendorWorkOrderId);
-
-      const lines: string[] = [
-        `*WO Updated — TL Approval Required* @${userName}`,
-        '',
-        `WO No: ${data.woNumber}`,
-        '',
-        `Vendor: ${data.sellerName || 'N/A'}`,
-      ];
-      if (data.projectName) {
-        lines.push(`Project: ${data.projectName}`);
-      }
-      if (data.grandTotal != null) {
-        lines.push('', `Grand Total: ₹${data.grandTotal}`);
-      }
-      if (vwoUrl) {
-        lines.push('', `Review PDF & Approve: ${vwoUrl}`);
-      }
-
-      const text = lines.join('\n');
-      await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
-    } catch (err) {
-      this.logger.warn(`Failed to send VWO updated notification: ${err}`);
-    }
-  }
-
-  async notifyWoBasicDetailsCreated(data: WoBasicDetailsCreatedData): Promise<void> {
-    await this.sendWoBasicDetailsMessage({
-      data,
-      header: `Congrats!! We got new  Work Order (PO) From ${data.organizationName || 'N/A'}.`,
-      event: 'New Work Order (PO)',
-      actorLabel: 'Created by',
-    });
-  }
-
-  async notifyWoBasicDetailsUpdated(data: WoBasicDetailsUpdatedData): Promise<void> {
-    await this.sendWoBasicDetailsMessage({
-      data,
-      header: `Work Order (PO) has been updated from ${data.organizationName || 'N/A'}.`,
-      event: 'Work Order (PO) Updated',
-      actorLabel: 'Updated by',
-    });
-  }
-
-  async notifyWoBasicDetailsRevised(data: WoBasicDetailsRevisedData): Promise<void> {
-    const extraLines = [
-      `- Revision: ${data.revisionNumber}`,
-      `- Notes: ${data.revisionNotes || 'N/A'}`,
-    ];
-    await this.sendWoBasicDetailsMessage({
-      data,
-      header: `Work Order (PO) has been revised (Rev ${data.revisionNumber}) from ${data.organizationName || 'N/A'}.`,
-      event: 'Work Order (PO) Revised',
-      extraLines,
-      actorLabel: 'Revised by',
-    });
-  }
-
-  private async sendWoBasicDetailsMessage(options: {
-    data: WoBasicDetailsCreatedData;
-    header: string;
-    event: string;
-    actorLabel: string;
-    extraLines?: string[];
-  }): Promise<void> {
-    const { data, header, event, actorLabel, extraLines } = options;
-
-    let detailsUrl: string | undefined;
-    try {
-      detailsUrl = await this.publicLink.buildUrl({
-        type: 'wobd',
-        id: data.woBasicDetailId,
-        event,
-      });
-    } catch (linkError) {
-      this.logger.warn(
-        `Failed to build public WO basic details link for WO basic detail ${data.woBasicDetailId}: ${linkError instanceof Error ? linkError.message : String(linkError)}`,
-      );
-    }
-
-    const formattedValue =
-      data.woValuePreGst != null && data.woValuePreGst !== ''
-        ? `₹${Number(data.woValuePreGst).toLocaleString('en-IN')}`
-        : 'N/A';
-
-    const lines: string[] = [
-      header,
-      `- Project Name: ${data.projectName || 'N/A'}`,
-      `- Project Code: ${data.projectCode || 'N/A'}`,
-      `- Value (preGST): ${formattedValue}`,
-    ];
-    if (data.actorName) {
-      lines.push(`- ${actorLabel}: ${data.actorName}`);
-    }
-    if (data.teamMemberName) {
-      lines.push(`- TE Name: ${data.teamMemberName}`);
-    }
-    if (extraLines?.length) {
-      lines.push(...extraLines);
-    }
-    if (detailsUrl) {
-      lines.push(`View full details. ${detailsUrl}`);
-    }
-
-    const text = lines.join('\n');
-    await this.sendToTargets(text, { type: 'group', group: GROUPS.WORKORDER });
-  }
 }

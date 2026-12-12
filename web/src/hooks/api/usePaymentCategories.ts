@@ -1,26 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { paymentCategoryService } from '@/services/api/payment-category.api';
-import type {
-    CreatePaymentCategoryDto,
-    PaymentCategoryListParams,
-} from '@/services/api/payment-category.api';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { paymentCategoryService } from "@/services/api/payment-category.api";
+import type { CreatePaymentCategoryDto, PaymentCategoryListParams } from "@/services/api/payment-category.api";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
 
 export const paymentCategoryKeys = {
-    all: ['payment-categories'] as const,
-    lists: () => [...paymentCategoryKeys.all, 'list'] as const,
-    list: (params?: PaymentCategoryListParams) =>
-        [...paymentCategoryKeys.lists(), { params }] as const,
+    all: ["payment-categories"] as const,
+    lists: () => [...paymentCategoryKeys.all, "list"] as const,
+    list: (params?: PaymentCategoryListParams) => [...paymentCategoryKeys.lists(), { params }] as const,
 };
 
 /**
  * Fetch payment categories (types + subtypes) for a purpose.
  * Dropdown usage: `{ purpose: 'fixed', status: 'active' }`.
  */
-export const usePaymentCategories = (
-    params: PaymentCategoryListParams = { purpose: 'fixed', status: 'active' }
-) => {
+export const usePaymentCategories = (params: PaymentCategoryListParams = { purpose: "fixed", status: "active" }) => {
     return useQuery({
         queryKey: paymentCategoryKeys.list(params),
         queryFn: () => paymentCategoryService.getAll(params),

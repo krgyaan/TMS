@@ -1,15 +1,15 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { vendorApi } from '@/services/api';
-import type { CreateVendorAccountDto, UpdateVendorAccountDto } from '@/types/api.types';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { vendorApi } from "@/services/api";
+import type { CreateVendorAccountDto, UpdateVendorAccountDto } from "@/types/api.types";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
 
 export const vendorAccountsKey = {
-    all: ['vendorAccounts'] as const,
-    lists: () => [...vendorAccountsKey.all, 'list'] as const,
-    details: () => [...vendorAccountsKey.all, 'detail'] as const,
+    all: ["vendorAccounts"] as const,
+    lists: () => [...vendorAccountsKey.all, "list"] as const,
+    details: () => [...vendorAccountsKey.all, "detail"] as const,
     detail: (id: number) => [...vendorAccountsKey.details(), id] as const,
-    byOrganization: (orgId: number) => [...vendorAccountsKey.all, 'organization', orgId] as const,
+    byOrganization: (orgId: number) => [...vendorAccountsKey.all, "organization", orgId] as const,
 };
 
 export const useVendorAccounts = () => {
@@ -42,9 +42,9 @@ export const useCreateVendorAccount = () => {
         mutationFn: (data: CreateVendorAccountDto) => vendorApi.createAccount(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: vendorAccountsKey.lists() });
-            toast.success('Vendor Account created successfully');
+            toast.success("Vendor Account created successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -54,14 +54,13 @@ export const useUpdateVendorAccount = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateVendorAccountDto }) =>
-            vendorApi.updateAccount(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateVendorAccountDto }) => vendorApi.updateAccount(id, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: vendorAccountsKey.lists() });
             queryClient.invalidateQueries({ queryKey: vendorAccountsKey.detail(variables.id) });
-            toast.success('Vendor Account updated successfully');
+            toast.success("Vendor Account updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -74,9 +73,9 @@ export const useDeleteVendorAccount = () => {
         mutationFn: (id: number) => vendorApi.deleteAccount(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: vendorAccountsKey.lists() });
-            toast.success('Vendor Account deleted successfully');
+            toast.success("Vendor Account deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

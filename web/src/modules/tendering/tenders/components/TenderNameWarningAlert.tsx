@@ -12,28 +12,13 @@ interface TenderNameWarningAlertProps {
     enabled?: boolean;
 }
 
-export function TenderNameWarningAlert({
-    tenderName,
-    tenderNo,
-    organization,
-    item,
-    onSuffixDetected,
-    enabled = true,
-}: TenderNameWarningAlertProps) {
+export function TenderNameWarningAlert({ tenderName, tenderNo, organization, item, onSuffixDetected, enabled = true }: TenderNameWarningAlertProps) {
     const orgVal = organization ?? undefined;
     const itemVal = item ?? undefined;
 
-    const { data: nameData, isLoading: nameLoading } = useCheckTenderName(
-        tenderName ?? "",
-        orgVal,
-        itemVal,
-    );
+    const { data: nameData, isLoading: nameLoading } = useCheckTenderName(tenderName ?? "", orgVal, itemVal);
 
-    const { data: noData, isLoading: noLoading } = useCheckTenderNo(
-        tenderNo ?? "",
-        orgVal,
-        itemVal,
-    );
+    const { data: noData, isLoading: noLoading } = useCheckTenderNo(tenderNo ?? "", orgVal, itemVal);
 
     const nameExists = nameData?.exists ?? false;
     const nameSuggestion = nameData?.suggestion ?? null;
@@ -77,8 +62,8 @@ export function TenderNameWarningAlert({
                         Duplicate Tender No found ({noCount} existing).
                         {existingTenders.length > 0 && (
                             <span>
-                                {" "}Existing: <strong>{existingTenders[0].tenderName}</strong>
-                                {" "}by <strong>{existingTenders[0].teamMemberName}</strong>
+                                {" "}
+                                Existing: <strong>{existingTenders[0].tenderName}</strong> by <strong>{existingTenders[0].teamMemberName}</strong>
                             </span>
                         )}
                     </AlertDescription>

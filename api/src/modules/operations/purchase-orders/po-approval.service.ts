@@ -1,10 +1,4 @@
-import {
-    BadRequestException,
-    ForbiddenException,
-    Inject,
-    Injectable,
-    NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -20,10 +14,7 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 import { poHasPurchaseInvoice, tryMaterializePoInventory } from "@/modules/operations/inventory/inventory.materialize";
-import {
-    OperationNotificationService,
-    type SubmitTlApprovalDto,
-} from "@/modules/operations/operation-notification.service";
+import { OperationNotificationService, type SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
 import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
@@ -81,11 +72,7 @@ export class PoApprovalService {
     ) {
         const outcome = await this.db.transaction(async tx => {
             // Serialize with payment completion, which also locks this row FOR UPDATE.
-            const [po] = await tx
-                .select()
-                .from(purchaseOrders)
-                .where(eq(purchaseOrders.id, id))
-                .for("update");
+            const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).for("update");
             if (!po) throw new NotFoundException("Purchase Order not found");
 
             if (approve) {
@@ -97,16 +84,10 @@ export class PoApprovalService {
                 }
                 const approvedTdsPercentage = Number(tdsPercentage);
 
-                const products = await tx
-                    .select()
-                    .from(purchaseOrderProducts)
-                    .where(eq(purchaseOrderProducts.purchaseOrderId, id));
+                const products = await tx.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id));
 
                 const { total: subtotal, totalWithGst: itemsGrandTotal } = this.getTotalProductValues(products);
-                const charges = await tx
-                    .select()
-                    .from(orderExtraCharges)
-                    .where(eq(orderExtraCharges.purchaseOrderId, id));
+                const charges = await tx.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id));
                 const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
                 const grandTotal = itemsGrandTotal + chargesTotal;
                 const tdsAmt = (subtotal * approvedTdsPercentage) / 100;
@@ -117,9 +98,7 @@ export class PoApprovalService {
                 // TDS-only corrections remain allowed.
                 const additions = normalizeVendorAdditions(vendorAdditions);
                 if ((additions.emails.length > 0 || additions.numbers.length > 0) && po.vendorCopySentAt != null) {
-                    throw new BadRequestException(
-                        "Recipients are locked once the Purchase Order copy has been sent"
-                    );
+                    throw new BadRequestException("Recipients are locked once the Purchase Order copy has been sent");
                 }
                 const emailStore = mergeAccountEmails(readRecipientStore(po.vendorSendEmails), additions.emails);
                 const numberStore = mergeAccountNumbers(readRecipientStore(po.vendorSendNumbers), additions.numbers);
@@ -187,11 +166,7 @@ export class PoApprovalService {
             if (paid) {
                 throw new BadRequestException("Cannot reject this Purchase Order after a payment has been marked done.");
             }
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.purchaseOrderId, id))
-                .limit(1);
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.purchaseOrderId, id)).limit(1);
             if (invoice) {
                 throw new BadRequestException("Cannot reject this Purchase Order after an invoice has been received.");
             }
@@ -217,10 +192,7 @@ export class PoApprovalService {
                 .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
                 .returning({ id: paymentRequests.id });
 
-            const rejectProducts = await tx
-                .select()
-                .from(purchaseOrderProducts)
-                .where(eq(purchaseOrderProducts.purchaseOrderId, id));
+            const rejectProducts = await tx.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id));
             const { totalWithGst: rejectGrandTotal } = this.getTotalProductValues(rejectProducts);
 
             return { kind: "rejected" as const, po, updated, rejectedCount, rejectGrandTotal };
@@ -258,9 +230,7 @@ export class PoApprovalService {
                 })
                 .catch(err => this.logger.warn(`WhatsApp PO approval notification failed: ${err}`));
 
-            this.vendorDispatch
-                ?.sendCopy("po", id, userId)
-                .catch(err => this.logger.warn(`Vendor PO copy dispatch failed for PO #${id}: ${err}`));
+            this.vendorDispatch?.sendCopy("po", id, userId).catch(err => this.logger.warn(`Vendor PO copy dispatch failed for PO #${id}: ${err}`));
 
             this.logger.info(`TDS approved for PO #${id}: ${approvedTdsPercentage}%, TDS Amount: ${tdsAmt}, After TDS: ${amountAfterTds}`);
 
@@ -304,15 +274,9 @@ export class PoApprovalService {
         return outcome.updated;
     }
 
-    async submitTlApproval(
-        id: number,
-        body: SubmitTlApprovalDto,
-        user?: ValidatedUser
-    ) {
+    async submitTlApproval(id: number, body: SubmitTlApprovalDto, user?: ValidatedUser) {
         if (!user) {
-            throw new ForbiddenException(
-                "Authentication is required to approve or reject a Purchase Order."
-            );
+            throw new ForbiddenException("Authentication is required to approve or reject a Purchase Order.");
         }
 
         const po = await this.db
@@ -326,9 +290,7 @@ export class PoApprovalService {
         }
 
         if (po.poApproved === true) {
-            throw new BadRequestException(
-                "Cannot change TL approval on an already finally approved Purchase Order."
-            );
+            throw new BadRequestException("Cannot change TL approval on an already finally approved Purchase Order.");
         }
 
         // Resolve creator's team and role (the raiser's role decides whether a
@@ -346,14 +308,8 @@ export class PoApprovalService {
                 .where(eq(users.id, po.poRaisedBy))
                 .limit(1);
 
-            creatorTeamId =
-                creator?.primaryTeamId != null
-                    ? Number(creator.primaryTeamId)
-                    : creator?.team != null
-                      ? Number(creator.team)
-                      : creatorTeamId;
-            raiserRoleId =
-                creator?.roleId != null ? Number(creator.roleId) : null;
+            creatorTeamId = creator?.primaryTeamId != null ? Number(creator.primaryTeamId) : creator?.team != null ? Number(creator.team) : creatorTeamId;
+            raiserRoleId = creator?.roleId != null ? Number(creator.roleId) : null;
         }
 
         const decision = evaluateStage1Approval(
@@ -376,13 +332,10 @@ export class PoApprovalService {
 
         const tlStatus = Number(body?.tlStatus);
         if (tlStatus !== 1 && tlStatus !== 2 && tlStatus !== 3) {
-            throw new BadRequestException(
-                "tlStatus must be 1 (Approved), 2 (Rejected), or 3 (Edit Requested)"
-            );
+            throw new BadRequestException("tlStatus must be 1 (Approved), 2 (Rejected), or 3 (Edit Requested)");
         }
 
-        const rawComment =
-            typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
+        const rawComment = typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
         const rejectionFields = Array.isArray(body?.rejectionFields)
             ? body.rejectionFields
                   .map(f => ({
@@ -399,60 +352,38 @@ export class PoApprovalService {
                       label: String(f?.label ?? f?.field ?? "").trim(),
                       oldValue: String(f?.oldValue ?? "").trim(),
                       newValue: String(f?.newValue ?? "").trim(),
-                      ...(typeof f?.remark === "string" && f.remark.trim()
-                          ? { remark: f.remark.trim() }
-                          : {}),
+                      ...(typeof f?.remark === "string" && f.remark.trim() ? { remark: f.remark.trim() } : {}),
                   }))
                   .filter(f => f.field && f.newValue)
             : [];
 
         if (tlStatus === 2 && !rawComment && rejectionFields.length === 0) {
-            throw new BadRequestException(
-                "A rejection reason (tlComment or per-field rejection remarks) is required when rejecting a Purchase Order."
-            );
+            throw new BadRequestException("A rejection reason (tlComment or per-field rejection remarks) is required when rejecting a Purchase Order.");
         }
         if (tlStatus === 3 && !rawComment && editFields.length === 0) {
-            throw new BadRequestException(
-                "At least one requested field change (editFields) or edit remark is required when requesting an edit."
-            );
+            throw new BadRequestException("At least one requested field change (editFields) or edit remark is required when requesting an edit.");
         }
 
         const comment =
             tlStatus === 2 && rejectionFields.length > 0
-                ? [
-                      ...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`),
-                      ...(rawComment ? [`Note: ${rawComment}`] : []),
-                  ].join(" | ")
+                ? [...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`), ...(rawComment ? [`Note: ${rawComment}`] : [])].join(" | ")
                 : tlStatus === 3 && editFields.length > 0
                   ? [
-                        ...editFields.map(
-                            f =>
-                                `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`
-                        ),
+                        ...editFields.map(f => `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`),
                         ...(rawComment ? [`Note: ${rawComment}`] : []),
                     ].join(" | ")
                   : rawComment;
 
         // Compute grandTotal for notifications
-        const products = await this.db
-            .select()
-            .from(purchaseOrderProducts)
-            .where(eq(purchaseOrderProducts.purchaseOrderId, id));
+        const products = await this.db.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id));
         const itemsGrandTotal = this.computeProductsGrandTotal(products);
-        const charges = await this.db
-            .select()
-            .from(orderExtraCharges)
-            .where(eq(orderExtraCharges.purchaseOrderId, id));
-        const chargesTotal = charges.reduce(
-            (sum, c) => sum + Number(c.totalAmount ?? 0),
-            0
-        );
+        const charges = await this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id));
+        const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
         const grandTotal = itemsGrandTotal + chargesTotal;
 
         // Only rewrite recipients when the TL actually sent a choice; a re-approval
         // without the picker must keep the saved recipients instead of clearing them.
-        const vendorRecipients =
-            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
+        const vendorRecipients = tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -483,10 +414,7 @@ export class PoApprovalService {
                           }
                         : {}),
                     // If previously rejected by TL, clear poApproved=false so it moves to pending Accounts
-                    ...(po.poApproved === false &&
-                    (po.tlStatus === 2 || po.tlStatus === 3)
-                        ? { poApproved: null, poApprovalRemark: null }
-                        : {}),
+                    ...(po.poApproved === false && (po.tlStatus === 2 || po.tlStatus === 3) ? { poApproved: null, poApprovalRemark: null } : {}),
                     updatedAt: now,
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -505,11 +433,7 @@ export class PoApprovalService {
                     createdBy: po.poRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp TL approval notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp TL approval notification failed: ${err}`));
 
             this.logger.info(`PO #${id} approved by TL/Admin user #${user.id}`);
             return updated;
@@ -529,9 +453,7 @@ export class PoApprovalService {
                     tlFeedback,
                     vendorSendEmails: emptyRecipientStore(),
                     vendorSendNumbers: emptyRecipientStore(),
-                    ...(po.poApproved === false && po.tlStatus === 2
-                        ? { poApproved: null, poApprovalRemark: null }
-                        : {}),
+                    ...(po.poApproved === false && po.tlStatus === 2 ? { poApproved: null, poApprovalRemark: null } : {}),
                     updatedAt: now,
                 })
                 .where(eq(purchaseOrders.id, id))
@@ -551,15 +473,9 @@ export class PoApprovalService {
                     createdBy: po.poRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp TL edit-request notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp TL edit-request notification failed: ${err}`));
 
-            this.logger.info(
-                `PO #${id} edit requested by TL/Admin user #${user.id}: ${comment}`
-            );
+            this.logger.info(`PO #${id} edit requested by TL/Admin user #${user.id}: ${comment}`);
             return updated;
         } else {
             const tlFeedback = {
@@ -592,12 +508,7 @@ export class PoApprovalService {
                     rejectionReason: comment || "PO Rejected by Team Leader",
                     updatedAt: now,
                 })
-                .where(
-                    and(
-                        eq(paymentRequests.purchaseOrderId, id),
-                        eq(paymentRequests.status, "po_approval_pending")
-                    )
-                );
+                .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
 
             this.notifications
                 .notifyPoTlDecision({
@@ -613,15 +524,9 @@ export class PoApprovalService {
                     createdBy: po.poRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp TL rejection notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp TL rejection notification failed: ${err}`));
 
-            this.logger.info(
-                `PO #${id} rejected by TL/Admin user #${user.id}: ${comment}`
-            );
+            this.logger.info(`PO #${id} rejected by TL/Admin user #${user.id}: ${comment}`);
             return updated;
         }
     }

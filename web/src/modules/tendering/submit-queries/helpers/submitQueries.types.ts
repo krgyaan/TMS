@@ -1,4 +1,4 @@
-import type { QueryType } from './submitQueries.schema';
+import type { QueryType } from "./submitQueries.schema";
 
 export interface SubmitQueryListRow {
     id: number;
@@ -65,5 +65,5 @@ export interface SubmitQueryListParams {
     limit?: number;
     search?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 }

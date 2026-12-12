@@ -17,7 +17,6 @@ import { MailerService } from "@/mailer/mailer.service";
 import { GoogleService } from "@/modules/integrations/google/google.service";
 import { getIstDateKey } from "@/utils/ist-date";
 
-
 // Helper types
 export interface GroupedChecklists {
     [key: string]: any[];
@@ -95,14 +94,8 @@ export class AccountChecklistService {
                     accountableUserEmail: sql<string>`accountable_user.email`,
                 })
                 .from(accountChecklist)
-                .leftJoin(
-                    sql`${users} as responsible_user`,
-                    sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`
-                )
-                .leftJoin(
-                    sql`${users} as accountable_user`,
-                    sql`accountable_user.id = ${accountChecklist.accountability}::bigint`
-                );
+                .leftJoin(sql`${users} as responsible_user`, sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`)
+                .leftJoin(sql`${users} as accountable_user`, sql`accountable_user.id = ${accountChecklist.accountability}::bigint`);
 
             const normalizedRole = userRole?.toLowerCase() || "";
             const hasAdminViewPermission = userPermissions.includes("accounts.checklist-admin:read");
@@ -110,12 +103,7 @@ export class AccountChecklistService {
 
             // Apply role-based filtering
             if (!isAdminView && !hasAdminViewPermission) {
-                query = query.where(
-                    or(
-                        eq(accountChecklist.responsibility, String(userId)),
-                        eq(accountChecklist.accountability, String(userId))
-                    )
-                ) as any;
+                query = query.where(or(eq(accountChecklist.responsibility, String(userId)), eq(accountChecklist.accountability, String(userId)))) as any;
             }
 
             const checklists = await query;
@@ -142,22 +130,22 @@ export class AccountChecklistService {
         const checklists = await this.findAll(userId, userRole, userPermissions);
 
         let groupedChecklists: GroupedChecklists = {};
-        
+
         const normalizedRole = userRole?.toLowerCase() || "";
-        const hasAdminViewPermission = userPermissions.includes('accounts.checklist-admin:read');
-    
+        const hasAdminViewPermission = userPermissions.includes("accounts.checklist-admin:read");
+
         this.logger.debug({
             message: "Check Whether the user has admin view permission",
-            hasAdminViewPermission: hasAdminViewPermission
+            hasAdminViewPermission: hasAdminViewPermission,
         });
-        
+
         const isAdminView = ["admin", "super user", "coordinator"].includes(normalizedRole);
-        
+
         this.logger.debug({
             message: "Check Whether the user is admin or not",
-            isAdminView: isAdminView
+            isAdminView: isAdminView,
         });
-        
+
         if (isAdminView || hasAdminViewPermission) {
             // Group by responsibility
             checklists.forEach(checklist => {
@@ -185,86 +173,56 @@ export class AccountChecklistService {
         if (!isAdminView || hasAdminViewPermission) {
             // Get incomplete responsibility tasks
             userTasksResponsibility = await this.db
-                .select(
-                    {
-                        id: accountChecklistReport.id,
-                        dueDate: accountChecklistReport.dueDate,
-                        respCompletedAt: accountChecklistReport.respCompletedAt,
-                        accCompletedAt: accountChecklistReport.accCompletedAt,
-                        respRemark: accountChecklistReport.respRemark,
-                        respResultFile: accountChecklistReport.respResultFile,
-                        responsibleUserName: sql<string>`responsible_user.name`,
-                        accountableUserName: sql<string>`accountable_user.name`,
+                .select({
+                    id: accountChecklistReport.id,
+                    dueDate: accountChecklistReport.dueDate,
+                    respCompletedAt: accountChecklistReport.respCompletedAt,
+                    accCompletedAt: accountChecklistReport.accCompletedAt,
+                    respRemark: accountChecklistReport.respRemark,
+                    respResultFile: accountChecklistReport.respResultFile,
+                    responsibleUserName: sql<string>`responsible_user.name`,
+                    accountableUserName: sql<string>`accountable_user.name`,
 
-                        createdAt: accountChecklist.createdAt, 
-                        updatedAt: accountChecklist.updatedAt,  
+                    createdAt: accountChecklist.createdAt,
+                    updatedAt: accountChecklist.updatedAt,
 
-                        checklistId: accountChecklist.id,
-                        description: accountChecklist.description,
-                        taskName: accountChecklist.taskName,
-                        frequency: accountChecklist.frequency,
-                    }
-                )
+                    checklistId: accountChecklist.id,
+                    description: accountChecklist.description,
+                    taskName: accountChecklist.taskName,
+                    frequency: accountChecklist.frequency,
+                })
                 .from(accountChecklistReport)
-                .leftJoin(
-                    accountChecklist,
-                    eq(accountChecklistReport.checklistId, accountChecklist.id)
-                )
-                .leftJoin(
-                    sql`${users} as responsible_user`,
-                    sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`
-                )
-                .leftJoin(
-                    sql`${users} as accountable_user`,
-                    sql`accountable_user.id = ${accountChecklist.accountability}::bigint`
-                )
-                .where(
-                    and(
-                        eq(accountChecklistReport.responsibleUserId, userId),
-                        isNull(accountChecklistReport.respCompletedAt)
-                    )
-                )
+                .leftJoin(accountChecklist, eq(accountChecklistReport.checklistId, accountChecklist.id))
+                .leftJoin(sql`${users} as responsible_user`, sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`)
+                .leftJoin(sql`${users} as accountable_user`, sql`accountable_user.id = ${accountChecklist.accountability}::bigint`)
+                .where(and(eq(accountChecklistReport.responsibleUserId, userId), isNull(accountChecklistReport.respCompletedAt)))
                 .orderBy(desc(accountChecklistReport.dueDate));
 
             // Get incomplete accountability tasks
             userTasksAccountability = await this.db
-                .select(                    {
-                        id: accountChecklistReport.id,
-                        dueDate: accountChecklistReport.dueDate,
-                        respCompletedAt: accountChecklistReport.respCompletedAt,
-                        accCompletedAt: accountChecklistReport.accCompletedAt,
-                        respRemark: accountChecklistReport.respRemark,
-                        respResultFile: accountChecklistReport.respResultFile,
-                        responsibleUserName: sql<string>`responsible_user.name`,
-                        accountableUserName: sql<string>`accountable_user.name`,
+                .select({
+                    id: accountChecklistReport.id,
+                    dueDate: accountChecklistReport.dueDate,
+                    respCompletedAt: accountChecklistReport.respCompletedAt,
+                    accCompletedAt: accountChecklistReport.accCompletedAt,
+                    respRemark: accountChecklistReport.respRemark,
+                    respResultFile: accountChecklistReport.respResultFile,
+                    responsibleUserName: sql<string>`responsible_user.name`,
+                    accountableUserName: sql<string>`accountable_user.name`,
 
-                        createdAt: accountChecklist.createdAt, 
-                        updatedAt: accountChecklist.updatedAt,  
+                    createdAt: accountChecklist.createdAt,
+                    updatedAt: accountChecklist.updatedAt,
 
-                        checklistId: accountChecklist.id,
-                        description: accountChecklist.description,
-                        taskName: accountChecklist.taskName,
-                        frequency: accountChecklist.frequency,
-                    })
+                    checklistId: accountChecklist.id,
+                    description: accountChecklist.description,
+                    taskName: accountChecklist.taskName,
+                    frequency: accountChecklist.frequency,
+                })
                 .from(accountChecklistReport)
-                .leftJoin(
-                    accountChecklist,
-                    eq(accountChecklistReport.checklistId, accountChecklist.id)
-                )
-                .leftJoin(
-                    sql`${users} as responsible_user`,
-                    sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`
-                )
-                .leftJoin(
-                    sql`${users} as accountable_user`,
-                    sql`accountable_user.id = ${accountChecklist.accountability}::bigint`
-                )
-                .where(
-                    and(
-                        eq(accountChecklistReport.accountableUserId, userId),
-                        isNull(accountChecklistReport.accCompletedAt)
-                    )
-                )
+                .leftJoin(accountChecklist, eq(accountChecklistReport.checklistId, accountChecklist.id))
+                .leftJoin(sql`${users} as responsible_user`, sql`responsible_user.id = ${accountChecklist.responsibility}::bigint`)
+                .leftJoin(sql`${users} as accountable_user`, sql`accountable_user.id = ${accountChecklist.accountability}::bigint`)
+                .where(and(eq(accountChecklistReport.accountableUserId, userId), isNull(accountChecklistReport.accCompletedAt)))
                 .orderBy(desc(accountChecklistReport.dueDate));
         }
 
@@ -294,10 +252,7 @@ export class AccountChecklistService {
                 description: data.description ?? null,
             };
 
-            const [checklist] = await this.db
-                .insert(accountChecklist)
-                .values(values)
-                .returning();
+            const [checklist] = await this.db.insert(accountChecklist).values(values).returning();
 
             this.logger.info("Checklist created successfully", {
                 checklistId: checklist.id,
@@ -319,11 +274,7 @@ export class AccountChecklistService {
     async findOne(id: number) {
         this.logger.debug("Finding checklist", { checklistId: id });
 
-        const [checklist] = await this.db
-            .select()
-            .from(accountChecklist)
-            .where(eq(accountChecklist.id, id))
-            .limit(1);
+        const [checklist] = await this.db.select().from(accountChecklist).where(eq(accountChecklist.id, id)).limit(1);
 
         if (!checklist) {
             this.logger.warn("Checklist not found", { checklistId: id });
@@ -348,20 +299,12 @@ export class AccountChecklistService {
 
             if (data.taskName !== undefined) updateData.taskName = data.taskName;
             if (data.frequency !== undefined) updateData.frequency = data.frequency;
-            if (data.frequencyCondition !== undefined) 
-                updateData.frequencyCondition = data.frequencyCondition;
-            if (data.responsibility !== undefined) 
-                updateData.responsibility = data.responsibility;
-            if (data.accountability !== undefined) 
-                updateData.accountability = data.accountability;
-            if (data.description !== undefined) 
-                updateData.description = data.description;
+            if (data.frequencyCondition !== undefined) updateData.frequencyCondition = data.frequencyCondition;
+            if (data.responsibility !== undefined) updateData.responsibility = data.responsibility;
+            if (data.accountability !== undefined) updateData.accountability = data.accountability;
+            if (data.description !== undefined) updateData.description = data.description;
 
-            const [updated] = await this.db
-                .update(accountChecklist)
-                .set(updateData)
-                .where(eq(accountChecklist.id, id))
-                .returning();
+            const [updated] = await this.db.update(accountChecklist).set(updateData).where(eq(accountChecklist.id, id)).returning();
 
             this.logger.info("Checklist updated successfully", { checklistId: id });
 
@@ -384,9 +327,7 @@ export class AccountChecklistService {
         try {
             await this.findOne(id);
 
-            await this.db
-                .delete(accountChecklist)
-                .where(eq(accountChecklist.id, id));
+            await this.db.delete(accountChecklist).where(eq(accountChecklist.id, id));
 
             this.logger.warn("Checklist deleted", { checklistId: id });
 
@@ -403,11 +344,7 @@ export class AccountChecklistService {
     /**
      * Store responsibility remark
      */
-    async storeResponsibilityRemark(
-        id: number,
-        data: ResponsibilityRemarkDto & { respResultFile?: string | null },
-        userId: number
-    ) {
+    async storeResponsibilityRemark(id: number, data: ResponsibilityRemarkDto & { respResultFile?: string | null }, userId: number) {
         this.logger.info("Storing responsibility remark", {
             reportId: id,
             userId,
@@ -421,13 +358,7 @@ export class AccountChecklistService {
             const [report] = await this.db
                 .select()
                 .from(accountChecklistReport)
-                .where(
-                    and(
-                        eq(accountChecklistReport.id, id),
-                        eq(accountChecklistReport.responsibleUserId, userId),
-                        isNull(accountChecklistReport.respCompletedAt)
-                    )
-                )
+                .where(and(eq(accountChecklistReport.id, id), eq(accountChecklistReport.responsibleUserId, userId), isNull(accountChecklistReport.respCompletedAt)))
                 .orderBy(accountChecklistReport.dueDate)
                 .limit(1);
 
@@ -468,11 +399,7 @@ export class AccountChecklistService {
     /**
      * Store accountability remark
      */
-    async storeAccountabilityRemark(
-        id: number,
-        data: AccountabilityRemarkDto & { accResultFile?: string | null },
-        userId: number
-    ) {
+    async storeAccountabilityRemark(id: number, data: AccountabilityRemarkDto & { accResultFile?: string | null }, userId: number) {
         this.logger.info("Storing accountability remark", {
             reportId: id,
             userId,
@@ -486,13 +413,7 @@ export class AccountChecklistService {
             const [report] = await this.db
                 .select()
                 .from(accountChecklistReport)
-                .where(
-                    and(
-                        eq(accountChecklistReport.id, id),
-                        eq(accountChecklistReport.accountableUserId, userId),
-                        isNull(accountChecklistReport.accCompletedAt)
-                    )
-                )
+                .where(and(eq(accountChecklistReport.id, id), eq(accountChecklistReport.accountableUserId, userId), isNull(accountChecklistReport.accCompletedAt)))
                 .orderBy(accountChecklistReport.dueDate)
                 .limit(1);
 
@@ -537,10 +458,10 @@ export class AccountChecklistService {
         this.logger.info("Getting tasks", { data });
 
         try {
-            console.log({"task data": data});
+            console.log({ "task data": data });
             const userId = String(data.user);
             const month = data.month;
-            
+
             const startDate = new Date(`${month}-01`);
             const endDate = new Date(startDate);
             endDate.setMonth(endDate.getMonth() + 1);
@@ -558,12 +479,7 @@ export class AccountChecklistService {
                 endDate
             );
 
-            const result = await this.buildDayWiseResult(
-                checklists,
-                reports,
-                userId,
-                startDate
-            );
+            const result = await this.buildDayWiseResult(checklists, reports, userId, startDate);
 
             return result;
         } catch (error: any) {
@@ -582,40 +498,22 @@ export class AccountChecklistService {
         return await this.db
             .select()
             .from(accountChecklist)
-            .where(
-                and(
-                    or(
-                        eq(accountChecklist.responsibility, userId),
-                        eq(accountChecklist.accountability, userId)
-                    ),
-                    lte(accountChecklist.createdAt, endDate)
-                )
-            );
+            .where(and(or(eq(accountChecklist.responsibility, userId), eq(accountChecklist.accountability, userId)), lte(accountChecklist.createdAt, endDate)));
     }
 
     /**
      * Get reports for the checklists grouped by date
      */
-    private async getReportsGroupedByDate(
-        checklistIds: number[],
-        startDate: Date,
-        endDate: Date
-    ) {
+    private async getReportsGroupedByDate(checklistIds: number[], startDate: Date, endDate: Date) {
         const reports = await this.db
             .select()
             .from(accountChecklistReport)
-            .where(
-                and(
-                    inArray(accountChecklistReport.checklistId, checklistIds),
-                    gte(accountChecklistReport.dueDate, startDate),
-                    lte(accountChecklistReport.dueDate, endDate)
-                )
-            );
+            .where(and(inArray(accountChecklistReport.checklistId, checklistIds), gte(accountChecklistReport.dueDate, startDate), lte(accountChecklistReport.dueDate, endDate)));
 
         // Group by date
         const grouped: { [key: string]: any[] } = {};
         reports.forEach(report => {
-            const dateKey = report.dueDate!.toISOString().split('T')[0];
+            const dateKey = report.dueDate!.toISOString().split("T")[0];
             if (!grouped[dateKey]) {
                 grouped[dateKey] = [];
             }
@@ -630,16 +528,12 @@ export class AccountChecklistService {
      */
     private buildEmptyMonthResult(startDate: Date): { [key: string]: DayResult } {
         const result: { [key: string]: DayResult } = {};
-        const daysInMonth = new Date(
-            startDate.getFullYear(),
-            startDate.getMonth() + 1,
-            0
-        ).getDate();
+        const daysInMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate();
 
         for (let day = 1; day <= daysInMonth; day++) {
             const date = new Date(startDate);
             date.setDate(day);
-            const dateKey = date.toISOString().split('T')[0];
+            const dateKey = date.toISOString().split("T")[0];
 
             result[dateKey] = {
                 tasks: [],
@@ -656,18 +550,9 @@ export class AccountChecklistService {
     /**
      * Build day-wise result for the month
      */
-    private async buildDayWiseResult(
-        checklists: any[],
-        reports: { [key: string]: any[] },
-        userId: string,
-        startDate: Date
-    ): Promise<{ [key: string]: DayResult }> {
+    private async buildDayWiseResult(checklists: any[], reports: { [key: string]: any[] }, userId: string, startDate: Date): Promise<{ [key: string]: DayResult }> {
         const result: { [key: string]: DayResult } = {};
-        const daysInMonth = new Date(
-            startDate.getFullYear(),
-            startDate.getMonth() + 1,
-            0
-        ).getDate();
+        const daysInMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate();
 
         // Get user details for checklists
         const userIds = new Set<string>();
@@ -680,7 +565,10 @@ export class AccountChecklistService {
             .select()
             .from(users)
             .where(
-                inArray(users.id, Array.from(userIds).map(id => parseInt(id)))
+                inArray(
+                    users.id,
+                    Array.from(userIds).map(id => parseInt(id))
+                )
             );
 
         const userMap = new Map(userDetails.map(u => [u.id.toString(), u]));
@@ -688,7 +576,7 @@ export class AccountChecklistService {
         for (let day = 1; day <= daysInMonth; day++) {
             const date = new Date(startDate);
             date.setDate(day);
-            const dateKey = date.toISOString().split('T')[0];
+            const dateKey = date.toISOString().split("T")[0];
             const dailyReports = reports[dateKey] || [];
 
             const dailyTasks: TaskReport[] = [];
@@ -721,9 +609,7 @@ export class AccountChecklistService {
                     continue;
                 }
 
-                const report = dailyReports.find(
-                    r => r.checklistId === checklist.id
-                );
+                const report = dailyReports.find(r => r.checklistId === checklist.id);
 
                 const isResponsible = checklist.responsibility === userId;
                 const isAccountable = checklist.accountability === userId;
@@ -734,15 +620,11 @@ export class AccountChecklistService {
 
                 if (report) {
                     if (isResponsible) {
-                        completedAt = report.respCompletedAt 
-                            ? report.respCompletedAt.toISOString().substring(11, 19)
-                            : null;
+                        completedAt = report.respCompletedAt ? report.respCompletedAt.toISOString().substring(11, 19) : null;
                         remark = report.respRemark;
                         file = report.respResultFile;
                     } else if (isAccountable) {
-                        completedAt = report.accCompletedAt
-                            ? report.accCompletedAt.toISOString().substring(11, 19)
-                            : null;
+                        completedAt = report.accCompletedAt ? report.accCompletedAt.toISOString().substring(11, 19) : null;
                         remark = report.accRemark;
                         file = report.accResultFile;
                     }
@@ -769,7 +651,7 @@ export class AccountChecklistService {
             if (day > 1) {
                 const prevDate = new Date(date);
                 prevDate.setDate(prevDate.getDate() - 1);
-                const prevDateKey = prevDate.toISOString().split('T')[0];
+                const prevDateKey = prevDate.toISOString().split("T")[0];
                 const prevTasks = result[prevDateKey]?.tasks || [];
 
                 prevTasks.forEach(task => {
@@ -800,7 +682,7 @@ export class AccountChecklistService {
      */
     async generateChecklistTasks() {
         this.logger.info("🟢 generateChecklistTasks started");
-        
+
         const today = new Date();
         const dayOfWeek = today.getDay(); // 0=Sunday, 6=Saturday
         const dayOfMonth = today.getDate();
@@ -913,16 +795,8 @@ export class AccountChecklistService {
             const todayReports = await this.db
                 .select()
                 .from(accountChecklistReport)
-                .leftJoin(
-                    accountChecklist,
-                    eq(accountChecklistReport.checklistId, accountChecklist.id)
-                )
-                .where(
-                    and(
-                        gte(accountChecklistReport.dueDate, today),
-                        lte(accountChecklistReport.dueDate, tomorrow)
-                    )
-                );
+                .leftJoin(accountChecklist, eq(accountChecklistReport.checklistId, accountChecklist.id))
+                .where(and(gte(accountChecklistReport.dueDate, today), lte(accountChecklistReport.dueDate, tomorrow)));
 
             this.logger.info(`[MAIL-ENQUEUE] Found ${todayReports.length} report row(s) for today`);
 
@@ -1003,21 +877,15 @@ export class AccountChecklistService {
                 );
                 enqueuedCount++;
 
-                this.logger.info(
-                    `[MAIL-ENQUEUE] ✉ Queued 'send-checklist-mail' for accountableId=${accountableId}`,
-                    {
-                        accountableId: accountableUserId,
-                        responsibleUserCount: responsibleCount,
-                        totalTaskCount: totalTasks,
-                    }
-                );
+                this.logger.info(`[MAIL-ENQUEUE] ✉ Queued 'send-checklist-mail' for accountableId=${accountableId}`, {
+                    accountableId: accountableUserId,
+                    responsibleUserCount: responsibleCount,
+                    totalTaskCount: totalTasks,
+                });
             }
 
             // Enqueue admin consolidated mail
-            const totalTasksAll = Object.values(filteredGrouped).reduce(
-                (sum, rg) => sum + Object.values(rg).reduce((s, tasks) => s + tasks.length, 0),
-                0
-            );
+            const totalTasksAll = Object.values(filteredGrouped).reduce((sum, rg) => sum + Object.values(rg).reduce((s, tasks) => s + tasks.length, 0), 0);
 
             if (enqueuedCount === 0) {
                 this.logger.warn("[MAIL-ENQUEUE] No allowed accountable users matched the checklist mail allowlist — skipping admin mail");
@@ -1040,10 +908,7 @@ export class AccountChecklistService {
                 totalTaskCount: totalTasksAll,
             });
 
-            this.logger.info(
-                `[MAIL-ENQUEUE] ✅ Done — enqueued ${enqueuedCount} individual job(s) + 1 admin job`,
-                { date: dateStr }
-            );
+            this.logger.info(`[MAIL-ENQUEUE] ✅ Done — enqueued ${enqueuedCount} individual job(s) + 1 admin job`, { date: dateStr });
         } catch (error: any) {
             this.logger.error("[MAIL-ENQUEUE] ❌ Failed to enqueue EOD checklist reports", {
                 error: error.message,
@@ -1069,26 +934,16 @@ export class AccountChecklistService {
                 responsibleGroupCount: responsibleCount,
             });
 
-            const [accountableUser] = await this.db
-                .select()
-                .from(users)
-                .where(eq(users.id, accountableId))
-                .limit(1);
+            const [accountableUser] = await this.db.select().from(users).where(eq(users.id, accountableId)).limit(1);
 
             if (!accountableUser || !accountableUser.email) {
-                this.logger.warn(
-                    "[MAIL-WORKER] ⚠ Accountable user not found or has no email — skipping job",
-                    { accountableId }
-                );
+                this.logger.warn("[MAIL-WORKER] ⚠ Accountable user not found or has no email — skipping job", { accountableId });
                 return;
             }
 
-            this.logger.info(
-                `[MAIL-WORKER] Accountable user resolved: ${accountableUser.name} <${accountableUser.email}>`,
-                { accountableId }
-            );
+            this.logger.info(`[MAIL-WORKER] Accountable user resolved: ${accountableUser.name} <${accountableUser.email}>`, { accountableId });
 
-            const adminEmails = ['goyal@volksenergie.in', 'arathi@volksenergie.in', 'imran@volksenergie.in', 'accounts@jsa.net.in'];
+            const adminEmails = ["goyal@volksenergie.in", "arathi@volksenergie.in", "imran@volksenergie.in", "accounts@jsa.net.in"];
 
             for (const [responsibleIdStr, tasks] of Object.entries(responsibleGroups)) {
                 const responsibleId = parseInt(responsibleIdStr);
@@ -1104,23 +959,15 @@ export class AccountChecklistService {
 
                 this.logger.info(`[MAIL-WORKER] Resolving responsible user id=${responsibleId}`);
 
-                const [responsibleUser] = await this.db
-                    .select()
-                    .from(users)
-                    .where(eq(users.id, responsibleId))
-                    .limit(1);
+                const [responsibleUser] = await this.db.select().from(users).where(eq(users.id, responsibleId)).limit(1);
 
                 if (!responsibleUser) {
-                    this.logger.warn(
-                        `[MAIL-WORKER] ⚠ Responsible user id=${responsibleId} not found — skipping this group`
-                    );
+                    this.logger.warn(`[MAIL-WORKER] ⚠ Responsible user id=${responsibleId} not found — skipping this group`);
                     continue;
                 }
 
                 const taskCount = (tasks as any[]).length;
-                this.logger.info(
-                    `[MAIL-WORKER] Processing ${taskCount} task(s) for responsible=${responsibleUser.name} → accountable=${accountableUser.name}`
-                );
+                this.logger.info(`[MAIL-WORKER] Processing ${taskCount} task(s) for responsible=${responsibleUser.name} → accountable=${accountableUser.name}`);
 
                 // Format tasks for the template
                 const formattedTasks = (tasks as any[]).map(t => ({
@@ -1130,70 +977,53 @@ export class AccountChecklistService {
                     remark: t.remark,
                 }));
 
-                const singleTablesPayload = [{
-                    responsible_user: responsibleUser.name,
-                    tasks: formattedTasks,
-                }];
+                const singleTablesPayload = [
+                    {
+                        responsible_user: responsibleUser.name,
+                        tasks: formattedTasks,
+                    },
+                ];
 
-                const cc = responsibleId === 44
-                    ? ['md@comfortinnkarnal.com', 'kainaat@volksenergie.in', 'accounts@jsa.net.in']
-                    : adminEmails;
+                const cc = responsibleId === 44 ? ["md@comfortinnkarnal.com", "kainaat@volksenergie.in", "accounts@jsa.net.in"] : adminEmails;
 
                 // Resolve Google OAuth connection
-                this.logger.info(
-                    `[MAIL-WORKER] Looking up Google connection for responsible user id=${responsibleId}`
-                );
+                this.logger.info(`[MAIL-WORKER] Looking up Google connection for responsible user id=${responsibleId}`);
                 let googleConnection = await this.googleService.getSanitizedGoogleConnection(responsibleId);
-                
+
                 // fixing the issue of email coming from non-ve email ids, we give them fallback by default
                 if (googleConnection) {
                     const email = googleConnection.providerEmail || "";
-                    if (!email.endsWith('@volksenergie.in')) {
-                        this.logger.warn(
-                            `[MAIL-WORKER] Google connection email '${email}' for id=${responsibleId} is not @volksenergie.in — attempting fallback`
-                        );
+                    if (!email.endsWith("@volksenergie.in")) {
+                        this.logger.warn(`[MAIL-WORKER] Google connection email '${email}' for id=${responsibleId} is not @volksenergie.in — attempting fallback`);
                         googleConnection = null;
                     }
                 }
 
                 if (!googleConnection) {
-                    this.logger.warn(
-                        `[MAIL-WORKER] No Google connection for id=${responsibleId} — attempting fallback`
-                    );
+                    this.logger.warn(`[MAIL-WORKER] No Google connection for id=${responsibleId} — attempting fallback`);
                     const fallbackUserId = process.env.FALLBACK_MAIL_USER_ID_GYAN;
                     if (fallbackUserId) {
                         googleConnection = await this.googleService.getSanitizedGoogleConnection(parseInt(fallbackUserId));
                         if (googleConnection) {
-                            this.logger.info(
-                                `[MAIL-WORKER] Fallback Google connection resolved (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`
-                            );
+                            this.logger.info(`[MAIL-WORKER] Fallback Google connection resolved (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`);
                         } else {
-                            this.logger.warn(
-                                `[MAIL-WORKER] Fallback Google connection also not found (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`
-                            );
+                            this.logger.warn(`[MAIL-WORKER] Fallback Google connection also not found (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`);
                         }
                     } else {
-                        this.logger.warn(
-                            "[MAIL-WORKER] FALLBACK_MAIL_USER_ID_GYAN env var is not set — cannot fallback"
-                        );
+                        this.logger.warn("[MAIL-WORKER] FALLBACK_MAIL_USER_ID_GYAN env var is not set — cannot fallback");
                     }
                 } else {
-                    this.logger.info(
-                        `[MAIL-WORKER] Google connection resolved for responsible user id=${responsibleId}`
-                    );
+                    this.logger.info(`[MAIL-WORKER] Google connection resolved for responsible user id=${responsibleId}`);
                 }
 
                 if (googleConnection) {
-                    this.logger.info(
-                        `[MAIL-WORKER] ✉ Sending checklist report email`,
-                        {
-                            to: accountableUser.email,
-                            cc,
-                            subject: `Account Checklist Report - ${date}`,
-                            responsibleUser: responsibleUser.name,
-                            taskCount,
-                        }
-                    );
+                    this.logger.info(`[MAIL-WORKER] ✉ Sending checklist report email`, {
+                        to: accountableUser.email,
+                        cc,
+                        subject: `Account Checklist Report - ${date}`,
+                        responsibleUser: responsibleUser.name,
+                        taskCount,
+                    });
                     try {
                         await this.mailerService.sendMail(
                             {
@@ -1211,40 +1041,28 @@ export class AccountChecklistService {
                             },
                             googleConnection
                         );
-                        this.logger.info(
-                            `[MAIL-WORKER] ✅ Email sent successfully`,
-                            {
-                                to: accountableUser.email,
-                                responsibleUser: responsibleUser.name,
-                                date,
-                            }
-                        );
+                        this.logger.info(`[MAIL-WORKER] ✅ Email sent successfully`, {
+                            to: accountableUser.email,
+                            responsibleUser: responsibleUser.name,
+                            date,
+                        });
                     } catch (e: any) {
-                        this.logger.error(
-                            `[MAIL-WORKER] ❌ Failed to send email for responsible=${responsibleUser.name} → accountable=${accountableUser.email}`,
-                            {
-                                error: e.message,
-                                stack: e.stack,
-                                responsibleId,
-                                accountableId,
-                            }
-                        );
+                        this.logger.error(`[MAIL-WORKER] ❌ Failed to send email for responsible=${responsibleUser.name} → accountable=${accountableUser.email}`, {
+                            error: e.message,
+                            stack: e.stack,
+                            responsibleId,
+                            accountableId,
+                        });
                     }
                 } else {
-                    this.logger.warn(
-                        `[MAIL-WORKER] ⚠ Skipping email — no Google connection available`,
-                        { responsibleId, accountableId }
-                    );
+                    this.logger.warn(`[MAIL-WORKER] ⚠ Skipping email — no Google connection available`, { responsibleId, accountableId });
                 }
             }
 
-            this.logger.info(
-                `[MAIL-WORKER] ✅ Finished processing 'send-checklist-mail' for accountableId=${accountableId}`
-            );
-
+            this.logger.info(`[MAIL-WORKER] ✅ Finished processing 'send-checklist-mail' for accountableId=${accountableId}`);
         } else if (jobName === "send-checklist-admin-mail") {
             const { grouped, date } = jobData;
-            const adminEmails = ['goyal@volksenergie.in', 'arathi@volksenergie.in', 'imran@volksenergie.in', 'accounts@jsa.net.in'];
+            const adminEmails = ["goyal@volksenergie.in", "arathi@volksenergie.in", "imran@volksenergie.in", "accounts@jsa.net.in"];
 
             this.logger.info("[MAIL-WORKER] Building consolidated admin task list", {
                 accountableBuckets: Object.keys(grouped).length,
@@ -1273,7 +1091,7 @@ export class AccountChecklistService {
                         this.logger.warn(`[MAIL-WORKER] Responsible user id=${respId} not found — using empty name`);
                     }
 
-                    for (const t of (tasks as any[])) {
+                    for (const t of tasks as any[]) {
                         allTasks.push({
                             task_name: t.task_name,
                             responsible_user: respName,
@@ -1294,26 +1112,19 @@ export class AccountChecklistService {
 
             const fallbackUserId = process.env.FALLBACK_MAIL_USER_ID_GYAN;
             if (!fallbackUserId) {
-                this.logger.warn(
-                    "[MAIL-WORKER] ⚠ FALLBACK_MAIL_USER_ID_GYAN env var is not set — cannot send admin consolidated mail"
-                );
+                this.logger.warn("[MAIL-WORKER] ⚠ FALLBACK_MAIL_USER_ID_GYAN env var is not set — cannot send admin consolidated mail");
                 return;
             }
 
-            this.logger.info(
-                `[MAIL-WORKER] Looking up Google connection for admin mail (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`
-            );
+            this.logger.info(`[MAIL-WORKER] Looking up Google connection for admin mail (FALLBACK_MAIL_USER_ID_GYAN=${fallbackUserId})`);
             const googleConnection = await this.googleService.getSanitizedGoogleConnection(parseInt(fallbackUserId));
 
             if (googleConnection) {
-                this.logger.info(
-                    `[MAIL-WORKER] ✉ Sending admin consolidated checklist report`,
-                    {
-                        to: adminEmails,
-                        subject: `Account Checklist Consolidated Report - ${date}`,
-                        totalTaskCount: allTasks.length,
-                    }
-                );
+                this.logger.info(`[MAIL-WORKER] ✉ Sending admin consolidated checklist report`, {
+                    to: adminEmails,
+                    subject: `Account Checklist Consolidated Report - ${date}`,
+                    totalTaskCount: allTasks.length,
+                });
                 try {
                     await this.mailerService.sendMail(
                         {
@@ -1322,7 +1133,7 @@ export class AccountChecklistService {
                         },
                         {
                             date,
-                            tables: [{ responsible_user: 'All', tasks: allTasks }],
+                            tables: [{ responsible_user: "All", tasks: allTasks }],
                         },
                         {
                             to: adminEmails,
@@ -1330,25 +1141,17 @@ export class AccountChecklistService {
                         },
                         googleConnection
                     );
-                    this.logger.info(
-                        "[MAIL-WORKER] ✅ Admin consolidated email sent successfully",
-                        { to: adminEmails, date, totalTaskCount: allTasks.length }
-                    );
+                    this.logger.info("[MAIL-WORKER] ✅ Admin consolidated email sent successfully", { to: adminEmails, date, totalTaskCount: allTasks.length });
                 } catch (e: any) {
-                    this.logger.error(
-                        "[MAIL-WORKER] ❌ Failed to send admin consolidated mail",
-                        {
-                            error: e.message,
-                            stack: e.stack,
-                            to: adminEmails,
-                            date,
-                        }
-                    );
+                    this.logger.error("[MAIL-WORKER] ❌ Failed to send admin consolidated mail", {
+                        error: e.message,
+                        stack: e.stack,
+                        to: adminEmails,
+                        date,
+                    });
                 }
             } else {
-                this.logger.warn(
-                    `[MAIL-WORKER] ⚠ No Google connection found for fallback user id=${fallbackUserId} — admin mail skipped`
-                );
+                this.logger.warn(`[MAIL-WORKER] ⚠ No Google connection found for fallback user id=${fallbackUserId} — admin mail skipped`);
             }
 
             this.logger.info("[MAIL-WORKER] ✅ Finished processing 'send-checklist-admin-mail'");

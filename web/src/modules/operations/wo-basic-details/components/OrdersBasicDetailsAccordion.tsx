@@ -11,11 +11,7 @@ interface OrdersBasicDetailsAccordionProps {
     onOpenOrder: (orderId: number) => void;
 }
 
-export function OrdersBasicDetailsAccordion({
-    orders,
-    activeOrderId,
-    onOpenOrder,
-}: OrdersBasicDetailsAccordionProps) {
+export function OrdersBasicDetailsAccordion({ orders, activeOrderId, onOpenOrder }: OrdersBasicDetailsAccordionProps) {
     if (orders.length === 0) {
         return <BasicDetailsSection woBasicDetailId={activeOrderId} />;
     }
@@ -25,25 +21,17 @@ export function OrdersBasicDetailsAccordion({
     }
 
     return (
-        <Accordion
-            key={activeOrderId}
-            type="multiple"
-            defaultValue={[String(activeOrderId)]}
-            className="w-full overflow-hidden rounded-lg border bg-card"
-        >
+        <Accordion key={activeOrderId} type="multiple" defaultValue={[String(activeOrderId)]} className="w-full overflow-hidden rounded-lg border bg-card">
             {orders.map((order, index) => (
-                <AccordionItem
-                    key={order.id}
-                    value={String(order.id)}
-                    className="border-b px-4 last:border-b-0"
-                >
+                <AccordionItem key={order.id} value={String(order.id)} className="border-b px-4 last:border-b-0">
                     <AccordionTrigger className="hover:no-underline">
                         <div className="flex min-w-0 flex-1 flex-col gap-1 text-left sm:flex-row sm:items-center sm:gap-3">
                             <span className="flex shrink-0 items-center gap-2 text-sm font-semibold">
                                 Order {index + 1}
                                 {order.orderType !== "single" && order.orderSequence && order.orderSequence > 1 ? (
                                     <Badge variant="default">
-                                        {order.orderType === "repeat" ? "R" : "P"}{order.orderSequence}
+                                        {order.orderType === "repeat" ? "R" : "P"}
+                                        {order.orderSequence}
                                     </Badge>
                                 ) : null}
                             </span>
@@ -55,12 +43,7 @@ export function OrdersBasicDetailsAccordion({
                     <AccordionContent className="space-y-4">
                         <BasicDetailsSection woBasicDetailId={order.id} />
                         <div className="flex justify-end">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={order.id === activeOrderId}
-                                onClick={() => onOpenOrder(order.id)}
-                            >
+                            <Button variant="outline" size="sm" disabled={order.id === activeOrderId} onClick={() => onOpenOrder(order.id)}>
                                 <ExternalLink className="mr-2 h-4 w-4" />
                                 {order.id === activeOrderId ? "Currently viewing" : "Open this order"}
                             </Button>

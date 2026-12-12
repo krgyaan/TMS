@@ -1,19 +1,19 @@
-import { paths } from '@/app/routes/paths';
-import { FileUploader } from '@/components/file-upload/FileUploader';
-import type { FileContext } from '@/components/file-upload/types';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useCompleteWoUpload, useWoDetailWithRelations } from '@/hooks/api/useWoDetails';
-import { useDeleteWoDocument, useUploadWoDocument, useWoDocumentsByType } from '@/hooks/api/useWoDocuments';
-import { formatDate } from '@/hooks/useFormatedDate';
-import { parseFileArray } from '@/lib/utils';
-import { resolveFileUrl } from '../helpers/resolveFileUrl';
-import type { DocumentType } from '@/modules/operations/types/wo.types';
-import { ArrowLeft, Calendar, Hash } from 'lucide-react';
-import { useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'sonner';
+import { paths } from "@/app/routes/paths";
+import { FileUploader } from "@/components/file-upload/FileUploader";
+import type { FileContext } from "@/components/file-upload/types";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCompleteWoUpload, useWoDetailWithRelations } from "@/hooks/api/useWoDetails";
+import { useDeleteWoDocument, useUploadWoDocument, useWoDocumentsByType } from "@/hooks/api/useWoDocuments";
+import { formatDate } from "@/hooks/useFormatedDate";
+import { parseFileArray } from "@/lib/utils";
+import { resolveFileUrl } from "../helpers/resolveFileUrl";
+import type { DocumentType } from "@/modules/operations/types/wo.types";
+import { ArrowLeft, Calendar, Hash } from "lucide-react";
+import { useMemo } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
 
 interface WoDocumentUploaderProps {
     woDetailId: number;
@@ -45,20 +45,13 @@ const WoDocumentUploader = ({ woDetailId, type, context, label }: WoDocumentUplo
                 if (doc) await deleteDoc(doc.id);
             }
         } catch (error) {
-            console.error('Error synchronizing documents', error);
+            console.error("Error synchronizing documents", error);
         }
     };
 
     if (isLoading) return <Skeleton className="h-32 w-full" />;
 
-    return (
-        <FileUploader
-            context={context}
-            label={label}
-            value={filePaths}
-            onChange={handleChange}
-        />
-    );
+    return <FileUploader context={context} label={label} value={filePaths} onChange={handleChange} />;
 };
 
 const WoUploadPage = () => {
@@ -67,7 +60,7 @@ const WoUploadPage = () => {
     const woDetailId = Number(id);
 
     const { data, isLoading } = useWoDetailWithRelations(woDetailId);
-    
+
     const { mutateAsync: completeUpload, isPending: isCompleting } = useCompleteWoUpload();
 
     if (isLoading) {
@@ -102,42 +95,38 @@ const WoUploadPage = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    WO Uploads
-                </CardTitle>
-                <CardDescription>
-                    Upload final Work Order and related contractual documents
-                </CardDescription>
+                <CardTitle className="flex items-center gap-2">WO Uploads</CardTitle>
+                <CardDescription>Upload final Work Order and related contractual documents</CardDescription>
                 <CardAction>
                     <Button variant="outline" onClick={() => navigate(paths.operations.woDetailAcceptanceListPage)}>
                         <ArrowLeft className="h-5 w-5" /> Back
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className='space-y-8'>
+            <CardContent className="space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 border p-3 rounded-lg">
                     <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                             <Hash className="h-3 w-3" /> WO Number
                         </p>
-                        <p className="font-semibold">{data?.woBasicDetail?.woNumber || '—'}</p>
+                        <p className="font-semibold">{data?.woBasicDetail?.woNumber || "—"}</p>
                     </div>
                     <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> WO Date
                         </p>
-                        <p className="font-semibold">{data?.woBasicDetail?.woDate ? formatDate(data.woBasicDetail.woDate) : '—'}</p>
+                        <p className="font-semibold">{data?.woBasicDetail?.woDate ? formatDate(data.woBasicDetail.woDate) : "—"}</p>
                     </div>
                     <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                             <Hash className="h-3 w-3" /> Project Code
                         </p>
-                        <p className="font-mono font-bold text-primary">{data?.woBasicDetail?.projectCode || '—'}</p>
+                        <p className="font-mono font-bold text-primary">{data?.woBasicDetail?.projectCode || "—"}</p>
                     </div>
                     <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground">Project Name</p>
-                        <p className="font-semibold truncate" title={data?.woBasicDetail?.projectName || ''}>
-                            {data?.woBasicDetail?.projectName || '—'}
+                        <p className="font-semibold truncate" title={data?.woBasicDetail?.projectName || ""}>
+                            {data?.woBasicDetail?.projectName || "—"}
                         </p>
                     </div>
                 </div>
@@ -145,29 +134,22 @@ const WoUploadPage = () => {
                 <div className="grid grid-cols-2 gap-4">
                     <div>
                         {isAmendmentNeeded ? (
-                            <WoDocumentUploader
-                                woDetailId={woDetailId}
-                                type="finalWo"
-                                context="final-wo"
-                                label="Upload Final WO Document"
-                            />
+                            <WoDocumentUploader woDetailId={woDetailId} type="finalWo" context="final-wo" label="Upload Final WO Document" />
                         ) : (
                             <div className="space-y-4">
                                 <p className="text-sm font-medium">LOA/GEM/LOI/Draft WO</p>
-                                <p className="text-sm text-muted-foreground">
-                                    Amendment was not needed. Using pre-uploaded file from Basic Details.
-                                </p>
+                                <p className="text-sm text-muted-foreground">Amendment was not needed. Using pre-uploaded file from Basic Details.</p>
                                 {basicDraftFiles.length > 0 ? (
                                     <div className="flex flex-col gap-2">
                                         {basicDraftFiles.map((file, idx) => (
                                             <a
                                                 key={idx}
-                                                href={resolveFileUrl(file, 'wo-draft')}
+                                                href={resolveFileUrl(file, "wo-draft")}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-primary underline text-sm"
                                             >
-                                                View Draft WO {basicDraftFiles.length > 1 ? idx + 1 : ''}
+                                                View Draft WO {basicDraftFiles.length > 1 ? idx + 1 : ""}
                                             </a>
                                         ))}
                                     </div>
@@ -177,14 +159,9 @@ const WoUploadPage = () => {
                             </div>
                         )}
                     </div>
-                    <WoDocumentUploader
-                        woDetailId={woDetailId}
-                        type="detailedWo"
-                        context="detailed-wo"
-                        label="Upload FOA/SAP PO/Detailed WO Documents"
-                    />
+                    <WoDocumentUploader woDetailId={woDetailId} type="detailedWo" context="detailed-wo" label="Upload FOA/SAP PO/Detailed WO Documents" />
                 </div>
-                
+
                 <div className="flex justify-end pt-4 gap-4">
                     <Button variant="outline" onClick={() => navigate(paths.operations.woDetailAcceptanceListPage)}>
                         Cancel

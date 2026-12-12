@@ -1,10 +1,10 @@
-import { useParams } from 'react-router-dom';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { useClientDirectory } from '@/hooks/api/useClientDirectory';
-import { HappyCallingForm } from '@/modules/crm/happy-calling/components/HappyCallingForm';
+import { useParams } from "react-router-dom";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { useClientDirectory } from "@/hooks/api/useClientDirectory";
+import { HappyCallingForm } from "@/modules/crm/happy-calling/components/HappyCallingForm";
 
 const HappyCallingCreatePage = () => {
     const { clientId } = useParams<{ clientId: string }>();

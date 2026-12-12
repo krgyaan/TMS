@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const SaveContractAgreementSchema = z.object({
     woDetailId: z.number(),

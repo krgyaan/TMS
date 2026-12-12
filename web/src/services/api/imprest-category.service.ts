@@ -1,17 +1,13 @@
-import { BaseApiService } from './base.service';
-import type {
-    ImprestCategory,
-    CreateImprestCategoryDto,
-    UpdateImprestCategoryDto,
-} from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { ImprestCategory, CreateImprestCategoryDto, UpdateImprestCategoryDto } from "@/types/api.types";
 
 class ImprestCategoriesService extends BaseApiService {
     constructor() {
-        super('/imprest-categories');
+        super("/imprest-categories");
     }
 
     async getAll(): Promise<ImprestCategory[]> {
-        return this.get<ImprestCategory[]>('');
+        return this.get<ImprestCategory[]>("");
     }
 
     async getById(id: number): Promise<ImprestCategory> {
@@ -19,13 +15,10 @@ class ImprestCategoriesService extends BaseApiService {
     }
 
     async create(data: CreateImprestCategoryDto): Promise<ImprestCategory> {
-        return this.post<ImprestCategory>('', data);
+        return this.post<ImprestCategory>("", data);
     }
 
-    async update(
-        id: number,
-        data: UpdateImprestCategoryDto,
-    ): Promise<ImprestCategory> {
+    async update(id: number, data: UpdateImprestCategoryDto): Promise<ImprestCategory> {
         return this.patch<ImprestCategory>(`/${id}`, data);
     }
 

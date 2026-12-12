@@ -1,23 +1,11 @@
 import { memo, useMemo } from "react";
-import {
-    AlertCircle,
-    ArrowLeft,
-    Edit,
-    FileText,
-    RefreshCw,
-    UserPlus,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, Edit, FileText, RefreshCw, UserPlus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VACANCY_STAGE_BUCKETS } from "../constants";
 import type { Candidate, Vacancy } from "../types";
-import {
-    calculateDaysOpen,
-    formatDdMmYyyy,
-    formatSalaryRangeDisplay,
-    getVacancySeatSummary,
-} from "../utils";
+import { calculateDaysOpen, formatDdMmYyyy, formatSalaryRangeDisplay, getVacancySeatSummary } from "../utils";
 import { ActivityLogList } from "./ActivityLogList";
 import { StatusPill } from "./StatusPill";
 import type { VacancyDrawerState } from "./VacancyDrawerForms";
@@ -82,12 +70,8 @@ export const VacancyViewPage = memo(function VacancyViewPage({
         };
     }, [candidates, vacancy]);
 
-    const daysOpen = useMemo(
-        () => calculateDaysOpen(vacancy.startDate, vacancy.status),
-        [vacancy.startDate, vacancy.status]
-    );
-    const canAddCandidate =
-        canManage && vacancy.status === "Active" && vacancy.jdStatus === "Finalized";
+    const daysOpen = useMemo(() => calculateDaysOpen(vacancy.startDate, vacancy.status), [vacancy.startDate, vacancy.status]);
+    const canAddCandidate = canManage && vacancy.status === "Active" && vacancy.jdStatus === "Finalized";
 
     return (
         <div className="rec-vacancy-view space-y-4">
@@ -100,16 +84,13 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                     </Button>
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="font-mono text-sm font-bold text-primary">
-                                {vacancy.vacancyCode}
-                            </span>
+                            <span className="font-mono text-sm font-bold text-primary">{vacancy.vacancyCode}</span>
                             <h2 className="text-lg font-semibold">{vacancy.position}</h2>
                             <StatusPill status={vacancy.status} />
                             <StatusPill status={`JD: ${vacancy.jdStatus}`} />
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Function: <strong>{vacancy.functionName}</strong> · Location:{" "}
-                            <strong>{vacancy.location || "—"}</strong> · Reporting To:{" "}
+                            Function: <strong>{vacancy.functionName}</strong> · Location: <strong>{vacancy.location || "—"}</strong> · Reporting To:{" "}
                             <strong>{vacancy.reportingTo}</strong>
                         </p>
                     </div>
@@ -117,19 +98,11 @@ export const VacancyViewPage = memo(function VacancyViewPage({
 
                 {canManage && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenDrawer({ type: "edit-vacancy", vacancy })}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => onOpenDrawer({ type: "edit-vacancy", vacancy })}>
                             <Edit className="mr-1.5 h-4 w-4" />
                             Edit Vacancy
                         </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenDrawer({ type: "change-status", vacancy })}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => onOpenDrawer({ type: "change-status", vacancy })}>
                             <RefreshCw className="mr-1.5 h-4 w-4" />
                             Change Status
                         </Button>
@@ -137,11 +110,7 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                             size="sm"
                             disabled={!canAddCandidate}
                             onClick={() => onAddCandidateForVacancy(vacancy.id)}
-                            title={
-                                canAddCandidate
-                                    ? "Add candidate for this role"
-                                    : "Only Active vacancies with a Finalized JD can accept candidates"
-                            }
+                            title={canAddCandidate ? "Add candidate for this role" : "Only Active vacancies with a Finalized JD can accept candidates"}
                         >
                             <UserPlus className="mr-1.5 h-4 w-4" />
                             Add Candidate
@@ -156,10 +125,8 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                         <span>
-                            All seats for <strong>{vacancy.position}</strong> (
-                            {vacancy.vacancyCode}) are filled ({seatSummary.filledSeats} /{" "}
-                            {seatSummary.totalSeats}). Would you like to mark this vacancy as{" "}
-                            <strong>Filled</strong>?
+                            All seats for <strong>{vacancy.position}</strong> ({vacancy.vacancyCode}) are filled ({seatSummary.filledSeats} / {seatSummary.totalSeats}). Would you
+                            like to mark this vacancy as <strong>Filled</strong>?
                         </span>
                         <Button
                             size="sm"
@@ -186,9 +153,7 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                     <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
                         <div className="rounded-md border bg-muted/20 p-2.5">
                             <div className="text-xs text-muted-foreground">Start Date</div>
-                            <div className="mt-0.5 font-semibold">
-                                {formatDdMmYyyy(vacancy.startDate)}
-                            </div>
+                            <div className="mt-0.5 font-semibold">{formatDdMmYyyy(vacancy.startDate)}</div>
                         </div>
                         <div className="rounded-md border bg-muted/20 p-2.5">
                             <div className="text-xs text-muted-foreground">Days Open</div>
@@ -197,29 +162,18 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                             </div>
                         </div>
                         <div className="rounded-md border bg-muted/20 p-2.5">
-                            <div className="text-xs text-muted-foreground">
-                                Seats (Filled / Total)
-                            </div>
+                            <div className="text-xs text-muted-foreground">Seats (Filled / Total)</div>
                             <div className="mt-0.5 font-semibold tabular-nums">
                                 {seatSummary.filledSeats} / {seatSummary.totalSeats}
                             </div>
                         </div>
                         <div className="rounded-md border bg-muted/20 p-2.5">
                             <div className="text-xs text-muted-foreground">Salary Range</div>
-                            <div className="mt-0.5 font-semibold">
-                                {formatSalaryRangeDisplay(
-                                    vacancy.salaryMin,
-                                    vacancy.salaryMax,
-                                    vacancy.salaryPeriod,
-                                    vacancy.isSample
-                                )}
-                            </div>
+                            <div className="mt-0.5 font-semibold">{formatSalaryRangeDisplay(vacancy.salaryMin, vacancy.salaryMax, vacancy.salaryPeriod, vacancy.isSample)}</div>
                         </div>
                         <div className="rounded-md border bg-muted/20 p-2.5">
                             <div className="text-xs text-muted-foreground">Assigned HR</div>
-                            <div className="mt-0.5 font-semibold">
-                                {vacancy.assignedHr || "Unassigned"}
-                            </div>
+                            <div className="mt-0.5 font-semibold">{vacancy.assignedHr || "Unassigned"}</div>
                         </div>
                         <div className="rounded-md border bg-muted/20 p-2.5">
                             <div className="text-xs text-muted-foreground">JD Document</div>
@@ -227,9 +181,7 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                                 {vacancy.jdFileName ? (
                                     <>
                                         <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
-                                        <span className="truncate font-mono text-xs">
-                                            {vacancy.jdFileName}
-                                        </span>
+                                        <span className="truncate font-mono text-xs">{vacancy.jdFileName}</span>
                                     </>
                                 ) : (
                                     <span className="text-muted-foreground">Not uploaded</span>
@@ -239,10 +191,8 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                     </div>
                     {vacancy.statusReason && (
                         <div className="mt-3 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-                            <strong>Last Status Reason ({vacancy.status}):</strong>{" "}
-                            {vacancy.statusReason}
-                            {vacancy.statusEffectiveDate &&
-                                ` (Effective: ${formatDdMmYyyy(vacancy.statusEffectiveDate)})`}
+                            <strong>Last Status Reason ({vacancy.status}):</strong> {vacancy.statusReason}
+                            {vacancy.statusEffectiveDate && ` (Effective: ${formatDdMmYyyy(vacancy.statusEffectiveDate)})`}
                         </div>
                     )}
                 </CardContent>
@@ -252,12 +202,8 @@ export const VacancyViewPage = memo(function VacancyViewPage({
             <Card>
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm font-semibold">
-                            2. Candidates by Stage ({totalVacancyCandidates} Total)
-                        </CardTitle>
-                        <span className="text-xs text-muted-foreground">
-                            Click any stage card to open Candidates filtered by that stage
-                        </span>
+                        <CardTitle className="text-sm font-semibold">2. Candidates by Stage ({totalVacancyCandidates} Total)</CardTitle>
+                        <span className="text-xs text-muted-foreground">Click any stage card to open Candidates filtered by that stage</span>
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -268,17 +214,11 @@ export const VacancyViewPage = memo(function VacancyViewPage({
                                 <button
                                     key={bucket}
                                     type="button"
-                                    onClick={() =>
-                                        onNavigateToCandidatesWithFilter(vacancy.id, bucket)
-                                    }
+                                    onClick={() => onNavigateToCandidatesWithFilter(vacancy.id, bucket)}
                                     className="flex flex-col items-center justify-center rounded-md border bg-muted/20 p-2.5 text-center transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
-                                    <span className="text-xl font-bold tabular-nums text-primary">
-                                        {count}
-                                    </span>
-                                    <span className="mt-1 text-[11px] font-medium leading-tight text-muted-foreground">
-                                        {bucket}
-                                    </span>
+                                    <span className="text-xl font-bold tabular-nums text-primary">{count}</span>
+                                    <span className="mt-1 text-[11px] font-medium leading-tight text-muted-foreground">{bucket}</span>
                                 </button>
                             );
                         })}
@@ -289,16 +229,10 @@ export const VacancyViewPage = memo(function VacancyViewPage({
             {/* 3. Chronology Log */}
             <Card>
                 <CardHeader className="pb-3">
-                    <CardTitle className="text-sm font-semibold">
-                        3. Chronology Log (Newest First · DD.MM.YY: Initials: Note)
-                    </CardTitle>
+                    <CardTitle className="text-sm font-semibold">3. Chronology Log (Newest First · DD.MM.YY: Initials: Note)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <ActivityLogList
-                        logs={vacancy.activityLog}
-                        canAddNote={canManage}
-                        onAddNote={onAddNote}
-                    />
+                    <ActivityLogList logs={vacancy.activityLog} canAddNote={canManage} onAddNote={onAddNote} />
                 </CardContent>
             </Card>
         </div>

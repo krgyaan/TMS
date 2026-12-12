@@ -3,7 +3,7 @@ import { FinanceDocTypeService } from "./finance-doc-type.service";
 
 @Controller("finance-doc-type")
 export class FinanceDocTypeController {
-    constructor(private readonly financeDocTypeService: FinanceDocTypeService) { }
+    constructor(private readonly financeDocTypeService: FinanceDocTypeService) {}
 
     @Get()
     async list() {

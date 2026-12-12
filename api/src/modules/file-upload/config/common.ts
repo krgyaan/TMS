@@ -49,7 +49,7 @@ export const DEFAULT_COMPRESSION = {
  * FileConfig after merge-time defaults have been applied — compression fields
  * are guaranteed present. This is what the service consumes.
  */
-export type ResolvedFileConfig = Omit<FileConfig, 'compressImages' | 'imageQuality' | 'compressPdf' | 'pdfQuality'> & {
+export type ResolvedFileConfig = Omit<FileConfig, "compressImages" | "imageQuality" | "compressPdf" | "pdfQuality"> & {
     compressImages: boolean;
     imageQuality: number;
     compressPdf: boolean;
@@ -61,7 +61,7 @@ export type ResolvedFileConfig = Omit<FileConfig, 'compressImages' | 'imageQuali
  * Kept as 'tendering' so all existing stored file paths keep resolving to the
  * same on-disk location.
  */
-export const DEFAULT_STORAGE_DIR = 'tendering';
+export const DEFAULT_STORAGE_DIR = "tendering";
 
 export const MB = (n: number) => n * 1024 * 1024;
 

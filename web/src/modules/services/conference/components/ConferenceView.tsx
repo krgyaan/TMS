@@ -20,12 +20,8 @@ function SectionTitle({ icon, children }: { icon: React.ReactNode; children: Rea
 function InfoCell({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <>
-            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">
-                {label}
-            </TableCell>
-            <TableCell className="text-sm font-semibold w-[32%]">
-                {value ?? "—"}
-            </TableCell>
+            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">{label}</TableCell>
+            <TableCell className="text-sm font-semibold w-[32%]">{value ?? "—"}</TableCell>
         </>
     );
 }
@@ -52,32 +48,20 @@ export function ConferenceView({ conference }: { conference: ConferenceCallRepor
             <div className={sectionCls}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                            Issue Description
-                        </SectionTitle>
-                        <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">
-                            {conference.issueDescription || "—"}
-                        </div>
+                        <SectionTitle icon={<FileText className="h-4 w-4" />}>Issue Description</SectionTitle>
+                        <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">{conference.issueDescription || "—"}</div>
                     </div>
                     <div>
-                        <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                            Materials/Tools Required
-                        </SectionTitle>
-                        <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">
-                            {conference.materialsRequired || "—"}
-                        </div>
+                        <SectionTitle icon={<FileText className="h-4 w-4" />}>Materials/Tools Required</SectionTitle>
+                        <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">{conference.materialsRequired || "—"}</div>
                     </div>
                 </div>
             </div>
 
             {/* ── 2. Actions Planned ───────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Actions Planned
-                </SectionTitle>
-                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">
-                    {conference.actionsPlanned || "—"}
-                </div>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Actions Planned</SectionTitle>
+                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">{conference.actionsPlanned || "—"}</div>
             </div>
 
             {/* ── 3. Voice Recording & Photos — side by side ───────────────── */}
@@ -85,9 +69,7 @@ export function ConferenceView({ conference }: { conference: ConferenceCallRepor
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Left: Voice Recording */}
                     <div>
-                        <SectionTitle icon={<Mic className="h-4 w-4" />}>
-                            Phone Voice Recording
-                        </SectionTitle>
+                        <SectionTitle icon={<Mic className="h-4 w-4" />}>Phone Voice Recording</SectionTitle>
                         {conference.voiceRecordingPath ? (
                             <a
                                 href={conferenceAttachmentUrl(conference.voiceRecordingPath)}
@@ -99,17 +81,13 @@ export function ConferenceView({ conference }: { conference: ConferenceCallRepor
                                 View Attachment
                             </a>
                         ) : (
-                            <p className="text-sm text-muted-foreground">
-                                No voice recording uploaded.
-                            </p>
+                            <p className="text-sm text-muted-foreground">No voice recording uploaded.</p>
                         )}
                     </div>
 
                     {/* Right: Additional Photos/Videos */}
                     <div>
-                        <SectionTitle icon={<ImageIcon className="h-4 w-4" />}>
-                            Additional Photos/Videos
-                        </SectionTitle>
+                        <SectionTitle icon={<ImageIcon className="h-4 w-4" />}>Additional Photos/Videos</SectionTitle>
                         {conference.attachments && conference.attachments.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-3">
                                 {conference.attachments.map((att, idx) => (
@@ -126,9 +104,7 @@ export function ConferenceView({ conference }: { conference: ConferenceCallRepor
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-sm text-muted-foreground">
-                                No attachments uploaded.
-                            </p>
+                            <p className="text-sm text-muted-foreground">No attachments uploaded.</p>
                         )}
                     </div>
                 </div>

@@ -1,19 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, desc, asc, sql, and, or, ilike, SQL } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { ClientDirectorySyncService } from '@/modules/shared/client-directory/client-directory-sync.service';
-import { CreateRequestExtensionDto, UpdateRequestExtensionDto } from './dto/request-extension.dto';
-import { requestExtension, type Client } from '@/db/schemas/tendering/request-extension.schema';
-import { tenderInfos, userProfiles, users } from '@/db/schemas';
-import { EmailService } from '../../email/email.service';
-import { RecipientResolver } from '../../email/recipient.resolver';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, desc, asc, sql, and, or, ilike, SQL } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { ClientDirectorySyncService } from "@/modules/shared/client-directory/client-directory-sync.service";
+import { CreateRequestExtensionDto, UpdateRequestExtensionDto } from "./dto/request-extension.dto";
+import { requestExtension, type Client } from "@/db/schemas/tendering/request-extension.schema";
+import { tenderInfos, userProfiles, users } from "@/db/schemas";
+import { EmailService } from "../../email/email.service";
+import { RecipientResolver } from "../../email/recipient.resolver";
 
 export type RequestExtensionFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -36,8 +36,8 @@ export class RequestExtensionsService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly emailService: EmailService,
         private readonly recipientResolver: RecipientResolver,
-        private readonly clientDirectorySyncService: ClientDirectorySyncService,
-    ) { }
+        private readonly clientDirectorySyncService: ClientDirectorySyncService
+    ) {}
 
     private mapCreateToDb(data: CreateRequestExtensionDto) {
         const now = new Date();
@@ -81,19 +81,14 @@ export class RequestExtensionsService {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
+        const sortOrder = filters?.sortOrder ?? "desc";
         const search = filters?.search?.trim();
 
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+        const orderFn = sortOrder === "desc" ? desc : asc;
 
         const conditions: (SQL<any> | undefined)[] = [];
         if (search) {
-            conditions.push(
-                or(
-                    ilike(requestExtension.reason, `%${search}%`),
-                    ilike(requestExtension.clients, `%${search}%`),
-                ),
-            );
+            conditions.push(or(ilike(requestExtension.reason, `%${search}%`), ilike(requestExtension.clients, `%${search}%`)));
         }
         const whereClause = conditions.length > 0 ? and(...conditions.filter(Boolean)) : undefined;
 
@@ -104,9 +99,7 @@ export class RequestExtensionsService {
             .innerJoin(tenderInfos, eq(requestExtension.tenderId, tenderInfos.id));
 
         const [countResult, rows] = await Promise.all([
-            baseQuery
-                .where(whereClause)
-                .then(([r]) => Number(r?.count ?? 0)),
+            baseQuery.where(whereClause).then(([r]) => Number(r?.count ?? 0)),
             this.db
                 .select({
                     id: requestExtension.id,
@@ -129,7 +122,7 @@ export class RequestExtensionsService {
         ]);
 
         const total = countResult;
-        const data = rows.map((r) => this.mapRowToResponse(r));
+        const data = rows.map(r => this.mapRowToResponse(r));
 
         return {
             data,
@@ -143,18 +136,19 @@ export class RequestExtensionsService {
     }
 
     async findById(id: number) {
-        const [row] = await this.db.select({
-            id: requestExtension.id,
-            tenderId: requestExtension.tenderId,
-            tenderName: tenderInfos.tenderName,
-            tenderNo: tenderInfos.tenderNo,
-            tenderDue: tenderInfos.dueDate,
-            days: requestExtension.days,
-            reason: requestExtension.reason,
-            clients: requestExtension.clients,
-            createdAt: requestExtension.createdAt,
-            updatedAt: requestExtension.updatedAt,
-        })
+        const [row] = await this.db
+            .select({
+                id: requestExtension.id,
+                tenderId: requestExtension.tenderId,
+                tenderName: tenderInfos.tenderName,
+                tenderNo: tenderInfos.tenderNo,
+                tenderDue: tenderInfos.dueDate,
+                days: requestExtension.days,
+                reason: requestExtension.reason,
+                clients: requestExtension.clients,
+                createdAt: requestExtension.createdAt,
+                updatedAt: requestExtension.updatedAt,
+            })
             .from(requestExtension)
             .innerJoin(tenderInfos, eq(requestExtension.tenderId, tenderInfos.id))
             .where(eq(requestExtension.id, id))
@@ -168,18 +162,19 @@ export class RequestExtensionsService {
     }
 
     async findByTenderId(tenderId: number) {
-        const [row] = await this.db.select({
-            id: requestExtension.id,
-            tenderId: requestExtension.tenderId,
-            tenderName: tenderInfos.tenderName,
-            tenderNo: tenderInfos.tenderNo,
-            tenderDue: tenderInfos.dueDate,
-            days: requestExtension.days,
-            reason: requestExtension.reason,
-            clients: requestExtension.clients,
-            createdAt: requestExtension.createdAt,
-            updatedAt: requestExtension.updatedAt,
-        })
+        const [row] = await this.db
+            .select({
+                id: requestExtension.id,
+                tenderId: requestExtension.tenderId,
+                tenderName: tenderInfos.tenderName,
+                tenderNo: tenderInfos.tenderNo,
+                tenderDue: tenderInfos.dueDate,
+                days: requestExtension.days,
+                reason: requestExtension.reason,
+                clients: requestExtension.clients,
+                createdAt: requestExtension.createdAt,
+                updatedAt: requestExtension.updatedAt,
+            })
             .from(requestExtension)
             .innerJoin(tenderInfos, eq(requestExtension.tenderId, tenderInfos.id))
             .where(eq(requestExtension.tenderId, tenderId))
@@ -205,21 +200,17 @@ export class RequestExtensionsService {
         // Sync to client directory
         if (data.clients?.length) {
             await this.clientDirectorySyncService.syncToClientDirectory(
-                data.clients.map((c) => ({
+                data.clients.map(c => ({
                     name: c.name,
                     email: c.email,
                     phone: c.phone,
                     org: c.org,
-                })),
+                }))
             );
         }
 
         // Fetch tender to get teamMember
-        const [tender] = await this.db
-            .select({ teamMember: tenderInfos.teamMember })
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, result.tenderId))
-            .limit(1);
+        const [tender] = await this.db.select({ teamMember: tenderInfos.teamMember }).from(tenderInfos).where(eq(tenderInfos.id, result.tenderId)).limit(1);
 
         if (tender && tender.teamMember) {
             await this.sendMail(inserted.id, tender.teamMember);
@@ -230,31 +221,24 @@ export class RequestExtensionsService {
 
     async update(id: number, data: UpdateRequestExtensionDto) {
         const updateValues = this.mapUpdateToDb(data);
-        await this.db
-            .update(requestExtension)
-            .set(updateValues)
-            .where(eq(requestExtension.id, id));
+        await this.db.update(requestExtension).set(updateValues).where(eq(requestExtension.id, id));
 
         const result = await this.findById(id);
 
         // Sync to client directory
         if (data.clients?.length) {
             await this.clientDirectorySyncService.syncToClientDirectory(
-                data.clients.map((c) => ({
+                data.clients.map(c => ({
                     name: c.name,
                     email: c.email,
                     phone: c.phone,
                     org: c.org,
-                })),
+                }))
             );
         }
 
         // Fetch tender to get teamMember
-        const [tender] = await this.db
-            .select({ teamMember: tenderInfos.teamMember })
-            .from(tenderInfos)
-            .where(eq(tenderInfos.id, result.tenderId))
-            .limit(1);
+        const [tender] = await this.db.select({ teamMember: tenderInfos.teamMember }).from(tenderInfos).where(eq(tenderInfos.id, result.tenderId)).limit(1);
 
         if (tender && tender.teamMember) {
             await this.sendMail(id, tender.teamMember);
@@ -264,10 +248,7 @@ export class RequestExtensionsService {
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(requestExtension)
-            .where(eq(requestExtension.id, id))
-            .returning();
+        const [row] = await this.db.delete(requestExtension).where(eq(requestExtension.id, id)).returning();
 
         if (!row) {
             throw new NotFoundException(`Request Extension with ID ${id} not found`);
@@ -283,7 +264,7 @@ export class RequestExtensionsService {
             .limit(1)
             .then(rows => rows[0]);
 
-        if (!tender) throw new NotFoundException('Tender not found');
+        if (!tender) throw new NotFoundException("Tender not found");
 
         // Resolve internal recipients
         const [admin, tl, coord] = await Promise.all([
@@ -311,29 +292,29 @@ export class RequestExtensionsService {
             .limit(1)
             .then(rows => rows[0]);
 
-        const clients = (typeof ext.clients === 'string' ? JSON.parse(ext.clients) : ext.clients) as Client[];
-        const to = [{ type: 'emails', emails: clients.map(c => c.email).filter(Boolean) as string[] }] as any;
+        const clients = (typeof ext.clients === "string" ? JSON.parse(ext.clients) : ext.clients) as Client[];
+        const to = [{ type: "emails", emails: clients.map(c => c.email).filter(Boolean) as string[] }] as any;
 
-        if (!to[0].emails.length) throw new Error('No client emails found to send to');
+        if (!to[0].emails.length) throw new Error("No client emails found to send to");
 
         return await this.emailService.sendTenderEmail({
             tenderId: tender.id,
             fromUserId,
             to,
-            cc: [{ type: 'emails', emails: cc }] as any,
+            cc: [{ type: "emails", emails: cc }] as any,
             // Request for Extension of Tender Due date - Tender No.
             subject: `Request for Extension of Tender Due date - ${tender.tenderNo}`,
-            template: 'tender-request-extension',
+            template: "tender-request-extension",
             data: {
                 tender_no: tender.tenderNo,
                 days: ext.days,
                 reason: ext.reason,
-                assignee: assignee?.name || 'Assigned TE',
-                te_mobile: assignee?.phone || '',
-                te_email: assignee?.email || '',
-                ve_address: '',
+                assignee: assignee?.name || "Assigned TE",
+                te_mobile: assignee?.phone || "",
+                te_email: assignee?.email || "",
+                ve_address: "",
             },
-            eventType: 'Request Extension Sent',
+            eventType: "Request Extension Sent",
         });
     }
 }

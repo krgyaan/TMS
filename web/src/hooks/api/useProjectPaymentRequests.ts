@@ -98,8 +98,7 @@ export function useUpdatePaymentRequestStatus() {
 export function useRevertPaymentRequestStatus() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: { status: string; remark: string } }) =>
-            paymentRequestApi.revertStatus(id, data),
+        mutationFn: ({ id, data }: { id: number; data: { status: string; remark: string } }) => paymentRequestApi.revertStatus(id, data),
         onSuccess: () => {
             invalidatePaymentRequestViews(queryClient);
         },
@@ -109,8 +108,7 @@ export function useRevertPaymentRequestStatus() {
 export function useUploadPaymentInvoiceAfterPayment() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, files }: { id: number; files: string[] }) =>
-            paymentRequestApi.uploadInvoiceAfterPayment(id, files),
+        mutationFn: ({ id, files }: { id: number; files: string[] }) => paymentRequestApi.uploadInvoiceAfterPayment(id, files),
         onSuccess: () => {
             invalidatePaymentRequestViews(queryClient);
         },
@@ -120,8 +118,7 @@ export function useUploadPaymentInvoiceAfterPayment() {
 export function useUpdatePaymentRequest() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            paymentRequestApi.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => paymentRequestApi.update(id, data),
         onSuccess: () => {
             invalidatePaymentRequestViews(queryClient);
         },

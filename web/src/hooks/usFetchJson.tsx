@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 
 export const useFetchJson = <T,>(url: string, limit?: number) => {
     const [data, setData] = useState<T[]>();

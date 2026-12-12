@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -47,17 +40,8 @@ const priorityOptions: PriorityOption[] = [
     },
 ];
 
-export function LeadPriorityModal({
-    open,
-    onOpenChange,
-    leadId,
-    leadName,
-    currentPriority,
-    onConfirm,
-}: LeadPriorityModalProps) {
-    const [selectedPriority, setSelectedPriority] = useState<Priority>(
-        (currentPriority as Priority) || "Cold"
-    );
+export function LeadPriorityModal({ open, onOpenChange, leadId, leadName, currentPriority, onConfirm }: LeadPriorityModalProps) {
+    const [selectedPriority, setSelectedPriority] = useState<Priority>((currentPriority as Priority) || "Cold");
     const [isUpdating, setIsUpdating] = useState(false);
 
     const handleConfirm = async () => {
@@ -89,22 +73,15 @@ export function LeadPriorityModal({
                 </DialogHeader>
 
                 <div className="py-6">
-                    <RadioGroup
-                        value={selectedPriority}
-                        onValueChange={(value) => setSelectedPriority(value as Priority)}
-                        className="space-y-3"
-                    >
-                        {priorityOptions.map((option) => (
+                    <RadioGroup value={selectedPriority} onValueChange={value => setSelectedPriority(value as Priority)} className="space-y-3">
+                        {priorityOptions.map(option => (
                             <div
                                 key={option.value}
                                 className="flex items-center space-x-3 rounded-lg border p-4 cursor-pointer hover:bg-accent transition-colors"
                                 onClick={() => setSelectedPriority(option.value)}
                             >
                                 <RadioGroupItem value={option.value} id={option.value} />
-                                <Label
-                                    htmlFor={option.value}
-                                    className={`flex-1 cursor-pointer font-medium ${option.color}`}
-                                >
+                                <Label htmlFor={option.value} className={`flex-1 cursor-pointer font-medium ${option.color}`}>
                                     {option.label}
                                 </Label>
                             </div>
@@ -113,19 +90,10 @@ export function LeadPriorityModal({
                 </div>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleClose}
-                        disabled={isUpdating}
-                    >
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={isUpdating}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={handleConfirm}
-                        disabled={isUpdating}
-                    >
+                    <Button type="button" onClick={handleConfirm} disabled={isUpdating}>
                         {isUpdating ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

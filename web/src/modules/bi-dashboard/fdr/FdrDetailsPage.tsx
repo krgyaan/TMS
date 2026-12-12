@@ -1,11 +1,11 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useFdrDetails } from '@/hooks/api/useFdrs';
-import { FdrView } from './components/FdrView';
-import { paths } from '@/app/routes/paths';
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useFdrDetails } from "@/hooks/api/useFdrs";
+import { FdrView } from "./components/FdrView";
+import { paths } from "@/app/routes/paths";
 
 const FdrDetailsPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -35,9 +35,7 @@ const FdrDetailsPage = () => {
                 </Button>
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        Failed to load FDR details. Please try again later.
-                    </AlertDescription>
+                    <AlertDescription>Failed to load FDR details. Please try again later.</AlertDescription>
                 </Alert>
             </div>
         );

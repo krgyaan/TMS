@@ -55,7 +55,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                 qty: row.qty,
                 rate: row.rate,
                 gstRate: row.gstRate,
-            })),
+            }))
         );
     };
 
@@ -70,9 +70,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                             {fields.length} {fields.length === 1 ? "item" : "items"}
                         </Badge>
                     </h4>
-                    <p className="text-sm text-muted-foreground">
-                        Add products or services to this work order
-                    </p>
+                    <p className="text-sm text-muted-foreground">Add products or services to this work order</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => setIsCsvOpen(true)}>
@@ -115,14 +113,12 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
 
                             return (
                                 <TableRow key={field.id} className="group">
-                                    <TableCell className="text-muted-foreground font-medium align-top pt-4">
-                                        {index + 1}
-                                    </TableCell>
+                                    <TableCell className="text-muted-foreground font-medium align-top pt-4">{index + 1}</TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <ItemCodeCombobox
                                             value={product?.itemCode ?? ""}
                                             placeholder="Select item"
-                                            onSelect={(item) => {
+                                            onSelect={item => {
                                                 if (!item) {
                                                     setValue(`products.${index}.inventoryItemId`, null, { shouldDirty: true });
                                                     setValue(`products.${index}.itemCode`, "", { shouldDirty: true });
@@ -140,17 +136,15 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.description`} label="">
-                                            {(fieldProps) => (
-                                                <Textarea {...fieldProps} placeholder="Enter description" rows={2} className="min-h-[36px]" />
-                                            )}
+                                            {fieldProps => <Textarea {...fieldProps} placeholder="Enter description" rows={2} className="min-h-[36px]" />}
                                         </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.hsnSac`} label="">
-                                            {(fieldProps) => (
+                                            {fieldProps => (
                                                 <Input
                                                     value={fieldProps.value ?? ""}
-                                                    onChange={(e) => fieldProps.onChange(e.target.value)}
+                                                    onChange={e => fieldProps.onChange(e.target.value)}
                                                     maxLength={100}
                                                     placeholder="HSN/SAC"
                                                     className="h-9 font-mono text-xs"
@@ -160,7 +154,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.qty`} label="">
-                                            {(fieldProps) => (
+                                            {fieldProps => (
                                                 <NumberInput
                                                     value={fieldProps.value}
                                                     onChange={fieldProps.onChange}
@@ -174,7 +168,7 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.rate`} label="">
-                                            {(fieldProps) => (
+                                            {fieldProps => (
                                                 <NumberInput
                                                     value={fieldProps.value}
                                                     onChange={fieldProps.onChange}
@@ -188,11 +182,8 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.gstRate`} label="">
-                                            {(fieldProps) => (
-                                                <Select
-                                                    value={String(fieldProps.value ?? 18)}
-                                                    onValueChange={(v) => fieldProps.onChange(Number(v))}
-                                                >
+                                            {fieldProps => (
+                                                <Select value={String(fieldProps.value ?? 18)} onValueChange={v => fieldProps.onChange(Number(v))}>
                                                     <SelectTrigger className="h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
@@ -207,27 +198,17 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                                             )}
                                         </FieldWrapper>
                                     </TableCell>
-                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                        {qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}
-                                    </TableCell>
+                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">{qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}</TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums text-blue-600">
                                         {qty > 0 && rate > 0 ? formatINR(gstAmount) : "-"}
                                     </TableCell>
-                                    <TableCell className="p-1 text-right align-top pt-4">
-                                        {qty > 0 && rate > 0 ? formatINR(total) : "-"}
-                                    </TableCell>
+                                    <TableCell className="p-1 text-right align-top pt-4">{qty > 0 && rate > 0 ? formatINR(total) : "-"}</TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                             <TooltipProvider>
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="h-8 w-8"
-                                                            onClick={() => duplicateProduct(index)}
-                                                        >
+                                                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => duplicateProduct(index)}>
                                                             <Copy className="h-4 w-4" />
                                                         </Button>
                                                     </TooltipTrigger>
@@ -271,26 +252,15 @@ export function VWOProductsField({ control }: VWOProductsFieldProps) {
                             <TableCell colSpan={7} className="text-right font-medium">
                                 Subtotal
                             </TableCell>
-                            <TableCell className="text-right font-medium tabular-nums">
-                                {formatINR(calculations.subtotal)}
-                            </TableCell>
-                            <TableCell className="text-right font-medium tabular-nums text-blue-600">
-                                {formatINR(calculations.totalGst)}
-                            </TableCell>
-                            <TableCell className="text-right font-bold tabular-nums">
-                                {formatINR(calculations.grandTotal)}
-                            </TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">{formatINR(calculations.subtotal)}</TableCell>
+                            <TableCell className="text-right font-medium tabular-nums text-blue-600">{formatINR(calculations.totalGst)}</TableCell>
+                            <TableCell className="text-right font-bold tabular-nums">{formatINR(calculations.grandTotal)}</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                     </TableFooter>
                 </Table>
             </div>
-            <ProductsCsvImportDialog
-                open={isCsvOpen}
-                onOpenChange={setIsCsvOpen}
-                config={VWO_PRODUCTS_CSV}
-                onImport={importProducts}
-            />
+            <ProductsCsvImportDialog open={isCsvOpen} onOpenChange={setIsCsvOpen} config={VWO_PRODUCTS_CSV} onImport={importProducts} />
         </div>
     );
 }

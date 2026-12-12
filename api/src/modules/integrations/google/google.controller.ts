@@ -1,11 +1,11 @@
-﻿import { DRIVE_SCOPES } from '@/config/google.config';
-import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
-import { RequirePermissions } from '@/modules/auth/decorators/permissions.decorator';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { GoogleService } from '@/modules/integrations/google/google.service';
-import { Controller, Delete, Get, Param, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
-import { z } from 'zod';
+﻿import { DRIVE_SCOPES } from "@/config/google.config";
+import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
+import { RequirePermissions } from "@/modules/auth/decorators/permissions.decorator";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { GoogleService } from "@/modules/integrations/google/google.service";
+import { Controller, Delete, Get, Param, Query, Res } from "@nestjs/common";
+import type { Response } from "express";
+import { z } from "zod";
 
 const AuthUrlQuerySchema = z.object({
     userId: z.coerce.number().int().positive(),
@@ -28,25 +28,22 @@ const DisconnectQuerySchema = z.object({
     userId: z.coerce.number().int().positive(),
 });
 
-@Controller('integrations/google')
+@Controller("integrations/google")
 export class GoogleController {
-    constructor(private readonly googleService: GoogleService) { }
+    constructor(private readonly googleService: GoogleService) {}
 
-    @Get('auth-url')
+    @Get("auth-url")
     getAuthUrl(@Query() query: Record<string, unknown>) {
         const { userId } = AuthUrlQuerySchema.parse(query);
         return this.googleService.createAuthUrl(userId);
     }
 
-    @Get('callback')
-    async handleCallback(
-        @Query() query: Record<string, unknown>,
-        @Res() res: Response,
-    ) {
+    @Get("callback")
+    async handleCallback(@Query() query: Record<string, unknown>, @Res() res: Response) {
         try {
             const parsed = CallbackQuerySchema.parse(query);
             const connection = await this.googleService.handleOAuthCallback(parsed);
-            res.type('text/html').send(`
+            res.type("text/html").send(`
                 <script>
                     if (window.opener) {
                         window.opener.postMessage({
@@ -57,16 +54,13 @@ export class GoogleController {
                         }, '*');
                         window.close();
                     } else {
-                        window.location.href = '${this.googleService.buildRedirectUrl('success', { userId: connection.userId, connectionId: connection.id })}';
+                        window.location.href = '${this.googleService.buildRedirectUrl("success", { userId: connection.userId, connectionId: connection.id })}';
                     }
                 </script>
             `);
         } catch (error) {
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : 'Unable to connect Google account';
-            res.type('text/html').send(`
+            const message = error instanceof Error ? error.message : "Unable to connect Google account";
+            res.type("text/html").send(`
                 <script>
                     if (window.opener) {
                         window.opener.postMessage({
@@ -76,32 +70,29 @@ export class GoogleController {
                         }, '*');
                         window.close();
                     } else {
-                        window.location.href = '${this.googleService.buildRedirectUrl('error', { error: message })}';
+                        window.location.href = '${this.googleService.buildRedirectUrl("error", { error: message })}';
                     }
                 </script>
             `);
         }
     }
 
-    @Get('connections')
+    @Get("connections")
     async listConnections(@Query() query: Record<string, unknown>) {
         const { userId } = ConnectionsQuerySchema.parse(query);
         const connections = await this.googleService.listConnections(userId);
         return { connections };
     }
 
-    @Get('drive-auth-url')
+    @Get("drive-auth-url")
     async getDriveAuthUrl(@CurrentUser() user: ValidatedUser) {
         // Check if user already has drive scopes
-        const scopeCheck = await this.googleService.checkUserScopes(
-            user.sub,
-            DRIVE_SCOPES,
-        );
+        const scopeCheck = await this.googleService.checkUserScopes(user.sub, DRIVE_SCOPES);
 
         if (scopeCheck.hasAllScopes) {
             return {
                 hasScopes: true,
-                message: 'User already has Drive permissions',
+                message: "User already has Drive permissions",
             };
         }
 
@@ -113,12 +104,9 @@ export class GoogleController {
         };
     }
 
-    @Get('check-drive-scopes')
+    @Get("check-drive-scopes")
     async checkDriveScopes(@CurrentUser() user: ValidatedUser) {
-        const scopeCheck = await this.googleService.checkUserScopes(
-            user.sub,
-            DRIVE_SCOPES,
-        );
+        const scopeCheck = await this.googleService.checkUserScopes(user.sub, DRIVE_SCOPES);
 
         return {
             hasScopes: scopeCheck.hasAllScopes,
@@ -127,11 +115,8 @@ export class GoogleController {
         };
     }
 
-    @Delete('connections/:id')
-    async disconnect(
-        @Param() params: Record<string, unknown>,
-        @Query() query: Record<string, unknown>,
-    ) {
+    @Delete("connections/:id")
+    async disconnect(@Param() params: Record<string, unknown>, @Query() query: Record<string, unknown>) {
         const { id } = DisconnectParamsSchema.parse(params);
         const { userId } = DisconnectQuerySchema.parse(query);
         await this.googleService.disconnect(userId, id);
@@ -139,27 +124,19 @@ export class GoogleController {
     }
 
     // Account Linking Endpoints (for authenticated users)
-    @Get('accounts/auth-url')
-    @RequirePermissions({ module: 'integrations', action: 'create' })
+    @Get("accounts/auth-url")
+    @RequirePermissions({ module: "integrations", action: "create" })
     async getAccountLinkUrl(@CurrentUser() user: ValidatedUser) {
         const url = await this.googleService.createAuthUrl(user.sub);
         return { url: url.url };
     }
 
-    @Get('accounts/callback')
-    async handleAccountLinkCallback(
-        @Query() query: Record<string, unknown>,
-        @Res() res: Response,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    @Get("accounts/callback")
+    async handleAccountLinkCallback(@Query() query: Record<string, unknown>, @Res() res: Response, @CurrentUser() user: ValidatedUser) {
         try {
             const parsed = CallbackQuerySchema.parse(query);
-            const connection = await this.googleService.handleAccountLinkCallback(
-                parsed.code,
-                parsed.state || '',
-                user.sub,
-            );
-            res.type('text/html').send(`
+            const connection = await this.googleService.handleAccountLinkCallback(parsed.code, parsed.state || "", user.sub);
+            res.type("text/html").send(`
                 <script>
                     if (window.opener) {
                         window.opener.postMessage({
@@ -170,16 +147,13 @@ export class GoogleController {
                         }, '*');
                         window.close();
                     } else {
-                        window.location.href = '${this.googleService.buildRedirectUrl('success', { userId: connection.userId, connectionId: connection.id })}';
+                        window.location.href = '${this.googleService.buildRedirectUrl("success", { userId: connection.userId, connectionId: connection.id })}';
                     }
                 </script>
             `);
         } catch (error) {
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : 'Unable to link Google account';
-            res.type('text/html').send(`
+            const message = error instanceof Error ? error.message : "Unable to link Google account";
+            res.type("text/html").send(`
                 <script>
                     if (window.opener) {
                         window.opener.postMessage({
@@ -189,25 +163,22 @@ export class GoogleController {
                         }, '*');
                         window.close();
                     } else {
-                        window.location.href = '${this.googleService.buildRedirectUrl('error', { error: message })}';
+                        window.location.href = '${this.googleService.buildRedirectUrl("error", { error: message })}';
                     }
                 </script>
             `);
         }
     }
 
-    @Get('accounts')
+    @Get("accounts")
     async listUserConnections(@CurrentUser() user: ValidatedUser) {
         const connections = await this.googleService.listConnections(user.sub);
         return { connections };
     }
 
-    @Delete('accounts/:id')
-    @RequirePermissions({ module: 'integrations', action: 'delete' })
-    async unlinkAccount(
-        @Param() params: Record<string, unknown>,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    @Delete("accounts/:id")
+    @RequirePermissions({ module: "integrations", action: "delete" })
+    async unlinkAccount(@Param() params: Record<string, unknown>, @CurrentUser() user: ValidatedUser) {
         const { id } = DisconnectParamsSchema.parse(params);
         await this.googleService.disconnect(user.sub, id);
         return { success: true };

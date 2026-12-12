@@ -11,13 +11,13 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { 
-    ArrowLeft, 
-    Calendar, 
-    ChevronLeft, 
-    ChevronRight, 
-    CheckCircle2, 
-    Clock, 
+import {
+    ArrowLeft,
+    Calendar,
+    ChevronLeft,
+    ChevronRight,
+    CheckCircle2,
+    Clock,
     Search,
     X,
     FileText,
@@ -28,7 +28,7 @@ import {
     ChevronsLeft,
     ChevronsRight,
     ExternalLink,
-    AlertCircle
+    AlertCircle,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, isToday, isBefore, isAfter } from "date-fns";
 
@@ -60,12 +60,7 @@ interface CircularProgressProps {
     className?: string;
 }
 
-const CircularProgress: React.FC<CircularProgressProps> = ({ 
-    percentage, 
-    size = 36, 
-    strokeWidth = 3,
-    className 
-}) => {
+const CircularProgress: React.FC<CircularProgressProps> = ({ percentage, size = 36, strokeWidth = 3, className }) => {
     const radius = (size - strokeWidth) / 2;
     const circumference = radius * 2 * Math.PI;
     const offset = circumference - (percentage / 100) * circumference;
@@ -73,15 +68,7 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
     return (
         <div className={cn("relative", className)} style={{ width: size, height: size }}>
             <svg width={size} height={size} className="transform -rotate-90">
-                <circle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={strokeWidth}
-                    className="text-muted/30"
-                />
+                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={strokeWidth} className="text-muted/30" />
                 <circle
                     cx={size / 2}
                     cy={size / 2}
@@ -94,9 +81,7 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
                     strokeLinecap="round"
                     className={cn(
                         "transition-all duration-300",
-                        percentage >= 80 ? "text-green-500" :
-                        percentage >= 50 ? "text-primary" :
-                        percentage > 0 ? "text-amber-500" : "text-muted"
+                        percentage >= 80 ? "text-green-500" : percentage >= 50 ? "text-primary" : percentage > 0 ? "text-amber-500" : "text-muted"
                     )}
                 />
             </svg>
@@ -152,13 +137,7 @@ const CalendarDay: React.FC<CalendarDayProps> = ({ date, dayData, isSelected, on
             )}
         >
             {/* Date Number */}
-            <span className={cn(
-                "text-sm font-semibold mb-1",
-                today && "text-primary",
-                !hasTasks && "text-muted-foreground"
-            )}>
-                {format(date, "d")}
-            </span>
+            <span className={cn("text-sm font-semibold mb-1", today && "text-primary", !hasTasks && "text-muted-foreground")}>{format(date, "d")}</span>
 
             {/* Progress Indicator */}
             {hasTasks ? (
@@ -175,16 +154,12 @@ const CalendarDay: React.FC<CalendarDayProps> = ({ date, dayData, isSelected, on
             )}
 
             {/* Status Indicator */}
-            <div className="absolute top-1 right-1">
-                {getStatusIndicator()}
-            </div>
+            <div className="absolute top-1 right-1">{getStatusIndicator()}</div>
 
             {/* Today Indicator */}
             {today && (
                 <div className="absolute -top-1 left-1/2 -translate-x-1/2">
-                    <span className="text-[8px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
-                        TODAY
-                    </span>
+                    <span className="text-[8px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">TODAY</span>
                 </div>
             )}
         </button>
@@ -192,9 +167,7 @@ const CalendarDay: React.FC<CalendarDayProps> = ({ date, dayData, isSelected, on
 };
 
 // ==================== Empty Calendar Day ====================
-const EmptyCalendarDay: React.FC = () => (
-    <div className="min-h-[72px]" />
-);
+const EmptyCalendarDay: React.FC = () => <div className="min-h-[72px]" />;
 
 // ==================== Pagination Component ====================
 interface PaginationProps {
@@ -206,27 +179,17 @@ interface PaginationProps {
     onItemsPerPageChange: (items: number) => void;
 }
 
-const Pagination: React.FC<PaginationProps> = ({
-    currentPage,
-    totalPages,
-    totalItems,
-    itemsPerPage,
-    onPageChange,
-    onItemsPerPageChange,
-}) => {
+const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageChange, onItemsPerPageChange }) => {
     return (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <span>Show</span>
-                <Select
-                    value={itemsPerPage.toString()}
-                    onValueChange={(value) => onItemsPerPageChange(Number(value))}
-                >
+                <Select value={itemsPerPage.toString()} onValueChange={value => onItemsPerPageChange(Number(value))}>
                     <SelectTrigger className="h-8 w-[65px]">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {[5, 10, 20].map((size) => (
+                        {[5, 10, 20].map(size => (
                             <SelectItem key={size} value={size.toString()}>
                                 {size}
                             </SelectItem>
@@ -237,43 +200,19 @@ const Pagination: React.FC<PaginationProps> = ({
             </div>
 
             <div className="flex items-center gap-1">
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(1)}
-                    disabled={currentPage === 1}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(1)} disabled={currentPage === 1}>
                     <ChevronsLeft className="h-4 w-4" />
                 </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}>
                     <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <span className="px-3 text-sm">
                     {currentPage} / {totalPages || 1}
                 </span>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages || totalPages === 0}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages || totalPages === 0}>
                     <ChevronRight className="h-4 w-4" />
                 </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(totalPages)}
-                    disabled={currentPage === totalPages || totalPages === 0}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(totalPages)} disabled={currentPage === totalPages || totalPages === 0}>
                     <ChevronsRight className="h-4 w-4" />
                 </Button>
             </div>
@@ -292,20 +231,9 @@ const SearchInput: React.FC<SearchInputProps> = ({ value, onChange, placeholder 
     return (
         <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="text"
-                placeholder={placeholder}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="pl-9 h-9"
-            />
+            <Input type="text" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} className="pl-9 h-9" />
             {value && (
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
-                    onClick={() => onChange("")}
-                >
+                <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => onChange("")}>
                     <X className="h-3 w-3" />
                 </Button>
             )}
@@ -322,31 +250,26 @@ const TaskCard: React.FC<TaskCardProps> = ({ task }) => {
     const isCompleted = !!task.completed_at;
 
     return (
-        <div className={cn(
-            "p-4 rounded-xl border-2 transition-all duration-200 hover:shadow-sm",
-            isCompleted 
-                ? "bg-green-50/50 dark:bg-green-950/20 border-green-200 dark:border-green-800" 
-                : "bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800"
-        )}>
+        <div
+            className={cn(
+                "p-4 rounded-xl border-2 transition-all duration-200 hover:shadow-sm",
+                isCompleted
+                    ? "bg-green-50/50 dark:bg-green-950/20 border-green-200 dark:border-green-800"
+                    : "bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800"
+            )}
+        >
             <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2">
-                        {isCompleted ? (
-                            <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
-                        ) : (
-                            <Clock className="h-5 w-5 text-amber-500 flex-shrink-0" />
-                        )}
+                        {isCompleted ? <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" /> : <Clock className="h-5 w-5 text-amber-500 flex-shrink-0" />}
                         <h4 className="font-semibold text-sm truncate">{task.task_name}</h4>
                     </div>
-                    
+
                     <div className="flex flex-wrap items-center gap-2 mb-3">
                         <Badge variant="outline" className="text-xs">
                             {task.frequency}
                         </Badge>
-                        <Badge variant={isCompleted ? "default" : "secondary"} className={cn(
-                            "text-xs",
-                            isCompleted && "bg-green-500 hover:bg-green-600"
-                        )}>
+                        <Badge variant={isCompleted ? "default" : "secondary"} className={cn("text-xs", isCompleted && "bg-green-500 hover:bg-green-600")}>
                             {isCompleted ? "Completed" : "Pending"}
                         </Badge>
                     </div>
@@ -399,10 +322,7 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, emptyMessage, emptyIcon }) =
     const filteredTasks = useMemo(() => {
         if (!search) return tasks;
         const searchLower = search.toLowerCase();
-        return tasks.filter(t => 
-            t.task_name.toLowerCase().includes(searchLower) ||
-            t.remark?.toLowerCase().includes(searchLower)
-        );
+        return tasks.filter(t => t.task_name.toLowerCase().includes(searchLower) || t.remark?.toLowerCase().includes(searchLower));
     }, [tasks, search]);
 
     const paginatedTasks = useMemo(() => {
@@ -426,7 +346,7 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, emptyMessage, emptyIcon }) =
             {/* Search */}
             <SearchInput
                 value={search}
-                onChange={(value) => {
+                onChange={value => {
                     setSearch(value);
                     setCurrentPage(1);
                 }}
@@ -455,7 +375,7 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, emptyMessage, emptyIcon }) =
                             totalItems={filteredTasks.length}
                             itemsPerPage={itemsPerPage}
                             onPageChange={setCurrentPage}
-                            onItemsPerPageChange={(items) => {
+                            onItemsPerPageChange={items => {
                                 setItemsPerPage(items);
                                 setCurrentPage(1);
                             }}
@@ -478,29 +398,19 @@ interface StatsCardProps {
     trend?: { value: number; isPositive: boolean };
 }
 
-const StatsCard: React.FC<StatsCardProps> = ({ 
-    title, 
-    value, 
-    subtitle, 
-    icon, 
-    iconBgClass = "bg-primary/10",
-    progress,
-    trend
-}) => {
+const StatsCard: React.FC<StatsCardProps> = ({ title, value, subtitle, icon, iconBgClass = "bg-primary/10", progress, trend }) => {
     return (
         <Card className="overflow-hidden">
             <CardContent className="p-5">
                 <div className="flex items-start justify-between mb-3">
-                    <div className={cn("p-2.5 rounded-xl", iconBgClass)}>
-                        {icon}
-                    </div>
+                    <div className={cn("p-2.5 rounded-xl", iconBgClass)}>{icon}</div>
                     {trend && (
-                        <div className={cn(
-                            "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full",
-                            trend.isPositive 
-                                ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300" 
-                                : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
-                        )}>
+                        <div
+                            className={cn(
+                                "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full",
+                                trend.isPositive ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
+                            )}
+                        >
                             <TrendingUp className={cn("h-3 w-3", !trend.isPositive && "rotate-180")} />
                             {trend.value}%
                         </div>
@@ -553,7 +463,7 @@ const MonthPicker: React.FC<MonthPickerProps> = ({ value, onChange }) => {
                 <input
                     type="month"
                     value={format(value, "yyyy-MM")}
-                    onChange={(e) => {
+                    onChange={e => {
                         const [year, month] = e.target.value.split("-");
                         onChange(new Date(parseInt(year), parseInt(month) - 1, 1));
                     }}
@@ -590,23 +500,16 @@ const ChecklistReport: React.FC = () => {
     // State
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
-    const [selectedUserId, setSelectedUserId] = useState<string>(
-        isAdminUser
-            ? id || ""
-            : user?.id?.toString() || ""
-    );
+    const [selectedUserId, setSelectedUserId] = useState<string>(isAdminUser ? id || "" : user?.id?.toString() || "");
 
     // Fetch users for admin dropdown
     const { data: usersData } = useGetTeamMembers(5);
 
     // Fetch tasks data
     const monthStr = format(currentMonth, "yyyy-MM");
-    const { data: tasksData, isLoading, isError } = useChecklistTasks(
-        { user: selectedUserId, month: monthStr },
-        !!selectedUserId
-    );
+    const { data: tasksData, isLoading, isError } = useChecklistTasks({ user: selectedUserId, month: monthStr }, !!selectedUserId);
 
-    console.log("checklist data" , tasksData);
+    console.log("checklist data", tasksData);
 
     // Generate calendar days
     const calendarDays = useMemo(() => {
@@ -625,9 +528,7 @@ const ChecklistReport: React.FC = () => {
     // Filter tasks for the selected user
     const responsibilityTasks = useMemo(() => {
         if (!selectedDayData) return [];
-        return selectedDayData.tasks.filter(
-            (task) => task.responsible_user_id === selectedUserId
-        );
+        return selectedDayData.tasks.filter(task => task.responsible_user_id === selectedUserId);
     }, [selectedDayData, selectedUserId]);
 
     const accountabilityTasks = useMemo(() => {
@@ -644,7 +545,7 @@ const ChecklistReport: React.FC = () => {
         let daysWithTasks = 0;
         let percentageSum = 0;
 
-        Object.values(tasksData).forEach((day) => {
+        Object.values(tasksData).forEach(day => {
             if (day.total > 0) {
                 totalTasks += day.total;
                 completedTasks += day.completed;
@@ -681,9 +582,7 @@ const ChecklistReport: React.FC = () => {
                     </Button>
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight">Checklist Report</h1>
-                        <p className="text-sm text-muted-foreground">
-                            Track task completion and performance
-                        </p>
+                        <p className="text-sm text-muted-foreground">Track task completion and performance</p>
                     </div>
                 </div>
 
@@ -772,9 +671,7 @@ const ChecklistReport: React.FC = () => {
                     <CardHeader className="pb-4">
                         <div className="flex items-center justify-between">
                             <div>
-                                <CardTitle className="text-lg">
-                                    {format(currentMonth, "MMMM yyyy")}
-                                </CardTitle>
+                                <CardTitle className="text-lg">{format(currentMonth, "MMMM yyyy")}</CardTitle>
                                 <CardDescription>Click a day to view task details</CardDescription>
                             </div>
                         </div>
@@ -786,11 +683,8 @@ const ChecklistReport: React.FC = () => {
                             <>
                                 {/* Weekday Headers */}
                                 <div className="grid grid-cols-7 gap-2 mb-3">
-                                    {weekdays.map((day) => (
-                                        <div
-                                            key={day}
-                                            className="text-center text-xs font-bold text-muted-foreground py-2 uppercase tracking-wider"
-                                        >
+                                    {weekdays.map(day => (
+                                        <div key={day} className="text-center text-xs font-bold text-muted-foreground py-2 uppercase tracking-wider">
                                             {day}
                                         </div>
                                     ))}
@@ -802,7 +696,7 @@ const ChecklistReport: React.FC = () => {
                                         <EmptyCalendarDay key={`empty-${index}`} />
                                     ))}
 
-                                    {calendarDays.days.map((date) => {
+                                    {calendarDays.days.map(date => {
                                         const dateKey = format(date, "yyyy-MM-dd");
                                         const dayData = tasksData?.[dateKey];
 
@@ -821,9 +715,7 @@ const ChecklistReport: React.FC = () => {
 
                                 {/* Legend */}
                                 <div className="mt-6 pt-4 border-t">
-                                    <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">
-                                        Completion Legend
-                                    </p>
+                                    <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Completion Legend</p>
                                     <div className="flex flex-wrap items-center gap-4">
                                         <div className="flex items-center gap-2">
                                             <div className="w-4 h-4 rounded-full border-2 bg-green-50 border-green-200 dark:bg-green-950/30 dark:border-green-800" />
@@ -857,15 +749,16 @@ const ChecklistReport: React.FC = () => {
                     <CardHeader className="pb-4 border-b">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
-                                <CardTitle className="text-lg">
-                                    {format(selectedDate, "EEEE, MMMM d")}
-                                </CardTitle>
+                                <CardTitle className="text-lg">{format(selectedDate, "EEEE, MMMM d")}</CardTitle>
                                 {selectedDayData && selectedDayData.total > 0 ? (
                                     <CardDescription className="flex items-center gap-2 mt-1">
-                                        <span>{selectedDayData.completed}/{selectedDayData.total} tasks completed</span>
-                                        <Badge variant={selectedDayData.percentage === 100 ? "default" : "secondary"} className={cn(
-                                            selectedDayData.percentage === 100 && "bg-green-500"
-                                        )}>
+                                        <span>
+                                            {selectedDayData.completed}/{selectedDayData.total} tasks completed
+                                        </span>
+                                        <Badge
+                                            variant={selectedDayData.percentage === 100 ? "default" : "secondary"}
+                                            className={cn(selectedDayData.percentage === 100 && "bg-green-500")}
+                                        >
                                             {selectedDayData.percentage}%
                                         </Badge>
                                     </CardDescription>
@@ -873,13 +766,7 @@ const ChecklistReport: React.FC = () => {
                                     <CardDescription>No tasks scheduled</CardDescription>
                                 )}
                             </div>
-                            {selectedDayData && selectedDayData.total > 0 && (
-                                <CircularProgress 
-                                    percentage={selectedDayData.percentage} 
-                                    size={56} 
-                                    strokeWidth={4} 
-                                />
-                            )}
+                            {selectedDayData && selectedDayData.total > 0 && <CircularProgress percentage={selectedDayData.percentage} size={56} strokeWidth={4} />}
                         </div>
                     </CardHeader>
                     <CardContent className="pt-4">

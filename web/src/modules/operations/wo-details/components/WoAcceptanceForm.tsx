@@ -1,20 +1,20 @@
-import { FileUploader } from '@/components/file-upload/FileUploader';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { SelectField } from '@/components/form/SelectField';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
-import { useGetTeamMembers } from '@/hooks/api/useUsers';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, FileText, Plus, Save, Trash2 } from 'lucide-react';
-import React from 'react';
-import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
-import { WoAcceptanceFormSchema } from '../helpers/wo-acceptance.schema';
-import type { WoAcceptanceFormValues } from '../helpers/wo-acceptance.types';
+import { FileUploader } from "@/components/file-upload/FileUploader";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { SelectField } from "@/components/form/SelectField";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useGetTeamMembers } from "@/hooks/api/useUsers";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertCircle, FileText, Plus, Save, Trash2 } from "lucide-react";
+import React from "react";
+import { useFieldArray, useForm, type Resolver } from "react-hook-form";
+import { WoAcceptanceFormSchema } from "../helpers/wo-acceptance.schema";
+import type { WoAcceptanceFormValues } from "../helpers/wo-acceptance.types";
 
 interface WoAcceptanceFormProps {
     initialData: {
@@ -34,21 +34,16 @@ interface WoAcceptanceFormProps {
     isSubmitting: boolean;
 }
 
-export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
-    initialData,
-    onSubmit,
-    onCancel,
-    isSubmitting
-}) => {
+export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
     const { data: oeUsers } = useGetTeamMembers(3); // Team 3 = OE
 
     const form = useForm<WoAcceptanceFormValues>({
         resolver: zodResolver(WoAcceptanceFormSchema) as Resolver<WoAcceptanceFormValues>,
         defaultValues: {
-            decision: 'accepted',
-            remarks: '',
+            decision: "accepted",
+            remarks: "",
             amendments: [],
-            initiateFollowUp: 'false',
+            initiateFollowUp: "false",
             oeSiteVisitId: null,
             oeDocsPrepId: null,
             signedWoFilePath: null,
@@ -57,10 +52,10 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
 
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: 'amendments',
+        name: "amendments",
     });
 
-    const decision = form.watch('decision');
+    const decision = form.watch("decision");
 
     const oeOptions = (oeUsers || []).map(u => ({
         value: String(u.id),
@@ -73,25 +68,25 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
             <CardHeader>
                 <div className="flex justify-between items-start">
                     <div>
-                        <CardTitle className="text-2xl font-bold text-foreground/90">
-                            {initialData.projectName}
-                        </CardTitle>
+                        <CardTitle className="text-2xl font-bold text-foreground/90">{initialData.projectName}</CardTitle>
                         <CardDescription className="flex items-center gap-4 mt-2">
                             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-background rounded-md border text-sm font-medium">
                                 <FileText className="h-3.5 w-3.5 text-primary" />
                                 WO: {initialData.woNumber}
                             </span>
                             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-background rounded-md border text-sm font-medium">
-                                <Badge variant="outline" className="border-none p-0">{initialData.projectCode || 'N/A'}</Badge>
+                                <Badge variant="outline" className="border-none p-0">
+                                    {initialData.projectCode || "N/A"}
+                                </Badge>
                             </span>
                         </CardDescription>
                     </div>
                     <Badge variant="secondary" className="px-3 py-1 text-sm font-semibold uppercase tracking-wider">
-                        {initialData.clientName || 'Client N/A'}
+                        {initialData.clientName || "Client N/A"}
                     </Badge>
                 </div>
             </CardHeader>
-            <CardContent className='space-y-6'>
+            <CardContent className="space-y-6">
                 {/* 2. OE Submitted Amendments Summary */}
                 {initialData.oeAmendments.length > 0 && (
                     <Card>
@@ -134,9 +129,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
                         <Card>
                             <CardHeader className="border-b bg-muted/10">
-                                <CardTitle className="flex items-center gap-2">
-                                    Work Order Acceptance Review
-                                </CardTitle>
+                                <CardTitle className="flex items-center gap-2">Work Order Acceptance Review</CardTitle>
                                 <CardDescription>Review the Work Order and make a final decision.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6 p-6">
@@ -147,19 +140,19 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                         name="decision"
                                         label="WO Amendment Needed?"
                                         options={[
-                                            { value: 'accepted', label: 'No' },
-                                            { value: 'amendment_needed', label: 'Yes' },
+                                            { value: "accepted", label: "No" },
+                                            { value: "amendment_needed", label: "Yes" },
                                         ]}
-                                        placeholder='Select Decision Outcome'
+                                        placeholder="Select Decision Outcome"
                                     />
-                                    {decision === 'amendment_needed' && (
+                                    {decision === "amendment_needed" && (
                                         <SelectField
                                             control={form.control}
                                             name="initiateFollowUp"
                                             label="Initiate Follow-up Dashboard Entry"
                                             options={[
-                                                { value: 'true', label: 'Yes' },
-                                                { value: 'false', label: 'No' },
+                                                { value: "true", label: "Yes" },
+                                                { value: "false", label: "No" },
                                             ]}
                                             placeholder="Select Option"
                                         />
@@ -167,13 +160,16 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 </div>
 
                                 {/* Conditional Sub-forms */}
-                                {decision === 'amendment_needed' ? (
+                                {decision === "amendment_needed" ? (
                                     <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
                                         <div className="flex items-center justify-between">
                                             <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Required Amendments</h4>
                                         </div>
                                         {fields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-muted/20 p-4 rounded-xl border relative group transition-colors hover:bg-muted/30">
+                                            <div
+                                                key={field.id}
+                                                className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-muted/20 p-4 rounded-xl border relative group transition-colors hover:bg-muted/30"
+                                            >
                                                 <div className="md:col-span-2">
                                                     <Input placeholder="Page #" {...form.register(`amendments.${index}.pageNo` as const)} className="bg-background" />
                                                 </div>
@@ -181,10 +177,18 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                                     <Input placeholder="Clause #" {...form.register(`amendments.${index}.clauseNo` as const)} className="bg-background" />
                                                 </div>
                                                 <div className="md:col-span-4">
-                                                    <Input placeholder="Current Statement" {...form.register(`amendments.${index}.currentStatement` as const)} className="bg-background" />
+                                                    <Input
+                                                        placeholder="Current Statement"
+                                                        {...form.register(`amendments.${index}.currentStatement` as const)}
+                                                        className="bg-background"
+                                                    />
                                                 </div>
                                                 <div className="md:col-span-4">
-                                                    <Input placeholder="Corrected Statement" {...form.register(`amendments.${index}.correctedStatement` as const)} className="bg-background" />
+                                                    <Input
+                                                        placeholder="Corrected Statement"
+                                                        {...form.register(`amendments.${index}.correctedStatement` as const)}
+                                                        className="bg-background"
+                                                    />
                                                 </div>
                                                 <Button
                                                     type="button"
@@ -202,7 +206,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                             variant="outline"
                                             size="sm"
                                             className="w-full border-dashed border-2 hover:bg-orange-50 hover:text-orange-600 h-10 transition-colors"
-                                            onClick={() => append({ pageNo: '', clauseNo: '', currentStatement: '', correctedStatement: '' })}
+                                            onClick={() => append({ pageNo: "", clauseNo: "", currentStatement: "", correctedStatement: "" })}
                                         >
                                             <Plus className="mr-2 h-4 w-4" /> Add Amendment Item
                                         </Button>
@@ -227,12 +231,12 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                                 valueType="string"
                                             />
                                             <FieldWrapper control={form.control} name="signedWoFilePath" label="">
-                                                {(field) => (
+                                                {field => (
                                                     <FileUploader
                                                         context="wo-signed-copy"
                                                         label="Upload Signed WO Copy"
                                                         value={field.value ? [field.value] : []}
-                                                        onChange={(paths) => field.onChange(paths[0] ?? null)}
+                                                        onChange={paths => field.onChange(paths[0] ?? null)}
                                                         disabled={isSubmitting}
                                                         maxFiles={1}
                                                     />
@@ -243,7 +247,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 )}
 
                                 <FieldWrapper control={form.control} name="remarks" label="TL Review Remarks">
-                                    {(field) => (
+                                    {field => (
                                         <Textarea
                                             placeholder="Add any internal notes or details regarding your decision..."
                                             className="min-h-[100px] bg-muted/5 border-muted-foreground/20 focus:bg-background transition-colors"
@@ -256,20 +260,10 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
 
                         {/* 4. Action Bar */}
                         <div className="flex justify-end items-center gap-3 pt-4 border-t px-6 pb-6">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={onCancel}
-                                disabled={isSubmitting}
-                                className="min-w-[100px]"
-                            >
+                            <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting} className="min-w-[100px]">
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                variant="default"
-                                disabled={isSubmitting}
-                            >
+                            <Button type="submit" variant="default" disabled={isSubmitting}>
                                 {isSubmitting ? (
                                     <span className="flex items-center gap-2">
                                         <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -278,7 +272,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 ) : (
                                     <>
                                         <Save className="mr-2 h-4 w-4" />
-                                        {decision === 'accepted' ? 'Confirm Acceptance' : 'Submit Amendment'}
+                                        {decision === "accepted" ? "Confirm Acceptance" : "Submit Amendment"}
                                     </>
                                 )}
                             </Button>

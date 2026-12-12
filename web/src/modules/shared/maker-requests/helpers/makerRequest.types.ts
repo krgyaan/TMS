@@ -49,7 +49,7 @@ export interface MakerRequestRow {
 }
 
 export interface CreateMakerRequestDTO {
-    paymentMode: 'BANK_TRANSFER' | 'PORTAL';
+    paymentMode: "BANK_TRANSFER" | "PORTAL";
     amount: number;
     category?: string;
     beneficiaryId?: number;

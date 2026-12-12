@@ -1,37 +1,37 @@
-import { paths } from '@/app/routes/paths';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { SelectField } from '@/components/form/SelectField';
-import { AsyncSelectField } from '@/components/form/AsyncSelectField';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { useCreatePhysicalDoc, useUpdatePhysicalDoc } from '@/hooks/api/usePhysicalDocs';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { AlertCircle, ArrowLeft, Mail, MapPin, Phone, Plus, Save, Trash2, User } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
-import { useFieldArray, useForm, type Resolver, type SubmitHandler } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { paths } from "@/app/routes/paths";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { MultiSelectField } from "@/components/form/MultiSelectField";
+import { SelectField } from "@/components/form/SelectField";
+import { AsyncSelectField } from "@/components/form/AsyncSelectField";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { useCreatePhysicalDoc, useUpdatePhysicalDoc } from "@/hooks/api/usePhysicalDocs";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { AlertCircle, ArrowLeft, Mail, MapPin, Phone, Plus, Save, Trash2, User } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useFieldArray, useForm, type Resolver, type SubmitHandler } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 // Import from helpers
-import { Label } from '@/components/ui/label';
-import { useUsers } from '@/hooks/api/useUsers';
-import { useCreateCourier, useCourierSelectOptions } from '@/hooks/api/useCourier';
-import { FileUploader } from '@/components/file-upload';
-import { useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { buildDefaultValues, mapFormToCreatePayload, mapFormToUpdatePayload, mapResponseToForm } from '../helpers/physicalDocs.mappers';
-import { PhysicalDocsFormSchema } from '../helpers/physicalDocs.schema';
-import type { PhysicalDocsFormValues, PhysicalDocsResponse } from '../helpers/physicalDocs.types';
-import { useDocumentSubmittedOptions } from '../helpers/physicalDocs.types';
+import { Label } from "@/components/ui/label";
+import { useUsers } from "@/hooks/api/useUsers";
+import { useCreateCourier, useCourierSelectOptions } from "@/hooks/api/useCourier";
+import { FileUploader } from "@/components/file-upload";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { buildDefaultValues, mapFormToCreatePayload, mapFormToUpdatePayload, mapResponseToForm } from "../helpers/physicalDocs.mappers";
+import { PhysicalDocsFormSchema } from "../helpers/physicalDocs.schema";
+import type { PhysicalDocsFormValues, PhysicalDocsResponse } from "../helpers/physicalDocs.types";
+import { useDocumentSubmittedOptions } from "../helpers/physicalDocs.types";
 
 interface PhysicalDocsFormProps {
     tenderId: number;
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     existingData?: PhysicalDocsResponse;
 }
 
@@ -64,7 +64,7 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
 
     // Compute initial values
     const initialValues = useMemo(() => {
-        if (mode === 'edit' && existingData) {
+        if (mode === "edit" && existingData) {
             return mapResponseToForm(tenderId, existingData, infoSheet);
         }
         return buildDefaultValues(tenderId, infoSheet);
@@ -82,25 +82,21 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
 
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: 'physicalDocsPersons',
+        name: "physicalDocsPersons",
     });
 
     const isSubmitting = createMutation.isPending || updateMutation.isPending || createCourierMutation.isPending;
-    const selectedCourierId = form.watch('courierNo');
-    const {
-        options: courierOptions,
-        onSearch: onCourierSearch,
-        isLoading: isCourierLoading,
-    } = useCourierSelectOptions(selectedCourierId ? String(selectedCourierId) : undefined);
-    const watchIsCourierRequested = form.watch('isCourierRequested');
+    const selectedCourierId = form.watch("courierNo");
+    const { options: courierOptions, onSearch: onCourierSearch, isLoading: isCourierLoading } = useCourierSelectOptions(selectedCourierId ? String(selectedCourierId) : undefined);
+    const watchIsCourierRequested = form.watch("isCourierRequested");
 
     const handleAddPerson = () => {
-        append({ name: '', email: '', phone: '' });
+        append({ name: "", email: "", phone: "" });
     };
 
-    const handleSubmit: SubmitHandler<PhysicalDocsFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<PhysicalDocsFormValues> = async values => {
         console.log("Form Values: ", values);
-        
+
         if (hasSubmittedRef.current) return;
         hasSubmittedRef.current = true;
 
@@ -108,7 +104,7 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
             let courierId = values.courierNo;
 
             // Step 1: Create Courier Request only if creating a new courier
-            if (values.isCourierRequested === 'no') {
+            if (values.isCourierRequested === "no") {
                 const courierData = {
                     toOrg: values.toOrg!,
                     toName: values.toName!,
@@ -123,29 +119,28 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                 courierId = createdCourier.id;
             }
 
-
             // Step 2: Create/Update Physical Docs
             const finalValues = { ...values, courierNo: courierId };
-            if (mode === 'create') {
+            if (mode === "create") {
                 const payload = mapFormToCreatePayload(finalValues);
                 console.log("Create Payload: ", payload);
-                
+
                 await createMutation.mutateAsync(payload);
             } else if (existingData?.id) {
                 const payload = mapFormToUpdatePayload(existingData.id, finalValues);
                 console.log("Update Payload: ", payload);
                 await updateMutation.mutateAsync(payload);
             }
-            toast.success('Physical documents submitted successfully');
+            toast.success("Physical documents submitted successfully");
             navigate(paths.tendering.physicalDocs);
         } catch (error) {
-            console.error('Error submitting physical docs:', error);
+            console.error("Error submitting physical docs:", error);
             hasSubmittedRef.current = false;
         }
     };
 
     // Show loading while fetching info sheet (for pre-filling clients)
-    if (mode === 'create' && isInfoSheetLoading) {
+    if (mode === "create" && isInfoSheetLoading) {
         return <FormLoadingSkeleton />;
     }
 
@@ -154,13 +149,9 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {mode === 'create' ? 'Submit' : 'Edit'} Physical Documents
-                        </CardTitle>
+                        <CardTitle>{mode === "create" ? "Submit" : "Edit"} Physical Documents</CardTitle>
                         <CardDescription className="mt-2">
-                            {mode === 'create'
-                                ? 'Submit physical documents for this tender'
-                                : 'Update physical document information'}
+                            {mode === "create" ? "Submit physical documents for this tender" : "Update physical document information"}
                         </CardDescription>
                     </div>
                     <CardAction>
@@ -175,12 +166,10 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
                         {/* Courier Information */}
                         <div className="space-y-4">
-                            <h4 className="font-semibold text-base text-primary border-b pb-2">
-                                Courier Information
-                            </h4>
+                            <h4 className="font-semibold text-base text-primary border-b pb-2">Courier Information</h4>
 
                             <FieldWrapper control={form.control} name="isCourierRequested" label="Courier Status">
-                                {(field) => (
+                                {field => (
                                     <RadioGroup value={field.value} onValueChange={field.onChange} className="flex gap-6">
                                         <div className="flex items-center space-x-2">
                                             <RadioGroupItem value="yes" id="courier_yes" />
@@ -194,7 +183,7 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                                 )}
                             </FieldWrapper>
 
-                            {watchIsCourierRequested === 'yes' ? (
+                            {watchIsCourierRequested === "yes" ? (
                                 <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
                                     <AsyncSelectField
                                         control={form.control}
@@ -218,19 +207,19 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                                 <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         <FieldWrapper control={form.control} name="toOrg" label="Organization Name">
-                                            {(fieldProps) => <Input {...fieldProps} placeholder="Enter organization name" />}
+                                            {fieldProps => <Input {...fieldProps} placeholder="Enter organization name" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="toName" label="Name">
-                                            {(fieldProps) => <Input {...fieldProps} placeholder="Enter name" />}
+                                            {fieldProps => <Input {...fieldProps} placeholder="Enter name" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="toAddr" label="Address">
-                                            {(fieldProps) => <Input {...fieldProps} placeholder="Enter complete address" />}
+                                            {fieldProps => <Input {...fieldProps} placeholder="Enter complete address" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="toPin" label="Pin Code">
-                                            {(fieldProps) => <Input {...fieldProps} placeholder="Enter 6-digit pin code" maxLength={6} />}
+                                            {fieldProps => <Input {...fieldProps} placeholder="Enter 6-digit pin code" maxLength={6} />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="toMobile" label="Mobile Number">
-                                            {(fieldProps) => <Input {...fieldProps} placeholder="Enter 10-digit mobile number" maxLength={10} />}
+                                            {fieldProps => <Input {...fieldProps} placeholder="Enter 10-digit mobile number" maxLength={10} />}
                                         </FieldWrapper>
                                         <SelectField
                                             control={form.control}
@@ -240,15 +229,15 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                                             placeholder="Select Employee"
                                         />
                                         <FieldWrapper control={form.control} name="delDate" label="Expected Delivery Date">
-                                            {(fieldProps) => <Input {...fieldProps} type="date" min={new Date().toISOString().split('T')[0]} />}
+                                            {fieldProps => <Input {...fieldProps} type="date" min={new Date().toISOString().split("T")[0]} />}
                                         </FieldWrapper>
                                         <SelectField
                                             control={form.control}
                                             name="urgency"
                                             label="Dispatch Urgency"
                                             options={[
-                                                { value: '1', label: 'Same Day (Urgent)' },
-                                                { value: '2', label: 'Next Day' }
+                                                { value: "1", label: "Same Day (Urgent)" },
+                                                { value: "2", label: "Next Day" },
                                             ]}
                                             placeholder="Select Urgency"
                                         />
@@ -264,12 +253,7 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                                     {/* File Upload Section */}
                                     <div className="space-y-2">
                                         <Label>Soft Copy of the documents</Label>
-                                        <FileUploader
-                                            context="courier"
-                                            value={files}
-                                            onChange={setFiles}
-                                            disabled={isSubmitting}
-                                        />
+                                        <FileUploader context="courier" value={files} onChange={setFiles} disabled={isSubmitting} />
                                     </div>
                                 </div>
                             )}
@@ -290,19 +274,11 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                             )}
                         </div>
 
-
                         {/* Persons Submitting Documents */}
                         <div className="space-y-4">
                             <div className="flex items-center justify-between border-b pb-2">
-                                <h4 className="font-semibold text-base text-primary">
-                                    Person(s) Submitting Documents
-                                </h4>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={handleAddPerson}
-                                >
+                                <h4 className="font-semibold text-base text-primary">Person(s) Submitting Documents</h4>
+                                <Button type="button" variant="outline" size="sm" onClick={handleAddPerson}>
                                     <Plus className="mr-2 h-4 w-4" />
                                     Add Person
                                 </Button>
@@ -311,80 +287,44 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
                             {fields.length === 0 && (
                                 <Alert>
                                     <AlertCircle className="h-4 w-4" />
-                                    <AlertDescription>
-                                        Please add at least one person who is submitting the documents.
-                                    </AlertDescription>
+                                    <AlertDescription>Please add at least one person who is submitting the documents.</AlertDescription>
                                 </Alert>
                             )}
 
                             <div className="space-y-4">
                                 {fields.map((field, index) => (
-                                    <div
-                                        key={field.id}
-                                        className="border rounded-lg p-4 space-y-4 bg-muted/30"
-                                    >
+                                    <div key={field.id} className="border rounded-lg p-4 space-y-4 bg-muted/30">
                                         <div className="flex items-center justify-between">
                                             <h5 className="font-medium text-sm">Person {index + 1}</h5>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => remove(index)}
-                                                className="text-destructive hover:text-destructive"
-                                            >
+                                            <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)} className="text-destructive hover:text-destructive">
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`physicalDocsPersons.${index}.name`}
-                                                label="Full Name"
-                                            >
-                                                {(fieldProps) => (
+                                            <FieldWrapper control={form.control} name={`physicalDocsPersons.${index}.name`} label="Full Name">
+                                                {fieldProps => (
                                                     <div className="relative">
                                                         <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                        <Input
-                                                            {...fieldProps}
-                                                            className="pl-10"
-                                                            placeholder="Enter full name"
-                                                        />
+                                                        <Input {...fieldProps} className="pl-10" placeholder="Enter full name" />
                                                     </div>
                                                 )}
                                             </FieldWrapper>
 
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`physicalDocsPersons.${index}.email`}
-                                                label="Email Address"
-                                            >
-                                                {(fieldProps) => (
+                                            <FieldWrapper control={form.control} name={`physicalDocsPersons.${index}.email`} label="Email Address">
+                                                {fieldProps => (
                                                     <div className="relative">
                                                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                        <Input
-                                                            {...fieldProps}
-                                                            type="email"
-                                                            className="pl-10"
-                                                            placeholder="email@example.com"
-                                                        />
+                                                        <Input {...fieldProps} type="email" className="pl-10" placeholder="email@example.com" />
                                                     </div>
                                                 )}
                                             </FieldWrapper>
 
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`physicalDocsPersons.${index}.phone`}
-                                                label="Phone Number"
-                                            >
-                                                {(fieldProps) => (
+                                            <FieldWrapper control={form.control} name={`physicalDocsPersons.${index}.phone`} label="Phone Number">
+                                                {fieldProps => (
                                                     <div className="relative">
                                                         <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                        <Input
-                                                            {...fieldProps}
-                                                            className="pl-10"
-                                                            placeholder="Enter phone number"
-                                                        />
+                                                        <Input {...fieldProps} className="pl-10" placeholder="Enter phone number" />
                                                     </div>
                                                 )}
                                             </FieldWrapper>
@@ -396,26 +336,16 @@ export function PhysicalDocsForm({ tenderId, mode, existingData }: PhysicalDocsF
 
                         {/* Form Actions */}
                         <div className="flex justify-end gap-2 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset(initialValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
                             <Button type="submit">
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
-                                {mode === 'create' ? 'Submit' : 'Update'} Physical Docs
+                                {mode === "create" ? "Submit" : "Update"} Physical Docs
                             </Button>
                         </div>
                     </form>

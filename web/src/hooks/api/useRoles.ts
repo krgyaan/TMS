@@ -73,9 +73,9 @@ export const useDeleteRole = () => {
         mutationFn: (id: number) => rolesService.deleteRole(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: rolesKey.lists() });
-            toast.success('Role deleted successfully');
+            toast.success("Role deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -85,15 +85,14 @@ export const useAssignRolePermissions = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ roleId, permissionIds }: { roleId: number; permissionIds: number[] }) =>
-            rolesService.assignPermissions(roleId, permissionIds),
+        mutationFn: ({ roleId, permissionIds }: { roleId: number; permissionIds: number[] }) => rolesService.assignPermissions(roleId, permissionIds),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: [...rolesKey.details(), variables.roleId, "permissions"] });
             queryClient.invalidateQueries({ queryKey: rolesKey.detail(variables.roleId) });
             queryClient.invalidateQueries({ queryKey: rolesKey.lists() });
-            toast.success('Permissions assigned successfully');
+            toast.success("Permissions assigned successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -103,14 +102,13 @@ export const useRemoveRolePermission = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ roleId, permissionId }: { roleId: number; permissionId: number }) =>
-            rolesService.removePermission(roleId, permissionId),
+        mutationFn: ({ roleId, permissionId }: { roleId: number; permissionId: number }) => rolesService.removePermission(roleId, permissionId),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: rolesKey.detail(variables.roleId) });
             queryClient.invalidateQueries({ queryKey: rolesKey.lists() });
-            toast.success('Permission removed successfully');
+            toast.success("Permission removed successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

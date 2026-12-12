@@ -6,20 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import {
-    useWoDetailByBasicDetail,
-    useWoDetailWithRelations,
-} from "@/hooks/api/useWoDetails";
+import { useWoDetailByBasicDetail, useWoDetailWithRelations } from "@/hooks/api/useWoDetails";
 import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
 import type { ProjectInventoryItem } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import { isBlockingOverviewError } from "../helpers/overviewDisplay";
@@ -58,34 +48,17 @@ interface SummarySheetWoDetail {
 
 type SummarySheetInventoryQuery = ReturnType<typeof useProjectInventory>;
 
-function BoqTable({
-    title,
-    icon,
-    items,
-}: {
-    title: string;
-    icon: ReactNode;
-    items: SummarySheetBoqItem[];
-}) {
+function BoqTable({ title, icon, items }: { title: string; icon: ReactNode; items: SummarySheetBoqItem[] }) {
     const getRowValues = (item: SummarySheetBoqItem) => {
         const quantity = parseFloat(item.quantity) || 0;
         const rate = parseFloat(item.rate) || 0;
-        const basicAmount = item.amount
-            ? parseFloat(item.amount)
-            : quantity * rate;
+        const basicAmount = item.amount ? parseFloat(item.amount) : quantity * rate;
         const gstRate = item.gstRate ? parseFloat(item.gstRate) : 0;
-        const gstAmount = item.gstAmount
-            ? parseFloat(item.gstAmount)
-            : (basicAmount * gstRate) / 100;
-        const totalAmount = item.totalAmount
-            ? parseFloat(item.totalAmount)
-            : basicAmount + gstAmount;
+        const gstAmount = item.gstAmount ? parseFloat(item.gstAmount) : (basicAmount * gstRate) / 100;
+        const totalAmount = item.totalAmount ? parseFloat(item.totalAmount) : basicAmount + gstAmount;
         return { basicAmount, gstRate, gstAmount, totalAmount };
     };
-    const total = items.reduce(
-        (sum, item) => sum + getRowValues(item).totalAmount,
-        0,
-    );
+    const total = items.reduce((sum, item) => sum + getRowValues(item).totalAmount, 0);
 
     return (
         <section className="space-y-3">
@@ -100,56 +73,32 @@ function BoqTable({
                         <TableHead>Item Description</TableHead>
                         <TableHead className="text-right">Quantity</TableHead>
                         <TableHead className="text-right">Rate</TableHead>
-                        <TableHead className="text-right">
-                            Basic Amount
-                        </TableHead>
+                        <TableHead className="text-right">Basic Amount</TableHead>
                         <TableHead className="text-right">GST %</TableHead>
                         <TableHead className="text-right">GST Amount</TableHead>
-                        <TableHead className="text-right">
-                            Total Amount
-                        </TableHead>
+                        <TableHead className="text-right">Total Amount</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {items.map((item, idx) => {
                         const row = getRowValues(item);
                         return (
-                            <TableRow
-                                key={idx}
-                                className="transition-colors hover:bg-muted/30"
-                            >
+                            <TableRow key={idx} className="transition-colors hover:bg-muted/30">
                                 <TableCell>{idx + 1}</TableCell>
-                                <TableCell className="font-mono text-xs">
-                                    {item.itemCode || "—"}
-                                </TableCell>
+                                <TableCell className="font-mono text-xs">{item.itemCode || "—"}</TableCell>
                                 <TableCell>{item.itemDescription}</TableCell>
-                                <TableCell className="text-right">
-                                    {item.quantity}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {formatINR(parseFloat(item.rate))}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {formatINR(row.basicAmount)}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {row.gstRate}%
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {formatINR(row.gstAmount)}
-                                </TableCell>
-                                <TableCell className="text-right font-semibold">
-                                    {formatINR(row.totalAmount)}
-                                </TableCell>
+                                <TableCell className="text-right">{item.quantity}</TableCell>
+                                <TableCell className="text-right">{formatINR(parseFloat(item.rate))}</TableCell>
+                                <TableCell className="text-right">{formatINR(row.basicAmount)}</TableCell>
+                                <TableCell className="text-right">{row.gstRate}%</TableCell>
+                                <TableCell className="text-right">{formatINR(row.gstAmount)}</TableCell>
+                                <TableCell className="text-right font-semibold">{formatINR(row.totalAmount)}</TableCell>
                             </TableRow>
                         );
                     })}
                     {items.length === 0 && (
                         <TableRow>
-                            <TableCell
-                                colSpan={9}
-                                className="py-6 text-center italic text-muted-foreground"
-                            >
+                            <TableCell colSpan={9} className="py-6 text-center italic text-muted-foreground">
                                 No items
                             </TableCell>
                         </TableRow>
@@ -160,9 +109,7 @@ function BoqTable({
                         <TableCell colSpan={8} className="text-right">
                             Total
                         </TableCell>
-                        <TableCell className="text-right">
-                            {formatINR(total)}
-                        </TableCell>
+                        <TableCell className="text-right">{formatINR(total)}</TableCell>
                     </TableRow>
                 )}
             </Table>
@@ -188,12 +135,7 @@ function AddressCard({ address }: { address: SummarySheetAddress }) {
                 </TableRow>
             </Table>
             <div className="flex items-center justify-between text-xs">
-                <span className="italic text-muted-foreground">
-                    For Item Sr. Nos:{" "}
-                    {Array.isArray(address.srNos)
-                        ? address.srNos.join(", ")
-                        : address.srNos}
-                </span>
+                <span className="italic text-muted-foreground">For Item Sr. Nos: {Array.isArray(address.srNos) ? address.srNos.join(", ") : address.srNos}</span>
             </div>
         </div>
     );
@@ -207,10 +149,7 @@ function InventoryTable({ items }: { items: ProjectInventoryItem[] }) {
                     <Warehouse className="h-4 w-4 text-emerald-500" />
                     Project Inventory (from Approved POs)
                 </h3>
-                <p className="text-sm text-muted-foreground">
-                    Items purchased through approved POs. Invoiced qty is
-                    tracked from sale invoices.
-                </p>
+                <p className="text-sm text-muted-foreground">Items purchased through approved POs. Invoiced qty is tracked from sale invoices.</p>
             </div>
             <Table>
                 <TableHeader>
@@ -227,49 +166,26 @@ function InventoryTable({ items }: { items: ProjectInventoryItem[] }) {
                 </TableHeader>
                 <TableBody>
                     {items.map((item, idx) => (
-                        <TableRow
-                            key={item.id}
-                            className="transition-colors hover:bg-muted/30"
-                        >
+                        <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
                             <TableCell>{idx + 1}</TableCell>
                             <TableCell>{item.description}</TableCell>
                             <TableCell>
-                                <Badge
-                                    variant="outline"
-                                    className="font-mono text-xs"
-                                >
+                                <Badge variant="outline" className="font-mono text-xs">
                                     {item.poNumber}
                                 </Badge>
                             </TableCell>
                             <TableCell>{item.unit || "NOS"}</TableCell>
-                            <TableCell className="text-right">
-                                {item.qty}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {formatINR(item.rate)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {item.invoicedQty}
-                            </TableCell>
-                            <TableCell
-                                className={`text-right font-semibold ${
-                                    item.remainingQty <= 0
-                                        ? "text-destructive"
-                                        : item.remainingQty < item.qty
-                                          ? "text-amber-600"
-                                          : ""
-                                }`}
-                            >
+                            <TableCell className="text-right">{item.qty}</TableCell>
+                            <TableCell className="text-right">{formatINR(item.rate)}</TableCell>
+                            <TableCell className="text-right">{item.invoicedQty}</TableCell>
+                            <TableCell className={`text-right font-semibold ${item.remainingQty <= 0 ? "text-destructive" : item.remainingQty < item.qty ? "text-amber-600" : ""}`}>
                                 {item.remainingQty}
                             </TableCell>
                         </TableRow>
                     ))}
                     {items.length === 0 && (
                         <TableRow>
-                            <TableCell
-                                colSpan={8}
-                                className="py-6 text-center italic text-muted-foreground"
-                            >
+                            <TableCell colSpan={8} className="py-6 text-center italic text-muted-foreground">
                                 No items from approved POs yet
                             </TableCell>
                         </TableRow>
@@ -280,15 +196,7 @@ function InventoryTable({ items }: { items: ProjectInventoryItem[] }) {
     );
 }
 
-function SummarySheetDetails({
-    woDetail,
-    inventoryQuery,
-    staleRetry,
-}: {
-    woDetail: SummarySheetWoDetail;
-    inventoryQuery: SummarySheetInventoryQuery;
-    staleRetry?: () => void;
-}) {
+function SummarySheetDetails({ woDetail, inventoryQuery, staleRetry }: { woDetail: SummarySheetWoDetail; inventoryQuery: SummarySheetInventoryQuery; staleRetry?: () => void }) {
     const billingBoq = woDetail.billingBoq ?? [];
     const buybackBoq = woDetail.buybackBoq ?? [];
     const billingAddresses = woDetail.billingAddresses ?? [];
@@ -297,57 +205,33 @@ function SummarySheetDetails({
 
     return (
         <CardContent className="space-y-6 pt-0">
-            {staleRetry && (
-                <WorkspaceStaleAlert onRetry={staleRetry} />
-            )}
+            {staleRetry && <WorkspaceStaleAlert onRetry={staleRetry} />}
             {inventoryQuery.isLoading ? (
                 <Skeleton className="h-40 w-full rounded-lg" />
-            ) : inventoryQuery.isError &&
-              (inventoryQuery.data === undefined ||
-                  isBlockingOverviewError(inventoryQuery.error)) ? (
+            ) : inventoryQuery.isError && (inventoryQuery.data === undefined || isBlockingOverviewError(inventoryQuery.error)) ? (
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                            Approved PO material could not be loaded.
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void inventoryQuery.refetch()}
-                        >
+                        <span>Approved PO material could not be loaded.</span>
+                        <Button variant="outline" size="sm" onClick={() => void inventoryQuery.refetch()}>
                             Try again
                         </Button>
                     </AlertDescription>
                 </Alert>
             ) : (
                 <div className="space-y-4">
-                    {inventoryQuery.isError && (
-                        <WorkspaceStaleAlert
-                            onRetry={() => void inventoryQuery.refetch()}
-                        />
-                    )}
+                    {inventoryQuery.isError && <WorkspaceStaleAlert onRetry={() => void inventoryQuery.refetch()} />}
                     <InventoryTable items={inventoryQuery.data?.items ?? []} />
                 </div>
             )}
 
-            <BoqTable
-                title="Billing BOQ"
-                icon={<Package className="h-4 w-4 text-orange-500" />}
-                items={billingBoq}
-            />
+            <BoqTable title="Billing BOQ" icon={<Package className="h-4 w-4 text-orange-500" />} items={billingBoq} />
 
             {buybackApplicable ? (
-                <BoqTable
-                    title="Buyback BOQ"
-                    icon={<Package className="h-4 w-4 text-blue-500" />}
-                    items={buybackBoq}
-                />
+                <BoqTable title="Buyback BOQ" icon={<Package className="h-4 w-4 text-blue-500" />} items={buybackBoq} />
             ) : (
                 <section>
-                    <p className="text-sm italic text-muted-foreground">
-                        Buyback BOQ is not applicable for this work order.
-                    </p>
+                    <p className="text-sm italic text-muted-foreground">Buyback BOQ is not applicable for this work order.</p>
                 </section>
             )}
 
@@ -358,16 +242,9 @@ function SummarySheetDetails({
                         Billing Addresses
                     </h3>
                     {billingAddresses.length > 0 ? (
-                        billingAddresses.map((addr, idx) => (
-                            <AddressCard
-                                key={addr.id ?? idx}
-                                address={addr}
-                            />
-                        ))
+                        billingAddresses.map((addr, idx) => <AddressCard key={addr.id ?? idx} address={addr} />)
                     ) : (
-                        <p className="py-4 text-center text-sm italic text-muted-foreground">
-                            No billing addresses
-                        </p>
+                        <p className="py-4 text-center text-sm italic text-muted-foreground">No billing addresses</p>
                     )}
                 </section>
 
@@ -377,16 +254,9 @@ function SummarySheetDetails({
                         Shipping Addresses
                     </h3>
                     {shippingAddresses.length > 0 ? (
-                        shippingAddresses.map((addr, idx) => (
-                            <AddressCard
-                                key={addr.id ?? idx}
-                                address={addr}
-                            />
-                        ))
+                        shippingAddresses.map((addr, idx) => <AddressCard key={addr.id ?? idx} address={addr} />)
                     ) : (
-                        <p className="py-4 text-center text-sm italic text-muted-foreground">
-                            No shipping addresses
-                        </p>
+                        <p className="py-4 text-center text-sm italic text-muted-foreground">No shipping addresses</p>
                     )}
                 </section>
             </div>
@@ -394,18 +264,14 @@ function SummarySheetDetails({
     );
 }
 
-export function ProjectSummarySheetContent({
-    projectId,
-}: ProjectSummarySheetContentProps) {
+export function ProjectSummarySheetContent({ projectId }: ProjectSummarySheetContentProps) {
     const overviewQuery = useProjectOverview(projectId ?? 0);
     const woBasicDetailId = overviewQuery.data?.woBasicDetail?.id ?? null;
     // The approved-PO inventory is only rendered once a WO detail exists, so it
     // is requested as soon as the overview exposes a WO basic detail. That keeps
     // it parallel with the WO lookup/detail chain while avoiding a request for
     // projects without a work order. The key stays project-scoped and numeric.
-    const inventoryQuery = useProjectInventory(
-        woBasicDetailId ? projectId : 0,
-    );
+    const inventoryQuery = useProjectInventory(woBasicDetailId ? projectId : 0);
 
     const lookupQuery = useWoDetailByBasicDetail(woBasicDetailId ?? 0);
     const woDetailId = lookupQuery.data?.id ?? null;
@@ -414,10 +280,7 @@ export function ProjectSummarySheetContent({
 
     if (!projectId) return null;
 
-    const isLoading =
-        overviewQuery.isLoading ||
-        lookupQuery.isLoading ||
-        detailQuery.isLoading;
+    const isLoading = overviewQuery.isLoading || lookupQuery.isLoading || detailQuery.isLoading;
 
     if (isLoading) {
         return (
@@ -428,21 +291,11 @@ export function ProjectSummarySheetContent({
         );
     }
 
-    const hasUsableData = (data: unknown) =>
-        data !== undefined && data !== null;
+    const hasUsableData = (data: unknown) => data !== undefined && data !== null;
 
-    const overviewBlocking =
-        overviewQuery.isError &&
-        (isBlockingOverviewError(overviewQuery.error) ||
-            !hasUsableData(overviewQuery.data));
-    const lookupBlocking =
-        lookupQuery.isError &&
-        (isBlockingOverviewError(lookupQuery.error) ||
-            !hasUsableData(lookupQuery.data));
-    const detailBlocking =
-        detailQuery.isError &&
-        (isBlockingOverviewError(detailQuery.error) ||
-            !hasUsableData(detailQuery.data));
+    const overviewBlocking = overviewQuery.isError && (isBlockingOverviewError(overviewQuery.error) || !hasUsableData(overviewQuery.data));
+    const lookupBlocking = lookupQuery.isError && (isBlockingOverviewError(lookupQuery.error) || !hasUsableData(lookupQuery.data));
+    const detailBlocking = detailQuery.isError && (isBlockingOverviewError(detailQuery.error) || !hasUsableData(detailQuery.data));
 
     const blockingRetry = overviewBlocking
         ? () => void overviewQuery.refetch()
@@ -459,11 +312,7 @@ export function ProjectSummarySheetContent({
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                         <span>Project summary data could not be loaded.</span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={blockingRetry}
-                        >
+                        <Button variant="outline" size="sm" onClick={blockingRetry}>
                             Try again
                         </Button>
                     </AlertDescription>
@@ -474,11 +323,7 @@ export function ProjectSummarySheetContent({
 
     // Non-blocking lookup/detail failures with usable cached data: keep the
     // summary visible and offer a refetch instead of replacing it with an error.
-    const staleRetry = lookupQuery.isError
-        ? () => void lookupQuery.refetch()
-        : detailQuery.isError
-          ? () => void detailQuery.refetch()
-          : null;
+    const staleRetry = lookupQuery.isError ? () => void lookupQuery.refetch() : detailQuery.isError ? () => void detailQuery.refetch() : null;
 
     const woDetail = detailQuery.data as SummarySheetWoDetail | undefined;
 
@@ -487,20 +332,11 @@ export function ProjectSummarySheetContent({
             <CardContent className="pt-0">
                 <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                     <Receipt className="mb-3 h-10 w-10 opacity-30" />
-                    <p className="text-sm">
-                        No WO details found. Complete the WO Details wizard to
-                        populate this summary.
-                    </p>
+                    <p className="text-sm">No WO details found. Complete the WO Details wizard to populate this summary.</p>
                 </div>
             </CardContent>
         );
     }
 
-    return (
-        <SummarySheetDetails
-            woDetail={woDetail}
-            inventoryQuery={inventoryQuery}
-            staleRetry={staleRetry ?? undefined}
-        />
-    );
+    return <SummarySheetDetails woDetail={woDetail} inventoryQuery={inventoryQuery} staleRetry={staleRetry ?? undefined} />;
 }

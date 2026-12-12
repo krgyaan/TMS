@@ -61,12 +61,13 @@ const parseRuleConditions = (raw: string, separator: "&" | "|"): { field: string
         })
         .filter((item): item is { field: string; value: string } => Boolean(item?.field));
 
-export const parseVisibilityRules = (
-    raw?: string | null,
-): Pick<CatalogField, "showWhen" | "showWhenAll" | "showWhenAny" | "hideWhen"> => {
+export const parseVisibilityRules = (raw?: string | null): Pick<CatalogField, "showWhen" | "showWhenAll" | "showWhenAny" | "hideWhen"> => {
     if (!raw?.trim()) return {};
     const result: Pick<CatalogField, "showWhen" | "showWhenAll" | "showWhenAny" | "hideWhen"> = {};
-    for (const segment of raw.split(";").map(s => s.trim()).filter(Boolean)) {
+    for (const segment of raw
+        .split(";")
+        .map(s => s.trim())
+        .filter(Boolean)) {
         const colonIdx = segment.indexOf(":");
         if (colonIdx < 0) continue;
         const directive = segment.slice(0, colonIdx).trim();
@@ -88,12 +89,14 @@ export const parseVisibilityRules = (
     return result;
 };
 
-export const formatUnitOptions = (units?: readonly string[]): string | null =>
-    units?.length ? units.join(", ") : null;
+export const formatUnitOptions = (units?: readonly string[]): string | null => (units?.length ? units.join(", ") : null);
 
 export const parseUnitOptions = (raw?: string | null): string[] | undefined => {
     if (!raw?.trim()) return undefined;
-    const list = raw.split(",").map(s => s.trim()).filter(Boolean);
+    const list = raw
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
     return list.length ? list : undefined;
 };
 
@@ -119,10 +122,7 @@ export const parseConversionPairs = (raw?: string | null): { from: string; to: s
     return pairs;
 };
 
-export const buildCatalogFromRows = (
-    templates: ItemTemplate[],
-    fields: ItemTemplateField[],
-): { dc: CatalogCategory[]; ac: CatalogCategory[]; all: CatalogCategory[] } => {
+export const buildCatalogFromRows = (templates: ItemTemplate[], fields: ItemTemplateField[]): { dc: CatalogCategory[]; ac: CatalogCategory[]; all: CatalogCategory[] } => {
     const fieldsByTemplate = new Map<number, CatalogField[]>();
     const sortedFields = [...fields].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
     for (const row of sortedFields) {
@@ -145,9 +145,7 @@ export const buildCatalogFromRows = (
         fieldsByTemplate.set(row.templateId, existing);
     }
 
-    const activeTemplates = templates
-        .filter(t => t.isActive)
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const activeTemplates = templates.filter(t => t.isActive).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
     const dcMap = new Map<string, CatalogItem[]>();
     const acMap = new Map<string, CatalogItem[]>();
@@ -164,9 +162,7 @@ export const buildCatalogFromRows = (
             ...(parseUnitOptions(row.unitOptions) ? { unitOptions: parseUnitOptions(row.unitOptions) } : {}),
             ...(row.unitOptionsByField ? { unitOptionsByField: row.unitOptionsByField } : {}),
             ...(row.defaultUnitByField ? { defaultUnitByField: row.defaultUnitByField } : {}),
-            ...(parseConversionPairs(row.conversionPairs) !== undefined
-                ? { conversionPairs: parseConversionPairs(row.conversionPairs) }
-                : {}),
+            ...(parseConversionPairs(row.conversionPairs) !== undefined ? { conversionPairs: parseConversionPairs(row.conversionPairs) } : {}),
             ...(row.conversionPairsByField ? { conversionPairsByField: row.conversionPairsByField } : {}),
             fields: fieldsByTemplate.get(row.id) || [],
         };

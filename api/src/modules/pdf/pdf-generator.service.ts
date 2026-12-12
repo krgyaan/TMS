@@ -1,10 +1,10 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import * as Handlebars from 'handlebars';
-import puppeteer, { Browser, Page } from 'puppeteer';
-import { PDF_CONFIG, getOutputBaseDir, getOutputPath, getRelativePath, getPaperSize, getPdfMargins, isLandscape } from './config/pdf-config';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import * as fs from "fs/promises";
+import * as path from "path";
+import * as Handlebars from "handlebars";
+import puppeteer, { Browser, Page } from "puppeteer";
+import { PDF_CONFIG, getOutputBaseDir, getOutputPath, getRelativePath, getPaperSize, getPdfMargins, isLandscape } from "./config/pdf-config";
 
 @Injectable()
 export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
@@ -16,16 +16,16 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
     private imageCache: Map<string, string> = new Map();
 
     constructor() {
-        const isProd = process.env.NODE_ENV === 'production';
-        const rootDir = isProd ? 'dist' : 'src';
-        this.assetsBasePath = path.join(process.cwd(), rootDir, 'modules', 'pdf', 'assets');
+        const isProd = process.env.NODE_ENV === "production";
+        const rootDir = isProd ? "dist" : "src";
+        this.assetsBasePath = path.join(process.cwd(), rootDir, "modules", "pdf", "assets");
     }
 
     async onModuleInit() {
         this.registerHandlebarsHelpers();
         try {
             this.browser = await puppeteer.launch(PDF_CONFIG.browserOptions);
-            this.logger.log('Puppeteer browser launched successfully');
+            this.logger.log("Puppeteer browser launched successfully");
         } catch (error) {
             this.logger.error(`Failed to launch Puppeteer browser: ${error instanceof Error ? error.message : String(error)}`);
             // Don't throw - PDF generation will fail gracefully later with retry logic
@@ -35,7 +35,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
     async onModuleDestroy() {
         if (this.browser) {
             await this.browser.close();
-            this.logger.log('Puppeteer browser closed');
+            this.logger.log("Puppeteer browser closed");
         }
     }
 
@@ -53,11 +53,11 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         try {
             const imagePath = path.join(this.assetsBasePath, imageName);
             const imageBuffer = await fs.readFile(imagePath);
-            const base64 = imageBuffer.toString('base64');
+            const base64 = imageBuffer.toString("base64");
             this.imageCache.set(imageName, base64);
             return base64;
         } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") {
                 this.logger.warn(`PDF image asset not found: ${imageName} at ${path.join(this.assetsBasePath, imageName)}`);
                 return null;
             }
@@ -75,20 +75,20 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         const imageData: Record<string, string | null> = {};
 
         // Load common images (logo, phone, email, web icons)
-        imageData.img_logo_base64 = await this.loadImageAsBase64('logo.png');
-        imageData.img_au_logo_base64 = await this.loadImageAsBase64('au.png');
-        imageData.img_watermark_base64 = await this.loadImageAsBase64('watermark.png');
-        imageData.img_phone_base64 = await this.loadImageAsBase64('phone.png');
-        imageData.img_email_base64 = await this.loadImageAsBase64('email.png');
-        imageData.img_web_base64 = await this.loadImageAsBase64('web.png');
+        imageData.img_logo_base64 = await this.loadImageAsBase64("logo.png");
+        imageData.img_au_logo_base64 = await this.loadImageAsBase64("au.png");
+        imageData.img_watermark_base64 = await this.loadImageAsBase64("watermark.png");
+        imageData.img_phone_base64 = await this.loadImageAsBase64("phone.png");
+        imageData.img_email_base64 = await this.loadImageAsBase64("email.png");
+        imageData.img_web_base64 = await this.loadImageAsBase64("web.png");
 
         // Load tick/cross images (used in indicative template)
-        imageData.img_tick_base64 = await this.loadImageAsBase64('tick.png');
-        imageData.img_cross_base64 = await this.loadImageAsBase64('cross.png');
+        imageData.img_tick_base64 = await this.loadImageAsBase64("tick.png");
+        imageData.img_cross_base64 = await this.loadImageAsBase64("cross.png");
 
         // Load PO-specific images (skip if caller already provided — allows per-team override)
         if (!("img_sign_po_base64" in data)) {
-            imageData.img_sign_po_base64 = await this.loadImageAsBase64('sign-po.jpg');
+            imageData.img_sign_po_base64 = await this.loadImageAsBase64("sign-po.jpg");
         }
 
         // Inject images into data at top level (will be flattened later)
@@ -106,12 +106,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
      * @param instrumentType - Instrument type (DD, FDR, BG, etc.)
      * @returns Array of relative PDF file paths
      */
-    async generatePdfs(
-        templateType: string,
-        data: Record<string, any>,
-        instrumentId: number,
-        instrumentType: string
-    ): Promise<string[]> {
+    async generatePdfs(templateType: string, data: Record<string, any>, instrumentId: number, instrumentType: string): Promise<string[]> {
         const typeConfig = PDF_CONFIG.templateTypes[templateType as keyof typeof PDF_CONFIG.templateTypes];
         if (!typeConfig) {
             throw new Error(`Unknown template type: ${templateType}`);
@@ -121,22 +116,16 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         const dataWithImages = await this.injectPdfImages(data);
 
         const pdfPaths: string[] = [];
-        const templateDir = typeConfig.directory === 'dd' && instrumentType === 'FDR' ? 'fdr' : typeConfig.directory;
+        const templateDir = typeConfig.directory === "dd" && instrumentType === "FDR" ? "fdr" : typeConfig.directory;
 
         // Ensure output directory exists (using template-specific storage path)
-        const outputDir = path.join(process.cwd(), 'uploads', getOutputBaseDir(templateType));
+        const outputDir = path.join(process.cwd(), "uploads", getOutputBaseDir(templateType));
         await fs.mkdir(outputDir, { recursive: true });
 
         // Generate each template
         for (const templateName of typeConfig.templates) {
             try {
-                const relativePath = await this.generateSinglePdf(
-                    templateType,
-                    templateName,
-                    dataWithImages, 
-                    instrumentId,
-                    templateDir
-                );
+                const relativePath = await this.generateSinglePdf(templateType, templateName, dataWithImages, instrumentId, templateDir);
                 pdfPaths.push(relativePath);
                 this.logger.log(`Generated PDF: ${relativePath}`);
             } catch (error) {
@@ -157,13 +146,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
     /**
      * Generate a single PDF from a template
      */
-    private async generateSinglePdf(
-        templateType: string,
-        templateName: string,
-        data: Record<string, any>,
-        instrumentId: number,
-        templateDir: string
-    ): Promise<string> {
+    private async generateSinglePdf(templateType: string, templateName: string, data: Record<string, any>, instrumentId: number, templateDir: string): Promise<string> {
         // Render template to HTML
         const html = await this.renderTemplate(templateDir, templateName, data);
 
@@ -179,7 +162,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         await fs.mkdir(path.dirname(absolutePath), { recursive: true });
 
         // Write PDF file and sync to disk (ensures file exists on network filesystems like NFS/EFS before rename)
-        const fd = await fs.open(absolutePath, 'w');
+        const fd = await fs.open(absolutePath, "w");
         await fd.writeFile(pdfBuffer);
         await fd.sync();
         await fd.close();
@@ -199,18 +182,18 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         const actualData = data.data || data;
 
         // Flatten bgDetails/ddDetails/fdrDetails - these contain the main instrument properties
-        if (actualData.bgDetails && typeof actualData.bgDetails === 'object') {
+        if (actualData.bgDetails && typeof actualData.bgDetails === "object") {
             Object.assign(flattened, actualData.bgDetails);
         }
-        if (actualData.ddDetails && typeof actualData.ddDetails === 'object') {
+        if (actualData.ddDetails && typeof actualData.ddDetails === "object") {
             Object.assign(flattened, actualData.ddDetails);
         }
-        if (actualData.fdrDetails && typeof actualData.fdrDetails === 'object') {
+        if (actualData.fdrDetails && typeof actualData.fdrDetails === "object") {
             Object.assign(flattened, actualData.fdrDetails);
         }
 
         // Flatten tender properties
-        if (actualData.tender && typeof actualData.tender === 'object') {
+        if (actualData.tender && typeof actualData.tender === "object") {
             if (actualData.tender.tenderNo) {
                 flattened.tender_no = actualData.tender.tenderNo;
             }
@@ -224,7 +207,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         }
 
         // Flatten request properties
-        if (actualData.request && typeof actualData.request === 'object') {
+        if (actualData.request && typeof actualData.request === "object") {
             if (actualData.request.accountNumber) {
                 flattened.account_number = actualData.request.accountNumber;
             }
@@ -235,7 +218,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         }
 
         // Flatten instrument properties
-        if (actualData.instrument && typeof actualData.instrument === 'object') {
+        if (actualData.instrument && typeof actualData.instrument === "object") {
             // Copy relevant instrument properties if needed
             // Most properties are already in bgDetails/ddDetails/fdrDetails
         }
@@ -244,9 +227,9 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         // This includes image base64 data, dates, etc.
         Object.keys(actualData).forEach(key => {
             // Skip nested objects we've already processed
-            if (!['bgDetails', 'ddDetails', 'fdrDetails', 'tender', 'request', 'instrument', 'user', 'generatedAt'].includes(key)) {
+            if (!["bgDetails", "ddDetails", "fdrDetails", "tender", "request", "instrument", "user", "generatedAt"].includes(key)) {
                 // Only copy primitive values or arrays, not nested objects
-                if (actualData[key] !== null && typeof actualData[key] !== 'object') {
+                if (actualData[key] !== null && typeof actualData[key] !== "object") {
                     flattened[key] = actualData[key];
                 } else if (Array.isArray(actualData[key])) {
                     flattened[key] = actualData[key];
@@ -263,23 +246,19 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
     /**
      * Render Handlebars template to HTML
      */
-    private async renderTemplate(
-        templateDir: string,
-        templateName: string,
-        data: Record<string, any>
-    ): Promise<string> {
+    private async renderTemplate(templateDir: string, templateName: string, data: Record<string, any>): Promise<string> {
         const templatePath = path.join(PDF_CONFIG.templatesBasePath, templateDir, `${templateName}.hbs`);
 
         try {
-            const templateContent = await fs.readFile(templatePath, 'utf-8');
+            const templateContent = await fs.readFile(templatePath, "utf-8");
             const template = Handlebars.compile(templateContent);
-            
+
             // Flatten data structure for template access
             const flattenedData = this.flattenPdfData(data);
-            
+
             return template(flattenedData);
         } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") {
                 throw new Error(`Template not found: ${templatePath}`);
             }
             throw error;
@@ -291,50 +270,50 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
      */
     private registerHandlebarsHelpers() {
         // Increment helper (for 1-based index)
-        Handlebars.registerHelper('inc', (value: number) => value + 1);
+        Handlebars.registerHelper("inc", (value: number) => value + 1);
 
         // Subtract helper (a - b)
-        Handlebars.registerHelper('sub', (a: number | string, b: number | string) => Number(a) - Number(b));
+        Handlebars.registerHelper("sub", (a: number | string, b: number | string) => Number(a) - Number(b));
 
         // Format date helper (dd-mm-yyyy)
-        Handlebars.registerHelper('formatDate', (date: Date | string | null | undefined) => {
-            if (!date) return 'N/A';
+        Handlebars.registerHelper("formatDate", (date: Date | string | null | undefined) => {
+            if (!date) return "N/A";
             const d = new Date(date);
-            const day = String(d.getDate()).padStart(2, '0');
-            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, "0");
+            const month = String(d.getMonth() + 1).padStart(2, "0");
             const year = d.getFullYear();
             return `${day}-${month}-${year}`;
         });
 
         // Format currency helper (INR with commas, no symbol)
-        Handlebars.registerHelper('formatCurrency', (amount: number | string | null | undefined) => {
-            if (amount == null) return '0.00';
-            const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-            return numAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        Handlebars.registerHelper("formatCurrency", (amount: number | string | null | undefined) => {
+            if (amount == null) return "0.00";
+            const numAmount = typeof amount === "string" ? parseFloat(amount) : amount;
+            return numAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         });
 
         // Format date time helper
-        Handlebars.registerHelper('formatDateTime', (date: Date | string | null | undefined) => {
-            if (!date) return 'N/A';
-            return new Date(date).toLocaleString('en-IN', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
+        Handlebars.registerHelper("formatDateTime", (date: Date | string | null | undefined) => {
+            if (!date) return "N/A";
+            return new Date(date).toLocaleString("en-IN", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
             });
         });
 
         // Equality helper
-        Handlebars.registerHelper('eq', (a: any, b: any) => a === b);
+        Handlebars.registerHelper("eq", (a: any, b: any) => a === b);
 
         // Logical helpers
-        Handlebars.registerHelper('or', (a: any, b: any) => a || b);
-        Handlebars.registerHelper('and', (a: any, b: any) => a && b);
+        Handlebars.registerHelper("or", (a: any, b: any) => a || b);
+        Handlebars.registerHelper("and", (a: any, b: any) => a && b);
 
         // If not empty helper
-        Handlebars.registerHelper('ifNotEmpty', function (this: any, value: any, options: Handlebars.HelperOptions) {
-            if (value && value !== '' && value !== null && value !== undefined) {
+        Handlebars.registerHelper("ifNotEmpty", function (this: any, value: any, options: Handlebars.HelperOptions) {
+            if (value && value !== "" && value !== null && value !== undefined) {
                 return options.fn(this);
             }
             return options.inverse(this);
@@ -345,17 +324,37 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
      * Convert number to words in Indian numbering system (lakhs, crores)
      */
     public grandTotalInWords(num: number): string {
-        if (num === 0) return 'Zero Only';
+        if (num === 0) return "Zero Only";
 
-        const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-            'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-        const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+        const ones = [
+            "",
+            "One",
+            "Two",
+            "Three",
+            "Four",
+            "Five",
+            "Six",
+            "Seven",
+            "Eight",
+            "Nine",
+            "Ten",
+            "Eleven",
+            "Twelve",
+            "Thirteen",
+            "Fourteen",
+            "Fifteen",
+            "Sixteen",
+            "Seventeen",
+            "Eighteen",
+            "Nineteen",
+        ];
+        const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
 
         const convertBelow1000 = (n: number): string => {
-            if (n === 0) return '';
+            if (n === 0) return "";
             if (n < 20) return ones[n];
-            if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
-            return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + convertBelow1000(n % 100) : '');
+            if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+            return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + convertBelow1000(n % 100) : "");
         };
 
         const wholePart = Math.floor(num);
@@ -366,17 +365,17 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         const thousand = Math.floor((wholePart % 100000) / 1000);
         const remainder = wholePart % 1000;
 
-        let result = '';
-        if (crore) result += convertBelow1000(crore) + ' Crore ';
-        if (lakh) result += convertBelow1000(lakh) + ' Lakh ';
-        if (thousand) result += convertBelow1000(thousand) + ' Thousand ';
+        let result = "";
+        if (crore) result += convertBelow1000(crore) + " Crore ";
+        if (lakh) result += convertBelow1000(lakh) + " Lakh ";
+        if (thousand) result += convertBelow1000(thousand) + " Thousand ";
         if (remainder) result += convertBelow1000(remainder);
 
         if (decimalPart > 0) {
-            result += ' and ' + convertBelow1000(decimalPart) + ' Paise';
+            result += " and " + convertBelow1000(decimalPart) + " Paise";
         }
 
-        return result.trim() + ' Only';
+        return result.trim() + " Only";
     }
 
     /**
@@ -390,12 +389,12 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
                 await this.browser.pages();
                 return;
             } catch {
-                this.logger.warn('Browser connection lost, reinitializing...');
+                this.logger.warn("Browser connection lost, reinitializing...");
                 this.browser = null;
             }
         }
 
-        this.logger.warn('Browser not initialized, attempting to initialize with retry logic...');
+        this.logger.warn("Browser not initialized, attempting to initialize with retry logic...");
 
         for (let attempt = 0; attempt < this.maxRetries; attempt++) {
             try {
@@ -428,41 +427,41 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
 
         // Check for shared library errors (missing system dependencies)
         if (
-            originalError.includes('error while loading shared libraries') ||
-            originalError.includes('cannot open shared object file') ||
-            (originalError.includes('No such file or directory') && originalError.includes('.so'))
+            originalError.includes("error while loading shared libraries") ||
+            originalError.includes("cannot open shared object file") ||
+            (originalError.includes("No such file or directory") && originalError.includes(".so"))
         ) {
-            message += '\n\nMissing system dependencies detected!';
-            message += '\nChrome requires system libraries that are not installed on this server.';
-            message += '\n\nTo fix this issue:';
-            message += '\n1. Run the installation script on your server:';
-            message += '\n   sudo bash api/scripts/install-puppeteer-deps.sh';
-            message += '\n\n2. Or install manually based on your Linux distribution:';
-            message += '\n   Ubuntu/Debian:';
-            message += '\n     sudo apt-get update && sudo apt-get install -y \\';
-            message += '\n       libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 \\';
-            message += '\n       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \\';
-            message += '\n       libxrandr2 libasound2 libpango-1.0-0 libcairo2 \\';
-            message += '\n       libatspi2.0-0 libgtk-3-0 libnss3 libxss1 libgconf-2-4';
-            message += '\n\n   CentOS/RHEL/Fedora:';
-            message += '\n     sudo yum install -y atk at-spi2-atk cups-libs libdrm libgbm \\';
-            message += '\n       libxkbcommon libXcomposite libXdamage libXfixes libXrandr \\';
-            message += '\n       alsa-lib pango cairo at-spi2-core gtk3 nss libXScrnSaver GConf2';
-            message += '\n\n3. After installing dependencies, restart your application:';
-            message += '\n   pm2 restart tms-api';
-            message += '\n\nSee api/docs/puppeteer-setup.md for more details.';
-        } else if (originalError.includes('Could not find Chrome')) {
-            message += '\n\nPossible solutions:';
-            message += '\n1. Run: npx puppeteer browsers install chrome';
-            message += '\n2. Ensure the postinstall script ran successfully during package installation';
-            message += '\n3. Check that the cache path is correctly configured';
-            message += '\n4. Verify disk space is available for browser installation';
-        } else if (originalError.includes('Failed to launch')) {
-            message += '\n\nPossible solutions:';
-            message += '\n1. Check system permissions';
-            message += '\n2. Verify required system dependencies are installed (see api/docs/puppeteer-setup.md)';
-            message += '\n3. Check available memory and system resources';
-            message += '\n4. Ensure Chrome binary has execute permissions';
+            message += "\n\nMissing system dependencies detected!";
+            message += "\nChrome requires system libraries that are not installed on this server.";
+            message += "\n\nTo fix this issue:";
+            message += "\n1. Run the installation script on your server:";
+            message += "\n   sudo bash api/scripts/install-puppeteer-deps.sh";
+            message += "\n\n2. Or install manually based on your Linux distribution:";
+            message += "\n   Ubuntu/Debian:";
+            message += "\n     sudo apt-get update && sudo apt-get install -y \\";
+            message += "\n       libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 \\";
+            message += "\n       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \\";
+            message += "\n       libxrandr2 libasound2 libpango-1.0-0 libcairo2 \\";
+            message += "\n       libatspi2.0-0 libgtk-3-0 libnss3 libxss1 libgconf-2-4";
+            message += "\n\n   CentOS/RHEL/Fedora:";
+            message += "\n     sudo yum install -y atk at-spi2-atk cups-libs libdrm libgbm \\";
+            message += "\n       libxkbcommon libXcomposite libXdamage libXfixes libXrandr \\";
+            message += "\n       alsa-lib pango cairo at-spi2-core gtk3 nss libXScrnSaver GConf2";
+            message += "\n\n3. After installing dependencies, restart your application:";
+            message += "\n   pm2 restart tms-api";
+            message += "\n\nSee api/docs/puppeteer-setup.md for more details.";
+        } else if (originalError.includes("Could not find Chrome")) {
+            message += "\n\nPossible solutions:";
+            message += "\n1. Run: npx puppeteer browsers install chrome";
+            message += "\n2. Ensure the postinstall script ran successfully during package installation";
+            message += "\n3. Check that the cache path is correctly configured";
+            message += "\n4. Verify disk space is available for browser installation";
+        } else if (originalError.includes("Failed to launch")) {
+            message += "\n\nPossible solutions:";
+            message += "\n1. Check system permissions";
+            message += "\n2. Verify required system dependencies are installed (see api/docs/puppeteer-setup.md)";
+            message += "\n3. Check available memory and system resources";
+            message += "\n4. Ensure Chrome binary has execute permissions";
         }
 
         return message;
@@ -476,7 +475,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         await this.ensureBrowser();
 
         if (!this.browser) {
-            throw new Error('Puppeteer browser is not initialized after retry attempts');
+            throw new Error("Puppeteer browser is not initialized after retry attempts");
         }
 
         let page: Page | null = null;
@@ -485,8 +484,8 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
 
             // Set content
             await page.setContent(html, {
-                waitUntil: 'networkidle0',
-            } as unknown as Parameters<Page['setContent']>[1]);
+                waitUntil: "networkidle0",
+            } as unknown as Parameters<Page["setContent"]>[1]);
 
             // Get PDF options - use custom paper size if specified, otherwise use default A4
             const paperSize = getPaperSize(templateType);
@@ -501,7 +500,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
             }
 
             // Override paper size if custom size is specified
-            if (paperSize && typeof paperSize === 'object' && 'width' in paperSize && 'height' in paperSize) {
+            if (paperSize && typeof paperSize === "object" && "width" in paperSize && "height" in paperSize) {
                 // Custom paper size in points (1 point = 1/72 inch)
                 pdfOptions.width = `${paperSize.width}px`;
                 pdfOptions.height = `${paperSize.height}px`;
@@ -515,7 +514,7 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             // If connection dropped, kill browser reference and retry once
-            if (retry && (errorMessage.includes('Connection closed') || errorMessage.includes('Protocol error'))) {
+            if (retry && (errorMessage.includes("Connection closed") || errorMessage.includes("Protocol error"))) {
                 this.logger.warn(`Browser connection lost during PDF generation, retrying...`);
                 this.browser = null;
                 return this.htmlToPdf(html, templateType, false);

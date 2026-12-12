@@ -58,9 +58,7 @@ export function istDaysBetween(a: Date | string, b: Date | string): number {
 
 export function getIstDayBounds(date: Date = new Date()): { start: Date; end: Date } {
     const ist = toIstWallClock(date);
-    const start = new Date(
-        Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MS,
-    );
+    const start = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MS);
     return {
         start,
         end: new Date(start.getTime() + 24 * 60 * 60 * 1000),

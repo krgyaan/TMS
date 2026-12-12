@@ -1,14 +1,4 @@
-import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    Param,
-    ParseIntPipe,
-    Patch,
-    Post,
-    Query,
-} from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { CurrentUser } from "@/decorators/current-user.decorator";
 import { OfficeInventoryService } from "./office-inventory.service";
 import {
@@ -183,10 +173,7 @@ export class OfficeInventoryController {
 
     @Post("appliance-services")
     createApplianceService(@CurrentUser("id") userId: number, @Body() body: unknown) {
-        return this.service.createApplianceService(
-            userId,
-            CreateApplianceServiceSchema.parse(body)
-        );
+        return this.service.createApplianceService(userId, CreateApplianceServiceSchema.parse(body));
     }
 
     @Patch("appliance-services/:id")
@@ -207,18 +194,12 @@ export class OfficeInventoryController {
 
     @Post("appliance-cleanings")
     createApplianceCleaning(@CurrentUser("id") userId: number, @Body() body: unknown) {
-        return this.service.createApplianceCleaning(
-            userId,
-            CreateApplianceCleaningSchema.parse(body)
-        );
+        return this.service.createApplianceCleaning(userId, CreateApplianceCleaningSchema.parse(body));
     }
 
     @Patch("appliance-cleanings/:id")
     updateApplianceCleaning(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
-        return this.service.updateApplianceCleaning(
-            id,
-            UpdateApplianceCleaningSchema.parse(body)
-        );
+        return this.service.updateApplianceCleaning(id, UpdateApplianceCleaningSchema.parse(body));
     }
 
     @Delete("appliance-cleanings/:id")
@@ -228,18 +209,12 @@ export class OfficeInventoryController {
 
     // --- 9. Reports & Weekly Tasks ---
     @Get("reports/weekly")
-    getWeeklyReport(
-        @Query("startDate") startDate?: string,
-        @Query("category") category?: string
-    ) {
+    getWeeklyReport(@Query("startDate") startDate?: string, @Query("category") category?: string) {
         return this.service.getWeeklyReport(startDate, category);
     }
 
     @Get("reports/monthly")
-    getMonthlyReport(
-        @Query("startDate") startDate?: string,
-        @Query("category") category?: string
-    ) {
+    getMonthlyReport(@Query("startDate") startDate?: string, @Query("category") category?: string) {
         return this.service.getMonthlyReport(startDate, category);
     }
 

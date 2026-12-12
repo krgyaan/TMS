@@ -1,4 +1,4 @@
-import type { RfqItem, RfqDocument } from '@/modules/tendering/rfqs/helpers/rfq.types';
+import type { RfqItem, RfqDocument } from "@/modules/tendering/rfqs/helpers/rfq.types";
 
 /** List row for GET /rfqs/:rfqId/responses or GET /rfqs/responses (all) */
 export interface RfqResponseListItem {
@@ -100,9 +100,9 @@ export interface RfqResponseDetail {
 
 /** Request body for POST /rfqs/:rfqId/responses */
 export interface CreateRfqResponseBodyDto {
-    organizationId: number,
+    organizationId: number;
     vendorId: number;
-    responseStatus : number,
+    responseStatus: number;
     receiptDatetime: string;
     gstPercentage?: number;
     gstType?: string;

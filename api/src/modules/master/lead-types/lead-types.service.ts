@@ -1,27 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, ilike, like } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import {
-    leadTypes,
-    type LeadType,
-    type NewLeadType,
-} from '@db/schemas/crm/lead-types.schema';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, ilike, like } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { leadTypes, type LeadType, type NewLeadType } from "@db/schemas/crm/lead-types.schema";
 
 @Injectable()
 export class LeadTypesService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async findAll(): Promise<LeadType[]> {
         return this.db.select().from(leadTypes);
     }
 
     async findById(id: number): Promise<LeadType | null> {
-        const result = await this.db
-            .select()
-            .from(leadTypes)
-            .where(eq(leadTypes.id, id))
-            .limit(1);
+        const result = await this.db.select().from(leadTypes).where(eq(leadTypes.id, id)).limit(1);
         return result[0] ?? null;
     }
 
@@ -44,10 +36,7 @@ export class LeadTypesService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(leadTypes)
-            .where(eq(leadTypes.id, id))
-            .returning();
+        const result = await this.db.delete(leadTypes).where(eq(leadTypes.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException(`Lead Type with ID ${id} not found`);
@@ -56,9 +45,6 @@ export class LeadTypesService {
 
     async search(query: string): Promise<LeadType[]> {
         const searchPattern = `%${query}%`;
-        return this.db
-            .select()
-            .from(leadTypes)
-            .where(ilike(leadTypes.name, searchPattern));
+        return this.db.select().from(leadTypes).where(ilike(leadTypes.name, searchPattern));
     }
 }

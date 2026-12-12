@@ -7,8 +7,7 @@ const STORAGE_DIRS = new Set(
         .filter((dir): dir is string => Boolean(dir))
 );
 
-const isKnownContext = (value: string): value is FileContext =>
-    Object.prototype.hasOwnProperty.call(FILE_CONFIGS, value);
+const isKnownContext = (value: string): value is FileContext => Object.prototype.hasOwnProperty.call(FILE_CONFIGS, value);
 
 /**
  * Convert a stored file reference into a path relative to the uploads root.
@@ -40,15 +39,11 @@ export function resolveUploadRelativePath(storedPath: string, defaultContext: Fi
         }
 
         const contextDir = getStorageDir(defaultContext);
-        return contextDir
-            ? posix.join(contextDir, defaultContext, normalized)
-            : posix.join(defaultContext, normalized);
+        return contextDir ? posix.join(contextDir, defaultContext, normalized) : posix.join(defaultContext, normalized);
     }
 
     const rest = segments.slice(1);
     const canonicalPath = [canonicalFirst, ...rest].join("/");
     const storageDir = getStorageDir(canonicalFirst);
-    return storageDir && !canonicalPath.startsWith(`${storageDir}/`)
-        ? posix.join(storageDir, canonicalPath)
-        : canonicalPath;
+    return storageDir && !canonicalPath.startsWith(`${storageDir}/`) ? posix.join(storageDir, canonicalPath) : canonicalPath;
 }

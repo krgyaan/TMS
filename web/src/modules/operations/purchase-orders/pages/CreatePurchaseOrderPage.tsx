@@ -15,10 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { ProcurementCreationBlocked } from "@/modules/operations/project-dashboard/components/ProcurementCreationBlocked";
-import {
-    getOptionalTenderId,
-    getProcurementCreationBlock,
-} from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
+import { getOptionalTenderId, getProcurementCreationBlock } from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
 import { useCreatePoParty, useCreatePurchaseOrder, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
 import { useSellerSelectOptions, useShipToSelectOptions } from "@/hooks/useSelectOptions";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
@@ -162,7 +159,7 @@ export default function CreatePurchaseOrderPage() {
                 name: g.gstNo || "No GSTIN",
                 description: [g.gstState, g.address].filter(Boolean).join(" · ") || undefined,
             })),
-        [sellerGsts],
+        [sellerGsts]
     );
 
     useEffect(() => {

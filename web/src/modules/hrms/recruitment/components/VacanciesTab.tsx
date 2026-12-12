@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { AlertCircle, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,12 +14,7 @@ import { formatDdMmYyyy, mapToVacancyListDtos } from "../utils";
 import { StatusPill } from "./StatusPill";
 import type { VacancyDrawerState } from "./VacancyDrawerForms";
 
-export type VacancyChipFilter =
-    | "All"
-    | "Active"
-    | "On Hold"
-    | "Filled"
-    | "JD Pending";
+export type VacancyChipFilter = "All" | "Active" | "On Hold" | "Filled" | "JD Pending";
 
 interface VacanciesTabProps {
     vacancies: Vacancy[];
@@ -69,10 +57,7 @@ export const VacanciesTab = memo(function VacanciesTab({
 }: VacanciesTabProps) {
     const [chip, setChip] = useState<VacancyChipFilter>("All");
 
-    const vacancyDtos = useMemo(
-        () => mapToVacancyListDtos(vacancies, candidates),
-        [vacancies, candidates]
-    );
+    const vacancyDtos = useMemo(() => mapToVacancyListDtos(vacancies, candidates), [vacancies, candidates]);
 
     const { chipCounts, allSeatsFilledActiveVacancies } = useMemo(() => {
         let active = 0;
@@ -153,10 +138,7 @@ export const VacanciesTab = memo(function VacanciesTab({
             },
             {
                 label: "Add Candidate",
-                visible: row =>
-                    canManage &&
-                    row.status === "Active" &&
-                    row.jdStatus === "Finalized",
+                visible: row => canManage && row.status === "Active" && row.jdStatus === "Finalized",
                 onClick: row => onAddCandidateForVacancy(row.id),
             },
             {
@@ -183,22 +165,14 @@ export const VacanciesTab = memo(function VacanciesTab({
                 headerName: "Position",
                 flex: 1.5,
                 minWidth: 180,
-                cellRenderer: (p: { data?: VacancyListItemDto }) =>
-                    p.data ? (
-                        <span className="truncate font-medium">
-                            {p.data.position}
-                        </span>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: (p: { data?: VacancyListItemDto }) => (p.data ? <span className="truncate font-medium">{p.data.position}</span> : "—"),
             },
             {
                 field: "functionName",
                 headerName: "Function",
                 width: 98,
                 minWidth: 90,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: (p: { value?: string }) => (p.value ? <Badge variant="outline">{p.value}</Badge> : "—"),
             },
             {
                 field: "startDate",
@@ -249,18 +223,14 @@ export const VacanciesTab = memo(function VacanciesTab({
                 headerName: "Status",
                 width: 105,
                 minWidth: 95,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "jdStatus",
                 headerName: "JD Status",
                 width: 115,
                 minWidth: 105,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "assignedHrLabel",
@@ -300,24 +270,14 @@ export const VacanciesTab = memo(function VacanciesTab({
         [chipCounts]
     );
 
-    const handleChipChange = useCallback(
-        (val: string) => setChip(val as VacancyChipFilter),
-        []
-    );
+    const handleChipChange = useCallback((val: string) => setChip(val as VacancyChipFilter), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleRowClicked = useCallback(
         (event: RowClickedEvent<VacancyListItemDto>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -352,8 +312,7 @@ export const VacanciesTab = memo(function VacanciesTab({
                                 <strong>
                                     {v.vacancyCode} ({v.position})
                                 </strong>{" "}
-                                are filled. Prompt: open Change Status to mark it
-                                Filled.
+                                are filled. Prompt: open Change Status to mark it Filled.
                             </span>
                             <Button
                                 size="sm"
@@ -372,32 +331,16 @@ export const VacanciesTab = memo(function VacanciesTab({
                 ))}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={quickFilterOptions}
-                    value={chip}
-                    onChange={handleChipChange}
-                />
+                <QuickFilter options={quickFilterOptions} value={chip} onChange={handleChipChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Vacancy..."
-                        aria-label="Search Vacancy"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Vacancy..." aria-label="Search Vacancy" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
             <div style={GRID_STYLE}>
-                <DataTable
-                    data={filteredVacancies}
-                    columnDefs={columns}
-                    loading={loading}
-                    pageSize={25}
-                    gridOptions={gridOptions}
-                />
+                <DataTable data={filteredVacancies} columnDefs={columns} loading={loading} pageSize={25} gridOptions={gridOptions} />
             </div>
         </div>
     );

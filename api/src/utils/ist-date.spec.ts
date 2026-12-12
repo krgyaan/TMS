@@ -1,13 +1,4 @@
-import {
-    getIstDateKey,
-    getIstDateOnly,
-    getIstDayOfMonth,
-    getIstDayOfWeek,
-    getIstHours,
-    getIstMinutes,
-    getIstTimeKey,
-    istDaysBetween,
-} from "./ist-date";
+import { getIstDateKey, getIstDateOnly, getIstDayOfMonth, getIstDayOfWeek, getIstHours, getIstMinutes, getIstTimeKey, istDaysBetween } from "./ist-date";
 
 describe("ist-date helpers", () => {
     it("derives the IST calendar date from a UTC instant", () => {

@@ -1,12 +1,12 @@
-import type { PaginatedResult } from '@/types/api.types';
-import { BaseApiService } from './base.service';
+import type { PaginatedResult } from "@/types/api.types";
+import { BaseApiService } from "./base.service";
 
 export interface ChecklistListParams {
     page?: number;
     limit?: number;
     search?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     year?: number;
     month?: number;
     tdsSection?: string;
@@ -37,39 +37,39 @@ export type TdsReturnListResponse = PaginatedResult<TdsReturnRow> & {
 
 class TdsReturnApiService extends BaseApiService {
     constructor() {
-        super('/accounts/tds-returns');
+        super("/accounts/tds-returns");
     }
 
     async getAll(params: ChecklistListParams = {}): Promise<TdsReturnListResponse> {
         const search = new URLSearchParams();
 
         if (params.page) {
-            search.set('page', String(params.page));
+            search.set("page", String(params.page));
         }
         if (params.limit) {
-            search.set('limit', String(params.limit));
+            search.set("limit", String(params.limit));
         }
         if (params.search) {
-            search.set('search', params.search);
+            search.set("search", params.search);
         }
         if (params.sortBy) {
-            search.set('sortBy', params.sortBy);
+            search.set("sortBy", params.sortBy);
         }
         if (params.sortOrder) {
-            search.set('sortOrder', params.sortOrder);
+            search.set("sortOrder", params.sortOrder);
         }
         if (params.year) {
-            search.set('year', String(params.year));
+            search.set("year", String(params.year));
         }
         if (params.month) {
-            search.set('month', String(params.month));
+            search.set("month", String(params.month));
         }
         if (params.tdsSection) {
-            search.set('tdsSection', params.tdsSection);
+            search.set("tdsSection", params.tdsSection);
         }
 
         const queryString = search.toString();
-        return this.get<TdsReturnListResponse>(queryString ? `?${queryString}` : '');
+        return this.get<TdsReturnListResponse>(queryString ? `?${queryString}` : "");
     }
 }
 

@@ -53,7 +53,7 @@ export default function ServiceVisitListPage() {
                 .filter(Boolean)
                 .join(" ")
                 .toLowerCase()
-                .includes(query),
+                .includes(query)
         );
     }, [visits, debouncedSearch, statusTab]);
 
@@ -98,7 +98,7 @@ export default function ServiceVisitListPage() {
                                     ? "bg-amber-100 text-amber-800 border-transparent"
                                     : value === "In Progress"
                                       ? "bg-blue-100 text-blue-800 border-transparent"
-                                      : "bg-emerald-100 text-emerald-800 border-transparent",
+                                      : "bg-emerald-100 text-emerald-800 border-transparent"
                             )}
                         >
                             {value}
@@ -153,13 +153,7 @@ export default function ServiceVisitListPage() {
                     <div className="flex-1 flex justify-end">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search service visits..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8 w-64"
-                            />
+                            <Input type="text" placeholder="Search service visits..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                         </div>
                     </div>
                 </div>

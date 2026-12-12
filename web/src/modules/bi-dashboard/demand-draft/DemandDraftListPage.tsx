@@ -1,92 +1,84 @@
-import { paths } from '@/app/routes/paths';
-import { tenderNameCol } from '@/components/data-grid/columns';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import { Input } from '@/components/ui/input';
-import { QuickFilter } from '@/components/ui/quick-filter';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useDemandDraftDashboard, useDemandDraftDashboardCounts } from '@/hooks/api/useDemandDrafts';
+import { paths } from "@/app/routes/paths";
+import { tenderNameCol } from "@/components/data-grid/columns";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
+import { QuickFilter } from "@/components/ui/quick-filter";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDemandDraftDashboard, useDemandDraftDashboardCounts } from "@/hooks/api/useDemandDrafts";
 
-import { useBiExport } from '@/hooks/useBiExport';
-import { formatDate } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { demandDraftsService } from '@/services/api/demand-drafts.service';
-import { ExportExcelDropdown } from '@/components/bi-dashboard/ExportExcelDropdown';
-import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
-import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, CheckCircle, Clock, Edit, Eye, FileX2, MessageSquare, Plus, RotateCcw, Search, XCircle } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { DashboardTab, DemandDraftDashboardRow } from './helpers/demandDraft.types';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
+import { useBiExport } from "@/hooks/useBiExport";
+import { formatDate } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { demandDraftsService } from "@/services/api/demand-drafts.service";
+import { ExportExcelDropdown } from "@/components/bi-dashboard/ExportExcelDropdown";
+import { TenderTimerDisplay } from "@/components/TenderTimerDisplay";
+import type { ColDef } from "ag-grid-community";
+import { AlertCircle, CheckCircle, Clock, Edit, Eye, FileX2, MessageSquare, Plus, RotateCcw, Search, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { DashboardTab, DemandDraftDashboardRow } from "./helpers/demandDraft.types";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 
-const TABS_CONFIG: Array<{ key: DashboardTab; name: string; icon: React.ReactNode; description: string; }> = [
+const TABS_CONFIG: Array<{ key: DashboardTab; name: string; icon: React.ReactNode; description: string }> = [
     {
-        key: 'pending',
-        name: 'Pending',
+        key: "pending",
+        name: "Pending",
         icon: <Clock className="h-4 w-4" />,
-        description: 'Pending demand drafts',
+        description: "Pending demand drafts",
     },
     {
-        key: 'created',
-        name: 'Created',
+        key: "created",
+        name: "Created",
         icon: <CheckCircle className="h-4 w-4" />,
-        description: 'Created demand drafts',
+        description: "Created demand drafts",
     },
     {
-        key: 'rejected',
-        name: 'Rejected',
+        key: "rejected",
+        name: "Rejected",
         icon: <XCircle className="h-4 w-4" />,
-        description: 'Rejected demand drafts',
+        description: "Rejected demand drafts",
     },
     {
-        key: 'returned',
-        name: 'Returned',
+        key: "returned",
+        name: "Returned",
         icon: <RotateCcw className="h-4 w-4" />,
-        description: 'Returned demand drafts',
+        description: "Returned demand drafts",
     },
     {
-        key: 'cancelled',
-        name: 'Cancelled',
+        key: "cancelled",
+        name: "Cancelled",
         icon: <XCircle className="h-4 w-4" />,
-        description: 'Cancelled demand drafts',
-    }
+        description: "Cancelled demand drafts",
+    },
 ];
 
 const getStatusVariant = (status: string | null): string => {
-    if (!status) return 'secondary';
+    if (!status) return "secondary";
     const statusLower = status.toLowerCase();
-    if (statusLower.includes('created')) {
-        return 'default';
+    if (statusLower.includes("created")) {
+        return "default";
     }
-    if (statusLower.includes('cancelled') || statusLower.includes('rejected')) {
-        return 'destructive';
+    if (statusLower.includes("cancelled") || statusLower.includes("rejected")) {
+        return "destructive";
     }
-    return 'secondary';
+    return "secondary";
 };
 
 const DemandDraftListPage = () => {
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'demand-drafts',
-        defaultTab: 'pending' as DashboardTab,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "demand-drafts",
+        defaultTab: "pending" as DashboardTab,
     });
     const navigate = useNavigate();
-    const [teamFilter, setTeamFilter] = useState<string>('All');
-    const teamId = teamFilter === 'All' ? undefined : teamFilter === 'AC' ? 1 : 2;
+    const [teamFilter, setTeamFilter] = useState<string>("All");
+    const teamId = teamFilter === "All" ? undefined : teamFilter === "AC" ? 1 : 2;
 
     useEffect(() => {
         setPagination(p => ({ ...p, pageIndex: 0 }));
@@ -94,55 +86,59 @@ const DemandDraftListPage = () => {
 
     const flattenFormData = (_data: Record<string, any>): Record<string, any> => ({});
 
-    const formatTimerForExport = (timer: DemandDraftDashboardRow['timer']): string => {
-        if (!timer) return '';
+    const formatTimerForExport = (timer: DemandDraftDashboardRow["timer"]): string => {
+        if (!timer) return "";
         const total = Math.abs(Number(timer.remainingSeconds) || 0);
         const h = Math.floor(total / 3600);
         const m = Math.floor((total % 3600) / 60);
         const s = total % 60;
-        const formatted = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        const formatted = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
         return timer.remainingSeconds < 0 ? `-${formatted}` : formatted;
     };
 
     const { exportTab, setExportTab, exporting, handleExport, exportOptions } = useBiExport({
-        getAllFn: (params) => demandDraftsService.getAll(params),
-        getExportDataFn: (params) => demandDraftsService.getExportData(params),
+        getAllFn: params => demandDraftsService.getAll(params),
+        getExportDataFn: params => demandDraftsService.getExportData(params),
         tabsConfig: TABS_CONFIG,
-        pendingTabKey: 'pending',
-        tabsWithForm: ['created', 'rejected', 'returned', 'cancelled'],
-        filenamePrefix: 'demand-drafts',
+        pendingTabKey: "pending",
+        tabsWithForm: ["created", "rejected", "returned", "cancelled"],
+        filenamePrefix: "demand-drafts",
         flattenFormData,
         mapPendingRow: (r: any) => ({
-            'DD Date': r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString('en-GB') : '',
-            'DD No': r.ddNo || '',
-            'Beneficiary name': r.beneficiaryName || '',
-            'Tender Name': r.tenderName || r.projectName || 'Accounts/Admin',
-            'Tender No': r.tenderNo || r.projectNo || '',
-            'Amount': r.ddAmount || '',
-            'Tender Status': r.tenderStatus || '',
-            'Expiry': r.expiry || '',
-            'DD Status': r.ddStatus || '',
-            'Timer': formatTimerForExport(r.timer),
+            "DD Date": r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString("en-GB") : "",
+            "DD No": r.ddNo || "",
+            "Beneficiary name": r.beneficiaryName || "",
+            "Tender Name": r.tenderName || r.projectName || "Accounts/Admin",
+            "Tender No": r.tenderNo || r.projectNo || "",
+            Amount: r.ddAmount || "",
+            "Tender Status": r.tenderStatus || "",
+            Expiry: r.expiry || "",
+            "DD Status": r.ddStatus || "",
+            Timer: formatTimerForExport(r.timer),
         }),
         mapRow: (r: any, isAllTab: boolean) => {
             const base: Record<string, any> = {
-                'DD Date': r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString('en-GB') : '',
-                'DD No': r.ddNo || '',
-                'Beneficiary name': r.beneficiaryName || '',
-                'Tender Name': r.tenderName || r.projectName || 'Accounts/Admin',
-                'Tender No': r.tenderNo || r.projectNo || '',
-                'Amount': r.ddAmount || '',
-                'Tender Status': r.tenderStatus || '',
-                'Expiry': r.expiry || '',
-                'DD Status': r.ddStatus || '',
-                'Timer': formatTimerForExport(r.timer),
+                "DD Date": r.ddCreationDate ? new Date(r.ddCreationDate).toLocaleDateString("en-GB") : "",
+                "DD No": r.ddNo || "",
+                "Beneficiary name": r.beneficiaryName || "",
+                "Tender Name": r.tenderName || r.projectName || "Accounts/Admin",
+                "Tender No": r.tenderNo || r.projectNo || "",
+                Amount: r.ddAmount || "",
+                "Tender Status": r.tenderStatus || "",
+                Expiry: r.expiry || "",
+                "DD Status": r.ddStatus || "",
+                Timer: formatTimerForExport(r.timer),
             };
-            if (isAllTab) base['Tab'] = r._tab || '';
+            if (isAllTab) base["Tab"] = r._tab || "";
             return base;
         },
     });
 
-    const { data: apiResponse, isLoading, error } = useDemandDraftDashboard({
+    const {
+        data: apiResponse,
+        isLoading,
+        error,
+    } = useDemandDraftDashboard({
         tab: activeTab,
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
@@ -160,20 +156,20 @@ const DemandDraftListPage = () => {
     const ddActions: ActionItem<DemandDraftDashboardRow>[] = useMemo(
         () => [
             {
-                label: 'View Details',
+                label: "View Details",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row: DemandDraftDashboardRow) => navigate(paths.bi.demandDraftView(row.requestId)),
             },
             {
-                label: 'Action Form',
+                label: "Action Form",
                 icon: <Edit className="h-4 w-4" />,
-                onClick: (row: DemandDraftDashboardRow) => navigate(paths.bi.demandDraftAction(row.id))
+                onClick: (row: DemandDraftDashboardRow) => navigate(paths.bi.demandDraftAction(row.id)),
             },
             {
                 label: "Meeting Remark",
-                icon: <MessageSquare className='h-4 w-4' />,
-                onClick: (row: DemandDraftDashboardRow) => navigate(paths.bi.DDMeetingRemarks(row.requestId))
-            }
+                icon: <MessageSquare className="h-4 w-4" />,
+                onClick: (row: DemandDraftDashboardRow) => navigate(paths.bi.DDMeetingRemarks(row.requestId)),
+            },
         ],
         [navigate]
     );
@@ -181,11 +177,11 @@ const DemandDraftListPage = () => {
     const colDefs = useMemo<ColDef<DemandDraftDashboardRow>[]>(
         () => [
             {
-                field: 'ddCreationDate',
-                headerName: 'DD Date',
+                field: "ddCreationDate",
+                headerName: "DD Date",
                 width: 110,
-                colId: 'ddCreationDate',
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
+                colId: "ddCreationDate",
+                valueFormatter: params => (params.value ? formatDate(params.value) : "—"),
                 sortable: true,
                 comparator: (dateA, dateB) => {
                     if (!dateA && !dateB) return 0;
@@ -195,103 +191,97 @@ const DemandDraftListPage = () => {
                 },
             },
             {
-                field: 'ddNo',
-                headerName: 'DD No.',
+                field: "ddNo",
+                headerName: "DD No.",
                 width: 110,
-                colId: 'ddNo',
-                valueGetter: (params) => params.data?.ddNo || '—',
+                colId: "ddNo",
+                valueGetter: params => params.data?.ddNo || "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'beneficiaryName',
-                headerName: 'Beneficiary name',
+                field: "beneficiaryName",
+                headerName: "Beneficiary name",
                 maxWidth: 200,
-                colId: 'beneficiaryName',
-                valueGetter: (params) => params.data?.beneficiaryName || '—',
+                colId: "beneficiaryName",
+                valueGetter: params => params.data?.beneficiaryName || "—",
                 sortable: true,
                 filter: true,
             },
-            tenderNameCol<DemandDraftDashboardRow>('tenderNo', {
-                headerName: 'Tender Name',
+            tenderNameCol<DemandDraftDashboardRow>("tenderNo", {
+                headerName: "Tender Name",
                 filter: true,
                 width: 220,
                 maxWidth: 220,
                 sortable: true,
             }),
             {
-                field: 'ddAmount',
-                headerName: 'Amount',
+                field: "ddAmount",
+                headerName: "Amount",
                 width: 120,
                 maxWidth: 120,
-                colId: 'ddAmount',
+                colId: "ddAmount",
                 sortable: true,
-                valueFormatter: (params) => params.value ? formatINR(params.value) : '—',
+                valueFormatter: params => (params.value ? formatINR(params.value) : "—"),
             },
             {
-                field: 'tenderStatus',
-                headerName: 'Tender Status',
+                field: "tenderStatus",
+                headerName: "Tender Status",
                 width: 140,
-                colId: 'tenderStatus',
-                valueGetter: (params) => params.data?.tenderStatus || '—',
+                colId: "tenderStatus",
+                valueGetter: params => params.data?.tenderStatus || "—",
                 sortable: true,
                 filter: true,
                 maxWidth: 140,
             },
             {
-                field: 'expiry',
-                headerName: 'Expiry',
+                field: "expiry",
+                headerName: "Expiry",
                 width: 90,
                 maxWidth: 90,
-                colId: 'expiry',
+                colId: "expiry",
                 sortable: true,
-                valueGetter: (params) => params.data?.expiry || '—',
+                valueGetter: params => params.data?.expiry || "—",
                 cellRenderer: (params: any) => {
                     const status = params.value;
-                    if (!status) return '—';
-                    if (status === 'No date') return <Badge variant="secondary">No date</Badge>;
-                    if (status === 'Expired') return <Badge variant="destructive">Expired</Badge>;
+                    if (!status) return "—";
+                    if (status === "No date") return <Badge variant="secondary">No date</Badge>;
+                    if (status === "Expired") return <Badge variant="destructive">Expired</Badge>;
                     return <Badge variant="default">{status}</Badge>;
                 },
             },
             {
-                field: 'ddStatus',
-                headerName: 'DD Status',
+                field: "ddStatus",
+                headerName: "DD Status",
                 width: 140,
                 maxWidth: 140,
-                colId: 'ddStatus',
+                colId: "ddStatus",
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const status = params.value;
-                    if (!status) return '—';
+                    if (!status) return "—";
                     return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
                 },
             },
             {
-                headerName: 'Timer',
+                headerName: "Timer",
                 width: 120,
-                colId: 'timer',
+                colId: "timer",
                 sortable: false,
                 filter: false,
                 cellRenderer: (params: any) => {
                     const timer = params.data?.timer;
-                    if (!timer) return '—';
-                    return (
-                        <TenderTimerDisplay
-                            remainingSeconds={timer.remainingSeconds}
-                            status={timer.status}
-                            deadline={timer.deadline ? new Date(timer.deadline) : null}
-                        />
-                    );
+                    if (!timer) return "—";
+                    return <TenderTimerDisplay remainingSeconds={timer.remainingSeconds} status={timer.status} deadline={timer.deadline ? new Date(timer.deadline) : null} />;
                 },
             },
             {
-                headerName: '',
+                headerName: "",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(ddActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 57,
             },
         ],
@@ -299,7 +289,7 @@ const DemandDraftListPage = () => {
     );
 
     const tabsWithData = useMemo(() => {
-        return TABS_CONFIG.map((tab) => {
+        return TABS_CONFIG.map(tab => {
             let count = 0;
             if (counts) {
                 count = counts[tab.key] ?? 0;
@@ -341,9 +331,7 @@ const DemandDraftListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load demand drafts. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load demand drafts. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -357,9 +345,7 @@ const DemandDraftListPage = () => {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Demand Drafts Dashboard</CardTitle>
-                            <CardDescription className="mt-2">
-                                Track and manage demand drafts for tenders.
-                            </CardDescription>
+                            <CardDescription className="mt-2">Track and manage demand drafts for tenders.</CardDescription>
                         </div>
                         <CardAction>
                             <div className="flex items-center gap-2">
@@ -379,17 +365,10 @@ const DemandDraftListPage = () => {
                     </div>
                 </CardHeader>
                 <CardContent className="px-0">
-                    <Tabs
-                        value={activeTab}
-                        onValueChange={(value) => setActiveTab(value as DashboardTab)}
-                    >
+                    <Tabs value={activeTab} onValueChange={value => setActiveTab(value as DashboardTab)}>
                         <TabsList className="m-auto mb-4">
-                            {tabsWithData.map((tab) => (
-                                <TabsTrigger
-                                    key={tab.key}
-                                    value={tab.key}
-                                    className="data-[state=active]:shadow-md flex items-center gap-2"
-                                >
+                            {tabsWithData.map(tab => (
+                                <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-2">
                                     {tab.icon}
                                     <span className="font-semibold text-sm">{tab.name}</span>
                                     {tab.count > 0 && (
@@ -404,41 +383,34 @@ const DemandDraftListPage = () => {
                         {/* Search Row: Quick Filters, Search Bar */}
                         <div className="flex items-center gap-4 px-6 pb-4">
                             {/* Quick Filters (Left) */}
-                            <QuickFilter options={[
-                                { label: 'AC Team', value: 'AC' },
-                                { label: 'DC Team', value: 'DC' },
-                                { label: 'All Team', value: 'All' },
-                            ]}
+                            <QuickFilter
+                                options={[
+                                    { label: "AC Team", value: "AC" },
+                                    { label: "DC Team", value: "DC" },
+                                    { label: "All Team", value: "All" },
+                                ]}
                                 value={teamFilter}
-                                onChange={(value) => setTeamFilter(value)}
+                                onChange={value => setTeamFilter(value)}
                             />
 
                             {/* Search Bar (Center) - Flex grow */}
                             <div className="flex-1 flex justify-end">
                                 <div className="relative">
                                     <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        type="text"
-                                        placeholder="Search..."
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        className="pl-8 w-64"
-                                    />
+                                    <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                                 </div>
                             </div>
                         </div>
 
-                        {tabsWithData.map((tab) => (
+                        {tabsWithData.map(tab => (
                             <TabsContent key={tab.key} value={tab.key} className="px-0 m-0 data-[state=inactive]:hidden">
                                 {activeTab === tab.key && (
                                     <>
-                                        {(!ddData || ddData.length === 0) ? (
+                                        {!ddData || ddData.length === 0 ? (
                                             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
                                                 <FileX2 className="h-12 w-12 mb-4" />
                                                 <p className="text-lg font-medium">No {tab.name.toLowerCase()} demand drafts</p>
-                                                <p className="text-sm mt-2">
-                                                    {tab.description}
-                                                </p>
+                                                <p className="text-sm mt-2">{tab.description}</p>
                                             </div>
                                         ) : (
                                             <DataTable

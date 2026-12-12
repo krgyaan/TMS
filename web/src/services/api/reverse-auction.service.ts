@@ -1,4 +1,4 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 import type {
     RaDashboardCounts,
     RaDashboardResponse,
@@ -6,53 +6,51 @@ import type {
     ScheduleRaDto,
     UploadRaResultDto,
     RaDashboardListParams,
-} from '@/modules/tendering/ras/helpers/reverseAuction.types';
+} from "@/modules/tendering/ras/helpers/reverseAuction.types";
 
 class ReverseAuctionService extends BaseApiService {
     constructor() {
-        super('/reverse-auctions');
+        super("/reverse-auctions");
     }
 
-    async getDashboard(
-        filters?: RaDashboardListParams
-    ): Promise<RaDashboardResponse> {
+    async getDashboard(filters?: RaDashboardListParams): Promise<RaDashboardResponse> {
         const search = new URLSearchParams();
 
         if (filters) {
             if (filters.tabKey) {
-                search.set('tabKey', filters.tabKey);
+                search.set("tabKey", filters.tabKey);
             }
             if (filters.page) {
-                search.set('page', String(filters.page));
+                search.set("page", String(filters.page));
             }
             if (filters.limit) {
-                search.set('limit', String(filters.limit));
+                search.set("limit", String(filters.limit));
             }
             if (filters.sortBy) {
-                search.set('sortBy', filters.sortBy);
+                search.set("sortBy", filters.sortBy);
             }
             if (filters.sortOrder) {
-                search.set('sortOrder', filters.sortOrder);
+                search.set("sortOrder", filters.sortOrder);
             }
             if (filters.search) {
-                search.set('search', filters.search);
+                search.set("search", filters.search);
             }
             if (filters.teamId !== undefined && filters.teamId !== null) {
-                search.set('teamId', String(filters.teamId));
+                search.set("teamId", String(filters.teamId));
             }
         }
 
         const queryString = search.toString();
-        return this.get<RaDashboardResponse>(queryString ? `/dashboard?${queryString}` : '/dashboard');
+        return this.get<RaDashboardResponse>(queryString ? `/dashboard?${queryString}` : "/dashboard");
     }
 
     async getDashboardCounts(teamId?: number): Promise<RaDashboardCounts> {
         const params = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            params.append('teamId', teamId.toString());
+            params.append("teamId", teamId.toString());
         }
         const query = params.toString();
-        return this.get<RaDashboardCounts>(query ? `/dashboard/counts?${query}` : '/dashboard/counts');
+        return this.get<RaDashboardCounts>(query ? `/dashboard/counts?${query}` : "/dashboard/counts");
     }
 
     async getById(id: number): Promise<ReverseAuction> {

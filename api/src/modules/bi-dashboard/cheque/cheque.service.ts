@@ -1,146 +1,113 @@
-import { followUps } from '@/db/schemas/shared/follow-ups.schema';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { ChequeDashboardCounts, ChequeDashboardRow } from '@/modules/bi-dashboard/cheque/helpers/cheque.types';
-import { FollowUpService } from '@/modules/follow-up/follow-up.service';
-import type { CreateFollowUpDto } from '@/modules/follow-up/dto';
-import { CHEQUE_STATUSES, DD_STATUSES, FDR_STATUSES } from '@/modules/tendering/payment-requests/constants/payment-request-statuses';
-import { PaymentRequestsNotificationService } from '@/modules/tendering/payment-requests/services/payment-requests-notification.service';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import {
-    instrumentChequeDetails,
-    instrumentDdDetails,
-    instrumentFdrDetails,
-    paymentInstruments,
-    paymentRequests,
-} from '@db/schemas/tendering/payment-requests.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { followUps } from "@/db/schemas/shared/follow-ups.schema";
+import { AppLogger } from "@/logger/app-logger.service";
+import type { ChequeDashboardCounts, ChequeDashboardRow } from "@/modules/bi-dashboard/cheque/helpers/cheque.types";
+import { FollowUpService } from "@/modules/follow-up/follow-up.service";
+import type { CreateFollowUpDto } from "@/modules/follow-up/dto";
+import { CHEQUE_STATUSES, DD_STATUSES, FDR_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
+import { PaymentRequestsNotificationService } from "@/modules/tendering/payment-requests/services/payment-requests-notification.service";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from "@db/schemas/tendering/payment-requests.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 @Injectable()
 export class ChequeService {
     private readonly logger;
-    private readonly requestedByUser = alias(users, 'requested_by_user');
-    private readonly linkedDdInstrument = alias(paymentInstruments, 'linked_dd_instrument');
+    private readonly requestedByUser = alias(users, "requested_by_user");
+    private readonly linkedDdInstrument = alias(paymentInstruments, "linked_dd_instrument");
 
     constructor(
         private readonly appLogger: AppLogger,
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(forwardRef(() => PaymentRequestsNotificationService)) private readonly notificationService: PaymentRequestsNotificationService,
-        private readonly followUpService: FollowUpService,
+        private readonly followUpService: FollowUpService
     ) {
         this.logger = this.appLogger.withContext(ChequeService.name);
     }
 
     private isDdCreated(linkedDdStatus: string | null | undefined): boolean {
-        return !!linkedDdStatus &&
-            linkedDdStatus !== DD_STATUSES.PENDING &&
-            linkedDdStatus !== DD_STATUSES.ACCOUNTS_FORM_REJECTED;
+        return !!linkedDdStatus && linkedDdStatus !== DD_STATUSES.PENDING && linkedDdStatus !== DD_STATUSES.ACCOUNTS_FORM_REJECTED;
     }
 
     private deriveChequeStatus(status: string | null): string {
         if (status === CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED) {
-            return 'Cheque Created';
+            return "Cheque Created";
         }
         const map: Record<string, string> = {
-            [CHEQUE_STATUSES.PENDING]: 'Pending',
-            [CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED]: 'Cheque Rejected',
-            [CHEQUE_STATUSES.FOLLOWUP_INITIATED]: 'Followup Initiated',
-            [CHEQUE_STATUSES.STOP_REQUESTED]: 'Cheque Stopped via Bank',
-            [CHEQUE_STATUSES.DEPOSITED_IN_BANK]: 'Deposited in Bank',
-            [CHEQUE_STATUSES.PAID_VIA_BANK_TRANSFER]: 'Paid via Bank Transfer',
-            [CHEQUE_STATUSES.CANCELLED_TORN]: 'Returned/Cancelled/Torn by Party',
+            [CHEQUE_STATUSES.PENDING]: "Pending",
+            [CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED]: "Cheque Rejected",
+            [CHEQUE_STATUSES.FOLLOWUP_INITIATED]: "Followup Initiated",
+            [CHEQUE_STATUSES.STOP_REQUESTED]: "Cheque Stopped via Bank",
+            [CHEQUE_STATUSES.DEPOSITED_IN_BANK]: "Deposited in Bank",
+            [CHEQUE_STATUSES.PAID_VIA_BANK_TRANSFER]: "Paid via Bank Transfer",
+            [CHEQUE_STATUSES.CANCELLED_TORN]: "Returned/Cancelled/Torn by Party",
         };
-        return map[status as string] || status || 'Pending';
+        return map[status as string] || status || "Pending";
     }
 
     private deriveExpiryStatus(dueDate: Date | null, chequeReason: string | null, status: string | null, linkedDdStatus?: string | null): string | null {
         const isAccepted = status === CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED;
-        if (isAccepted && chequeReason === 'DD') return this.isDdCreated(linkedDdStatus) ? 'DD Created' : 'DD Requested';
-        if (isAccepted && chequeReason === 'FDR') return 'FDR Created';
-        if (!dueDate) return 'No date';
+        if (isAccepted && chequeReason === "DD") return this.isDdCreated(linkedDdStatus) ? "DD Created" : "DD Requested";
+        if (isAccepted && chequeReason === "FDR") return "FDR Created";
+        if (!dueDate) return "No date";
         const expiryDate = new Date(dueDate.getTime() + 3 * 30 * 24 * 60 * 60 * 1000);
-        return expiryDate < new Date() ? 'Expired' : 'Valid';
+        return expiryDate < new Date() ? "Expired" : "Valid";
     }
 
     private getNotExpiredCondition() {
-        return or(
-            isNull(instrumentChequeDetails.dueDate),
-            sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' >= CURRENT_DATE`
-        );
+        return or(isNull(instrumentChequeDetails.dueDate), sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' >= CURRENT_DATE`);
     }
 
     private getExpiredConditionSQL() {
-        return and(
-            isNotNull(instrumentChequeDetails.dueDate),
-            sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' < CURRENT_DATE`
-        );
+        return and(isNotNull(instrumentChequeDetails.dueDate), sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' < CURRENT_DATE`);
     }
 
     private buildChequeDashboardConditions(tab?: string) {
-        const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'Cheque'),
-            eq(paymentInstruments.isActive, true),
-        ];
+        const conditions: any[] = [eq(paymentInstruments.instrumentType, "Cheque"), eq(paymentInstruments.isActive, true)];
 
-        if (tab === 'cheque-pending') {
-            conditions.push(
-                eq(paymentInstruments.action, 0),
-                eq(paymentInstruments.status, CHEQUE_STATUSES.PENDING),
-                this.getNotExpiredCondition(),
-            );
-        } else if (tab === 'cheque-payable') {
+        if (tab === "cheque-pending") {
+            conditions.push(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, CHEQUE_STATUSES.PENDING), this.getNotExpiredCondition());
+        } else if (tab === "cheque-payable") {
             conditions.push(
                 ne(paymentInstruments.action, 6), // not cancelled
                 eq(paymentInstruments.action, 1),
                 eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-                or(
-                    ilike(instrumentChequeDetails.chequeReason, '%Payable%'),
-                    ilike(instrumentChequeDetails.chequeReason, '%other_payment%')
-                ),
-                this.getNotExpiredCondition(),
+                or(ilike(instrumentChequeDetails.chequeReason, "%Payable%"), ilike(instrumentChequeDetails.chequeReason, "%other_payment%")),
+                this.getNotExpiredCondition()
             );
-        } else if (tab === 'cheque-paid-stop') {
+        } else if (tab === "cheque-paid-stop") {
             conditions.push(
                 inArray(paymentInstruments.action, [3, 4, 5]),
                 ne(paymentInstruments.action, 6), // not cancelled
-                this.getNotExpiredCondition(),
+                this.getNotExpiredCondition()
             );
-        } else if (tab === 'cheque-for-security') {
+        } else if (tab === "cheque-for-security") {
             conditions.push(
                 ne(paymentInstruments.action, 6), // not cancelled
-                inArray(instrumentChequeDetails.chequeReason, ['Security', 'SECURITY']),
+                inArray(instrumentChequeDetails.chequeReason, ["Security", "SECURITY"]),
                 eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-                this.getNotExpiredCondition(),
+                this.getNotExpiredCondition()
             );
-        } else if (tab === 'cheque-for-dd-fdr') {
+        } else if (tab === "cheque-for-dd-fdr") {
             conditions.push(
                 ne(paymentInstruments.action, 6), // not cancelled
-                inArray(instrumentChequeDetails.chequeReason, ['DD', 'FDR', 'EMD']),
+                inArray(instrumentChequeDetails.chequeReason, ["DD", "FDR", "EMD"]),
                 eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-                this.getNotExpiredCondition(),
+                this.getNotExpiredCondition()
             );
-        } else if (tab === 'rejected') {
-            conditions.push(
-                eq(paymentInstruments.action, 1),
-                eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED),
-                this.getNotExpiredCondition(),
-            );
-        } else if (tab === 'cancelled') {
-            conditions.push(
-                eq(paymentInstruments.action, 6),
-                this.getNotExpiredCondition(),
-            );
-        } else if (tab === 'expired') {
-            conditions.push(
-                this.getExpiredConditionSQL()
-            );
+        } else if (tab === "rejected") {
+            conditions.push(eq(paymentInstruments.action, 1), eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED), this.getNotExpiredCondition());
+        } else if (tab === "cancelled") {
+            conditions.push(eq(paymentInstruments.action, 6), this.getNotExpiredCondition());
+        } else if (tab === "expired") {
+            conditions.push(this.getExpiredConditionSQL());
         }
 
         return conditions;
@@ -152,10 +119,10 @@ export class ChequeService {
             page?: number;
             limit?: number;
             sortBy?: string;
-            sortOrder?: 'asc' | 'desc';
+            sortOrder?: "asc" | "desc";
             search?: string;
             teamId?: number;
-        },
+        }
     ): Promise<PaginatedResult<ChequeDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
@@ -174,18 +141,20 @@ export class ChequeService {
         // Search filter - search across all rendered columns
         if (searchTerm) {
             const searchStr = `%${searchTerm}%`;
-            conditions.push(or(
-                ilike(tenderInfos.tenderName, searchStr),
-                ilike(tenderInfos.tenderNo, searchStr),
-                ilike(instrumentChequeDetails.chequeNo, searchStr),
-                ilike(instrumentChequeDetails.chequeReason, searchStr),
-                ilike(paymentInstruments.favouring, searchStr),
-                ilike(sql`${paymentInstruments.amount}::text`, searchStr),
-                ilike(sql`${instrumentChequeDetails.chequeDate}::text`, searchStr),
-                ilike(sql`${tenderInfos.dueDate}::text`, searchStr),
-                ilike(sql`${instrumentChequeDetails.dueDate}::text`, searchStr),
-                ilike(paymentInstruments.status, searchStr),
-            ));
+            conditions.push(
+                or(
+                    ilike(tenderInfos.tenderName, searchStr),
+                    ilike(tenderInfos.tenderNo, searchStr),
+                    ilike(instrumentChequeDetails.chequeNo, searchStr),
+                    ilike(instrumentChequeDetails.chequeReason, searchStr),
+                    ilike(paymentInstruments.favouring, searchStr),
+                    ilike(sql`${paymentInstruments.amount}::text`, searchStr),
+                    ilike(sql`${instrumentChequeDetails.chequeDate}::text`, searchStr),
+                    ilike(sql`${tenderInfos.dueDate}::text`, searchStr),
+                    ilike(sql`${instrumentChequeDetails.dueDate}::text`, searchStr),
+                    ilike(paymentInstruments.status, searchStr)
+                )
+            );
         }
 
         const whereClause = and(...conditions);
@@ -193,15 +162,15 @@ export class ChequeService {
         // Build order clause
         let orderClause: any = desc(paymentInstruments.createdAt);
         if (options?.sortBy) {
-            const direction = options.sortOrder === 'desc' ? desc : asc;
+            const direction = options.sortOrder === "desc" ? desc : asc;
             switch (options.sortBy) {
-                case 'date':
+                case "date":
                     orderClause = direction(instrumentChequeDetails.chequeDate);
                     break;
-                case 'chequeNo':
+                case "chequeNo":
                     orderClause = direction(instrumentChequeDetails.chequeNo);
                     break;
-                case 'amount':
+                case "amount":
                     orderClause = direction(paymentInstruments.amount);
                     break;
                 default:
@@ -252,14 +221,13 @@ export class ChequeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id));
         if (teamId) {
-            countQueryBuilder = countQueryBuilder
-                .leftJoin(this.requestedByUser, eq(this.requestedByUser.id, paymentRequests.requestedBy));
+            countQueryBuilder = countQueryBuilder.leftJoin(this.requestedByUser, eq(this.requestedByUser.id, paymentRequests.requestedBy));
         }
         const [countResult] = await countQueryBuilder.where(whereClause);
 
         const total = Number(countResult?.count || 0);
 
-        const data: ChequeDashboardRow[] = rows.map((row) => ({
+        const data: ChequeDashboardRow[] = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -286,7 +254,7 @@ export class ChequeService {
         tab?: string,
         options?: {
             teamId?: number;
-        },
+        }
     ): Promise<{ data: any[] }> {
         const conditions = this.buildChequeDashboardConditions(tab);
 
@@ -332,7 +300,7 @@ export class ChequeService {
             .where(whereClause)
             .orderBy(desc(paymentInstruments.createdAt));
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -361,85 +329,56 @@ export class ChequeService {
     }
 
     async getDashboardCounts(): Promise<ChequeDashboardCounts> {
-        const baseWhere = and(
-            eq(paymentInstruments.instrumentType, 'Cheque'),
-            eq(paymentInstruments.isActive, true),
-        );
+        const baseWhere = and(eq(paymentInstruments.instrumentType, "Cheque"), eq(paymentInstruments.isActive, true));
 
-        const notExpired = or(
-            isNull(instrumentChequeDetails.dueDate),
-            sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' >= CURRENT_DATE`,
-        );
+        const notExpired = or(isNull(instrumentChequeDetails.dueDate), sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' >= CURRENT_DATE`);
 
-        const expiredFilter = and(
-            isNotNull(instrumentChequeDetails.dueDate),
-            sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' < CURRENT_DATE`,
-        );
+        const expiredFilter = and(isNotNull(instrumentChequeDetails.dueDate), sql`${instrumentChequeDetails.dueDate} + INTERVAL '3 months' < CURRENT_DATE`);
 
-        const chequePendingFilter = and(
-            eq(paymentInstruments.action, 0),
-            eq(paymentInstruments.status, CHEQUE_STATUSES.PENDING),
-            notExpired,
-        );
+        const chequePendingFilter = and(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, CHEQUE_STATUSES.PENDING), notExpired);
 
         const chequePayableFilter = and(
             ne(paymentInstruments.action, 6),
             eq(paymentInstruments.action, 1),
             eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-            or(
-                ilike(instrumentChequeDetails.chequeReason, '%Payable%'),
-                ilike(instrumentChequeDetails.chequeReason, '%other_payment%'),
-            ),
-            notExpired,
+            or(ilike(instrumentChequeDetails.chequeReason, "%Payable%"), ilike(instrumentChequeDetails.chequeReason, "%other_payment%")),
+            notExpired
         );
 
-        const chequePaidStopFilter = and(
-            inArray(paymentInstruments.action, [3, 4, 5]),
-            ne(paymentInstruments.action, 6),
-            notExpired,
-        );
+        const chequePaidStopFilter = and(inArray(paymentInstruments.action, [3, 4, 5]), ne(paymentInstruments.action, 6), notExpired);
 
         const chequeForSecurityFilter = and(
             ne(paymentInstruments.action, 6),
-            inArray(instrumentChequeDetails.chequeReason, ['Security', 'SECURITY']),
+            inArray(instrumentChequeDetails.chequeReason, ["Security", "SECURITY"]),
             eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-            notExpired,
+            notExpired
         );
 
         const chequeForDdFdrFilter = and(
             ne(paymentInstruments.action, 6),
-            inArray(instrumentChequeDetails.chequeReason, ['DD', 'FDR', 'EMD']),
+            inArray(instrumentChequeDetails.chequeReason, ["DD", "FDR", "EMD"]),
             eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED),
-            notExpired,
+            notExpired
         );
 
-        const rejectedFilter = and(
-            eq(paymentInstruments.action, 1),
-            eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED),
-            notExpired,
-        );
+        const rejectedFilter = and(eq(paymentInstruments.action, 1), eq(paymentInstruments.status, CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED), notExpired);
 
-        const cancelledFilter = and(
-            eq(paymentInstruments.action, 6),
-            notExpired,
-        );
+        const cancelledFilter = and(eq(paymentInstruments.action, 6), notExpired);
 
-        const [counts] = await this.db.select({
-            chequePending: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePendingFilter})`,
-            chequePayable: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePayableFilter})`,
-            chequePaidStop: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePaidStopFilter})`,
-            chequeForSecurity: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequeForSecurityFilter})`,
-            chequeForDdFdr: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequeForDdFdrFilter})`,
-            rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
-            cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
-            expired: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${expiredFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                chequePending: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePendingFilter})`,
+                chequePayable: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePayableFilter})`,
+                chequePaidStop: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequePaidStopFilter})`,
+                chequeForSecurity: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequeForSecurityFilter})`,
+                chequeForDdFdr: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${chequeForDdFdrFilter})`,
+                rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
+                cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
+                expired: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${expiredFilter})`,
+            })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
-            .leftJoin(
-                instrumentChequeDetails,
-                eq(instrumentChequeDetails.instrumentId, paymentInstruments.id),
-            )
+            .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .where(baseWhere);
 
         const chequePending = Number(counts?.chequePending ?? 0);
@@ -452,51 +391,42 @@ export class ChequeService {
         const expired = Number(counts?.expired ?? 0);
 
         return {
-            'cheque-pending': chequePending,
-            'cheque-payable': chequePayable,
-            'cheque-paid-stop': chequePaidStop,
-            'cheque-for-security': chequeForSecurity,
-            'cheque-for-dd-fdr': chequeForDdFdr,
+            "cheque-pending": chequePending,
+            "cheque-payable": chequePayable,
+            "cheque-paid-stop": chequePaidStop,
+            "cheque-for-security": chequeForSecurity,
+            "cheque-for-dd-fdr": chequeForDdFdr,
             rejected,
             cancelled,
             expired,
-            total: chequePending + chequePayable + chequePaidStop +
-                chequeForSecurity + chequeForDdFdr + rejected + cancelled + expired,
+            total: chequePending + chequePayable + chequePaidStop + chequeForSecurity + chequeForDdFdr + rejected + cancelled + expired,
         };
     }
 
     private mapActionToNumber(action: string): number {
         const actionMap: Record<string, number> = {
-            'accounts-form': 1,
-            'initiate-followup': 2,
-            'stop-cheque': 3,
-            'paid-via-bank-transfer': 4,
-            'deposited-in-bank': 5,
-            'cancelled-torn': 6,
+            "accounts-form": 1,
+            "initiate-followup": 2,
+            "stop-cheque": 3,
+            "paid-via-bank-transfer": 4,
+            "deposited-in-bank": 5,
+            "cancelled-torn": 6,
         };
         return actionMap[action] || 1;
     }
 
-    async updateAction(
-        instrumentId: number,
-        body: any,
-        user: any,
-    ) {
+    async updateAction(instrumentId: number, body: any, user: any) {
         this.logger.debug("Printing the id ", instrumentId);
         this.logger.debug("Printing the body of action update", body);
 
-        const [instrument] = await this.db
-            .select()
-            .from(paymentInstruments)
-            .where(eq(paymentInstruments.id, instrumentId))
-            .limit(1);
+        const [instrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, instrumentId)).limit(1);
 
         if (!instrument) {
             throw new NotFoundException(`Instrument ${instrumentId} not found`);
         }
 
-        if (instrument.instrumentType !== 'Cheque') {
-            throw new BadRequestException('Instrument is not a Cheque');
+        if (instrument.instrumentType !== "Cheque") {
+            throw new BadRequestException("Instrument is not a Cheque");
         }
 
         const actionNumber = this.mapActionToNumber(body.action);
@@ -505,7 +435,7 @@ export class ChequeService {
         const getFilePathFromBody = (fieldname: string, body: any): string | null => {
             const val = body[fieldname];
             if (!val) return null;
-            if (typeof val === 'string') return val;
+            if (typeof val === "string") return val;
             return null;
         };
 
@@ -514,43 +444,40 @@ export class ChequeService {
             updatedAt: new Date(),
         };
 
-        if (body.action === 'accounts-form') {
-            if (body.cheque_req === 'Accepted') {
+        if (body.action === "accounts-form") {
+            if (body.cheque_req === "Accepted") {
                 updateData.status = CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED;
-            } else if (body.cheque_req === 'Rejected') {
+            } else if (body.cheque_req === "Rejected") {
                 updateData.status = CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED;
                 updateData.rejectionReason = body.reason_req || null;
             }
-        } else if (body.action === 'initiate-followup') {
+        } else if (body.action === "initiate-followup") {
             updateData.status = CHEQUE_STATUSES.FOLLOWUP_INITIATED;
-        } else if (body.action === 'stop-cheque') {
+        } else if (body.action === "stop-cheque") {
             updateData.status = CHEQUE_STATUSES.STOP_REQUESTED;
-        } else if (body.action === 'paid-via-bank-transfer') {
+        } else if (body.action === "paid-via-bank-transfer") {
             updateData.status = CHEQUE_STATUSES.PAID_VIA_BANK_TRANSFER;
             if (body.transfer_date) updateData.transferDate = body.transfer_date;
             if (body.utr) updateData.utr = body.utr;
-        } else if (body.action === 'deposited-in-bank') {
+        } else if (body.action === "deposited-in-bank") {
             updateData.status = CHEQUE_STATUSES.DEPOSITED_IN_BANK;
-        } else if (body.action === 'cancelled-torn') {
+        } else if (body.action === "cancelled-torn") {
             updateData.status = CHEQUE_STATUSES.CANCELLED_TORN;
         }
 
-        await this.db
-            .update(paymentInstruments)
-            .set(updateData)
-            .where(eq(paymentInstruments.id, instrumentId));
+        await this.db.update(paymentInstruments).set(updateData).where(eq(paymentInstruments.id, instrumentId));
 
         const chequeDetailsUpdate: any = {};
-        if (body.action === 'accounts-form') {
+        if (body.action === "accounts-form") {
             if (body.cheque_no) chequeDetailsUpdate.chequeNo = body.cheque_no;
             if (body.due_date) chequeDetailsUpdate.dueDate = body.due_date;
 
-            if (Object.prototype.hasOwnProperty.call(body, 'receiving_cheque_handed_over')) {
-                chequeDetailsUpdate.handover = getFilePathFromBody('receiving_cheque_handed_over', body);
+            if (Object.prototype.hasOwnProperty.call(body, "receiving_cheque_handed_over")) {
+                chequeDetailsUpdate.handover = getFilePathFromBody("receiving_cheque_handed_over", body);
             }
 
-            if (Object.prototype.hasOwnProperty.call(body, 'positive_pay_confirmation')) {
-                chequeDetailsUpdate.confirmation = getFilePathFromBody('positive_pay_confirmation', body);
+            if (Object.prototype.hasOwnProperty.call(body, "positive_pay_confirmation")) {
+                chequeDetailsUpdate.confirmation = getFilePathFromBody("positive_pay_confirmation", body);
             }
 
             if (body.remarks) {
@@ -565,12 +492,12 @@ export class ChequeService {
             const chequeImages = body.cheque_images;
             if (chequeImages) {
                 if (Array.isArray(chequeImages)) {
-                    chequeDetailsUpdate.chequeImagePath = chequeImages.join(',');
-                } else if (typeof chequeImages === 'string') {
+                    chequeDetailsUpdate.chequeImagePath = chequeImages.join(",");
+                } else if (typeof chequeImages === "string") {
                     try {
                         const parsed = JSON.parse(chequeImages);
                         if (Array.isArray(parsed)) {
-                            chequeDetailsUpdate.chequeImagePath = parsed.join(',');
+                            chequeDetailsUpdate.chequeImagePath = parsed.join(",");
                         } else {
                             chequeDetailsUpdate.chequeImagePath = chequeImages;
                         }
@@ -579,22 +506,22 @@ export class ChequeService {
                     }
                 }
             }
-        } else if (body.action === 'stop-cheque') {
+        } else if (body.action === "stop-cheque") {
             if (body.stop_reason_text) chequeDetailsUpdate.stopReasonText = body.stop_reason_text;
 
-            const proofImagePath = getFilePathFromBody('proof_image', body);
+            const proofImagePath = getFilePathFromBody("proof_image", body);
             if (proofImagePath) {
                 chequeDetailsUpdate.proofImage = proofImagePath;
             }
-        } else if (body.action === 'paid-via-bank-transfer') {
+        } else if (body.action === "paid-via-bank-transfer") {
             if (body.transfer_date) chequeDetailsUpdate.transferDate = body.transfer_date;
             if (body.utr) chequeDetailsUpdate.reference = body.utr;
             if (body.amount) chequeDetailsUpdate.amount = body.amount;
-        } else if (body.action === 'deposited-in-bank') {
+        } else if (body.action === "deposited-in-bank") {
             if (body.bt_transfer_date) chequeDetailsUpdate.btTransferDate = body.bt_transfer_date;
             if (body.reference) chequeDetailsUpdate.reference = body.reference;
-        } else if (body.action === 'cancelled-torn') {
-            const cancelledImagePath = getFilePathFromBody('cancelled_image_path', body);
+        } else if (body.action === "cancelled-torn") {
+            const cancelledImagePath = getFilePathFromBody("cancelled_image_path", body);
             if (cancelledImagePath) {
                 chequeDetailsUpdate.cancelledImagePath = cancelledImagePath;
             }
@@ -610,39 +537,25 @@ export class ChequeService {
                 .limit(1);
 
             if (existing) {
-                await this.db
-                    .update(instrumentChequeDetails)
-                    .set(chequeDetailsUpdate)
-                    .where(eq(instrumentChequeDetails.instrumentId, instrumentId));
+                await this.db.update(instrumentChequeDetails).set(chequeDetailsUpdate).where(eq(instrumentChequeDetails.instrumentId, instrumentId));
             } else {
-                await this.db
-                    .insert(instrumentChequeDetails)
-                    .values({
-                        instrumentId,
-                        ...chequeDetailsUpdate,
-                    });
+                await this.db.insert(instrumentChequeDetails).values({
+                    instrumentId,
+                    ...chequeDetailsUpdate,
+                });
             }
         }
 
         // Send emails after cheque action accounts-form
-        if (body.action === 'accounts-form') {
+        if (body.action === "accounts-form") {
             this.logger.debug(`Email trigger condition met for cheque ${instrumentId}`);
             try {
-                const [chequeDetails] = await this.db
-                    .select()
-                    .from(instrumentChequeDetails)
-                    .where(eq(instrumentChequeDetails.instrumentId, instrumentId))
-                    .limit(1);
+                const [chequeDetails] = await this.db.select().from(instrumentChequeDetails).where(eq(instrumentChequeDetails.instrumentId, instrumentId)).limit(1);
 
                 this.logger.debug(`Cheque details for ${instrumentId}: linkedDdId=${chequeDetails?.linkedDdId}, linkedFdrId=${chequeDetails?.linkedFdrId}`);
 
-                if (body.cheque_req === 'Rejected') {
-                    await this.notificationService.sendChequeCreatedMail(
-                        instrumentId,
-                        'Rejected',
-                        body.reason_req || '',
-                        user.id,
-                    );
+                if (body.cheque_req === "Rejected") {
+                    await this.notificationService.sendChequeCreatedMail(instrumentId, "Rejected", body.reason_req || "", user.id);
                     this.logger.log(`Cheque rejection mail sent for cheque ${instrumentId}`);
 
                     if (chequeDetails?.linkedDdId) {
@@ -650,14 +563,14 @@ export class ChequeService {
                             .update(paymentInstruments)
                             .set({
                                 status: DD_STATUSES.ACCOUNTS_FORM_REJECTED,
-                                rejectionReason: body.reason_req || 'Linked Cheque was rejected',
+                                rejectionReason: body.reason_req || "Linked Cheque was rejected",
                                 updatedAt: new Date(),
                             })
                             .where(eq(paymentInstruments.id, chequeDetails.linkedDdId));
                         this.logger.log(`Auto-rejected DD instrument ${chequeDetails.linkedDdId} due to cheque ${instrumentId} rejection`);
 
                         // Send DD rejection email
-                        const ddBody = { dd_req: 'Rejected', reason_req: body.reason_req || 'Linked Cheque was rejected' };
+                        const ddBody = { dd_req: "Rejected", reason_req: body.reason_req || "Linked Cheque was rejected" };
                         await this.notificationService.sendDdCreatedMail(chequeDetails.linkedDdId, ddBody, user);
                         this.logger.log(`DD rejection mail sent for instrument ${chequeDetails.linkedDdId}`);
                     }
@@ -667,93 +580,56 @@ export class ChequeService {
                             .update(paymentInstruments)
                             .set({
                                 status: FDR_STATUSES.ACCOUNTS_FORM_REJECTED,
-                                rejectionReason: body.reason_req || 'Linked Cheque was rejected',
+                                rejectionReason: body.reason_req || "Linked Cheque was rejected",
                                 updatedAt: new Date(),
                             })
                             .where(eq(paymentInstruments.id, chequeDetails.linkedFdrId));
                         this.logger.log(`Auto-rejected FDR instrument ${chequeDetails.linkedFdrId} due to cheque ${instrumentId} rejection`);
 
                         // Send FDR rejection email
-                        const fdrBody = { fdr_req: 'Rejected', reason_req: body.reason_req || 'Linked Cheque was rejected' };
+                        const fdrBody = { fdr_req: "Rejected", reason_req: body.reason_req || "Linked Cheque was rejected" };
                         await this.notificationService.sendFdrCreatedMail(chequeDetails.linkedFdrId, fdrBody, user);
                         this.logger.log(`FDR rejection mail sent for instrument ${chequeDetails.linkedFdrId}`);
                     }
-                } else if (body.cheque_req === 'Accepted') {
+                } else if (body.cheque_req === "Accepted") {
                     if (chequeDetails?.linkedDdId) {
-                        const [ddInstrument] = await this.db
-                            .select()
-                            .from(paymentInstruments)
-                            .where(eq(paymentInstruments.id, chequeDetails.linkedDdId))
-                            .limit(1);
-                            
+                        const [ddInstrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, chequeDetails.linkedDdId)).limit(1);
+
                         if (ddInstrument) {
                             const requestId = ddInstrument.requestId;
-                            const [request] = await this.db
-                                .select()
-                                .from(paymentRequests)
-                                .where(eq(paymentRequests.id, requestId))
-                                .limit(1);
+                            const [request] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, requestId)).limit(1);
                             const tenderId = request?.tenderId || 0;
 
-                            const result = await this.notificationService.sendDdMailAfterChequeAction(
-                                instrument,
-                                chequeDetails,
-                                ddInstrument.id,
-                                tenderId,
-                                requestId,
-                            );
+                            const result = await this.notificationService.sendDdMailAfterChequeAction(instrument, chequeDetails, ddInstrument.id, tenderId, requestId);
 
                             if (result?.success) {
                                 this.logger.log(`DD mail sent after cheque action for cheque ${instrumentId}, DD instrument ${ddInstrument.id}`);
                             } else {
-                                this.logger.warn(`DD mail not sent for cheque ${instrumentId} (DD instrument ${ddInstrument.id}): ${result?.success || 'unknown'}`);
+                                this.logger.warn(`DD mail not sent for cheque ${instrumentId} (DD instrument ${ddInstrument.id}): ${result?.success || "unknown"}`);
                             }
                         }
                     } else if (chequeDetails?.linkedFdrId) {
-                        const [fdrDetail] = await this.db
-                            .select()
-                            .from(instrumentFdrDetails)
-                            .where(eq(instrumentFdrDetails.id, chequeDetails.linkedFdrId))
-                            .limit(1);
+                        const [fdrDetail] = await this.db.select().from(instrumentFdrDetails).where(eq(instrumentFdrDetails.id, chequeDetails.linkedFdrId)).limit(1);
 
                         if (fdrDetail) {
-                            const [fdrInstrument] = await this.db
-                                .select()
-                                .from(paymentInstruments)
-                                .where(eq(paymentInstruments.id, fdrDetail.instrumentId))
-                                .limit(1);
+                            const [fdrInstrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, fdrDetail.instrumentId)).limit(1);
 
                             if (fdrInstrument) {
                                 const requestId = fdrInstrument.requestId;
-                                const [request] = await this.db
-                                    .select()
-                                    .from(paymentRequests)
-                                    .where(eq(paymentRequests.id, requestId))
-                                    .limit(1);
+                                const [request] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, requestId)).limit(1);
                                 const tenderId = request?.tenderId || 0;
 
-                                const result = await this.notificationService.sendFdrMailAfterChequeAction(
-                                    instrument,
-                                    chequeDetails,
-                                    fdrInstrument.id,
-                                    tenderId,
-                                    requestId,
-                                );
+                                const result = await this.notificationService.sendFdrMailAfterChequeAction(instrument, chequeDetails, fdrInstrument.id, tenderId, requestId);
 
                                 if (result?.success) {
                                     this.logger.log(`FDR mail sent after cheque action for cheque ${instrumentId}, FDR instrument ${fdrInstrument.id}`);
                                 } else {
-                                    this.logger.warn(`FDR mail not sent for cheque ${instrumentId} (FDR instrument ${fdrInstrument.id}): ${result?.success || 'unknown'}`);
+                                    this.logger.warn(`FDR mail not sent for cheque ${instrumentId} (FDR instrument ${fdrInstrument.id}): ${result?.success || "unknown"}`);
                                 }
                             }
                         }
                     } else {
-                        await this.notificationService.sendChequeCreatedMail(
-                            instrumentId,
-                            'Accepted',
-                            undefined,
-                            user.id,
-                        );
+                        await this.notificationService.sendChequeCreatedMail(instrumentId, "Accepted", undefined, user.id);
 
                         this.logger.log(`Cheque created mail triggered after cheque action for cheque ${instrumentId}`);
                     }
@@ -763,23 +639,23 @@ export class ChequeService {
             }
         }
 
-        if (body.action === 'initiate-followup' && body.emailBody) {
+        if (body.action === "initiate-followup" && body.emailBody) {
             try {
                 let contacts: any[] = [];
                 if (body.contacts) {
                     if (Array.isArray(body.contacts)) {
                         contacts = body.contacts;
-                    } else if (typeof body.contacts === 'string') {
+                    } else if (typeof body.contacts === "string") {
                         try {
                             contacts = JSON.parse(body.contacts);
                         } catch {
-                            this.logger.warn('Failed to parse contacts string', body.contacts);
+                            this.logger.warn("Failed to parse contacts string", body.contacts);
                         }
                     }
                 }
                 const followupDto: CreateFollowUpDto = {
-                    area: 'Accounts',
-                    partyName: body.organisation_name || 'Unknown',
+                    area: "Accounts",
+                    partyName: body.organisation_name || "Unknown",
                     details: body.emailBody,
                     contacts: contacts.map((c: any) => ({
                         name: c.name,
@@ -790,12 +666,12 @@ export class ChequeService {
                     frequency: body.frequency || null,
                     startFrom: body.followup_start_date || undefined,
                     emdId: instrumentId,
-                    followupFor: 'Cheque Followup',
+                    followupFor: "Cheque Followup",
                     assignedToId: null,
                     createdById: null,
                     amount: instrument.amount ? Number(instrument.amount) : 0,
                     attachments: body.attachments || [],
-                    followUpHistory: []
+                    followUpHistory: [],
                 };
                 await this.followUpService.create(followupDto, user.id || user.sub);
             } catch (error) {
@@ -900,11 +776,7 @@ export class ChequeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentRequests.id, id),
-                eq(paymentInstruments.instrumentType, 'Cheque'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentRequests.id, id), eq(paymentInstruments.instrumentType, "Cheque"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -1034,11 +906,7 @@ export class ChequeService {
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentInstruments.id, id),
-                eq(paymentInstruments.instrumentType, 'Cheque'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentInstruments.id, id), eq(paymentInstruments.instrumentType, "Cheque"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -1118,10 +986,7 @@ export class ChequeService {
                 createdAt: followUps.createdAt,
             })
             .from(followUps)
-            .where(and(
-                eq(followUps.emdId, instrumentId),
-                isNull(followUps.deletedAt)
-            ))
+            .where(and(eq(followUps.emdId, instrumentId), isNull(followUps.deletedAt)))
             .orderBy(desc(followUps.createdAt))
             .limit(1);
 

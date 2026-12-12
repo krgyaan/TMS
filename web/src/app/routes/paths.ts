@@ -34,7 +34,6 @@ export const paths = {
         tenderCosts: "/system-health/tender-costs",
     },
 
-
     training: {
         root: "/training",
         // Add future nested training paths here
@@ -74,8 +73,7 @@ export const paths = {
         emdsTenderFeesEdit: (id: number | string) => `/tendering/emds-tenderfees/${id}/edit`,
         emdsTenderFeesView: (tenderId: number | string) => `/tendering/emds-tenderfees/${tenderId}`,
         emdsTenderFeesFollowUp: (id: number | string) => `/tendering/emds-tenderfees/follow-up/${id}`,
-        emdsSuretyBondDocuments: (instrumentId: number | string) =>
-            `/tendering/emds-tenderfees/surety-bond-documents/${instrumentId}`,
+        emdsSuretyBondDocuments: (instrumentId: number | string) => `/tendering/emds-tenderfees/surety-bond-documents/${instrumentId}`,
         checklists: "/tendering/document-checklists",
         documentChecklistCreate: (tenderId: number | string) => `/tendering/document-checklists/create/${tenderId}`,
         documentChecklistEdit: (tenderId: number | string) => `/tendering/document-checklists/edit/${tenderId}`,
@@ -154,7 +152,7 @@ export const paths = {
         projectListPage: "/operations/project-dashboard",
         projectListApi: "/projects/list",
         biRequests: "/operations/bi-requests",
-        projectDashboard: (id?: number) => id ? `/operations/project-dashboard/${id}` : "/operations/project-dashboard",
+        projectDashboard: (id?: number) => (id ? `/operations/project-dashboard/${id}` : "/operations/project-dashboard"),
         projectShowPage: (id: number) => `/operations/project-dashboard/show/${id}`,
         projectRfqs: "/operations/project-rfqs",
         projectRfqCreate: (projectId: number) => `/operations/project-rfqs/project/${projectId}/create`,
@@ -173,28 +171,22 @@ export const paths = {
         vendorWoPdfVersions: (woId: number, projectId: number) => `/operations/project-dashboard/${projectId}/vendor-work-order/${woId}/pdf-versions`,
 
         raiseProjectPurchaseInvoiceForm: (projectId: number, poId?: number) =>
-            `/operations/project-dashboard/${projectId}/project-purchase-invoice/create${poId ? `?poId=${poId}` : ''}`,
+            `/operations/project-dashboard/${projectId}/project-purchase-invoice/create${poId ? `?poId=${poId}` : ""}`,
         raiseVendorWoInvoiceForm: (projectId: number, vwoId?: number) =>
-            `/operations/project-dashboard/${projectId}/project-purchase-invoice/create${vwoId ? `?vwoId=${vwoId}` : ''}`,
+            `/operations/project-dashboard/${projectId}/project-purchase-invoice/create${vwoId ? `?vwoId=${vwoId}` : ""}`,
         editProjectPurchaseInvoicePage: (piId: number, projectId: number) => `/operations/project-dashboard/${projectId}/project-purchase-invoice/${piId}/edit`,
-        raiseSaleInvoiceForm: (projectId: number) =>
-            `/operations/project-dashboard/${projectId}/sale-invoice/create`,
+        raiseSaleInvoiceForm: (projectId: number) => `/operations/project-dashboard/${projectId}/sale-invoice/create`,
         saleInvoices: "/operations/sale-invoices",
         viewSaleInvoice: (siId: number) => `/operations/sale-invoices/${siId}`,
         raiseProjectPaymentRequestForm: (projectId: number, poId?: number, vwoId?: number) =>
-            `/operations/project-dashboard/${projectId}/project-payment-request/create${poId ? `?poId=${poId}` : vwoId ? `?vwoId=${vwoId}` : ''}`,
+            `/operations/project-dashboard/${projectId}/project-payment-request/create${poId ? `?poId=${poId}` : vwoId ? `?vwoId=${vwoId}` : ""}`,
         editProjectPaymentRequestPage: (prId: number, projectId: number) => `/operations/project-dashboard/${projectId}/project-payment-request/${prId}/edit`,
         raiseProjectInsuranceForm: (projectId: number) => `/operations/project-dashboard/${projectId}/insurance/create`,
-        raiseProjectInsuranceRenewalForm: (projectId: number, policyId: number) =>
-            `/operations/project-dashboard/${projectId}/insurance/create?policyId=${policyId}`,
-        biRequestBgCreate: (projectId: number) =>
-            `/operations/project-dashboard/${projectId}/bi-request/bank-guarantee/create`,
-        biRequestFdrCreate: (projectId: number) =>
-            `/operations/project-dashboard/${projectId}/bi-request/fdr/create`,
-        biRequestDdCreate: (projectId: number) =>
-            `/operations/project-dashboard/${projectId}/bi-request/demand-draft/create`,
-        biRequestView: (projectId: number, requestId: number) =>
-            `/operations/project-dashboard/${projectId}/bi-request/${requestId}`,
+        raiseProjectInsuranceRenewalForm: (projectId: number, policyId: number) => `/operations/project-dashboard/${projectId}/insurance/create?policyId=${policyId}`,
+        biRequestBgCreate: (projectId: number) => `/operations/project-dashboard/${projectId}/bi-request/bank-guarantee/create`,
+        biRequestFdrCreate: (projectId: number) => `/operations/project-dashboard/${projectId}/bi-request/fdr/create`,
+        biRequestDdCreate: (projectId: number) => `/operations/project-dashboard/${projectId}/bi-request/demand-draft/create`,
+        biRequestView: (projectId: number, requestId: number) => `/operations/project-dashboard/${projectId}/bi-request/${requestId}`,
         paymentRequests: "/operations/payment-requests",
     },
 
@@ -289,8 +281,8 @@ export const paths = {
         loanAdvancesEdit: (id: number) => `/accounts/loan-advances/${id}/edit`,
         loanAdvancesView: (id: number) => `/accounts/loan-advances/${id}`,
         loanEmiPayment: (id: number) => `/accounts/loan-advances/emis/${id}`,
-        loanTdsRecovery: (id: number) =>`/accounts/loan-advances/tds/${id}`,
-        loanClosure: (id: number) =>`/accounts/loan-advances/closure/${id}`,
+        loanTdsRecovery: (id: number) => `/accounts/loan-advances/tds/${id}`,
+        loanClosure: (id: number) => `/accounts/loan-advances/closure/${id}`,
         insurance: "/accounts/insurance",
         insuranceCreate: "/accounts/insurance/create",
         insuranceEdit: (id: number) => `/accounts/insurance/${id}/edit`,
@@ -309,7 +301,7 @@ export const paths = {
 
         taskChecklistsEdit: (id: number) => `/accounts/task-checklists/${id}/edit`,
         taskChecklistsView: (id: number) => `/accounts/task-checklists/${id}`,
-        taskChecklistsReport:(id: number) => `/accounts/task-checklists/${id}/report`,
+        taskChecklistsReport: (id: number) => `/accounts/task-checklists/${id}/report`,
 
         delegation: "/accounts/delegation",
         delegationAdd: "/accounts/delegation/add",
@@ -333,7 +325,6 @@ export const paths = {
         parties: "/accounts/parties",
     },
 
-    
     crm: {
         leads: "/crm/leads",
         leadCreate: "/crm/leads/create",
@@ -463,7 +454,7 @@ export const paths = {
         leadTypes_create: "/master/lead-types/create",
         leadTypes_edit: (id: number | string) => `/master/lead-types/${id}/edit`,
 
-        circulars : "/master/circular",
+        circulars: "/master/circular",
     },
 
     // ==================== SHARED ====================
@@ -521,11 +512,10 @@ export const paths = {
         employeeRegistration: "/hrms/employees/register",
         employeeProfile: (id: number | string) => `/hrms/employees/${id}`,
 
-        
         myAssets: "/hrms/assets/my",
-        
+
         dashboard: "/hrms/admin",
-        
+
         assetAdminDashboard: "/hrms/admin/assets",
         assignAsset: "/hrms/admin/assets/create",
         assetEdit: (id: number) => `/hrms/admin/assets/edit/${id}`,
@@ -549,7 +539,7 @@ export const paths = {
 
         officeInventory: "/hrms/office-inventory",
         recruitment: "/hrms/recruitment",
-        
+
         //================ onboarding  ==============================//
         onboardingDashboard: "/hrms/onboarding/dashboard",
         onboardingCandidate: (id: number | string) => `/hrms/onboarding/candidate/${id}`,
@@ -562,6 +552,6 @@ export const paths = {
         // =========================training =======================//
         trainingDashboard: "/hrms/training",
         uploadVideo: "/hrms/training/upload-video",
-        assignCourse: "/hrms/training/assign-course"
+        assignCourse: "/hrms/training/assign-course",
     },
 };

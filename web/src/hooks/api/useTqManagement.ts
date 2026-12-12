@@ -1,30 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
-import { tqManagementService } from '@/services/api/tq-management.service';
-import { toast } from 'sonner';
-import type { TabKey, TqManagementDashboardCounts, TqManagementFilters } from '@/modules/tendering/tq-management/helpers/tqManagement.types';
-import { handleQueryError } from '@/lib/react-query';
-import type { CreateTqReceivedDto } from '@/modules/tendering/tq-management/helpers/tqManagement.types';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
+import { tqManagementService } from "@/services/api/tq-management.service";
+import { toast } from "sonner";
+import type { TabKey, TqManagementDashboardCounts, TqManagementFilters } from "@/modules/tendering/tq-management/helpers/tqManagement.types";
+import { handleQueryError } from "@/lib/react-query";
+import type { CreateTqReceivedDto } from "@/modules/tendering/tq-management/helpers/tqManagement.types";
 
 export const tqManagementKey = {
-    all: ['tq-management'] as const,
-    lists: () => [...tqManagementKey.all, 'list'] as const,
-    detail: (id: number) => [...tqManagementKey.all, 'detail', id] as const,
-    byTender: (tenderId: number) => [...tqManagementKey.all, 'byTender', tenderId] as const,
-    items: (id: number) => [...tqManagementKey.all, 'items', id] as const,
-    dashboardCounts: () => [...tqManagementKey.all, 'dashboard-counts'] as const,
+    all: ["tq-management"] as const,
+    lists: () => [...tqManagementKey.all, "list"] as const,
+    detail: (id: number) => [...tqManagementKey.all, "detail", id] as const,
+    byTender: (tenderId: number) => [...tqManagementKey.all, "byTender", tenderId] as const,
+    items: (id: number) => [...tqManagementKey.all, "items", id] as const,
+    dashboardCounts: () => [...tqManagementKey.all, "dashboard-counts"] as const,
 };
 
-export const useTqManagement = (
-    tabKey?: TabKey,
-    filters?: TqManagementFilters,
-) => {
+export const useTqManagement = (tabKey?: TabKey, filters?: TqManagementFilters) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
 
     const effectiveFilters: TqManagementFilters | undefined = filters
         ? { ...filters, ...(teamIdParam !== undefined ? { teamId: teamIdParam } : {}) }
-        : (teamIdParam !== undefined ? { teamId: teamIdParam } as TqManagementFilters : undefined);
+        : teamIdParam !== undefined
+          ? ({ teamId: teamIdParam } as TqManagementFilters)
+          : undefined;
 
     const queryKeyFilters = {
         tabKey,
@@ -39,7 +38,7 @@ export const useTqManagement = (
         queryFn: async () => {
             return tqManagementService.getDashboard(tabKey, effectiveFilters);
         },
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
@@ -76,7 +75,7 @@ export const useCreateTqReceived = () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('TQ received successfully');
+            toast.success("TQ received successfully");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));
@@ -88,13 +87,12 @@ export const useUpdateTqReplied = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            tqManagementService.updateTqReplied(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => tqManagementService.updateTqReplied(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('TQ replied successfully');
+            toast.success("TQ replied successfully");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));
@@ -106,13 +104,12 @@ export const useUpdateTqMissed = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            tqManagementService.updateTqMissed(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => tqManagementService.updateTqMissed(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('TQ marked as missed');
+            toast.success("TQ marked as missed");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));
@@ -130,7 +127,7 @@ export const useMarkAsNoTq = () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('Marked as No TQ');
+            toast.success("Marked as No TQ");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));
@@ -147,7 +144,7 @@ export const useTqQualified = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('TQ marked as qualified');
+            toast.success("TQ marked as qualified");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));
@@ -159,13 +156,12 @@ export const useUpdateTqReceived = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            tqManagementService.updateTqReceived(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => tqManagementService.updateTqReceived(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: tqManagementKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: tqManagementKey.dashboardCounts() });
-            toast.success('TQ updated successfully');
+            toast.success("TQ updated successfully");
         },
         onError: (error: any) => {
             toast.error(handleQueryError(error));

@@ -1,13 +1,13 @@
-import { useParams } from 'react-router-dom';
-import CostingApprovalForm from './components/CostingApprovalForm';
-import { useCostingApprovalById } from '@/hooks/api/useCostingApprovals';
-import { useTender } from '@/hooks/api/useTenders';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { useParams } from "react-router-dom";
+import CostingApprovalForm from "./components/CostingApprovalForm";
+import { useCostingApprovalById } from "@/hooks/api/useCostingApprovals";
+import { useTender } from "@/hooks/api/useTenders";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 interface CostingApprovalActionPageProps {
-    mode: 'approve' | 'edit';
+    mode: "approve" | "edit";
 }
 
 export default function CostingApprovalActionPage({ mode }: CostingApprovalActionPageProps) {
@@ -15,9 +15,7 @@ export default function CostingApprovalActionPage({ mode }: CostingApprovalActio
     const sheetId = Number(id);
 
     const { data: costingSheet, isLoading, error } = useCostingApprovalById(sheetId);
-    const { data: tenderDetails, isLoading: tenderLoading } = useTender(
-        Number(costingSheet?.tenderId)
-    );
+    const { data: tenderDetails, isLoading: tenderLoading } = useTender(Number(costingSheet?.tenderId));
 
     if (isLoading || tenderLoading) return <Skeleton className="h-[800px]" />;
 
@@ -25,9 +23,7 @@ export default function CostingApprovalActionPage({ mode }: CostingApprovalActio
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    Failed to load costing data. You may not have permission to access this resource.
-                </AlertDescription>
+                <AlertDescription>Failed to load costing data. You may not have permission to access this resource.</AlertDescription>
             </Alert>
         );
     }
@@ -42,25 +38,17 @@ export default function CostingApprovalActionPage({ mode }: CostingApprovalActio
         rfqRequired: (tenderDetails as any).rfqRequired as string | null | undefined,
     };
 
-    if (mode === 'edit') {
-        const hasApproved = costingSheet.details?.some(d => d.status === 'Approved');
+    if (mode === "edit") {
+        const hasApproved = costingSheet.details?.some(d => d.status === "Approved");
         if (!hasApproved) {
             return (
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        No approved costing details found. You can only edit approved costings.
-                    </AlertDescription>
+                    <AlertDescription>No approved costing details found. You can only edit approved costings.</AlertDescription>
                 </Alert>
             );
         }
     }
 
-    return (
-        <CostingApprovalForm
-            costingSheet={costingSheet}
-            tenderDetails={tenderDetailProps}
-            mode={mode}
-        />
-    );
+    return <CostingApprovalForm costingSheet={costingSheet} tenderDetails={tenderDetailProps} mode={mode} />;
 }

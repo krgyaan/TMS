@@ -85,5 +85,4 @@ export const customerFormDefaultValues: CustomerFormValues = {
     issueFaced: "",
 };
 
-export const customerAttachmentUrl = (value?: string | null): string =>
-    value ? fileUploadService.getFileUrl(value) : "";
+export const customerAttachmentUrl = (value?: string | null): string => (value ? fileUploadService.getFileUrl(value) : "");

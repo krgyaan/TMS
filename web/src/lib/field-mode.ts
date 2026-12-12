@@ -31,9 +31,7 @@ const ALWAYS_ALLOWED_PATHS = ["/", "/profile"];
 
 export function isFieldPath(pathname: string): boolean {
     if (ALWAYS_ALLOWED_PATHS.includes(pathname)) return true;
-    return FIELD_PATH_PREFIXES.some(
-        prefix => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    );
+    return FIELD_PATH_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 /** Dashboard tiles shown in field mode — the five field pages, rendered
@@ -88,11 +86,10 @@ export const FIELD_DASHBOARD_TILES: FieldDashboardTile[] = [
     {
         title: "Purchase Orders",
         subtitle: "Manage purchase orders",
-        icon: Wallet,   
+        icon: Wallet,
         color: "text-green-600",
         bgColor: "bg-green-50 dark:bg-green-950/30",
         url: paths.operations.purchaseOrders,
         permission: "operations.purchase_orders",
-    }
-    
+    },
 ];

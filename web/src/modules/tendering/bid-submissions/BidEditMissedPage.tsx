@@ -1,13 +1,13 @@
-import { useParams } from 'react-router-dom';
-import MarkAsMissedForm from './components/MarkAsMissedForm';
-import { useTender } from '@/hooks/api/useTenders';
-import { useCostingSheetByTender } from '@/hooks/api/useCostingSheets';
-import { useBidSubmissionById } from '@/hooks/api/useBidSubmissions';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
+import { useParams } from "react-router-dom";
+import MarkAsMissedForm from "./components/MarkAsMissedForm";
+import { useTender } from "@/hooks/api/useTenders";
+import { useCostingSheetByTender } from "@/hooks/api/useCostingSheets";
+import { useBidSubmissionById } from "@/hooks/api/useBidSubmissions";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 export default function BidEditMissedPage() {
     const { id } = useParams<{ id: string }>();
@@ -18,25 +18,22 @@ export default function BidEditMissedPage() {
 
     if (bidLoading || tenderLoading || costingLoading) return <Skeleton className="h-[600px]" />;
 
-    if (!bidSubmission || !tenderDetails) return (
-        <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-                Bid submission not found.
-            </AlertDescription>
-            <Button variant="outline" onClick={() => navigate(-1)}>
-                Back
-            </Button>
-        </Alert>
-    );
-
-    if (bidSubmission.status !== 'Tender Missed') {
+    if (!bidSubmission || !tenderDetails)
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    This tender is not marked as missed. Only missed tenders can be edited here.
-                </AlertDescription>
+                <AlertDescription>Bid submission not found.</AlertDescription>
+                <Button variant="outline" onClick={() => navigate(-1)}>
+                    Back
+                </Button>
+            </Alert>
+        );
+
+    if (bidSubmission.status !== "Tender Missed") {
+        return (
+            <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>This tender is not marked as missed. Only missed tenders can be edited here.</AlertDescription>
                 <Button variant="outline" onClick={() => navigate(-1)}>
                     Back
                 </Button>

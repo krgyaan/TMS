@@ -1,12 +1,12 @@
-export type ChequeDashboardTab = 'cheque-pending' | 'cheque-payable' | 'cheque-paid-stop' | 'cheque-for-security' | 'cheque-for-dd-fdr' | 'rejected' | 'cancelled' | 'expired';
-export type ChequeExportTab = ChequeDashboardTab | 'all';
+export type ChequeDashboardTab = "cheque-pending" | "cheque-payable" | "cheque-paid-stop" | "cheque-for-security" | "cheque-for-dd-fdr" | "rejected" | "cancelled" | "expired";
+export type ChequeExportTab = ChequeDashboardTab | "all";
 
 export type ChequeDashboardFilters = {
     tab?: ChequeDashboardTab;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 };
@@ -33,11 +33,11 @@ export interface ChequeDashboardRow {
 }
 
 export interface ChequeDashboardCounts {
-    'cheque-pending': number;
-    'cheque-payable': number;
-    'cheque-paid-stop': number;
-    'cheque-for-security': number;
-    'cheque-for-dd-fdr': number;
+    "cheque-pending": number;
+    "cheque-payable": number;
+    "cheque-paid-stop": number;
+    "cheque-for-security": number;
+    "cheque-for-dd-fdr": number;
     rejected: number;
     cancelled: number;
     expired: number;
@@ -45,7 +45,7 @@ export interface ChequeDashboardCounts {
 }
 
 export interface AccountsFormHistory {
-    chequeReq?: 'Accepted' | 'Rejected';
+    chequeReq?: "Accepted" | "Rejected";
     reasonReq?: string;
     chequeNo?: string;
     dueDate?: string;
@@ -93,12 +93,12 @@ export interface ChequeFormHistory {
 }
 
 export const ALL_CHEQUE_ACTION_OPTIONS = [
-    { value: 'accounts-form', label: 'Accounts Form' },
-    { value: 'initiate-followup', label: 'Initiate Followup' },
-    { value: 'stop-cheque', label: 'Stop Cheque from the Bank' },
-    { value: 'paid-via-bank-transfer', label: 'Paid via Bank Transfer' },
-    { value: 'deposited-in-bank', label: 'Deposited in Bank' },
-    { value: 'cancelled-torn', label: 'Cancelled/Torn' },
+    { value: "accounts-form", label: "Accounts Form" },
+    { value: "initiate-followup", label: "Initiate Followup" },
+    { value: "stop-cheque", label: "Stop Cheque from the Bank" },
+    { value: "paid-via-bank-transfer", label: "Paid via Bank Transfer" },
+    { value: "deposited-in-bank", label: "Deposited in Bank" },
+    { value: "cancelled-torn", label: "Cancelled/Torn" },
 ];
 
 export interface ChequeActionFormProps {

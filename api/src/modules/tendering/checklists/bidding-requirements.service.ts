@@ -1,16 +1,13 @@
-import { AppLogger } from '@/logger/app-logger.service';
-import { FileUploadService } from '@/modules/file-upload/file-upload.service';
-import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
-import { FinanceDocumentsService } from '@/modules/shared/finance-documents/finance-documents.service';
-import { TenderInfoSheetsService } from '@/modules/tendering/info-sheets/info-sheets.service';
-import { TenderInfosService } from '@/modules/tendering/tenders/tenders.service';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { tenderExtractions } from '@db/schemas/tendering/tender-extractions.schema';
-import {
-    biddingRequirementsJobs,
-    type BiddingRequirementsJob,
-} from '@db/schemas/tendering/bidding-requirements-jobs.schema';
+import { AppLogger } from "@/logger/app-logger.service";
+import { FileUploadService } from "@/modules/file-upload/file-upload.service";
+import { ClaudeUsageService } from "@/modules/master/claude-usage/claude-usage.service";
+import { FinanceDocumentsService } from "@/modules/shared/finance-documents/finance-documents.service";
+import { TenderInfoSheetsService } from "@/modules/tendering/info-sheets/info-sheets.service";
+import { TenderInfosService } from "@/modules/tendering/tenders/tenders.service";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { tenderExtractions } from "@db/schemas/tendering/tender-extractions.schema";
+import { biddingRequirementsJobs, type BiddingRequirementsJob } from "@db/schemas/tendering/bidding-requirements-jobs.schema";
 import {
     BadGatewayException,
     BadRequestException,
@@ -24,24 +21,24 @@ import {
     Optional,
     ServiceUnavailableException,
     StreamableFile,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { and, desc, eq, sql } from 'drizzle-orm';
-import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
-import type IORedis from 'ioredis';
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { and, desc, eq, sql } from "drizzle-orm";
+import * as crypto from "crypto";
+import * as fs from "fs";
+import * as path from "path";
+import { randomUUID } from "crypto";
+import type IORedis from "ioredis";
 
-export type SuggestedRequirementCategory = 'oem' | 'standard' | 'company' | 'other';
-export type SuggestedRequirementConfidence = 'high' | 'medium' | 'low';
+export type SuggestedRequirementCategory = "oem" | "standard" | "company" | "other";
+export type SuggestedRequirementConfidence = "high" | "medium" | "low";
 
 export interface SuggestedBiddingRequirement {
     documentName: string;
     category: SuggestedRequirementCategory;
     required: boolean;
     source: {
-        document: 'main' | 'atc';
+        document: "main" | "atc";
         page: number;
         snippet: string;
     };
@@ -51,16 +48,16 @@ export interface SuggestedBiddingRequirement {
 }
 
 export type AnnexureBlock =
-    | { type: 'heading'; text: string }
-    | { type: 'paragraph'; text: string }
-    | { type: 'blank_field'; label: string }
-    | { type: 'table'; headers: string[]; rows: string[][] }
-    | { type: 'signature_line'; label: string };
+    | { type: "heading"; text: string }
+    | { type: "paragraph"; text: string }
+    | { type: "blank_field"; label: string }
+    | { type: "table"; headers: string[]; rows: string[][] }
+    | { type: "signature_line"; label: string };
 
 export interface SuggestedAnnexure {
     annexureName: string;
     source: {
-        document: 'main' | 'atc';
+        document: "main" | "atc";
         page: number;
         snippet: string;
     };
@@ -93,13 +90,9 @@ export const BIDDING_REQUIREMENTS_LOCK_TTL_MS = BIDDING_REQUIREMENTS_MIN_TIMEOUT
 export const BIDDING_REQUIREMENTS_LOCK_POLL_MS = 2000;
 const lockKey = (tenderId: number) => `bidding-requirements:lock:${tenderId}`;
 // Delete the lock only if we still own it (a stale holder must not free a newer lock).
-const RELEASE_LOCK_LUA =
-    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+const RELEASE_LOCK_LUA = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
-import {
-    STANDARD_CHECKLIST_DOCUMENTS,
-    type StandardChecklistDocument,
-} from './standard-documents.constant';
+import { STANDARD_CHECKLIST_DOCUMENTS, type StandardChecklistDocument } from "./standard-documents.constant";
 export { STANDARD_CHECKLIST_DOCUMENTS, type StandardChecklistDocument };
 
 export const JOB_HEARTBEAT_TIMEOUT_MS = 60_000; // 60 seconds without heartbeat = dead job
@@ -115,16 +108,12 @@ export interface BiddingRequirementsAnalysisResult {
     truncated: boolean;
 }
 
-export type BiddingRequirementsErrorCode =
-    | 'VOLKSAI_UNREACHABLE'
-    | 'LLM_UNAVAILABLE'
-    | 'ANALYSIS_TIMEOUT'
-    | 'ANALYSIS_FAILED';
+export type BiddingRequirementsErrorCode = "VOLKSAI_UNREACHABLE" | "LLM_UNAVAILABLE" | "ANALYSIS_TIMEOUT" | "ANALYSIS_FAILED";
 
 export interface BiddingRequirementsJobStatusResponse {
     jobId: number | null;
     tenderId: number;
-    status: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+    status: "idle" | "pending" | "running" | "done" | "failed";
     documentHash: string | null;
     analysis: BiddingRequirementsAnalysisResult | null;
     error: {
@@ -143,7 +132,7 @@ interface VolksAiBiddingRequirementsResponse {
     truncated?: boolean;
 }
 
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * Bridges document-checklist auto-suggestion to VolksAI's `/analyze-bidding-requirements`
@@ -172,7 +161,7 @@ export class BiddingRequirementsService {
         private readonly tenderInfoSheetsService: TenderInfoSheetsService,
         private readonly financeDocumentsService: FinanceDocumentsService,
         private readonly claudeUsageService: ClaudeUsageService,
-        @Optional() @Inject('REDIS_CONNECTION') private readonly redis?: IORedis | null,
+        @Optional() @Inject("REDIS_CONNECTION") private readonly redis?: IORedis | null
     ) {
         this.logger = this.appLogger.withContext(BiddingRequirementsService.name);
     }
@@ -183,14 +172,13 @@ export class BiddingRequirementsService {
      * - Stuck if total duration exceeds MAX_JOB_DURATION_MS (5m)
      */
     public isJobStuck(job: BiddingRequirementsJob): boolean {
-        if (job.status !== 'running' && job.status !== 'pending') return false;
+        if (job.status !== "running" && job.status !== "pending") return false;
         const now = Date.now();
 
         // 1. Check heartbeat freshness (60s threshold)
         const lastHeartbeat = job.heartbeatAt || job.startedAt || job.updatedAt || job.createdAt;
         if (lastHeartbeat) {
-            const lastHeartbeatTime =
-                lastHeartbeat instanceof Date ? lastHeartbeat.getTime() : new Date(lastHeartbeat).getTime();
+            const lastHeartbeatTime = lastHeartbeat instanceof Date ? lastHeartbeat.getTime() : new Date(lastHeartbeat).getTime();
             if (!isNaN(lastHeartbeatTime) && now - lastHeartbeatTime > JOB_HEARTBEAT_TIMEOUT_MS) {
                 return true;
             }
@@ -212,15 +200,13 @@ export class BiddingRequirementsService {
      * Marks a stuck job as failed so that subsequent requests or retries can execute freshly.
      */
     public async markJobAsStuckFailed(jobId: number): Promise<BiddingRequirementsJob> {
-        this.logger.warn(
-            `[BiddingRequirementsJob] Marking stuck job ${jobId} as failed (heartbeat older than ${JOB_HEARTBEAT_TIMEOUT_MS / 1000}s or exceeded max duration)`,
-        );
+        this.logger.warn(`[BiddingRequirementsJob] Marking stuck job ${jobId} as failed (heartbeat older than ${JOB_HEARTBEAT_TIMEOUT_MS / 1000}s or exceeded max duration)`);
         const [updated] = await this.db
             .update(biddingRequirementsJobs)
             .set({
-                status: 'failed',
-                errorCode: 'ANALYSIS_TIMEOUT',
-                errorMessage: 'Analysis job heartbeat stalled (>60s) or server restarted while job was in-flight',
+                status: "failed",
+                errorCode: "ANALYSIS_TIMEOUT",
+                errorMessage: "Analysis job heartbeat stalled (>60s) or server restarted while job was in-flight",
                 updatedAt: new Date(),
             })
             .where(eq(biddingRequirementsJobs.id, jobId))
@@ -235,7 +221,7 @@ export class BiddingRequirementsService {
      * invalidates cached job rows and generates fresh analyses.
      */
     public async computeDocumentHash(mainPath: string, atcPaths: string[] = []): Promise<string> {
-        const hash = crypto.createHash('sha256');
+        const hash = crypto.createHash("sha256");
         hash.update(`schema_v${BIDDING_REQUIREMENTS_SCHEMA_VERSION}:prompt_v2:`);
         for (const doc of STANDARD_CHECKLIST_DOCUMENTS) {
             hash.update(`${doc.id}:${doc.document_name};`);
@@ -259,7 +245,7 @@ export class BiddingRequirementsService {
                 hash.update(atcPath);
             }
         }
-        return hash.digest('hex');
+        return hash.digest("hex");
     }
 
     /**
@@ -270,18 +256,12 @@ export class BiddingRequirementsService {
      *   - If stuck or failed, allows immediate restart/retry.
      *   - If forceRefresh or new, starts background analysis and returns status 'pending' immediately.
      */
-    async startOrGetAnalysis(
-        tenderId: number,
-        forceRefresh = false,
-        userId?: number,
-    ): Promise<BiddingRequirementsJobStatusResponse> {
+    async startOrGetAnalysis(tenderId: number, forceRefresh = false, userId?: number): Promise<BiddingRequirementsJobStatusResponse> {
         const tender = await this.tenderInfosService.validateExists(tenderId);
         const resolvedDocs = this.tenderInfoSheetsService.resolveTenderDocuments(tender.documents);
         const mainPath = this.resolvePdfPath(resolvedDocs.mainTenderPath);
         if (!fs.existsSync(mainPath)) {
-            throw new BadRequestException(
-                `Tender main document not found at '${resolvedDocs.mainTenderPath}' (resolved to '${mainPath}')`,
-            );
+            throw new BadRequestException(`Tender main document not found at '${resolvedDocs.mainTenderPath}' (resolved to '${mainPath}')`);
         }
 
         const documentHash = await this.computeDocumentHash(mainPath, resolvedDocs.atcPaths);
@@ -290,12 +270,7 @@ export class BiddingRequirementsService {
         let [existingJob] = await this.db
             .select()
             .from(biddingRequirementsJobs)
-            .where(
-                and(
-                    eq(biddingRequirementsJobs.tenderId, tenderId),
-                    eq(biddingRequirementsJobs.documentHash, documentHash),
-                ),
-            );
+            .where(and(eq(biddingRequirementsJobs.tenderId, tenderId), eq(biddingRequirementsJobs.documentHash, documentHash)));
 
         if (existingJob && this.isJobStuck(existingJob)) {
             existingJob = await this.markJobAsStuckFailed(existingJob.id);
@@ -303,23 +278,14 @@ export class BiddingRequirementsService {
 
         // 1. Idempotency: If job is already 'done' and not forceRefresh, return saved result immediately with no LLM call
         const resultSchemaVersion = Number((existingJob?.result as any)?.schemaVersion) || 0;
-        if (
-            existingJob?.status === 'done' &&
-            existingJob.result &&
-            !forceRefresh &&
-            resultSchemaVersion >= BIDDING_REQUIREMENTS_SCHEMA_VERSION
-        ) {
-            this.logger.log(
-                `[BiddingRequirementsJob] Returning existing completed job ${existingJob.id} for tender ${tenderId} (hash: ${documentHash.slice(0, 12)})`,
-            );
+        if (existingJob?.status === "done" && existingJob.result && !forceRefresh && resultSchemaVersion >= BIDDING_REQUIREMENTS_SCHEMA_VERSION) {
+            this.logger.log(`[BiddingRequirementsJob] Returning existing completed job ${existingJob.id} for tender ${tenderId} (hash: ${documentHash.slice(0, 12)})`);
             return this.mapJobToResponse(existingJob);
         }
 
         // 2. Idempotency: If job is already running or pending and not stuck, return existing job (no duplicate LLM call)
-        if (existingJob?.status === 'running' || existingJob?.status === 'pending') {
-            this.logger.log(
-                `[BiddingRequirementsJob] Joining in-flight job ${existingJob.id} (${existingJob.status}) for tender ${tenderId}`,
-            );
+        if (existingJob?.status === "running" || existingJob?.status === "pending") {
+            this.logger.log(`[BiddingRequirementsJob] Joining in-flight job ${existingJob.id} (${existingJob.status}) for tender ${tenderId}`);
             return this.mapJobToResponse(existingJob);
         }
 
@@ -330,7 +296,7 @@ export class BiddingRequirementsService {
             const [updated] = await this.db
                 .update(biddingRequirementsJobs)
                 .set({
-                    status: 'pending',
+                    status: "pending",
                     errorCode: null,
                     errorMessage: null,
                     result: null,
@@ -348,7 +314,7 @@ export class BiddingRequirementsService {
                 .values({
                     tenderId,
                     documentHash,
-                    status: 'pending',
+                    status: "pending",
                     startedAt: now,
                     heartbeatAt: now,
                     userId,
@@ -358,7 +324,7 @@ export class BiddingRequirementsService {
                 .onConflictDoUpdate({
                     target: [biddingRequirementsJobs.tenderId, biddingRequirementsJobs.documentHash],
                     set: {
-                        status: 'pending',
+                        status: "pending",
                         errorCode: null,
                         errorMessage: null,
                         result: null,
@@ -372,13 +338,9 @@ export class BiddingRequirementsService {
         }
 
         // Fire and forget in the background (no proxy or client timeout)
-        this.executeJobInBackground(job.id, tenderId, tender, resolvedDocs, mainPath, userId).catch(
-            (err) => {
-                this.logger.error(
-                    `[BiddingRequirementsJob] Unhandled background failure for job ${job.id}: ${(err as Error).message}`,
-                );
-            },
-        );
+        this.executeJobInBackground(job.id, tenderId, tender, resolvedDocs, mainPath, userId).catch(err => {
+            this.logger.error(`[BiddingRequirementsJob] Unhandled background failure for job ${job.id}: ${(err as Error).message}`);
+        });
 
         return this.mapJobToResponse(job);
     }
@@ -390,46 +352,32 @@ export class BiddingRequirementsService {
     private async executeJobInBackground(
         jobId: number,
         tenderId: number,
-        tender: Awaited<ReturnType<TenderInfosService['validateExists']>>,
-        resolvedDocs: ReturnType<TenderInfoSheetsService['resolveTenderDocuments']>,
+        tender: Awaited<ReturnType<TenderInfosService["validateExists"]>>,
+        resolvedDocs: ReturnType<TenderInfoSheetsService["resolveTenderDocuments"]>,
         mainPath: string,
-        userId?: number,
+        userId?: number
     ): Promise<void> {
         const now = new Date();
-        await this.db
-            .update(biddingRequirementsJobs)
-            .set({ status: 'running', startedAt: now, heartbeatAt: now, updatedAt: now })
-            .where(eq(biddingRequirementsJobs.id, jobId));
+        await this.db.update(biddingRequirementsJobs).set({ status: "running", startedAt: now, heartbeatAt: now, updatedAt: now }).where(eq(biddingRequirementsJobs.id, jobId));
 
         // Periodic heartbeat update while dispatch is running
         const heartbeatTimer = setInterval(async () => {
             try {
-                await this.db
-                    .update(biddingRequirementsJobs)
-                    .set({ heartbeatAt: new Date() })
-                    .where(eq(biddingRequirementsJobs.id, jobId));
+                await this.db.update(biddingRequirementsJobs).set({ heartbeatAt: new Date() }).where(eq(biddingRequirementsJobs.id, jobId));
             } catch (hbErr) {
-                this.logger.debug(
-                    `[BiddingRequirementsJob] Heartbeat update failed for job ${jobId}: ${(hbErr as Error).message}`,
-                );
+                this.logger.debug(`[BiddingRequirementsJob] Heartbeat update failed for job ${jobId}: ${(hbErr as Error).message}`);
             }
         }, 15000);
 
         const startTime = Date.now();
         try {
-            const analysisResult = await this.dispatchAnalysis(
-                tenderId,
-                tender,
-                resolvedDocs,
-                mainPath,
-                userId,
-            );
+            const analysisResult = await this.dispatchAnalysis(tenderId, tender, resolvedDocs, mainPath, userId);
             const durationMs = Date.now() - startTime;
 
             await this.db
                 .update(biddingRequirementsJobs)
                 .set({
-                    status: 'done',
+                    status: "done",
                     result: analysisResult,
                     processingTimeMs: durationMs,
                     heartbeatAt: new Date(),
@@ -442,41 +390,36 @@ export class BiddingRequirementsService {
             // Also persist into tender_extractions for backward compatibility with cached reads
             await this.cacheIntoTenderExtractions(tenderId, analysisResult, durationMs, userId);
 
-            this.logger.log(
-                `[BiddingRequirementsJob] Job ${jobId} completed successfully for tender ${tenderId} in ${durationMs}ms`,
-            );
+            this.logger.log(`[BiddingRequirementsJob] Job ${jobId} completed successfully for tender ${tenderId} in ${durationMs}ms`);
         } catch (err: unknown) {
             const durationMs = Date.now() - startTime;
-            let code = 'ANALYSIS_FAILED';
-            let message = 'Bidding requirements analysis failed';
+            let code = "ANALYSIS_FAILED";
+            let message = "Bidding requirements analysis failed";
 
             if (err instanceof HttpException) {
                 const response = err.getResponse() as any;
-                if (typeof response === 'object' && response !== null) {
-                    code = response.code || 'ANALYSIS_FAILED';
+                if (typeof response === "object" && response !== null) {
+                    code = response.code || "ANALYSIS_FAILED";
                     message = response.message || err.message;
-                } else if (typeof response === 'string') {
+                } else if (typeof response === "string") {
                     message = response;
                 }
             } else if (err instanceof Error) {
                 message = err.message;
             }
 
-            this.logger.error(
-                `[BiddingRequirementsJob] Job ${jobId} failed for tender ${tenderId} [${code}]: ${message}`,
-                {
-                    jobId,
-                    tenderId,
-                    code,
-                    errorMessage: message,
-                    stack: err instanceof Error ? err.stack : undefined,
-                },
-            );
+            this.logger.error(`[BiddingRequirementsJob] Job ${jobId} failed for tender ${tenderId} [${code}]: ${message}`, {
+                jobId,
+                tenderId,
+                code,
+                errorMessage: message,
+                stack: err instanceof Error ? err.stack : undefined,
+            });
 
             await this.db
                 .update(biddingRequirementsJobs)
                 .set({
-                    status: 'failed',
+                    status: "failed",
                     errorCode: code,
                     errorMessage: message,
                     processingTimeMs: durationMs,
@@ -515,7 +458,7 @@ export class BiddingRequirementsService {
             return {
                 jobId: null,
                 tenderId,
-                status: 'done',
+                status: "done",
                 documentHash: null,
                 analysis: cachedAnalysis,
                 error: null,
@@ -525,7 +468,7 @@ export class BiddingRequirementsService {
         return {
             jobId: null,
             tenderId,
-            status: 'idle',
+            status: "idle",
             documentHash: null,
             analysis: null,
             error: null,
@@ -536,13 +479,13 @@ export class BiddingRequirementsService {
         return {
             jobId: job.id,
             tenderId: job.tenderId,
-            status: job.status as 'pending' | 'running' | 'done' | 'failed',
+            status: job.status as "pending" | "running" | "done" | "failed",
             documentHash: job.documentHash,
             analysis: (job.result as BiddingRequirementsAnalysisResult) || null,
             error: job.errorCode
                 ? {
                       code: job.errorCode,
-                      message: job.errorMessage || 'Analysis failed',
+                      message: job.errorMessage || "Analysis failed",
                   }
                 : null,
         };
@@ -551,17 +494,10 @@ export class BiddingRequirementsService {
     /**
      * Synchronous analysis method (preserved for backward compatibility and unit tests).
      */
-    async analyzeForTender(
-        tenderId: number,
-        forceRefresh = false,
-        userId?: number,
-    ): Promise<BiddingRequirementsAnalysisResult> {
+    async analyzeForTender(tenderId: number, forceRefresh = false, userId?: number): Promise<BiddingRequirementsAnalysisResult> {
         const tender = await this.tenderInfosService.validateExists(tenderId);
 
-        const [existingExtraction] = await this.db
-            .select()
-            .from(tenderExtractions)
-            .where(eq(tenderExtractions.tenderId, tenderId));
+        const [existingExtraction] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId));
 
         const cachedAnalysis = this.readCurrentCache(existingExtraction?.fields, tenderId);
 
@@ -569,7 +505,7 @@ export class BiddingRequirementsService {
             this.logger.log(
                 `Returning cached bidding-requirements analysis for tender ${tenderId} ` +
                     `(${cachedAnalysis.requirements.length} requirement(s), ${cachedAnalysis.annexures.length} annexure(s), ` +
-                    `schemaVersion ${cachedAnalysis.schemaVersion})`,
+                    `schemaVersion ${cachedAnalysis.schemaVersion})`
             );
             return cachedAnalysis;
         }
@@ -583,9 +519,7 @@ export class BiddingRequirementsService {
         const resolvedDocs = this.tenderInfoSheetsService.resolveTenderDocuments(tender.documents);
         const mainPath = this.resolvePdfPath(resolvedDocs.mainTenderPath);
         if (!fs.existsSync(mainPath)) {
-            throw new BadRequestException(
-                `Tender main document not found at '${resolvedDocs.mainTenderPath}' (resolved to '${mainPath}')`,
-            );
+            throw new BadRequestException(`Tender main document not found at '${resolvedDocs.mainTenderPath}' (resolved to '${mainPath}')`);
         }
 
         const run = this.runWithTenderLock(tenderId, async () => {
@@ -605,24 +539,21 @@ export class BiddingRequirementsService {
     /**
      * Cross-process guard (only when Redis is connected): acquires the tender's lock.
      */
-    private async runWithTenderLock(
-        tenderId: number,
-        dispatch: () => Promise<BiddingRequirementsAnalysisResult>,
-    ): Promise<BiddingRequirementsAnalysisResult> {
-        const redis = this.redis && this.redis.status === 'ready' ? this.redis : null;
+    private async runWithTenderLock(tenderId: number, dispatch: () => Promise<BiddingRequirementsAnalysisResult>): Promise<BiddingRequirementsAnalysisResult> {
+        const redis = this.redis && this.redis.status === "ready" ? this.redis : null;
         if (!redis) return dispatch();
 
         const key = lockKey(tenderId);
         const token = randomUUID();
         let acquired: string | null;
         try {
-            acquired = await redis.set(key, token, 'PX', BIDDING_REQUIREMENTS_LOCK_TTL_MS, 'NX');
+            acquired = await redis.set(key, token, "PX", BIDDING_REQUIREMENTS_LOCK_TTL_MS, "NX");
         } catch (err) {
             this.logger.warn(`Redis lock unavailable for tender ${tenderId} (${(err as Error).message}); continuing without it`);
             return dispatch();
         }
 
-        if (acquired === 'OK') {
+        if (acquired === "OK") {
             try {
                 return await dispatch();
             } finally {
@@ -637,14 +568,12 @@ export class BiddingRequirementsService {
         this.logger.log(`Bidding-requirements analysis for tender ${tenderId} is running in another process; waiting for its result`);
         const deadline = Date.now() + BIDDING_REQUIREMENTS_LOCK_TTL_MS;
         while (Date.now() < deadline) {
-            await new Promise((r) => setTimeout(r, BIDDING_REQUIREMENTS_LOCK_POLL_MS));
+            await new Promise(r => setTimeout(r, BIDDING_REQUIREMENTS_LOCK_POLL_MS));
             if (!(await redis.exists(key))) break;
         }
         const cached = await this.getCachedAnalysis(tenderId);
         if (cached) return cached;
-        throw new ConflictException(
-            `A bidding-requirements analysis for tender ${tenderId} was already running and did not produce a result; please retry`,
-        );
+        throw new ConflictException(`A bidding-requirements analysis for tender ${tenderId} was already running and did not produce a result; please retry`);
     }
 
     /**
@@ -653,73 +582,65 @@ export class BiddingRequirementsService {
      */
     private async dispatchAnalysis(
         tenderId: number,
-        tender: Awaited<ReturnType<TenderInfosService['validateExists']>>,
-        resolvedDocs: ReturnType<TenderInfoSheetsService['resolveTenderDocuments']>,
+        tender: Awaited<ReturnType<TenderInfosService["validateExists"]>>,
+        resolvedDocs: ReturnType<TenderInfoSheetsService["resolveTenderDocuments"]>,
         mainPath: string,
-        userId: number | undefined,
+        userId: number | undefined
     ): Promise<BiddingRequirementsAnalysisResult> {
         const libraryDocuments = await this.buildLibraryDocuments();
 
         const fileBuffer = await fs.promises.readFile(mainPath);
         const formData = new FormData();
-        formData.append('pdf_file', new Blob([fileBuffer], { type: 'application/pdf' }), path.basename(mainPath));
+        formData.append("pdf_file", new Blob([fileBuffer], { type: "application/pdf" }), path.basename(mainPath));
 
         for (const atcPath of resolvedDocs.atcPaths) {
             try {
                 const resolvedAtc = this.resolvePdfPath(atcPath);
                 if (fs.existsSync(resolvedAtc)) {
                     const atcBuffer = await fs.promises.readFile(resolvedAtc);
-                    formData.append('atc_files', new Blob([atcBuffer], { type: 'application/pdf' }), path.basename(resolvedAtc));
+                    formData.append("atc_files", new Blob([atcBuffer], { type: "application/pdf" }), path.basename(resolvedAtc));
                 }
             } catch (atcErr) {
                 this.logger.warn(`Could not load ATC file '${atcPath}' for tender ${tenderId}: ${(atcErr as Error).message}`);
             }
         }
 
-        formData.append('library_documents', JSON.stringify(libraryDocuments));
+        formData.append("library_documents", JSON.stringify(libraryDocuments));
 
         const serviceUrl = this.getServiceUrl();
         const timeoutMs = Math.max(
-            this.configService.get<number>('volksAi.timeoutMs') ||
-                this.configService.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
-                120000,
-            BIDDING_REQUIREMENTS_MIN_TIMEOUT_MS,
+            this.configService.get<number>("volksAi.timeoutMs") || this.configService.get<number>("volksAi.VOLKS_AI_TIMEOUT_MS") || 120000,
+            BIDDING_REQUIREMENTS_MIN_TIMEOUT_MS
         );
 
         const endpoint = `${serviceUrl}/analyze-bidding-requirements`;
         this.logger.log(
             `Dispatching bidding-requirements analysis for tender ${tenderId} to ${endpoint} ` +
-            `(${resolvedDocs.atcPaths.length} ATC file(s), ${libraryDocuments.length} library doc(s))`,
+                `(${resolvedDocs.atcPaths.length} ATC file(s), ${libraryDocuments.length} library doc(s))`
         );
 
         const startTime = Date.now();
         let response: Response;
         try {
             response = await fetch(endpoint, {
-                method: 'POST',
+                method: "POST",
                 body: formData,
                 signal: AbortSignal.timeout(timeoutMs),
             });
         } catch (err: unknown) {
             const error = err as Error;
-            if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-                this.logger.error(
-                    `Bidding requirements analysis timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${endpoint})`,
-                    { tenderId, endpoint, timeoutMs },
-                );
+            if (error.name === "TimeoutError" || error.name === "AbortError") {
+                this.logger.error(`Bidding requirements analysis timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${endpoint})`, { tenderId, endpoint, timeoutMs });
                 throw new GatewayTimeoutException({
                     statusCode: HttpStatus.GATEWAY_TIMEOUT,
-                    code: 'ANALYSIS_TIMEOUT',
+                    code: "ANALYSIS_TIMEOUT",
                     message: `Bidding requirements analysis timed out after ${Math.round(timeoutMs / 1000)}s for tender ${tenderId}. The document may be too large.`,
                 });
             }
-            this.logger.error(
-                `Failed to connect to VolksAI service at ${endpoint} for tender ${tenderId}: ${error.message}`,
-                { tenderId, endpoint, stack: error.stack },
-            );
+            this.logger.error(`Failed to connect to VolksAI service at ${endpoint} for tender ${tenderId}: ${error.message}`, { tenderId, endpoint, stack: error.stack });
             throw new BadGatewayException({
                 statusCode: HttpStatus.BAD_GATEWAY,
-                code: 'VOLKSAI_UNREACHABLE',
+                code: "VOLKSAI_UNREACHABLE",
                 message: `VolksAI service is unreachable at ${endpoint}: ${error.message}. Please verify the service is running.`,
             });
         }
@@ -728,19 +649,17 @@ export class BiddingRequirementsService {
 
         if (!response.ok) {
             const responseText = await response.text();
-            this.logger.error(
-                `Bidding requirements analysis failed for tender ${tenderId}: HTTP ${response.status} - ${responseText}`,
-            );
+            this.logger.error(`Bidding requirements analysis failed for tender ${tenderId}: HTTP ${response.status} - ${responseText}`);
 
             if (
                 response.status === HttpStatus.SERVICE_UNAVAILABLE ||
-                responseText.includes('ANTHROPIC_API_KEY') ||
-                responseText.includes('Claude') ||
-                responseText.includes('credit_balance_too_low')
+                responseText.includes("ANTHROPIC_API_KEY") ||
+                responseText.includes("Claude") ||
+                responseText.includes("credit_balance_too_low")
             ) {
                 throw new ServiceUnavailableException({
                     statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-                    code: 'LLM_UNAVAILABLE',
+                    code: "LLM_UNAVAILABLE",
                     message: `Claude AI service is unavailable: ${responseText.slice(0, 200)}`,
                 });
             }
@@ -748,29 +667,27 @@ export class BiddingRequirementsService {
             if (response.status === HttpStatus.GATEWAY_TIMEOUT || response.status === HttpStatus.REQUEST_TIMEOUT) {
                 throw new GatewayTimeoutException({
                     statusCode: HttpStatus.GATEWAY_TIMEOUT,
-                    code: 'ANALYSIS_TIMEOUT',
+                    code: "ANALYSIS_TIMEOUT",
                     message: `Bidding requirements analysis timed out in VolksAI: ${responseText.slice(0, 200)}`,
                 });
             }
 
             throw new BadGatewayException({
                 statusCode: HttpStatus.BAD_GATEWAY,
-                code: 'ANALYSIS_FAILED',
+                code: "ANALYSIS_FAILED",
                 message: `Bidding requirements analysis failed with HTTP ${response.status}: ${responseText.slice(0, 200)}`,
             });
         }
 
         const result = (await response.json()) as VolksAiBiddingRequirementsResponse;
 
-        this.logger.log(
-            `Bidding requirements analysis complete for tender ${tenderId}: ${result.requirements?.length ?? 0} requirement(s) identified in ${durationMs}ms`,
-        );
+        this.logger.log(`Bidding requirements analysis complete for tender ${tenderId}: ${result.requirements?.length ?? 0} requirement(s) identified in ${durationMs}ms`);
 
         const schemaVersion = Number(result.schemaVersion) || 0;
         if (schemaVersion < BIDDING_REQUIREMENTS_SCHEMA_VERSION) {
             this.logger.warn(
                 `VolksAI returned bidding-requirements schemaVersion ${schemaVersion} for tender ${tenderId} ` +
-                `(expected ${BIDDING_REQUIREMENTS_SCHEMA_VERSION}); it will be re-extracted on next request`,
+                    `(expected ${BIDDING_REQUIREMENTS_SCHEMA_VERSION}); it will be re-extracted on next request`
             );
         }
 
@@ -792,12 +709,10 @@ export class BiddingRequirementsService {
                 const outputTokens = Number(usage.output_tokens || 0);
                 const cacheCreationTokens = Number(usage.cache_creation_tokens || 0);
                 const cacheReadTokens = Number(usage.cache_read_tokens || 0);
-                const totalTokens =
-                    Number(usage.total_tokens || 0) ||
-                    inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens;
+                const totalTokens = Number(usage.total_tokens || 0) || inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens;
                 const estimatedCostUsd = Number(usage.estimated_cost_usd || 0);
                 // Do NOT change model names: store response.model; if absent store "unknown"
-                const model = (usage.model as string) || (usage.role3_model as string) || 'unknown';
+                const model = (usage.model as string) || (usage.role3_model as string) || "unknown";
 
                 await this.claudeUsageService.recordUsage({
                     userId,
@@ -807,7 +722,7 @@ export class BiddingRequirementsService {
                     usage: {
                         stages: {
                             bidding_requirements: {
-                                call_type: 'bidding_requirements',
+                                call_type: "bidding_requirements",
                                 model,
                                 input_tokens: inputTokens,
                                 output_tokens: outputTokens,
@@ -820,13 +735,9 @@ export class BiddingRequirementsService {
                         },
                     },
                 });
-                this.logger.log(
-                    `Recorded Claude token usage for bidding requirements on tender ${tenderId} (call_type: bidding_requirements, job: ${result.job_id})`,
-                );
+                this.logger.log(`Recorded Claude token usage for bidding requirements on tender ${tenderId} (call_type: bidding_requirements, job: ${result.job_id})`);
             } catch (usageErr: unknown) {
-                this.logger.error(
-                    `Failed to record Claude token usage for bidding requirements on tender ${tenderId}: ${(usageErr as Error).message}`,
-                );
+                this.logger.error(`Failed to record Claude token usage for bidding requirements on tender ${tenderId}: ${(usageErr as Error).message}`);
             }
         }
 
@@ -836,22 +747,11 @@ export class BiddingRequirementsService {
     /**
      * Persists analysis result into tender_extractions.fields.biddingRequirementsAnalysis.
      */
-    private async cacheIntoTenderExtractions(
-        tenderId: number,
-        analysisResult: BiddingRequirementsAnalysisResult,
-        durationMs: number,
-        userId?: number,
-    ): Promise<void> {
+    private async cacheIntoTenderExtractions(tenderId: number, analysisResult: BiddingRequirementsAnalysisResult, durationMs: number, userId?: number): Promise<void> {
         try {
-            const [existingExtraction] = await this.db
-                .select()
-                .from(tenderExtractions)
-                .where(eq(tenderExtractions.tenderId, tenderId));
+            const [existingExtraction] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId));
 
-            const existingFields =
-                existingExtraction?.fields && typeof existingExtraction.fields === 'object'
-                    ? (existingExtraction.fields as Record<string, any>)
-                    : {};
+            const existingFields = existingExtraction?.fields && typeof existingExtraction.fields === "object" ? (existingExtraction.fields as Record<string, any>) : {};
 
             const mergedFields = {
                 ...existingFields,
@@ -864,7 +764,7 @@ export class BiddingRequirementsService {
                     tenderId,
                     fields: mergedFields,
                     missingFields: existingExtraction?.missingFields || [],
-                    extractionVersion: existingExtraction?.extractionVersion || '1.0.0',
+                    extractionVersion: existingExtraction?.extractionVersion || "1.0.0",
                     processingTimeMs: durationMs || existingExtraction?.processingTimeMs || null,
                     userId: userId || existingExtraction?.userId || null,
                     updatedAt: new Date(),
@@ -878,13 +778,9 @@ export class BiddingRequirementsService {
                     },
                 });
 
-            this.logger.log(
-                `Cached bidding-requirements analysis into tender_extractions for tender ${tenderId}`,
-            );
+            this.logger.log(`Cached bidding-requirements analysis into tender_extractions for tender ${tenderId}`);
         } catch (dbErr: unknown) {
-            this.logger.error(
-                `Failed to cache bidding requirements into tender_extractions for tender ${tenderId}: ${(dbErr as Error).message}`,
-            );
+            this.logger.error(`Failed to cache bidding requirements into tender_extractions for tender ${tenderId}: ${(dbErr as Error).message}`);
         }
     }
 
@@ -896,10 +792,7 @@ export class BiddingRequirementsService {
     async getCachedAnalysis(tenderId: number): Promise<BiddingRequirementsAnalysisResult | null> {
         await this.tenderInfosService.validateExists(tenderId);
 
-        const [existingExtraction] = await this.db
-            .select()
-            .from(tenderExtractions)
-            .where(eq(tenderExtractions.tenderId, tenderId));
+        const [existingExtraction] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId));
         return this.readCurrentCache(existingExtraction?.fields, tenderId);
     }
 
@@ -909,51 +802,42 @@ export class BiddingRequirementsService {
     async downloadAnnexureDocx(tenderId: number, annexureIndex: number): Promise<StreamableFile> {
         const tender = await this.tenderInfosService.validateExists(tenderId);
 
-        const [existingExtraction] = await this.db
-            .select()
-            .from(tenderExtractions)
-            .where(eq(tenderExtractions.tenderId, tenderId));
+        const [existingExtraction] = await this.db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, tenderId));
 
         const cached = this.readCurrentCache(existingExtraction?.fields, tenderId);
         if (!cached) {
-            throw new NotFoundException(
-                `No current bidding-requirements analysis for tender ${tenderId}; run the analysis before downloading annexures`,
-            );
+            throw new NotFoundException(`No current bidding-requirements analysis for tender ${tenderId}; run the analysis before downloading annexures`);
         }
         const annexure = cached.annexures[annexureIndex];
         if (!Number.isInteger(annexureIndex) || annexureIndex < 0 || !annexure) {
-            throw new NotFoundException(
-                `Annexure ${annexureIndex} not found for tender ${tenderId} (${cached.annexures.length} available)`,
-            );
+            throw new NotFoundException(`Annexure ${annexureIndex} not found for tender ${tenderId} (${cached.annexures.length} available)`);
         }
 
         const endpoint = `${this.getServiceUrl()}/generate-annexure-docx`;
         const extractionFields = (existingExtraction?.fields as Record<string, any>) || {};
-        const tenderNo = tender?.tenderNo || extractionFields.tender_number || extractionFields.gem_bid_number || '';
-        const todayStr = new Date()
-            .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
-            .replace(/\//g, '-');
+        const tenderNo = tender?.tenderNo || extractionFields.tender_number || extractionFields.gem_bid_number || "";
+        const todayStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-");
 
         const context: Record<string, string> = {
             tenderNo,
-            tenderName: tender?.tenderName || '',
-            companyName: 'Volks Energie Private Limited',
-            companyAddress: 'B-1/D8, 2nd floor, Mohan Cooperative Industrial Estate, New Delhi – 110044',
-            place: 'New Delhi',
+            tenderName: tender?.tenderName || "",
+            companyName: "Volks Energie Private Limited",
+            companyAddress: "B-1/D8, 2nd floor, Mohan Cooperative Industrial Estate, New Delhi – 110044",
+            place: "New Delhi",
             date: todayStr,
-            cin: 'U40100DL2011PTC228907',
-            pan: 'AADCV9396C',
-            msme: 'UDYAM-DL-090000465',
-            email: 'contact@volksenergie.in',
-            phone: '+91 9650393636',
-            designation: 'Authorized Signatory',
+            cin: "U40100DL2011PTC228907",
+            pan: "AADCV9396C",
+            msme: "UDYAM-DL-090000465",
+            email: "contact@volksenergie.in",
+            phone: "+91 9650393636",
+            designation: "Authorized Signatory",
         };
 
         let response: Response;
         try {
             response = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     annexureName: annexure.annexureName,
                     blocks: annexure.blocks,
@@ -965,7 +849,7 @@ export class BiddingRequirementsService {
             this.logger.error(`Failed to connect to VolksAI service at ${endpoint}: ${(err as Error).message}`);
             throw new BadGatewayException({
                 statusCode: HttpStatus.BAD_GATEWAY,
-                code: 'VOLKSAI_UNREACHABLE',
+                code: "VOLKSAI_UNREACHABLE",
                 message: `Failed to connect to VolksAI service at ${endpoint}: ${(err as Error).message}`,
             });
         }
@@ -974,16 +858,17 @@ export class BiddingRequirementsService {
             this.logger.error(`Annexure .docx generation failed with HTTP ${response.status}: ${responseText}`);
             throw new BadGatewayException({
                 statusCode: HttpStatus.BAD_GATEWAY,
-                code: 'ANALYSIS_FAILED',
+                code: "ANALYSIS_FAILED",
                 message: `Annexure .docx generation failed with HTTP ${response.status}: ${responseText.slice(0, 200)}`,
             });
         }
 
         const buffer = Buffer.from(await response.arrayBuffer());
-        const baseName = (annexure.annexureName || `annexure-${annexureIndex + 1}`)
-            .replace(/[^A-Za-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .slice(0, 80) || `annexure-${annexureIndex + 1}`;
+        const baseName =
+            (annexure.annexureName || `annexure-${annexureIndex + 1}`)
+                .replace(/[^A-Za-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "")
+                .slice(0, 80) || `annexure-${annexureIndex + 1}`;
         const filename = `tender${tenderId}_${baseName}.docx`;
 
         this.logger.log(`Serving annexure ${annexureIndex} ('${annexure.annexureName}') for tender ${tenderId} as ${filename}`);
@@ -995,13 +880,12 @@ export class BiddingRequirementsService {
     }
 
     private normalizeAnalysisResult(data: unknown, tenderId: number): BiddingRequirementsAnalysisResult | null {
-        if (!data || typeof data !== 'object') return null;
+        if (!data || typeof data !== "object") return null;
         const raw = data as Record<string, any>;
         const version = Number(raw.schemaVersion) || 0;
         if (version < BIDDING_REQUIREMENTS_SCHEMA_VERSION) {
             this.logger.log(
-                `Ignoring stale bidding-requirements cache for tender ${tenderId} ` +
-                `(schemaVersion ${raw.schemaVersion ?? 'missing'} < ${BIDDING_REQUIREMENTS_SCHEMA_VERSION})`,
+                `Ignoring stale bidding-requirements cache for tender ${tenderId} ` + `(schemaVersion ${raw.schemaVersion ?? "missing"} < ${BIDDING_REQUIREMENTS_SCHEMA_VERSION})`
             );
             return null;
         }
@@ -1017,19 +901,13 @@ export class BiddingRequirementsService {
     }
 
     private readCurrentCache(fields: unknown, tenderId: number): BiddingRequirementsAnalysisResult | null {
-        const cached =
-            fields && typeof fields === 'object'
-                ? (fields as Record<string, any>).biddingRequirementsAnalysis
-                : null;
+        const cached = fields && typeof fields === "object" ? (fields as Record<string, any>).biddingRequirementsAnalysis : null;
         return this.normalizeAnalysisResult(cached, tenderId);
     }
 
     private getServiceUrl(): string {
-        const serviceUrl =
-            this.configService.get<string>('volksAi.serviceUrl') ||
-            this.configService.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
-            'http://localhost:8001';
-        return serviceUrl.replace(/\/+$/, '');
+        const serviceUrl = this.configService.get<string>("volksAi.serviceUrl") || this.configService.get<string>("volksAi.VOLKS_AI_SERVICE_URL") || "http://localhost:8001";
+        return serviceUrl.replace(/\/+$/, "");
     }
 
     private resolvePdfPath(pdfPath: string): string {
@@ -1042,7 +920,7 @@ export class BiddingRequirementsService {
     private async buildLibraryDocuments(): Promise<{ id: string; document_name: string; document_type: string | null }[]> {
         // Master standard checklist documents (with unique 'std:' IDs)
         const docs: { id: string; document_name: string; document_type: string | null }[] = [
-            ...STANDARD_CHECKLIST_DOCUMENTS.map((doc) => ({
+            ...STANDARD_CHECKLIST_DOCUMENTS.map(doc => ({
                 id: doc.id,
                 document_name: doc.document_name,
                 document_type: doc.document_type,

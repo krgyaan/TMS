@@ -7,12 +7,7 @@ import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 
 import { VendorDispatchService } from "./vendor-dispatch.service";
 import { parseVendorDocType } from "./vendor-contacts.util";
-import {
-    VendorCopyRequestSchema,
-    VendorPaymentDetailsRequestSchema,
-    type VendorCopyRequestDto,
-    type VendorPaymentDetailsRequestDto,
-} from "./dto/vendor-dispatch.dto";
+import { VendorCopyRequestSchema, VendorPaymentDetailsRequestSchema, type VendorCopyRequestDto, type VendorPaymentDetailsRequestDto } from "./dto/vendor-dispatch.dto";
 import { VendorDispatchPermissionGuard } from "./vendor-dispatch-permission.guard";
 
 @Controller("vendor-dispatch")

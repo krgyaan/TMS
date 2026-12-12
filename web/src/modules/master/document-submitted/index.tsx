@@ -28,36 +28,38 @@ const DocumentsSubmittedPage = () => {
     const [selectedDocument, setSelectedDocument] = useState<DocumentSubmitted | null>(null);
 
     // Document actions
-    const documentActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedDocument(row);
-                setViewModalOpen(true);
+    const documentActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedDocument(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedDocument(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedDocument(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteDocument.mutateAsync(row.id);
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteDocument.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<DocumentSubmitted>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<DocumentSubmitted>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<DocumentSubmitted>[]>([
         {

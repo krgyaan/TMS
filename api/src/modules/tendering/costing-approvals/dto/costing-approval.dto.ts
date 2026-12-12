@@ -1,37 +1,39 @@
-import { z } from 'zod';
-import {
-    decimalField,
-    textField,
-    optionalString,
-} from '@/utils/zod-schema-generator';
+import { z } from "zod";
+import { decimalField, textField, optionalString } from "@/utils/zod-schema-generator";
 
-const priceField = z.string().min(1).transform((val) => {
-    const num = Number(val);
-    if (isNaN(num) || num < 0) {
-        throw new z.ZodError([
-            {
-                code: z.ZodIssueCode.custom,
-                path: ['finalPrice'],
-                message: 'Price must be a valid non-negative number',
-            },
-        ]);
-    }
-    return val;
-});
+const priceField = z
+    .string()
+    .min(1)
+    .transform(val => {
+        const num = Number(val);
+        if (isNaN(num) || num < 0) {
+            throw new z.ZodError([
+                {
+                    code: z.ZodIssueCode.custom,
+                    path: ["finalPrice"],
+                    message: "Price must be a valid non-negative number",
+                },
+            ]);
+        }
+        return val;
+    });
 
-const marginField = z.string().min(1).transform((val) => {
-    const num = Number(val);
-    if (isNaN(num) || num < 0 || num > 100) {
-        throw new z.ZodError([
-            {
-                code: z.ZodIssueCode.custom,
-                path: ['grossMargin'],
-                message: 'Gross margin must be between 0 and 100',
-            },
-        ]);
-    }
-    return val;
-});
+const marginField = z
+    .string()
+    .min(1)
+    .transform(val => {
+        const num = Number(val);
+        if (isNaN(num) || num < 0 || num > 100) {
+            throw new z.ZodError([
+                {
+                    code: z.ZodIssueCode.custom,
+                    path: ["grossMargin"],
+                    message: "Gross margin must be between 0 and 100",
+                },
+            ]);
+        }
+        return val;
+    });
 
 /**
  * Single detail approval within a bulk approve
@@ -42,7 +44,7 @@ export const DetailApprovalSchema = z.object({
     receiptPrice: priceField,
     budgetPrice: priceField,
     grossMargin: marginField,
-    tlRemarks: textField().min(1, 'TL remarks are required'),
+    tlRemarks: textField().min(1, "TL remarks are required"),
 });
 
 export type DetailApprovalDto = z.infer<typeof DetailApprovalSchema>;
@@ -57,7 +59,7 @@ export const ApproveCostingSchema = z.object({
     budgetPrice: priceField,
     grossMargin: marginField,
     oemVendorIds: z.array(z.coerce.number().int().positive()).min(0),
-    tlRemarks: textField().min(1, 'TL remarks are required'),
+    tlRemarks: textField().min(1, "TL remarks are required"),
 });
 
 export type ApproveCostingDto = z.infer<typeof ApproveCostingSchema>;
@@ -77,7 +79,7 @@ export type ApproveAllCostingDto = z.infer<typeof ApproveAllCostingSchema>;
  */
 export const RejectCostingSchema = z.object({
     detailId: z.number().int().positive().optional(),
-    rejectionReason: textField().min(1, 'Rejection reason is required'),
+    rejectionReason: textField().min(1, "Rejection reason is required"),
 });
 
 export type RejectCostingDto = z.infer<typeof RejectCostingSchema>;
@@ -91,7 +93,7 @@ export const UpdateApprovedCostingSchema = z.object({
     receiptPrice: priceField.optional(),
     budgetPrice: priceField.optional(),
     grossMargin: marginField.optional(),
-    tlRemarks: textField().min(1, 'TL remarks are required').optional(),
+    tlRemarks: textField().min(1, "TL remarks are required").optional(),
 });
 
 export type UpdateApprovedCostingDto = z.infer<typeof UpdateApprovedCostingSchema>;

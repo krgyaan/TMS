@@ -1,21 +1,21 @@
-import { useMemo, useState } from 'react';
-import { useTeams } from './api/useTeams';
-import { useOrganizations } from './api/useOrganizations';
-import { useLocations } from './api/useLocations';
-import { useWebsites } from './api/useWebsites';
-import { useItems } from './api/useItems';
-import { useStatuses } from './api/useStatuses';
-import { useGetTeamMembers } from './api/useUsers';
-import { usePqrsAll } from './api/usePqrs';
-import { useFinanceDocumentsAll } from './api/useFinanceDocuments';
-import { useProjectsMaster } from './api/useProjects';
-import { useLoanParties } from './api/useLoanParties';
-import { useSellerOptions, useShipToOptions } from './api/usePurchaseOrders';
-import { useDebouncedSearch } from './useDebouncedSearch';
-import { formatVendorName } from '@/lib/vendorName';
+import { useMemo, useState } from "react";
+import { useTeams } from "./api/useTeams";
+import { useOrganizations } from "./api/useOrganizations";
+import { useLocations } from "./api/useLocations";
+import { useWebsites } from "./api/useWebsites";
+import { useItems } from "./api/useItems";
+import { useStatuses } from "./api/useStatuses";
+import { useGetTeamMembers } from "./api/useUsers";
+import { usePqrsAll } from "./api/usePqrs";
+import { useFinanceDocumentsAll } from "./api/useFinanceDocuments";
+import { useProjectsMaster } from "./api/useProjects";
+import { useLoanParties } from "./api/useLoanParties";
+import { useSellerOptions, useShipToOptions } from "./api/usePurchaseOrders";
+import { useDebouncedSearch } from "./useDebouncedSearch";
+import { formatVendorName } from "@/lib/vendorName";
 
 const toSearchableIds = (selectedId?: string): number[] => {
-    if (!selectedId || selectedId === '__create_new__') return [];
+    if (!selectedId || selectedId === "__create_new__") return [];
     const parsed = Number(selectedId);
     return Number.isInteger(parsed) && parsed > 0 ? [parsed] : [];
 };
@@ -25,133 +25,95 @@ const toSearchableIds = (selectedId?: string): number[] => {
  * Without it a loaded page would drop its own selection the moment the query
  * stopped matching it, and the trigger would lose its label.
  */
-const useSelectedPartyId = (selectedId?: string) =>
-    useMemo(() => toSearchableIds(selectedId), [selectedId]);
+const useSelectedPartyId = (selectedId?: string) => useMemo(() => toSearchableIds(selectedId), [selectedId]);
 
 export function useTeamOptions(ids: Array<number> = []) {
     const { data: teams = [] } = useTeams();
 
-    return useMemo(
-        () => teams.filter((t) => ids.includes(t.id)).map((t) => ({ id: String(t.id), name: t.name })),
-        [teams, ids]
-    );
+    return useMemo(() => teams.filter(t => ids.includes(t.id)).map(t => ({ id: String(t.id), name: t.name })), [teams, ids]);
 }
 
 export function useOrganizationOptions(status: boolean = true) {
     const { data: organizations = [] } = useOrganizations();
 
-    return useMemo(
-        () => organizations.filter((o) => o.status === status).map((o) => ({ id: String(o.id), name: o.acronym })),
-        [organizations]
-    );
+    return useMemo(() => organizations.filter(o => o.status === status).map(o => ({ id: String(o.id), name: o.acronym })), [organizations]);
 }
 
 export function useUserOptions(teamId?: number) {
     const { data: users = [] } = useGetTeamMembers(teamId ?? 2);
-    return useMemo(
-        () => users.map((u) => ({ id: String(u.id), name: u.name })),
-        [users]
-    );
+    return useMemo(() => users.map(u => ({ id: String(u.id), name: u.name })), [users]);
 }
 
 export function useLocationOptions(status: boolean = true) {
     const { data: locations = [] } = useLocations();
 
-    return useMemo(
-        () => locations.filter((l) => l.status === status).map((l) => ({ id: String(l.id), name: l.name })),
-        [locations]
-    );
+    return useMemo(() => locations.filter(l => l.status === status).map(l => ({ id: String(l.id), name: l.name })), [locations]);
 }
 
 export function useWebsiteOptions(status: boolean = true) {
     const { data: websites = [] } = useWebsites();
 
-    return useMemo(
-        () => websites.filter((w) => w.status === status).map((w) => ({ id: String(w.id), name: w.name })),
-        [websites]
-    );
+    return useMemo(() => websites.filter(w => w.status === status).map(w => ({ id: String(w.id), name: w.name })), [websites]);
 }
 
 export function useItemOptions(status: boolean = true) {
     const { data: items = [] } = useItems();
 
-    return useMemo(
-        () => items.filter((i) => i.status === status).map((i) => ({ id: String(i.id), name: i.name })),
-        [items]
-    );
+    return useMemo(() => items.filter(i => i.status === status).map(i => ({ id: String(i.id), name: i.name })), [items]);
 }
 
 export function useStatusOptions(status: boolean = true) {
     const { data: statuses = [] } = useStatuses();
 
-    return useMemo(
-        () => statuses.filter((s) => s.status === status).map((s) => ({ id: String(s.id), name: s.name })),
-        [statuses]
-    );
+    return useMemo(() => statuses.filter(s => s.status === status).map(s => ({ id: String(s.id), name: s.name })), [statuses]);
 }
 
 export function useDnbStatusOptions() {
     const { data: statuses = [] } = useStatuses();
 
-    return useMemo(
-        () => statuses
-            .filter((s) => s.tenderCategory === 'dnb' && s.status === true)
-            .map((s) => ({ value: String(s.id), label: s.name })),
-        [statuses]
-    );
+    return useMemo(() => statuses.filter(s => s.tenderCategory === "dnb" && s.status === true).map(s => ({ value: String(s.id), label: s.name })), [statuses]);
 }
 
 export function usePqrOptions() {
     const { data: apiResponse } = usePqrsAll();
 
-    return useMemo(
-        () => {
-            const pqrs = apiResponse?.data ?? [];
-            return pqrs.map((pqr) => {
-                const label = pqr.projectName
-                    ? (pqr.item ? `${pqr.projectName} - ${pqr.item}` : pqr.projectName)
-                    : `PQR ${pqr.id}`;
-                return { value: String(pqr.id), label };
-            });
-        },
-        [apiResponse]
-    );
+    return useMemo(() => {
+        const pqrs = apiResponse?.data ?? [];
+        return pqrs.map(pqr => {
+            const label = pqr.projectName ? (pqr.item ? `${pqr.projectName} - ${pqr.item}` : pqr.projectName) : `PQR ${pqr.id}`;
+            return { value: String(pqr.id), label };
+        });
+    }, [apiResponse]);
 }
 
 export function useFinanceDocumentOptions() {
     const { data: apiResponse } = useFinanceDocumentsAll();
 
-    return useMemo(
-        () => {
-            const documents = apiResponse?.data ?? [];
-            return documents.map((doc) => ({
-                value: String(doc.id),
-                label: doc.documentName || `Document ${doc.id}`,
-            }));
-        },
-        [apiResponse]
-    );
+    return useMemo(() => {
+        const documents = apiResponse?.data ?? [];
+        return documents.map(doc => ({
+            value: String(doc.id),
+            label: doc.documentName || `Document ${doc.id}`,
+        }));
+    }, [apiResponse]);
 }
 
 export function useProjectOptions() {
     const { data: projects = [] } = useProjectsMaster();
 
-    return useMemo(
-        () => {
-            const seen = new Set<string>();
-            return projects
-                .filter((p) => {
-                    if (seen.has(p.projectName)) return false;
-                    seen.add(p.projectName);
-                    return true;
-                })
-                .map((p) => ({
-                    id: p.projectName,
-                    name: p.projectName,
-                }));
-        },
-        [projects]
-    );
+    return useMemo(() => {
+        const seen = new Set<string>();
+        return projects
+            .filter(p => {
+                if (seen.has(p.projectName)) return false;
+                seen.add(p.projectName);
+                return true;
+            })
+            .map(p => ({
+                id: p.projectName,
+                name: p.projectName,
+            }));
+    }, [projects]);
 }
 
 export function useLoanPartyOptions() {
@@ -159,7 +121,7 @@ export function useLoanPartyOptions() {
 
     return useMemo(
         () =>
-            projects.map((p) => ({
+            projects.map(p => ({
                 id: p.name,
                 name: p.name,
             })),
@@ -180,7 +142,7 @@ export function useLoanPartyOptions() {
  * server matched by something invisible in the panel.
  */
 export function useSellerSelectOptions(selectedId?: string) {
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState("");
     const debouncedQuery = useDebouncedSearch(query, 300);
     const ids = useSelectedPartyId(selectedId);
 
@@ -188,14 +150,12 @@ export function useSellerSelectOptions(selectedId?: string) {
 
     const options = useMemo(
         () =>
-            rows.map((p) => {
+            rows.map(p => {
                 const displayName = formatVendorName(p.name);
                 return {
                     id: String(p.id),
                     name: displayName,
-                    keywords: [p.name, p.gstNo, p.pan, p.msme, p.address]
-                        .filter(Boolean)
-                        .join(' '),
+                    keywords: [p.name, p.gstNo, p.pan, p.msme, p.address].filter(Boolean).join(" "),
                 };
             }),
         [rows]
@@ -207,7 +167,7 @@ export function useSellerSelectOptions(selectedId?: string) {
 }
 
 export function useShipToSelectOptions(selectedId?: string) {
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState("");
     const debouncedQuery = useDebouncedSearch(query, 300);
     const ids = useSelectedPartyId(selectedId);
 
@@ -215,10 +175,10 @@ export function useShipToSelectOptions(selectedId?: string) {
 
     const options = useMemo(
         () =>
-            rows.map((p) => ({
+            rows.map(p => ({
                 id: String(p.id),
                 name: p.alias ? `${p.name} (${p.alias})` : p.name,
-                keywords: [p.name, p.alias, p.gstNo, p.pan, p.address].filter(Boolean).join(' '),
+                keywords: [p.name, p.alias, p.gstNo, p.pan, p.address].filter(Boolean).join(" "),
             })),
         [rows]
     );

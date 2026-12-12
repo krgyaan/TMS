@@ -48,11 +48,7 @@ export class MailAudienceService {
      * consistent with team switching across the app.
      */
     async getActiveUsersByRoleNames(roleNames: string[], teamId?: number | null): Promise<(typeof users.$inferSelect)[]> {
-        const conditions: SQL[] = [
-            inArray(roles.name, roleNames),
-            eq(users.isActive, true),
-            isNull(users.deletedAt),
-        ];
+        const conditions: SQL[] = [inArray(roles.name, roleNames), eq(users.isActive, true), isNull(users.deletedAt)];
 
         if (teamId !== undefined && teamId !== null) {
             conditions.push(eq(sql<number>`COALESCE(${users.primaryTeamId}, ${users.team})`, teamId));
@@ -73,15 +69,12 @@ export class MailAudienceService {
         return result.length ? result[0].user : null;
     }
 
-    async getTlEmail(team : number){
-        const tlMails = await this.db.select({email : users.email})
-        .from(users)
-            .where(and(
-                    eq(users.team, team),
-                    eq(users.roleId, 3)
-                )
-            );
+    async getTlEmail(team: number) {
+        const tlMails = await this.db
+            .select({ email: users.email })
+            .from(users)
+            .where(and(eq(users.team, team), eq(users.roleId, 3)));
 
-        return tlMails.map((user) => user.email);
+        return tlMails.map(user => user.email);
     }
 }

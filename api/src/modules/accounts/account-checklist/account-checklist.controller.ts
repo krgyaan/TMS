@@ -22,21 +22,20 @@ const BaseChecklistSchema = z.object({
 });
 
 // ✅ 2. Create schema with refine
-export const CreateChecklistSchema = BaseChecklistSchema.refine((data) => {
-    if (data.frequency === "Weekly") {
-        return data.frequencyCondition !== undefined &&
-               data.frequencyCondition >= 0 &&
-               data.frequencyCondition <= 6;
+export const CreateChecklistSchema = BaseChecklistSchema.refine(
+    data => {
+        if (data.frequency === "Weekly") {
+            return data.frequencyCondition !== undefined && data.frequencyCondition >= 0 && data.frequencyCondition <= 6;
+        }
+        if (data.frequency === "Monthly") {
+            return data.frequencyCondition !== undefined && data.frequencyCondition >= 1 && data.frequencyCondition <= 30;
+        }
+        return true;
+    },
+    {
+        message: "frequencyCondition is required for Weekly (0-6) and Monthly (1-30)",
     }
-    if (data.frequency === "Monthly") {
-        return data.frequencyCondition !== undefined &&
-               data.frequencyCondition >= 1 &&
-               data.frequencyCondition <= 30;
-    }
-    return true;
-}, {
-    message: "frequencyCondition is required for Weekly (0-6) and Monthly (1-30)"
-});
+);
 
 // ✅ 3. Update schema from BASE
 export type CreateChecklistDto = z.infer<typeof CreateChecklistSchema>;
@@ -47,13 +46,11 @@ export type UpdateChecklistDto = z.infer<typeof UpdateChecklistSchema>;
 
 export type UpdateChecklistInput = UpdateChecklistDto;
 
-
 export const ResponsibilityRemarkSchema = z.object({
     respRemark: z.string().min(1).max(1000),
 });
 
 export type ResponsibilityRemarkDto = z.infer<typeof ResponsibilityRemarkSchema>;
-
 
 export const AccountabilityRemarkSchema = z.object({
     accRemark: z.string().min(1).max(1000),
@@ -74,7 +71,7 @@ export class AccountChecklistController {
         private readonly service: AccountChecklistService,
         private readonly permissionService: PermissionService,
         @Inject(WINSTON_MODULE_PROVIDER)
-        private readonly logger: Logger,
+        private readonly logger: Logger
     ) {}
 
     /**

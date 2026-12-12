@@ -1,6 +1,6 @@
-export type SuretyBondDashboardTab = 'pending' | 'created' | 'rejected' | 'expired' | 'refunded';
+export type SuretyBondDashboardTab = "pending" | "created" | "rejected" | "expired" | "refunded";
 
-export type SuretyBondTeamTab = 'all' | 'AC' | 'DC';
+export type SuretyBondTeamTab = "all" | "AC" | "DC";
 
 export type SuretyBondDashboardFilters = {
     tab?: SuretyBondDashboardTab;
@@ -8,7 +8,7 @@ export type SuretyBondDashboardFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -29,7 +29,7 @@ export interface SuretyBondDashboardRow {
     utr: string | null;
     paymentStatus: string | null;
     paymentLinkExpired: boolean;
-    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondType: "OFFLINE" | "ONLINE" | null;
     paymentLink: string | null;
     bondStartDate: Date | null;
     bondEndDate: Date | null;
@@ -39,7 +39,7 @@ export interface SuretyBondDashboardRow {
     status: string | null;
     timer: {
         remainingSeconds: number;
-        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED';
+        status: "RUNNING" | "OVERDUE" | "COMPLETED";
         deadline: Date | null;
     } | null;
     createdAt: Date | null;
@@ -62,10 +62,10 @@ export interface SuretyBondActionFormData {
     amount: number | null;
     status: string;
     action: number;
-    decision: 'Accepted' | 'Rejected' | null;
+    decision: "Accepted" | "Rejected" | null;
     utr: string | null;
     reason: string | null;
-    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondType: "OFFLINE" | "ONLINE" | null;
     bondNo: string | null;
     paymentDateTime: Date | null;
     processedByName: string | null;
@@ -90,7 +90,7 @@ export interface SuretyBondViewData {
     issueDate: Date | null;
     expiryDate: Date | null;
     status: string | null;
-    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondType: "OFFLINE" | "ONLINE" | null;
     paymentLink: string | null;
     applicationNo: string | null;
     bondNo: string | null;

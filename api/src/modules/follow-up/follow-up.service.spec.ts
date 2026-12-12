@@ -29,19 +29,9 @@ describe("FollowUpService.processFollowupMail", () => {
         const mailerService = { sendMail: jest.fn() } as any;
         const logger = { info: jest.fn(), warn: jest.fn(), debug: jest.fn(), error: jest.fn() } as any;
 
-        const service = new FollowUpService(
-            db,
-            mailerService,
-            {} as any,
-            logger,
-            {} as any,
-            {} as any,
-            {} as any
-        );
+        const service = new FollowUpService(db, mailerService, {} as any, logger, {} as any, {} as any, {} as any);
 
-        (service as any).resolveGoogleConnection = jest
-            .fn()
-            .mockResolvedValue({ userId: 1, hasRefreshToken: true });
+        (service as any).resolveGoogleConnection = jest.fn().mockResolvedValue({ userId: 1, hasRefreshToken: true });
 
         return { service, mailerService, logger };
     };
@@ -62,9 +52,7 @@ describe("FollowUpService.processFollowupMail", () => {
     it("rethrows mail send failures so BullMQ can retry", async () => {
         const { service, mailerService } = createService(baseRow);
         jest.spyOn(FollowupMailDataBuilder.prototype, "build").mockResolvedValue(payload as any);
-        const markReminderSent = jest
-            .spyOn(service, "markReminderSent")
-            .mockImplementation(async () => undefined);
+        const markReminderSent = jest.spyOn(service, "markReminderSent").mockImplementation(async () => undefined);
 
         mailerService.sendMail.mockRejectedValue(new Error("boom"));
 
@@ -75,9 +63,7 @@ describe("FollowUpService.processFollowupMail", () => {
     it("marks the reminder as sent after a successful send", async () => {
         const { service, mailerService } = createService(baseRow);
         jest.spyOn(FollowupMailDataBuilder.prototype, "build").mockResolvedValue(payload as any);
-        const markReminderSent = jest
-            .spyOn(service, "markReminderSent")
-            .mockImplementation(async () => undefined);
+        const markReminderSent = jest.spyOn(service, "markReminderSent").mockImplementation(async () => undefined);
 
         mailerService.sendMail.mockResolvedValue(undefined);
 
@@ -90,9 +76,7 @@ describe("FollowUpService.processFollowupMail", () => {
     it("skips follow-ups that are not initiated", async () => {
         const { service, mailerService } = createService({ ...baseRow, assignmentStatus: "assigned" });
         const build = jest.spyOn(FollowupMailDataBuilder.prototype, "build").mockResolvedValue(payload as any);
-        const markReminderSent = jest
-            .spyOn(service, "markReminderSent")
-            .mockImplementation(async () => undefined);
+        const markReminderSent = jest.spyOn(service, "markReminderSent").mockImplementation(async () => undefined);
 
         await service.processFollowupMail(1, 1);
 
@@ -104,9 +88,7 @@ describe("FollowUpService.processFollowupMail", () => {
     it("skips when the mail body is empty", async () => {
         const { service, mailerService } = createService({ ...baseRow, details: "<p>&nbsp;</p>" });
         const build = jest.spyOn(FollowupMailDataBuilder.prototype, "build").mockResolvedValue(payload as any);
-        const markReminderSent = jest
-            .spyOn(service, "markReminderSent")
-            .mockImplementation(async () => undefined);
+        const markReminderSent = jest.spyOn(service, "markReminderSent").mockImplementation(async () => undefined);
 
         await service.processFollowupMail(1, 1);
 
@@ -127,9 +109,7 @@ describe("FollowUpService.processFollowupMail", () => {
     it("throws when the Google connection has no refresh token", async () => {
         const { service } = createService(baseRow);
         jest.spyOn(FollowupMailDataBuilder.prototype, "build").mockResolvedValue(payload as any);
-        (service as any).resolveGoogleConnection = jest
-            .fn()
-            .mockResolvedValue({ userId: 1, hasRefreshToken: false });
+        (service as any).resolveGoogleConnection = jest.fn().mockResolvedValue({ userId: 1, hasRefreshToken: false });
 
         await expect(service.processFollowupMail(1, 1)).rejects.toThrow("refresh token");
     });

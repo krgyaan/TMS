@@ -20,7 +20,7 @@ export class TdsReturnController {
         @Query("sortOrder") sortOrder?: "asc" | "desc",
         @Query("year") year?: string,
         @Query("month") month?: string,
-        @Query("tdsSection") tdsSection?: string,
+        @Query("tdsSection") tdsSection?: string
     ): Promise<TdsReturnListResponse> {
         const filters = {
             page: page ? parseInt(page, 10) : undefined,

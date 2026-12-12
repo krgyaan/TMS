@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common';
-import { DocxService } from './docx.service';
-import { BgCoveringLetterService } from './bg-covering-letter.service';
-import { BgPrefilledApplicationService } from './bg-prefilled-application.service';
-import { BgAuthorizationLetterService } from './bg-authorization-letter.service';
+import { Module } from "@nestjs/common";
+import { DocxService } from "./docx.service";
+import { BgCoveringLetterService } from "./bg-covering-letter.service";
+import { BgPrefilledApplicationService } from "./bg-prefilled-application.service";
+import { BgAuthorizationLetterService } from "./bg-authorization-letter.service";
 
 /**
  * DOCX generation for the BG letters that are attached to outgoing mails.
@@ -12,12 +12,7 @@ import { BgAuthorizationLetterService } from './bg-authorization-letter.service'
  * letterhead/footer/watermark plumbing in `BgDocxBase`.
  */
 @Module({
-    providers: [
-        DocxService,
-        BgCoveringLetterService,
-        BgPrefilledApplicationService,
-        BgAuthorizationLetterService,
-    ],
+    providers: [DocxService, BgCoveringLetterService, BgPrefilledApplicationService, BgAuthorizationLetterService],
     exports: [DocxService],
 })
 export class DocxModule {}

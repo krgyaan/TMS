@@ -1,26 +1,21 @@
-import type { SubmitQueryFormValues, QueryItemValues, ClientContactValues } from './submitQueries.schema';
-import type {
-    SubmitQueryResponse,
-    SubmitQueryListRow,
-    CreateSubmitQueryPayload,
-    UpdateSubmitQueryPayload
-} from './submitQueries.types';
+import type { SubmitQueryFormValues, QueryItemValues, ClientContactValues } from "./submitQueries.schema";
+import type { SubmitQueryResponse, SubmitQueryListRow, CreateSubmitQueryPayload, UpdateSubmitQueryPayload } from "./submitQueries.types";
 
 // Default empty query item
 export const defaultQueryItem: QueryItemValues = {
-    pageNo: '',
-    clauseNo: '',
-    queryType: 'technical',
-    currentStatement: '',
-    requestedStatement: '',
+    pageNo: "",
+    clauseNo: "",
+    queryType: "technical",
+    currentStatement: "",
+    requestedStatement: "",
 };
 
 // Default empty client contact
 export const defaultClientContact: ClientContactValues = {
-    client_org: '',
-    client_name: '',
-    client_email: '',
-    client_phone: '',
+    client_org: "",
+    client_name: "",
+    client_email: "",
+    client_phone: "",
     cc_emails: [],
 };
 
@@ -69,8 +64,8 @@ export function mapFormToCreatePayload(values: SubmitQueryFormValues): CreateSub
             client_org: c.client_org,
             client_name: c.client_name,
             client_email: c.client_email,
-            client_phone: c.client_phone ?? '',
-            cc_emails: c.cc_emails?.filter(email => email.trim() !== '') ?? [],
+            client_phone: c.client_phone ?? "",
+            cc_emails: c.cc_emails?.filter(email => email.trim() !== "") ?? [],
         })),
     };
 }
@@ -87,10 +82,10 @@ export function mapTenderClientsToFormClients(tenderClients: any[]): ClientConta
     }
 
     return tenderClients.map(client => ({
-        client_org: client.org || client.organization || '',
-        client_name: client.name || client.contactName || '',
-        client_email: client.email || '',
-        client_phone: client.phone || '',
+        client_org: client.org || client.organization || "",
+        client_name: client.name || client.contactName || "",
+        client_email: client.email || "",
+        client_phone: client.phone || "",
         cc_emails: [],
     }));
 }

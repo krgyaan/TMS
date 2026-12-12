@@ -6,12 +6,29 @@ import { generateTemplatedItemCode } from "./item-code-generator";
 import { validateCatalogItemValues } from "./item-catalog-validation";
 
 const row = (overrides: Record<string, unknown> = {}) => ({
-    id: 1, itemCode: "ITM-0001", itemGroup: null, teamId: null, category: null, makeBrand: null,
-    createdBy: null, updatedBy: null, itemName: "Copper", itemType: "Pipe", description: null,
-    specifications: { diameter: "12" }, unit: "Kg", conversion: {}, conversionUnit: null,
-    conversionFactor: null, hsnCode: null, isActive: true, deletedAt: null,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"), updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-    createdByName: "—", ...overrides,
+    id: 1,
+    itemCode: "ITM-0001",
+    itemGroup: null,
+    teamId: null,
+    category: null,
+    makeBrand: null,
+    createdBy: null,
+    updatedBy: null,
+    itemName: "Copper",
+    itemType: "Pipe",
+    description: null,
+    specifications: { diameter: "12" },
+    unit: "Kg",
+    conversion: {},
+    conversionUnit: null,
+    conversionFactor: null,
+    hsnCode: null,
+    isActive: true,
+    deletedAt: null,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    createdByName: "—",
+    ...overrides,
 });
 
 const specRowsFor = (item: ReturnType<typeof row> | undefined) =>
@@ -24,7 +41,7 @@ const specRowsFor = (item: ReturnType<typeof row> | undefined) =>
 
 const serviceForTeam = (name?: string) => {
     const db = {
-        select: () => ({ from: () => ({ where: () => ({ limit: async () => name ? [{ name }] : [] }) }) }),
+        select: () => ({ from: () => ({ where: () => ({ limit: async () => (name ? [{ name }] : []) }) }) }),
     };
     return new InventoryItemsService(db as never);
 };
@@ -37,10 +54,7 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
     let savedSpecRows: Array<Record<string, unknown>> = existing ? specRowsFor(existing) : [];
     const selectQuery = (table: unknown) => {
         if (table === inventoryItemSpecifications) {
-            const allSpecs = [
-                ...savedSpecRows,
-                ...candidates.flatMap(candidate => specRowsFor(candidate)),
-            ];
+            const allSpecs = [...savedSpecRows, ...candidates.flatMap(candidate => specRowsFor(candidate))];
             return {
                 orderBy: async () => allSpecs,
                 then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(allSpecs).then(resolve, reject),
@@ -53,30 +67,42 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
         };
     };
     const db = {
-        select: () => ({ from: (table: unknown) => ({
-            leftJoin: () => ({ where: () => ({ limit: async () => {
-                const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : existing ? { ...existing, createdByName: "Creator" } : undefined;
-                return current ? [current] : [];
-            } }) }),
-            where: () => selectQuery(table),
-        }) }),
-        insert: (table: unknown) => ({ values: (values: Record<string, unknown> | Array<Record<string, unknown>>) => {
-            if (table === inventoryItemSpecifications) {
-                savedSpecRows = Array.isArray(values) ? values : [values];
-                return Promise.resolve([]);
-            }
-            if (table === inventoryItems) {
-                inserted = values as Record<string, unknown>;
-            }
-            return { returning: async () => [{ id: 1 }] };
-        } }),
-        delete: (table: unknown) => ({ where: async () => {
-            if (table === inventoryItemSpecifications) savedSpecRows = [];
-        } }),
-        update: () => ({ set: (values: Record<string, unknown>) => {
-            updated = values;
-            return { where: () => ({ returning: async () => [{ id: 1 }] }) };
-        } }),
+        select: () => ({
+            from: (table: unknown) => ({
+                leftJoin: () => ({
+                    where: () => ({
+                        limit: async () => {
+                            const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : existing ? { ...existing, createdByName: "Creator" } : undefined;
+                            return current ? [current] : [];
+                        },
+                    }),
+                }),
+                where: () => selectQuery(table),
+            }),
+        }),
+        insert: (table: unknown) => ({
+            values: (values: Record<string, unknown> | Array<Record<string, unknown>>) => {
+                if (table === inventoryItemSpecifications) {
+                    savedSpecRows = Array.isArray(values) ? values : [values];
+                    return Promise.resolve([]);
+                }
+                if (table === inventoryItems) {
+                    inserted = values as Record<string, unknown>;
+                }
+                return { returning: async () => [{ id: 1 }] };
+            },
+        }),
+        delete: (table: unknown) => ({
+            where: async () => {
+                if (table === inventoryItemSpecifications) savedSpecRows = [];
+            },
+        }),
+        update: () => ({
+            set: (values: Record<string, unknown>) => {
+                updated = values;
+                return { where: () => ({ returning: async () => [{ id: 1 }] }) };
+            },
+        }),
         execute: async () => ({ rows: [{ nextval: "7" }] }),
     };
     Object.assign(db, { transaction: (callback: (tx: unknown) => unknown) => callback(db) });
@@ -111,12 +137,14 @@ describe("InventoryItemsService.validateTeamId", () => {
 describe("Item Master catalog codes and validation", () => {
     it("serves the same authoritative code preview used when saving", async () => {
         const { service } = serviceForCrud();
-        await expect(service.previewItemCode({
-            category: "HVAC", itemName: "Split AC",
-            specifications: { type: "Fixed Speed", operation: "Cooling", tonnage: "1.5", btu: "18000", starRating: "5" },
-        })).resolves.toEqual({ itemCode: "SAC/F/C/1.5T/18000/5", message: "SAC/F/C/1.5T/18000/5" });
-        await expect(service.previewItemCode({ category: "Glands", itemName: "Gland", specifications: {} }))
-            .rejects.toThrow("Gland is pending finalization and cannot be created");
+        await expect(
+            service.previewItemCode({
+                category: "HVAC",
+                itemName: "Split AC",
+                specifications: { type: "Fixed Speed", operation: "Cooling", tonnage: "1.5", btu: "18000", starRating: "5" },
+            })
+        ).resolves.toEqual({ itemCode: "SAC/F/C/1.5T/18000/5", message: "SAC/F/C/1.5T/18000/5" });
+        await expect(service.previewItemCode({ category: "Glands", itemName: "Gland", specifications: {} })).rejects.toThrow("Gland is pending finalization and cannot be created");
     });
 
     it.each([
@@ -136,9 +164,29 @@ describe("Item Master catalog codes and validation", () => {
         expect(generateTemplatedItemCode("Battery Accessories", "Shrouds", { type: "Linear", numberOfPoles: "6" })).toBe("Shrouds/L/6");
         expect(generateTemplatedItemCode("Battery Accessories", "Shrouds", { type: "Horizontal", numberOfPoles: "" })).toBe("Shrouds/H");
         expect(generateTemplatedItemCode("Lugs", "Lug", { type: "Pin", insulation: "Non-Insulated", material: "Copper", cableSize: "10", studHole: "" })).toBe("Lug/PIN/NI/Cu/10");
-        expect(generateTemplatedItemCode("Battery Chargers", "Battery Charger", { chargerType: "FCBC", technology: "SCR", regulationType: "CC", voltage: "96", current: "200" })).toBe("FCBC/SCR/CC/96V/200A");
-        expect(generateTemplatedItemCode("Battery Chargers", "Battery Charger", { chargerType: "FCBC", technology: "IGBT", regulationType: "CV", voltage: "48", current: "100", pulse: "12" })).toBe("FCBC/IGBT/CV/48V/100A/12");
-        expect(generateTemplatedItemCode("Battery Chargers", "Battery Charger", { chargerType: "FCBC", technology: "SMPS", regulationType: "CC", voltage: "110", current: "200", moduleType: "Modular" })).toBe("FCBC/SMPS/CC/110V/200A/M");
+        expect(
+            generateTemplatedItemCode("Battery Chargers", "Battery Charger", { chargerType: "FCBC", technology: "SCR", regulationType: "CC", voltage: "96", current: "200" })
+        ).toBe("FCBC/SCR/CC/96V/200A");
+        expect(
+            generateTemplatedItemCode("Battery Chargers", "Battery Charger", {
+                chargerType: "FCBC",
+                technology: "IGBT",
+                regulationType: "CV",
+                voltage: "48",
+                current: "100",
+                pulse: "12",
+            })
+        ).toBe("FCBC/IGBT/CV/48V/100A/12");
+        expect(
+            generateTemplatedItemCode("Battery Chargers", "Battery Charger", {
+                chargerType: "FCBC",
+                technology: "SMPS",
+                regulationType: "CC",
+                voltage: "110",
+                current: "200",
+                moduleType: "Modular",
+            })
+        ).toBe("FCBC/SMPS/CC/110V/200A/M");
     });
 
     it.each([
@@ -165,7 +213,12 @@ describe("Item Master catalog codes and validation", () => {
         ["Solar Power", "SPV (Solar Photovoltaic)", { type: "Mono Perc (MP)", manufacturing: "Non-DCR", wattage: "600" }, "SPV/MP/ND/600"],
         ["Solar Power", "MC4 Connector (in Pairs)", {}, "MC4"],
         ["Solar Power", "Earthing Insulator", {}, "EarthingInsulator"],
-        ["Cables", "Cable", { currentType: "DC", voltage: "11 KV HT", material: "Aluminium", armouring: "Unarmoured", fireRating: "LSZH", cores: "4", thickness: "2.5" }, "Cable/DC/11HT/Al/UA/LSZH/4/2.5"],
+        [
+            "Cables",
+            "Cable",
+            { currentType: "DC", voltage: "11 KV HT", material: "Aluminium", armouring: "Unarmoured", fireRating: "LSZH", cores: "4", thickness: "2.5" },
+            "Cable/DC/11HT/Al/UA/LSZH/4/2.5",
+        ],
         ["Lugs", "Lug", { type: "Ring", insulation: "Insulated", material: "Copper", cableSize: "25", studHole: "10" }, "Lug/RING/I/Cu/25/10"],
         ["Ferrules", "Ferrule", { type: "Alphabet" }, "Ferrule/A"],
     ])("generates the configured code for %s / %s", (category, itemName, specifications, expected) => {
@@ -173,33 +226,76 @@ describe("Item Master catalog codes and validation", () => {
     });
 
     it("requires the conditional fields only when visible and validates ranges", () => {
-        expect(validateCatalogItemValues("Battery Chargers", "Battery Charger", null, {
-            chargerType: "FCBC", technology: "IGBT", regulationType: "CC", voltage: "48", current: "10", moduleType: "Modular",
-        })).toBe("Pulse is required");
-        expect(validateCatalogItemValues("Battery Chargers", "Battery Charger", null, {
-            chargerType: "FCBC", technology: "SCR", regulationType: "CC", voltage: "48", current: "10", moduleType: "Modular", pulse: "6",
-        })).toMatch(/Pulse is not available/);
-        expect(validateCatalogItemValues("UPS", "UPS", null, {
-            topology: "Online (Double Conversion)", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%",
-        })).toBeUndefined();
-        expect(validateCatalogItemValues("UPS", "UPS", null, {
-            topology: "Offline", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%", zeroTransferTime: "No",
-        })).toMatch(/Zero Transfer Time is not available/);
-        expect(validateCatalogItemValues("Testing & Measuring Instruments", "Multimeter", null, {
-            measurementType: "AC", voltageRange: "0", currentRange: "1",
-        })).toBe("Voltage Range (V) must be at least 1");
-        expect(validateCatalogItemValues("Testing & Measuring Instruments", "Multimeter", null, {
-            measurementType: "AC", voltageRange: "2001", currentRange: "1",
-        })).toBe("Voltage Range (V) must be at most 2000");
-        expect(validateCatalogItemValues("Batteries", "Ni-Cd Battery", null, {
-            type: "KP", discharge: "L", capacity: "0",
-        })).toBe("Capacity must be greater than 0");
+        expect(
+            validateCatalogItemValues("Battery Chargers", "Battery Charger", null, {
+                chargerType: "FCBC",
+                technology: "IGBT",
+                regulationType: "CC",
+                voltage: "48",
+                current: "10",
+                moduleType: "Modular",
+            })
+        ).toBe("Pulse is required");
+        expect(
+            validateCatalogItemValues("Battery Chargers", "Battery Charger", null, {
+                chargerType: "FCBC",
+                technology: "SCR",
+                regulationType: "CC",
+                voltage: "48",
+                current: "10",
+                moduleType: "Modular",
+                pulse: "6",
+            })
+        ).toMatch(/Pulse is not available/);
+        expect(
+            validateCatalogItemValues("UPS", "UPS", null, {
+                topology: "Online (Double Conversion)",
+                outputPowerFactor: "0.9",
+                phaseConfiguration: "3/3",
+                efficiency: "95%",
+            })
+        ).toBeUndefined();
+        expect(
+            validateCatalogItemValues("UPS", "UPS", null, {
+                topology: "Offline",
+                outputPowerFactor: "0.9",
+                phaseConfiguration: "3/3",
+                efficiency: "95%",
+                zeroTransferTime: "No",
+            })
+        ).toMatch(/Zero Transfer Time is not available/);
+        expect(
+            validateCatalogItemValues("Testing & Measuring Instruments", "Multimeter", null, {
+                measurementType: "AC",
+                voltageRange: "0",
+                currentRange: "1",
+            })
+        ).toBe("Voltage Range (V) must be at least 1");
+        expect(
+            validateCatalogItemValues("Testing & Measuring Instruments", "Multimeter", null, {
+                measurementType: "AC",
+                voltageRange: "2001",
+                currentRange: "1",
+            })
+        ).toBe("Voltage Range (V) must be at most 2000");
+        expect(
+            validateCatalogItemValues("Batteries", "Ni-Cd Battery", null, {
+                type: "KP",
+                discharge: "L",
+                capacity: "0",
+            })
+        ).toBe("Capacity must be greater than 0");
     });
 
     it("rejects unknown attribute keys", () => {
-        expect(validateCatalogItemValues("Batteries", "Ni-Cd Battery", null, {
-            type: "KP", discharge: "L", capacity: "100", madeUp: "value",
-        })).toMatch(/Unknown specification key/);
+        expect(
+            validateCatalogItemValues("Batteries", "Ni-Cd Battery", null, {
+                type: "KP",
+                discharge: "L",
+                capacity: "100",
+                madeUp: "value",
+            })
+        ).toMatch(/Unknown specification key/);
     });
 
     it.each(["0009997", "2232", "122332"])("accepts HSN %s and strips client-controlled fields", hsnCode => {
@@ -226,8 +322,12 @@ describe("Item Master create, update, and audit behavior", () => {
         const parsed = itemSchema.parse(payload({ createdBy: 999, updatedBy: 888 }));
         const result = await service.create(parsed, 42);
         expect(inserted()).toMatchObject({
-            itemCode: "NICD/KPL/100", teamId: null, createdBy: 42, updatedBy: 42,
-            category: "Batteries", hsnCode: "0009997",
+            itemCode: "NICD/KPL/100",
+            teamId: null,
+            createdBy: 42,
+            updatedBy: 42,
+            category: "Batteries",
+            hsnCode: "0009997",
         });
         expect(inserted()).not.toHaveProperty("createdBy", 999);
         expect(result.createdByName).toBe("Creator");
@@ -235,26 +335,46 @@ describe("Item Master create, update, and audit behavior", () => {
 
     it("uses the exact configured static code for an unparameterized catalog item", async () => {
         const { service, inserted } = serviceForCrud();
-        await service.create(itemSchema.parse(payload({
-            category: "Battery Accessories", itemName: "Eye Wash Bottle", specifications: {},
-        })), 7);
+        await service.create(
+            itemSchema.parse(
+                payload({
+                    category: "Battery Accessories",
+                    itemName: "Eye Wash Bottle",
+                    specifications: {},
+                })
+            ),
+            7
+        );
         expect(inserted()).toMatchObject({ itemCode: "EyeWashBottle", category: "Battery Accessories" });
     });
 
     it("creates an AC copper fitting with the configured code and no conversion", async () => {
         const { service, inserted } = serviceForCrud();
-        await service.create(itemSchema.parse(payload({
-            category: "AC Accessories", itemName: "Copper", itemType: "Elbow",
-            specifications: { type: "Elbow", diameter: "12", thickness: "1" },
-            unit: "Nos.", hsnCode: "74121000",
-        })), 7);
+        await service.create(
+            itemSchema.parse(
+                payload({
+                    category: "AC Accessories",
+                    itemName: "Copper",
+                    itemType: "Elbow",
+                    specifications: { type: "Elbow", diameter: "12", thickness: "1" },
+                    unit: "Nos.",
+                    hsnCode: "74121000",
+                })
+            ),
+            7
+        );
         expect(inserted()).toMatchObject({ itemCode: "CU/Elbow/1/12", itemType: "Elbow", conversionUnit: null });
     });
 
     it("preserves an existing ITM code when editing an AC item without changing its code attributes", async () => {
         const existing = row({
-            itemCode: "ITM-0012", category: "AC Accessories", itemName: "Copper", itemType: "Pipe",
-            specifications: { diameter: "6.4", thickness: "21", strength: "Hard" }, unit: "Kg", hsnCode: "0009997",
+            itemCode: "ITM-0012",
+            category: "AC Accessories",
+            itemName: "Copper",
+            itemType: "Pipe",
+            specifications: { diameter: "6.4", thickness: "21", strength: "Hard" },
+            unit: "Kg",
+            hsnCode: "0009997",
         });
         const { service, updated } = serviceForCrud({ existing });
         await service.update(1, { description: "Reviewed legacy item" }, 42);
@@ -263,8 +383,12 @@ describe("Item Master create, update, and audit behavior", () => {
 
     it("preserves an existing DC code when editing a battery without changing its code attributes", async () => {
         const existing = row({
-            itemCode: "NICD/RGP/M/400", category: "Batteries", itemName: "Ni-Cd Battery", itemType: "RGP",
-            specifications: { type: "RGP", discharge: "M", capacity: "400" }, unit: "Nos.",
+            itemCode: "NICD/RGP/M/400",
+            category: "Batteries",
+            itemName: "Ni-Cd Battery",
+            itemType: "RGP",
+            specifications: { type: "RGP", discharge: "M", capacity: "400" },
+            unit: "Nos.",
         });
         const { service, updated } = serviceForCrud({ existing });
         await service.update(1, { description: "Reviewed legacy battery" }, 42);
@@ -286,25 +410,49 @@ describe("Item Master create, update, and audit behavior", () => {
 
     it("rejects items whose technical configuration is pending", async () => {
         const { service, inserted } = serviceForCrud();
-        await expect(service.create(itemSchema.parse(payload({
-            category: "Glands", itemName: "Gland", specifications: {},
-        })), 7)).rejects.toThrow("Gland is pending finalization and cannot be created");
+        await expect(
+            service.create(
+                itemSchema.parse(
+                    payload({
+                        category: "Glands",
+                        itemName: "Gland",
+                        specifications: {},
+                    })
+                ),
+                7
+            )
+        ).rejects.toThrow("Gland is pending finalization and cannot be created");
         expect(inserted()).toBeUndefined();
     });
 
     it("reports an existing templated code in duplicate conflicts", async () => {
-        const duplicate = row({ itemCode: "NICD/KPL/100", itemName: "Ni-Cd Battery", category: "Batteries", unit: "Nos.", specifications: { type: "KP", discharge: "L", capacity: "100" } });
+        const duplicate = row({
+            itemCode: "NICD/KPL/100",
+            itemName: "Ni-Cd Battery",
+            category: "Batteries",
+            unit: "Nos.",
+            specifications: { type: "KP", discharge: "L", capacity: "100" },
+        });
         const { service } = serviceForCrud({ candidates: [duplicate] });
-        await expect(service.create(itemSchema.parse(payload()), 7))
-            .rejects.toThrow("code NICD/KPL/100");
+        await expect(service.create(itemSchema.parse(payload()), 7)).rejects.toThrow("code NICD/KPL/100");
     });
 
     it("reports the existing code for an untemplated name, brand and unit duplicate", async () => {
         const duplicate = row({ itemCode: "ITM-0042", category: "Battery Accessories", itemName: "Eye Wash Bottle", makeBrand: "Acme", unit: "Nos.", specifications: {} });
         const { service } = serviceForCrud({ candidates: [duplicate] });
-        await expect(service.create(itemSchema.parse(payload({
-            category: "Battery Accessories", itemName: "Eye Wash Bottle", specifications: {}, makeBrand: "Acme",
-        })), 7)).rejects.toThrow("code ITM-0042");
+        await expect(
+            service.create(
+                itemSchema.parse(
+                    payload({
+                        category: "Battery Accessories",
+                        itemName: "Eye Wash Bottle",
+                        specifications: {},
+                        makeBrand: "Acme",
+                    })
+                ),
+                7
+            )
+        ).rejects.toThrow("code ITM-0042");
     });
 
     it("lists Legacy rows with their unchanged code and the Created By fallback", async () => {
@@ -313,12 +461,15 @@ describe("Item Master create, update, and audit behavior", () => {
         const db = {
             select: () => {
                 selection += 1;
-                return { from: (table: unknown) => ({
-                    leftJoin: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => [legacy] }) }) }) }),
-                    where: () => table === inventoryItemSpecifications
-                        ? ({ orderBy: async () => specRowsFor(legacy) })
-                        : ({ then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve([{ count: 1 }]).then(resolve, reject) }),
-                }) };
+                return {
+                    from: (table: unknown) => ({
+                        leftJoin: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => [legacy] }) }) }) }),
+                        where: () =>
+                            table === inventoryItemSpecifications
+                                ? { orderBy: async () => specRowsFor(legacy) }
+                                : { then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve([{ count: 1 }]).then(resolve, reject) },
+                    }),
+                };
             },
         };
         const result = await new InventoryItemsService(db as never).findAll({ page: 1 });
@@ -339,8 +490,12 @@ describe("Item Master create, update, and audit behavior", () => {
 
     it("regenerates catalog item codes when code-forming fields change", async () => {
         const existing = row({
-            itemCode: "NICD/KP/L/100", category: "Batteries", itemName: "Ni-Cd Battery",
-            itemType: null, unit: "Nos.", specifications: { type: "KP", discharge: "L", capacity: "100" },
+            itemCode: "NICD/KP/L/100",
+            category: "Batteries",
+            itemName: "Ni-Cd Battery",
+            itemType: null,
+            unit: "Nos.",
+            specifications: { type: "KP", discharge: "L", capacity: "100" },
         });
         const { service, updated } = serviceForCrud({ existing });
         await service.update(1, { specifications: { type: "RGS", discharge: "L", capacity: "100" } }, 42);

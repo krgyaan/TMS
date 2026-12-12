@@ -1,12 +1,12 @@
-import type { DashboardFilters } from '@/modules/bi-dashboard/fdr/helpers/fdr.types';
-import { BaseApiService } from './base.service';
-import type { PaginatedResult } from '@/types/api.types';
-import type { FdrDashboardRow } from '@/modules/bi-dashboard/fdr/helpers/fdr.types';
-import type { FdrDashboardCounts } from '@/modules/bi-dashboard/fdr/helpers/fdr.types';
+import type { DashboardFilters } from "@/modules/bi-dashboard/fdr/helpers/fdr.types";
+import { BaseApiService } from "./base.service";
+import type { PaginatedResult } from "@/types/api.types";
+import type { FdrDashboardRow } from "@/modules/bi-dashboard/fdr/helpers/fdr.types";
+import type { FdrDashboardCounts } from "@/modules/bi-dashboard/fdr/helpers/fdr.types";
 
 class FdrsService extends BaseApiService {
     constructor() {
-        super('/fdrs');
+        super("/fdrs");
     }
 
     async getAll(params?: DashboardFilters): Promise<PaginatedResult<FdrDashboardRow>> {
@@ -14,48 +14,48 @@ class FdrsService extends BaseApiService {
 
         if (params) {
             if (params.tab) {
-                search.set('tab', params.tab);
+                search.set("tab", params.tab);
             }
             if (params.page) {
-                search.set('page', String(params.page));
+                search.set("page", String(params.page));
             }
             if (params.limit) {
-                search.set('limit', String(params.limit));
+                search.set("limit", String(params.limit));
             }
             if (params.sortBy) {
-                search.set('sortBy', params.sortBy);
+                search.set("sortBy", params.sortBy);
             }
             if (params.sortOrder) {
-                search.set('sortOrder', params.sortOrder);
+                search.set("sortOrder", params.sortOrder);
             }
             if (params.search) {
-                search.set('search', params.search);
+                search.set("search", params.search);
             }
             if (params.team) {
-                search.set('teamId', String(params.team));
+                search.set("teamId", String(params.team));
             }
         }
 
         const queryString = search.toString();
-        const url = `/dashboard${queryString ? `?${queryString}` : ''}`;
+        const url = `/dashboard${queryString ? `?${queryString}` : ""}`;
 
         try {
             const result = await this.get<PaginatedResult<FdrDashboardRow>>(url);
             return result;
         } catch (error) {
-            console.error('=== fdrsService.getAll Error ===');
-            console.error('error:', error);
+            console.error("=== fdrsService.getAll Error ===");
+            console.error("error:", error);
             throw error;
         }
     }
 
     async getCounts(): Promise<FdrDashboardCounts> {
         try {
-            const result = await this.get<FdrDashboardCounts>('/dashboard/counts');
+            const result = await this.get<FdrDashboardCounts>("/dashboard/counts");
             return result;
         } catch (error) {
-            console.error('=== fdrsService.getCounts Error ===');
-            console.error('error:', error);
+            console.error("=== fdrsService.getCounts Error ===");
+            console.error("error:", error);
             throw error;
         }
     }
@@ -65,18 +65,18 @@ class FdrsService extends BaseApiService {
             const result = await this.get<any>(`/requests/${id}`);
             return result;
         } catch (error) {
-            console.error('=== fdrsService.getById Error ===');
-            console.error('error:', error);
+            console.error("=== fdrsService.getById Error ===");
+            console.error("error:", error);
             throw error;
         }
     }
 
     async getExportData(params?: { tab?: string; teamId?: number }): Promise<{ data: any[] }> {
         const search = new URLSearchParams();
-        if (params?.tab) search.set('tab', params.tab);
-        if (params?.teamId) search.set('teamId', String(params.teamId));
+        if (params?.tab) search.set("tab", params.tab);
+        if (params?.teamId) search.set("teamId", String(params.teamId));
         const queryString = search.toString();
-        return this.get(`/dashboard/export${queryString ? `?${queryString}` : ''}`);
+        return this.get(`/dashboard/export${queryString ? `?${queryString}` : ""}`);
     }
 
     async getActionFormData(id: number): Promise<any> {
@@ -87,14 +87,8 @@ class FdrsService extends BaseApiService {
         return this.get<any>(`/instruments/${id}/followup`);
     }
 
-    async getMailPreview(
-        id: number,
-        payload: { stage: number; files: Record<string, string[]> },
-    ): Promise<any> {
-        return this.post<any, { stage: number; files: Record<string, string[]> }>(
-            `/instruments/${id}/mail-preview`,
-            payload,
-        );
+    async getMailPreview(id: number, payload: { stage: number; files: Record<string, string[]> }): Promise<any> {
+        return this.post<any, { stage: number; files: Record<string, string[]> }>(`/instruments/${id}/mail-preview`, payload);
     }
 
     async updateAction(id: number, data: any): Promise<any> {

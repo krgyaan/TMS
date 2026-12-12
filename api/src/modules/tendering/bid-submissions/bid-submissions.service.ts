@@ -1,28 +1,28 @@
-import { paymentInstruments, paymentRequests } from '@/db/schemas';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import type { RecipientSource } from '@/modules/email/dto/send-email.dto';
-import { EmailService } from '@/modules/email/email.service';
-import { RecipientResolver } from '@/modules/email/recipient.resolver';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import { TenderInfosService } from '@/modules/tendering/tenders/tenders.service';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { TimersService } from '@/modules/timers/timers.service';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { bidSubmissions } from '@db/schemas/tendering/bid-submissions.schema';
+import { paymentInstruments, paymentRequests } from "@/db/schemas";
+import { AppLogger } from "@/logger/app-logger.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { RecipientSource } from "@/modules/email/dto/send-email.dto";
+import { EmailService } from "@/modules/email/email.service";
+import { RecipientResolver } from "@/modules/email/recipient.resolver";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import { TenderInfosService } from "@/modules/tendering/tenders/tenders.service";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { TimersService } from "@/modules/timers/timers.service";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { bidSubmissions } from "@db/schemas/tendering/bid-submissions.schema";
 import { rfqs, rfqResponses } from "@db/schemas/tendering/rfqs.schema";
-import { tenderCostingDetails } from '@db/schemas/tendering/tender-costing-details.schema';
-import { tenderCostingSheets } from '@db/schemas/tendering/tender-costing-sheets.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { tenderCostingDetails } from "@db/schemas/tendering/tender-costing-details.schema";
+import { tenderCostingSheets } from "@db/schemas/tendering/tender-costing-sheets.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 export type BidSubmissionDashboardRow = {
     tenderId: number;
@@ -35,17 +35,17 @@ export type BidSubmissionDashboardRow = {
     emdAmount: string | null;
     gstValues: number;
     finalCosting: string | null; // TL approved finalPrice
-    bidStatus: 'Submission Pending' | 'Bid Submitted' | 'Tender Missed';
+    bidStatus: "Submission Pending" | "Bid Submitted" | "Tender Missed";
     bidSubmissionId: number | null;
     costingSheetId: number | null;
-}
+};
 
 export type BidSubmissionFilters = {
-    bidStatus?: 'Submission Pending' | 'Bid Submitted' | 'Tender Missed';
+    bidStatus?: "Submission Pending" | "Bid Submitted" | "Tender Missed";
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -57,7 +57,7 @@ export type BidSubmissionDashboardCounts = {
 };
 
 export const RFQActionStatuses = [10, 35, 14];
-export const EMDActionStatuses = [10, 33 ,35, 14];
+export const EMDActionStatuses = [10, 33, 35, 14];
 
 @Injectable()
 export class BidSubmissionsService {
@@ -71,11 +71,10 @@ export class BidSubmissionsService {
         private readonly emailService: EmailService,
         private readonly recipientResolver: RecipientResolver,
         private readonly configService: ConfigService,
-        private readonly timersService: TimersService,
+        private readonly timersService: TimersService
     ) {
         this.logger = this.appLogger.withContext(BidSubmissionsService.name);
     }
-
 
     /**
      * Build role-based filter conditions for tender queries
@@ -84,7 +83,7 @@ export class BidSubmissionsService {
         const roleFilterConditions: any[] = [];
 
         if (user && user.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -92,7 +91,7 @@ export class BidSubmissionsService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -118,48 +117,44 @@ export class BidSubmissionsService {
     /**
      * Get dashboard data by tab - Direct queries without config
      */
-    private buildDashboardConditions(user?: ValidatedUser, teamId?: number, activeTab?: string, filters?: BidSubmissionFilters){
+    private buildDashboardConditions(user?: ValidatedUser, teamId?: number, activeTab?: string, filters?: BidSubmissionFilters) {
         //building the base conditions
         const conditions: any[] = [
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
             // eq(tenderCostingSheets.status, 'Approved'),
-        ]
+        ];
 
         //building the role conditions
         const roleFilterConditions = this.buildRoleFilterConditions(user, teamId);
         conditions.push(...roleFilterConditions);
-        
+
         //building the tab conditions
-        
-        if (activeTab === 'pending') {
+
+        if (activeTab === "pending") {
             conditions.push(
                 sql`EXISTS (SELECT 1 FROM ${tenderCostingDetails}, ${tenderCostingSheets}
                     WHERE ${tenderCostingSheets.id} = ${tenderCostingDetails.tenderCostingSheetId}
                     AND ${tenderCostingSheets.tenderId} = ${tenderInfos.id}
-                    AND ${tenderCostingDetails.status} = 'Approved')`
-            , isNull(bidSubmissions.id), 
-            TenderInfosService.getExcludeStatusCondition(['lost']), 
-            or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions.status)));
-        } else if (activeTab === 'submitted') {
+                    AND ${tenderCostingDetails.status} = 'Approved')`,
+                isNull(bidSubmissions.id),
+                TenderInfosService.getExcludeStatusCondition(["lost"]),
+                or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status))
+            );
+        } else if (activeTab === "submitted") {
             conditions.push(
-                isNotNull(bidSubmissions.id), eq(bidSubmissions.status, 'Bid Submitted'), 
-                TenderInfosService.getExcludeStatusCondition(['lost']), 
-                or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions.status))
+                isNotNull(bidSubmissions.id),
+                eq(bidSubmissions.status, "Bid Submitted"),
+                TenderInfosService.getExcludeStatusCondition(["lost"]),
+                or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status))
             );
-        } else if (activeTab === 'disqualified') {
-            conditions.push(eq(bidSubmissions.status, "Tender Missed"), inArray(bidSubmissions.reasonStatus,[33])); //33 -> EMD Not paid
-        } else if (activeTab === 'tender-dnb') {
-            conditions.push(eq(bidSubmissions.status, "Tender Missed"), 
-                or(
-                    notInArray(bidSubmissions.reasonStatus,[33]),
-                    isNull(bidSubmissions.reasonStatus)
-                )
-            );
+        } else if (activeTab === "disqualified") {
+            conditions.push(eq(bidSubmissions.status, "Tender Missed"), inArray(bidSubmissions.reasonStatus, [33])); //33 -> EMD Not paid
+        } else if (activeTab === "tender-dnb") {
+            conditions.push(eq(bidSubmissions.status, "Tender Missed"), or(notInArray(bidSubmissions.reasonStatus, [33]), isNull(bidSubmissions.reasonStatus)));
         } else {
             throw new BadRequestException(`Invalid tab: ${activeTab}`);
         }
-
 
         if (filters?.search) {
             const searchStr = `%${filters.search}%`;
@@ -176,59 +171,58 @@ export class BidSubmissionsService {
 
         //returning the tab conditions
         return conditions;
-
     }
 
     async getDashboardData(
         user?: ValidatedUser,
         teamId?: number,
-        tab?: 'pending' | 'submitted' | 'disqualified' | 'tender-dnb',
+        tab?: "pending" | "submitted" | "disqualified" | "tender-dnb",
         filters?: BidSubmissionFilters
     ): Promise<PaginatedResult<BidSubmissionDashboardRow>> {
         const page = filters?.page || 1;
         const limit = filters?.limit || 50;
         const offset = (page - 1) * limit;
 
-        const activeTab = tab ?? 'pending';
+        const activeTab = tab ?? "pending";
 
-        if(!['pending', 'submitted', 'disqualified' ,'tender-dnb'].includes(activeTab)){
+        if (!["pending", "submitted", "disqualified", "tender-dnb"].includes(activeTab)) {
             throw new BadRequestException(`Invalid Status: ${tab}`);
         }
 
-        const conditions : any[] = this.buildDashboardConditions(user, teamId, tab, filters);
-        
+        const conditions: any[] = this.buildDashboardConditions(user, teamId, tab, filters);
+
         const whereClause = and(...conditions);
 
         // Build orderBy clause
         const sortBy = filters?.sortBy;
-        const sortOrder = filters?.sortOrder || 'desc'; // Default to desc like Laravel
+        const sortOrder = filters?.sortOrder || "desc"; // Default to desc like Laravel
         let orderByClause: any = desc(tenderInfos.dueDate); // Default to desc
 
         if (sortBy) {
-            const sortFn = sortOrder === 'desc' ? desc : asc;
+            const sortFn = sortOrder === "desc" ? desc : asc;
             switch (sortBy) {
-                case 'tenderNo':
+                case "tenderNo":
                     orderByClause = sortFn(tenderInfos.tenderNo);
                     break;
-                case 'tenderName':
+                case "tenderName":
                     orderByClause = sortFn(tenderInfos.tenderName);
                     break;
-                case 'teamMemberName':
+                case "teamMemberName":
                     orderByClause = sortFn(users.name);
                     break;
-                case 'dueDate':
+                case "dueDate":
                     orderByClause = sortFn(tenderInfos.dueDate);
                     break;
-                case 'submissionDate':
+                case "submissionDate":
                     orderByClause = sortFn(bidSubmissions.submissionDatetime);
                     break;
-                case 'statusChangeDate':
+                case "statusChangeDate":
                     orderByClause = sortFn(tenderInfos.updatedAt);
                     break;
-                case 'gstValues':
+                case "gstValues":
                     orderByClause = sortFn(tenderInfos.gstValues);
                     break;
-                case 'finalCosting':
+                case "finalCosting":
                     orderByClause = sortFn(
                         sql`(SELECT SUM(${tenderCostingDetails.finalPrice}) FROM ${tenderCostingDetails}
                             INNER JOIN ${tenderCostingSheets} ON ${tenderCostingSheets.id} = ${tenderCostingDetails.tenderCostingSheetId}
@@ -236,7 +230,7 @@ export class BidSubmissionsService {
                             AND ${tenderCostingDetails.status} = 'Approved')`
                     );
                     break;
-                case 'statusName':
+                case "statusName":
                     orderByClause = sortFn(statuses.name);
                     break;
                 default:
@@ -293,12 +287,12 @@ export class BidSubmissionsService {
             .offset(offset);
 
         // Map rows
-        const mappedRows = rows.map((row) => {
-            let bidStatus: 'Submission Pending' | 'Bid Submitted' | 'Tender Missed';
+        const mappedRows = rows.map(row => {
+            let bidStatus: "Submission Pending" | "Bid Submitted" | "Tender Missed";
             if (!row.bidSubmissionId || !row.bidSubmissionStatus) {
-                bidStatus = 'Submission Pending';
+                bidStatus = "Submission Pending";
             } else {
-                bidStatus = row.bidSubmissionStatus as 'Submission Pending' | 'Bid Submitted' | 'Tender Missed';
+                bidStatus = row.bidSubmissionStatus as "Submission Pending" | "Bid Submitted" | "Tender Missed";
             }
 
             return {
@@ -321,12 +315,8 @@ export class BidSubmissionsService {
         return wrapPaginatedResponse(mappedRows, total, page, limit);
     }
 
-    async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{ pending: number; submitted: number; disqualified: number; 'tender-dnb': number; total: number }> {
-        const baseConditions = [
-            TenderInfosService.getActiveCondition(),
-            TenderInfosService.getApprovedCondition(),
-            ...this.buildRoleFilterConditions(user, teamId),
-        ];
+    async getDashboardCounts(user?: ValidatedUser, teamId?: number): Promise<{ pending: number; submitted: number; disqualified: number; "tender-dnb": number; total: number }> {
+        const baseConditions = [TenderInfosService.getActiveCondition(), TenderInfosService.getApprovedCondition(), ...this.buildRoleFilterConditions(user, teamId)];
 
         const notLost = TenderInfosService.getExcludeStatusCondition(["lost"]);
         const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status));
@@ -338,35 +328,22 @@ export class BidSubmissionsService {
                 AND ${tenderCostingDetails.status} = 'Approved')`,
             isNull(bidSubmissions.id),
             notLost,
-            notTenderMissed,
+            notTenderMissed
         );
 
-        const submittedFilter = and(
-            isNotNull(bidSubmissions.id),
-            eq(bidSubmissions.status, 'Bid Submitted'),
-            notLost,
-            notTenderMissed,
-        );
+        const submittedFilter = and(isNotNull(bidSubmissions.id), eq(bidSubmissions.status, "Bid Submitted"), notLost, notTenderMissed);
 
-        const disqualifiedFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-            inArray(bidSubmissions.reasonStatus, [33]),
-        );
+        const disqualifiedFilter = and(eq(bidSubmissions.status, "Tender Missed"), inArray(bidSubmissions.reasonStatus, [33]));
 
-        const dnbFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-            or(
-                notInArray(bidSubmissions.reasonStatus, [33]),
-                isNull(bidSubmissions.reasonStatus),
-            ),
-        );
+        const dnbFilter = and(eq(bidSubmissions.status, "Tender Missed"), or(notInArray(bidSubmissions.reasonStatus, [33]), isNull(bidSubmissions.reasonStatus)));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
-            submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
-            disqualified: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${disqualifiedFilter})`,
-            'tender-dnb': sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
+                submitted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${submittedFilter})`,
+                disqualified: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${disqualifiedFilter})`,
+                "tender-dnb": sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
+            })
             .from(tenderInfos)
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
@@ -378,37 +355,29 @@ export class BidSubmissionsService {
         const pending = Number(counts?.pending ?? 0);
         const submitted = Number(counts?.submitted ?? 0);
         const disqualified = Number(counts?.disqualified ?? 0);
-        const dnb = Number(counts?.['tender-dnb'] ?? 0);
+        const dnb = Number(counts?.["tender-dnb"] ?? 0);
 
         return {
             pending,
             submitted,
             disqualified,
-            'tender-dnb': dnb,
+            "tender-dnb": dnb,
             total: pending + submitted + disqualified + dnb,
         };
     }
 
     async findById(id: number) {
-        const result = await this.db
-            .select()
-            .from(bidSubmissions)
-            .where(eq(bidSubmissions.id, id))
-            .limit(1);
+        const result = await this.db.select().from(bidSubmissions).where(eq(bidSubmissions.id, id)).limit(1);
 
         if (!result[0]) {
-            throw new NotFoundException('Bid submission not found');
+            throw new NotFoundException("Bid submission not found");
         }
 
         return result[0];
     }
 
     async findByTenderId(tenderId: number) {
-        const result = await this.db
-            .select()
-            .from(bidSubmissions)
-            .where(eq(bidSubmissions.tenderId, tenderId))
-            .limit(1);
+        const result = await this.db.select().from(bidSubmissions).where(eq(bidSubmissions.tenderId, tenderId)).limit(1);
 
         return result[0] || null;
     }
@@ -430,10 +399,10 @@ export class BidSubmissionsService {
         // (enquiry-sourced tenders may submit with only quotation documents → null)
         if (!currentTender?.enquiryId) {
             if (!data.proofOfSubmission) {
-                throw new BadRequestException('Proof of submission is required');
+                throw new BadRequestException("Proof of submission is required");
             }
             if (!data.finalPriceSs) {
-                throw new BadRequestException('Final price screenshot is required');
+                throw new BadRequestException("Final price screenshot is required");
             }
         }
 
@@ -460,14 +429,14 @@ export class BidSubmissionsService {
         // Check if bid submission already exists
         const existing = await this.findByTenderId(data.tenderId);
 
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             let bidSubmission;
             if (existing) {
                 // Update existing
                 const [updated] = await tx
                     .update(bidSubmissions)
                     .set({
-                        status: 'Bid Submitted',
+                        status: "Bid Submitted",
                         submissionDatetime: data.submissionDatetime,
                         finalBiddingPrice: data.finalBiddingPrice,
                         documents: {
@@ -492,7 +461,7 @@ export class BidSubmissionsService {
                     .insert(bidSubmissions)
                     .values({
                         tenderId: data.tenderId,
-                        status: 'Bid Submitted',
+                        status: "Bid Submitted",
                         submissionDatetime: data.submissionDatetime,
                         finalBiddingPrice: data.finalBiddingPrice,
                         documents: {
@@ -508,19 +477,10 @@ export class BidSubmissionsService {
             }
 
             // Update tender status
-            await tx
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, data.tenderId));
+            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
             // Track status change
-            await this.tenderStatusHistoryService.trackStatusChange(
-                data.tenderId,
-                newStatus,
-                data.submittedBy,
-                prevStatus,
-                'Bid submitted'
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, data.submittedBy, prevStatus, "Bid submitted");
 
             return bidSubmission;
         });
@@ -532,11 +492,11 @@ export class BidSubmissionsService {
         try {
             this.logger.log(`Stopping timer for tender ${data.tenderId} after bid submitted`);
             await this.timersService.stopTimer({
-                entityType: 'TENDER',
+                entityType: "TENDER",
                 entityId: data.tenderId,
-                stage: 'bid_submission',
+                stage: "bid_submission",
                 userId: data.submittedBy,
-                reason: 'Bid submitted'
+                reason: "Bid submitted",
             });
             this.logger.log(`Successfully stopped bid_submission timer for tender ${data.tenderId}`);
         } catch (error) {
@@ -550,18 +510,12 @@ export class BidSubmissionsService {
         return result;
     }
 
-    async markAsMissed(data: {
-        tenderId: number;
-        reasonForMissing: string;
-        preventionMeasures: string;
-        tmsImprovements: string;
-        submittedBy: number;
-    }) {
+    async markAsMissed(data: { tenderId: number; reasonForMissing: string; preventionMeasures: string; tmsImprovements: string; submittedBy: number }) {
         // Get current tender status before update
         const currentTender = await this.tenderInfosService.findById(data.tenderId);
 
-        if(!currentTender){
-            throw new Error("Tender not found!")
+        if (!currentTender) {
+            throw new Error("Tender not found!");
         }
 
         const prevStatus = currentTender?.status ?? null;
@@ -572,14 +526,14 @@ export class BidSubmissionsService {
         // Check if bid submission already exists
         const existing = await this.findByTenderId(data.tenderId);
 
-        const result = await this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async tx => {
             let bidSubmission;
             if (existing) {
                 // Update existing
                 const [updated] = await tx
                     .update(bidSubmissions)
                     .set({
-                        status: 'Tender Missed',
+                        status: "Tender Missed",
                         reasonForMissing: data.reasonForMissing,
                         preventionMeasures: data.preventionMeasures,
                         tmsImprovements: data.tmsImprovements,
@@ -600,7 +554,7 @@ export class BidSubmissionsService {
                     .insert(bidSubmissions)
                     .values({
                         tenderId: data.tenderId,
-                        status: 'Tender Missed',
+                        status: "Tender Missed",
                         reasonForMissing: data.reasonForMissing,
                         preventionMeasures: data.preventionMeasures,
                         tmsImprovements: data.tmsImprovements,
@@ -612,19 +566,10 @@ export class BidSubmissionsService {
             }
 
             // Update tender status
-            await tx
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, data.tenderId));
+            await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
             // Track status change
-            await this.tenderStatusHistoryService.trackStatusChange(
-                data.tenderId,
-                newStatus,
-                data.submittedBy,
-                prevStatus,
-                'Tender missed'
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, data.submittedBy, prevStatus, "Tender missed");
 
             return bidSubmission;
         });
@@ -632,68 +577,54 @@ export class BidSubmissionsService {
         // Send email notification
         await this.sendBidMissedEmail(data.tenderId, result, data.submittedBy);
 
-
         //stopping all the timers running for this tender
         //for the time being stopping all the running timers
         this.timersService.stopAllTimers({
-            entityId    : currentTender.id,
-            entityType  : 'TENDER',
-            userId      : data.submittedBy
+            entityId: currentTender.id,
+            entityType: "TENDER",
+            userId: data.submittedBy,
         });
 
         return result;
     }
 
-    async markAsMissedGlobal(data : {tenderId: number, rejectionStatus : number, preventionMeasures? : string, tmsImprovements?: string, submittedBy: number}){
-        try{
-
+    async markAsMissedGlobal(data: { tenderId: number; rejectionStatus: number; preventionMeasures?: string; tmsImprovements?: string; submittedBy: number }) {
+        try {
             //checking the tender entry
             const [tender] = await this.db.select().from(tenderInfos).where(eq(tenderInfos.id, data.tenderId));
 
-            if(!tender){
+            if (!tender) {
                 throw new Error("tender not found.");
             }
 
             let prevStatus: any = null;
-            
-            if(tender?.status){
+
+            if (tender?.status) {
                 const [statusRow] = await this.db.select().from(statuses).where(eq(statuses.id, tender.status));
                 prevStatus = statusRow;
             }
 
-            const [status] = await this.db.select({name: statuses.name, id: statuses.id}).from(statuses).where(eq(statuses.id, data.rejectionStatus));
+            const [status] = await this.db.select({ name: statuses.name, id: statuses.id }).from(statuses).where(eq(statuses.id, data.rejectionStatus));
             const newStatus = status.id;
-
 
             // checking for various actions to be performed
             // if (EMDActionStatuses.includes(data.rejectionStatus)) {
-                // applicable stage, we will perform EMD actions
+            // applicable stage, we will perform EMD actions
 
-                // -> new change the emd will be rejected for all the bids missed 
+            // -> new change the emd will be rejected for all the bids missed
             await this.rejectEMD(tender.id, data.submittedBy, data.rejectionStatus);
             // }
-            
 
             //checking bid submissionis
             const existing = await this.findByTenderId(data.tenderId);
 
             //marking the db value as missed
-            const result = await this.db.transaction(async (tx) => {
+            const result = await this.db.transaction(async tx => {
                 // Update tender status
-                await tx
-                    .update(tenderInfos)
-                    .set({ status: newStatus, updatedAt: new Date() })
-                    .where(eq(tenderInfos.id, data.tenderId));
+                await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
                 // track status change
-                await this.tenderStatusHistoryService.trackStatusChange(
-                    data.tenderId,
-                    newStatus,
-                    data.submittedBy,
-                    prevStatus?.id,
-                    'Tender missed',
-                    tx
-                );
+                await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, data.submittedBy, prevStatus?.id, "Tender missed", tx);
 
                 // Fetch the full status history for this tender
                 const statusHistory = await this.tenderStatusHistoryService.findByTenderId(data.tenderId, tx);
@@ -704,7 +635,7 @@ export class BidSubmissionsService {
                     const [updated] = await tx
                         .update(bidSubmissions)
                         .set({
-                            status: 'Tender Missed',
+                            status: "Tender Missed",
                             reasonForMissing: status.name,
                             reasonStatus: status.id,
                             preventionMeasures: data.preventionMeasures,
@@ -723,7 +654,7 @@ export class BidSubmissionsService {
                         .insert(bidSubmissions)
                         .values({
                             tenderId: data.tenderId,
-                            status: 'Tender Missed',
+                            status: "Tender Missed",
                             reasonForMissing: status.name,
                             reasonStatus: status.id,
                             preventionMeasures: data.preventionMeasures,
@@ -739,94 +670,88 @@ export class BidSubmissionsService {
                 return bidSubmission;
             });
 
-            if(data.rejectionStatus == 8){
+            if (data.rejectionStatus == 8) {
                 //send bid missed email
                 await this.sendBidMissedEmail(data.tenderId, result, data.submittedBy);
-
             } else {
                 // Send DNB email
-                await this.sendDNBEmail(data.tenderId, {reasonForMissing : result.reasonForMissing, fromStatus: prevStatus?.name || 'Unknown', prevention : result.preventionMeasures}, data.submittedBy);
+                await this.sendDNBEmail(
+                    data.tenderId,
+                    { reasonForMissing: result.reasonForMissing, fromStatus: prevStatus?.name || "Unknown", prevention: result.preventionMeasures },
+                    data.submittedBy
+                );
             }
 
             //stopping all the timers running for this tender
             //for the time being stopping all the running timers
             this.timersService.stopAllTimers({
-                entityId    : tender.id,
-                entityType  : 'TENDER',
-                userId      : data.submittedBy
+                entityId: tender.id,
+                entityType: "TENDER",
+                userId: data.submittedBy,
             });
-
-        } catch (err){
-            //logging the error 
-            this.logger.error("Failed to update the status" , data, err);
-        }     
+        } catch (err) {
+            //logging the error
+            this.logger.error("Failed to update the status", data, err);
+        }
     }
 
     // Implementing actions for different statuses
     // Two actions required for now
     // RejectRFQ -> action for statuses ->10, 35, 14
-    // RejectEMD -> action for statuses ->10, 33, 35, 14 
+    // RejectEMD -> action for statuses ->10, 33, 35, 14
 
-    async rejectRFQ(tenderId : number){
+    async rejectRFQ(tenderId: number) {
         //not needed for now since we use tenderstatus already
-        
     }
 
-    async rejectEMD(tenderId: number , userId: number, statusId: number){
+    async rejectEMD(tenderId: number, userId: number, statusId: number) {
         //reject the emd once these statuses are implemented
         //need the rejection reason for rejecting the payment request
 
         //we need to reject both payment request and payment instrument
 
-        const pendingEmds = await this.db.
-                select({
-                    paymentRequests: paymentRequests,
-                    paymentInstruments: paymentInstruments,
-                    users: users,
-                })
-                .from(paymentRequests)
-                .where
-                (and(
-                    eq(paymentRequests.tenderId, tenderId),
-                    ilike(paymentInstruments.status, '%pending'),
-                ))
-                .leftJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
-                .leftJoin(users, eq(users.id, userId));
+        const pendingEmds = await this.db
+            .select({
+                paymentRequests: paymentRequests,
+                paymentInstruments: paymentInstruments,
+                users: users,
+            })
+            .from(paymentRequests)
+            .where(and(eq(paymentRequests.tenderId, tenderId), ilike(paymentInstruments.status, "%pending")))
+            .leftJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
+            .leftJoin(users, eq(users.id, userId));
 
+        //no such pending entry found
 
-        //no such pending entry found 
-
-        if(!pendingEmds){
-            return ;
+        if (!pendingEmds) {
+            return;
         }
 
-        const [status] = await this.db
-            .select()
-            .from(statuses)
-            .where(eq(statuses.id, statusId));
+        const [status] = await this.db.select().from(statuses).where(eq(statuses.id, statusId));
 
         for (const emd of pendingEmds) {
             // Updating each instrument and request in the table
             if (emd.paymentInstruments?.id) {
                 // Stripping 'PENDING' from the end and replacing with 'REJECTED'
-                const newStatus = emd.paymentInstruments.status.replace(/PENDING$/i, 'ACCOUNT_FORM_REJECTED');
+                const newStatus = emd.paymentInstruments.status.replace(/PENDING$/i, "ACCOUNT_FORM_REJECTED");
 
-                await this.db.update(paymentInstruments)
-                    .set({ 
+                await this.db
+                    .update(paymentInstruments)
+                    .set({
                         status: newStatus,
-                        action : 1
-                     })
+                        action: 1,
+                    })
                     .where(eq(paymentInstruments.id, emd.paymentInstruments.id));
             }
 
             // 'remarks' exists in paymentRequests, not paymentInstruments
-            await this.db.update(paymentRequests)
+            await this.db
+                .update(paymentRequests)
                 .set({
-                    remarks: `Bid Missed - ${status?.name || 'Unknown'} - ${emd?.users?.name || 'Unknown'}`,
+                    remarks: `Bid Missed - ${status?.name || "Unknown"} - ${emd?.users?.name || "Unknown"}`,
                 })
                 .where(eq(paymentRequests.id, emd.paymentRequests.id));
         }
-
     }
 
     async getValidMissedStatuses(stage: string) {
@@ -834,39 +759,36 @@ export class BidSubmissionsService {
 
         // Define valid status IDs for each stage
         switch (stage) {
-            case 'tender-info':
+            case "tender-info":
                 validStatusIds = [9, 10, 11, 12, 13, 14, 15, 31, 32];
                 break;
-            case 'tender-info-approval':
-                validStatusIds = [8, 9, 10, 11, 12, 13, 14, 15, 31, 32]; 
+            case "tender-info-approval":
+                validStatusIds = [8, 9, 10, 11, 12, 13, 14, 15, 31, 32];
                 break;
-            case 'phy-doc':
-                validStatusIds = []; 
-                break;
-            case 'rfq':
-                validStatusIds = [14 ,35, 47]; 
-                break;
-            case 'emd':
-                validStatusIds = [33];
-            case 'checklist':
+            case "phy-doc":
                 validStatusIds = [];
                 break;
-            case 'costing-sheet':
-                validStatusIds = [10, 14 ,34, 35, 36, 44, 47 ]; 
+            case "rfq":
+                validStatusIds = [14, 35, 47];
                 break;
-            case 'costing-approval':
-                validStatusIds = [10, 34, 44, 47]; 
+            case "emd":
+                validStatusIds = [33];
+            case "checklist":
+                validStatusIds = [];
                 break;
-            case 'bid-submission':
-                validStatusIds = [8 , 10, 16 , 33 , 34, 35 ,36, 44, 47];
+            case "costing-sheet":
+                validStatusIds = [10, 14, 34, 35, 36, 44, 47];
+                break;
+            case "costing-approval":
+                validStatusIds = [10, 34, 44, 47];
+                break;
+            case "bid-submission":
+                validStatusIds = [8, 10, 16, 33, 34, 35, 36, 44, 47];
                 break;
         }
 
         if (validStatusIds.length > 0) {
-            return this.db
-                .select({ id: statuses.id, name: statuses.name })
-                .from(statuses)
-                .where(inArray(statuses.id, validStatusIds));
+            return this.db.select({ id: statuses.id, name: statuses.name }).from(statuses).where(inArray(statuses.id, validStatusIds));
         }
 
         // Fallback: return any status containing "Missed" or "Reject"
@@ -893,7 +815,7 @@ export class BidSubmissionsService {
             updatedAt: new Date(),
         };
 
-        if (existing.status === 'Bid Submitted') {
+        if (existing.status === "Bid Submitted") {
             // Update bid-related fields
             if (data.submissionDatetime) updateData.submissionDatetime = data.submissionDatetime;
             if (data.finalBiddingPrice !== undefined) updateData.finalBiddingPrice = data.finalBiddingPrice;
@@ -904,18 +826,14 @@ export class BidSubmissionsService {
                     finalPriceSs: data.finalPriceSs || existing.documents?.finalPriceSs || null,
                 };
             }
-        } else if (existing.status === 'Tender Missed') {
+        } else if (existing.status === "Tender Missed") {
             // Update missed-related fields
             if (data.reasonForMissing) updateData.reasonForMissing = data.reasonForMissing;
             if (data.preventionMeasures) updateData.preventionMeasures = data.preventionMeasures;
             if (data.tmsImprovements !== undefined) updateData.tmsImprovements = data.tmsImprovements;
         }
 
-        const [result] = await this.db
-            .update(bidSubmissions)
-            .set(updateData)
-            .where(eq(bidSubmissions.id, id))
-            .returning();
+        const [result] = await this.db.update(bidSubmissions).set(updateData).where(eq(bidSubmissions.id, id)).returning();
 
         return result;
     }
@@ -962,14 +880,10 @@ export class BidSubmissionsService {
         if (!tender || !tender.teamMember) return;
 
         // Get Team Leader name
-        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole('Team Leader', tender.team);
-        let tlName = 'Team Leader';
+        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole("Team Leader", tender.team);
+        let tlName = "Team Leader";
         if (teamLeaderEmails.length > 0) {
-            const [tlUser] = await this.db
-                .select({ name: users.name })
-                .from(users)
-                .where(eq(users.email, teamLeaderEmails[0]))
-                .limit(1);
+            const [tlUser] = await this.db.select({ name: users.name }).from(users).where(eq(users.email, teamLeaderEmails[0])).limit(1);
             if (tlUser?.name) {
                 tlName = tlUser.name;
             }
@@ -977,27 +891,31 @@ export class BidSubmissionsService {
 
         // Get TE name
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
-        const teName = teUser?.name || 'Tender Executive';
+        const teName = teUser?.name || "Tender Executive";
 
         // Format dates
-        const dueDate = tender.dueDate ? new Date(tender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDate = tender.dueDate
+            ? new Date(tender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
-        const bidSubmissionDate = bidSubmission.submissionDatetime ? new Date(bidSubmission.submissionDatetime).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const bidSubmissionDate = bidSubmission.submissionDatetime
+            ? new Date(bidSubmission.submissionDatetime).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
         // Calculate time before deadline
-        let timeBeforeDeadline = 'N/A';
+        let timeBeforeDeadline = "N/A";
         if (tender.dueDate && bidSubmission.submissionDatetime) {
             const diffMs = new Date(tender.dueDate).getTime() - new Date(bidSubmission.submissionDatetime).getTime();
             const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
@@ -1018,23 +936,22 @@ export class BidSubmissionsService {
         const accountsTeamId = await this.getAccountsTeamId();
 
         const ccRecipients: RecipientSource[] = [
-            { type: 'role', role: 'Admin', teamId: tender.team },
-            { type: 'role', role: 'Coordinator', teamId: tender.team },
+            { type: "role", role: "Admin", teamId: tender.team },
+            { type: "role", role: "Coordinator", teamId: tender.team },
         ];
 
         // Add accounts team admin if accounts team exists
         if (accountsTeamId) {
-            ccRecipients.push({ type: 'role', role: 'Admin', teamId: accountsTeamId });
+            ccRecipients.push({ type: "role", role: "Admin", teamId: accountsTeamId });
         }
 
         // Build document links
-        const fileBaseUrl = this.configService.get<string>('app.apiUrl') || '';
-        const buildUrl = (path?: string | null) =>
-            path ? `${fileBaseUrl}/files/serve/${path}` : null;
+        const fileBaseUrl = this.configService.get<string>("app.apiUrl") || "";
+        const buildUrl = (path?: string | null) => (path ? `${fileBaseUrl}/files/serve/${path}` : null);
 
         const submittedDocs = bidSubmission.documents?.submittedDocs ?? [];
         const document_urls = submittedDocs.map(path => ({
-            name: path.split('/').pop() || path,
+            name: path.split("/").pop() || path,
             url: buildUrl(path),
         }));
         const submissionProofUrl = buildUrl(bidSubmission.documents?.submissionProof);
@@ -1048,18 +965,10 @@ export class BidSubmissionsService {
             final_price_url: finalPriceUrl,
         };
 
-        await this.sendEmail(
-            'bid.submitted',
-            tenderId,
-            submittedBy,
-            `Bid Submitted - ${tender.tenderName}`,
-            'bid-submitted',
-            emailDataWithLinks,
-            {
-                to: [{ type: 'role', role: 'Team Leader', teamId: tender.team }],
-                cc: ccRecipients,
-            }
-        );
+        await this.sendEmail("bid.submitted", tenderId, submittedBy, `Bid Submitted - ${tender.tenderName}`, "bid-submitted", emailDataWithLinks, {
+            to: [{ type: "role", role: "Team Leader", teamId: tender.team }],
+            cc: ccRecipients,
+        });
     }
 
     /**
@@ -1087,14 +996,10 @@ export class BidSubmissionsService {
         if (!tender || !tender.teamMember) return;
 
         // Get Team Leader name
-        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole('Team Leader', tender.team);
-        let tlName = 'Team Leader';
+        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole("Team Leader", tender.team);
+        let tlName = "Team Leader";
         if (teamLeaderEmails.length > 0) {
-            const [tlUser] = await this.db
-                .select({ name: users.name })
-                .from(users)
-                .where(eq(users.email, teamLeaderEmails[0]))
-                .limit(1);
+            const [tlUser] = await this.db.select({ name: users.name }).from(users).where(eq(users.email, teamLeaderEmails[0])).limit(1);
             if (tlUser?.name) {
                 tlName = tlUser.name;
             }
@@ -1102,24 +1007,26 @@ export class BidSubmissionsService {
 
         // Get TE name
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
-        const teName = teUser?.name || 'Tender Executive';
+        const teName = teUser?.name || "Tender Executive";
 
         // Format due date and time
-        const dueDateTime = tender.dueDate ? new Date(tender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDateTime = tender.dueDate
+            ? new Date(tender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
         const emailData = {
             tl_name: tlName,
             tender_name: tender.tenderName,
             due_date_time: dueDateTime,
-            reason: bidSubmission.reasonForMissing || 'Not specified',
-            prevention: bidSubmission.preventionMeasures || 'Not specified',
-            tms_improvements: bidSubmission.tmsImprovements || 'None',
+            reason: bidSubmission.reasonForMissing || "Not specified",
+            prevention: bidSubmission.preventionMeasures || "Not specified",
+            tms_improvements: bidSubmission.tmsImprovements || "None",
             te_name: teName,
         };
 
@@ -1127,49 +1034,33 @@ export class BidSubmissionsService {
         const accountsTeamId = await this.getAccountsTeamId();
 
         const ccRecipients: RecipientSource[] = [
-            { type: 'role', role: 'Admin', teamId: tender.team },
-            { type: 'role', role: 'Coordinator', teamId: tender.team },
+            { type: "role", role: "Admin", teamId: tender.team },
+            { type: "role", role: "Coordinator", teamId: tender.team },
         ];
 
         // Add accounts team admin if accounts team exists
         if (accountsTeamId) {
-            ccRecipients.push({ type: 'role', role: 'Admin', teamId: accountsTeamId });
+            ccRecipients.push({ type: "role", role: "Admin", teamId: accountsTeamId });
         }
 
-        await this.sendEmail(
-            'bid.missed',
-            tenderId,
-            submittedBy,
-            `Bid Submission deadline Missed - ${tender.tenderName}`,
-            'bid-missed',
-            emailData,
-            {
-                to: [{ type: 'role', role: 'Team Leader', teamId: tender.team }],
-                cc: ccRecipients,
-            }
-        );
+        await this.sendEmail("bid.missed", tenderId, submittedBy, `Bid Submission deadline Missed - ${tender.tenderName}`, "bid-missed", emailData, {
+            to: [{ type: "role", role: "Team Leader", teamId: tender.team }],
+            cc: ccRecipients,
+        });
     }
 
     /**
      * Send dnb  email
      */
-    private async sendDNBEmail(
-        tenderId: number,
-        bidSubmission: { reasonForMissing: string, fromStatus : string , prevention: string},
-        submittedBy: number
-    ) {
+    private async sendDNBEmail(tenderId: number, bidSubmission: { reasonForMissing: string; fromStatus: string; prevention: string }, submittedBy: number) {
         const tender = await this.tenderInfosService.findById(tenderId);
         if (!tender || !tender.teamMember) return;
 
         // Get Team Leader name
-        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole('Team Leader', tender.team);
-        let tlName = 'Team Leader';
+        const teamLeaderEmails = await this.recipientResolver.getEmailsByRole("Team Leader", tender.team);
+        let tlName = "Team Leader";
         if (teamLeaderEmails.length > 0) {
-            const [tlUser] = await this.db
-                .select({ name: users.name })
-                .from(users)
-                .where(eq(users.email, teamLeaderEmails[0]))
-                .limit(1);
+            const [tlUser] = await this.db.select({ name: users.name }).from(users).where(eq(users.email, teamLeaderEmails[0])).limit(1);
             if (tlUser?.name) {
                 tlName = tlUser.name;
             }
@@ -1177,24 +1068,26 @@ export class BidSubmissionsService {
 
         // Get TE name
         const teUser = await this.recipientResolver.getUserById(tender.teamMember);
-        const teName = teUser?.name || 'Tender Executive';
+        const teName = teUser?.name || "Tender Executive";
 
         // Format due date and time
-        const dueDateTime = tender.dueDate ? new Date(tender.dueDate).toLocaleString('en-IN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : 'Not specified';
+        const dueDateTime = tender.dueDate
+            ? new Date(tender.dueDate).toLocaleString("en-IN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              })
+            : "Not specified";
 
         const emailData = {
             tl_name: tlName,
             tender_name: tender.tenderName,
             due_date_time: dueDateTime,
-            reason: bidSubmission.reasonForMissing || 'Not specified',
+            reason: bidSubmission.reasonForMissing || "Not specified",
             prevention: bidSubmission.prevention,
-            from_status_name : bidSubmission.fromStatus,
+            from_status_name: bidSubmission.fromStatus,
             te_name: teName,
         };
 
@@ -1202,26 +1095,18 @@ export class BidSubmissionsService {
         const accountsTeamId = await this.getAccountsTeamId();
 
         const ccRecipients: RecipientSource[] = [
-            { type: 'role', role: 'Admin', teamId: tender.team },
-            { type: 'role', role: 'Coordinator', teamId: tender.team },
+            { type: "role", role: "Admin", teamId: tender.team },
+            { type: "role", role: "Coordinator", teamId: tender.team },
         ];
 
         // Add accounts team admin if accounts team exists
         if (accountsTeamId) {
-            ccRecipients.push({ type: 'role', role: 'Admin', teamId: accountsTeamId });
+            ccRecipients.push({ type: "role", role: "Admin", teamId: accountsTeamId });
         }
 
-        await this.sendEmail(
-            'tender.dnb',
-            tenderId,
-            submittedBy,
-            `Tender moved to DNB - ${tender.tenderName}`,
-            'bid-dnb',
-            emailData,
-            {
-                to: [{ type: 'role', role: 'Team Leader', teamId: tender.team }],
-                cc: ccRecipients,
-            }
-        );
+        await this.sendEmail("tender.dnb", tenderId, submittedBy, `Tender moved to DNB - ${tender.tenderName}`, "bid-dnb", emailData, {
+            to: [{ type: "role", role: "Team Leader", teamId: tender.team }],
+            cc: ccRecipients,
+        });
     }
 }

@@ -1,10 +1,10 @@
-export type BankGuaranteeDashboardTab = 'new-requests' | 'live-pnb' | 'live-bg-limit' | 'live-sbi' | 'live-yes' | 'live-au' | 'cancelled' | 'rejected';
-export type BankGuaranteeExportTab = BankGuaranteeDashboardTab | 'all';
+export type BankGuaranteeDashboardTab = "new-requests" | "live-pnb" | "live-bg-limit" | "live-sbi" | "live-yes" | "live-au" | "cancelled" | "rejected";
+export type BankGuaranteeExportTab = BankGuaranteeDashboardTab | "all";
 
 export const toFileArray = (value: unknown): string[] => {
     if (!value) return [];
     if (Array.isArray(value)) return value as string[];
-    if (typeof value === 'string') {
+    if (typeof value === "string") {
         try {
             const parsed = JSON.parse(value);
             return Array.isArray(parsed) ? (parsed as string[]) : [value];
@@ -20,7 +20,7 @@ export type BankGuaranteeDashboardFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -52,33 +52,36 @@ export interface BankGuaranteeDashboardRow {
     /** Stage timer: Stage 1 = 12h, Stage 2 = BG Needed In hours. */
     timer: {
         remainingSeconds: number;
-        status: 'RUNNING' | 'OVERDUE';
+        status: "RUNNING" | "OVERDUE";
         deadline: Date;
     } | null;
     isOldEntry: boolean;
 }
 
 export interface BankGuaranteeDashboardCounts {
-    'new-requests': number;
-    'live-pnb': number;
-    'live-bg-limit': number;
-    'live-sbi': number;
-    'live-yes': number;
-    'live-au': number;
+    "new-requests": number;
+    "live-pnb": number;
+    "live-bg-limit": number;
+    "live-sbi": number;
+    "live-yes": number;
+    "live-au": number;
     cancelled: number;
     rejected: number;
     total: number;
 }
 
 export interface BankGuaranteeCardStats {
-    bankStats: Record<string, {
-        count: number;
-        percentage: number;
-        amount: number;
-        fdrAmount10: number;
-        fdrAmount15: number;
-        fdrAmount100: number;
-    }>;
+    bankStats: Record<
+        string,
+        {
+            count: number;
+            percentage: number;
+            amount: number;
+            fdrAmount10: number;
+            fdrAmount15: number;
+            fdrAmount100: number;
+        }
+    >;
     totalBgCount: number;
     totalBgAmount: number;
 }

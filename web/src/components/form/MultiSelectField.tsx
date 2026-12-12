@@ -1,18 +1,15 @@
-import { type Control, type FieldPath, type FieldValues } from 'react-hook-form';
-import { useRef, useEffect, useState, useContext } from 'react';
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button } from '@/components/ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Badge } from '@/components/ui/badge';
-import { Check, ChevronsUpDown, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { AiIndicatorsContext, AiFieldIndicator } from './AiIndicatorsContext';
+import { type Control, type FieldPath, type FieldValues } from "react-hook-form";
+import { useRef, useEffect, useState, useContext } from "react";
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Badge } from "@/components/ui/badge";
+import { Check, ChevronsUpDown, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { AiIndicatorsContext, AiFieldIndicator } from "./AiIndicatorsContext";
 
-interface MultiSelectFieldProps<
-    TFieldValues extends FieldValues,
-    TName extends FieldPath<TFieldValues>
-> {
+interface MultiSelectFieldProps<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>> {
     control: Control<TFieldValues>;
     name: TName;
     label: React.ReactNode;
@@ -22,10 +19,7 @@ interface MultiSelectFieldProps<
     maxChips?: number;
 }
 
-export function MultiSelectField<
-    TFieldValues extends FieldValues,
-    TName extends FieldPath<TFieldValues>
->({
+export function MultiSelectField<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>({
     control,
     name,
     label,
@@ -35,7 +29,7 @@ export function MultiSelectField<
     maxChips = 3,
 }: MultiSelectFieldProps<TFieldValues, TName>) {
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const [popoverWidth, setPopoverWidth] = useState<string>('auto');
+    const [popoverWidth, setPopoverWidth] = useState<string>("auto");
 
     useEffect(() => {
         const updateWidth = () => {
@@ -50,8 +44,8 @@ export function MultiSelectField<
             updateWidth();
         });
 
-        window.addEventListener('resize', updateWidth);
-        return () => window.removeEventListener('resize', updateWidth);
+        window.addEventListener("resize", updateWidth);
+        return () => window.removeEventListener("resize", updateWidth);
     }, []);
 
     const indicators = useContext(AiIndicatorsContext);
@@ -65,13 +59,11 @@ export function MultiSelectField<
                 const selected: string[] = Array.isArray(field.value) ? field.value : [];
 
                 const toggleOption = (value: string) => {
-                    const newValue = selected.includes(value)
-                        ? selected.filter((v) => v !== value)
-                        : [...selected, value];
+                    const newValue = selected.includes(value) ? selected.filter(v => v !== value) : [...selected, value];
                     field.onChange(newValue);
                 };
 
-                const selectedOptions = options.filter((o) => selected.includes(o.value));
+                const selectedOptions = options.filter(o => selected.includes(o.value));
                 const hiddenCount = selectedOptions.length - maxChips;
 
                 return (
@@ -93,12 +85,12 @@ export function MultiSelectField<
                                     >
                                         {selectedOptions.length > 0 ? (
                                             <div className="flex flex-wrap gap-1 max-w-[85%]">
-                                                {selectedOptions.slice(0, maxChips).map((item) => (
+                                                {selectedOptions.slice(0, maxChips).map(item => (
                                                     <Badge
                                                         key={item.value}
                                                         variant="secondary"
                                                         className="flex items-center gap-1 px-2 py-0"
-                                                        onClick={(e) => {
+                                                        onClick={e => {
                                                             e.stopPropagation();
                                                             toggleOption(item.value);
                                                         }}
@@ -108,16 +100,10 @@ export function MultiSelectField<
                                                     </Badge>
                                                 ))}
 
-                                                {hiddenCount > 0 && (
-                                                    <span className="text-xs text-muted-foreground">
-                                                        +{hiddenCount} more
-                                                    </span>
-                                                )}
+                                                {hiddenCount > 0 && <span className="text-xs text-muted-foreground">+{hiddenCount} more</span>}
                                             </div>
                                         ) : (
-                                            <span className="text-muted-foreground">
-                                                {placeholder || 'Select options'}
-                                            </span>
+                                            <span className="text-muted-foreground">{placeholder || "Select options"}</span>
                                         )}
 
                                         <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
@@ -125,31 +111,19 @@ export function MultiSelectField<
                                 </FormControl>
                             </PopoverTrigger>
 
-                            <PopoverContent 
-                                className="p-0" 
-                                align="start"
-                                style={{ width: popoverWidth !== 'auto' ? popoverWidth : undefined }}
-                            >
+                            <PopoverContent className="p-0" align="start" style={{ width: popoverWidth !== "auto" ? popoverWidth : undefined }}>
                                 <Command>
                                     <CommandInput placeholder="Search..." />
                                     <CommandEmpty>No options found.</CommandEmpty>
 
                                     <CommandList>
                                         <CommandGroup>
-                                            {options.map((option) => {
+                                            {options.map(option => {
                                                 const isSelected = selected.includes(option.value);
 
                                                 return (
-                                                    <CommandItem
-                                                        key={option.value}
-                                                        onSelect={() => toggleOption(option.value)}
-                                                    >
-                                                        <Check
-                                                            className={cn(
-                                                                'mr-2 h-4 w-4',
-                                                                isSelected ? 'opacity-100' : 'opacity-0'
-                                                            )}
-                                                        />
+                                                    <CommandItem key={option.value} onSelect={() => toggleOption(option.value)}>
+                                                        <Check className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")} />
                                                         {option.label}
                                                     </CommandItem>
                                                 );
@@ -160,11 +134,7 @@ export function MultiSelectField<
 
                                 {selected.length > 0 && (
                                     <div className="border-t px-2 py-2">
-                                        <Button
-                                            variant="ghost"
-                                            className="w-full text-sm"
-                                            onClick={() => field.onChange([])}
-                                        >
+                                        <Button variant="ghost" className="w-full text-sm" onClick={() => field.onChange([])}>
                                             Clear all
                                         </Button>
                                     </div>

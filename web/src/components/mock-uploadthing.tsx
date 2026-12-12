@@ -82,11 +82,7 @@ export function MockUploadDropzone({
     return (
         <div>
             {/* DROPZONE */}
-            <div
-                onDragOver={onDragOver}
-                onDrop={handleDrop}
-                className="p-6 border-2 border-dashed rounded-md text-center cursor-pointer"
-            >
+            <div onDragOver={onDragOver} onDrop={handleDrop} className="p-6 border-2 border-dashed rounded-md text-center cursor-pointer">
                 {!uploading && (
                     <>
                         <p>Drag & drop files here</p>
@@ -117,15 +113,9 @@ export function MockUploadDropzone({
                         <div key={i} className="flex justify-between items-center p-2 border rounded">
                             <div>
                                 <div className="font-medium">{file.name}</div>
-                                <div className="text-xs text-muted-foreground">
-                                    {(file.size / 1024 / 1024).toFixed(2)} MB
-                                </div>
+                                <div className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</div>
                             </div>
-                            <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-                            >
+                            <Button variant="destructive" size="sm" onClick={() => setFiles(prev => prev.filter((_, idx) => idx !== i))}>
                                 Remove
                             </Button>
                         </div>

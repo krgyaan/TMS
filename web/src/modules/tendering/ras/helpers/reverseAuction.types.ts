@@ -1,11 +1,11 @@
-import type { ScheduleRaFormValues, UploadRaResultFormValues } from './reverseAuction.schema';
+import type { ScheduleRaFormValues, UploadRaResultFormValues } from "./reverseAuction.schema";
 
 export type UploadResultDto = {
-    technicallyQualified: 'Yes' | 'No';
+    technicallyQualified: "Yes" | "No";
     disqualificationReason?: string;
     qualifiedPartiesCount?: string;
     qualifiedPartiesNames?: string[];
-    result?: 'Won' | 'Lost';
+    result?: "Won" | "Lost";
     l1Price?: string;
     l2Price?: string;
     ourPrice?: string;
@@ -47,8 +47,8 @@ export type ReverseAuction = {
 };
 
 export type ScheduleRaDto = {
-    technicallyQualified: 'Yes' | 'No';
-    raOutcome?: 'RA Scheduled' | 'H1 Elimination';
+    technicallyQualified: "Yes" | "No";
+    raOutcome?: "RA Scheduled" | "H1 Elimination";
     disqualificationReason?: string;
     qualifiedPartiesCount?: string;
     qualifiedPartiesNames?: string[];
@@ -57,8 +57,8 @@ export type ScheduleRaDto = {
 };
 
 export type UploadRaResultDto = {
-    raResult: 'Won' | 'Lost';
-    veL1AtStart: 'Yes' | 'No';
+    raResult: "Won" | "Lost";
+    veL1AtStart: "Yes" | "No";
     raStartPrice?: string;
     raClosePrice?: string;
     raClosePriceL2?: string;
@@ -70,7 +70,7 @@ export type UploadRaResultDto = {
     finalResultScreenshot?: string;
 };
 
-export type RaDashboardTab = 'under-evaluation' | 'scheduled' | 'completed';
+export type RaDashboardTab = "under-evaluation" | "scheduled" | "completed";
 
 export interface RaDashboardRow {
     id: number;
@@ -107,7 +107,6 @@ export interface RaDashboardResponse {
     };
 }
 
-
 export type { ScheduleRaFormValues, UploadRaResultFormValues };
 
 export type RaDashboardListParams = {
@@ -115,7 +114,7 @@ export type RaDashboardListParams = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     teamId?: number;
 };

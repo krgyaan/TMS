@@ -15,7 +15,5 @@ export default function EmdCreatePage() {
         );
     }
 
-    return (
-        <EmdTenderFeeRequestForm tenderId={Number(tenderId)} />
-    );
+    return <EmdTenderFeeRequestForm tenderId={Number(tenderId)} />;
 }

@@ -1,14 +1,14 @@
-import { type Control, useWatch } from 'react-hook-form';
-import { FieldWrapper } from './FieldWrapper';
-import { Textarea } from '@/components/ui/textarea';
-import { CompactFileUploader } from '@/components/file-upload';
-import SelectField from './SelectField';
+import { type Control, useWatch } from "react-hook-form";
+import { FieldWrapper } from "./FieldWrapper";
+import { Textarea } from "@/components/ui/textarea";
+import { CompactFileUploader } from "@/components/file-upload";
+import SelectField from "./SelectField";
 
 export const STOP_REASON_LABELS: Record<string, string> = {
-    '1': 'The person is getting angry/or has requested to stop',
-    '2': 'Followup Objective achieved',
-    '3': 'External Followup Initiated',
-    '4': 'Remarks',
+    "1": "The person is getting angry/or has requested to stop",
+    "2": "Followup Objective achieved",
+    "3": "External Followup Initiated",
+    "4": "Remarks",
 };
 
 interface StopReasonFieldsProps<TFieldValues extends Record<string, any>> {
@@ -46,37 +46,23 @@ export function StopReasonFields<TFieldValues extends Record<string, any>>({
                 placeholder="Select reason"
             />
             {/* Proof Details (when stopReason = 2) */}
-            {stopReason === '2' && (
+            {stopReason === "2" && (
                 <>
                     <FieldWrapper control={control} name={proofTextFieldName as any} label="Proof Details">
-                        {(field) => (
-                            <Textarea
-                                {...field}
-                                placeholder="Provide proof of objective achievement..."
-                                className="min-h-[80px]"
-                            />
-                        )}
+                        {field => <Textarea {...field} placeholder="Provide proof of objective achievement..." className="min-h-[80px]" />}
                     </FieldWrapper>
                     {proofImageFieldName && (
                         <FieldWrapper control={control} name={proofImageFieldName as any} label="Proof Image">
-                            {(field) => (
-                                <CompactFileUploader
-                                    context="follow-ups"
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                />
-                            )}
+                            {field => <CompactFileUploader context="follow-ups" value={field.value} onChange={field.onChange} />}
                         </FieldWrapper>
                     )}
                 </>
             )}
 
             {/* Remarks (when stopReason = 4) */}
-            {stopReason === '4' && (
+            {stopReason === "4" && (
                 <FieldWrapper control={control} name={stopRemarksFieldName as any} label="Remarks">
-                    {(field) => (
-                        <Textarea {...field} placeholder="Enter remarks..." className="min-h-[80px]" />
-                    )}
+                    {field => <Textarea {...field} placeholder="Enter remarks..." className="min-h-[80px]" />}
                 </FieldWrapper>
             )}
         </div>

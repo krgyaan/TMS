@@ -1,14 +1,21 @@
+import { Injectable, BadRequestException, OnModuleInit } from "@nestjs/common";
+import * as fs from "fs/promises";
+import * as path from "path";
+import sharp from "sharp";
+import { PDFDocument } from "pdf-lib";
+import { AppLogger } from "@/logger/app-logger.service";
 import {
-    Injectable,
-    BadRequestException,
-    OnModuleInit,
-} from '@nestjs/common';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import sharp from 'sharp';
-import { PDFDocument } from 'pdf-lib';
-import { AppLogger } from '@/logger/app-logger.service';
-import { getFileConfig, getStorageDir, formatBytes, isImage, type FileContext, type FileConfig, type ResolvedFileConfig, FILE_CONFIGS, LEGACY_CONTEXT_ALIASES, DEFAULT_STORAGE_DIR } from './config';
+    getFileConfig,
+    getStorageDir,
+    formatBytes,
+    isImage,
+    type FileContext,
+    type FileConfig,
+    type ResolvedFileConfig,
+    FILE_CONFIGS,
+    LEGACY_CONTEXT_ALIASES,
+    DEFAULT_STORAGE_DIR,
+} from "./config";
 
 export interface UploadedFile {
     originalName: string;
@@ -27,9 +34,9 @@ export interface UploadResult {
 }
 
 /** Module storage directories (bi-dashboard, accounts, …) used to resolve nested paths. */
-const BG_PATH_PREFIX = 'bi-dashboard/bank-guarantee/';
-const FDR_PATH_PREFIX = 'bi-dashboard/fdr/';
-const DD_PATH_PREFIX = 'bi-dashboard/demand-draft/';
+const BG_PATH_PREFIX = "bi-dashboard/bank-guarantee/";
+const FDR_PATH_PREFIX = "bi-dashboard/fdr/";
+const DD_PATH_PREFIX = "bi-dashboard/demand-draft/";
 
 @Injectable()
 export class FileUploadService implements OnModuleInit {
@@ -37,7 +44,7 @@ export class FileUploadService implements OnModuleInit {
     private readonly uploadsRoot: string;
 
     constructor(private readonly appLogger: AppLogger) {
-        this.uploadsRoot = path.join(process.cwd(), 'uploads');
+        this.uploadsRoot = path.join(process.cwd(), "uploads");
         this.logger = this.appLogger.withContext(FileUploadService.name);
     }
 
@@ -62,7 +69,7 @@ export class FileUploadService implements OnModuleInit {
             const dir = path.join(this.getBasePath(context), context);
             await fs.mkdir(dir, { recursive: true });
         }
-        this.logger.log('Upload directories initialized');
+        this.logger.log("Upload directories initialized");
     }
 
     /**
@@ -74,9 +81,7 @@ export class FileUploadService implements OnModuleInit {
     private buildStoredPath(context: FileContext, fileName: string): string {
         const config = getFileConfig(context);
         const dir = getStorageDir(context);
-        return config.includeStorageDirInPath && dir
-            ? path.posix.join(dir, context, fileName)
-            : path.posix.join(context, fileName);
+        return config.includeStorageDirInPath && dir ? path.posix.join(dir, context, fileName) : path.posix.join(context, fileName);
     }
 
     /**
@@ -96,10 +101,10 @@ export class FileUploadService implements OnModuleInit {
      * resolving to their original on-disk location (module dir).
      */
     private resolveAbsolutePath(filePath: string): string {
-        const normalized = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
-        const segments = normalized.split('/');
-        if (!normalized || segments.includes('..')) {
-            throw new BadRequestException('Invalid file path');
+        const normalized = filePath.replace(/\\/g, "/").replace(/^\/+/, "");
+        const segments = normalized.split("/");
+        if (!normalized || segments.includes("..")) {
+            throw new BadRequestException("Invalid file path");
         }
 
         let resolved: string;
@@ -115,18 +120,14 @@ export class FileUploadService implements OnModuleInit {
                 throw new BadRequestException(`Unknown file context: ${rawContext}`);
             }
             const config = getFileConfig(context);
-            const canonicalPath = [context, ...segments.slice(1)].join('/');
-            resolved = path.join(
-                this.uploadsRoot,
-                config.moduleStorageDir ?? getStorageDir(context),
-                canonicalPath,
-            );
+            const canonicalPath = [context, ...segments.slice(1)].join("/");
+            resolved = path.join(this.uploadsRoot, config.moduleStorageDir ?? getStorageDir(context), canonicalPath);
         }
 
         const root = path.resolve(this.uploadsRoot);
         const finalPath = path.resolve(resolved);
         if (finalPath !== root && !finalPath.startsWith(root + path.sep)) {
-            throw new BadRequestException('Invalid file path');
+            throw new BadRequestException("Invalid file path");
         }
         return finalPath;
     }
@@ -142,7 +143,7 @@ export class FileUploadService implements OnModuleInit {
             maxSizeBytes: config.maxSizeBytes,
             maxSizeFormatted: formatBytes(config.maxSizeBytes),
             allowedExtensions: config.allowedExtensions,
-             allowedMimeTypes: config.allowedMimeTypes,
+            allowedMimeTypes: config.allowedMimeTypes,
             storageDir: getStorageDir(context),
         };
     }
@@ -151,9 +152,7 @@ export class FileUploadService implements OnModuleInit {
      * Get all configs
      */
     getAllConfigs() {
-        return Object.keys(FILE_CONFIGS).map((ctx) =>
-            this.getConfig(ctx as FileContext),
-        );
+        return Object.keys(FILE_CONFIGS).map(ctx => this.getConfig(ctx as FileContext));
     }
 
     /**
@@ -163,11 +162,7 @@ export class FileUploadService implements OnModuleInit {
      * @param userId - Authenticated user performing the upload
      * @returns Array of uploaded file paths
      */
-    async upload(
-        files: Express.Multer.File[],
-        context: FileContext,
-        userId: number,
-    ): Promise<UploadResult> {
+    async upload(files: Express.Multer.File[], context: FileContext, userId: number): Promise<UploadResult> {
         const config = getFileConfig(context);
         const result: UploadResult = {
             success: true,
@@ -176,26 +171,20 @@ export class FileUploadService implements OnModuleInit {
         };
 
         if (!files || files.length === 0) {
-            throw new BadRequestException('No files provided');
+            throw new BadRequestException("No files provided");
         }
 
         if (files.length > config.maxFiles) {
-            throw new BadRequestException(
-                `Maximum ${config.maxFiles} file(s) allowed for ${context}`,
-            );
+            throw new BadRequestException(`Maximum ${config.maxFiles} file(s) allowed for ${context}`);
         }
 
         // Log upload start
-        this.logger.log(
-            `Upload started: ${files.length} file(s) for context '${context}'`,
-        );
+        this.logger.log(`Upload started: ${files.length} file(s) for context '${context}'`);
 
         for (const file of files) {
             try {
                 // Log file being processed
-                this.logger.log(
-                    `Processing file: ${file.originalname} (${formatBytes(file.size)}, ${file.mimetype})`,
-                );
+                this.logger.log(`Processing file: ${file.originalname} (${formatBytes(file.size)}, ${file.mimetype})`);
 
                 // Validate
                 const error = this.validate(file, config);
@@ -211,23 +200,19 @@ export class FileUploadService implements OnModuleInit {
                 result.files.push(uploaded);
 
                 // Log successful upload with details
-                this.logger.log(
-                    `File uploaded successfully: ${uploaded.originalName} → ${uploaded.fileName} (${uploaded.sizeFormatted})`,
-                );
+                this.logger.log(`File uploaded successfully: ${uploaded.originalName} → ${uploaded.fileName} (${uploaded.sizeFormatted})`);
             } catch (err) {
                 this.logger.error(`Failed to upload: ${file.originalname}`, err);
                 result.errors.push({
                     fileName: file.originalname,
-                    error: 'Upload failed',
+                    error: "Upload failed",
                 });
                 result.success = false;
             }
         }
 
         // Log upload completion summary
-        this.logger.log(
-            `Upload completed: ${result.files.length} successful, ${result.errors.length} failed`,
-        );
+        this.logger.log(`Upload completed: ${result.files.length} successful, ${result.errors.length} failed`);
 
         return result;
     }
@@ -258,12 +243,7 @@ export class FileUploadService implements OnModuleInit {
     /**
      * Process (compress if image) and save file
      */
-    private async processAndSave(
-        file: Express.Multer.File,
-        context: FileContext,
-        config: ResolvedFileConfig,
-        userId: number,
-    ): Promise<UploadedFile> {
+    private async processAndSave(file: Express.Multer.File, context: FileContext, config: ResolvedFileConfig, userId: number): Promise<UploadedFile> {
         // Generate unique filename. AMC contexts use a readable timestamp so the
         // uploader and time can be recovered from the stored name:
         //   amc: {userId}_{ddmmyy}_{hhmmss}_{sanitizedName}.ext  (e.g. 100_080826_031045_report.pdf)
@@ -272,10 +252,10 @@ export class FileUploadService implements OnModuleInit {
         const ext = path.extname(file.originalname).toLowerCase();
         const baseName = path
             .basename(file.originalname, ext)
-            .replace(/[^a-zA-Z0-9-_]/g, '_')
+            .replace(/[^a-zA-Z0-9-_]/g, "_")
             .substring(0, 50);
-        const isAmc = context.startsWith('amc-');
-        const pad = (n: number) => String(n).padStart(2, '0');
+        const isAmc = context.startsWith("amc-");
+        const pad = (n: number) => String(n).padStart(2, "0");
         const fileName = isAmc
             ? (() => {
                   const now = new Date();
@@ -293,15 +273,13 @@ export class FileUploadService implements OnModuleInit {
         const originalSize = file.size;
 
         // Compress PDFs if enabled
-        if (config.compressPdf && file.mimetype === 'application/pdf') {
+        if (config.compressPdf && file.mimetype === "application/pdf") {
             try {
                 this.logger.log(`Compressing PDF: ${file.originalname} (${formatBytes(originalSize)})`);
                 buffer = await this.compressPdf(file.buffer, config.pdfQuality);
                 finalSize = buffer.length;
-                const compressionRatio = ((originalSize - finalSize) / originalSize * 100).toFixed(1);
-                this.logger.log(
-                    `PDF compressed: ${file.originalname} - ${formatBytes(originalSize)} → ${formatBytes(finalSize)} (${compressionRatio}% reduction)`,
-                );
+                const compressionRatio = (((originalSize - finalSize) / originalSize) * 100).toFixed(1);
+                this.logger.log(`PDF compressed: ${file.originalname} - ${formatBytes(originalSize)} → ${formatBytes(finalSize)} (${compressionRatio}% reduction)`);
             } catch (err) {
                 this.logger.warn(`PDF compression failed for ${file.originalname}, using original: ${err}`);
                 buffer = file.buffer;
@@ -315,10 +293,8 @@ export class FileUploadService implements OnModuleInit {
                 this.logger.log(`Compressing image: ${file.originalname} (${formatBytes(originalSize)})`);
                 buffer = await this.compressImage(file.buffer, file.mimetype, config.imageQuality);
                 finalSize = buffer.length;
-                const compressionRatio = ((originalSize - finalSize) / originalSize * 100).toFixed(1);
-                this.logger.log(
-                    `Image compressed: ${file.originalname} - ${formatBytes(originalSize)} → ${formatBytes(finalSize)} (${compressionRatio}% reduction)`,
-                );
+                const compressionRatio = (((originalSize - finalSize) / originalSize) * 100).toFixed(1);
+                this.logger.log(`Image compressed: ${file.originalname} - ${formatBytes(originalSize)} → ${formatBytes(finalSize)} (${compressionRatio}% reduction)`);
             } catch (err) {
                 this.logger.warn(`Image compression failed for ${file.originalname}, using original: ${err}`);
                 buffer = file.buffer;
@@ -343,11 +319,7 @@ export class FileUploadService implements OnModuleInit {
     /**
      * Compress image using sharp
      */
-    private async compressImage(
-        buffer: Buffer,
-        mimeType: string,
-        quality: number,
-    ): Promise<Buffer> {
+    private async compressImage(buffer: Buffer, mimeType: string, quality: number): Promise<Buffer> {
         let sharpInstance = sharp(buffer);
 
         // Auto-rotate based on EXIF
@@ -355,16 +327,16 @@ export class FileUploadService implements OnModuleInit {
 
         // Resize if too large (max 2000px width/height)
         sharpInstance = sharpInstance.resize(2000, 2000, {
-            fit: 'inside',
+            fit: "inside",
             withoutEnlargement: true,
         });
 
         // Compress based on type
-        if (mimeType === 'image/jpeg') {
+        if (mimeType === "image/jpeg") {
             return sharpInstance.jpeg({ quality, mozjpeg: true }).toBuffer();
-        } else if (mimeType === 'image/png') {
+        } else if (mimeType === "image/png") {
             return sharpInstance.png({ quality, compressionLevel: 9 }).toBuffer();
-        } else if (mimeType === 'image/webp') {
+        } else if (mimeType === "image/webp") {
             return sharpInstance.webp({ quality }).toBuffer();
         }
 
@@ -403,7 +375,7 @@ export class FileUploadService implements OnModuleInit {
         try {
             await fs.unlink(absolutePath);
         } catch (err) {
-            if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+            if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
                 throw err;
             }
             // File doesn't exist, ignore
@@ -424,10 +396,10 @@ export class FileUploadService implements OnModuleInit {
     }
 
     async resolveExistingAbsolutePath(filePath: string, legacyContext?: string): Promise<string | null> {
-        const normalized = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
-        const segments = normalized.split('/');
-        if (!normalized || segments.includes('..')) {
-            throw new BadRequestException('Invalid file path');
+        const normalized = filePath.replace(/\\/g, "/").replace(/^\/+/, "");
+        const segments = normalized.split("/");
+        if (!normalized || segments.includes("..")) {
+            throw new BadRequestException("Invalid file path");
         }
 
         const fileName = segments[segments.length - 1];
@@ -439,13 +411,13 @@ export class FileUploadService implements OnModuleInit {
         if (legacyContext) legacyFolders.add(legacyContext);
         if (segments.length > 1) legacyFolders.add(segments[0]);
 
-        const storageDirs = new Set<string>(['', DEFAULT_STORAGE_DIR]);
+        const storageDirs = new Set<string>(["", DEFAULT_STORAGE_DIR]);
         for (const config of Object.values(FILE_CONFIGS)) {
             if (config.storageDir) storageDirs.add(config.storageDir);
         }
 
         for (const folder of legacyFolders) {
-            if (!folder || folder === '.' || folder === '..' || folder.includes('/')) continue;
+            if (!folder || folder === "." || folder === ".." || folder.includes("/")) continue;
             for (const dir of storageDirs) {
                 candidates.push(path.join(this.uploadsRoot, dir, folder, fileName));
             }
@@ -455,7 +427,10 @@ export class FileUploadService implements OnModuleInit {
         for (const candidate of candidates) {
             const resolved = path.resolve(candidate);
             if (resolved !== root && !resolved.startsWith(root + path.sep)) continue;
-            const accessible = await fs.access(resolved).then(() => true).catch(() => false);
+            const accessible = await fs
+                .access(resolved)
+                .then(() => true)
+                .catch(() => false);
             if (accessible) return resolved;
         }
         return null;
@@ -480,7 +455,7 @@ export class FileUploadService implements OnModuleInit {
         const ext = path.extname(originalName).toLowerCase();
         const baseName = path
             .basename(originalName, ext)
-            .replace(/[^a-zA-Z0-9-_]/g, '_')
+            .replace(/[^a-zA-Z0-9-_]/g, "_")
             .substring(0, 50);
         const fileName = `${Date.now()}_${baseName}${ext}`;
 

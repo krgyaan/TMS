@@ -56,9 +56,9 @@ export const CloseClosureDialog: React.FC<CloseClosureDialogProps> = ({
 
     const eff = round2(amountAfterTds);
     const tds = round2(totalTdsDeducted);
-    const gross = round2(grandTotal ?? (eff + tds));
+    const gross = round2(grandTotal ?? eff + tds);
     const paid = round2(totalPaymentDone);
-    const net = round2(totalPaidAfterTds ?? (paid - tds));
+    const net = round2(totalPaidAfterTds ?? paid - tds);
     const invoiced = round2(totalPiAmount);
     const paymentsRemaining = round2(gross - paid);
     const invoicesRemaining = round2(gross - invoiced);
@@ -73,16 +73,13 @@ export const CloseClosureDialog: React.FC<CloseClosureDialogProps> = ({
     };
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
+        <Dialog open={open} onOpenChange={o => !o && !pending && onClose()}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>
                         {title} — {referenceNo}
                     </DialogTitle>
-                    <DialogDescription>
-                        Review the reconciliation summary below. A closure note is required and will be stored with
-                        this closure for audit.
-                    </DialogDescription>
+                    <DialogDescription>Review the reconciliation summary below. A closure note is required and will be stored with this closure for audit.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 py-2">
@@ -139,12 +136,11 @@ export const CloseClosureDialog: React.FC<CloseClosureDialogProps> = ({
 
                     {(isWithinTolerance(paymentsRemaining) || isWithinTolerance(invoicesRemaining)) && (
                         <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                            A small difference
+                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />A small difference
                             {isWithinTolerance(paymentsRemaining) && ` — ${formatINR(paymentsRemaining)} payable`}
                             {isWithinTolerance(paymentsRemaining) && isWithinTolerance(invoicesRemaining) && " and"}
-                            {isWithinTolerance(invoicesRemaining) && ` — ${formatINR(invoicesRemaining)} uninvoiced`}
-                            {" "}will be absorbed as round-off (within the ₹{CLOSURE_TOLERANCE} closure tolerance).
+                            {isWithinTolerance(invoicesRemaining) && ` — ${formatINR(invoicesRemaining)} uninvoiced`} will be absorbed as round-off (within the ₹{CLOSURE_TOLERANCE}{" "}
+                            closure tolerance).
                         </p>
                     )}
 
@@ -153,14 +149,12 @@ export const CloseClosureDialog: React.FC<CloseClosureDialogProps> = ({
                         <Textarea
                             id="closure-note"
                             value={note}
-                            onChange={(e) => setNote(e.target.value)}
+                            onChange={e => setNote(e.target.value)}
                             placeholder="Reason for closing this PO/VWO, e.g. all payments settled and invoices received"
                             rows={3}
                             className="mt-1"
                         />
-                        {!trimmed && open && (
-                            <p className="text-xs text-muted-foreground mt-1">A closure note is mandatory.</p>
-                        )}
+                        {!trimmed && open && <p className="text-xs text-muted-foreground mt-1">A closure note is mandatory.</p>}
                     </div>
                 </div>
 

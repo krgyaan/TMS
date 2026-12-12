@@ -1,42 +1,40 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { bankGuaranteesService } from '@/services/api/bank-guarantees.service';
-import { paymentRequestsKey } from '@/hooks/api/usePaymentRequests';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { bankGuaranteesService } from "@/services/api/bank-guarantees.service";
+import { paymentRequestsKey } from "@/hooks/api/usePaymentRequests";
 import type {
     BankGuaranteeDashboardRow,
     BankGuaranteeDashboardCounts,
     BankGuaranteeDashboardFilters,
     BankGuaranteeCardStats,
-} from '@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types';
-import type { PaginatedResult } from '@/types/api.types';
+} from "@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const bankGuaranteesKey = {
-    all: ['bank-guarantees'] as const,
-    lists: () => [...bankGuaranteesKey.all, 'list'] as const,
+    all: ["bank-guarantees"] as const,
+    lists: () => [...bankGuaranteesKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...bankGuaranteesKey.lists(), { filters }] as const,
-    details: () => [...bankGuaranteesKey.all, 'detail'] as const,
+    details: () => [...bankGuaranteesKey.all, "detail"] as const,
     detail: (id: number) => [...bankGuaranteesKey.details(), id] as const,
-    counts: () => [...bankGuaranteesKey.all, 'counts'] as const,
-    cardStats: () => [...bankGuaranteesKey.all, 'card-stats'] as const,
-    actionForm: (id: number) => [...bankGuaranteesKey.all, 'action-form', id] as const,
-    followup: (id: number) => [...bankGuaranteesKey.all, 'followup', id] as const,
-    approvals: (filters?: Record<string, unknown>) => [...bankGuaranteesKey.all, 'approvals', { filters }] as const,
-    approvalDetail: (instrumentId: number) => [...bankGuaranteesKey.all, 'approval-detail', instrumentId] as const,
+    counts: () => [...bankGuaranteesKey.all, "counts"] as const,
+    cardStats: () => [...bankGuaranteesKey.all, "card-stats"] as const,
+    actionForm: (id: number) => [...bankGuaranteesKey.all, "action-form", id] as const,
+    followup: (id: number) => [...bankGuaranteesKey.all, "followup", id] as const,
+    approvals: (filters?: Record<string, unknown>) => [...bankGuaranteesKey.all, "approvals", { filters }] as const,
+    approvalDetail: (instrumentId: number) => [...bankGuaranteesKey.all, "approval-detail", instrumentId] as const,
 };
 
-export const useBankGuaranteeDashboard = (
-    filters?: BankGuaranteeDashboardFilters
-) => {
+export const useBankGuaranteeDashboard = (filters?: BankGuaranteeDashboardFilters) => {
     const params: BankGuaranteeDashboardFilters = {
         ...filters,
     };
 
-    const queryKeyFilters = { 
-        tab: filters?.tab, 
-        page: filters?.page, 
-        limit: filters?.limit, 
+    const queryKeyFilters = {
+        tab: filters?.tab,
+        page: filters?.page,
+        limit: filters?.limit,
         search: filters?.search,
         sortBy: filters?.sortBy,
-        sortOrder: filters?.sortOrder
+        sortOrder: filters?.sortOrder,
     };
 
     const query = useQuery<PaginatedResult<BankGuaranteeDashboardRow>>({
@@ -45,8 +43,8 @@ export const useBankGuaranteeDashboard = (
             const result = await bankGuaranteesService.getAll(params);
             return result;
         },
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -115,13 +113,9 @@ export const useBGFollowupData = (id: number) => {
     });
 };
 
-export const useBGMailPreview = (
-    id: number,
-    stage: number,
-    files: Record<string, string[]>,
-) => {
+export const useBGMailPreview = (id: number, stage: number, files: Record<string, string[]>) => {
     return useQuery({
-        queryKey: [...bankGuaranteesKey.all, 'mail-preview', id, stage, files] as const,
+        queryKey: [...bankGuaranteesKey.all, "mail-preview", id, stage, files] as const,
         queryFn: async () => {
             const result = await bankGuaranteesService.getMailPreview(id, { stage, files });
             return result as {
@@ -138,8 +132,7 @@ export const useGenerateBankGuaranteePrefilledFormat = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, fdrNo }: { id: number; fdrNo: string }) =>
-            bankGuaranteesService.generatePrefilledFormat(id, fdrNo),
+        mutationFn: ({ id, fdrNo }: { id: number; fdrNo: string }) => bankGuaranteesService.generatePrefilledFormat(id, fdrNo),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.detail(variables.id) });
         },
@@ -150,15 +143,7 @@ export const useGenerateBankGuaranteeCoveringLetter = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({
-            id,
-            bgNo,
-            bgDate,
-        }: {
-            id: number;
-            bgNo?: string;
-            bgDate?: string;
-        }) => bankGuaranteesService.generateCoveringLetter(id, { bgNo, bgDate }),
+        mutationFn: ({ id, bgNo, bgDate }: { id: number; bgNo?: string; bgDate?: string }) => bankGuaranteesService.generateCoveringLetter(id, { bgNo, bgDate }),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.detail(variables.id) });
         },
@@ -169,13 +154,7 @@ export const useGenerateBankGuaranteeAuthorizationLetter = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({
-            id,
-            persons,
-        }: {
-            id: number;
-            persons: Array<{ name: string; aadharNo: string }>;
-        }) => bankGuaranteesService.generateAuthorizationLetter(id, persons),
+        mutationFn: ({ id, persons }: { id: number; persons: Array<{ name: string; aadharNo: string }> }) => bankGuaranteesService.generateAuthorizationLetter(id, persons),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.detail(variables.id) });
         },
@@ -198,7 +177,7 @@ export const useCreateBankGuaranteeOldBg = () => {
 
 export const useOldBgForEdit = (requestId: number | null) => {
     return useQuery({
-        queryKey: [...bankGuaranteesKey.details(), 'old-bg', requestId ?? 0],
+        queryKey: [...bankGuaranteesKey.details(), "old-bg", requestId ?? 0],
         queryFn: () => bankGuaranteesService.getOldBgForEdit(requestId!),
         enabled: !!requestId,
     });
@@ -208,13 +187,12 @@ export const useUpdateBankGuaranteeOldBg = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ requestId, payload }: { requestId: number; payload: Record<string, unknown> }) =>
-            bankGuaranteesService.updateOldBg(requestId, payload),
+        mutationFn: ({ requestId, payload }: { requestId: number; payload: Record<string, unknown> }) => bankGuaranteesService.updateOldBg(requestId, payload),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.all });
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.counts() });
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.cardStats() });
-            queryClient.invalidateQueries({ queryKey: [...bankGuaranteesKey.details(), 'old-bg', variables.requestId] });
+            queryClient.invalidateQueries({ queryKey: [...bankGuaranteesKey.details(), "old-bg", variables.requestId] });
             queryClient.invalidateQueries({ queryKey: paymentRequestsKey.all });
         },
     });
@@ -224,8 +202,7 @@ export const useUpdateBankGuarantee = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
-            bankGuaranteesService.update(id, payload),
+        mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) => bankGuaranteesService.update(id, payload),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.all });
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.counts() });
@@ -238,8 +215,7 @@ export const useUpdateBankGuaranteeAction = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
-            bankGuaranteesService.updateAction(id, payload),
+        mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) => bankGuaranteesService.updateAction(id, payload),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.all });
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.counts() });
@@ -263,15 +239,8 @@ export const useActOnBgApproval = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({
-            instrumentId,
-            status,
-            remarks,
-        }: {
-            instrumentId: number;
-            status: 'APPROVED' | 'REJECTED' | 'INCOMPLETE';
-            remarks?: string;
-        }) => bankGuaranteesService.actOnApproval(instrumentId, { status, remarks }),
+        mutationFn: ({ instrumentId, status, remarks }: { instrumentId: number; status: "APPROVED" | "REJECTED" | "INCOMPLETE"; remarks?: string }) =>
+            bankGuaranteesService.actOnApproval(instrumentId, { status, remarks }),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.all });
             queryClient.invalidateQueries({ queryKey: bankGuaranteesKey.approvalDetail(variables.instrumentId) });

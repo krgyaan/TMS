@@ -1,14 +1,9 @@
 import { PERMISSIONS_KEY, PERMISSION_MODE_KEY } from "@/modules/auth/guards/permission.guard";
 import { VendorMasterController } from "./vendor-master.controller";
 
-const classPermissions = () =>
-    Reflect.getMetadata(PERMISSIONS_KEY, VendorMasterController);
+const classPermissions = () => Reflect.getMetadata(PERMISSIONS_KEY, VendorMasterController);
 
-const methodPermissions = (controller: Function, method: string) =>
-    Reflect.getMetadata(
-        PERMISSIONS_KEY,
-        controller.prototype[method as keyof typeof controller.prototype]
-    );
+const methodPermissions = (controller: Function, method: string) => Reflect.getMetadata(PERMISSIONS_KEY, controller.prototype[method as keyof typeof controller.prototype]);
 
 describe("Vendor Master permission separation", () => {
     it("lets either Settings or Accounts read the vendor API", () => {

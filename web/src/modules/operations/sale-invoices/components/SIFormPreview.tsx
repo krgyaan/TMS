@@ -16,15 +16,7 @@ interface SIFormPreviewProps {
     onSubmit: () => void;
 }
 
-export function SIFormPreview({
-    formValues,
-    invoiceNumber,
-    projectName,
-    tenderNumber,
-    isSubmitting,
-    onBack,
-    onSubmit,
-}: SIFormPreviewProps) {
+export function SIFormPreview({ formValues, invoiceNumber, projectName, tenderNumber, isSubmitting, onBack, onSubmit }: SIFormPreviewProps) {
     const items = (formValues.items || []).filter(i => i.itemDescription && i.qty && i.rate);
 
     let subtotal = 0;
@@ -70,21 +62,11 @@ export function SIFormPreview({
                         </div>
                         <p className="font-medium">{formValues.billingCustomerName}</p>
                         <p className="text-sm text-muted-foreground whitespace-pre-wrap">{formValues.billingAddress}</p>
-                        {formValues.billingGst && (
-                            <p className="text-sm font-mono">GST: {formValues.billingGst}</p>
-                        )}
-                        {formValues.billingEmail && (
-                            <p className="text-sm">Email: {formValues.billingEmail}</p>
-                        )}
-                        {formValues.billingPanNo && (
-                            <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
-                        )}
-                        {formValues.billingMsmeNo && (
-                            <p className="text-sm font-mono">MSME: {formValues.billingMsmeNo}</p>
-                        )}
-                        {formValues.billingCinNo && (
-                            <p className="text-sm font-mono">CIN: {formValues.billingCinNo}</p>
-                        )}
+                        {formValues.billingGst && <p className="text-sm font-mono">GST: {formValues.billingGst}</p>}
+                        {formValues.billingEmail && <p className="text-sm">Email: {formValues.billingEmail}</p>}
+                        {formValues.billingPanNo && <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>}
+                        {formValues.billingMsmeNo && <p className="text-sm font-mono">MSME: {formValues.billingMsmeNo}</p>}
+                        {formValues.billingCinNo && <p className="text-sm font-mono">CIN: {formValues.billingCinNo}</p>}
                     </div>
                     <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
@@ -93,12 +75,8 @@ export function SIFormPreview({
                         </div>
                         <p className="font-medium">{formValues.shippingCustomerName}</p>
                         <p className="text-sm text-muted-foreground whitespace-pre-wrap">{formValues.shippingAddress}</p>
-                        {formValues.shippingGst && (
-                            <p className="text-sm font-mono">GST: {formValues.shippingGst}</p>
-                        )}
-                        {formValues.shippingPanNo && (
-                            <p className="text-sm font-mono">PAN: {formValues.shippingPanNo}</p>
-                        )}
+                        {formValues.shippingGst && <p className="text-sm font-mono">GST: {formValues.shippingGst}</p>}
+                        {formValues.shippingPanNo && <p className="text-sm font-mono">PAN: {formValues.shippingPanNo}</p>}
                     </div>
                 </div>
 
@@ -165,9 +143,15 @@ export function SIFormPreview({
                     </Button>
                     <Button type="button" onClick={onSubmit} disabled={isSubmitting}>
                         {isSubmitting ? (
-                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</>
+                            <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Creating...
+                            </>
                         ) : (
-                            <><FileText className="mr-2 h-4 w-4" />Create Sale Invoice Request</>
+                            <>
+                                <FileText className="mr-2 h-4 w-4" />
+                                Create Sale Invoice Request
+                            </>
                         )}
                     </Button>
                 </div>

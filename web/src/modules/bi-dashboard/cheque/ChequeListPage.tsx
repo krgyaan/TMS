@@ -1,108 +1,100 @@
-import { paths } from '@/app/routes/paths';
-import { ExportExcelDropdown } from '@/components/bi-dashboard/ExportExcelDropdown';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import { Input } from '@/components/ui/input';
-import { QuickFilter } from '@/components/ui/quick-filter';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useChequeDashboard, useChequeDashboardCounts } from '@/hooks/api/useCheques';
-import { useBiExport } from '@/hooks/useBiExport';
+import { paths } from "@/app/routes/paths";
+import { ExportExcelDropdown } from "@/components/bi-dashboard/ExportExcelDropdown";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
+import { QuickFilter } from "@/components/ui/quick-filter";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useChequeDashboard, useChequeDashboardCounts } from "@/hooks/api/useCheques";
+import { useBiExport } from "@/hooks/useBiExport";
 
-import { formatDate } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { chequesService } from '@/services/api/cheques.service';
-import type { ColDef } from 'ag-grid-community';
-import { AlertCircle, Calendar, CheckCircle, Clock, Edit, Eye, FileX2, Link, MessageSquare, Plus, Search, Shield, XCircle } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { ChequeDashboardRow, ChequeDashboardTab } from './helpers/cheque.types';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
+import { formatDate } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { chequesService } from "@/services/api/cheques.service";
+import type { ColDef } from "ag-grid-community";
+import { AlertCircle, Calendar, CheckCircle, Clock, Edit, Eye, FileX2, Link, MessageSquare, Plus, Search, Shield, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { ChequeDashboardRow, ChequeDashboardTab } from "./helpers/cheque.types";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 
-const TABS_CONFIG: Array<{ key: ChequeDashboardTab; name: string; icon: React.ReactNode; description: string; }> = [
+const TABS_CONFIG: Array<{ key: ChequeDashboardTab; name: string; icon: React.ReactNode; description: string }> = [
     {
-        key: 'cheque-pending',
-        name: 'Pending',
+        key: "cheque-pending",
+        name: "Pending",
         icon: <Clock className="h-4 w-4" />,
-        description: 'Pending cheques',
+        description: "Pending cheques",
     },
     {
-        key: 'cheque-payable',
-        name: 'Payable',
+        key: "cheque-payable",
+        name: "Payable",
         icon: <CheckCircle className="h-4 w-4" />,
-        description: 'Payable cheques',
+        description: "Payable cheques",
     },
     {
-        key: 'cheque-paid-stop',
-        name: 'Paid/stop',
+        key: "cheque-paid-stop",
+        name: "Paid/stop",
         icon: <CheckCircle className="h-4 w-4" />,
-        description: 'Paid or stopped cheques',
+        description: "Paid or stopped cheques",
     },
     {
-        key: 'cheque-for-security',
-        name: 'For Security',
+        key: "cheque-for-security",
+        name: "For Security",
         icon: <Shield className="h-4 w-4" />,
-        description: 'Cheques for security deposits',
+        description: "Cheques for security deposits",
     },
     {
-        key: 'cheque-for-dd-fdr',
-        name: 'For DD/FDR',
+        key: "cheque-for-dd-fdr",
+        name: "For DD/FDR",
         icon: <Link className="h-4 w-4" />,
-        description: 'Cheques for DD/FDR',
+        description: "Cheques for DD/FDR",
     },
     {
-        key: 'rejected',
-        name: 'Rejected',
+        key: "rejected",
+        name: "Rejected",
         icon: <XCircle className="h-4 w-4" />,
-        description: 'Rejected cheques',
+        description: "Rejected cheques",
     },
     {
-        key: 'cancelled',
-        name: 'Cancelled',
+        key: "cancelled",
+        name: "Cancelled",
         icon: <XCircle className="h-4 w-4" />,
-        description: 'Cancelled cheques',
+        description: "Cancelled cheques",
     },
     {
-        key: 'expired',
-        name: 'Expired',
+        key: "expired",
+        name: "Expired",
         icon: <Calendar className="h-4 w-4" />,
-        description: 'Expired cheques',
-    }
+        description: "Expired cheques",
+    },
 ];
 
 const getStatusVariant = (status: string | null): string => {
-    if (!status) return 'secondary';
+    if (!status) return "secondary";
     const statusLower = status.toLowerCase();
-    if (statusLower.includes('created') || statusLower.includes('requested')) {
-        return 'default';
+    if (statusLower.includes("created") || statusLower.includes("requested")) {
+        return "default";
     }
-    if (statusLower.includes('cancelled') || statusLower.includes('rejected')) {
-        return 'destructive';
+    if (statusLower.includes("cancelled") || statusLower.includes("rejected")) {
+        return "destructive";
     }
-    return 'secondary';
+    return "secondary";
 };
 
 const ChequeListPage = () => {
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'cheques',
-        defaultTab: 'cheque-pending' as ChequeDashboardTab,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "cheques",
+        defaultTab: "cheque-pending" as ChequeDashboardTab,
     });
     const navigate = useNavigate();
-    const [teamFilter, setTeamFilter] = useState<string>('All');
-    const teamId = teamFilter === 'All' ? undefined : teamFilter === 'AC' ? 1 : 2;
+    const [teamFilter, setTeamFilter] = useState<string>("All");
+    const teamId = teamFilter === "All" ? undefined : teamFilter === "AC" ? 1 : 2;
 
     useEffect(() => {
         setPagination(p => ({ ...p, pageIndex: 0 }));
@@ -110,63 +102,67 @@ const ChequeListPage = () => {
 
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
-        if (data.chequeNo) out['Cheque No'] = data.chequeNo;
-        if (data.chequeDate) out['Cheque Date'] = new Date(data.chequeDate).toLocaleDateString('en-GB');
-        if (data.dueDate) out['Due Date'] = new Date(data.dueDate).toLocaleDateString('en-GB');
-        if (data.payeeName) out['Payee Name'] = data.payeeName;
-        if (data.amount) out['Amount'] = data.amount;
-        if (data.utr) out['UTR'] = data.utr;
-        if (data.rejectionReason) out['Rejection Reason'] = data.rejectionReason;
-        if (data.issueDate) out['Issue Date'] = new Date(data.issueDate).toLocaleDateString('en-GB');
-        if (data.expiryDate) out['Expiry Date'] = new Date(data.expiryDate).toLocaleDateString('en-GB');
+        if (data.chequeNo) out["Cheque No"] = data.chequeNo;
+        if (data.chequeDate) out["Cheque Date"] = new Date(data.chequeDate).toLocaleDateString("en-GB");
+        if (data.dueDate) out["Due Date"] = new Date(data.dueDate).toLocaleDateString("en-GB");
+        if (data.payeeName) out["Payee Name"] = data.payeeName;
+        if (data.amount) out["Amount"] = data.amount;
+        if (data.utr) out["UTR"] = data.utr;
+        if (data.rejectionReason) out["Rejection Reason"] = data.rejectionReason;
+        if (data.issueDate) out["Issue Date"] = new Date(data.issueDate).toLocaleDateString("en-GB");
+        if (data.expiryDate) out["Expiry Date"] = new Date(data.expiryDate).toLocaleDateString("en-GB");
         return out;
     };
 
     const { exportTab, setExportTab, exporting, handleExport, exportOptions } = useBiExport({
-        getAllFn: (params) => chequesService.getAll(params),
-        getExportDataFn: (params) => chequesService.getExportData(params),
+        getAllFn: params => chequesService.getAll(params),
+        getExportDataFn: params => chequesService.getExportData(params),
         tabsConfig: TABS_CONFIG,
-        pendingTabKey: 'cheque-pending',
-        tabsWithForm: ['cheque-payable', 'cheque-paid-stop', 'cheque-for-security', 'cheque-for-dd-fdr', 'rejected', 'cancelled', 'expired'],
-        filenamePrefix: 'cheques',
+        pendingTabKey: "cheque-pending",
+        tabsWithForm: ["cheque-payable", "cheque-paid-stop", "cheque-for-security", "cheque-for-dd-fdr", "rejected", "cancelled", "expired"],
+        filenamePrefix: "cheques",
         flattenFormData,
         mapPendingRow: (r: any) => ({
-            'Tender Name': r.projectName || '',
-            'Tender No': r.projectNo || '',
-            'Cheque Date': r.cheque ? new Date(r.cheque).toLocaleDateString('en-GB') : '',
-            'Cheque No': r.chequeNo || '',
-            'Payee name': r.payeeName || '',
-            'Requested By': r.requestedBy || '',
-            'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
-            'Amount': r.amount || '',
-            'Type': r.type || '',
-            'Due Date': r.dueDate ? new Date(r.dueDate).toLocaleDateString('en-GB') : '',
-            'Member': r.requestedBy || '',
-            'Expiry': r.expiry || '',
-            'Cheque Status': r.chequeStatus || '',
+            "Tender Name": r.projectName || "",
+            "Tender No": r.projectNo || "",
+            "Cheque Date": r.cheque ? new Date(r.cheque).toLocaleDateString("en-GB") : "",
+            "Cheque No": r.chequeNo || "",
+            "Payee name": r.payeeName || "",
+            "Requested By": r.requestedBy || "",
+            "Bid Validity": r.bidValidity ? new Date(r.bidValidity).toLocaleDateString("en-GB") : "",
+            Amount: r.amount || "",
+            Type: r.type || "",
+            "Due Date": r.dueDate ? new Date(r.dueDate).toLocaleDateString("en-GB") : "",
+            Member: r.requestedBy || "",
+            Expiry: r.expiry || "",
+            "Cheque Status": r.chequeStatus || "",
         }),
         mapRow: (r: any, isAllTab: boolean) => {
             const base: Record<string, any> = {
-                'Tender Name': r.projectName || r.tenderName || '',
-                'Tender No': r.tenderNo || r.projectNo || '',
-                'Cheque Date': r.cheque ? new Date(r.cheque).toLocaleDateString('en-GB') : '',
-                'Cheque No': r.chequeNo || '',
-                'Payee name': r.payeeName || '',
-                'Requested By': r.requestedBy || '',
-                'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
-                'Amount': r.amount || '',
-                'Type': r.type || '',
-                'Due Date': r.dueDate ? new Date(r.dueDate).toLocaleDateString('en-GB') : '',
-                'Member': r.requestedBy || '',
-                'Expiry': r.expiry || '',
-                'Cheque Status': r.chequeStatus || '',
+                "Tender Name": r.projectName || r.tenderName || "",
+                "Tender No": r.tenderNo || r.projectNo || "",
+                "Cheque Date": r.cheque ? new Date(r.cheque).toLocaleDateString("en-GB") : "",
+                "Cheque No": r.chequeNo || "",
+                "Payee name": r.payeeName || "",
+                "Requested By": r.requestedBy || "",
+                "Bid Validity": r.bidValidity ? new Date(r.bidValidity).toLocaleDateString("en-GB") : "",
+                Amount: r.amount || "",
+                Type: r.type || "",
+                "Due Date": r.dueDate ? new Date(r.dueDate).toLocaleDateString("en-GB") : "",
+                Member: r.requestedBy || "",
+                Expiry: r.expiry || "",
+                "Cheque Status": r.chequeStatus || "",
             };
-            if (isAllTab) base['Tab'] = r._tab || '';
+            if (isAllTab) base["Tab"] = r._tab || "";
             return base;
         },
     });
 
-    const { data: apiResponse, isLoading, error } = useChequeDashboard({
+    const {
+        data: apiResponse,
+        isLoading,
+        error,
+    } = useChequeDashboard({
         tab: activeTab,
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
@@ -184,20 +180,20 @@ const ChequeListPage = () => {
     const chequeActions: ActionItem<ChequeDashboardRow>[] = useMemo(
         () => [
             {
-                label: 'View Details',
+                label: "View Details",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row: ChequeDashboardRow) => navigate(paths.bi.chequeView(row.requestId)),
             },
             {
-                label: 'Action Form',
+                label: "Action Form",
                 icon: <Edit className="h-4 w-4" />,
                 onClick: (row: ChequeDashboardRow) => navigate(paths.bi.chequeAction(row.id)),
             },
             {
-                label: 'Meeting Remarks',
+                label: "Meeting Remarks",
                 icon: <MessageSquare className="h-4 w-4" />,
                 onClick: (row: ChequeDashboardRow) => navigate(paths.bi.chequeMeetingRemarks(row.requestId)),
-            }
+            },
         ],
         [navigate]
     );
@@ -205,9 +201,9 @@ const ChequeListPage = () => {
     const colDefs = useMemo<ColDef<ChequeDashboardRow>[]>(
         () => [
             {
-                field: 'tenderNo',
-                colId: 'tenderNo',
-                headerName: 'Tender Details',
+                field: "tenderNo",
+                colId: "tenderNo",
+                headerName: "Tender Details",
                 width: 200,
                 sortable: true,
                 filter: true,
@@ -222,71 +218,71 @@ const ChequeListPage = () => {
                             </div>
                         );
                     }
-                    return <Badge variant="outline">{data.requestType || '—'}</Badge>;
+                    return <Badge variant="outline">{data.requestType || "—"}</Badge>;
                 },
             },
             {
-                field: 'tenderStatus',
-                headerName: 'Tender Status',
+                field: "tenderStatus",
+                headerName: "Tender Status",
                 width: 140,
                 maxWidth: 130,
-                colId: 'tenderStatus',
-                valueGetter: (params) => params.data?.tenderStatus || '—',
+                colId: "tenderStatus",
+                valueGetter: params => params.data?.tenderStatus || "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'requestedBy',
-                headerName: 'Requested By',
+                field: "requestedBy",
+                headerName: "Requested By",
                 width: 140,
                 maxWidth: 140,
-                colId: 'requestedBy',
-                valueGetter: (params) => params.data?.requestedBy || '—',
+                colId: "requestedBy",
+                valueGetter: params => params.data?.requestedBy || "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'cheque',
-                headerName: 'Cheque Date',
+                field: "cheque",
+                headerName: "Cheque Date",
                 width: 130,
-                colId: 'cheque',
+                colId: "cheque",
                 sortable: true,
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
+                valueFormatter: params => (params.value ? formatDate(params.value) : "—"),
                 comparator: (dateA, dateB) => {
                     if (!dateA && !dateB) return 0;
                     if (!dateA) return 1;
                     if (!dateB) return -1;
                     return new Date(dateA).getTime() - new Date(dateB).getTime();
                 },
-                hide: activeTab === 'cheque-pending' || activeTab === 'rejected',
+                hide: activeTab === "cheque-pending" || activeTab === "rejected",
             },
             {
-                field: 'chequeNo',
-                headerName: 'Cheque No',
+                field: "chequeNo",
+                headerName: "Cheque No",
                 width: 120,
-                colId: 'chequeNo',
-                valueGetter: (params) => params.data?.chequeNo || '—',
+                colId: "chequeNo",
+                valueGetter: params => params.data?.chequeNo || "—",
                 sortable: true,
                 filter: true,
-                hide: activeTab === 'cheque-pending' || activeTab === 'rejected',
+                hide: activeTab === "cheque-pending" || activeTab === "rejected",
             },
             {
-                field: 'payeeName',
-                headerName: 'Payee name',
+                field: "payeeName",
+                headerName: "Payee name",
                 maxWidth: 230,
-                colId: 'payeeName',
-                valueGetter: (params) => params.data?.payeeName || '—',
+                colId: "payeeName",
+                valueGetter: params => params.data?.payeeName || "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'bidValidity',
-                headerName: 'Bid Validity',
+                field: "bidValidity",
+                headerName: "Bid Validity",
                 width: 120,
                 maxWidth: 120,
-                colId: 'bidValidity',
+                colId: "bidValidity",
                 sortable: true,
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
+                valueFormatter: params => (params.value ? formatDate(params.value) : "—"),
                 comparator: (dateA, dateB) => {
                     if (!dateA && !dateB) return 0;
                     if (!dateA) return 1;
@@ -295,37 +291,37 @@ const ChequeListPage = () => {
                 },
             },
             {
-                field: 'amount',
-                headerName: 'Amount',
+                field: "amount",
+                headerName: "Amount",
                 width: 100,
                 maxWidth: 100,
-                colId: 'amount',
+                colId: "amount",
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const amount = params.data?.amount;
-                    if (!amount) return '—';
+                    if (!amount) return "—";
                     return <span className="text-right">{formatINR(parseFloat(amount.toString()))}</span>;
                 },
             },
             {
-                field: 'type',
-                headerName: 'Type',
+                field: "type",
+                headerName: "Type",
                 width: 120,
                 maxWidth: 120,
-                colId: 'type',
-                valueGetter: (params) => params.data?.type || '—',
+                colId: "type",
+                valueGetter: params => params.data?.type || "—",
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'dueDate',
-                headerName: 'Due Date',
+                field: "dueDate",
+                headerName: "Due Date",
                 width: 130,
                 maxWidth: 130,
-                colId: 'dueDate',
+                colId: "dueDate",
                 sortable: true,
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
+                valueFormatter: params => (params.value ? formatDate(params.value) : "—"),
                 comparator: (dateA, dateB) => {
                     if (!dateA && !dateB) return 0;
                     if (!dateA) return 1;
@@ -334,41 +330,41 @@ const ChequeListPage = () => {
                 },
             },
             {
-                field: 'expiry',
-                headerName: 'Expiry',
+                field: "expiry",
+                headerName: "Expiry",
                 width: 120,
                 maxWidth: 140,
-                colId: 'expiry',
+                colId: "expiry",
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const status = params.value;
-                    if (!status) return '—';
-                    if (status === 'No date') return <Badge variant="secondary">No date</Badge>;
-                    if (status === 'Expired') return <Badge variant="destructive">Expired</Badge>;
+                    if (!status) return "—";
+                    if (status === "No date") return <Badge variant="secondary">No date</Badge>;
+                    if (status === "Expired") return <Badge variant="destructive">Expired</Badge>;
                     return <Badge variant="default">{status}</Badge>;
                 },
             },
             {
-                field: 'chequeStatus',
-                headerName: 'Cheque Status',
+                field: "chequeStatus",
+                headerName: "Cheque Status",
                 width: 160,
                 maxWidth: 160,
-                colId: 'chequeStatus',
+                colId: "chequeStatus",
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
                     const status = params.value;
-                    if (!status) return '—';
+                    if (!status) return "—";
                     return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
                 },
             },
             {
-                headerName: '',
+                headerName: "",
                 filter: false,
                 cellRenderer: createActionColumnRenderer(chequeActions),
                 sortable: false,
-                pinned: 'right',
+                pinned: "right",
                 width: 57,
             },
         ],
@@ -376,7 +372,7 @@ const ChequeListPage = () => {
     );
 
     const tabsWithData = useMemo(() => {
-        return TABS_CONFIG.map((tab) => {
+        return TABS_CONFIG.map(tab => {
             let count = 0;
             if (counts) {
                 count = counts[tab.key] ?? 0;
@@ -418,9 +414,7 @@ const ChequeListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load cheques. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load cheques. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -434,9 +428,7 @@ const ChequeListPage = () => {
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle>Cheques Dashboard</CardTitle>
-                            <CardDescription className="mt-2">
-                                Track and manage cheques for tenders.
-                            </CardDescription>
+                            <CardDescription className="mt-2">Track and manage cheques for tenders.</CardDescription>
                         </div>
                         <CardAction>
                             <div className="flex items-center gap-2">
@@ -456,17 +448,10 @@ const ChequeListPage = () => {
                     </div>
                 </CardHeader>
                 <CardContent className="px-0">
-                    <Tabs
-                        value={activeTab}
-                        onValueChange={(value) => setActiveTab(value as ChequeDashboardTab)}
-                    >
+                    <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ChequeDashboardTab)}>
                         <TabsList className="m-auto mb-4">
-                            {tabsWithData.map((tab) => (
-                                <TabsTrigger
-                                    key={tab.key}
-                                    value={tab.key}
-                                    className="data-[state=active]:shadow-md flex items-center gap-1"
-                                >
+                            {tabsWithData.map(tab => (
+                                <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                     {tab.icon}
                                     <span className="font-semibold text-xs">{tab.name}</span>
                                     {tab.count > 0 && (
@@ -481,41 +466,34 @@ const ChequeListPage = () => {
                         {/* Search Row: Quick Filters, Search Bar */}
                         <div className="flex items-center gap-4 px-6 pb-4">
                             {/* Quick Filters (Left) */}
-                            <QuickFilter options={[
-                                { label: 'AC Team', value: 'AC' },
-                                { label: 'DC Team', value: 'DC' },
-                                { label: 'All Team', value: 'All' },
-                            ]}
+                            <QuickFilter
+                                options={[
+                                    { label: "AC Team", value: "AC" },
+                                    { label: "DC Team", value: "DC" },
+                                    { label: "All Team", value: "All" },
+                                ]}
                                 value={teamFilter}
-                                onChange={(value) => setTeamFilter(value)}
+                                onChange={value => setTeamFilter(value)}
                             />
 
                             {/* Search Bar (Center) - Flex grow */}
                             <div className="flex-1 flex justify-end">
                                 <div className="relative">
                                     <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        type="text"
-                                        placeholder="Search..."
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        className="pl-8 w-64"
-                                    />
+                                    <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                                 </div>
                             </div>
                         </div>
 
-                        {tabsWithData.map((tab) => (
+                        {tabsWithData.map(tab => (
                             <TabsContent key={tab.key} value={tab.key} className="px-0 m-0 data-[state=inactive]:hidden">
                                 {activeTab === tab.key && (
                                     <>
-                                        {(!chequeData || chequeData.length === 0) ? (
+                                        {!chequeData || chequeData.length === 0 ? (
                                             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
                                                 <FileX2 className="h-12 w-12 mb-4" />
                                                 <p className="text-lg font-medium">No {tab.name.toLowerCase()} cheques</p>
-                                                <p className="text-sm mt-2">
-                                                    {tab.description}
-                                                </p>
+                                                <p className="text-sm mt-2">{tab.description}</p>
                                             </div>
                                         ) : (
                                             <DataTable

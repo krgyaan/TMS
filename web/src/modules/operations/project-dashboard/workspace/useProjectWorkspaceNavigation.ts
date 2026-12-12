@@ -28,10 +28,7 @@ export function useProjectWorkspaceNavigation() {
     const canReadRfq = hasPermission("ops.rfqs", "read");
     const userId = user?.id ?? null;
 
-    const stored = useMemo(
-        () => readStoredWorkspaceNavigation(userId),
-        [userId],
-    );
+    const stored = useMemo(() => readStoredWorkspaceNavigation(userId), [userId]);
 
     const explicitTab = searchParams.get("tab");
     const explicitSection = searchParams.get("section");
@@ -44,7 +41,7 @@ export function useProjectWorkspaceNavigation() {
                 stored,
                 canReadRfq,
             }),
-        [explicitTab, explicitSection, stored, canReadRfq],
+        [explicitTab, explicitSection, stored, canReadRfq]
     );
 
     // Persist only navigation, never business or financial data. Wait until
@@ -63,31 +60,20 @@ export function useProjectWorkspaceNavigation() {
         if (isAuthLoading) return;
         if (!needsWorkspaceNormalization(searchParams, resolution)) return;
 
-        const next = buildWorkspaceSearchParams(
-            searchParams,
-            resolution.tab,
-            resolution.section,
-        );
+        const next = buildWorkspaceSearchParams(searchParams, resolution.tab, resolution.section);
         setSearchParams(next, { replace: true });
     }, [isAuthLoading, searchParams, resolution, setSearchParams]);
 
     const selectTab = useCallback(
         (nextTab: WorkspaceTab) => {
-            const nextSection =
-                nextTab === resolution.tab
-                    ? resolution.section
-                    : getDefaultSection(nextTab);
+            const nextSection = nextTab === resolution.tab ? resolution.section : getDefaultSection(nextTab);
 
-            const next = buildWorkspaceSearchParams(
-                searchParams,
-                nextTab,
-                nextSection,
-            );
+            const next = buildWorkspaceSearchParams(searchParams, nextTab, nextSection);
             if (next.toString() === searchParams.toString()) return;
 
             setSearchParams(next, { replace: false });
         },
-        [resolution.tab, resolution.section, searchParams, setSearchParams],
+        [resolution.tab, resolution.section, searchParams, setSearchParams]
     );
 
     const selectSection = useCallback(
@@ -96,16 +82,12 @@ export function useProjectWorkspaceNavigation() {
                 return;
             }
 
-            const next = buildWorkspaceSearchParams(
-                searchParams,
-                resolution.tab,
-                nextSection,
-            );
+            const next = buildWorkspaceSearchParams(searchParams, resolution.tab, nextSection);
             if (next.toString() === searchParams.toString()) return;
 
             setSearchParams(next, { replace: false });
         },
-        [resolution.tab, canReadRfq, searchParams, setSearchParams],
+        [resolution.tab, canReadRfq, searchParams, setSearchParams]
     );
 
     return {

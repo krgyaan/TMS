@@ -34,7 +34,7 @@ export class ProjectRfqsController {
         @Query("search") search?: string,
         @Query("teamId") teamId?: string,
         @Query("sortBy") sortBy?: string,
-        @Query("sortOrder") sortOrder?: "asc" | "desc",
+        @Query("sortOrder") sortOrder?: "asc" | "desc"
     ) {
         return this.service.getDashboard(user, {
             tab: tab || "all",
@@ -68,20 +68,14 @@ export class ProjectRfqsController {
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @CanCreate(PERMISSION_MODULE)
-    create(
-        @Body(new ZodValidationPipe(CreateProjectRfqSchema)) body: CreateProjectRfqDto,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    create(@Body(new ZodValidationPipe(CreateProjectRfqSchema)) body: CreateProjectRfqDto, @CurrentUser() user: ValidatedUser) {
         return this.service.create(body, user.id);
     }
 
     @Patch(":id")
     @HttpCode(HttpStatus.OK)
     @CanUpdate(PERMISSION_MODULE)
-    update(
-        @Param("id", ParseIntPipe) id: number,
-        @Body(new ZodValidationPipe(UpdateProjectRfqSchema)) body: UpdateProjectRfqDto,
-    ) {
+    update(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(UpdateProjectRfqSchema)) body: UpdateProjectRfqDto) {
         return this.service.update(id, body);
     }
 }

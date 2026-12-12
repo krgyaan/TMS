@@ -1,11 +1,6 @@
 // src/hooks/api/useHrmsAssets.ts
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-    hrmsAssetsService,
-    type EmployeeAsset,
-    type AssetHistoryEntry,
-    type StatusUpdatePayload,
-} from "@/services/api/hrms-assets.service";
+import { hrmsAssetsService, type EmployeeAsset, type AssetHistoryEntry, type StatusUpdatePayload } from "@/services/api/hrms-assets.service";
 import { handleQueryError } from "@/lib/react-query";
 import { toast } from "sonner";
 
@@ -82,16 +77,15 @@ export const useCreateHrmsAsset = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (data: Partial<EmployeeAsset> | FormData) =>
-            hrmsAssetsService.create(data),
-        onSuccess: (asset) => {
+        mutationFn: (data: Partial<EmployeeAsset> | FormData) => hrmsAssetsService.create(data),
+        onSuccess: asset => {
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.all });
             if (asset?.userId) {
                 queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.byUser(asset.userId) });
             }
             toast.success("Asset assigned successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -104,11 +98,8 @@ export const useUpdateHrmsAsset = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: {
-            id: number;
-            data: Partial<EmployeeAsset> | FormData;
-        }) => hrmsAssetsService.update(id, data),
-        onSuccess: (asset) => {
+        mutationFn: ({ id, data }: { id: number; data: Partial<EmployeeAsset> | FormData }) => hrmsAssetsService.update(id, data),
+        onSuccess: asset => {
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.all });
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.detail(asset.id) });
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.details(asset.id) });
@@ -117,7 +108,7 @@ export const useUpdateHrmsAsset = () => {
             }
             toast.success("Asset updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -130,9 +121,8 @@ export const useUpdateHrmsAssetStatus = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: StatusUpdatePayload }) =>
-            hrmsAssetsService.updateStatus(id, data),
-        onSuccess: (asset) => {
+        mutationFn: ({ id, data }: { id: number; data: StatusUpdatePayload }) => hrmsAssetsService.updateStatus(id, data),
+        onSuccess: asset => {
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.all });
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.detail(asset.id) });
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.details(asset.id) });
@@ -142,7 +132,7 @@ export const useUpdateHrmsAssetStatus = () => {
             }
             toast.success("Asset status updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -160,7 +150,7 @@ export const useDeleteHrmsAsset = () => {
             queryClient.invalidateQueries({ queryKey: hrmsAssetKeys.all });
             toast.success("Asset deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

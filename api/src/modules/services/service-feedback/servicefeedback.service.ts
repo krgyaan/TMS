@@ -11,19 +11,11 @@ export class ServiceFeedbackService {
 
     async list(complaintId?: number) {
         const where = complaintId ? eq(serviceCustomerFeedback.complaintId, complaintId) : undefined;
-        return this.db
-            .select()
-            .from(serviceCustomerFeedback)
-            .where(where)
-            .orderBy(desc(serviceCustomerFeedback.createdAt));
+        return this.db.select().from(serviceCustomerFeedback).where(where).orderBy(desc(serviceCustomerFeedback.createdAt));
     }
 
     async getById(id: number) {
-        const [feedback] = await this.db
-            .select()
-            .from(serviceCustomerFeedback)
-            .where(eq(serviceCustomerFeedback.id, id))
-            .limit(1);
+        const [feedback] = await this.db.select().from(serviceCustomerFeedback).where(eq(serviceCustomerFeedback.id, id)).limit(1);
         if (!feedback) {
             throw new NotFoundException("Service customer feedback not found");
         }
@@ -31,11 +23,7 @@ export class ServiceFeedbackService {
     }
 
     async getByComplaintId(complaintId: number) {
-        const [feedback] = await this.db
-            .select()
-            .from(serviceCustomerFeedback)
-            .where(eq(serviceCustomerFeedback.complaintId, complaintId))
-            .limit(1);
+        const [feedback] = await this.db.select().from(serviceCustomerFeedback).where(eq(serviceCustomerFeedback.complaintId, complaintId)).limit(1);
         return feedback;
     }
 
@@ -89,11 +77,7 @@ export class ServiceFeedbackService {
     }
 
     async update(id: number, body: UpdateServiceFeedbackDto) {
-        const [existing] = await this.db
-            .select({ id: serviceCustomerFeedback.id })
-            .from(serviceCustomerFeedback)
-            .where(eq(serviceCustomerFeedback.id, id))
-            .limit(1);
+        const [existing] = await this.db.select({ id: serviceCustomerFeedback.id }).from(serviceCustomerFeedback).where(eq(serviceCustomerFeedback.id, id)).limit(1);
         if (!existing) {
             throw new NotFoundException("Service customer feedback not found");
         }

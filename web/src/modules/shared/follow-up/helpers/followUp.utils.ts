@@ -16,5 +16,4 @@ export const getFileName = (url: string): string => {
     return parts[parts.length - 1] || url;
 };
 
-export const isImageFile = (url: string): boolean =>
-    ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(url.split(".").pop()?.toLowerCase() ?? "");
+export const isImageFile = (url: string): boolean => ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(url.split(".").pop()?.toLowerCase() ?? "");

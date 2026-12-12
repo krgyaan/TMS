@@ -1,15 +1,15 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useDemandDraftDetails } from '@/hooks/api/useDemandDrafts';
-import { DemandDraftView } from './components/DemandDraftView';
-import { TenderView } from '@/modules/tendering/tenders/components/TenderView';
-import { InfoSheetView } from '@/modules/tendering/info-sheet/components/InfoSheetView';
-import { useTender } from '@/hooks/api/useTenders';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { paths } from '@/app/routes/paths';
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useDemandDraftDetails } from "@/hooks/api/useDemandDrafts";
+import { DemandDraftView } from "./components/DemandDraftView";
+import { TenderView } from "@/modules/tendering/tenders/components/TenderView";
+import { InfoSheetView } from "@/modules/tendering/info-sheet/components/InfoSheetView";
+import { useTender } from "@/hooks/api/useTenders";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { paths } from "@/app/routes/paths";
 
 const DemandDraftDetailsPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -18,9 +18,7 @@ const DemandDraftDetailsPage = () => {
 
     const { data, isLoading, error } = useDemandDraftDetails(requestId);
 
-    const tenderId = data?.tenderId && !Number.isNaN(Number(data.tenderId))
-        ? Number(data.tenderId)
-        : null;
+    const tenderId = data?.tenderId && !Number.isNaN(Number(data.tenderId)) ? Number(data.tenderId) : null;
     const { data: tender, isLoading: isTenderLoading } = useTender(tenderId);
     const { data: infoSheet, isLoading: infoSheetLoading, error: infoSheetError } = useInfoSheet(tenderId);
 
@@ -45,9 +43,7 @@ const DemandDraftDetailsPage = () => {
                 </Button>
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        Failed to load demand draft details. Please try again later.
-                    </AlertDescription>
+                    <AlertDescription>Failed to load demand draft details. Please try again later.</AlertDescription>
                 </Alert>
             </div>
         );
@@ -69,9 +65,7 @@ const DemandDraftDetailsPage = () => {
                     ) : tender ? (
                         <TenderView tender={tender} />
                     ) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            No tender details found
-                        </div>
+                        <div className="text-center py-8 text-muted-foreground">No tender details found</div>
                     )}
                     {infoSheetLoading ? (
                         <div className="flex items-center justify-center py-8">
@@ -80,16 +74,12 @@ const DemandDraftDetailsPage = () => {
                     ) : infoSheetError ? (
                         <Alert variant="destructive" className="mb-4">
                             <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>
-                                Failed to load info sheet details
-                            </AlertDescription>
+                            <AlertDescription>Failed to load info sheet details</AlertDescription>
                         </Alert>
                     ) : infoSheet ? (
                         <InfoSheetView infoSheet={infoSheet} />
                     ) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            No info sheet details found
-                        </div>
+                        <div className="text-center py-8 text-muted-foreground">No info sheet details found</div>
                     )}
                 </div>
             )}

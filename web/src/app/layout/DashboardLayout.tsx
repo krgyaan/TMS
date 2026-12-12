@@ -62,9 +62,9 @@ export default function DashboardLayout() {
                             <SearchBar onClick={() => setSearchOpen(true)} />
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button 
-                                        variant="ghost" 
-                                        size="icon" 
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
                                         className="h-9 w-9 rounded-xl transition-colors"
                                         onClick={() => navigate("/training")}
                                         aria-label="Training Videos"
@@ -79,14 +79,17 @@ export default function DashboardLayout() {
                             {isOnboarding && !isOnboardingPage && (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
-                                        <Button 
-                                            variant="ghost" 
-                                            size="icon" 
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
                                             className={cn(
                                                 "relative h-9 w-9 rounded-xl transition-colors",
-                                                isRejected && "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-900/50",
-                                                isSubmitted && "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50",
-                                                isPending && "bg-amber-50 text-amber-600 hover:bg-amber-100 hover:text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 dark:hover:bg-amber-900/50"
+                                                isRejected &&
+                                                    "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-900/50",
+                                                isSubmitted &&
+                                                    "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50",
+                                                isPending &&
+                                                    "bg-amber-50 text-amber-600 hover:bg-amber-100 hover:text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 dark:hover:bg-amber-900/50"
                                             )}
                                             onClick={() => navigate("/profile")}
                                         >
@@ -96,14 +99,18 @@ export default function DashboardLayout() {
 
                                             {(isRejected || isPending) && (
                                                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                                                    <span className={cn(
-                                                        "animate-ping absolute inline-flex h-full w-full rounded-full opacity-75",
-                                                        isRejected ? "bg-red-400" : "bg-amber-400"
-                                                    )}></span>
-                                                    <span className={cn(
-                                                        "relative inline-flex rounded-full h-2.5 w-2.5 border-2 border-background",
-                                                        isRejected ? "bg-red-500" : "bg-amber-500"
-                                                    )}></span>
+                                                    <span
+                                                        className={cn(
+                                                            "animate-ping absolute inline-flex h-full w-full rounded-full opacity-75",
+                                                            isRejected ? "bg-red-400" : "bg-amber-400"
+                                                        )}
+                                                    ></span>
+                                                    <span
+                                                        className={cn(
+                                                            "relative inline-flex rounded-full h-2.5 w-2.5 border-2 border-background",
+                                                            isRejected ? "bg-red-500" : "bg-amber-500"
+                                                        )}
+                                                    ></span>
                                                 </span>
                                             )}
                                         </Button>
@@ -119,15 +126,15 @@ export default function DashboardLayout() {
                         </div>
                     </header>
 
-                {/* MAIN CONTENT AREA — MUST BE flex-1 + min-h-0 */}
-                <div className="flex-1 min-h-0 h-full flex flex-col">
-                    {/* OUTLET WRAPPER — ALSO FLEX-1 + min-h-0 */}
-                    <div className="flex-1 h-full min-h-0 overflow-auto p-4">
-                        <Outlet />
+                    {/* MAIN CONTENT AREA — MUST BE flex-1 + min-h-0 */}
+                    <div className="flex-1 min-h-0 h-full flex flex-col">
+                        {/* OUTLET WRAPPER — ALSO FLEX-1 + min-h-0 */}
+                        <div className="flex-1 h-full min-h-0 overflow-auto p-4">
+                            <Outlet />
+                        </div>
                     </div>
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+                </SidebarInset>
+            </SidebarProvider>
         </TooltipProvider>
     );
 }

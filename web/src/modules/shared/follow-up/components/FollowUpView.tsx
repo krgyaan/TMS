@@ -81,8 +81,8 @@ function StatCard({ icon: Icon, label, value }: { icon: ElementType; label: stri
 
 export function FollowUpView({ data, onBack, onEdit }: FollowUpViewProps) {
     const isStopped = data.frequency === 6;
-    const frequencyLabel = data.frequency ? FREQUENCY_LABELS[data.frequency] ?? "—" : "—";
-    const stopReasonLabel = data.stopReason ? STOP_REASON_LABELS[data.stopReason] ?? "—" : "—";
+    const frequencyLabel = data.frequency ? (FREQUENCY_LABELS[data.frequency] ?? "—") : "—";
+    const stopReasonLabel = data.stopReason ? (STOP_REASON_LABELS[data.stopReason] ?? "—") : "—";
 
     return (
         <div className="min-h-screen bg-background p-4">
@@ -153,27 +153,21 @@ export function FollowUpView({ data, onBack, onEdit }: FollowUpViewProps) {
                                                     <AlertCircle className="h-4 w-4 text-destructive" />
                                                 </div>
                                                 <div>
-                                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Stop Reason
-                                                    </p>
+                                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Stop Reason</p>
                                                     <p className="font-medium text-destructive">{stopReasonLabel}</p>
                                                 </div>
                                             </div>
 
                                             {data.stopReason === 2 && data.proofText && (
                                                 <div className="pl-11">
-                                                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Proof Details
-                                                    </p>
+                                                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Proof Details</p>
                                                     <p className="rounded-lg border bg-background/50 p-3 text-sm">{data.proofText}</p>
                                                 </div>
                                             )}
 
                                             {data.stopReason === 2 && data.proofImagePath && (
                                                 <div className="space-y-2 pl-11">
-                                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Proof Image
-                                                    </p>
+                                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Proof Image</p>
                                                     <div className="overflow-hidden rounded-xl border bg-muted">
                                                         <img
                                                             src={buildFileUrl(data.proofImagePath)}
@@ -186,9 +180,7 @@ export function FollowUpView({ data, onBack, onEdit }: FollowUpViewProps) {
 
                                             {data.stopReason === 4 && data.stopRemarks && (
                                                 <div className="pl-11">
-                                                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Stop Remarks
-                                                    </p>
+                                                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Stop Remarks</p>
                                                     <p className="rounded-lg border bg-background/50 p-3 text-sm">{data.stopRemarks}</p>
                                                 </div>
                                             )}
@@ -203,11 +195,7 @@ export function FollowUpView({ data, onBack, onEdit }: FollowUpViewProps) {
                                 <SectionHeader
                                     icon={FileText}
                                     title="Attachments"
-                                    action={
-                                        data.attachments?.length ? (
-                                            <Badge variant="secondary">{data.attachments.length} file(s)</Badge>
-                                        ) : null
-                                    }
+                                    action={data.attachments?.length ? <Badge variant="secondary">{data.attachments.length} file(s)</Badge> : null}
                                 />
                             </CardHeader>
                             <CardContent>

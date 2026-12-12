@@ -1,5 +1,5 @@
-import { sql, type SQL } from 'drizzle-orm';
-import { tenderExtractions } from '@db/schemas/tendering/tender-extractions.schema';
+import { sql, type SQL } from "drizzle-orm";
+import { tenderExtractions } from "@db/schemas/tendering/tender-extractions.schema";
 
 /**
  * Keys inside tender_extractions.fields that belong to features OTHER than the PDF field
@@ -9,7 +9,7 @@ import { tenderExtractions } from '@db/schemas/tendering/tender-extractions.sche
  *     the checklist page show nothing and the next click paid for a new analysis.
  * Add a key here whenever another feature starts caching into this column.
  */
-export const PRESERVED_EXTRACTION_FIELD_KEYS = ['biddingRequirementsAnalysis'] as const;
+export const PRESERVED_EXTRACTION_FIELD_KEYS = ["biddingRequirementsAnalysis"] as const;
 
 /**
  * ON CONFLICT DO UPDATE value for tender_extractions.fields: the new extraction REPLACES
@@ -23,16 +23,16 @@ export function extractionFieldsUpsertValue(newFields: Record<string, unknown> |
     for (const key of PRESERVED_EXTRACTION_FIELD_KEYS) delete incoming[key];
 
     const carried = PRESERVED_EXTRACTION_FIELD_KEYS.map(
-        (key) => sql`(CASE WHEN ${tenderExtractions.fields} ? ${key}::text
+        key => sql`(CASE WHEN ${tenderExtractions.fields} ? ${key}::text
             AND ${tenderExtractions.fields} -> ${key}::text <> 'null'::jsonb
             THEN jsonb_build_object(${key}::text, ${tenderExtractions.fields} -> ${key}::text)
-            ELSE '{}'::jsonb END)`,
+            ELSE '{}'::jsonb END)`
     );
     return sql`${JSON.stringify(incoming)}::jsonb || ${sql.join(carried, sql` || `)}`;
 }
 
 /** Number of extraction-owned keys in a fields object (preserved keys and metadata excluded). */
 export function countExtractionFieldKeys(fields: Record<string, unknown> | null | undefined): number {
-    const ignored = new Set<string>([...PRESERVED_EXTRACTION_FIELD_KEYS, 'metadata']);
-    return Object.keys(fields ?? {}).filter((k) => !ignored.has(k)).length;
+    const ignored = new Set<string>([...PRESERVED_EXTRACTION_FIELD_KEYS, "metadata"]);
+    return Object.keys(fields ?? {}).filter(k => !ignored.has(k)).length;
 }

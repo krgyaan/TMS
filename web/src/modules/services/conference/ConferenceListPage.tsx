@@ -61,13 +61,7 @@ function ConferenceTimerCell({
 
     const overdue = end - now <= 0;
 
-    return (
-        <TenderTimerDisplay
-            remainingSeconds={remaining}
-            status={overdue ? "OVERDUE" : "RUNNING"}
-            deadline={new Date(end)}
-        />
-    );
+    return <TenderTimerDisplay remainingSeconds={remaining} status={overdue ? "OVERDUE" : "RUNNING"} deadline={new Date(end)} />;
 }
 
 export default function ConferenceListPage() {
@@ -103,7 +97,7 @@ export default function ConferenceListPage() {
                 .filter(Boolean)
                 .join(" ")
                 .toLowerCase()
-                .includes(query),
+                .includes(query)
         );
     }, [conferences, debouncedSearch, statusTab]);
 
@@ -148,7 +142,7 @@ export default function ConferenceListPage() {
                                     ? "bg-amber-100 text-amber-800 border-transparent"
                                     : value === "In Progress"
                                       ? "bg-blue-100 text-blue-800 border-transparent"
-                                      : "bg-emerald-100 text-emerald-800 border-transparent",
+                                      : "bg-emerald-100 text-emerald-800 border-transparent"
                             )}
                         >
                             {value}
@@ -165,10 +159,7 @@ export default function ConferenceListPage() {
                 cellRenderer: (params: CustomCellRendererProps<ConferenceListItemWithReport>) => (
                     <ConferenceTimerCell
                         engineerAllottedAt={params.data?.engineerAllottedAt}
-                        conferenceFilled={
-                            params.data?.complaintStatus === "Conference Done" ||
-                            params.data?.complaintStatus === "Done"
-                        }
+                        conferenceFilled={params.data?.complaintStatus === "Conference Done" || params.data?.complaintStatus === "Done"}
                         conferenceFilledAt={params.data?.conferenceCreatedAt}
                     />
                 ),
@@ -220,13 +211,7 @@ export default function ConferenceListPage() {
                     <div className="flex-1 flex justify-end">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search conference reports..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8 w-64"
-                            />
+                            <Input type="text" placeholder="Search conference reports..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                         </div>
                     </div>
                 </div>

@@ -23,12 +23,5 @@ export default function AmcBillingViewPage() {
         return <p className="text-sm text-muted-foreground">Billing record not found.</p>;
     }
 
-    return (
-        <AmcViewPage
-            amcId={billing.amcId}
-            defaultSection="billing-details"
-            onBack={() => navigate(paths.services.amcBilling)}
-            backLabel="Back to List"
-        />
-    );
+    return <AmcViewPage amcId={billing.amcId} defaultSection="billing-details" onBack={() => navigate(paths.services.amcBilling)} backLabel="Back to List" />;
 }

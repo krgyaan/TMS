@@ -2,14 +2,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Eye, EyeOff, Loader2, KeyRound } from "lucide-react";
 import { useChangePassword } from "@/hooks/api/useAuth";
 import { cn } from "@/lib/utils";
@@ -57,7 +50,7 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                     resetForm();
                     onOpenChange(false);
                 },
-                onError: (err) => {
+                onError: err => {
                     setError(err instanceof Error ? err.message : "Failed to change password");
                 },
             }
@@ -73,9 +66,7 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                         </div>
                         <DialogTitle>Change Password</DialogTitle>
                     </div>
-                    <DialogDescription>
-                        Verify your current password, then set a new one.
-                    </DialogDescription>
+                    <DialogDescription>Verify your current password, then set a new one.</DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-4">
                     <div className="grid gap-2">
@@ -86,12 +77,12 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                                 type={showCurrent ? "text" : "password"}
                                 autoComplete="current-password"
                                 value={currentPassword}
-                                onChange={(e) => setCurrentPassword(e.target.value)}
+                                onChange={e => setCurrentPassword(e.target.value)}
                                 className="pr-10"
                             />
                             <button
                                 type="button"
-                                onClick={() => setShowCurrent((v) => !v)}
+                                onClick={() => setShowCurrent(v => !v)}
                                 tabIndex={-1}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground/60 hover:text-muted-foreground"
                             >
@@ -107,12 +98,12 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                                 type={showNew ? "text" : "password"}
                                 autoComplete="new-password"
                                 value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
+                                onChange={e => setNewPassword(e.target.value)}
                                 className="pr-10"
                             />
                             <button
                                 type="button"
-                                onClick={() => setShowNew((v) => !v)}
+                                onClick={() => setShowNew(v => !v)}
                                 tabIndex={-1}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground/60 hover:text-muted-foreground"
                             >
@@ -128,12 +119,12 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                                 type={showConfirm ? "text" : "password"}
                                 autoComplete="new-password"
                                 value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                onChange={e => setConfirmPassword(e.target.value)}
                                 className="pr-10"
                             />
                             <button
                                 type="button"
-                                onClick={() => setShowConfirm((v) => !v)}
+                                onClick={() => setShowConfirm(v => !v)}
                                 tabIndex={-1}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground/60 hover:text-muted-foreground"
                             >
@@ -141,26 +132,13 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({ open
                             </button>
                         </div>
                     </div>
-                    {error && (
-                        <p
-                            className={cn("text-sm text-destructive")}
-                        >
-                            {error}
-                        </p>
-                    )}
+                    {error && <p className={cn("text-sm text-destructive")}>{error}</p>}
                     <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => handleClose(false)}
-                            disabled={changePassword.isPending}
-                        >
+                        <Button type="button" variant="outline" onClick={() => handleClose(false)} disabled={changePassword.isPending}>
                             Cancel
                         </Button>
                         <Button type="submit" disabled={changePassword.isPending}>
-                            {changePassword.isPending && (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            )}
+                            {changePassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Change Password
                         </Button>
                     </DialogFooter>

@@ -1,16 +1,16 @@
-import { paths } from '@/app/routes/paths';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { useSubmitCostingSheet, useUpdateCostingSheet } from '@/hooks/api/useCostingSheets';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { AlertCircle, ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { TenderCostingDetail, TenderCostingSheet } from '../helpers/costingSheet.types';
+import { paths } from "@/app/routes/paths";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useSubmitCostingSheet, useUpdateCostingSheet } from "@/hooks/api/useCostingSheets";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { AlertCircle, ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { TenderCostingDetail, TenderCostingSheet } from "../helpers/costingSheet.types";
 
 interface CostingSheetSubmitFormProps {
     tenderId: number;
@@ -20,7 +20,7 @@ interface CostingSheetSubmitFormProps {
         dueDate: Date | null;
         teamMemberName: string | null;
     };
-    mode: 'submit' | 'edit' | 'resubmit';
+    mode: "submit" | "edit" | "resubmit";
     existingData?: TenderCostingSheet;
     isChecklistFulfilled?: boolean;
     isItemWise?: boolean;
@@ -41,17 +41,10 @@ interface DetailEntry {
 function calcMargin(receipt: string, budget: string): string {
     const r = parseFloat(receipt) || 0;
     const b = parseFloat(budget) || 0;
-    return r > 0 ? ((r - b) / r * 100).toFixed(2) : '0.00';
+    return r > 0 ? (((r - b) / r) * 100).toFixed(2) : "0.00";
 }
 
-export default function CostingSheetSubmitForm({
-    tenderId,
-    tenderDetails,
-    mode,
-    existingData,
-    isChecklistFulfilled = true,
-    isItemWise = false,
-}: CostingSheetSubmitFormProps) {
+export default function CostingSheetSubmitForm({ tenderId, tenderDetails, mode, existingData, isChecklistFulfilled = true, isItemWise = false }: CostingSheetSubmitFormProps) {
     const navigate = useNavigate();
     const submitMutation = useSubmitCostingSheet();
     const updateMutation = useUpdateCostingSheet();
@@ -64,37 +57,42 @@ export default function CostingSheetSubmitForm({
                 _key: `existing-${d.id}`,
                 id: d.id,
                 status: d.status,
-                submittedFinalPrice: d.submittedFinalPrice || '',
-                submittedReceiptPrice: d.submittedReceiptPrice || '',
-                submittedBudgetPrice: d.submittedBudgetPrice || '',
-                submittedGrossMargin: d.submittedGrossMargin || '0.00',
-                teRemarks: d.teRemarks || '',
+                submittedFinalPrice: d.submittedFinalPrice || "",
+                submittedReceiptPrice: d.submittedReceiptPrice || "",
+                submittedBudgetPrice: d.submittedBudgetPrice || "",
+                submittedGrossMargin: d.submittedGrossMargin || "0.00",
+                teRemarks: d.teRemarks || "",
                 rejectionReason: d.rejectionReason,
             }));
         }
-        return [{
-            _key: 'new-1',
-            submittedFinalPrice: '',
-            submittedReceiptPrice: '',
-            submittedBudgetPrice: '',
-            teRemarks: '',
-        }];
+        return [
+            {
+                _key: "new-1",
+                submittedFinalPrice: "",
+                submittedReceiptPrice: "",
+                submittedBudgetPrice: "",
+                teRemarks: "",
+            },
+        ];
     });
 
     const [submitting, setSubmitting] = useState(false);
 
     const addDetail = () => {
-        setDetails(prev => [...prev, {
-            _key: `new-${Date.now()}-${Math.random()}`,
-            submittedFinalPrice: '',
-            submittedReceiptPrice: '',
-            submittedBudgetPrice: '',
-            teRemarks: '',
-        }]);
+        setDetails(prev => [
+            ...prev,
+            {
+                _key: `new-${Date.now()}-${Math.random()}`,
+                submittedFinalPrice: "",
+                submittedReceiptPrice: "",
+                submittedBudgetPrice: "",
+                teRemarks: "",
+            },
+        ]);
     };
 
     const updateDetail = (key: string, field: keyof DetailEntry, value: string) => {
-        setDetails(prev => prev.map(d => d._key === key ? { ...d, [field]: value } : d));
+        setDetails(prev => prev.map(d => (d._key === key ? { ...d, [field]: value } : d)));
     };
 
     const removeDetail = (key: string) => {
@@ -102,16 +100,18 @@ export default function CostingSheetSubmitForm({
     };
 
     const resetDetails = () => {
-        setDetails([{
-            _key: 'new-1',
-            submittedFinalPrice: '',
-            submittedReceiptPrice: '',
-            submittedBudgetPrice: '',
-            teRemarks: '',
-        }]);
+        setDetails([
+            {
+                _key: "new-1",
+                submittedFinalPrice: "",
+                submittedReceiptPrice: "",
+                submittedBudgetPrice: "",
+                teRemarks: "",
+            },
+        ]);
     };
 
-    const canRemove = (d: DetailEntry) => !d.id || d.status === 'Pending' || d.status === 'Rejected/Redo' || d.status === 'Created';
+    const canRemove = (d: DetailEntry) => !d.id || d.status === "Pending" || d.status === "Rejected/Redo" || d.status === "Created";
 
     const onSubmit = async () => {
         const validDetails = details.filter(d => d.submittedFinalPrice && d.submittedReceiptPrice && d.submittedBudgetPrice && d.teRemarks);
@@ -137,27 +137,27 @@ export default function CostingSheetSubmitForm({
             }
             navigate(paths.tendering.costingSheets);
         } catch (error) {
-            console.error('Error submitting costing sheet:', error);
+            console.error("Error submitting costing sheet:", error);
         } finally {
             setSubmitting(false);
         }
     };
 
     const getTitle = () => {
-        if (mode === 'submit') return 'Submit Costing Sheet';
-        if (mode === 'edit') return 'Edit Costing Sheet';
-        return 'Re-submit Costing Sheet';
+        if (mode === "submit") return "Submit Costing Sheet";
+        if (mode === "edit") return "Edit Costing Sheet";
+        return "Re-submit Costing Sheet";
     };
 
     const getDescription = () => {
         if (isItemWise) {
-            if (mode === 'submit') return 'Add one or more costing options for item-wise evaluation';
-            if (mode === 'edit') return 'Update costing details';
-            return 'Re-submit after addressing rejection feedback';
+            if (mode === "submit") return "Add one or more costing options for item-wise evaluation";
+            if (mode === "edit") return "Update costing details";
+            return "Re-submit after addressing rejection feedback";
         }
-        if (mode === 'submit') return 'Submit costing details for this tender';
-        if (mode === 'edit') return 'Update costing sheet information';
-        return 'Re-submit after addressing rejection feedback';
+        if (mode === "submit") return "Submit costing details for this tender";
+        if (mode === "edit") return "Update costing sheet information";
+        return "Re-submit after addressing rejection feedback";
     };
 
     const isSaveDisabled = submitting || !isChecklistFulfilled || details.every(d => !d.submittedFinalPrice);
@@ -179,10 +179,12 @@ export default function CostingSheetSubmitForm({
             </CardHeader>
             <CardContent className="space-y-6">
                 {/* Rejection alert */}
-                {mode === 'resubmit' && existingData?.rejectionReason && (
+                {mode === "resubmit" && existingData?.rejectionReason && (
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription><strong>Rejection Reason:</strong> {existingData.rejectionReason}</AlertDescription>
+                        <AlertDescription>
+                            <strong>Rejection Reason:</strong> {existingData.rejectionReason}
+                        </AlertDescription>
                     </Alert>
                 )}
 
@@ -194,7 +196,7 @@ export default function CostingSheetSubmitForm({
                     </div>
                     <div>
                         <p className="text-sm font-medium text-muted-foreground">Team Member</p>
-                        <p className="text-base font-semibold">{tenderDetails.teamMemberName || '—'}</p>
+                        <p className="text-base font-semibold">{tenderDetails.teamMemberName || "—"}</p>
                     </div>
                     <div>
                         <p className="text-sm font-medium text-muted-foreground">Tender Name</p>
@@ -202,7 +204,7 @@ export default function CostingSheetSubmitForm({
                     </div>
                     <div>
                         <p className="text-sm font-medium text-muted-foreground">Due Date</p>
-                        <p className="text-base font-semibold">{tenderDetails.dueDate ? formatDateTime(tenderDetails.dueDate) : '—'}</p>
+                        <p className="text-base font-semibold">{tenderDetails.dueDate ? formatDateTime(tenderDetails.dueDate) : "—"}</p>
                     </div>
                 </div>
 
@@ -224,11 +226,19 @@ export default function CostingSheetSubmitForm({
                                     <span className="text-sm font-semibold">Detail #{idx + 1}</span>
                                     <div className="flex items-center gap-2">
                                         {d.status && (
-                                            <Badge variant={
-                                                d.status === 'Approved' ? 'default' :
-                                                d.status === 'Submitted' ? 'secondary' :
-                                                d.status === 'Rejected/Redo' ? 'destructive' : 'outline'
-                                            }>{d.status}</Badge>
+                                            <Badge
+                                                variant={
+                                                    d.status === "Approved"
+                                                        ? "default"
+                                                        : d.status === "Submitted"
+                                                          ? "secondary"
+                                                          : d.status === "Rejected/Redo"
+                                                            ? "destructive"
+                                                            : "outline"
+                                                }
+                                            >
+                                                {d.status}
+                                            </Badge>
                                         )}
                                         {isItemWise && canRemove(d) && (
                                             <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeDetail(d._key)}>
@@ -249,31 +259,34 @@ export default function CostingSheetSubmitForm({
                                     <div>
                                         <label className="text-xs font-medium text-muted-foreground">Final Price (GST Inclusive)</label>
                                         <Input
-                                            type="number" step="0.01"
+                                            type="number"
+                                            step="0.01"
                                             placeholder="Enter final price"
                                             value={d.submittedFinalPrice}
-                                            onChange={e => updateDetail(d._key, 'submittedFinalPrice', e.target.value)}
-                                            disabled={d.status === 'Approved' || d.status === 'Submitted'}
+                                            onChange={e => updateDetail(d._key, "submittedFinalPrice", e.target.value)}
+                                            disabled={d.status === "Approved" || d.status === "Submitted"}
                                         />
                                     </div>
                                     <div>
                                         <label className="text-xs font-medium text-muted-foreground">Receipt (Pre GST)</label>
                                         <Input
-                                            type="number" step="0.01"
+                                            type="number"
+                                            step="0.01"
                                             placeholder="Enter receipt price"
                                             value={d.submittedReceiptPrice}
-                                            onChange={e => updateDetail(d._key, 'submittedReceiptPrice', e.target.value)}
-                                            disabled={d.status === 'Approved' || d.status === 'Submitted'}
+                                            onChange={e => updateDetail(d._key, "submittedReceiptPrice", e.target.value)}
+                                            disabled={d.status === "Approved" || d.status === "Submitted"}
                                         />
                                     </div>
                                     <div>
                                         <label className="text-xs font-medium text-muted-foreground">Budget (Pre GST)</label>
                                         <Input
-                                            type="number" step="0.01"
+                                            type="number"
+                                            step="0.01"
                                             placeholder="Enter budget price"
                                             value={d.submittedBudgetPrice}
-                                            onChange={e => updateDetail(d._key, 'submittedBudgetPrice', e.target.value)}
-                                            disabled={d.status === 'Approved' || d.status === 'Submitted'}
+                                            onChange={e => updateDetail(d._key, "submittedBudgetPrice", e.target.value)}
+                                            disabled={d.status === "Approved" || d.status === "Submitted"}
                                         />
                                     </div>
                                     <div>
@@ -283,11 +296,12 @@ export default function CostingSheetSubmitForm({
                                     <div>
                                         <label className="text-xs font-medium text-muted-foreground">Remarks</label>
                                         <Textarea
-                                            rows={2} className="mt-1 text-sm"
+                                            rows={2}
+                                            className="mt-1 text-sm"
                                             placeholder="Enter remarks"
                                             value={d.teRemarks}
-                                            onChange={e => updateDetail(d._key, 'teRemarks', e.target.value)}
-                                            disabled={d.status === 'Approved' || d.status === 'Submitted'}
+                                            onChange={e => updateDetail(d._key, "teRemarks", e.target.value)}
+                                            disabled={d.status === "Approved" || d.status === "Submitted"}
                                         />
                                     </div>
                                 </div>
@@ -297,11 +311,7 @@ export default function CostingSheetSubmitForm({
                 </div>
 
                 {/* Checklist warning */}
-                {!isChecklistFulfilled && (
-                    <p className="text-[10px] text-red-500 font-medium text-right italic">
-                        * Complete all checkpoints to enable submission
-                    </p>
-                )}
+                {!isChecklistFulfilled && <p className="text-[10px] text-red-500 font-medium text-right italic">* Complete all checkpoints to enable submission</p>}
 
                 {/* Actions */}
                 <div className="flex justify-end gap-2 pt-6 border-t">
@@ -322,7 +332,7 @@ export default function CostingSheetSubmitForm({
                     >
                         {submitting && <span className="animate-spin mr-2">⏳</span>}
                         <Save className="mr-2 h-4 w-4" />
-                        {mode === 'submit' ? 'Submit' : mode === 'edit' ? 'Update' : 'Resubmit'} Costing {isItemWise ? 'Details' : 'Sheet'}
+                        {mode === "submit" ? "Submit" : mode === "edit" ? "Update" : "Resubmit"} Costing {isItemWise ? "Details" : "Sheet"}
                     </Button>
                 </div>
             </CardContent>

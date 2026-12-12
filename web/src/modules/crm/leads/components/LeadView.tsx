@@ -15,15 +15,8 @@ interface LeadViewProps {
     className?: string;
 }
 
-export function LeadView({
-    lead: manualLead,
-    leadId,
-    isLoading: manualLoading = false,
-    className = "",
-}: LeadViewProps) {
-    const { data: leadData, isLoading: queryLoading } = useLead(
-        leadId ? Number(leadId) : null
-    );
+export function LeadView({ lead: manualLead, leadId, isLoading: manualLoading = false, className = "" }: LeadViewProps) {
+    const { data: leadData, isLoading: queryLoading } = useLead(leadId ? Number(leadId) : null);
 
     const lead = manualLead || leadData;
     const isLoading = manualLoading || queryLoading;
@@ -81,26 +74,18 @@ export function LeadView({
                                     Company Name
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm font-semibold w-1/4">
-                                {lead.companyName || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{lead.companyName || "—"}</TableCell>
                             <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
                                 <div className="flex items-center gap-2">
                                     <User className="h-4 w-4" />
                                     Contact Person
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm w-1/4">
-                                {lead.name || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm w-1/4">{lead.name || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Designation
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.designation || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Designation</TableCell>
+                            <TableCell className="text-sm">{lead.designation || "—"}</TableCell>
                             <TableCell className="text-sm font-medium text-muted-foreground">
                                 <div className="flex items-center gap-2">
                                     <Star className="h-4 w-4" />
@@ -109,10 +94,7 @@ export function LeadView({
                             </TableCell>
                             <TableCell className="text-sm">
                                 {lead.leadPriority ? (
-                                    <Badge
-                                        variant="outline"
-                                        className={priorityColors[lead.leadPriority] || ""}
-                                    >
+                                    <Badge variant="outline" className={priorityColors[lead.leadPriority] || ""}>
                                         {lead.leadPriority}
                                     </Badge>
                                 ) : (
@@ -146,18 +128,14 @@ export function LeadView({
                                     Phone
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.phone || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
                             <TableCell className="text-sm font-medium text-muted-foreground">
                                 <div className="flex items-center gap-2">
                                     <Mail className="h-4 w-4" />
                                     Email
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.email || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm">{lead.email || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
                             <TableCell className="text-sm font-medium text-muted-foreground">
@@ -180,16 +158,12 @@ export function LeadView({
                                 </TableCell>
                                 <TableCell className="text-sm" colSpan={3}>
                                     <div className="space-y-0.5">
-                                        <p>
-                                            {lead.liveLocation.address || "Address not resolved"}
-                                        </p>
-                                        {lead.liveLocation.latitude != null &&
-                                            lead.liveLocation.longitude != null && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    Lat: {lead.liveLocation.latitude.toFixed(6)} · Lng:{" "}
-                                                    {lead.liveLocation.longitude.toFixed(6)}
-                                                </p>
-                                            )}
+                                        <p>{lead.liveLocation.address || "Address not resolved"}</p>
+                                        {lead.liveLocation.latitude != null && lead.liveLocation.longitude != null && (
+                                            <p className="text-xs text-muted-foreground">
+                                                Lat: {lead.liveLocation.latitude.toFixed(6)} · Lng: {lead.liveLocation.longitude.toFixed(6)}
+                                            </p>
+                                        )}
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -202,18 +176,10 @@ export function LeadView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Country
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.country || "—"}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                State
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.state || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Country</TableCell>
+                            <TableCell className="text-sm">{lead.country || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">State</TableCell>
+                            <TableCell className="text-sm">{lead.state || "—"}</TableCell>
                         </TableRow>
 
                         {/* Business Details */}
@@ -223,18 +189,10 @@ export function LeadView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                {isVendor ? "Item" : "Industry"}
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {isVendor ? (lead.itemName || "—") : (lead.industryName || "—")}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Lead Type
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.typeName || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">{isVendor ? "Item" : "Industry"}</TableCell>
+                            <TableCell className="text-sm">{isVendor ? lead.itemName || "—" : lead.industryName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Lead Type</TableCell>
+                            <TableCell className="text-sm">{lead.typeName || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
                             <TableCell className="text-sm font-medium text-muted-foreground">
@@ -243,15 +201,9 @@ export function LeadView({
                                     Team
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.teamName || "—"}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                BD Lead
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.bdPersonName || "—"}
-                            </TableCell>
+                            <TableCell className="text-sm">{lead.teamName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">BD Lead</TableCell>
+                            <TableCell className="text-sm">{lead.bdPersonName || "—"}</TableCell>
                         </TableRow>
 
                         {/* Follow-up Information */}
@@ -267,16 +219,8 @@ export function LeadView({
                                     Last Follow Up
                                 </div>
                             </TableCell>
-                            <TableCell className="text-sm">
-                                {lead.lastMailSentAt
-                                    ? new Date(lead.lastMailSentAt).toLocaleDateString(
-                                          "en-IN"
-                                      )
-                                    : "—"}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Recent Follow Up Type
-                            </TableCell>
+                            <TableCell className="text-sm">{lead.lastMailSentAt ? new Date(lead.lastMailSentAt).toLocaleDateString("en-IN") : "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Recent Follow Up Type</TableCell>
                             <TableCell className="text-sm">
                                 {lead.recentFollowUp ? (
                                     <Badge variant="outline" className="capitalize">
@@ -298,26 +242,16 @@ export function LeadView({
                                 </TableRow>
                                 {lead.pointsDiscussed && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Points Discussed
-                                        </TableCell>
-                                        <TableCell
-                                            className="text-sm break-words"
-                                            colSpan={3}
-                                        >
+                                        <TableCell className="text-sm font-medium text-muted-foreground">Points Discussed</TableCell>
+                                        <TableCell className="text-sm break-words" colSpan={3}>
                                             {lead.pointsDiscussed}
                                         </TableCell>
                                     </TableRow>
                                 )}
                                 {lead.veResponsibility && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            VE Responsibility
-                                        </TableCell>
-                                        <TableCell
-                                            className="text-sm break-words"
-                                            colSpan={3}
-                                        >
+                                        <TableCell className="text-sm font-medium text-muted-foreground">VE Responsibility</TableCell>
+                                        <TableCell className="text-sm break-words" colSpan={3}>
                                             {lead.veResponsibility}
                                         </TableCell>
                                     </TableRow>

@@ -1,14 +1,14 @@
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import { BankTransferActionForm } from './components/BankTransferActionForm';
-import { useBankTransferActionFormData, useBankTransferFollowupData } from '@/hooks/api/useBankTransfers';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { BankTransferActionForm } from "./components/BankTransferActionForm";
+import { useBankTransferActionFormData, useBankTransferFollowupData } from "@/hooks/api/useBankTransfers";
+import { formatINR } from "@/hooks/useINRFormatter";
 
-const STORAGE_KEY = 'bank_transfer_action_data';
+const STORAGE_KEY = "bank_transfer_action_data";
 
 interface StoredData {
     action: number;
@@ -60,7 +60,7 @@ export default function BankTransferActionPage() {
                 }
             }
         } catch (e) {
-            console.error('Error reading stored data:', e);
+            console.error("Error reading stored data:", e);
         }
         return null;
     };
@@ -89,7 +89,9 @@ export default function BankTransferActionPage() {
                 transactionDate: stored.transactionDate ?? undefined,
             };
         }
-        const locationData = location.state as { tenderNo?: string; tenderName?: string; amount?: number; accountName?: string; utrNo?: string; tenderStatusName?: string; transactionDate?: string | Date } | undefined;
+        const locationData = location.state as
+            | { tenderNo?: string; tenderName?: string; amount?: number; accountName?: string; utrNo?: string; tenderStatusName?: string; transactionDate?: string | Date }
+            | undefined;
         if (locationData) {
             return {
                 tenderNo: locationData.tenderNo,
@@ -142,7 +144,7 @@ export default function BankTransferActionPage() {
 
                                 instrumentData?.amount && formatINR(instrumentData.amount),
 
-                                instrumentData?.accountName
+                                instrumentData?.accountName,
                             ]
                                 .filter(Boolean)
                                 .join(" / ")}
@@ -162,30 +164,44 @@ export default function BankTransferActionPage() {
                     tenderId={actionFormData?.tenderId ?? null}
                     instrumentData={instrumentData}
                     formHistory={{
-                        accountsForm: actionFormData ? {
-                            btReq: actionFormData.btStatus === 'Rejected' ? 'Rejected' :
-                                   actionFormData.btStatus === 'Accepted' ? 'Accepted' :
-                                   actionFormData.rejectionReason ? 'Rejected' : 
-                                   (actionFormData.utrNo || actionFormData.transactionDate || actionFormData.utrMsg || actionFormData.paymentDateTime) ? 'Accepted' : undefined,
-                            reasonReq: actionFormData.rejectionReason ?? undefined,
-                            paymentDatetime: actionFormData.paymentDateTime ?? undefined,
-                            utrNo: actionFormData.utrNo ?? undefined,
-                            utrMessage: actionFormData.utrMsg ?? undefined,
-                            remarks: actionFormData.remarks ?? undefined,
-                        } : undefined,
-                        initiateFollowup: followupData ? {
-                            organisationName: followupData.organisationName ?? undefined,
-                            contacts: followupData.contacts ?? [],
-                            followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
-                            frequency: followupData.frequency ?? undefined,
-                        } : undefined,
-                        returned: actionFormData ? {
-                            transferDate: actionFormData.returnTransferDate ? new Date(actionFormData.returnTransferDate).toISOString() : undefined,
-                            returnUtr: actionFormData.returnUtr ?? undefined,
-                        } : undefined,
-                        settled: actionFormData ? {
-                            remarks: actionFormData.remarks ?? undefined,
-                        } : undefined,
+                        accountsForm: actionFormData
+                            ? {
+                                  btReq:
+                                      actionFormData.btStatus === "Rejected"
+                                          ? "Rejected"
+                                          : actionFormData.btStatus === "Accepted"
+                                            ? "Accepted"
+                                            : actionFormData.rejectionReason
+                                              ? "Rejected"
+                                              : actionFormData.utrNo || actionFormData.transactionDate || actionFormData.utrMsg || actionFormData.paymentDateTime
+                                                ? "Accepted"
+                                                : undefined,
+                                  reasonReq: actionFormData.rejectionReason ?? undefined,
+                                  paymentDatetime: actionFormData.paymentDateTime ?? undefined,
+                                  utrNo: actionFormData.utrNo ?? undefined,
+                                  utrMessage: actionFormData.utrMsg ?? undefined,
+                                  remarks: actionFormData.remarks ?? undefined,
+                              }
+                            : undefined,
+                        initiateFollowup: followupData
+                            ? {
+                                  organisationName: followupData.organisationName ?? undefined,
+                                  contacts: followupData.contacts ?? [],
+                                  followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
+                                  frequency: followupData.frequency ?? undefined,
+                              }
+                            : undefined,
+                        returned: actionFormData
+                            ? {
+                                  transferDate: actionFormData.returnTransferDate ? new Date(actionFormData.returnTransferDate).toISOString() : undefined,
+                                  returnUtr: actionFormData.returnUtr ?? undefined,
+                              }
+                            : undefined,
+                        settled: actionFormData
+                            ? {
+                                  remarks: actionFormData.remarks ?? undefined,
+                              }
+                            : undefined,
                     }}
                 />
             </CardContent>

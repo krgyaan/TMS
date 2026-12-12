@@ -1,20 +1,20 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, FormProvider, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { useCreatePaymentRequest, useUpdatePaymentRequest, useEmdTenderFeeDetails } from '@/hooks/api/usePaymentRequests';
-import { PaymentSection } from './PaymentSection';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-import { parseAllowedModes } from '../constants';
-import { Skeleton } from '@/components/ui/skeleton';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { Input } from '@/components/ui/input';
-import { useAuth } from '@/contexts/AuthContext';
-import { PaymentRequestSchema, type PaymentRequestFormValues } from '../helpers/payment-request.schema';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, FormProvider, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowLeft, Save, AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useCreatePaymentRequest, useUpdatePaymentRequest, useEmdTenderFeeDetails } from "@/hooks/api/usePaymentRequests";
+import { PaymentSection } from "./PaymentSection";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { parseAllowedModes } from "../constants";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/AuthContext";
+import { PaymentRequestSchema, type PaymentRequestFormValues } from "../helpers/payment-request.schema";
 
 type FormValues = PaymentRequestFormValues;
 
@@ -26,25 +26,25 @@ interface EmdTenderFeeRequestFormProps {
         processingFee?: number;
     };
     initialData?: FormValues;
-    mode?: 'create' | 'edit';
+    mode?: "create" | "edit";
 }
 
 function transformModeForBackend(mode: string): string {
     const mapping: Record<string, string> = {
-        BT: 'BANK_TRANSFER',
-        POP: 'PORTAL',
-        SB: 'SURETY_BOND',
+        BT: "BANK_TRANSFER",
+        POP: "PORTAL",
+        SB: "SURETY_BOND",
     };
     return mapping[mode] || mode;
 }
 
-export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mode = 'create' }: EmdTenderFeeRequestFormProps) {
+export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mode = "create" }: EmdTenderFeeRequestFormProps) {
     const navigate = useNavigate();
     const { user } = useAuth();
     const { data, isLoading: isDataLoading } = useEmdTenderFeeDetails(tenderId ? Number(tenderId) : null);
     const createRequest = useCreatePaymentRequest();
     const updateRequest = useUpdatePaymentRequest();
-    const isEditMode = mode === 'edit';
+    const isEditMode = mode === "edit";
 
     const form = useForm<FormValues>({
         resolver: zodResolver(PaymentRequestSchema) as Resolver<FormValues>,
@@ -52,7 +52,7 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
             EMD: { mode: undefined, details: {} },
             TENDER_FEES: { mode: undefined, details: {} },
             PROCESSING_FEES: { mode: undefined, details: {} },
-            requestedBy: '',
+            requestedBy: "",
         },
     });
 
@@ -112,16 +112,16 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
             }
 
             if (updatePromises.length === 0) {
-                toast.error('No payment requests to update');
+                toast.error("No payment requests to update");
                 return;
             }
 
             try {
                 await Promise.all(updatePromises);
-                toast.success('Payment request(s) updated successfully');
+                toast.success("Payment request(s) updated successfully");
                 navigate(-1);
             } catch (error) {
-                toast.error('Failed to update payment request(s)');
+                toast.error("Failed to update payment request(s)");
                 console.error(error);
             }
         } else {
@@ -130,11 +130,11 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
             // The EMD payment request must be raised whenever EMD is applicable.
             // Surety Bond is a full payment mode and is not skippable.
             if (emdAmount > 0 && !values.EMD?.mode) {
-                form.setError('EMD.mode', {
-                    type: 'manual',
-                    message: 'EMD payment mode is required',
+                form.setError("EMD.mode", {
+                    type: "manual",
+                    message: "EMD payment mode is required",
                 });
-                toast.error('Please select an EMD payment mode');
+                toast.error("Please select an EMD payment mode");
                 return;
             }
 
@@ -162,7 +162,7 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
             }
 
             if (!payload.EMD && !payload.TENDER_FEES && !payload.PROCESSING_FEES) {
-                toast.error('Please select at least one payment mode');
+                toast.error("Please select at least one payment mode");
                 return;
             }
 
@@ -171,10 +171,10 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                     tenderId: Number(tenderId),
                     data: payload,
                 });
-                toast.success('Payment request created successfully');
+                toast.success("Payment request created successfully");
                 navigate(-1);
             } catch (error) {
-                toast.error('Failed to create payment request');
+                toast.error("Failed to create payment request");
                 console.error(error);
             }
         }
@@ -220,9 +220,7 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                 <CardContent>
                     <Alert>
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            No EMD, Tender Fee, or Processing Fee is required for this tender.
-                        </AlertDescription>
+                        <AlertDescription>No EMD, Tender Fee, or Processing Fee is required for this tender.</AlertDescription>
                     </Alert>
                     <Button variant="outline" className="mt-4" onClick={() => navigate(-1)}>
                         <ArrowLeft className="mr-2 h-4 w-4" /> Back to List
@@ -232,19 +230,17 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
         );
     }
 
-    const ALL_MODES = ['DD', 'FDR', 'BG', 'CHEQUE', 'BANK_TRANSFER', 'PORTAL', 'SURETY_BOND'];
+    const ALL_MODES = ["DD", "FDR", "BG", "CHEQUE", "BANK_TRANSFER", "PORTAL", "SURETY_BOND"];
     const allowedEmdModes = isEditMode ? ALL_MODES : parseAllowedModes(data?.emdMode);
-    const allowedTenderFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.tenderFeeMode);
-    const allowedProcessingFeeModes = isEditMode ? ['PORTAL', 'BANK_TRANSFER', 'DD'] : parseAllowedModes(data?.processingFeeMode);
+    const allowedTenderFeeModes = isEditMode ? ["PORTAL", "BANK_TRANSFER", "DD"] : parseAllowedModes(data?.tenderFeeMode);
+    const allowedProcessingFeeModes = isEditMode ? ["PORTAL", "BANK_TRANSFER", "DD"] : parseAllowedModes(data?.processingFeeMode);
 
     const isPending = isEditMode ? updateRequest.isPending : createRequest.isPending;
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="text-2xl">
-                    {isEditMode ? 'Edit Payment Request' : 'Create Payment Request'}
-                </CardTitle>
+                <CardTitle className="text-2xl">{isEditMode ? "Edit Payment Request" : "Create Payment Request"}</CardTitle>
                 <CardAction>
                     <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
@@ -256,9 +252,9 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
             <CardContent>
                 <FormProvider {...form}>
                     <form
-                        onSubmit={form.handleSubmit(handleSubmit, (errors) => {
-                            console.error('Form validation errors:', errors);
-                            toast.error('Please fix the errors in the form before submitting');
+                        onSubmit={form.handleSubmit(handleSubmit, errors => {
+                            console.error("Form validation errors:", errors);
+                            toast.error("Please fix the errors in the form before submitting");
                         })}
                         className="space-y-8"
                     >
@@ -266,19 +262,19 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                         {tenderId && (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-muted/30 rounded-lg border">
                                 <FieldWrapper control={form.control} name="tenderNo" label="Tender Number">
-                                    {(field) => <Input {...field} value={field.value || data?.tenderNo || ''} readOnly className="bg-background" />}
+                                    {field => <Input {...field} value={field.value || data?.tenderNo || ""} readOnly className="bg-background" />}
                                 </FieldWrapper>
                                 <FieldWrapper control={form.control} name="tenderName" label="Tender Name">
-                                    {(field) => <Input {...field} value={field.value || data?.tenderName || ''} readOnly className="bg-background" />}
+                                    {field => <Input {...field} value={field.value || data?.tenderName || ""} readOnly className="bg-background" />}
                                 </FieldWrapper>
                                 <FieldWrapper control={form.control} name="tenderDueDate" label="Due Date">
-                                    {(field) => {
+                                    {field => {
                                         const dateVal = field.value || data?.dueDate;
-                                        return <Input {...field} value={dateVal ? new Date(dateVal).toLocaleDateString('en-IN') : ''} readOnly className="bg-background" />;
+                                        return <Input {...field} value={dateVal ? new Date(dateVal).toLocaleDateString("en-IN") : ""} readOnly className="bg-background" />;
                                     }}
                                 </FieldWrapper>
                                 <FieldWrapper control={form.control} name="requestedBy" label="Requested By">
-                                    {(field) => <Input {...field} value={field.value || user?.name || ''} readOnly className="bg-background" />}
+                                    {field => <Input {...field} value={field.value || user?.name || ""} readOnly className="bg-background" />}
                                 </FieldWrapper>
                             </div>
                         )}
@@ -291,15 +287,19 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                                 type="TMS"
                                 tenderId={Number(tenderId) || 0}
                                 courierAddress={data?.courierAddress || undefined}
-                                courierData={data ? {
-                                    courierName: data.courierName,
-                                    courierPhone: data.courierPhone,
-                                    courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
-                                    courierAddressLine2: data.courierAddressLine2,
-                                    courierCity: data.courierCity,
-                                    courierState: data.courierState,
-                                    courierPincode: data.courierPincode,
-                                } : undefined}
+                                courierData={
+                                    data
+                                        ? {
+                                              courierName: data.courierName,
+                                              courierPhone: data.courierPhone,
+                                              courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
+                                              courierAddressLine2: data.courierAddressLine2,
+                                              courierCity: data.courierCity,
+                                              courierState: data.courierState,
+                                              courierPincode: data.courierPincode,
+                                          }
+                                        : undefined
+                                }
                                 defaultPurpose="EMD"
                                 isEditMode={isEditMode}
                             />
@@ -313,15 +313,19 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                                 type="TMS"
                                 tenderId={Number(tenderId) || 0}
                                 courierAddress={data?.courierAddress || undefined}
-                                courierData={data ? {
-                                    courierName: data.courierName,
-                                    courierPhone: data.courierPhone,
-                                    courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
-                                    courierAddressLine2: data.courierAddressLine2,
-                                    courierCity: data.courierCity,
-                                    courierState: data.courierState,
-                                    courierPincode: data.courierPincode,
-                                } : undefined}
+                                courierData={
+                                    data
+                                        ? {
+                                              courierName: data.courierName,
+                                              courierPhone: data.courierPhone,
+                                              courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
+                                              courierAddressLine2: data.courierAddressLine2,
+                                              courierCity: data.courierCity,
+                                              courierState: data.courierState,
+                                              courierPincode: data.courierPincode,
+                                          }
+                                        : undefined
+                                }
                                 defaultPurpose="TENDER_FEES"
                                 isEditMode={isEditMode}
                             />
@@ -335,41 +339,34 @@ export function EmdTenderFeeRequestForm({ tenderId, requestIds, initialData, mod
                                 type="TMS"
                                 tenderId={Number(tenderId) || 0}
                                 courierAddress={data?.courierAddress || undefined}
-                                courierData={data ? {
-                                    courierName: data.courierName,
-                                    courierPhone: data.courierPhone,
-                                    courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
-                                    courierAddressLine2: data.courierAddressLine2,
-                                    courierCity: data.courierCity,
-                                    courierState: data.courierState,
-                                    courierPincode: data.courierPincode,
-                                } : undefined}
+                                courierData={
+                                    data
+                                        ? {
+                                              courierName: data.courierName,
+                                              courierPhone: data.courierPhone,
+                                              courierAddressLine1: data.courierAddressLine1 || data.courierAddress,
+                                              courierAddressLine2: data.courierAddressLine2,
+                                              courierCity: data.courierCity,
+                                              courierState: data.courierState,
+                                              courierPincode: data.courierPincode,
+                                          }
+                                        : undefined
+                                }
                                 isEditMode={isEditMode}
                             />
                         )}
 
                         <div className="flex items-center justify-end gap-4 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="lg"
-                                onClick={() => navigate(-1)}
-                                disabled={isPending}
-                            >
+                            <Button type="button" variant="outline" size="lg" onClick={() => navigate(-1)} disabled={isPending}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                size="lg"
-                                disabled={isPending}
-                                className="min-w-48"
-                            >
+                            <Button type="submit" size="lg" disabled={isPending} className="min-w-48">
                                 {isPending ? (
-                                    'Submitting...'
+                                    "Submitting..."
                                 ) : (
                                     <>
                                         <Save className="mr-2 h-5 w-5" />
-                                        {isEditMode ? 'Update Request' : 'Submit Request'}
+                                        {isEditMode ? "Update Request" : "Submit Request"}
                                     </>
                                 )}
                             </Button>

@@ -1,9 +1,5 @@
 import { BaseApiService } from "./base.service";
-import type {
-    AmcDetail,
-    CreateAmcDto,
-    UpdateAmcDto,
-} from "@/modules/services/amc/helpers/amc.types";
+import type { AmcDetail, CreateAmcDto, UpdateAmcDto } from "@/modules/services/amc/helpers/amc.types";
 
 class AmcService extends BaseApiService {
     constructor() {

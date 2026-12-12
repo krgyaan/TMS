@@ -74,7 +74,14 @@ export default function SharedRoutes() {
             <Route path="imprests/voucher" element={<ImprestVoucherPage />} />
             <Route path="imprests/voucher/:userId" element={<ImprestVoucherPage />} />
             <Route path="imprests/voucher/view" element={<ImprestVoucherViewPage />} />
-            <Route path="imprests/:id/edit" element={<RouteWrapper><ImprestEditPage /></RouteWrapper>}/>
+            <Route
+                path="imprests/:id/edit"
+                element={
+                    <RouteWrapper>
+                        <ImprestEditPage />
+                    </RouteWrapper>
+                }
+            />
 
             {/* <Route path="imprests/show/:id" element={<ImprestViewPage />} /> */}
 
@@ -87,7 +94,14 @@ export default function SharedRoutes() {
                     </RouteWrapper>
                 }
             />
-            <Route path="maker-requests/create" element={<RouteWrapper><MakerRequestCreatePage /></RouteWrapper>} />
+            <Route
+                path="maker-requests/create"
+                element={
+                    <RouteWrapper>
+                        <MakerRequestCreatePage />
+                    </RouteWrapper>
+                }
+            />
 
             {/* Item Entry & Management Routes */}
             <Route

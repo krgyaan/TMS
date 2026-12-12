@@ -1,25 +1,31 @@
-import { useRef, useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { documentChecklistService } from '@/services/api/document-checklist.service';
-import { toast } from 'sonner';
-import { saveAs } from 'file-saver';
-import type { DocumentChecklistsDashboardCounts, PaginatedResult, TenderDocumentChecklistDashboardRow, CreateDocumentChecklistDto, UpdateDocumentChecklistDto } from '@/types/api.types';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { useRef, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { documentChecklistService } from "@/services/api/document-checklist.service";
+import { toast } from "sonner";
+import { saveAs } from "file-saver";
+import type {
+    DocumentChecklistsDashboardCounts,
+    PaginatedResult,
+    TenderDocumentChecklistDashboardRow,
+    CreateDocumentChecklistDto,
+    UpdateDocumentChecklistDto,
+} from "@/types/api.types";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 
 export const documentChecklistKeys = {
-    all: ['documentChecklists'] as const,
-    lists: () => [...documentChecklistKeys.all, 'list'] as const,
-    detail: (id: number) => [...documentChecklistKeys.all, 'detail', id] as const,
-    byTender: (tenderId: number) => [...documentChecklistKeys.all, 'byTender', tenderId] as const,
-    biddingRequirements: (tenderId: number) => [...documentChecklistKeys.all, 'biddingRequirements', tenderId] as const,
+    all: ["documentChecklists"] as const,
+    lists: () => [...documentChecklistKeys.all, "list"] as const,
+    detail: (id: number) => [...documentChecklistKeys.all, "detail", id] as const,
+    byTender: (tenderId: number) => [...documentChecklistKeys.all, "byTender", tenderId] as const,
+    biddingRequirements: (tenderId: number) => [...documentChecklistKeys.all, "biddingRequirements", tenderId] as const,
     list: (filters?: Record<string, unknown>) => [...documentChecklistKeys.lists(), { filters }] as const,
-    dashboardCounts: () => [...documentChecklistKeys.all, 'dashboardCounts'] as const,
+    dashboardCounts: () => [...documentChecklistKeys.all, "dashboardCounts"] as const,
 };
 
 export const useDocumentChecklists = (
-    tab?: 'pending' | 'submitted' | 'tender-dnb',
+    tab?: "pending" | "submitted" | "tender-dnb",
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     // Only pass teamId for Super User/Admin (dataScope === 'all') when a team is selected
@@ -46,8 +52,8 @@ export const useDocumentChecklists = (
     return useQuery<PaginatedResult<TenderDocumentChecklistDashboardRow>>({
         queryKey: documentChecklistKeys.list(queryKeyFilters),
         queryFn: () => documentChecklistService.getAll(params, teamIdParam),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -116,10 +122,10 @@ export const useSuggestedBiddingRequirements = () => {
             queryClient.setQueryData(documentChecklistKeys.biddingRequirements(tenderId), data);
         },
         onError: (error: any) => {
-            if (error?.name === 'AbortError') return;
+            if (error?.name === "AbortError") return;
             const data = error?.response?.data;
-            let message = data?.message || error?.message || 'Failed to analyze bidding requirements for this tender';
-            if (message === 'Internal server error' && data?.code) {
+            let message = data?.message || error?.message || "Failed to analyze bidding requirements for this tender";
+            if (message === "Internal server error" && data?.code) {
                 message = `Analysis failed: ${data.code}`;
             }
             toast.error(message);
@@ -135,7 +141,7 @@ export const useDownloadAnnexure = () => {
             saveAs(blob, filename);
         },
         onError: () => {
-            toast.error('Failed to download annexure');
+            toast.error("Failed to download annexure");
         },
     });
 };
@@ -149,10 +155,10 @@ export const useCreateDocumentChecklist = () => {
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.all });
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.byTender(variables.tenderId) });
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.dashboardCounts() });
-            toast.success('Document checklist submitted successfully');
+            toast.success("Document checklist submitted successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to submit document checklist');
+            toast.error(error?.response?.data?.message || "Failed to submit document checklist");
         },
     });
 };
@@ -166,24 +172,23 @@ export const useUpdateDocumentChecklist = () => {
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.all });
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.byTender(variables.tenderId) });
             queryClient.invalidateQueries({ queryKey: documentChecklistKeys.dashboardCounts() });
-            toast.success('Document checklist updated successfully');
+            toast.success("Document checklist updated successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to update document checklist');
+            toast.error(error?.response?.data?.message || "Failed to update document checklist");
         },
     });
 };
-
 
 export const useChecklistDashboardCounts = () => {
     const { teamId, userId, dataScope } = useTeamFilter();
     // Only pass teamId for Super User/Admin (dataScope === 'all') when a team is selected
     const teamIdParam = teamId !== null ? teamId : undefined;
-    
+
     // Include all filter context in query key to ensure proper cache invalidation
     // Use explicit values (including null) so React Query can properly differentiate cache entries
     const queryKey = [...documentChecklistKeys.dashboardCounts(), dataScope, teamId ?? null, userId ?? null];
-    
+
     return useQuery<DocumentChecklistsDashboardCounts>({
         queryKey,
         queryFn: () => documentChecklistService.getDashboardCounts(teamIdParam),

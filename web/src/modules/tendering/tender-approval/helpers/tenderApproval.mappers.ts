@@ -1,9 +1,9 @@
-import type { TenderApprovalFormValues, SaveTenderApprovalDto, TenderApproval } from './tenderApproval.types';
+import type { TenderApprovalFormValues, SaveTenderApprovalDto, TenderApproval } from "./tenderApproval.types";
 
 export const getInitialValues = (approval?: TenderApproval | null): TenderApprovalFormValues => {
     if (!approval) {
         return {
-            tlDecision: '0',
+            tlDecision: "0",
             rfqRequired: undefined,
             rfqTo: [],
             processingFeeMode: undefined,
@@ -28,20 +28,20 @@ export const getInitialValues = (approval?: TenderApproval | null): TenderApprov
     };
 
     return {
-        tlDecision: String(approval.tlStatus ?? approval.tlDecision ?? '0') as '0' | '1' | '2' | '3',
-        rfqRequired: approval.rfqRequired as 'yes' | 'no' | undefined,
+        tlDecision: String(approval.tlStatus ?? approval.tlDecision ?? "0") as "0" | "1" | "2" | "3",
+        rfqRequired: approval.rfqRequired as "yes" | "no" | undefined,
         rfqTo: approval.rfqTo?.map(id => String(id)) ?? [],
         processingFeeMode: toOptionalString(approval.processingFeeMode),
         tenderFeeMode: toOptionalString(approval.tenderFeeMode),
         emdMode: toOptionalString(approval.emdMode),
-        approvePqrSelection: approval.approvePqrSelection as '1' | '2' | undefined,
-        approveFinanceDocSelection: approval.approveFinanceDocSelection as '1' | '2' | undefined,
+        approvePqrSelection: approval.approvePqrSelection as "1" | "2" | undefined,
+        approveFinanceDocSelection: approval.approveFinanceDocSelection as "1" | "2" | undefined,
         alternativeTechnicalDocs: approval.alternativeTechnicalDocs ?? [],
         alternativeFinancialDocs: approval.alternativeFinancialDocs ?? [],
         // Only prefill the rejection status when editing an existing rejection.
         // Otherwise the form may silently resubmit the current status.
         tenderStatus: Number(approval.tlStatus) === 2 && approval.tenderStatus ? String(approval.tenderStatus) : undefined,
-        oemNotAllowed: approval.oemNotAllowed?.map((item) => String(item)) ?? [],
+        oemNotAllowed: approval.oemNotAllowed?.map(item => String(item)) ?? [],
         tlApprovalRemarks: toOptionalString(approval.tlApprovalRemarks),
         tlRejectionRemarks: toOptionalString(approval.tlRejectionRemarks),
         tlIncompleteRemarks: toOptionalString(approval.tlIncompleteRemarks),
@@ -51,11 +51,11 @@ export const getInitialValues = (approval?: TenderApproval | null): TenderApprov
 
 export const mapFormToPayload = (values: TenderApprovalFormValues): SaveTenderApprovalDto => {
     const basePayload: SaveTenderApprovalDto = {
-        tlStatus: values.tlDecision as '0' | '1' | '2' | '3',
+        tlStatus: values.tlDecision as "0" | "1" | "2" | "3",
     };
 
     // For Approved status (1)
-    if (values.tlDecision === '1') {
+    if (values.tlDecision === "1") {
         const payload: SaveTenderApprovalDto = {
             ...basePayload,
         };
@@ -75,10 +75,10 @@ export const mapFormToPayload = (values: TenderApprovalFormValues): SaveTenderAp
             payload.emdMode = values.emdMode;
         }
         if (values.approvePqrSelection) {
-            payload.approvePqrSelection = values.approvePqrSelection as '1' | '2';
+            payload.approvePqrSelection = values.approvePqrSelection as "1" | "2";
         }
         if (values.approveFinanceDocSelection) {
-            payload.approveFinanceDocSelection = values.approveFinanceDocSelection as '1' | '2';
+            payload.approveFinanceDocSelection = values.approveFinanceDocSelection as "1" | "2";
         }
         if (values.alternativeTechnicalDocs && values.alternativeTechnicalDocs.length > 0) {
             payload.alternativeTechnicalDocs = values.alternativeTechnicalDocs;
@@ -93,7 +93,7 @@ export const mapFormToPayload = (values: TenderApprovalFormValues): SaveTenderAp
     }
 
     // For Rejected status (2)
-    if (values.tlDecision === '2') {
+    if (values.tlDecision === "2") {
         const payload: SaveTenderApprovalDto = {
             ...basePayload,
         };
@@ -110,7 +110,7 @@ export const mapFormToPayload = (values: TenderApprovalFormValues): SaveTenderAp
     }
 
     // For Incomplete status (3)
-    if (values.tlDecision === '3') {
+    if (values.tlDecision === "3") {
         const payload: SaveTenderApprovalDto = {
             ...basePayload,
         };

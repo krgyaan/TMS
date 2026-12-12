@@ -21,15 +21,7 @@ const STATUS_STYLES: Record<string, string> = {
     "Follow-up": "bg-orange-100 text-orange-800 border-orange-200",
 };
 
-function FileList({
-    paths,
-    emptyLabel,
-    users,
-}: {
-    paths: string[];
-    emptyLabel: string;
-    users?: Array<{ id: number; name: string }>;
-}) {
+function FileList({ paths, emptyLabel, users }: { paths: string[]; emptyLabel: string; users?: Array<{ id: number; name: string }> }) {
     if (!paths.length) {
         return <span className="text-sm text-muted-foreground">{emptyLabel}</span>;
     }
@@ -74,13 +66,7 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                             Bill #{billing.billNo} — due {formatDate(billing.billDueDate)}
                         </CardDescription>
                     </div>
-                    <Badge
-                        variant="outline"
-                        className={
-                            STATUS_STYLES[billing.status] ??
-                            "bg-muted text-muted-foreground border-transparent"
-                        }
-                    >
+                    <Badge variant="outline" className={STATUS_STYLES[billing.status] ?? "bg-muted text-muted-foreground border-transparent"}>
                         {billing.status}
                     </Badge>
                 </div>
@@ -89,37 +75,25 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                 <Table>
                     <TableBody>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                TE
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">TE</TableCell>
                             <TableCell className="text-sm">{allocatedTeName ?? "—"}</TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Site
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Site</TableCell>
                             <TableCell className="text-sm">
                                 <div className="flex flex-col">
                                     <span>{billing.site?.name ?? "—"}</span>
-                                    {billing.site?.address && (
-                                        <span className="text-xs text-muted-foreground">
-                                            {billing.site.address}
-                                        </span>
-                                    )}
+                                    {billing.site?.address && <span className="text-xs text-muted-foreground">{billing.site.address}</span>}
                                 </div>
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Contact
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Contact</TableCell>
                             <TableCell className="text-sm">
                                 {billing.site?.contacts?.[0] ? (
                                     <div className="flex flex-col">
                                         <span>{billing.site.contacts[0].name}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {billing.site.contacts[0].mobile}
-                                        </span>
+                                        <span className="text-xs text-muted-foreground">{billing.site.contacts[0].mobile}</span>
                                     </div>
                                 ) : (
                                     "—"
@@ -127,26 +101,16 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Service Engg Name
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {billing.amc?.serviceEngineers?.[0]?.name ?? "—"}
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Service Engg Name</TableCell>
+                            <TableCell className="text-sm">{billing.amc?.serviceEngineers?.[0]?.name ?? "—"}</TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Bill Due Date
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Bill Due Date</TableCell>
                             <TableCell className="text-sm">{formatDate(billing.billDueDate)}</TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
-                                Amount (Pre GST)
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {billing.amount != null ? formatINR(billing.amount) : "—"}
-                            </TableCell>
+                            <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">Amount (Pre GST)</TableCell>
+                            <TableCell className="text-sm">{billing.amount != null ? formatINR(billing.amount) : "—"}</TableCell>
                         </TableRow>
                         <TableRow>
                             <TableCell className="w-1/3 text-sm font-medium text-muted-foreground">
@@ -172,9 +136,7 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                 </Table>
 
                 <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Services in this bill
-                    </p>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Services in this bill</p>
                     <div className="rounded-lg border overflow-hidden">
                         <Table>
                             <TableHeader>
@@ -197,7 +159,7 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                                                         "capitalize",
                                                         service.status === "Done"
                                                             ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                                            : "bg-amber-100 text-amber-800 border-amber-200",
+                                                            : "bg-amber-100 text-amber-800 border-amber-200"
                                                     )}
                                                 >
                                                     {service.status}
@@ -207,10 +169,7 @@ export function AmcBillingView({ billing }: { billing: AmcBillDetail }) {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell
-                                            colSpan={3}
-                                            className="text-center text-sm text-muted-foreground py-4"
-                                        >
+                                        <TableCell colSpan={3} className="text-center text-sm text-muted-foreground py-4">
                                             No services assigned to this bill.
                                         </TableCell>
                                     </TableRow>
@@ -250,12 +209,7 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
                     const total = siteBills.length;
                     const isOpen = expandedSiteId === site.id;
                     return (
-                        <Collapsible
-                            key={site.id}
-                            open={isOpen}
-                            onOpenChange={open => setExpandedSiteId(open ? site.id ?? null : null)}
-                            className="rounded-lg border bg-card"
-                        >
+                        <Collapsible key={site.id} open={isOpen} onOpenChange={open => setExpandedSiteId(open ? (site.id ?? null) : null)} className="rounded-lg border bg-card">
                             <CollapsibleTrigger className="w-full px-4 py-3 hover:bg-muted/50 transition-colors">
                                 <div className="flex items-center justify-between gap-2">
                                     <p className="text-sm font-medium flex items-center gap-1.5">
@@ -266,12 +220,7 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
                                         <Badge variant="outline" className="text-xs">
                                             {total} {total === 1 ? "bill" : "bills"}
                                         </Badge>
-                                        <ChevronDown
-                                            className={cn(
-                                                "h-4 w-4 text-muted-foreground transition-transform",
-                                                isOpen && "rotate-180",
-                                            )}
-                                        />
+                                        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
                                     </div>
                                 </div>
                             </CollapsibleTrigger>
@@ -296,9 +245,7 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
                                                     <BillRow
                                                         key={bill.id}
                                                         bill={bill}
-                                                        billServices={
-                                                            amc.services?.filter(s => s.billId === bill.id) ?? []
-                                                        }
+                                                        billServices={amc.services?.filter(s => s.billId === bill.id) ?? []}
                                                         total={total}
                                                         expanded={expanded}
                                                         onToggle={() => toggleBill(bill.id)}
@@ -322,12 +269,8 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
                 <Table>
                     <TableBody>
                         <TableRow className="hover:bg-muted/30">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">
-                                Bill Value
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold w-[32%]">
-                                {amc.billValue != null ? formatINR(amc.billValue) : "—"}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">Bill Value</TableCell>
+                            <TableCell className="text-sm font-semibold w-[32%]">{amc.billValue != null ? formatINR(amc.billValue) : "—"}</TableCell>
                         </TableRow>
                     </TableBody>
                 </Table>
@@ -354,10 +297,7 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
                         ))
                     ) : (
                         <TableRow>
-                            <TableCell
-                                colSpan={2}
-                                className="text-center text-sm text-muted-foreground py-4"
-                            >
+                            <TableCell colSpan={2} className="text-center text-sm text-muted-foreground py-4">
                                 No variable bills recorded.
                             </TableCell>
                         </TableRow>
@@ -368,43 +308,19 @@ export function AmcBillingSection({ amcId }: { amcId: number }) {
     );
 }
 
-function BillRow({
-    bill,
-    billServices,
-    total,
-    expanded,
-    onToggle,
-}: {
-    bill: AmcBill;
-    billServices: AmcService[];
-    total: number;
-    expanded: boolean;
-    onToggle: () => void;
-}) {
+function BillRow({ bill, billServices, total, expanded, onToggle }: { bill: AmcBill; billServices: AmcService[]; total: number; expanded: boolean; onToggle: () => void }) {
     const { data: users = [] } = useUsers();
 
     return (
         <>
-            <TableRow
-                onClick={onToggle}
-                className={cn(
-                    "hover:bg-muted/30 cursor-pointer transition-colors",
-                    expanded && "bg-muted/30",
-                )}
-            >
+            <TableRow onClick={onToggle} className={cn("hover:bg-muted/30 cursor-pointer transition-colors", expanded && "bg-muted/30")}>
                 <TableCell className="font-medium tabular-nums">
                     {bill.billNo}/{total}
                 </TableCell>
                 <TableCell>{formatDate(bill.billDueDate)}</TableCell>
                 <TableCell>{bill.amount != null ? formatINR(bill.amount) : "—"}</TableCell>
                 <TableCell>
-                    <Badge
-                        variant="outline"
-                        className={cn(
-                            "font-medium",
-                            STATUS_STYLES[bill.status] ?? "bg-muted text-muted-foreground border-transparent",
-                        )}
-                    >
+                    <Badge variant="outline" className={cn("font-medium", STATUS_STYLES[bill.status] ?? "bg-muted text-muted-foreground border-transparent")}>
                         {bill.status || "—"}
                     </Badge>
                 </TableCell>
@@ -422,12 +338,7 @@ function BillRow({
                 </TableCell>
                 <TableCell>
                     <div className="flex items-center justify-end">
-                        <ChevronDown
-                            className={cn(
-                                "h-4 w-4 text-muted-foreground transition-transform duration-200",
-                                expanded && "rotate-180",
-                            )}
-                        />
+                        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")} />
                     </div>
                 </TableCell>
             </TableRow>
@@ -437,28 +348,18 @@ function BillRow({
                         <div className="space-y-4">
                             <div className="grid gap-4 md:grid-cols-2">
                                 <div className="rounded-lg border bg-card p-4 space-y-3">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Invoices ({bill.invoices?.length ?? 0})
-                                    </p>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Invoices ({bill.invoices?.length ?? 0})</p>
                                     <FileList paths={bill.invoices ?? []} emptyLabel="No invoices uploaded." users={users} />
                                 </div>
                                 <div className="rounded-lg border bg-card p-4 space-y-3">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Payment Receipts ({bill.paymentReceipts?.length ?? 0})
-                                    </p>
-                                    <FileList
-                                        paths={bill.paymentReceipts ?? []}
-                                        emptyLabel="No receipts uploaded."
-                                        users={users}
-                                    />
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Payment Receipts ({bill.paymentReceipts?.length ?? 0})</p>
+                                    <FileList paths={bill.paymentReceipts ?? []} emptyLabel="No receipts uploaded." users={users} />
                                 </div>
                             </div>
 
                             {billServices.length ? (
                                 <div className="rounded-lg border overflow-hidden">
-                                    <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">
-                                        Services in this bill
-                                    </p>
+                                    <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">Services in this bill</p>
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="bg-muted/20">
@@ -479,7 +380,7 @@ function BillRow({
                                                                 "capitalize",
                                                                 service.status === "Done"
                                                                     ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                                                    : "bg-amber-100 text-amber-800 border-amber-200",
+                                                                    : "bg-amber-100 text-amber-800 border-amber-200"
                                                             )}
                                                         >
                                                             {service.status}

@@ -20,7 +20,24 @@ import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, PencilLine, RefreshCw, Trash2, Truck } from "lucide-react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    Banknote,
+    Calculator,
+    CheckCircle2,
+    Download,
+    ExternalLink,
+    FileText,
+    History,
+    IndianRupee,
+    Lock,
+    Package,
+    PencilLine,
+    RefreshCw,
+    Trash2,
+    Truck,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
@@ -59,7 +76,9 @@ function DocLinks({ paths }: Readonly<{ paths: string[] }>) {
 function SectionHeader({ title }: Readonly<{ title: string }>) {
     return (
         <TableRow className="bg-muted/50">
-            <TableCell colSpan={4} className="font-semibold text-sm">{title}</TableCell>
+            <TableCell colSpan={4} className="font-semibold text-sm">
+                {title}
+            </TableCell>
         </TableRow>
     );
 }
@@ -70,8 +89,7 @@ const ViewSaleInvoicePage = () => {
     const location = useLocation();
     const siId = Number(siIdParam);
     const { user, hasPermission } = useAuth();
-    const canManagePdf =
-        hasPermission("ops.sale-invoices", "update") || hasPermission("accounts.sale-invoices", "update");
+    const canManagePdf = hasPermission("ops.sale-invoices", "update") || hasPermission("accounts.sale-invoices", "update");
     const canRetryPdf = user?.id === 13;
 
     const { data: si, isLoading, isError, error } = useSaleInvoice(siId);
@@ -100,7 +118,9 @@ const ViewSaleInvoicePage = () => {
     }, [si]);
 
     const isAccountsSection = location.pathname.includes("/accounts/");
-    const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
+    const latestPdfVersion = Object.keys(pdfVersions ?? {})
+        .sort()
+        .at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
 
     const handleCreateDraft = async () => {
@@ -176,12 +196,7 @@ const ViewSaleInvoicePage = () => {
         const totalHoldAmount = Number(si.totalHoldAmount || 0);
         const holdReleasedAmount = Number(si.holdReleasedAmount || 0);
         const cnTotal = Number(si.cnTotal || 0);
-        const netReceived = grandTotal
-            - Number(si.gstTds || 0)
-            - Number(si.itTds || 0)
-            - Number(si.ldDeduction || 0)
-            - Number(si.otherDeduction || 0)
-            - totalHoldAmount;
+        const netReceived = grandTotal - Number(si.gstTds || 0) - Number(si.itTds || 0) - Number(si.ldDeduction || 0) - Number(si.otherDeduction || 0) - totalHoldAmount;
         const holdRemaining = Math.max(0, totalHoldAmount - holdReleasedAmount);
         return { netReceived, holdRemaining, holdReleased: holdReleasedAmount, cnTotal, grandTotal };
     }, [si]);
@@ -190,7 +205,13 @@ const ViewSaleInvoicePage = () => {
         return (
             <div className="space-y-6 p-6">
                 <Skeleton className="h-8 w-64" />
-                <Card><CardContent className="p-6 space-y-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}</CardContent></Card>
+                <Card>
+                    <CardContent className="p-6 space-y-4">
+                        {Array.from({ length: 8 }).map((_, i) => (
+                            <Skeleton key={i} className="h-6 w-full" />
+                        ))}
+                    </CardContent>
+                </Card>
             </div>
         );
     }
@@ -200,7 +221,7 @@ const ViewSaleInvoicePage = () => {
             <div className="p-6">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{(error as any)?.message || 'Failed to load Sale Invoice'}</AlertDescription>
+                    <AlertDescription>{(error as any)?.message || "Failed to load Sale Invoice"}</AlertDescription>
                 </Alert>
             </div>
         );
@@ -209,7 +230,9 @@ const ViewSaleInvoicePage = () => {
     if (!si) {
         return (
             <div className="p-6">
-                <Alert><AlertDescription>Sale Invoice not found.</AlertDescription></Alert>
+                <Alert>
+                    <AlertDescription>Sale Invoice not found.</AlertDescription>
+                </Alert>
             </div>
         );
     }
@@ -274,76 +297,96 @@ const ViewSaleInvoicePage = () => {
             <CardContent className="space-y-2">
                 {/* Invoice Details */}
                 <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Invoice Details</CardTitle></CardHeader>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <FileText className="h-5 w-5" />
+                            Invoice Details
+                        </CardTitle>
+                    </CardHeader>
                     <CardContent>
                         <Table>
                             <TableBody>
                                 <SectionHeader title="Basic Information" />
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Date</TableCell>
-                                    <TableCell className="text-sm w-1/4">{si.invoiceDate ? formatDate(si.invoiceDate) : '—'}</TableCell>
+                                    <TableCell className="text-sm w-1/4">{si.invoiceDate ? formatDate(si.invoiceDate) : "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Status</TableCell>
-                                    <TableCell className="w-1/4"><Badge variant={statusCfg.variant}>{statusCfg.label}</Badge></TableCell>
+                                    <TableCell className="w-1/4">
+                                        <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
+                                    </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Customer</TableCell>
-                                    <TableCell className="text-sm">{si.billingCustomerName || '—'}</TableCell>
+                                    <TableCell className="text-sm">{si.billingCustomerName || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing GST</TableCell>
-                                    <TableCell className="text-sm">{si.billingGst || '—'}</TableCell>
+                                    <TableCell className="text-sm">{si.billingGst || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Email</TableCell>
-                                    <TableCell className="text-sm">{si.billingEmail || '—'}</TableCell>
+                                    <TableCell className="text-sm">{si.billingEmail || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingPanNo || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing MSME</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingMsmeNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingMsmeNo || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing CIN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingCinNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingCinNo || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.billingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {si.billingAddress || "—"}
+                                    </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Customer</TableCell>
-                                    <TableCell className="text-sm">{si.shippingCustomerName || '—'}</TableCell>
+                                    <TableCell className="text-sm">{si.shippingCustomerName || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping GST</TableCell>
-                                    <TableCell className="text-sm">{si.shippingGst || '—'}</TableCell>
+                                    <TableCell className="text-sm">{si.shippingGst || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.shippingPanNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.shippingPanNo || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground" />
                                     <TableCell className="text-sm" />
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.shippingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {si.shippingAddress || "—"}
+                                    </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Raised By</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.raisedByName || si.raisedBy || '—'}</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {si.raisedByName || si.raisedBy || "—"}
+                                    </TableCell>
                                 </TableRow>
                                 {si.remarks && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Remarks</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.remarks}</TableCell>
+                                        <TableCell className="text-sm break-words" colSpan={3}>
+                                            {si.remarks}
+                                        </TableCell>
                                     </TableRow>
                                 )}
                                 {si.changesRemark && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">{si.status === "rejected" ? "Rejection Reason" : "Changes Remark"}</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.changesRemark}</TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">
+                                            {si.status === "rejected" ? "Rejection Reason" : "Changes Remark"}
+                                        </TableCell>
+                                        <TableCell className="text-sm break-words" colSpan={3}>
+                                            {si.changesRemark}
+                                        </TableCell>
                                     </TableRow>
                                 )}
                                 {si.approvedBy && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Approved By</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
-                                            {si.approvedByName || si.approvedBy}{si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}
+                                            {si.approvedByName || si.approvedBy}
+                                            {si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}
                                         </TableCell>
                                     </TableRow>
                                 )}
@@ -354,38 +397,47 @@ const ViewSaleInvoicePage = () => {
                 {/* Dispatch Details */}
                 {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchToName || si.dispatchToAddress || si.dispatchVehicleNo || si.dispatchLrNo) && (
                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Truck className="h-5 w-5" />Dispatch Details</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <Truck className="h-5 w-5" />
+                                Dispatch Details
+                            </CardTitle>
+                        </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <SectionHeader title="Dispatch From" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Name</TableCell>
-                                        <TableCell className="text-sm w-1/4">{si.dispatchFromName || '—'}</TableCell>
+                                        <TableCell className="text-sm w-1/4">{si.dispatchFromName || "—"}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground w-1/4">GST</TableCell>
-                                        <TableCell className="text-sm w-1/4">{si.dispatchFromGst || '—'}</TableCell>
+                                        <TableCell className="text-sm w-1/4">{si.dispatchFromGst || "—"}</TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            {si.dispatchFromAddress || "—"}
+                                        </TableCell>
                                     </TableRow>
                                     <SectionHeader title="Dispatch To" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Name</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToName || '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.dispatchToName || "—"}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">GST</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToGst || '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.dispatchToGst || "—"}</TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchToAddress || '—'}</TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            {si.dispatchToAddress || "—"}
+                                        </TableCell>
                                     </TableRow>
                                     <SectionHeader title="Transport" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Vehicle No.</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchVehicleNo || '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.dispatchVehicleNo || "—"}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">LR No.</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchLrNo || '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.dispatchLrNo || "—"}</TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -394,85 +446,103 @@ const ViewSaleInvoicePage = () => {
                 )}
                 {/* PDF Versions */}
                 <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Invoice PDF</CardTitle></CardHeader>
-                        <CardContent>
-                            <div className="flex items-center gap-3 mb-3 flex-wrap">
-                                {pdfVersions && Object.keys(pdfVersions).length > 0 && (
-                                    <Button size="sm" variant="outline" asChild>
-                                        <a href={saleInvoiceApi.getSaleInvoicePdfUrl(siId)} target="_blank" rel="noopener noreferrer">
-                                            <Download className="mr-2 h-4 w-4" />
-                                            Download Latest PDF
-                                        </a>
-                                    </Button>
-                                )}
-                                {canRetryPdf && (
-                                    <Button size="sm" variant="outline" onClick={handleRetryPdf} disabled={retryPdfMutation.isPending}>
-                                        <RefreshCw className={`mr-2 h-4 w-4 ${retryPdfMutation.isPending ? "animate-spin" : ""}`} />
-                                        {retryPdfMutation.isPending ? "Generating..." : "Generate / Retry PDF"}
-                                    </Button>
-                                )}
-                            </div>
-                            {isPdfVersionsLoading ? (
-                                <Skeleton className="h-16 w-full rounded-lg" />
-                            ) : pdfVersions && Object.keys(pdfVersions).length > 0 ? (
-                                <div className="space-y-2">
-                                    {orderedPdfVersions.map(([version]) => (
-                                        <div key={version} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                                            <span className="font-mono text-xs">{version}{version === latestPdfVersion ? " (latest)" : ""}</span>
-                                            <div className="flex items-center gap-2">
-                                                <Button size="sm" variant="ghost" className="h-7" asChild>
-                                                    <a href={saleInvoiceApi.getSaleInvoicePdfUrl(siId, version)} target="_blank" rel="noopener noreferrer">
-                                                        <ExternalLink className="h-3 w-3 mr-1" />
-                                                        Open
-                                                    </a>
-                                                </Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    className="h-7 text-muted-foreground hover:text-destructive"
-                                                    onClick={() => handleDeletePdfVersion(version)}
-                                                    disabled={deletePdfVersionMutation.isPending || version === latestPdfVersion}
-                                                    title={version === latestPdfVersion ? "The latest PDF version is retained" : "Delete PDF version"}
-                                                >
-                                                    <Trash2 className="h-3 w-3" />
-                                                </Button>
-                                            </div>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <FileText className="h-5 w-5" />
+                            Invoice PDF
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex items-center gap-3 mb-3 flex-wrap">
+                            {pdfVersions && Object.keys(pdfVersions).length > 0 && (
+                                <Button size="sm" variant="outline" asChild>
+                                    <a href={saleInvoiceApi.getSaleInvoicePdfUrl(siId)} target="_blank" rel="noopener noreferrer">
+                                        <Download className="mr-2 h-4 w-4" />
+                                        Download Latest PDF
+                                    </a>
+                                </Button>
+                            )}
+                            {canRetryPdf && (
+                                <Button size="sm" variant="outline" onClick={handleRetryPdf} disabled={retryPdfMutation.isPending}>
+                                    <RefreshCw className={`mr-2 h-4 w-4 ${retryPdfMutation.isPending ? "animate-spin" : ""}`} />
+                                    {retryPdfMutation.isPending ? "Generating..." : "Generate / Retry PDF"}
+                                </Button>
+                            )}
+                        </div>
+                        {isPdfVersionsLoading ? (
+                            <Skeleton className="h-16 w-full rounded-lg" />
+                        ) : pdfVersions && Object.keys(pdfVersions).length > 0 ? (
+                            <div className="space-y-2">
+                                {orderedPdfVersions.map(([version]) => (
+                                    <div key={version} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+                                        <span className="font-mono text-xs">
+                                            {version}
+                                            {version === latestPdfVersion ? " (latest)" : ""}
+                                        </span>
+                                        <div className="flex items-center gap-2">
+                                            <Button size="sm" variant="ghost" className="h-7" asChild>
+                                                <a href={saleInvoiceApi.getSaleInvoicePdfUrl(siId, version)} target="_blank" rel="noopener noreferrer">
+                                                    <ExternalLink className="h-3 w-3 mr-1" />
+                                                    Open
+                                                </a>
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                className="h-7 text-muted-foreground hover:text-destructive"
+                                                onClick={() => handleDeletePdfVersion(version)}
+                                                disabled={deletePdfVersionMutation.isPending || version === latestPdfVersion}
+                                                title={version === latestPdfVersion ? "The latest PDF version is retained" : "Delete PDF version"}
+                                            >
+                                                <Trash2 className="h-3 w-3" />
+                                            </Button>
                                         </div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">No PDF version is available. Verify the billing GSTIN, then retry generation.</p>
-                            )}
-                            {canManagePdf && ["oe_request", "draft", "changes_requested"].includes(si.status) && (
-                                <div className="mt-5 border-t pt-4">
-                                    <p className="mb-3 text-sm font-medium">Correct bill-to details</p>
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <label className="space-y-1 text-sm">
-                                            <span>Buyer name</span>
-                                            <Input value={billingCorrection.billingCustomerName} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingCustomerName: event.target.value }))} />
-                                        </label>
-                                        <label className="space-y-1 text-sm">
-                                            <span>Billing GSTIN</span>
-                                            <Input value={billingCorrection.billingGst} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingGst: event.target.value.toUpperCase() }))} />
-                                        </label>
-                                        <label className="space-y-1 text-sm md:col-span-2">
-                                            <span>Billing address</span>
-                                            <Textarea value={billingCorrection.billingAddress} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingAddress: event.target.value }))} />
-                                        </label>
                                     </div>
-                                    <Button size="sm" className="mt-3" onClick={handleSaveBillingCorrection} disabled={updateBillingDetailsMutation.isPending}>
-                                        {updateBillingDetailsMutation.isPending ? "Saving..." : "Save and generate new version"}
-                                    </Button>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">No PDF version is available. Verify the billing GSTIN, then retry generation.</p>
+                        )}
+                        {canManagePdf && ["oe_request", "draft", "changes_requested"].includes(si.status) && (
+                            <div className="mt-5 border-t pt-4">
+                                <p className="mb-3 text-sm font-medium">Correct bill-to details</p>
+                                <div className="grid gap-3 md:grid-cols-2">
+                                    <label className="space-y-1 text-sm">
+                                        <span>Buyer name</span>
+                                        <Input
+                                            value={billingCorrection.billingCustomerName}
+                                            onChange={event => setBillingCorrection(current => ({ ...current, billingCustomerName: event.target.value }))}
+                                        />
+                                    </label>
+                                    <label className="space-y-1 text-sm">
+                                        <span>Billing GSTIN</span>
+                                        <Input
+                                            value={billingCorrection.billingGst}
+                                            onChange={event => setBillingCorrection(current => ({ ...current, billingGst: event.target.value.toUpperCase() }))}
+                                        />
+                                    </label>
+                                    <label className="space-y-1 text-sm md:col-span-2">
+                                        <span>Billing address</span>
+                                        <Textarea
+                                            value={billingCorrection.billingAddress}
+                                            onChange={event => setBillingCorrection(current => ({ ...current, billingAddress: event.target.value }))}
+                                        />
+                                    </label>
                                 </div>
-                            )}
-                        </CardContent>
+                                <Button size="sm" className="mt-3" onClick={handleSaveBillingCorrection} disabled={updateBillingDetailsMutation.isPending}>
+                                    {updateBillingDetailsMutation.isPending ? "Saving..." : "Save and generate new version"}
+                                </Button>
+                            </div>
+                        )}
+                    </CardContent>
                 </Card>
                 {/* Invoice-level GSTs (shown when invoiced+) */}
                 {Number(si.invoiceTaxableAmount) > 0 && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-base">
-                                <IndianRupee className="h-5 w-5" />Invoice Financials
+                                <IndianRupee className="h-5 w-5" />
+                                Invoice Financials
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -493,11 +563,15 @@ const ViewSaleInvoicePage = () => {
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Invoice Total</TableCell>
-                                        <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(Number(si.invoiceTotal || 0))}</TableCell>
+                                        <TableCell className="text-sm font-semibold" colSpan={3}>
+                                            {formatINR(Number(si.invoiceTotal || 0))}
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Documents</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={invoiceDocs} /></TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            <DocLinks paths={invoiceDocs} />
+                                        </TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -507,7 +581,12 @@ const ViewSaleInvoicePage = () => {
                 {/* Credit Note */}
                 {Number(si.cnTaxable) > 0 && (
                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Credit Note</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <FileText className="h-5 w-5" />
+                                Credit Note
+                            </CardTitle>
+                        </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
@@ -526,11 +605,15 @@ const ViewSaleInvoicePage = () => {
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">CN Total</TableCell>
-                                        <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(Number(si.cnTotal || 0))}</TableCell>
+                                        <TableCell className="text-sm font-semibold" colSpan={3}>
+                                            {formatINR(Number(si.cnTotal || 0))}
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Documents</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={creditNoteDocs} /></TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            <DocLinks paths={creditNoteDocs} />
+                                        </TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -540,7 +623,12 @@ const ViewSaleInvoicePage = () => {
                 {/* Payment Received */}
                 {si.status === "payment_received" || si.status === "completed" || Number(si.gstTds) > 0 ? (
                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Banknote className="h-5 w-5" />Payment Details</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <Banknote className="h-5 w-5" />
+                                Payment Details
+                            </CardTitle>
+                        </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
@@ -559,21 +647,27 @@ const ViewSaleInvoicePage = () => {
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Requested</TableCell>
-                                        <TableCell className="text-sm">{si.paymentAdviceRequestedAt ? formatDate(si.paymentAdviceRequestedAt) : '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.paymentAdviceRequestedAt ? formatDate(si.paymentAdviceRequestedAt) : "—"}</TableCell>
                                         <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Received</TableCell>
-                                        <TableCell className="text-sm">{si.paymentAdviceReceivedAt ? formatDate(si.paymentAdviceReceivedAt) : '—'}</TableCell>
+                                        <TableCell className="text-sm">{si.paymentAdviceReceivedAt ? formatDate(si.paymentAdviceReceivedAt) : "—"}</TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Docs</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={paymentAdviceDocs} /></TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            <DocLinks paths={paymentAdviceDocs} />
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Buyback Docs</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={buybackDocs} /></TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            <DocLinks paths={buybackDocs} />
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Net Received</TableCell>
-                                        <TableCell className="text-sm font-semibold text-green-600" colSpan={3}>{formatINR(values.netReceived)}</TableCell>
+                                        <TableCell className="text-sm font-semibold text-green-600" colSpan={3}>
+                                            {formatINR(values.netReceived)}
+                                        </TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -583,7 +677,12 @@ const ViewSaleInvoicePage = () => {
                 {/* Hold Amounts */}
                 {(Number(si.totalHoldAmount) > 0 || Number(si.holdGstIgst) > 0) && (
                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Lock className="h-5 w-5" />Hold Amounts</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <Lock className="h-5 w-5" />
+                                Hold Amounts
+                            </CardTitle>
+                        </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
@@ -617,7 +716,7 @@ const ViewSaleInvoicePage = () => {
                                             <TableCell className="text-sm font-medium text-muted-foreground">Released Amount</TableCell>
                                             <TableCell className="text-sm">{formatINR(Number(si.holdReleasedAmount || 0))}</TableCell>
                                             <TableCell className="text-sm font-medium text-muted-foreground">Released At</TableCell>
-                                            <TableCell className="text-sm">{si.holdReleasedAt ? formatDate(si.holdReleasedAt) : '—'}</TableCell>
+                                            <TableCell className="text-sm">{si.holdReleasedAt ? formatDate(si.holdReleasedAt) : "—"}</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
@@ -627,7 +726,12 @@ const ViewSaleInvoicePage = () => {
                 )}
                 {/* Items Table */}
                 <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Package className="h-5 w-5" />Invoice Items</CardTitle></CardHeader>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <Package className="h-5 w-5" />
+                            Invoice Items
+                        </CardTitle>
+                    </CardHeader>
                     <CardContent>
                         {items.length === 0 ? (
                             <p className="text-sm text-muted-foreground italic">No items.</p>
@@ -659,7 +763,9 @@ const ViewSaleInvoicePage = () => {
                                                 </TableCell>
                                                 <TableCell className="text-sm">
                                                     {item.poNumber ? (
-                                                        <Badge variant="outline" className="font-mono text-xs">{item.poNumber}</Badge>
+                                                        <Badge variant="outline" className="font-mono text-xs">
+                                                            {item.poNumber}
+                                                        </Badge>
                                                     ) : (
                                                         <span className="text-muted-foreground">—</span>
                                                     )}
@@ -682,7 +788,12 @@ const ViewSaleInvoicePage = () => {
                 </Card>
                 {/* Summary — Totals */}
                 <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="h-5 w-5" />Summary</CardTitle></CardHeader>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <Calculator className="h-5 w-5" />
+                            Summary
+                        </CardTitle>
+                    </CardHeader>
                     <CardContent>
                         <Table>
                             <TableBody>
@@ -709,12 +820,16 @@ const ViewSaleInvoicePage = () => {
                                 ) : (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Amount Released</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{formatINR(values.holdReleased)}</TableCell>
+                                        <TableCell className="text-sm" colSpan={3}>
+                                            {formatINR(values.holdReleased)}
+                                        </TableCell>
                                     </TableRow>
                                 )}
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Grand Total</TableCell>
-                                    <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(values.grandTotal)}</TableCell>
+                                    <TableCell className="text-sm font-semibold" colSpan={3}>
+                                        {formatINR(values.grandTotal)}
+                                    </TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>
@@ -723,15 +838,20 @@ const ViewSaleInvoicePage = () => {
                 {/* Action Log */}
                 {actionLogs.length > 0 && (
                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><History className="h-5 w-5" />Activity Log</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <History className="h-5 w-5" />
+                                Activity Log
+                            </CardTitle>
+                        </CardHeader>
                         <CardContent>
                             <div className="space-y-2">
                                 {actionLogs.map((entry: any, idx: number) => (
                                     <div key={idx} className="flex items-start gap-3 text-sm py-1 border-b border-border/40 last:border-0">
-                                        <Badge variant="outline" className="shrink-0 text-xs">{entry.action?.replace(/_/g, " ")}</Badge>
-                                        <span className="text-muted-foreground text-xs">
-                                            {entry.updatedAt ? formatDate(entry.updatedAt) : ""}
-                                        </span>
+                                        <Badge variant="outline" className="shrink-0 text-xs">
+                                            {entry.action?.replace(/_/g, " ")}
+                                        </Badge>
+                                        <span className="text-muted-foreground text-xs">{entry.updatedAt ? formatDate(entry.updatedAt) : ""}</span>
                                     </div>
                                 ))}
                             </div>

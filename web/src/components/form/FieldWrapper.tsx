@@ -1,24 +1,22 @@
-import * as React from "react"
-import { type Control, type FieldPath, type FieldValues, type ControllerRenderProps } from "react-hook-form"
-import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form"
-import { AiIndicatorsContext, AiFieldIndicator } from "./AiIndicatorsContext"
-import { Flag } from "lucide-react"
+import * as React from "react";
+import { type Control, type FieldPath, type FieldValues, type ControllerRenderProps } from "react-hook-form";
+import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
+import { AiIndicatorsContext, AiFieldIndicator } from "./AiIndicatorsContext";
+import { Flag } from "lucide-react";
 
 type FieldWrapperProps<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>> = {
-    control: Control<TFieldValues>
-    name: TName
-    label: React.ReactNode
-    description?: React.ReactNode
-    className?: string
-    children: (field: ControllerRenderProps<TFieldValues, TName>) => React.ReactNode
-}
+    control: Control<TFieldValues>;
+    name: TName;
+    label: React.ReactNode;
+    description?: React.ReactNode;
+    className?: string;
+    children: (field: ControllerRenderProps<TFieldValues, TName>) => React.ReactNode;
+};
 
-export function FieldWrapper<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>(
-    props: FieldWrapperProps<TFieldValues, TName>
-) {
-    const { control, name, label, description, className, children } = props
-    const indicators = React.useContext(AiIndicatorsContext)
-    const indicator = indicators?.[name as string]
+export function FieldWrapper<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>(props: FieldWrapperProps<TFieldValues, TName>) {
+    const { control, name, label, description, className, children } = props;
+    const indicators = React.useContext(AiIndicatorsContext);
+    const indicator = indicators?.[name as string];
 
     return (
         <FormField
@@ -43,11 +41,7 @@ export function FieldWrapper<TFieldValues extends FieldValues, TName extends Fie
                                 >
                                     <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                                     <span>{flag.message}</span>
-                                    {flag.rawValue && (
-                                        <span className="font-mono text-[11px] text-amber-800 dark:text-amber-400">
-                                            (Raw: &ldquo;{flag.rawValue}&rdquo;)
-                                        </span>
-                                    )}
+                                    {flag.rawValue && <span className="font-mono text-[11px] text-amber-800 dark:text-amber-400">(Raw: &ldquo;{flag.rawValue}&rdquo;)</span>}
                                 </div>
                             ))}
                         </div>
@@ -57,7 +51,7 @@ export function FieldWrapper<TFieldValues extends FieldValues, TName extends Fie
                 </FormItem>
             )}
         />
-    )
+    );
 }
 
-export default FieldWrapper
+export default FieldWrapper;

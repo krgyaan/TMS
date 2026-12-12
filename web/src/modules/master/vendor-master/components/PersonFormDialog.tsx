@@ -58,12 +58,15 @@ export const PersonFormDialog = ({ orgId, open, onOpenChange, initial, siblings,
         // leaves the dialog (and the typed values) in place instead of looking
         // like a silent success.
         if (initial?.id) {
-            updateVendor.mutate({ id: initial.id, data: toUpdatePersonDto(values) }, {
-                onSuccess: updated => {
-                    onSaved(personApiToForm(updated));
-                    onOpenChange(false);
-                },
-            });
+            updateVendor.mutate(
+                { id: initial.id, data: toUpdatePersonDto(values) },
+                {
+                    onSuccess: updated => {
+                        onSaved(personApiToForm(updated));
+                        onOpenChange(false);
+                    },
+                }
+            );
         } else if (orgId) {
             createVendor.mutate(toCreatePersonDto(values, orgId), {
                 onSuccess: created => {

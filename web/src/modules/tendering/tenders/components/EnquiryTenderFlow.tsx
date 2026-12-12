@@ -41,21 +41,14 @@ function EnquirySiteVisitsSection({ enquiryId }: { enquiryId: number | null }) {
 
     return (
         <div className="space-y-4">
-            {siteVisits.map((sv) => (
+            {siteVisits.map(sv => (
                 <LeadSiteVisitView key={sv.id} siteVisit={sv} />
             ))}
         </div>
     );
 }
 
-export function EnquiryTenderFlow({
-    tenderId,
-    enquiryId,
-    sourceType = 'lead',
-    defaultExpanded = "tender-details",
-    onBack,
-    backLabel,
-}: EnquiryTenderFlowProps) {
+export function EnquiryTenderFlow({ tenderId, enquiryId, sourceType = "lead", defaultExpanded = "tender-details", onBack, backLabel }: EnquiryTenderFlowProps) {
     const { steps, leadId, happyCallingId } = useEnquiryTenderSteps({ tenderId, enquiryId, sourceType });
     const { data: happyCalling } = useHappyCalling(happyCallingId);
     const { data: basicDetailsResponse } = useWoBasicDetailsByTender(tenderId ?? 0);
@@ -63,7 +56,7 @@ export function EnquiryTenderFlow({
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set([defaultExpanded]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -71,7 +64,7 @@ export function EnquiryTenderFlow({
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map((s) => s.id))), [steps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map(s => s.id))), [steps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
     const renderSectionContent = useCallback(
@@ -82,7 +75,7 @@ export function EnquiryTenderFlow({
                 case "happy-calling-details":
                     return happyCalling ? <HappyCallingView record={happyCalling} /> : null;
                 case "followups":
-                    if (sourceType === 'happy_calling') {
+                    if (sourceType === "happy_calling") {
                         return happyCallingId ? <LeadFollowupViewPage source={{ sourceType: "happy_calling", sourceId: happyCallingId }} /> : null;
                     }
                     return leadId ? <LeadFollowupViewPage source={{ sourceType: "lead", sourceId: leadId }} /> : null;
@@ -133,7 +126,8 @@ export function EnquiryTenderFlow({
     );
 
     return (
-        <TenderStepsPageLayout tenderId={tenderId}
+        <TenderStepsPageLayout
+            tenderId={tenderId}
             steps={steps}
             expandedSections={expandedSections}
             onToggleSection={toggleSection}

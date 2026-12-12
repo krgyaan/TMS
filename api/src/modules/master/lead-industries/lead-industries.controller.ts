@@ -1,7 +1,7 @@
-import { Controller, Get } from '@nestjs/common';
-import { LeadIndustriesService } from './lead-industries.service';
+import { Controller, Get } from "@nestjs/common";
+import { LeadIndustriesService } from "./lead-industries.service";
 
-@Controller('lead-industries')
+@Controller("lead-industries")
 export class LeadIndustriesController {
     constructor(private readonly leadIndustriesService: LeadIndustriesService) {}
 

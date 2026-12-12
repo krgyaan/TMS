@@ -3,39 +3,12 @@ import { z } from "zod";
 export const ITEM_CATEGORIES = ["Housekeeping", "Pantry", "Stationery"] as const;
 export const EQUIPMENT_CATEGORIES = ["Housekeeping", "Pantry"] as const;
 export const EQUIPMENT_CONDITIONS = ["Good", "Needs Repair", "Needs Replacement"] as const;
-export const EQUIPMENT_MOVEMENT_TYPES = [
-    "New Purchase",
-    "Discard - End of Life",
-    "Discard - Damaged/Lost",
-] as const;
-export const APPLIANCE_SERVICE_FREQUENCIES = [
-    "Monthly",
-    "Quarterly",
-    "Half-Yearly",
-    "Yearly",
-    "As Needed",
-] as const;
-export const APPLIANCE_CLEANING_FREQUENCIES = [
-    "Daily",
-    "Weekly",
-    "Fortnightly",
-    "Monthly",
-    "Quarterly",
-    "As Needed",
-] as const;
+export const EQUIPMENT_MOVEMENT_TYPES = ["New Purchase", "Discard - End of Life", "Discard - Damaged/Lost"] as const;
+export const APPLIANCE_SERVICE_FREQUENCIES = ["Monthly", "Quarterly", "Half-Yearly", "Yearly", "As Needed"] as const;
+export const APPLIANCE_CLEANING_FREQUENCIES = ["Daily", "Weekly", "Fortnightly", "Monthly", "Quarterly", "As Needed"] as const;
 export const APPLIANCE_STATUSES = ["In Service", "Under Repair", "Discarded"] as const;
-export const APPLIANCE_VISIT_TYPES = [
-    "Routine Service",
-    "AMC",
-    "Repair",
-    "Filter Change",
-] as const;
-export const APPLIANCE_CLEANING_TYPES = [
-    "Routine Cleaning",
-    "Deep Cleaning",
-    "Descaling",
-    "Sanitization",
-] as const;
+export const APPLIANCE_VISIT_TYPES = ["Routine Service", "AMC", "Repair", "Filter Change"] as const;
+export const APPLIANCE_CLEANING_TYPES = ["Routine Cleaning", "Deep Cleaning", "Descaling", "Sanitization"] as const;
 
 const optionalString = z
     .string()
@@ -64,12 +37,7 @@ const positiveNumber = z.coerce.number().gt(0, "Must be greater than 0");
 // 1. Item Master
 export const CreateItemSchema = z.object({
     category: z.enum(ITEM_CATEGORIES),
-    itemCode: z
-        .string()
-        .trim()
-        .min(1)
-        .max(50)
-        .optional(),
+    itemCode: z.string().trim().min(1).max(50).optional(),
     itemName: z.string().trim().min(1, "Item name is required").max(255),
     unit: z.string().trim().min(1, "Unit is required").max(50),
     minStockLevel: nonNegativeNumber.default(0),
@@ -101,12 +69,7 @@ export const UpdateConsumptionSchema = CreateConsumptionSchema.partial();
 // 4. Equipment Register
 export const CreateEquipmentSchema = z.object({
     category: z.enum(EQUIPMENT_CATEGORIES),
-    equipmentCode: z
-        .string()
-        .trim()
-        .min(1)
-        .max(50)
-        .optional(),
+    equipmentCode: z.string().trim().min(1).max(50).optional(),
     itemName: z.string().trim().min(1, "Equipment name is required").max(255),
     unit: z.string().trim().min(1, "Unit is required").max(50),
     location: optionalString,
@@ -134,12 +97,7 @@ export const UpdateEquipmentLogSchema = CreateEquipmentLogSchema.partial();
 
 // 6. Pantry Appliances
 export const CreateApplianceSchema = z.object({
-    applianceCode: z
-        .string()
-        .trim()
-        .min(1)
-        .max(50)
-        .optional(),
+    applianceCode: z.string().trim().min(1).max(50).optional(),
     applianceName: z.string().trim().min(1, "Appliance name is required").max(255),
     brandModel: optionalString,
     location: optionalString,
@@ -178,7 +136,7 @@ export const CreateApplianceCleaningSchema = z.object({
     cost: z
         .union([z.coerce.number().min(0), z.null(), z.literal("")])
         .optional()
-        .transform(v => (v === "" || v === undefined ? 0 : v ?? 0)),
+        .transform(v => (v === "" || v === undefined ? 0 : (v ?? 0))),
     notes: optionalString,
 });
 export const UpdateApplianceCleaningSchema = CreateApplianceCleaningSchema.partial();

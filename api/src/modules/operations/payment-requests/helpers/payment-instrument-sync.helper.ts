@@ -17,29 +17,18 @@ export interface LinkedInstrumentStatusSync {
  * instrument stores their id in `payment_instruments.maker_request_id`.
  * Unlinked requests (project payment requests or legacy rows) are a no-op.
  */
-export async function syncLinkedInstruments(
-    tx: any,
-    makerRequestId: number,
-    body: LinkedInstrumentStatusSync,
-    paymentDate: Date,
-): Promise<void> {
+export async function syncLinkedInstruments(tx: any, makerRequestId: number, body: LinkedInstrumentStatusSync, paymentDate: Date): Promise<void> {
     if (!["maker_done", "payment_done", "rejected"].includes(body.status)) {
         return;
     }
 
-    const instruments = await tx
-        .select()
-        .from(paymentInstruments)
-        .where(eq(paymentInstruments.makerRequestId, makerRequestId));
+    const instruments = await tx.select().from(paymentInstruments).where(eq(paymentInstruments.makerRequestId, makerRequestId));
 
     if (!instruments.length) {
         return;
     }
 
-    const instrumentStatus =
-        body.status === "rejected"
-            ? COMMON_STATUSES.ACCOUNTS_FORM_REJECTED
-            : COMMON_STATUSES.ACCOUNTS_FORM_ACCEPTED;
+    const instrumentStatus = body.status === "rejected" ? COMMON_STATUSES.ACCOUNTS_FORM_REJECTED : COMMON_STATUSES.ACCOUNTS_FORM_ACCEPTED;
 
     for (const instrument of instruments) {
         const updateData: any = {
@@ -61,10 +50,7 @@ export async function syncLinkedInstruments(
             updateData.rejectionReason = body.rejectionReason || null;
         }
 
-        await tx
-            .update(paymentInstruments)
-            .set(updateData)
-            .where(eq(paymentInstruments.id, instrument.id));
+        await tx.update(paymentInstruments).set(updateData).where(eq(paymentInstruments.id, instrument.id));
 
         if (body.status === "payment_done") {
             const [transferDetail] = await tx
@@ -83,13 +69,11 @@ export async function syncLinkedInstruments(
                     })
                     .where(eq(instrumentTransferDetails.id, transferDetail.id));
             } else {
-                await tx
-                    .insert(instrumentTransferDetails)
-                    .values({
-                        instrumentId: instrument.id,
-                        utrNum: body.utrNumber || null,
-                        transactionDate: paymentDate,
-                    });
+                await tx.insert(instrumentTransferDetails).values({
+                    instrumentId: instrument.id,
+                    utrNum: body.utrNumber || null,
+                    transactionDate: paymentDate,
+                });
             }
         }
     }

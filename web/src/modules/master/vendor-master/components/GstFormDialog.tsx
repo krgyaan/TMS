@@ -50,9 +50,12 @@ export const GstFormDialog = ({ orgId, open, onOpenChange, initial, siblings, on
         }
 
         if (initial?.id) {
-            updateGst.mutate({ id: initial.id, data: toUpdateGstDto(values) }, {
-                onSuccess: () => onSaved({ ...initial, ...values }),
-            });
+            updateGst.mutate(
+                { id: initial.id, data: toUpdateGstDto(values) },
+                {
+                    onSuccess: () => onSaved({ ...initial, ...values }),
+                }
+            );
         } else if (orgId) {
             createGst.mutate(toCreateGstDto(values, orgId), {
                 onSuccess: created => onSaved(gstApiToForm(created)),

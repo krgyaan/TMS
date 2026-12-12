@@ -45,7 +45,7 @@ const LeadEnquiryFormSchema = z.object({
         .string()
         .trim()
         .min(1, { message: "Approx value is required" })
-        .refine((v) => !Number.isNaN(Number(v)) && Number(v) >= 0, {
+        .refine(v => !Number.isNaN(Number(v)) && Number(v) >= 0, {
             message: "Approx value must be a number 0 or greater",
         }),
     dueDate: z.string().optional(),
@@ -53,12 +53,16 @@ const LeadEnquiryFormSchema = z.object({
     enquiryType: z.string().optional(),
     enquiryFile: z.array(z.string()).default([]),
     notes: z.string().optional(),
-    contacts: z.array(z.object({
-        name: z.string().min(1, { message: "Contact name is required" }),
-        designation: z.string().optional(),
-        phone: z.string().optional(),
-        email: z.string().optional(),
-    })).optional(),
+    contacts: z
+        .array(
+            z.object({
+                name: z.string().min(1, { message: "Contact name is required" }),
+                designation: z.string().optional(),
+                phone: z.string().optional(),
+                email: z.string().optional(),
+            })
+        )
+        .optional(),
 });
 
 type LeadEnquiryFormValues = z.infer<typeof LeadEnquiryFormSchema>;
@@ -78,7 +82,6 @@ interface LeadEnquiryFormProps {
     prefillOrganizationName?: string;
 }
 
-
 const CREATE_NEW_ORG_ID = "__create_new__";
 const CREATE_NEW_ORG_LABEL = "+ Add new organization";
 
@@ -88,8 +91,8 @@ const useEnquiryOrganizationOptions = (): EnquiryOrgOption[] => {
     return useMemo(
         () =>
             organizations
-                .filter((o) => o.status === true)
-                .map((o) => {
+                .filter(o => o.status === true)
+                .map(o => {
                     const fullName = (o.name ?? "").trim();
                     const acronym = (o.acronym ?? "").trim();
                     return {
@@ -106,7 +109,7 @@ const useEnquiryOrganizationOptions = (): EnquiryOrgOption[] => {
 };
 
 const fetchItems = async (): Promise<Option[]> => {
-    const res = await axiosInstance.get('/items');
+    const res = await axiosInstance.get("/items");
     return res.data
         .filter((i: { status: boolean }) => i.status === true)
         .map((i: { id: number; name: string }) => ({ label: i.name, value: i.id.toString() }))
@@ -143,14 +146,15 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
     const { data: infoSheet } = useInfoSheet(mode === "edit" ? (enquiry?.tenderId ?? null) : null);
 
     const tenderClients = useMemo(
-        () => (infoSheet?.clients ?? [])
-            .filter((c) => c.clientName)
-            .map((c) => ({
-                name: c.clientName || "",
-                designation: c.clientDesignation || "",
-                phone: c.clientMobile || "",
-                email: c.clientEmail || "",
-            })),
+        () =>
+            (infoSheet?.clients ?? [])
+                .filter(c => c.clientName)
+                .map(c => ({
+                    name: c.clientName || "",
+                    designation: c.clientDesignation || "",
+                    phone: c.clientMobile || "",
+                    email: c.clientEmail || "",
+                })),
         [infoSheet]
     );
     const lockedCount = mode === "edit" ? tenderClients.length : 0;
@@ -177,12 +181,12 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
             enquiryFile: enquiry?.enquiryFile ? JSON.parse(enquiry.enquiryFile) : [],
             notes: enquiry?.notes || "",
             contacts: enquiry?.contacts?.length
-                ? enquiry.contacts.map((c) => ({
-                    name: c.name,
-                    designation: c.designation ?? "",
-                    phone: c.phone ?? "",
-                    email: c.email ?? "",
-                }))
+                ? enquiry.contacts.map(c => ({
+                      name: c.name,
+                      designation: c.designation ?? "",
+                      phone: c.phone ?? "",
+                      email: c.email ?? "",
+                  }))
                 : [],
         },
     });
@@ -195,11 +199,10 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
     // Resolve whatever the form currently holds — an organization id from the
     // dropdown, or a plain name coming from a lead / happy-calling record or a
     // saved enquiry — to its organization master record.
-    const matchedOrgById = orgOptions.find((o) => o.id === organizationVal);
-    const matchedOrgByName = orgOptions.find((o) => o.orgName === organizationVal);
+    const matchedOrgById = orgOptions.find(o => o.id === organizationVal);
+    const matchedOrgByName = orgOptions.find(o => o.orgName === organizationVal);
     const matchedOrg = matchedOrgById ?? matchedOrgByName;
-    const orgText = matchedOrg?.orgName
-        ?? (organizationVal === CREATE_NEW_ORG_ID ? "" : organizationVal ?? "");
+    const orgText = matchedOrg?.orgName ?? (organizationVal === CREATE_NEW_ORG_ID ? "" : (organizationVal ?? ""));
 
     // "Create new organization" is a sentinel entry, not a real selection, so
     // open the master modal and drop the value before it reaches the payload.
@@ -209,22 +212,12 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
         form.setValue("organizationName", "", { shouldValidate: false });
     }, [organizationVal, form]);
 
-    const orgOptionsWithCreate = useMemo(
-        () => [
-            { id: CREATE_NEW_ORG_ID, name: CREATE_NEW_ORG_LABEL, acronym: "", orgName: "" },
-            ...orgOptions,
-        ],
-        [orgOptions]
-    );
+    const orgOptionsWithCreate = useMemo(() => [{ id: CREATE_NEW_ORG_ID, name: CREATE_NEW_ORG_LABEL, acronym: "", orgName: "" }, ...orgOptions], [orgOptions]);
 
     // Read-only when the organisation comes from a lead / happy-calling record,
     // or when the saved name has no match in the master. Empty and the
     // create-new sentinel must keep the dropdown visible.
-    const isUnmatchedOrg =
-        !!organizationVal &&
-        organizationVal !== CREATE_NEW_ORG_ID &&
-        !matchedOrgById &&
-        !matchedOrgByName;
+    const isUnmatchedOrg = !!organizationVal && organizationVal !== CREATE_NEW_ORG_ID && !matchedOrgById && !matchedOrgByName;
     const showReadOnlyOrg = isOrgLocked || isUnmatchedOrg;
 
     // Saved enquiries carry a plain organization name, but the dropdown needs an
@@ -234,8 +227,8 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
         if (mode !== "edit" || isOrgLocked) return;
         const value = organizationVal ?? "";
         if (!value || orgOptions.length === 0) return;
-        if (orgOptions.some((o) => o.id === value)) return;
-        const byName = orgOptions.find((o) => o.orgName === value);
+        if (orgOptions.some(o => o.id === value)) return;
+        const byName = orgOptions.find(o => o.orgName === value);
         if (byName) form.setValue("organizationName", byName.id);
     }, [mode, isOrgLocked, organizationVal, orgOptions, form]);
 
@@ -246,11 +239,7 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
         const value = organizationVal ?? "";
         if (lastOrgValueRef.current === value) return;
         lastOrgValueRef.current = value;
-        form.setValue(
-            "orgAbbName",
-            matchedOrg ? matchedOrg.acronym || matchedOrg.orgName : "",
-            { shouldValidate: false }
-        );
+        form.setValue("orgAbbName", matchedOrg ? matchedOrg.acronym || matchedOrg.orgName : "", { shouldValidate: false });
     }, [organizationVal, matchedOrg, form]);
 
     useEffect(() => {
@@ -291,10 +280,8 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
     }, [happyCallingRecord, form, mode]);
 
     useEffect(() => {
-        const itemName = itemIdVal ? itemOptions.find((o) => o.value === itemIdVal)?.label : "";
-        const locationName = locationVal
-            ? locationOptions.find((o) => o.id === locationVal)?.name
-            : "";
+        const itemName = itemIdVal ? itemOptions.find(o => o.value === itemIdVal)?.label : "";
+        const locationName = locationVal ? locationOptions.find(o => o.id === locationVal)?.name : "";
         if (orgAbb && itemName && locationName) {
             form.setValue("enqName", `${orgAbb} ${locationName} ${itemName}`);
         } else if (orgAbb && itemName) {
@@ -306,9 +293,7 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
 
     useEffect(() => {
         if (mode === "edit" && enquiry?.locationCode && locations.length > 0) {
-            const loc = (locations as Location[]).find(
-                (l) => String(l.id) === enquiry.locationCode
-            );
+            const loc = (locations as Location[]).find(l => String(l.id) === enquiry.locationCode);
             if (loc) {
                 form.setValue("locationCode", String(loc.id));
             }
@@ -323,18 +308,16 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
         }
     }, [mode, tenderClients, form]);
 
-    const handleSubmit: SubmitHandler<LeadEnquiryFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<LeadEnquiryFormValues> = async values => {
         try {
-            const editableContacts = values.contacts?.length
-                ? values.contacts.slice(0, Math.max(values.contacts.length - lockedCount, 0))
-                : null;
+            const editableContacts = values.contacts?.length ? values.contacts.slice(0, Math.max(values.contacts.length - lockedCount, 0)) : null;
 
             // When the org was picked from the dropdown, send its id: the server
             // links by id and copies the canonical name from the master instead of
             // re-matching on a name string (which could create a new org). The
             // locked read-only field (lead / happy-calling prefill) has no id, so
             // we send the plain name and let the server match on it.
-            const selected = orgOptions.find((o) => o.id === (values.organizationName ?? ""));
+            const selected = orgOptions.find(o => o.id === (values.organizationName ?? ""));
             const organizationName = selected?.orgName ?? orgText;
             if (!organizationName) {
                 form.setError("organizationName", { message: "Please select an organisation" });
@@ -383,38 +366,16 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
                             {/* Row 1: Enquiry Name + Team + Organisation */}
                             <FieldWrapper control={form.control} name="enqName" label="Enquiry Name">
-                                {(field) => (
-                                    <Input
-                                        placeholder="Auto-generated from org, item & location"
-                                        {...field}
-                                        readOnly
-                                        className="bg-muted/30"
-                                    />
-                                )}
+                                {field => <Input placeholder="Auto-generated from org, item & location" {...field} readOnly className="bg-muted/30" />}
                             </FieldWrapper>
 
-                            <SelectField
-                                control={form.control}
-                                name="team"
-                                label="Team"
-                                options={teamOptions}
-                                placeholder="-- Select Team --"
-                            />
+                            <SelectField control={form.control} name="team" label="Team" options={teamOptions} placeholder="-- Select Team --" />
 
                             {showReadOnlyOrg ? (
                                 <FieldWrapper control={form.control} name="organizationName" label="Organisation (End user)">
-                                    {(field) => (
-                                        <Input
-                                            placeholder="Enter organisation name"
-                                            {...field}
-                                            value={orgText}
-                                            readOnly
-                                            className="bg-muted/30"
-                                        />
-                                    )}
+                                    {field => <Input placeholder="Enter organisation name" {...field} value={orgText} readOnly className="bg-muted/30" />}
                                 </FieldWrapper>
                             ) : (
                                 <AsyncSelectField
@@ -429,7 +390,7 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
 
                             {/* Row 2: Org Abbreviation + Item + Location */}
                             <FieldWrapper control={form.control} name="orgAbbName" label="Organisation Abbreviation">
-                                {(field) => (
+                                {field => (
                                     <Input
                                         placeholder={matchedOrg ? "Select an organisation" : "Enter abbreviation"}
                                         {...field}
@@ -440,39 +401,17 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
                                 )}
                             </FieldWrapper>
 
-                            <SelectField
-                                control={form.control}
-                                name="itemId"
-                                label="Item"
-                                options={itemOptions}
-                                placeholder="-- Select Item --"
-                            />
+                            <SelectField control={form.control} name="itemId" label="Item" options={itemOptions} placeholder="-- Select Item --" />
 
-                            <SelectField
-                                control={form.control}
-                                name="locationCode"
-                                label="Location"
-                                options={locationOptions}
-                                placeholder="-- Select Location --"
-                            />
+                            <SelectField control={form.control} name="locationCode" label="Location" options={locationOptions} placeholder="-- Select Location --" />
 
                             {/* Row 3: Approx Value + Due Date + Enquiry Type + Site Visit */}
                             <FieldWrapper control={form.control} name="approxValue" label="Approx Value (₹)">
-                                {(field) => (
-                                    <Input
-                                        type="number"
-                                        inputMode="decimal"
-                                        min={0}
-                                        step="0.01"
-                                        placeholder="Enter approx value"
-                                        {...field}
-                                        value={field.value ?? ""}
-                                    />
-                                )}
+                                {field => <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder="Enter approx value" {...field} value={field.value ?? ""} />}
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name="dueDate" label="Due Date">
-                                {(field) => <Input type="datetime-local" {...field} />}
+                                {field => <Input type="datetime-local" {...field} />}
                             </FieldWrapper>
 
                             <SelectField
@@ -490,47 +429,40 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
                                 <Label className="text-sm font-medium">Site Visit Required</Label>
                                 <RadioGroup
                                     value={form.watch("siteVisitRequired")}
-                                    onValueChange={(val) => form.setValue("siteVisitRequired", val as "yes" | "no")}
+                                    onValueChange={val => form.setValue("siteVisitRequired", val as "yes" | "no")}
                                     className="flex gap-6"
                                 >
                                     <div className="flex items-center gap-2">
                                         <RadioGroupItem value="yes" id="sv-yes" />
-                                        <Label htmlFor="sv-yes" className="cursor-pointer">Yes</Label>
+                                        <Label htmlFor="sv-yes" className="cursor-pointer">
+                                            Yes
+                                        </Label>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <RadioGroupItem value="no" id="sv-no" />
-                                        <Label htmlFor="sv-no" className="cursor-pointer">No</Label>
+                                        <Label htmlFor="sv-no" className="cursor-pointer">
+                                            No
+                                        </Label>
                                     </div>
                                 </RadioGroup>
                             </div>
 
                             {/* Contact Persons */}
                             <div className="col-span-full">
-                                <ContactPersonForm
-                                    control={form.control}
-                                    name="contacts"
-                                    label="Contact Person(s)"
-                                    lockedCount={lockedCount}
-                                />
+                                <ContactPersonForm control={form.control} name="contacts" label="Contact Person(s)" lockedCount={lockedCount} />
                             </div>
 
                             {/* Upload Documents */}
                             <div className="col-span-full">
                                 <FieldWrapper control={form.control} name="enquiryFile" label="Upload Documents">
-                                    {(field) => (
-                                        <FileUploader
-                                            context="tender-documents"
-                                            value={field.value}
-                                            onChange={(paths) => form.setValue("enquiryFile", paths)}
-                                        />
-                                    )}
+                                    {field => <FileUploader context="tender-documents" value={field.value} onChange={paths => form.setValue("enquiryFile", paths)} />}
                                 </FieldWrapper>
                             </div>
 
                             {/* Notes */}
                             <div className="col-span-full">
                                 <FieldWrapper control={form.control} name="notes" label="Add Notes">
-                                    {(field) => <Textarea placeholder="Enter notes..." className="min-h-[100px]" {...field} />}
+                                    {field => <Textarea placeholder="Enter notes..." className="min-h-[100px]" {...field} />}
                                 </FieldWrapper>
                             </div>
                         </div>
@@ -540,7 +472,9 @@ export function LeadEnquiryForm({ mode, enquiry, defaultLeadId, defaultHappyCall
                         <div className="w-full flex items-center justify-center gap-2">
                             <Button type="submit" disabled={saving}>
                                 {saving ? (
-                                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                                    </>
                                 ) : mode === "create" ? (
                                     "Create Enquiry"
                                 ) : (

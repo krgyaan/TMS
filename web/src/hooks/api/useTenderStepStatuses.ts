@@ -69,9 +69,9 @@ export function useTenderStepStatuses(tenderId: number | null, options: UseTende
             label: "Physical Documents",
             shortLabel: "Physical Docs",
             stepNumber: 2,
-            hasData: !!physicalDoc || infoSheet?.physicalDocType === 'ONLY_EMD',
+            hasData: !!physicalDoc || infoSheet?.physicalDocType === "ONLY_EMD",
             isLoading: l3 || lInfo,
-            status: infoSheet?.physicalDocType === 'ONLY_EMD' ? 'completed' : deriveStatus(!!physicalDoc, l3),
+            status: infoSheet?.physicalDocType === "ONLY_EMD" ? "completed" : deriveStatus(!!physicalDoc, l3),
         },
         {
             id: "rfq",

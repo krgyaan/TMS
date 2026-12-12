@@ -97,9 +97,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
     const savedNumbers = status.savedNumbers;
     const hasSaved = savedEmails.length + savedNumbers.length > 0;
     const copySent = !!status.copySentAt;
-    const pending =
-        savedEmails.filter(email => !sent.emails.has(email)).length +
-        savedNumbers.filter(number => !sent.numbers.has(number)).length;
+    const pending = savedEmails.filter(email => !sent.emails.has(email)).length + savedNumbers.filter(number => !sent.numbers.has(number)).length;
 
     const runSend = async (body?: { emails?: string[]; numbers?: string[] }) => {
         try {
@@ -116,11 +114,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
             <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
                     <span>Vendor Copy</span>
-                    {copySent ? (
-                        <Badge variant="default">Sent {formatDateTime(status.copySentAt ?? "")}</Badge>
-                    ) : (
-                        <Badge variant="outline">Not sent</Badge>
-                    )}
+                    {copySent ? <Badge variant="default">Sent {formatDateTime(status.copySentAt ?? "")}</Badge> : <Badge variant="outline">Not sent</Badge>}
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -129,17 +123,13 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                         {savedEmails.map(email => (
                             <div key={email} className="flex items-center justify-between gap-2 text-xs">
                                 <span>{email}</span>
-                                <Badge variant={sent.emails.has(email) ? "default" : "outline"}>
-                                    {sent.emails.has(email) ? "Sent" : "Pending"}
-                                </Badge>
+                                <Badge variant={sent.emails.has(email) ? "default" : "outline"}>{sent.emails.has(email) ? "Sent" : "Pending"}</Badge>
                             </div>
                         ))}
                         {savedNumbers.map(number => (
                             <div key={number} className="flex items-center justify-between gap-2 text-xs">
                                 <span>{formatWhatsappNumber(number)}</span>
-                                <Badge variant={sent.numbers.has(number) ? "default" : "outline"}>
-                                    {sent.numbers.has(number) ? "Sent" : "Pending"}
-                                </Badge>
+                                <Badge variant={sent.numbers.has(number) ? "default" : "outline"}>{sent.numbers.has(number) ? "Sent" : "Pending"}</Badge>
                             </div>
                         ))}
                     </div>
@@ -188,9 +178,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                                 {" → "}
                                 {entry.recipients.join(", ")}
                                 {" · "}
-                                <span className={entry.status === "sent" ? "text-emerald-700" : "text-destructive"}>
-                                    {entry.status ?? "-"}
-                                </span>
+                                <span className={entry.status === "sent" ? "text-emerald-700" : "text-destructive"}>{entry.status ?? "-"}</span>
                                 {entry.error && <p className="text-destructive">{entry.error}</p>}
                             </div>
                         ))}

@@ -23,12 +23,7 @@ import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
 import type { PurchaseOrderView } from "@/modules/operations/purchase-orders/helpers/purchaseOrderView.types";
 import type { VendorWorkOrderView } from "@/modules/operations/vendor-work-orders/helpers/vwoView.types";
-import type {
-    SubmitTlApprovalPayload,
-    TlEditFieldFeedback,
-    TlFeedbackPayload,
-    TlRejectFieldFeedback,
-} from "./orderView.types";
+import type { SubmitTlApprovalPayload, TlEditFieldFeedback, TlFeedbackPayload, TlRejectFieldFeedback } from "./orderView.types";
 
 type ApprovalActionMode = "approve" | "reject" | "edit";
 
@@ -64,7 +59,12 @@ const EDIT_FIELD_OPTIONS: FieldOption[] = [
 function renderTlStatusBadge(tlStatus?: number | null) {
     if (tlStatus === 1) return <Badge variant="default">Approved by TL</Badge>;
     if (tlStatus === 2) return <Badge variant="destructive">Rejected by TL</Badge>;
-    if (tlStatus === 3) return <Badge variant="secondary" className="bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Edit Requested by TL</Badge>;
+    if (tlStatus === 3)
+        return (
+            <Badge variant="secondary" className="bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                Edit Requested by TL
+            </Badge>
+        );
     return <Badge variant="outline">Pending TL Approval</Badge>;
 }
 
@@ -162,10 +162,7 @@ const OrderTlApprovalPage: React.FC = () => {
     // Extract current field values from the loaded PO/WO for the "Edit" (Old vs New) form
     const currentFieldValues = useMemo((): Record<string, string> => {
         if (!orderSummary) return {};
-        const itemsSummary =
-            orderSummary.products
-                .map((p, idx) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
-                .join("; ") || "No line items";
+        const itemsSummary = orderSummary.products.map((p, idx) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`).join("; ") || "No line items";
         const pricingSummary = `Taxable: ${formatINR(orderSummary.total?.total ?? 0)} | Grand Total: ${formatINR(orderSummary.total?.totalWithGst ?? 0)}`;
         const gstSummary = `Total GST: ${formatINR(orderSummary.total?.totalGst ?? 0)}`;
         const termsSummary =
@@ -173,10 +170,7 @@ const OrderTlApprovalPage: React.FC = () => {
                 .map(t => `${t.field || "Term"}: ${t.value || ""}`)
                 .filter(Boolean)
                 .join("; ") || "Standard terms";
-        const chargesSummary =
-            (orderSummary.extraCharges ?? [])
-                .map(c => `${c.label}: ₹${c.totalAmount}`)
-                .join("; ") || "None";
+        const chargesSummary = (orderSummary.extraCharges ?? []).map(c => `${c.label}: ₹${c.totalAmount}`).join("; ") || "None";
 
         return {
             sellerName: orderSummary.sellerName || "—",
@@ -301,12 +295,7 @@ const OrderTlApprovalPage: React.FC = () => {
         tlSubmittedAt.current = null;
         if (saved.recipients.tl.emails.length === 0 && saved.recipients.tl.numbers.length === 0) return;
         setVendorSend({ sendCopy: true, emails: saved.recipients.tl.emails, numbers: saved.recipients.tl.numbers });
-    }, [
-        orderSummary,
-        vendorStatusQuery.data,
-        vendorStatusQuery.dataUpdatedAt,
-        vendorStatusQuery.isFetching,
-    ]);
+    }, [orderSummary, vendorStatusQuery.data, vendorStatusQuery.dataUpdatedAt, vendorStatusQuery.isFetching]);
 
     useEffect(() => {
         const defaultToAccounts = accountsStageAvailable && (orderSummary?.tlStatus === 1 || !tlStageAvailable);
@@ -320,11 +309,7 @@ const OrderTlApprovalPage: React.FC = () => {
         } else {
             await saveVwoApproval({ id: orderSummary.id, data: payload });
         }
-        toast.success(
-            payload.approve
-                ? `${orderLabel} ${orderSummary.number} approved and the vendor copy is being sent.`
-                : `${orderLabel} ${orderSummary.number} rejected.`
-        );
+        toast.success(payload.approve ? `${orderLabel} ${orderSummary.number} approved and the vendor copy is being sent.` : `${orderLabel} ${orderSummary.number} rejected.`);
     };
 
     const toggleRejectField = (key: string) => {
@@ -412,12 +397,7 @@ const OrderTlApprovalPage: React.FC = () => {
             } else {
                 await submitVwoTl({ id: orderSummary.id, data: payload });
             }
-            const actionLabel =
-                payload.tlStatus === 1
-                    ? "approved and forwarded to Accounts"
-                    : payload.tlStatus === 3
-                      ? "marked as Edit Requested"
-                      : "rejected";
+            const actionLabel = payload.tlStatus === 1 ? "approved and forwarded to Accounts" : payload.tlStatus === 3 ? "marked as Edit Requested" : "rejected";
             toast.success(`${orderLabel} ${orderSummary.number} ${actionLabel}.`);
         } catch (err: any) {
             tlSubmittedAt.current = null;
@@ -443,18 +423,13 @@ const OrderTlApprovalPage: React.FC = () => {
             <div className="p-6">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        {(error as Error | undefined)?.message || `${orderLabel} not found.`}
-                    </AlertDescription>
+                    <AlertDescription>{(error as Error | undefined)?.message || `${orderLabel} not found.`}</AlertDescription>
                 </Alert>
             </div>
         );
     }
 
-    const detailUrl =
-        normalizedType === "po"
-            ? `/operations/purchase-orders/${orderSummary.id}`
-            : `/operations/vendor-work-orders/${orderSummary.id}`;
+    const detailUrl = normalizedType === "po" ? `/operations/purchase-orders/${orderSummary.id}` : `/operations/vendor-work-orders/${orderSummary.id}`;
 
     return (
         <div className="space-y-4 p-3 sm:p-6">
@@ -468,13 +443,9 @@ const OrderTlApprovalPage: React.FC = () => {
                             </Button>
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h1 className="text-lg font-semibold sm:text-xl">
-                                        {orderSummary.number}
-                                    </h1>
+                                    <h1 className="text-lg font-semibold sm:text-xl">{orderSummary.number}</h1>
                                     {renderTlStatusBadge(orderSummary.tlStatus)}
-                                    {orderSummary.approved === true && (
-                                        <Badge variant="default">Accounts Approved</Badge>
-                                    )}
+                                    {orderSummary.approved === true && <Badge variant="default">Accounts Approved</Badge>}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
                                     Vendor: <strong className="text-foreground">{orderSummary.sellerName || "—"}</strong>
@@ -488,12 +459,7 @@ const OrderTlApprovalPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => navigate(detailUrl)}
-                                className="gap-1.5"
-                            >
+                            <Button variant="outline" size="sm" onClick={() => navigate(detailUrl)} className="gap-1.5">
                                 <Eye className="h-4 w-4" />
                                 Full {shortLabel} Details
                             </Button>
@@ -525,9 +491,7 @@ const OrderTlApprovalPage: React.FC = () => {
                     <CardHeader className="flex flex-row items-center justify-between border-b py-3">
                         <div className="flex items-center gap-2">
                             <FileText className="h-4 w-4 text-primary" />
-                            <CardTitle className="text-sm font-semibold">
-                                {shortLabel} Document Preview
-                            </CardTitle>
+                            <CardTitle className="text-sm font-semibold">{shortLabel} Document Preview</CardTitle>
                         </div>
                         {pdfVersions.length > 1 && (
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -558,9 +522,7 @@ const OrderTlApprovalPage: React.FC = () => {
                             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
                                 <FileText className="mb-2 h-10 w-10 text-muted-foreground/40" />
                                 <p className="text-sm font-medium">PDF preview unavailable</p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Use the Full {shortLabel} Details button above to inspect all items and charges.
-                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">Use the Full {shortLabel} Details button above to inspect all items and charges.</p>
                             </div>
                         )}
                     </CardContent>
@@ -578,55 +540,39 @@ const OrderTlApprovalPage: React.FC = () => {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2.5 text-xs">
-                                {orderSummary.tlFeedback?.rejectionFields &&
-                                    orderSummary.tlFeedback.rejectionFields.length > 0 && (
-                                        <div className="space-y-1.5">
-                                            <p className="font-semibold text-destructive">Rejected Fields:</p>
-                                            {orderSummary.tlFeedback.rejectionFields.map((rf, i) => (
-                                                <div
-                                                    key={`${rf.field}-${i}`}
-                                                    className="rounded-md border border-destructive/30 bg-destructive/5 p-2"
-                                                >
-                                                    <p className="font-medium text-foreground">
-                                                        {rf.label || rf.field}
-                                                    </p>
-                                                    <p className="mt-0.5 text-muted-foreground">{rf.remark}</p>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
+                                {orderSummary.tlFeedback?.rejectionFields && orderSummary.tlFeedback.rejectionFields.length > 0 && (
+                                    <div className="space-y-1.5">
+                                        <p className="font-semibold text-destructive">Rejected Fields:</p>
+                                        {orderSummary.tlFeedback.rejectionFields.map((rf, i) => (
+                                            <div key={`${rf.field}-${i}`} className="rounded-md border border-destructive/30 bg-destructive/5 p-2">
+                                                <p className="font-medium text-foreground">{rf.label || rf.field}</p>
+                                                <p className="mt-0.5 text-muted-foreground">{rf.remark}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
 
-                                {orderSummary.tlFeedback?.editFields &&
-                                    orderSummary.tlFeedback.editFields.length > 0 && (
-                                        <div className="space-y-1.5">
-                                            <p className="font-semibold text-amber-700 dark:text-amber-300">
-                                                Requested Field Edits:
-                                            </p>
-                                            {orderSummary.tlFeedback.editFields.map((ef, i) => (
-                                                <div
-                                                    key={`${ef.field}-${i}`}
-                                                    className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 space-y-1"
-                                                >
-                                                    <p className="font-medium text-foreground">
-                                                        {ef.label || ef.field}
-                                                    </p>
-                                                    <div className="grid grid-cols-1 gap-1 text-[11px]">
-                                                        <div className="rounded bg-muted/60 px-2 py-1">
-                                                            <span className="font-medium text-muted-foreground">Old: </span>
-                                                            <span className="line-through">{ef.oldValue || "—"}</span>
-                                                        </div>
-                                                        <div className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:text-emerald-200">
-                                                            <span className="font-medium">New: </span>
-                                                            <span>{ef.newValue}</span>
-                                                        </div>
+                                {orderSummary.tlFeedback?.editFields && orderSummary.tlFeedback.editFields.length > 0 && (
+                                    <div className="space-y-1.5">
+                                        <p className="font-semibold text-amber-700 dark:text-amber-300">Requested Field Edits:</p>
+                                        {orderSummary.tlFeedback.editFields.map((ef, i) => (
+                                            <div key={`${ef.field}-${i}`} className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 space-y-1">
+                                                <p className="font-medium text-foreground">{ef.label || ef.field}</p>
+                                                <div className="grid grid-cols-1 gap-1 text-[11px]">
+                                                    <div className="rounded bg-muted/60 px-2 py-1">
+                                                        <span className="font-medium text-muted-foreground">Old: </span>
+                                                        <span className="line-through">{ef.oldValue || "—"}</span>
                                                     </div>
-                                                    {ef.remark && (
-                                                        <p className="text-muted-foreground">Note: {ef.remark}</p>
-                                                    )}
+                                                    <div className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:text-emerald-200">
+                                                        <span className="font-medium">New: </span>
+                                                        <span>{ef.newValue}</span>
+                                                    </div>
                                                 </div>
-                                            ))}
-                                        </div>
-                                    )}
+                                                {ef.remark && <p className="text-muted-foreground">Note: {ef.remark}</p>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
 
                                 {orderSummary.tlComment && (
                                     <div className="rounded-md bg-muted/50 p-2">
@@ -635,8 +581,11 @@ const OrderTlApprovalPage: React.FC = () => {
                                     </div>
                                 )}
 
-                                {((tlRecipients?.emails.length ?? 0) + (tlRecipients?.numbers.length ?? 0) +
-                                    (accountsRecipients?.emails.length ?? 0) + (accountsRecipients?.numbers.length ?? 0)) > 0 && (
+                                {(tlRecipients?.emails.length ?? 0) +
+                                    (tlRecipients?.numbers.length ?? 0) +
+                                    (accountsRecipients?.emails.length ?? 0) +
+                                    (accountsRecipients?.numbers.length ?? 0) >
+                                    0 && (
                                     <div className="space-y-1 rounded-md bg-muted/50 p-2">
                                         <p className="font-medium">Vendor recipients</p>
                                         {tlRecipients && tlRecipients.emails.length + tlRecipients.numbers.length > 0 && (
@@ -662,20 +611,10 @@ const OrderTlApprovalPage: React.FC = () => {
                         <>
                             {tlStageAvailable && accountsStageAvailable && (
                                 <div className="mb-3 grid grid-cols-2 gap-2">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={stage === "tl" ? "default" : "outline"}
-                                        onClick={() => setStage("tl")}
-                                    >
+                                    <Button type="button" size="sm" variant={stage === "tl" ? "default" : "outline"} onClick={() => setStage("tl")}>
                                         TL Approval
                                     </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={stage === "accounts" ? "default" : "outline"}
-                                        onClick={() => setStage("accounts")}
-                                    >
+                                    <Button type="button" size="sm" variant={stage === "accounts" ? "default" : "outline"} onClick={() => setStage("accounts")}>
                                         Accounts Approval
                                     </Button>
                                 </div>
@@ -699,318 +638,285 @@ const OrderTlApprovalPage: React.FC = () => {
                                     onSubmit={submitAccountsApproval}
                                 />
                             ) : (
-                        <Card className="border-primary/30 shadow-sm">
-                            <CardHeader className="pb-3">
-                                <CardTitle className="flex items-center gap-2 text-base">
-                                    <ShieldCheck className="h-5 w-5 text-primary" />
-                                    Team Leader Approval (Stage 1)
-                                </CardTitle>
-                                <CardDescription className="text-xs">
-                                    Choose an action below after reviewing the {shortLabel} PDF.
-                                </CardDescription>
+                                <Card className="border-primary/30 shadow-sm">
+                                    <CardHeader className="pb-3">
+                                        <CardTitle className="flex items-center gap-2 text-base">
+                                            <ShieldCheck className="h-5 w-5 text-primary" />
+                                            Team Leader Approval (Stage 1)
+                                        </CardTitle>
+                                        <CardDescription className="text-xs">Choose an action below after reviewing the {shortLabel} PDF.</CardDescription>
 
-                                {/* 3 Primary Action Mode Buttons: Approve | Reject | Edit */}
-                                <div className="grid grid-cols-3 gap-2 pt-2">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={activeMode === "approve" ? "default" : "outline"}
-                                        onClick={() => {
-                                            setActiveMode("approve");
-                                            setFormError(null);
-                                        }}
-                                        className="gap-1.5"
-                                    >
-                                        <CheckCircle2 className="h-4 w-4" />
-                                        Approve
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={activeMode === "reject" ? "destructive" : "outline"}
-                                        onClick={() => {
-                                            setActiveMode("reject");
-                                            setFormError(null);
-                                        }}
-                                        className="gap-1.5"
-                                    >
-                                        <XCircle className="h-4 w-4" />
-                                        Reject
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={activeMode === "edit" ? "secondary" : "outline"}
-                                        onClick={() => {
-                                            setActiveMode("edit");
-                                            setFormError(null);
-                                        }}
-                                        className={`gap-1.5 ${
-                                            activeMode === "edit"
-                                                ? "border-amber-500 bg-amber-500/15 text-amber-900 dark:text-amber-100"
-                                                : ""
-                                        }`}
-                                    >
-                                        <Edit3 className="h-4 w-4" />
-                                        Edit
-                                    </Button>
-                                </div>
-                            </CardHeader>
-
-                            <CardContent className="space-y-4">
-                                {/* 1. APPROVE MODE */}
-                                {activeMode === "approve" && (
-                                    <div className="space-y-3">
-                                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-900 dark:text-emerald-200">
-                                            Approving this {shortLabel} will notify the POVWO group and advance it to{" "}
-                                            <strong>Accounts Approval (Stage 2)</strong>.
+                                        {/* 3 Primary Action Mode Buttons: Approve | Reject | Edit */}
+                                        <div className="grid grid-cols-3 gap-2 pt-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={activeMode === "approve" ? "default" : "outline"}
+                                                onClick={() => {
+                                                    setActiveMode("approve");
+                                                    setFormError(null);
+                                                }}
+                                                className="gap-1.5"
+                                            >
+                                                <CheckCircle2 className="h-4 w-4" />
+                                                Approve
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={activeMode === "reject" ? "destructive" : "outline"}
+                                                onClick={() => {
+                                                    setActiveMode("reject");
+                                                    setFormError(null);
+                                                }}
+                                                className="gap-1.5"
+                                            >
+                                                <XCircle className="h-4 w-4" />
+                                                Reject
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={activeMode === "edit" ? "secondary" : "outline"}
+                                                onClick={() => {
+                                                    setActiveMode("edit");
+                                                    setFormError(null);
+                                                }}
+                                                className={`gap-1.5 ${activeMode === "edit" ? "border-amber-500 bg-amber-500/15 text-amber-900 dark:text-amber-100" : ""}`}
+                                            >
+                                                <Edit3 className="h-4 w-4" />
+                                                Edit
+                                            </Button>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="approve-remark" className="text-xs font-medium">
-                                                Approval Remarks (Optional)
-                                            </Label>
-                                            <Textarea
-                                                id="approve-remark"
-                                                rows={3}
-                                                placeholder="Add optional approval note for Accounts / team..."
-                                                value={generalComment}
-                                                onChange={e => setGeneralComment(e.target.value)}
-                                                disabled={isSubmitting}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
+                                    </CardHeader>
 
-                                {activeMode === "approve" && (
-                                    <VendorSendPicker
-                                        value={vendorSend}
-                                        onChange={setVendorSend}
-                                        emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
-                                        numberOptions={[orderSummary.vendorContactPersonPhone]}
-                                        docLabel={orderLabel}
-                                        disabled={isSubmitting}
-                                    />
-                                )}
-
-                                {/* 2. REJECT MODE (Multi-Select Fields + Per-Field Remarks) */}
-                                {activeMode === "reject" && (
-                                    <div className="space-y-3">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium">
-                                                Select Fields with Issues (Multi-Select) *
-                                            </Label>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {REJECT_FIELD_OPTIONS.map(opt => {
-                                                    const selected = selectedRejectKeys.includes(opt.key);
-                                                    return (
-                                                        <button
-                                                            key={opt.key}
-                                                            type="button"
-                                                            onClick={() => toggleRejectField(opt.key)}
-                                                            disabled={isSubmitting}
-                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                                                                selected
-                                                                    ? "border-destructive bg-destructive text-destructive-foreground"
-                                                                    : "border-border bg-background hover:bg-muted"
-                                                            }`}
-                                                        >
-                                                            {selected && <Check className="h-3 w-3" />}
-                                                            {opt.label}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-
-                                        {selectedRejectKeys.length > 0 && (
-                                            <div className="max-h-[38vh] space-y-2.5 overflow-y-auto pr-1">
-                                                {selectedRejectKeys.map(key => {
-                                                    const opt = REJECT_FIELD_OPTIONS.find(o => o.key === key);
-                                                    return (
-                                                        <div
-                                                            key={key}
-                                                            className="space-y-1.5 rounded-lg border border-destructive/30 bg-destructive/5 p-2.5"
-                                                        >
-                                                            <Label className="text-xs font-semibold text-foreground">
-                                                                {opt?.label || key} — Issue / Remark *
-                                                            </Label>
-                                                            <Textarea
-                                                                rows={2}
-                                                                placeholder={`Specify what is wrong with ${opt?.label || key}...`}
-                                                                value={rejectRemarksByKey[key] ?? ""}
-                                                                onChange={e =>
-                                                                    setRejectRemarksByKey(prev => ({
-                                                                        ...prev,
-                                                                        [key]: e.target.value,
-                                                                    }))
-                                                                }
-                                                                disabled={isSubmitting}
-                                                                className="bg-background text-xs"
-                                                            />
-                                                        </div>
-                                                    );
-                                                })}
+                                    <CardContent className="space-y-4">
+                                        {/* 1. APPROVE MODE */}
+                                        {activeMode === "approve" && (
+                                            <div className="space-y-3">
+                                                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-900 dark:text-emerald-200">
+                                                    Approving this {shortLabel} will notify the POVWO group and advance it to <strong>Accounts Approval (Stage 2)</strong>.
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="approve-remark" className="text-xs font-medium">
+                                                        Approval Remarks (Optional)
+                                                    </Label>
+                                                    <Textarea
+                                                        id="approve-remark"
+                                                        rows={3}
+                                                        placeholder="Add optional approval note for Accounts / team..."
+                                                        value={generalComment}
+                                                        onChange={e => setGeneralComment(e.target.value)}
+                                                        disabled={isSubmitting}
+                                                    />
+                                                </div>
                                             </div>
                                         )}
 
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="reject-general" className="text-xs font-medium">
-                                                Overall Rejection Note (Optional)
-                                            </Label>
-                                            <Textarea
-                                                id="reject-general"
-                                                rows={2}
-                                                placeholder="Optional general rejection note..."
-                                                value={generalComment}
-                                                onChange={e => setGeneralComment(e.target.value)}
+                                        {activeMode === "approve" && (
+                                            <VendorSendPicker
+                                                value={vendorSend}
+                                                onChange={setVendorSend}
+                                                emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                                numberOptions={[orderSummary.vendorContactPersonPhone]}
+                                                docLabel={orderLabel}
                                                 disabled={isSubmitting}
                                             />
-                                        </div>
-                                    </div>
-                                )}
+                                        )}
 
-                                {/* 3. EDIT MODE (Multi-Select Fields + Old Value vs New Value) */}
-                                {activeMode === "edit" && (
-                                    <div className="space-y-3">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium">
-                                                Select Fields to Edit (Multi-Select) *
-                                            </Label>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {EDIT_FIELD_OPTIONS.map(opt => {
-                                                    const selected = selectedEditKeys.includes(opt.key);
-                                                    return (
-                                                        <button
-                                                            key={opt.key}
-                                                            type="button"
-                                                            onClick={() => toggleEditField(opt.key)}
-                                                            disabled={isSubmitting}
-                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                                                                selected
-                                                                    ? "border-amber-600 bg-amber-500 text-white"
-                                                                    : "border-border bg-background hover:bg-muted"
-                                                            }`}
-                                                        >
-                                                            {selected && <Check className="h-3 w-3" />}
-                                                            {opt.label}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
+                                        {/* 2. REJECT MODE (Multi-Select Fields + Per-Field Remarks) */}
+                                        {activeMode === "reject" && (
+                                            <div className="space-y-3">
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs font-medium">Select Fields with Issues (Multi-Select) *</Label>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {REJECT_FIELD_OPTIONS.map(opt => {
+                                                            const selected = selectedRejectKeys.includes(opt.key);
+                                                            return (
+                                                                <button
+                                                                    key={opt.key}
+                                                                    type="button"
+                                                                    onClick={() => toggleRejectField(opt.key)}
+                                                                    disabled={isSubmitting}
+                                                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                                                        selected
+                                                                            ? "border-destructive bg-destructive text-destructive-foreground"
+                                                                            : "border-border bg-background hover:bg-muted"
+                                                                    }`}
+                                                                >
+                                                                    {selected && <Check className="h-3 w-3" />}
+                                                                    {opt.label}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
 
-                                        {selectedEditKeys.length > 0 && (
-                                            <div className="max-h-[42vh] space-y-3 overflow-y-auto pr-1">
-                                                {selectedEditKeys.map(key => {
-                                                    const opt = EDIT_FIELD_OPTIONS.find(o => o.key === key);
-                                                    const oldVal = currentFieldValues[key] ?? "—";
-                                                    return (
-                                                        <div
-                                                            key={key}
-                                                            className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5"
-                                                        >
-                                                            <p className="text-xs font-semibold text-foreground">
-                                                                {opt?.label || key}
-                                                            </p>
-                                                            <div className="space-y-1">
-                                                                <span className="text-[11px] font-medium text-muted-foreground">
-                                                                    Current (Old) Value:
-                                                                </span>
-                                                                <div className="rounded-md border border-border bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground break-words">
-                                                                    {oldVal}
+                                                {selectedRejectKeys.length > 0 && (
+                                                    <div className="max-h-[38vh] space-y-2.5 overflow-y-auto pr-1">
+                                                        {selectedRejectKeys.map(key => {
+                                                            const opt = REJECT_FIELD_OPTIONS.find(o => o.key === key);
+                                                            return (
+                                                                <div key={key} className="space-y-1.5 rounded-lg border border-destructive/30 bg-destructive/5 p-2.5">
+                                                                    <Label className="text-xs font-semibold text-foreground">{opt?.label || key} — Issue / Remark *</Label>
+                                                                    <Textarea
+                                                                        rows={2}
+                                                                        placeholder={`Specify what is wrong with ${opt?.label || key}...`}
+                                                                        value={rejectRemarksByKey[key] ?? ""}
+                                                                        onChange={e =>
+                                                                            setRejectRemarksByKey(prev => ({
+                                                                                ...prev,
+                                                                                [key]: e.target.value,
+                                                                            }))
+                                                                        }
+                                                                        disabled={isSubmitting}
+                                                                        className="bg-background text-xs"
+                                                                    />
                                                                 </div>
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[11px] font-medium text-foreground">
-                                                                    Requested New Value *
-                                                                </Label>
-                                                                <Textarea
-                                                                    rows={2}
-                                                                    placeholder={`Enter new value for ${opt?.label || key}...`}
-                                                                    value={editNewValueByKey[key] ?? ""}
-                                                                    onChange={e =>
-                                                                        setEditNewValueByKey(prev => ({
-                                                                            ...prev,
-                                                                            [key]: e.target.value,
-                                                                        }))
-                                                                    }
-                                                                    disabled={isSubmitting}
-                                                                    className="bg-background text-xs"
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Input
-                                                                    placeholder="Optional note for this field..."
-                                                                    value={editRemarkByKey[key] ?? ""}
-                                                                    onChange={e =>
-                                                                        setEditRemarkByKey(prev => ({
-                                                                            ...prev,
-                                                                            [key]: e.target.value,
-                                                                        }))
-                                                                    }
-                                                                    disabled={isSubmitting}
-                                                                    className="h-7 bg-background text-xs"
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="reject-general" className="text-xs font-medium">
+                                                        Overall Rejection Note (Optional)
+                                                    </Label>
+                                                    <Textarea
+                                                        id="reject-general"
+                                                        rows={2}
+                                                        placeholder="Optional general rejection note..."
+                                                        value={generalComment}
+                                                        onChange={e => setGeneralComment(e.target.value)}
+                                                        disabled={isSubmitting}
+                                                    />
+                                                </div>
                                             </div>
                                         )}
 
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="edit-general" className="text-xs font-medium">
-                                                Overall Edit Note (Optional)
-                                            </Label>
-                                            <Textarea
-                                                id="edit-general"
-                                                rows={2}
-                                                placeholder="Optional note for the creator..."
-                                                value={generalComment}
-                                                onChange={e => setGeneralComment(e.target.value)}
-                                                disabled={isSubmitting}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
+                                        {/* 3. EDIT MODE (Multi-Select Fields + Old Value vs New Value) */}
+                                        {activeMode === "edit" && (
+                                            <div className="space-y-3">
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs font-medium">Select Fields to Edit (Multi-Select) *</Label>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {EDIT_FIELD_OPTIONS.map(opt => {
+                                                            const selected = selectedEditKeys.includes(opt.key);
+                                                            return (
+                                                                <button
+                                                                    key={opt.key}
+                                                                    type="button"
+                                                                    onClick={() => toggleEditField(opt.key)}
+                                                                    disabled={isSubmitting}
+                                                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                                                        selected ? "border-amber-600 bg-amber-500 text-white" : "border-border bg-background hover:bg-muted"
+                                                                    }`}
+                                                                >
+                                                                    {selected && <Check className="h-3 w-3" />}
+                                                                    {opt.label}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
 
-                                {formError && (
-                                    <Alert variant="destructive" className="py-2">
-                                        <AlertCircle className="h-4 w-4" />
-                                        <AlertDescription className="text-xs">{formError}</AlertDescription>
-                                    </Alert>
-                                )}
+                                                {selectedEditKeys.length > 0 && (
+                                                    <div className="max-h-[42vh] space-y-3 overflow-y-auto pr-1">
+                                                        {selectedEditKeys.map(key => {
+                                                            const opt = EDIT_FIELD_OPTIONS.find(o => o.key === key);
+                                                            const oldVal = currentFieldValues[key] ?? "—";
+                                                            return (
+                                                                <div key={key} className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5">
+                                                                    <p className="text-xs font-semibold text-foreground">{opt?.label || key}</p>
+                                                                    <div className="space-y-1">
+                                                                        <span className="text-[11px] font-medium text-muted-foreground">Current (Old) Value:</span>
+                                                                        <div className="rounded-md border border-border bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground break-words">
+                                                                            {oldVal}
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[11px] font-medium text-foreground">Requested New Value *</Label>
+                                                                        <Textarea
+                                                                            rows={2}
+                                                                            placeholder={`Enter new value for ${opt?.label || key}...`}
+                                                                            value={editNewValueByKey[key] ?? ""}
+                                                                            onChange={e =>
+                                                                                setEditNewValueByKey(prev => ({
+                                                                                    ...prev,
+                                                                                    [key]: e.target.value,
+                                                                                }))
+                                                                            }
+                                                                            disabled={isSubmitting}
+                                                                            className="bg-background text-xs"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1">
+                                                                        <Input
+                                                                            placeholder="Optional note for this field..."
+                                                                            value={editRemarkByKey[key] ?? ""}
+                                                                            onChange={e =>
+                                                                                setEditRemarkByKey(prev => ({
+                                                                                    ...prev,
+                                                                                    [key]: e.target.value,
+                                                                                }))
+                                                                            }
+                                                                            disabled={isSubmitting}
+                                                                            className="h-7 bg-background text-xs"
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
 
-                                <Button
-                                    type="button"
-                                    className="w-full gap-1.5"
-                                    variant={
-                                        activeMode === "approve"
-                                            ? "default"
-                                            : activeMode === "reject"
-                                              ? "destructive"
-                                              : "secondary"
-                                    }
-                                    disabled={isSubmitting}
-                                    onClick={handleSubmitDecision}
-                                >
-                                    {isSubmitting ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : activeMode === "approve" ? (
-                                        <CheckCircle2 className="h-4 w-4" />
-                                    ) : activeMode === "reject" ? (
-                                        <XCircle className="h-4 w-4" />
-                                    ) : (
-                                        <ArrowRight className="h-4 w-4" />
-                                    )}
-                                    {activeMode === "approve"
-                                        ? `Confirm Approve ${shortLabel}`
-                                        : activeMode === "reject"
-                                          ? `Confirm Reject ${shortLabel}`
-                                          : `Send Edit Request for ${shortLabel}`}
-                                </Button>
-                            </CardContent>
-                        </Card>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="edit-general" className="text-xs font-medium">
+                                                        Overall Edit Note (Optional)
+                                                    </Label>
+                                                    <Textarea
+                                                        id="edit-general"
+                                                        rows={2}
+                                                        placeholder="Optional note for the creator..."
+                                                        value={generalComment}
+                                                        onChange={e => setGeneralComment(e.target.value)}
+                                                        disabled={isSubmitting}
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {formError && (
+                                            <Alert variant="destructive" className="py-2">
+                                                <AlertCircle className="h-4 w-4" />
+                                                <AlertDescription className="text-xs">{formError}</AlertDescription>
+                                            </Alert>
+                                        )}
+
+                                        <Button
+                                            type="button"
+                                            className="w-full gap-1.5"
+                                            variant={activeMode === "approve" ? "default" : activeMode === "reject" ? "destructive" : "secondary"}
+                                            disabled={isSubmitting}
+                                            onClick={handleSubmitDecision}
+                                        >
+                                            {isSubmitting ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : activeMode === "approve" ? (
+                                                <CheckCircle2 className="h-4 w-4" />
+                                            ) : activeMode === "reject" ? (
+                                                <XCircle className="h-4 w-4" />
+                                            ) : (
+                                                <ArrowRight className="h-4 w-4" />
+                                            )}
+                                            {activeMode === "approve"
+                                                ? `Confirm Approve ${shortLabel}`
+                                                : activeMode === "reject"
+                                                  ? `Confirm Reject ${shortLabel}`
+                                                  : `Send Edit Request for ${shortLabel}`}
+                                        </Button>
+                                    </CardContent>
+                                </Card>
                             )}
                         </>
                     ) : (

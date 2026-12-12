@@ -1,5 +1,5 @@
-import { BaseApiService } from './base.service';
-import axiosInstance from '@/lib/axios';
+import { BaseApiService } from "./base.service";
+import axiosInstance from "@/lib/axios";
 
 export interface UploadSessionResult {
     uploadId: string;
@@ -31,7 +31,7 @@ export interface VideoCourse {
     durationSeconds: number | null;
     resolution: string | null;
     thumbnailPath: string | null;
-    status: 'processing' | 'ready' | 'failed';
+    status: "processing" | "ready" | "failed";
     storageProvider: string;
     storageKey: string;
     completionThreshold: number;
@@ -58,7 +58,7 @@ export interface LearnerProgress {
     dept: string;
     videoTitle: string;
     progress: number;
-    status: 'Assigned' | 'In Progress' | 'Completed';
+    status: "Assigned" | "In Progress" | "Completed";
     completedAt: string | null;
 }
 
@@ -88,7 +88,7 @@ export interface Reactions {
 
 export class TrainingApiService extends BaseApiService {
     constructor() {
-        super('/hrms/training');
+        super("/hrms/training");
     }
 
     async getAll(): Promise<VideoCourse[]> {
@@ -99,7 +99,6 @@ export class TrainingApiService extends BaseApiService {
         return this.post<VideoCourse, any>(`/${id}/toggle-publish`, {});
     }
 
-
     async uploadInit(params: { fileSize: number; originalName: string; totalChunks?: number }): Promise<UploadSessionResult> {
         return this.post<UploadSessionResult>(`/upload/init`, params);
     }
@@ -108,20 +107,16 @@ export class TrainingApiService extends BaseApiService {
         uploadId: string,
         chunk: Blob,
         index: number,
-        onUploadProgress?: (loaded: number, total?: number) => void,
+        onUploadProgress?: (loaded: number, total?: number) => void
     ): Promise<{ receivedBytes: number; expectedSize: number }> {
-        const { data } = await axiosInstance.post(
-            `${this.basePath}/upload/chunk/${uploadId}`,
-            chunk,
-            {
-                headers: {
-                    'Content-Type': 'application/octet-stream',
-                    'x-chunk-index': String(index),
-                },
-                timeout: 600000,
-                onUploadProgress: (e) => onUploadProgress?.(e.loaded, e.total),
+        const { data } = await axiosInstance.post(`${this.basePath}/upload/chunk/${uploadId}`, chunk, {
+            headers: {
+                "Content-Type": "application/octet-stream",
+                "x-chunk-index": String(index),
             },
-        );
+            timeout: 600000,
+            onUploadProgress: e => onUploadProgress?.(e.loaded, e.total),
+        });
         return data;
     }
 
@@ -142,28 +137,23 @@ export class TrainingApiService extends BaseApiService {
     }
 
     async getEmployees(): Promise<Employee[]> {
-        return this.get<Employee[]>('/employees');
+        return this.get<Employee[]>("/employees");
     }
 
     async assignVideo(videoId: number, userIds: number[]): Promise<{ success: boolean; count: number }> {
-        return this.post<{ success: boolean; count: number }, { videoId: number; userIds: number[] }>('/assignments', { videoId, userIds });
+        return this.post<{ success: boolean; count: number }, { videoId: number; userIds: number[] }>("/assignments", { videoId, userIds });
     }
 
     async getLearnersProgress(): Promise<LearnerProgress[]> {
-        return this.get<LearnerProgress[]>('/assignments');
+        return this.get<LearnerProgress[]>("/assignments");
     }
 
     async getEmployeeAssignments(): Promise<VideoCourse[]> {
-        return this.get<VideoCourse[]>('/my-assignments');
+        return this.get<VideoCourse[]>("/my-assignments");
     }
 
-    async logProgress(payload: {
-        videoId: number;
-        lastPositionSecs: number;
-        totalWatchSecs: number;
-        completionPct: number;
-    }): Promise<any> {
-        return this.post<any, typeof payload>('/progress', payload);
+    async logProgress(payload: { videoId: number; lastPositionSecs: number; totalWatchSecs: number; completionPct: number }): Promise<any> {
+        return this.post<any, typeof payload>("/progress", payload);
     }
 
     async getReactions(videoId: number): Promise<Reactions> {
@@ -189,4 +179,3 @@ export class TrainingApiService extends BaseApiService {
 
 export const trainingApiService = new TrainingApiService();
 export default trainingApiService;
-

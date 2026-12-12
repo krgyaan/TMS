@@ -1,6 +1,6 @@
-import type { ProjectRfqDashboardRow, Rfq } from '@/modules/tendering/rfqs/helpers/rfq.types';
+import type { ProjectRfqDashboardRow, Rfq } from "@/modules/tendering/rfqs/helpers/rfq.types";
 
-export type ProjectRfqStatus = 'awaiting' | 'responded' | 'overdue';
+export type ProjectRfqStatus = "awaiting" | "responded" | "overdue";
 
 /**
  * Flattened row shared by the Project RFQs global list and the Project Dashboard
@@ -24,13 +24,10 @@ export interface ProjectRfqListRow {
 }
 
 /** Same rule as the `awaiting` / `responded` / `overdue` tabs. */
-export function resolveProjectRfqStatus(
-    responseCount: number,
-    dueDate: string | Date | null | undefined,
-): ProjectRfqStatus {
-    if (responseCount > 0) return 'responded';
-    if (dueDate && new Date(dueDate).getTime() < Date.now()) return 'overdue';
-    return 'awaiting';
+export function resolveProjectRfqStatus(responseCount: number, dueDate: string | Date | null | undefined): ProjectRfqStatus {
+    if (responseCount > 0) return "responded";
+    if (dueDate && new Date(dueDate).getTime() < Date.now()) return "overdue";
+    return "awaiting";
 }
 
 /** Global list row (GET /project-rfqs/dashboard). */
@@ -42,7 +39,7 @@ export function fromDashboardRow(row: ProjectRfqDashboardRow): ProjectRfqListRow
         projectCode: row.projectCode,
         teamName: row.teamName,
         batchNo: row.batchNo,
-        requirement: row.itemSummary ?? '',
+        requirement: row.itemSummary ?? "",
         itemCount: row.itemCount,
         sentAt: row.sentAt,
         dueDate: row.dueDate,
@@ -64,7 +61,7 @@ export function fromRfq(rfq: Rfq, batchNo: number): ProjectRfqListRow {
         projectCode: rfq.project?.projectCode ?? null,
         teamName: rfq.project?.teamName ?? null,
         batchNo,
-        requirement: rfq.items?.map(item => item.requirement).join(', ') || rfq.itemName || '',
+        requirement: rfq.items?.map(item => item.requirement).join(", ") || rfq.itemName || "",
         itemCount: rfq.items?.length ?? 0,
         sentAt: rfq.createdAt ?? null,
         dueDate: rfq.dueDate ?? null,

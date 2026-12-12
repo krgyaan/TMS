@@ -14,22 +14,10 @@ export const contactPersonSchema = z.object({
     id: z.number().optional(),
     followUpId: z.number().optional(),
     name: z.string().nullable().optional(),
-    designation: z.preprocess(
-        val => (typeof val === "string" && val.trim() === "" ? null : val),
-        z.string().trim().nullable().optional()
-    ),
-    email: z.preprocess(
-        val => (typeof val === "string" && val.trim() === "" ? null : val),
-        z.string().trim().email().nullable().optional()
-    ),
-    phone: z.preprocess(
-        val => (typeof val === "string" && val.trim() === "" ? null : val),
-        z.string().trim().nullable().optional()
-    ),
-    org: z.preprocess(
-        val => (typeof val === "string" && val.trim() === "" ? null : val),
-        z.string().trim().nullable().optional()
-    ),
+    designation: z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().nullable().optional()),
+    email: z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().email().nullable().optional()),
+    phone: z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().nullable().optional()),
+    org: z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().nullable().optional()),
 });
 
 export type ContactPersonDto = z.infer<typeof contactPersonSchema>;
@@ -65,9 +53,17 @@ export const createFollowUpSchema = z.object({
 
     latestComment: z.string().nullable().optional(),
 
-    frequency: z.union([z.string(), z.number()]).transform(v => Number(v)).optional().nullable(),
+    frequency: z
+        .union([z.string(), z.number()])
+        .transform(v => Number(v))
+        .optional()
+        .nullable(),
 
-    stopReason: z.union([z.string(), z.number()]).transform(v => Number(v)).nullable().optional(),
+    stopReason: z
+        .union([z.string(), z.number()])
+        .transform(v => Number(v))
+        .nullable()
+        .optional(),
 
     reminderCount: z.number().int().min(1).optional(),
 
@@ -105,11 +101,19 @@ export const updateFollowUpSchema = z
 
         contacts: z.array(contactPersonSchema).optional(),
 
-        frequency: z.union([z.string(), z.number()]).transform(v => Number(v)).nullable().optional(),
+        frequency: z
+            .union([z.string(), z.number()])
+            .transform(v => Number(v))
+            .nullable()
+            .optional(),
         startFrom: z.string().nullable().optional(),
         nextFollowUpDate: z.string().nullable().optional(),
 
-        stopReason: z.union([z.string(), z.number()]).transform(v => Number(v)).nullable().optional(),
+        stopReason: z
+            .union([z.string(), z.number()])
+            .transform(v => Number(v))
+            .nullable()
+            .optional(),
         proofText: z.string().nullable().optional(),
         proofImagePath: z.string().nullable().optional(),
         stopRemarks: z.string().nullable().optional(),
@@ -147,8 +151,15 @@ export const updateFollowUpStatusSchema = z
     .object({
         latestComment: z.string().optional(),
         nextFollowUpDate: z.string().nullable().optional(),
-        frequency: z.union([z.string(), z.number()]).transform(v => Number(v)).optional(),
-        stopReason: z.union([z.string(), z.number()]).transform(v => Number(v)).nullable().optional(),
+        frequency: z
+            .union([z.string(), z.number()])
+            .transform(v => Number(v))
+            .optional(),
+        stopReason: z
+            .union([z.string(), z.number()])
+            .transform(v => Number(v))
+            .nullable()
+            .optional(),
         proofText: z.string().nullable().optional(),
         proofImagePath: z.string().nullable().optional(),
         stopRemarks: z.string().nullable().optional(),

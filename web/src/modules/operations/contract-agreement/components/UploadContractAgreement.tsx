@@ -1,15 +1,15 @@
-import { useEffect } from 'react';
-import { useForm, type SubmitHandler } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { FileUploader } from '@/components/file-upload';
-import { toast } from 'sonner';
-import { ContractAgreementFormSchema, type ContractAgreementFormValues } from '../helpers/contractAgreement.schema';
-import { useSaveContractAgreement } from '@/hooks/api/useContractAgreement';
-import type { ContractAgreementListDto } from '@/modules/operations/types/wo.types';
+import { useEffect } from "react";
+import { useForm, type SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { FileUploader } from "@/components/file-upload";
+import { toast } from "sonner";
+import { ContractAgreementFormSchema, type ContractAgreementFormValues } from "../helpers/contractAgreement.schema";
+import { useSaveContractAgreement } from "@/hooks/api/useContractAgreement";
+import type { ContractAgreementListDto } from "@/modules/operations/types/wo.types";
 
 interface UploadContractAgreementDialogProps {
     isOpen: boolean;
@@ -43,7 +43,7 @@ export function UploadContractAgreementDialog({ isOpen, onOpenChange, woDetail }
 
     const isSubmitting = updateContractAgreementMutation.isPending;
 
-    const handleSubmit: SubmitHandler<ContractAgreementFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<ContractAgreementFormValues> = async values => {
         try {
             await updateContractAgreementMutation.mutateAsync({
                 id: woDetail.id,
@@ -52,10 +52,10 @@ export function UploadContractAgreementDialog({ isOpen, onOpenChange, woDetail }
                 veSignedDate: values.veSignedDate,
                 clientAndVeSignedDate: values.clientAndVeSignedDate,
             });
-            toast.success('Contract Agreement uploaded successfully');
+            toast.success("Contract Agreement uploaded successfully");
             onOpenChange(false);
         } catch (error: any) {
-            toast.error(error?.message || 'Failed to upload Contract Agreement');
+            toast.error(error?.message || "Failed to upload Contract Agreement");
         }
     };
 
@@ -64,43 +64,25 @@ export function UploadContractAgreementDialog({ isOpen, onOpenChange, woDetail }
             <DialogContent className="max-w-md">
                 <DialogHeader>
                     <DialogTitle>Upload Contract Agreement</DialogTitle>
-                    <DialogDescription>
-                        Upload the Contract Agreement document for the work order.
-                    </DialogDescription>
+                    <DialogDescription>Upload the Contract Agreement document for the work order.</DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                         <FieldWrapper control={form.control} name="veSigned" label="VE Signed">
-                            {(field) => (
-                                <FileUploader
-                                    context="contract-agreement"
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                    disabled={isSubmitting}
-                                />
-                            )}
+                            {field => <FileUploader context="contract-agreement" value={field.value} onChange={field.onChange} disabled={isSubmitting} />}
                         </FieldWrapper>
                         <FieldWrapper control={form.control} name="clientAndVeSigned" label="Client and VE Signed">
-                            {(field) => (
-                                <FileUploader
-                                    context="contract-agreement"
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                    disabled={isSubmitting}
-                                />
-                            )}
+                            {field => <FileUploader context="contract-agreement" value={field.value} onChange={field.onChange} disabled={isSubmitting} />}
                         </FieldWrapper>
-                        <p className="text-xs text-muted-foreground">
-                            Wo Detail Id: {woDetail.woDetailId}
-                        </p>
+                        <p className="text-xs text-muted-foreground">Wo Detail Id: {woDetail.woDetailId}</p>
 
                         <div className="flex justify-end gap-2 pt-4">
                             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting ? 'Uploading...' : 'Upload'}
+                                {isSubmitting ? "Uploading..." : "Upload"}
                             </Button>
                         </div>
                     </form>

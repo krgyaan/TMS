@@ -25,17 +25,17 @@ const VendorWorkOrderTabsPage: React.FC = () => {
 
     const tabsConfig: TabConfig[] = isAccounts
         ? [
-            { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
-            { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
+              { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
+              { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
+              { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
+              { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
+              { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
           ]
         : [
-            { key: "new", label: "New", icon: <Sparkles className="h-4 w-4" />, status: undefined },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
+              { key: "new", label: "New", icon: <Sparkles className="h-4 w-4" />, status: undefined },
+              { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
+              { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
+              { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
           ];
 
     const defaultTab: VwoTab = isAccounts ? "pending" : "new";
@@ -46,7 +46,7 @@ const VendorWorkOrderTabsPage: React.FC = () => {
         defaultTab,
     });
 
-    const currentTab = tabsConfig.find((t) => t.key === activeTab) ?? tabsConfig[0];
+    const currentTab = tabsConfig.find(t => t.key === activeTab) ?? tabsConfig[0];
 
     const { data: counts } = useVendorWorkOrderApprovalCounts(section);
     const { data: vwoData } = useAllVendorWorkOrders(currentTab.status, section);
@@ -54,14 +54,10 @@ const VendorWorkOrderTabsPage: React.FC = () => {
     const workOrders = vwoData ?? [];
 
     return (
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as VwoTab)}>
+        <Tabs value={activeTab} onValueChange={value => setActiveTab(value as VwoTab)}>
             <TabsList className="m-auto mb-4">
-                {tabsConfig.map((tab) => (
-                    <TabsTrigger
-                        key={tab.key}
-                        value={tab.key}
-                        className="data-[state=active]:shadow-md flex items-center gap-1"
-                    >
+                {tabsConfig.map(tab => (
+                    <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                         {tab.icon}
                         <span className="font-semibold text-sm">{tab.label}</span>
                         <Badge variant="secondary" className="text-xs">
@@ -70,15 +66,9 @@ const VendorWorkOrderTabsPage: React.FC = () => {
                     </TabsTrigger>
                 ))}
             </TabsList>
-            {tabsConfig.map((tab) => (
+            {tabsConfig.map(tab => (
                 <TabsContent key={tab.key} value={tab.key} className="m-0 data-[state=inactive]:hidden">
-                    {activeTab === tab.key && (
-                        <VendorWorkOrderListPage
-                            workOrders={workOrders}
-                            search={search}
-                            onSearchChange={setSearch}
-                        />
-                    )}
+                    {activeTab === tab.key && <VendorWorkOrderListPage workOrders={workOrders} search={search} onSearchChange={setSearch} />}
                 </TabsContent>
             ))}
         </Tabs>

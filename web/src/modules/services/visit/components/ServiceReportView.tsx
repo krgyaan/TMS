@@ -9,36 +9,25 @@ import type { ServiceVisitReport } from "../helpers/service-visit.types";
 const sectionCls = " px-6";
 const sectionTitleCls = "text-sm font-semibold flex items-center gap-2 text-foreground mb-4";
 
-function SectionTitle({
-    icon,
-    children,
-}: {
-    icon: React.ReactNode;
-    children: React.ReactNode;
-}) {
-    return <h3 className={sectionTitleCls}>{icon}{children}</h3>;
+function SectionTitle({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+    return (
+        <h3 className={sectionTitleCls}>
+            {icon}
+            {children}
+        </h3>
+    );
 }
 
 function InfoCell({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <>
-            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">
-                {label}
-            </TableCell>
-            <TableCell className="text-sm font-semibold w-[32%]">
-                {value ?? "—"}
-            </TableCell>
+            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">{label}</TableCell>
+            <TableCell className="text-sm font-semibold w-[32%]">{value ?? "—"}</TableCell>
         </>
     );
 }
 
-function AttachmentList({
-    photos,
-}: {
-    photos:
-        | ServiceVisitReport["resolvedPhoto"]
-        | ServiceVisitReport["signedPhoto"];
-}) {
+function AttachmentList({ photos }: { photos: ServiceVisitReport["resolvedPhoto"] | ServiceVisitReport["signedPhoto"] }) {
     if (!photos || photos.length === 0) {
         return <p className="text-sm text-muted-foreground">No photos uploaded.</p>;
     }
@@ -80,31 +69,13 @@ export function ServiceReportView({ report }: { report: ServiceVisitReport }) {
 
             {/* ── 1. Visit Details ─────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Calendar className="h-4 w-4" />}>
-                    Visit Details
-                </SectionTitle>
+                <SectionTitle icon={<Calendar className="h-4 w-4" />}>Visit Details</SectionTitle>
                 <div className="rounded-lg border overflow-hidden">
                     <Table>
                         <TableBody>
                             <TableRow className="hover:bg-muted/30">
-                                <InfoCell
-                                    label="Visit Date & Time"
-                                    value={
-                                        report.visitDate
-                                            ? formatDateTime(report.visitDate)
-                                            : "—"
-                                    }
-                                />
-                                <InfoCell
-                                    label="Resolution Done"
-                                    value={
-                                        report.resolutionDone === "1"
-                                            ? "Yes"
-                                            : report.resolutionDone === "0"
-                                              ? "No"
-                                              : "—"
-                                    }
-                                />
+                                <InfoCell label="Visit Date & Time" value={report.visitDate ? formatDateTime(report.visitDate) : "—"} />
+                                <InfoCell label="Resolution Done" value={report.resolutionDone === "1" ? "Yes" : report.resolutionDone === "0" ? "No" : "—"} />
                             </TableRow>
                         </TableBody>
                     </Table>
@@ -113,12 +84,8 @@ export function ServiceReportView({ report }: { report: ServiceVisitReport }) {
 
             {/* ── 2. Remarks ───────────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<CheckCircle2 className="h-4 w-4" />}>
-                    Remarks
-                </SectionTitle>
-                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">
-                    {report.remarks || "—"}
-                </div>
+                <SectionTitle icon={<CheckCircle2 className="h-4 w-4" />}>Remarks</SectionTitle>
+                <div className="rounded-lg border px-4 py-3 bg-muted/10 text-sm text-foreground whitespace-pre-wrap">{report.remarks || "—"}</div>
             </div>
 
             {/* ── 3. Photos — side by side ────────────────────────────────── */}
@@ -126,17 +93,13 @@ export function ServiceReportView({ report }: { report: ServiceVisitReport }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Left: Photo after resolution */}
                     <div>
-                        <SectionTitle icon={<ImageIcon className="h-4 w-4" />}>
-                            Photo After Resolution
-                        </SectionTitle>
+                        <SectionTitle icon={<ImageIcon className="h-4 w-4" />}>Photo After Resolution</SectionTitle>
                         <AttachmentList photos={report.resolvedPhoto} />
                     </div>
 
                     {/* Right: Customer-signed visit report */}
                     <div>
-                        <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                            Customer-Signed Visit Report
-                        </SectionTitle>
+                        <SectionTitle icon={<FileText className="h-4 w-4" />}>Customer-Signed Visit Report</SectionTitle>
                         <AttachmentList photos={report.signedPhoto} />
                     </div>
                 </div>

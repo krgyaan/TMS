@@ -1,14 +1,8 @@
-import { useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
-import { Plus } from 'lucide-react';
-import { TeamsContent, type TeamsContentHandle } from './TeamsContent';
+import { useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Plus } from "lucide-react";
+import { TeamsContent, type TeamsContentHandle } from "./TeamsContent";
 
 type TeamsDrawerProps = {
     open: boolean;

@@ -1,10 +1,4 @@
-import {
-    BadRequestException,
-    ForbiddenException,
-    Inject,
-    Injectable,
-    NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -19,10 +13,7 @@ import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
-import {
-    OperationNotificationService,
-    type SubmitTlApprovalDto,
-} from "@/modules/operations/operation-notification.service";
+import { OperationNotificationService, type SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
 import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
@@ -61,11 +52,7 @@ export class WoApprovalService {
     ) {
         const outcome = await this.db.transaction(async tx => {
             // Serialize with payment completion, which also locks this row FOR UPDATE.
-            const [wo] = await tx
-                .select()
-                .from(vendorWorkOrders)
-                .where(eq(vendorWorkOrders.id, id))
-                .for("update");
+            const [wo] = await tx.select().from(vendorWorkOrders).where(eq(vendorWorkOrders.id, id)).for("update");
             if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
             if (approve) {
@@ -77,16 +64,10 @@ export class WoApprovalService {
                 }
                 const approvedTdsPercentage = Number(tdsPercentage);
 
-                const items = await tx
-                    .select()
-                    .from(vendorWorkOrderItems)
-                    .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+                const items = await tx.select().from(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
 
                 const subtotal = items.reduce((acc, item) => acc + Number(item.taxableAmount), 0);
-                const charges = await tx
-                    .select()
-                    .from(orderExtraCharges)
-                    .where(eq(orderExtraCharges.vendorWorkOrderId, id));
+                const charges = await tx.select().from(orderExtraCharges).where(eq(orderExtraCharges.vendorWorkOrderId, id));
                 const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
                 const grandTotal = items.reduce((acc, item) => acc + Number(item.totalAmount), 0) + chargesTotal;
                 const tdsAmt = (subtotal * approvedTdsPercentage) / 100;
@@ -97,9 +78,7 @@ export class WoApprovalService {
                 // TDS-only corrections remain allowed.
                 const additions = normalizeVendorAdditions(vendorAdditions);
                 if ((additions.emails.length > 0 || additions.numbers.length > 0) && wo.vendorCopySentAt != null) {
-                    throw new BadRequestException(
-                        "Recipients are locked once the Work Order copy has been sent"
-                    );
+                    throw new BadRequestException("Recipients are locked once the Work Order copy has been sent");
                 }
                 const emailStore = mergeAccountEmails(readRecipientStore(wo.vendorSendEmails), additions.emails);
                 const numberStore = mergeAccountNumbers(readRecipientStore(wo.vendorSendNumbers), additions.numbers);
@@ -158,21 +137,12 @@ export class WoApprovalService {
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
-                .where(
-                    and(
-                        eq(paymentRequests.vendorWorkOrderId, id),
-                        eq(paymentRequests.status, "payment_done")
-                    )
-                )
+                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
             if (paid) {
                 throw new BadRequestException("Cannot reject this Work Order after a payment has been marked done.");
             }
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
-                .limit(1);
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.vendorWorkOrderId, id)).limit(1);
             if (invoice) {
                 throw new BadRequestException("Cannot reject this Work Order after an invoice has been received.");
             }
@@ -195,10 +165,7 @@ export class WoApprovalService {
                 .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
                 .returning({ id: paymentRequests.id });
 
-            const rejectItems = await tx
-                .select()
-                .from(vendorWorkOrderItems)
-                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+            const rejectItems = await tx.select().from(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
             const rejectGrandTotal = rejectItems.reduce((acc, item) => acc + Number(item.totalAmount), 0);
 
             return { kind: "rejected" as const, wo, updated, rejectedCount, rejectGrandTotal };
@@ -238,9 +205,7 @@ export class WoApprovalService {
                 })
                 .catch(err => this.logger.warn(`WhatsApp VWO approval notification failed: ${err}`));
 
-            this.vendorDispatch
-                ?.sendCopy("vwo", id, userId)
-                .catch(err => this.logger.warn(`Vendor VWO copy dispatch failed for VWO #${id}: ${err}`));
+            this.vendorDispatch?.sendCopy("vwo", id, userId).catch(err => this.logger.warn(`Vendor VWO copy dispatch failed for VWO #${id}: ${err}`));
 
             if (wo.projectId && this.cashFlowService) {
                 await this.cashFlowService
@@ -282,26 +247,17 @@ export class WoApprovalService {
         return outcome.updated;
     }
 
-    async submitTlApproval(
-        id: number,
-        body: SubmitTlApprovalDto,
-        user?: ValidatedUser
-    ) {
+    async submitTlApproval(id: number, body: SubmitTlApprovalDto, user?: ValidatedUser) {
         if (!user) {
-            throw new ForbiddenException(
-                "Authentication is required for TL approval"
-            );
+            throw new ForbiddenException("Authentication is required for TL approval");
         }
 
         const tlStatus = Number(body?.tlStatus);
         if (tlStatus !== 1 && tlStatus !== 2 && tlStatus !== 3) {
-            throw new BadRequestException(
-                "tlStatus must be 1 (Approve), 2 (Reject), or 3 (Edit Requested)"
-            );
+            throw new BadRequestException("tlStatus must be 1 (Approve), 2 (Reject), or 3 (Edit Requested)");
         }
 
-        const rawComment =
-            typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
+        const rawComment = typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
         const rejectionFields = Array.isArray(body?.rejectionFields)
             ? body.rejectionFields
                   .map(f => ({
@@ -318,36 +274,24 @@ export class WoApprovalService {
                       label: String(f?.label ?? f?.field ?? "").trim(),
                       oldValue: String(f?.oldValue ?? "").trim(),
                       newValue: String(f?.newValue ?? "").trim(),
-                      ...(typeof f?.remark === "string" && f.remark.trim()
-                          ? { remark: f.remark.trim() }
-                          : {}),
+                      ...(typeof f?.remark === "string" && f.remark.trim() ? { remark: f.remark.trim() } : {}),
                   }))
                   .filter(f => f.field && f.newValue)
             : [];
 
         if (tlStatus === 2 && !rawComment && rejectionFields.length === 0) {
-            throw new BadRequestException(
-                "Rejection reason (tlComment or per-field rejection remarks) is required when rejecting a Work Order"
-            );
+            throw new BadRequestException("Rejection reason (tlComment or per-field rejection remarks) is required when rejecting a Work Order");
         }
         if (tlStatus === 3 && !rawComment && editFields.length === 0) {
-            throw new BadRequestException(
-                "At least one requested field change (editFields) or edit remark is required when requesting an edit on a Work Order"
-            );
+            throw new BadRequestException("At least one requested field change (editFields) or edit remark is required when requesting an edit on a Work Order");
         }
 
         const comment =
             tlStatus === 2 && rejectionFields.length > 0
-                ? [
-                      ...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`),
-                      ...(rawComment ? [`Note: ${rawComment}`] : []),
-                  ].join(" | ")
+                ? [...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`), ...(rawComment ? [`Note: ${rawComment}`] : [])].join(" | ")
                 : tlStatus === 3 && editFields.length > 0
                   ? [
-                        ...editFields.map(
-                            f =>
-                                `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`
-                        ),
+                        ...editFields.map(f => `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`),
                         ...(rawComment ? [`Note: ${rawComment}`] : []),
                     ].join(" | ")
                   : rawComment;
@@ -363,9 +307,7 @@ export class WoApprovalService {
         }
 
         if (wo.woApproved === true) {
-            throw new BadRequestException(
-                "Cannot change TL approval after Accounts has already approved the Work Order"
-            );
+            throw new BadRequestException("Cannot change TL approval after Accounts has already approved the Work Order");
         }
 
         // Resolve creatorTeamId: COALESCE(creator.primary_team_id, creator.team, wo.team)
@@ -382,14 +324,8 @@ export class WoApprovalService {
                 .where(eq(users.id, wo.woRaisedBy))
                 .limit(1);
 
-            creatorTeamId =
-                creator?.primaryTeamId != null
-                    ? Number(creator.primaryTeamId)
-                    : creator?.team != null
-                      ? Number(creator.team)
-                      : creatorTeamId;
-            raiserRoleId =
-                creator?.roleId != null ? Number(creator.roleId) : null;
+            creatorTeamId = creator?.primaryTeamId != null ? Number(creator.primaryTeamId) : creator?.team != null ? Number(creator.team) : creatorTeamId;
+            raiserRoleId = creator?.roleId != null ? Number(creator.roleId) : null;
         }
 
         const decision = evaluateStage1Approval(
@@ -410,28 +346,15 @@ export class WoApprovalService {
             throw new ForbiddenException(decision.message);
         }
 
-        const items = await this.db
-            .select()
-            .from(vendorWorkOrderItems)
-            .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
-        const itemsGrandTotal = items.reduce(
-            (acc, item) => acc + Number(item.totalAmount),
-            0
-        );
-        const charges = await this.db
-            .select()
-            .from(orderExtraCharges)
-            .where(eq(orderExtraCharges.vendorWorkOrderId, id));
-        const chargesTotal = charges.reduce(
-            (sum, c) => sum + Number(c.totalAmount ?? 0),
-            0
-        );
+        const items = await this.db.select().from(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
+        const itemsGrandTotal = items.reduce((acc, item) => acc + Number(item.totalAmount), 0);
+        const charges = await this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.vendorWorkOrderId, id));
+        const chargesTotal = charges.reduce((sum, c) => sum + Number(c.totalAmount ?? 0), 0);
         const grandTotal = itemsGrandTotal + chargesTotal;
 
         // Only rewrite recipients when the TL actually sent a choice; a re-approval
         // without the picker must keep the saved recipients instead of clearing them.
-        const vendorRecipients =
-            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
+        const vendorRecipients = tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
         const now = new Date();
 
         if (tlStatus === 1) {
@@ -461,10 +384,7 @@ export class WoApprovalService {
                               },
                           }
                         : {}),
-                    ...(wo.woApproved === false &&
-                    (wo.tlStatus === 2 || wo.tlStatus === 3)
-                        ? { woApproved: null, woApprovalRemark: null }
-                        : {}),
+                    ...(wo.woApproved === false && (wo.tlStatus === 2 || wo.tlStatus === 3) ? { woApproved: null, woApprovalRemark: null } : {}),
                     updatedAt: now,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -485,11 +405,7 @@ export class WoApprovalService {
                     createdBy: wo.woRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp VWO TL approval notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp VWO TL approval notification failed: ${err}`));
 
             this.logger.info(`VWO #${id} approved by TL/Admin user #${user.id}`);
             return updated;
@@ -509,9 +425,7 @@ export class WoApprovalService {
                     tlFeedback,
                     vendorSendEmails: emptyRecipientStore(),
                     vendorSendNumbers: emptyRecipientStore(),
-                    ...(wo.woApproved === false && wo.tlStatus === 2
-                        ? { woApproved: null, woApprovalRemark: null }
-                        : {}),
+                    ...(wo.woApproved === false && wo.tlStatus === 2 ? { woApproved: null, woApprovalRemark: null } : {}),
                     updatedAt: now,
                 })
                 .where(eq(vendorWorkOrders.id, id))
@@ -531,15 +445,9 @@ export class WoApprovalService {
                     createdBy: wo.woRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp VWO TL edit-request notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp VWO TL edit-request notification failed: ${err}`));
 
-            this.logger.info(
-                `VWO #${id} edit requested by TL/Admin user #${user.id}: ${comment}`
-            );
+            this.logger.info(`VWO #${id} edit requested by TL/Admin user #${user.id}: ${comment}`);
             return updated;
         } else {
             const tlFeedback = {
@@ -571,12 +479,7 @@ export class WoApprovalService {
                     rejectionReason: comment || "VWO Rejected by Team Leader",
                     updatedAt: now,
                 })
-                .where(
-                    and(
-                        eq(paymentRequests.vendorWorkOrderId, id),
-                        eq(paymentRequests.status, "po_approval_pending")
-                    )
-                );
+                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
 
             this.notifications
                 .notifyVwoTlDecision({
@@ -592,15 +495,9 @@ export class WoApprovalService {
                     createdBy: wo.woRaisedBy ?? null,
                     teamId: creatorTeamId,
                 })
-                .catch(err =>
-                    this.logger.warn(
-                        `WhatsApp VWO TL rejection notification failed: ${err}`
-                    )
-                );
+                .catch(err => this.logger.warn(`WhatsApp VWO TL rejection notification failed: ${err}`));
 
-            this.logger.info(
-                `VWO #${id} rejected by TL/Admin user #${user.id}: ${comment}`
-            );
+            this.logger.info(`VWO #${id} rejected by TL/Admin user #${user.id}: ${comment}`);
             return updated;
         }
     }

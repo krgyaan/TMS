@@ -83,12 +83,7 @@ export default function UserPermissionsPage() {
                 </CardAction>
             </CardHeader>
             <CardContent>
-                <UserPermissionsForm
-                    userId={userId}
-                    allPermissions={allPermissions}
-                    userPermissionsData={userPermissionsData}
-                    rolePermissions={rolePermissions}
-                />
+                <UserPermissionsForm userId={userId} allPermissions={allPermissions} userPermissionsData={userPermissionsData} rolePermissions={rolePermissions} />
             </CardContent>
         </Card>
     );

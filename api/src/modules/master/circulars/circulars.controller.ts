@@ -1,23 +1,23 @@
-import { CurrentUser } from '@/decorators/current-user.decorator';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { existsSync, unlinkSync } from 'fs';
-import { join, resolve } from 'path';
-import { z } from 'zod';
-import { MasterWriteGuard } from '@/modules/master/common/master-write.guard';
-import { CircularsService } from './circulars.service';
+import { CurrentUser } from "@/decorators/current-user.decorator";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, UseGuards } from "@nestjs/common";
+import { existsSync, unlinkSync } from "fs";
+import { join, resolve } from "path";
+import { z } from "zod";
+import { MasterWriteGuard } from "@/modules/master/common/master-write.guard";
+import { CircularsService } from "./circulars.service";
 
 const CreateCircularSchema = z.object({
-    title: z.string().min(1, 'Title is required').max(255, 'Title too long'),
-    valid_from: z.string().min(1, 'Valid from date is required'),
-    expires_on: z.string().min(1, 'Expires on date is required'),
-    status: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(true),
-    file: z.string().min(1, 'Circular file is required'),
+    title: z.string().min(1, "Title is required").max(255, "Title too long"),
+    valid_from: z.string().min(1, "Valid from date is required"),
+    expires_on: z.string().min(1, "Expires on date is required"),
+    status: z.preprocess(val => val === "true" || val === true, z.boolean()).default(true),
+    file: z.string().min(1, "Circular file is required"),
 });
 
 const UpdateCircularSchema = CreateCircularSchema.partial();
 
-@Controller('circular')
+@Controller("circular")
 @UseGuards(MasterWriteGuard)
 export class CircularsController {
     constructor(private readonly service: CircularsService) {}
@@ -27,14 +27,13 @@ export class CircularsController {
         return this.service.findAll();
     }
 
-    @Get('active')
+    @Get("active")
     async listActive() {
         return this.service.findActive();
     }
 
-    @Get(':id')
-    async getById(@Param('id', ParseIntPipe) id: number) {
-
+    @Get(":id")
+    async getById(@Param("id", ParseIntPipe) id: number) {
         const circular = await this.service.findById(id);
         if (!circular) {
             throw new NotFoundException(`Circular with ID ${id} not found`);
@@ -43,10 +42,7 @@ export class CircularsController {
     }
 
     @Post()
-    async create(
-        @Body() body: unknown,
-        @CurrentUser() user: ValidatedUser,
-    ) {
+    async create(@Body() body: unknown, @CurrentUser() user: ValidatedUser) {
         const parsed = CreateCircularSchema.parse(body);
 
         return this.service.create({
@@ -59,11 +55,8 @@ export class CircularsController {
         });
     }
 
-    @Patch(':id')
-    async update(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() body: unknown,
-    ) {
+    @Patch(":id")
+    async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const circular = await this.service.findById(id);
         if (!circular) {
             throw new NotFoundException(`Circular with ID ${id} not found`);
@@ -85,9 +78,9 @@ export class CircularsController {
         return this.service.update(id, payload);
     }
 
-    @Delete(':id')
+    @Delete(":id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    async delete(@Param('id', ParseIntPipe) id: number) {
+    async delete(@Param("id", ParseIntPipe) id: number) {
         const circular = await this.service.findById(id);
         if (!circular) {
             throw new NotFoundException(`Circular with ID ${id} not found`);
@@ -101,9 +94,7 @@ export class CircularsController {
 
     private deleteFileOnDisk(filePath: string) {
         try {
-            const fullPath = filePath.startsWith('/')
-                ? resolve(filePath)
-                : resolve(join(process.cwd(), 'uploads', filePath));
+            const fullPath = filePath.startsWith("/") ? resolve(filePath) : resolve(join(process.cwd(), "uploads", filePath));
             if (existsSync(fullPath)) {
                 unlinkSync(fullPath);
             }

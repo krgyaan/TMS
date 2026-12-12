@@ -1,66 +1,61 @@
-import { useEffect, useMemo } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type SubmitHandler, useForm, useFieldArray } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { NumberInput } from '@/components/form/NumberInput';
-import { SelectField } from '@/components/form/SelectField';
-import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { FileUploader } from '@/components/file-upload';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ArrowLeft, Plus, Trash2, Save, AlertCircle } from 'lucide-react';
-import { paths } from '@/app/routes/paths';
-import { useCreateInfoSheet, useUpdateInfoSheet, useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { handleInfoSheetFormErrors } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.errors';
-import type { TenderInfoWithNames } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
-import {
-    yesNoOptions,
-    commercialEvaluationOptions,
-    pbgFormOptions,
-    pbgDurationOptions,
-} from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
-import { useDnbStatusOptions } from '@/hooks/useSelectOptions';
-import { useLeadEnquiry } from '@/hooks/api/useLeadEnquiry';
-import type { EnquiryContact } from '@/modules/crm/lead-enquiry/helpers/lead-enquiry.type';
-import type { TenderInfoSheetFormValues, TenderInfoSheetResponse, SaveTenderInfoSheetDto } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
-import { TenderView } from '@/modules/tendering/tenders/components/TenderView';
-import { TenderInformationFormSchema } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.schema';
-import { mapResponseToForm, mapFormToPayload, toSeedAmount } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.mappers';
+import { useEffect, useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type SubmitHandler, useForm, useFieldArray } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { NumberInput } from "@/components/form/NumberInput";
+import { SelectField } from "@/components/form/SelectField";
+import { MultiSelectField } from "@/components/form/MultiSelectField";
+import { FileUploader } from "@/components/file-upload";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ArrowLeft, Plus, Trash2, Save, AlertCircle } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { useCreateInfoSheet, useUpdateInfoSheet, useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { handleInfoSheetFormErrors } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.errors";
+import type { TenderInfoWithNames } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
+import { yesNoOptions, commercialEvaluationOptions, pbgFormOptions, pbgDurationOptions } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types";
+import { useDnbStatusOptions } from "@/hooks/useSelectOptions";
+import { useLeadEnquiry } from "@/hooks/api/useLeadEnquiry";
+import type { EnquiryContact } from "@/modules/crm/lead-enquiry/helpers/lead-enquiry.type";
+import type { TenderInfoSheetFormValues, TenderInfoSheetResponse, SaveTenderInfoSheetDto } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types";
+import { TenderView } from "@/modules/tendering/tenders/components/TenderView";
+import { TenderInformationFormSchema } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.schema";
+import { mapResponseToForm, mapFormToPayload, toSeedAmount } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.mappers";
 
 interface EnquiryInfoSheetFormProps {
     tenderId: number;
     tender?: TenderInfoWithNames | null;
     initialData?: TenderInfoSheetResponse | null;
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     isTenderLoading?: boolean;
     isInfoSheetLoading?: boolean;
 }
 
-const mapEnquiryContactsToClients = (contacts?: EnquiryContact[] | null): TenderInfoSheetFormValues['clients'] => {
+const mapEnquiryContactsToClients = (contacts?: EnquiryContact[] | null): TenderInfoSheetFormValues["clients"] => {
     if (!contacts?.length) return [];
 
     return contacts
-        .filter((contact) => contact.name?.trim())
-        .map((contact) => ({
+        .filter(contact => contact.name?.trim())
+        .map(contact => ({
             clientName: contact.name.trim(),
-            clientDesignation: contact.designation ?? '',
-            clientMobile: contact.phone ?? '',
-            clientEmail: contact.email ?? '',
+            clientDesignation: contact.designation ?? "",
+            clientMobile: contact.phone ?? "",
+            clientEmail: contact.email ?? "",
         }));
 };
 
 const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSheetFormValues => {
     const defaults = {
-        teRecommendation: 'YES' as const,
+        teRecommendation: "YES" as const,
         teRejectionReason: null,
-        teRejectionRemarks: '',
+        teRejectionRemarks: "",
         teRejectionProof: [] as string[],
 
         processingFeeRequired: undefined,
@@ -76,11 +71,11 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         emdAmount: toSeedAmount(tender?.emd),
 
         tenderValue: toSeedAmount(tender?.gstValues),
-        oemExperience: null as 'YES' | 'NO' | null,
+        oemExperience: null as "YES" | "NO" | null,
 
         bidValidityDays: undefined,
         commercialEvaluation: undefined,
-        mafRequired: 'NO' as const,
+        mafRequired: "NO" as const,
         reverseAuctionApplicable: undefined,
 
         paymentTermsSupply: undefined,
@@ -95,7 +90,7 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         pbgPercentage: undefined,
         pbgDurationMonths: undefined,
 
-        sdRequired: 'NO' as 'YES' | 'NO',
+        sdRequired: "NO" as "YES" | "NO",
         sdForm: undefined as string[] | undefined,
         securityDepositPercentage: undefined,
         sdDurationMonths: undefined,
@@ -104,9 +99,9 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         ldPercentagePerWeek: undefined,
         maxLdPercentage: undefined,
 
-        physicalDocsRequired: 'NO' as 'YES' | 'NO',
+        physicalDocsRequired: "NO" as "YES" | "NO",
         physicalDocType: undefined,
-        physicalDocsDeadline: '',
+        physicalDocsDeadline: "",
 
         techEligibilityAgeYears: undefined,
 
@@ -114,7 +109,7 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         orderValue1: undefined,
         orderValue2: undefined,
         orderValue3: undefined,
-        customEligibilityCriteria: '',
+        customEligibilityCriteria: "",
 
         technicalWorkOrders: [] as string[],
         commercialDocuments: [] as string[],
@@ -128,29 +123,29 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
         netWorthCriteria: undefined,
         netWorthValue: undefined,
 
-        courierAddress: '',
-        courierName: '',
-        courierPhone: '',
-        courierAddressLine1: '',
-        courierAddressLine2: '',
-        courierCity: '',
-        courierState: '',
-        courierPincode: '',
+        courierAddress: "",
+        courierName: "",
+        courierPhone: "",
+        courierAddressLine1: "",
+        courierAddressLine2: "",
+        courierCity: "",
+        courierState: "",
+        courierPincode: "",
 
-        clientDetailsPresent: 'YES' as 'YES' | 'NO',
-        customerInContact: 'YES' as 'YES' | 'NO',
-        courierDetailsPresent: 'NO' as 'YES' | 'NO',
+        clientDetailsPresent: "YES" as "YES" | "NO",
+        customerInContact: "YES" as "YES" | "NO",
+        courierDetailsPresent: "NO" as "YES" | "NO",
 
         clients: [
             {
-                clientName: '',
-                clientDesignation: '',
-                clientMobile: '',
-                clientEmail: '',
+                clientName: "",
+                clientDesignation: "",
+                clientMobile: "",
+                clientEmail: "",
             },
         ],
 
-        teRemark: '',
+        teRemark: "",
     };
     return defaults;
 };
@@ -159,10 +154,10 @@ const buildEnquiryDefaults = (tender?: TenderInfoWithNames | null): TenderInfoSh
 const applyEnquiryHiddenDefaults = (payload: SaveTenderInfoSheetDto): SaveTenderInfoSheetDto => {
     return {
         ...payload,
-        processingFeeRequired: payload.processingFeeRequired ?? 'NO',
-        tenderFeeRequired: payload.tenderFeeRequired ?? 'NO',
-        emdRequired: payload.emdRequired ?? 'NO',
-        oemExperience: payload.oemExperience ?? 'NO',
+        processingFeeRequired: payload.processingFeeRequired ?? "NO",
+        tenderFeeRequired: payload.tenderFeeRequired ?? "NO",
+        emdRequired: payload.emdRequired ?? "NO",
+        oemExperience: payload.oemExperience ?? "NO",
         bidValidityDays: null,
         workValueType: null,
         orderValue1: null,
@@ -183,14 +178,7 @@ const applyEnquiryHiddenDefaults = (payload: SaveTenderInfoSheetDto): SaveTender
     };
 };
 
-export function EnquiryInfoSheetForm({
-    tenderId,
-    tender,
-    initialData,
-    mode,
-    isTenderLoading,
-    isInfoSheetLoading,
-}: EnquiryInfoSheetFormProps) {
+export function EnquiryInfoSheetForm({ tenderId, tender, initialData, mode, isTenderLoading, isInfoSheetLoading }: EnquiryInfoSheetFormProps) {
     const navigate = useNavigate();
     const { data: infoSheet } = useInfoSheet(tenderId);
     const rejectionReasonOptions = useDnbStatusOptions();
@@ -198,13 +186,11 @@ export function EnquiryInfoSheetForm({
     const { data: enquiry, isLoading: isEnquiryLoading } = useLeadEnquiry(enquiryId);
 
     const initialFormValues = useMemo(() => {
-        const base = mode === 'create'
-            ? buildEnquiryDefaults(tender)
-            : mapResponseToForm(initialData ?? null, tender);
+        const base = mode === "create" ? buildEnquiryDefaults(tender) : mapResponseToForm(initialData ?? null, tender);
 
         // Prefill Client Details from the contacts captured on the enquiry when
         // the info sheet has no saved clients of its own.
-        const hasSavedClient = base.clients.some((client) => client.clientName?.trim());
+        const hasSavedClient = base.clients.some(client => client.clientName?.trim());
         if (hasSavedClient) return base;
 
         const enquiryClients = mapEnquiryContactsToClients(enquiry?.contacts);
@@ -223,51 +209,55 @@ export function EnquiryInfoSheetForm({
     // Courier fields are hidden on the enquiry form, but the schema requires a
     // presence answer — keep a safe value for older rows that saved null.
     useEffect(() => {
-        if (!form.getValues('courierDetailsPresent')) {
-            form.setValue('courierDetailsPresent', 'NO', { shouldValidate: false });
+        if (!form.getValues("courierDetailsPresent")) {
+            form.setValue("courierDetailsPresent", "NO", { shouldValidate: false });
         }
     }, [form, initialFormValues]);
 
-    const { fields: clientFields, append: appendClient, remove: removeClient } = useFieldArray({
+    const {
+        fields: clientFields,
+        append: appendClient,
+        remove: removeClient,
+    } = useFieldArray({
         control: form.control,
-        name: 'clients',
+        name: "clients",
     });
 
     // Watch for conditional fields
-    const teRecommendation = form.watch('teRecommendation');
-    const pbgRequired = form.watch('pbgRequired');
-    const ldRequired = form.watch('ldRequired');
-    const deliveryTimeInstallationInclusive = form.watch('deliveryTimeInstallationInclusive');
+    const teRecommendation = form.watch("teRecommendation");
+    const pbgRequired = form.watch("pbgRequired");
+    const ldRequired = form.watch("ldRequired");
+    const deliveryTimeInstallationInclusive = form.watch("deliveryTimeInstallationInclusive");
 
-    const isRecommended = teRecommendation !== 'NO';
-    const teRejectionProof = form.watch('teRejectionProof');
+    const isRecommended = teRecommendation !== "NO";
+    const teRejectionProof = form.watch("teRejectionProof");
 
     // Clear rejection fields when switching to YES
     useEffect(() => {
         if (isRecommended) {
-            form.setValue('teRejectionReason', undefined, { shouldValidate: false });
-            form.setValue('teRejectionRemarks', undefined, { shouldValidate: false });
-            form.setValue('teRejectionProof', [], { shouldValidate: false });
+            form.setValue("teRejectionReason", undefined, { shouldValidate: false });
+            form.setValue("teRejectionRemarks", undefined, { shouldValidate: false });
+            form.setValue("teRejectionProof", [], { shouldValidate: false });
         }
     }, [isRecommended, form]);
 
     // Clear deliveryTimeInstallation when inclusive is true
     useEffect(() => {
         if (deliveryTimeInstallationInclusive) {
-            form.setValue('deliveryTimeInstallation', undefined, { shouldValidate: false });
+            form.setValue("deliveryTimeInstallation", undefined, { shouldValidate: false });
         }
     }, [deliveryTimeInstallationInclusive, form]);
 
-    const isLoading = isTenderLoading || (mode === 'edit' && isInfoSheetLoading) || (mode === 'create' && enquiryId != null && isEnquiryLoading);
+    const isLoading = isTenderLoading || (mode === "edit" && isInfoSheetLoading) || (mode === "create" && enquiryId != null && isEnquiryLoading);
     const createInfoSheet = useCreateInfoSheet();
     const updateInfoSheet = useUpdateInfoSheet();
     const isSubmitting = createInfoSheet.isPending || updateInfoSheet.isPending;
 
-    const handleSubmit: SubmitHandler<TenderInfoSheetFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<TenderInfoSheetFormValues> = async values => {
         try {
             const payload = applyEnquiryHiddenDefaults(mapFormToPayload(values));
 
-            if (mode === 'create') {
+            if (mode === "create") {
                 await createInfoSheet.mutateAsync({ tenderId, data: payload });
             } else {
                 await updateInfoSheet.mutateAsync({ tenderId, data: payload });
@@ -275,7 +265,7 @@ export function EnquiryInfoSheetForm({
 
             navigate(paths.tendering.tenders);
         } catch (error) {
-            console.error('Enquiry info sheet submission error:', error);
+            console.error("Enquiry info sheet submission error:", error);
         }
     };
 
@@ -298,17 +288,14 @@ export function EnquiryInfoSheetForm({
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            {mode === 'create' ? 'Create' : 'Edit'} Enquiry Information
-                        </CardTitle>
+                        <CardTitle>{mode === "create" ? "Create" : "Edit"} Enquiry Information</CardTitle>
                         <CardDescription className="mt-2">
                             {tender ? (
                                 <>
-                                    <span className="font-medium">{tender.tenderName}</span>{' '}
-                                    • Tender No: {tender.tenderNo}
+                                    <span className="font-medium">{tender.tenderName}</span> • Tender No: {tender.tenderNo}
                                 </>
                             ) : (
-                                'Linked tender details'
+                                "Linked tender details"
                             )}
                         </CardDescription>
                     </div>
@@ -323,21 +310,17 @@ export function EnquiryInfoSheetForm({
             <CardContent>
                 <Accordion type="single" collapsible className="w-full">
                     <AccordionItem value="tender-details">
-                        <AccordionTrigger className="text-lg font-semibold bg-accent p-4 rounded-md cursor-pointer">
-                            Tender Basic Details
-                        </AccordionTrigger>
+                        <AccordionTrigger className="text-lg font-semibold bg-accent p-4 rounded-md cursor-pointer">Tender Basic Details</AccordionTrigger>
                         <AccordionContent>
                             <TenderView tender={tender as TenderInfoWithNames} />
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
 
-                {infoSheet && mode === 'create' && (
+                {infoSheet && mode === "create" && (
                     <Alert className="mb-6">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            This enquiry already has an info sheet — editing below.
-                        </AlertDescription>
+                        <AlertDescription>This enquiry already has an info sheet — editing below.</AlertDescription>
                     </Alert>
                 )}
 
@@ -370,12 +353,8 @@ export function EnquiryInfoSheetForm({
                                         />
                                     </div>
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="teRejectionRemarks"
-                                            label="Rejection Remarks *"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="teRejectionRemarks" label="Rejection Remarks *">
+                                            {field => (
                                                 <textarea
                                                     className="border-input placeholder:text-muted-foreground h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                                                     placeholder="Enter rejection remarks..."
@@ -389,8 +368,8 @@ export function EnquiryInfoSheetForm({
                                         <FileUploader
                                             context="tender-rejection-proof"
                                             value={teRejectionProof}
-                                            onChange={(paths) =>
-                                                form.setValue('teRejectionProof', paths, {
+                                            onChange={paths =>
+                                                form.setValue("teRejectionProof", paths, {
                                                     shouldValidate: true,
                                                 })
                                             }
@@ -406,18 +385,12 @@ export function EnquiryInfoSheetForm({
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     {/* Approx Enquiry Value */}
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="tenderValue"
-                                            label="Approx Enquiry Value (GST Inclusive)"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="tenderValue" label="Approx Enquiry Value (GST Inclusive)">
+                                            {field => (
                                                 <NumberInput
                                                     step={0.01}
                                                     placeholder="0.00"
-                                                    value={
-                                                        typeof field.value === 'number' ? field.value : null
-                                                    }
+                                                    value={typeof field.value === "number" ? field.value : null}
                                                     onChange={field.onChange}
                                                 />
                                             )}
@@ -430,7 +403,7 @@ export function EnquiryInfoSheetForm({
                                             control={form.control}
                                             name="commercialEvaluation"
                                             label="Commercial Evaluation"
-                                            options={commercialEvaluationOptions.map((option) => ({
+                                            options={commercialEvaluationOptions.map(option => ({
                                                 value: String(option.value),
                                                 label: option.label,
                                             }))}
@@ -451,19 +424,13 @@ export function EnquiryInfoSheetForm({
 
                                     {/* Delivery Time Supply */}
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="deliveryTimeSupply"
-                                            label="Delivery Time (Supply/Total) - Days"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="deliveryTimeSupply" label="Delivery Time (Supply/Total) - Days">
+                                            {field => (
                                                 <NumberInput
                                                     step={1}
                                                     placeholder="Enter number of days"
-                                                    value={
-                                                        typeof field.value === 'number' ? field.value : null
-                                                    }
-                                                    onChange={(value) => {
+                                                    value={typeof field.value === "number" ? field.value : null}
+                                                    onChange={value => {
                                                         field.onChange(value === 0 ? null : value);
                                                     }}
                                                 />
@@ -473,22 +440,11 @@ export function EnquiryInfoSheetForm({
 
                                     {/* Delivery Time Installation */}
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="deliveryTimeInstallationInclusive"
-                                            label="Delivery Time for Installation"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="deliveryTimeInstallationInclusive" label="Delivery Time for Installation">
+                                            {field => (
                                                 <div className="flex items-center space-x-2 h-10">
-                                                    <Checkbox
-                                                        id="enq-deliveryTimeInstallationInclusive"
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                    />
-                                                    <label
-                                                        htmlFor="enq-deliveryTimeInstallationInclusive"
-                                                        className="text-sm font-medium cursor-pointer"
-                                                    >
+                                                    <Checkbox id="enq-deliveryTimeInstallationInclusive" checked={field.value} onCheckedChange={field.onChange} />
+                                                    <label htmlFor="enq-deliveryTimeInstallationInclusive" className="text-sm font-medium cursor-pointer">
                                                         Inclusive in Supply/Total time
                                                     </label>
                                                 </div>
@@ -497,19 +453,13 @@ export function EnquiryInfoSheetForm({
                                     </div>
                                     {!deliveryTimeInstallationInclusive && (
                                         <div>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name="deliveryTimeInstallation"
-                                                label="Installation Days (if not inclusive)"
-                                            >
-                                                {(field) => (
+                                            <FieldWrapper control={form.control} name="deliveryTimeInstallation" label="Installation Days (if not inclusive)">
+                                                {field => (
                                                     <NumberInput
                                                         step={1}
                                                         placeholder="Enter number of days"
-                                                        value={
-                                                            typeof field.value === 'number' ? field.value : null
-                                                        }
-                                                        onChange={(value) => {
+                                                        value={typeof field.value === "number" ? field.value : null}
+                                                        onChange={value => {
                                                             field.onChange(value === 0 ? null : value);
                                                         }}
                                                     />
@@ -520,20 +470,14 @@ export function EnquiryInfoSheetForm({
 
                                     {/* Payment Terms Supply */}
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="paymentTermsSupply"
-                                            label="Payment Terms on Supply (%)"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="paymentTermsSupply" label="Payment Terms on Supply (%)">
+                                            {field => (
                                                 <NumberInput
                                                     step={0.01}
                                                     min={0}
                                                     max={100}
                                                     placeholder="Enter percentage (0-100)"
-                                                    value={
-                                                        typeof field.value === 'number' ? field.value : null
-                                                    }
+                                                    value={typeof field.value === "number" ? field.value : null}
                                                     onChange={field.onChange}
                                                 />
                                             )}
@@ -542,20 +486,14 @@ export function EnquiryInfoSheetForm({
 
                                     {/* Payment Terms Installation */}
                                     <div>
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="paymentTermsInstallation"
-                                            label="Payment Terms on Installation (%)"
-                                        >
-                                            {(field) => (
+                                        <FieldWrapper control={form.control} name="paymentTermsInstallation" label="Payment Terms on Installation (%)">
+                                            {field => (
                                                 <NumberInput
                                                     step={0.01}
                                                     min={0}
                                                     max={100}
                                                     placeholder="Enter percentage (0-100)"
-                                                    value={
-                                                        typeof field.value === 'number' ? field.value : null
-                                                    }
+                                                    value={typeof field.value === "number" ? field.value : null}
                                                     onChange={field.onChange}
                                                 />
                                             )}
@@ -564,22 +502,16 @@ export function EnquiryInfoSheetForm({
 
                                     {/* PBG */}
                                     <div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="pbgRequired"
-                                            label="PBG Required"
-                                            options={yesNoOptions}
-                                            placeholder="Select option"
-                                        />
+                                        <SelectField control={form.control} name="pbgRequired" label="PBG Required" options={yesNoOptions} placeholder="Select option" />
                                     </div>
-                                    {pbgRequired === 'YES' && (
+                                    {pbgRequired === "YES" && (
                                         <>
                                             <div>
                                                 <MultiSelectField
                                                     control={form.control}
                                                     name="pbgForm"
                                                     label="PBG (in form of)"
-                                                    options={pbgFormOptions.map((option) => ({
+                                                    options={pbgFormOptions.map(option => ({
                                                         value: String(option.value),
                                                         label: option.label,
                                                     }))}
@@ -587,22 +519,14 @@ export function EnquiryInfoSheetForm({
                                                 />
                                             </div>
                                             <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="pbgPercentage"
-                                                    label="PBG %age"
-                                                >
-                                                    {(field) => (
+                                                <FieldWrapper control={form.control} name="pbgPercentage" label="PBG %age">
+                                                    {field => (
                                                         <NumberInput
                                                             step={0.01}
                                                             min={0}
                                                             max={100}
                                                             placeholder="Enter percentage (0-100)"
-                                                            value={
-                                                                typeof field.value === 'number'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
+                                                            value={typeof field.value === "number" ? field.value : null}
                                                             onChange={field.onChange}
                                                         />
                                                     )}
@@ -613,7 +537,7 @@ export function EnquiryInfoSheetForm({
                                                     control={form.control}
                                                     name="pbgDurationMonths"
                                                     label="PBG Duration (Months)"
-                                                    options={pbgDurationOptions.map((option) => ({
+                                                    options={pbgDurationOptions.map(option => ({
                                                         value: String(option.value),
                                                         label: option.label,
                                                     }))}
@@ -625,55 +549,33 @@ export function EnquiryInfoSheetForm({
 
                                     {/* LD */}
                                     <div>
-                                        <SelectField
-                                            control={form.control}
-                                            name="ldRequired"
-                                            label="LD Applicable"
-                                            options={yesNoOptions}
-                                            placeholder="Select option"
-                                        />
+                                        <SelectField control={form.control} name="ldRequired" label="LD Applicable" options={yesNoOptions} placeholder="Select option" />
                                     </div>
-                                    {ldRequired === 'YES' && (
+                                    {ldRequired === "YES" && (
                                         <>
                                             <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="ldPercentagePerWeek"
-                                                    label="LD/PRS Percentage (per week)"
-                                                >
-                                                    {(field) => (
+                                                <FieldWrapper control={form.control} name="ldPercentagePerWeek" label="LD/PRS Percentage (per week)">
+                                                    {field => (
                                                         <NumberInput
                                                             step={0.01}
                                                             min={0}
                                                             max={5}
                                                             placeholder="Enter percentage (0-5)"
-                                                            value={
-                                                                typeof field.value === 'number'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
+                                                            value={typeof field.value === "number" ? field.value : null}
                                                             onChange={field.onChange}
                                                         />
                                                     )}
                                                 </FieldWrapper>
                                             </div>
                                             <div>
-                                                <FieldWrapper
-                                                    control={form.control}
-                                                    name="maxLdPercentage"
-                                                    label="Maximum LD Percentage"
-                                                >
-                                                    {(field) => (
+                                                <FieldWrapper control={form.control} name="maxLdPercentage" label="Maximum LD Percentage">
+                                                    {field => (
                                                         <NumberInput
                                                             step={0.01}
                                                             min={0}
                                                             max={100}
                                                             placeholder="Enter percentage (0-100)"
-                                                            value={
-                                                                typeof field.value === 'number'
-                                                                    ? field.value
-                                                                    : null
-                                                            }
+                                                            value={typeof field.value === "number" ? field.value : null}
                                                             onChange={field.onChange}
                                                         />
                                                     )}
@@ -681,15 +583,12 @@ export function EnquiryInfoSheetForm({
                                             </div>
                                         </>
                                     )}
-
                                 </div>
                             )}
 
                             {/* Client Details */}
                             <div className="space-y-4 mt-6">
-                                <h4 className="font-medium text-sm text-primary border-b pb-2">
-                                    Client Details
-                                </h4>
+                                <h4 className="font-medium text-sm text-primary border-b pb-2">Client Details</h4>
                                 <div className="flex justify-between items-center">
                                     <div className="flex align-center">
                                         <div className="p-3">
@@ -718,10 +617,10 @@ export function EnquiryInfoSheetForm({
                                             size="sm"
                                             onClick={() =>
                                                 appendClient({
-                                                    clientName: '',
-                                                    clientDesignation: '',
-                                                    clientMobile: '',
-                                                    clientEmail: '',
+                                                    clientName: "",
+                                                    clientDesignation: "",
+                                                    clientMobile: "",
+                                                    clientEmail: "",
                                                 })
                                             }
                                         >
@@ -731,56 +630,23 @@ export function EnquiryInfoSheetForm({
                                 </div>
 
                                 {clientFields.map((field, index) => (
-                                    <div
-                                        key={field.id}
-                                        className="p-4 border rounded-lg space-y-4 bg-muted/20"
-                                    >
+                                    <div key={field.id} className="p-4 border rounded-lg space-y-4 bg-muted/20">
                                         <div className="flex items-center justify-between">
-                                            <h5 className="font-medium text-sm">
-                                                Client {index + 1}
-                                            </h5>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => removeClient(index)}
-                                            >
+                                            <h5 className="font-medium text-sm">Client {index + 1}</h5>
+                                            <Button type="button" variant="ghost" size="sm" onClick={() => removeClient(index)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.clientName`}
-                                                label="Name"
-                                            >
-                                                {(f) => <Input placeholder="Enter name" {...f} />}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.clientName`} label="Name">
+                                                {f => <Input placeholder="Enter name" {...f} />}
                                             </FieldWrapper>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.clientEmail`}
-                                                label="Email"
-                                            >
-                                                {(f) => (
-                                                    <Input
-                                                        type="email"
-                                                        placeholder="Enter email"
-                                                        {...f}
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.clientEmail`} label="Email">
+                                                {f => <Input type="email" placeholder="Enter email" {...f} />}
                                             </FieldWrapper>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`clients.${index}.clientMobile`}
-                                                label="Mobile No."
-                                            >
-                                                {(f) => (
-                                                    <Input
-                                                        placeholder="Enter phone number(s), separated by comma"
-                                                        {...f}
-                                                    />
-                                                )}
+                                            <FieldWrapper control={form.control} name={`clients.${index}.clientMobile`} label="Mobile No.">
+                                                {f => <Input placeholder="Enter phone number(s), separated by comma" {...f} />}
                                             </FieldWrapper>
                                         </div>
                                     </div>
@@ -789,12 +655,8 @@ export function EnquiryInfoSheetForm({
 
                             {/* TE Final Remark */}
                             <div className="space-y-4 mt-6">
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="teRemark"
-                                    label="TE Final Remark"
-                                >
-                                    {(field) => (
+                                <FieldWrapper control={form.control} name="teRemark" label="TE Final Remark">
+                                    {field => (
                                         <textarea
                                             className="border-input placeholder:text-muted-foreground h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                                             placeholder="Enter final remarks..."
@@ -808,32 +670,22 @@ export function EnquiryInfoSheetForm({
 
                         {/* Submit Buttons */}
                         <div className="flex items-center justify-end gap-2 pt-6 border-t mt-6">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => form.reset(initialFormValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => form.reset(initialFormValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>
                                 {isSubmitting ? (
                                     <>
                                         <span className="animate-spin mr-2">⏳</span>
-                                        {mode === 'create' ? 'Creating...' : 'Updating...'}
+                                        {mode === "create" ? "Creating..." : "Updating..."}
                                     </>
                                 ) : (
                                     <>
                                         <Save className="mr-2 h-4 w-4" />
-                                        {mode === 'create' ? 'Create' : 'Update'} Enquiry Information
+                                        {mode === "create" ? "Create" : "Update"} Enquiry Information
                                     </>
                                 )}
                             </Button>

@@ -32,9 +32,7 @@ interface DetailItemProps {
 
 const DetailItem: React.FC<DetailItemProps> = ({ icon, label, value }) => (
     <div className="flex items-start gap-3 py-3">
-        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-muted flex items-center justify-center">
-            {icon}
-        </div>
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-muted flex items-center justify-center">{icon}</div>
         <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-muted-foreground">{label}</p>
             <div className="mt-1 text-sm font-semibold">{value}</div>
@@ -45,7 +43,7 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon, label, value }) => (
 // Loading Skeleton
 const DetailSkeleton: React.FC = () => (
     <div className="space-y-4">
-        {[1, 2, 3, 4, 5].map((i) => (
+        {[1, 2, 3, 4, 5].map(i => (
             <div key={i} className="flex items-start gap-3 py-3">
                 <Skeleton className="w-10 h-10 rounded-lg" />
                 <div className="flex-1 space-y-2">
@@ -132,10 +130,7 @@ const ChecklistView: React.FC = () => {
                 </Button>
 
                 {canUpdate("accounts.checklists") && (
-                    <Button
-                        size="sm"
-                        onClick={() => navigate(`/accounts/checklists/${checklist.id}/edit`)}
-                    >
+                    <Button size="sm" onClick={() => navigate(`/accounts/checklists/${checklist.id}/edit`)}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                     </Button>
@@ -150,9 +145,7 @@ const ChecklistView: React.FC = () => {
                             <CardTitle className="text-xl">{checklist.taskName}</CardTitle>
                             <CardDescription className="mt-1">Checklist Task Details</CardDescription>
                         </div>
-                        <Badge className={frequencyColors[checklist.frequency] || ""}>
-                            {checklist.frequency}
-                        </Badge>
+                        <Badge className={frequencyColors[checklist.frequency] || ""}>{checklist.frequency}</Badge>
                     </div>
                 </CardHeader>
 
@@ -167,11 +160,7 @@ const ChecklistView: React.FC = () => {
                             value={
                                 <div className="flex items-center gap-2">
                                     <span>{checklist.frequency}</span>
-                                    {getFrequencyConditionText() && (
-                                        <span className="text-muted-foreground">
-                                            ({getFrequencyConditionText()})
-                                        </span>
-                                    )}
+                                    {getFrequencyConditionText() && <span className="text-muted-foreground">({getFrequencyConditionText()})</span>}
                                 </div>
                             }
                         />
@@ -183,13 +172,7 @@ const ChecklistView: React.FC = () => {
                             icon={<FileText className="h-5 w-5 text-muted-foreground" />}
                             label="Description"
                             value={
-                                <p className="text-sm leading-relaxed">
-                                    {checklist.description || (
-                                        <span className="text-muted-foreground italic">
-                                            No description provided
-                                        </span>
-                                    )}
-                                </p>
+                                <p className="text-sm leading-relaxed">{checklist.description || <span className="text-muted-foreground italic">No description provided</span>}</p>
                             }
                         />
 
@@ -202,19 +185,11 @@ const ChecklistView: React.FC = () => {
                             value={
                                 <div className="flex items-center gap-2">
                                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                                        <span className="text-xs font-semibold text-primary">
-                                            {checklist.responsibleUserName?.[0]?.toUpperCase() || "?"}
-                                        </span>
+                                        <span className="text-xs font-semibold text-primary">{checklist.responsibleUserName?.[0]?.toUpperCase() || "?"}</span>
                                     </div>
                                     <div>
-                                        <p className="font-medium">
-                                            {checklist.responsibleUserName || "Not assigned"}
-                                        </p>
-                                        {checklist.responsibleUserEmail && (
-                                            <p className="text-xs text-muted-foreground">
-                                                {checklist.responsibleUserEmail}
-                                            </p>
-                                        )}
+                                        <p className="font-medium">{checklist.responsibleUserName || "Not assigned"}</p>
+                                        {checklist.responsibleUserEmail && <p className="text-xs text-muted-foreground">{checklist.responsibleUserEmail}</p>}
                                     </div>
                                 </div>
                             }
@@ -229,19 +204,11 @@ const ChecklistView: React.FC = () => {
                             value={
                                 <div className="flex items-center gap-2">
                                     <div className="w-8 h-8 rounded-full bg-secondary/50 flex items-center justify-center">
-                                        <span className="text-xs font-semibold">
-                                            {checklist.accountableUserName?.[0]?.toUpperCase() || "?"}
-                                        </span>
+                                        <span className="text-xs font-semibold">{checklist.accountableUserName?.[0]?.toUpperCase() || "?"}</span>
                                     </div>
                                     <div>
-                                        <p className="font-medium">
-                                            {checklist.accountableUserName || "Not assigned"}
-                                        </p>
-                                        {checklist.accountableUserEmail && (
-                                            <p className="text-xs text-muted-foreground">
-                                                {checklist.accountableUserEmail}
-                                            </p>
-                                        )}
+                                        <p className="font-medium">{checklist.accountableUserName || "Not assigned"}</p>
+                                        {checklist.accountableUserEmail && <p className="text-xs text-muted-foreground">{checklist.accountableUserEmail}</p>}
                                     </div>
                                 </div>
                             }
@@ -257,15 +224,11 @@ const ChecklistView: React.FC = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <p className="text-xs text-muted-foreground">Created</p>
-                                        <p className="font-medium">
-                                            {format(new Date(checklist.createdAt), "dd MMM yyyy, hh:mm a")}
-                                        </p>
+                                        <p className="font-medium">{format(new Date(checklist.createdAt), "dd MMM yyyy, hh:mm a")}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">Last Updated</p>
-                                        <p className="font-medium">
-                                            {format(new Date(checklist.updatedAt), "dd MMM yyyy, hh:mm a")}
-                                        </p>
+                                        <p className="font-medium">{format(new Date(checklist.updatedAt), "dd MMM yyyy, hh:mm a")}</p>
                                     </div>
                                 </div>
                             }

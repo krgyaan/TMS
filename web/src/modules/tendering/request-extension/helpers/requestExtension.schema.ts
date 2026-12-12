@@ -1,10 +1,10 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const ClientSchema = z.object({
-  org: z.string().min(1, 'Organization is required'),
-  name: z.string().min(1, 'Name is required'),
-  email: z.email('Invalid email address'),
-  phone: z.string().optional(),
+    org: z.string().min(1, "Organization is required"),
+    name: z.string().min(1, "Name is required"),
+    email: z.email("Invalid email address"),
+    phone: z.string().optional(),
 });
 
 export const RequestExtensionFormSchema = z.object({

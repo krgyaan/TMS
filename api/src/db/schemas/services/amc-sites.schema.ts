@@ -12,9 +12,7 @@ export const amcSites = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("amc_sites_amc_id_foreign").on(table.amcId),
-    ]
+    table => [index("amc_sites_amc_id_foreign").on(table.amcId)]
 );
 
 export type AmcSite = typeof amcSites.$inferSelect;

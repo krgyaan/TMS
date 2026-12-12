@@ -70,16 +70,7 @@ export interface ProjectInventoryItem {
     remainingQty: number;
 }
 
-export type SaleInvoiceStatus =
-    | "oe_request"
-    | "draft"
-    | "changes_requested"
-    | "approved"
-    | "invoiced"
-    | "credit_note"
-    | "payment_received"
-    | "completed"
-    | "rejected";
+export type SaleInvoiceStatus = "oe_request" | "draft" | "changes_requested" | "approved" | "invoiced" | "credit_note" | "payment_received" | "completed" | "rejected";
 
 export interface SaleInvoiceRow {
     id: number;

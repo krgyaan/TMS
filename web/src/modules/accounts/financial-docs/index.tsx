@@ -21,19 +21,13 @@ const rowSelection: RowSelectionOptions = {
 };
 
 const index = () => {
-    const { data, loading } = useFetchJson<IRow>(
-        "https://www.ag-grid.com/example-assets/space-mission-data.json",
-    );
+    const { data, loading } = useFetchJson<IRow>("https://www.ag-grid.com/example-assets/space-mission-data.json");
 
     const [colDefs] = useState<ColDef[]>([
         { field: "mission", width: 150 },
         { field: "location", width: 225 },
         dateCol("date"),
-        currencyCol(
-            "price",
-            { locale: "en-IN", currency: "INR", maximumFractionDigits: 0 },
-            { width: 130 },
-        ),
+        currencyCol("price", { locale: "en-IN", currency: "INR", maximumFractionDigits: 0 }, { width: 130 }),
         booleanIconCol("successful", { width: 120 }),
         { field: "rocket" },
     ]);
@@ -57,11 +51,11 @@ const index = () => {
                     enablePagination={true}
                     enableRowSelection={true}
                     selectionType="multiple"
-                    onSelectionChanged={(rows) => console.log("Row Selected!", rows)}
+                    onSelectionChanged={rows => console.log("Row Selected!", rows)}
                 />
             </CardContent>
         </Card>
     );
 };
 
-export default index
+export default index;

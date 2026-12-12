@@ -1,14 +1,14 @@
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import { DemandDraftActionForm } from './components/DemandDraftActionForm';
-import { useDDActionFormData, useDDFollowupData } from '@/hooks/api/useDemandDrafts';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { DemandDraftActionForm } from "./components/DemandDraftActionForm";
+import { useDDActionFormData, useDDFollowupData } from "@/hooks/api/useDemandDrafts";
+import { formatINR } from "@/hooks/useINRFormatter";
 
-const STORAGE_KEY = 'dd_action_data';
+const STORAGE_KEY = "dd_action_data";
 
 interface StoredData {
     action: number;
@@ -50,7 +50,7 @@ export default function DemandDraftActionPage() {
                 if (Date.now() - parsed.timestamp < 3600000) return parsed;
             }
         } catch (e) {
-            console.error('Error reading stored data:', e);
+            console.error("Error reading stored data:", e);
         }
         return null;
     };
@@ -147,50 +147,57 @@ export default function DemandDraftActionPage() {
                     tenderId={actionFormData?.tenderId ?? null}
                     linkedCheque={actionFormData?.linkedCheque ?? null}
                     formHistory={{
-                        accountsForm: actionFormData ? {
-                            ddReq: actionFormData.status === 'ACCOUNTS_FORM_REJECTED' ? 'Rejected' :
-                                   (actionFormData.action ?? 0) >= 1 ? 'Accepted' : undefined,
-                            reasonReq: actionFormData.status === 'ACCOUNTS_FORM_REJECTED' ? actionFormData.rejectionReason ?? undefined : undefined,
-                            ddNo: actionFormData.ddNo ?? undefined,
-                            ddDate: actionFormData.ddDate ? new Date(actionFormData.ddDate).toISOString() : undefined,
-                            reqNo: actionFormData.reqNo ?? undefined,
-                            remarks: actionFormData.ddRemarks ?? undefined,
-                            softCopy: actionFormData.ddCopyPath ? actionFormData.ddCopyPath.split(',').filter(Boolean) : undefined,
-                            courierOrg: actionFormData.courierDetails?.toOrg ?? actionFormData.courierAddressJson?.org ?? undefined,
-                            courierName: actionFormData.courierAddressJson?.name ?? undefined,
-                            courierPhone: actionFormData.courierAddressJson?.phone ?? undefined,
-                            courierAddrLine1: actionFormData.courierAddressJson?.line1 ?? undefined,
-                            courierAddrLine2: actionFormData.courierAddressJson?.line2 ?? undefined,
-                            courierCity: actionFormData.courierAddressJson?.city ?? undefined,
-                            courierState: actionFormData.courierAddressJson?.state ?? undefined,
-                            courierPincode: actionFormData.courierAddressJson?.pincode ?? undefined,
-                            empFrom: actionFormData.courierAddressJson?.empFrom != null ? String(actionFormData.courierAddressJson.empFrom) : undefined,
-                            delDate: actionFormData.courierAddressJson?.delDate ?? undefined,
-                            urgency: actionFormData.courierAddressJson?.urgency != null ? String(actionFormData.courierAddressJson.urgency) : undefined,
-                        } : undefined,
-                        initiateFollowup: followupData ? {
-                            organisationName: followupData.organisationName ?? undefined,
-                            contacts: followupData.contacts ?? [],
-                            followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
-                            frequency: followupData.frequency ?? undefined,
-                        } : undefined,
-                        returnedCourier: actionFormData ? {
-                            docketNo: actionFormData.docketNo ?? undefined,
-                            docketSlip: actionFormData.docketSlip ?? undefined,
-                        } : undefined,
-                        returnedBankTransfer: actionFormData ? {
-                            transferDate: actionFormData.utr ? undefined : undefined,
-                            utr: actionFormData.utr ?? undefined,
-                        } : undefined,
-                        settled: actionFormData?.action !== undefined && actionFormData.action >= 5 ? {
-                        } : undefined,
-                        requestCancellation: actionFormData?.action !== undefined && actionFormData.action >= 6 ? {
-                        } : undefined,
-                        cancellationConfirmation: actionFormData ? {
-                            cancellationDate: (actionFormData as any).creditDate ?? undefined,
-                            cancellationAmount: (actionFormData as any).creditAmount ?? undefined,
-                            cancellationReferenceNo: (actionFormData as any).referenceNo ?? undefined,
-                        } : undefined,
+                        accountsForm: actionFormData
+                            ? {
+                                  ddReq: actionFormData.status === "ACCOUNTS_FORM_REJECTED" ? "Rejected" : (actionFormData.action ?? 0) >= 1 ? "Accepted" : undefined,
+                                  reasonReq: actionFormData.status === "ACCOUNTS_FORM_REJECTED" ? (actionFormData.rejectionReason ?? undefined) : undefined,
+                                  ddNo: actionFormData.ddNo ?? undefined,
+                                  ddDate: actionFormData.ddDate ? new Date(actionFormData.ddDate).toISOString() : undefined,
+                                  reqNo: actionFormData.reqNo ?? undefined,
+                                  remarks: actionFormData.ddRemarks ?? undefined,
+                                  softCopy: actionFormData.ddCopyPath ? actionFormData.ddCopyPath.split(",").filter(Boolean) : undefined,
+                                  courierOrg: actionFormData.courierDetails?.toOrg ?? actionFormData.courierAddressJson?.org ?? undefined,
+                                  courierName: actionFormData.courierAddressJson?.name ?? undefined,
+                                  courierPhone: actionFormData.courierAddressJson?.phone ?? undefined,
+                                  courierAddrLine1: actionFormData.courierAddressJson?.line1 ?? undefined,
+                                  courierAddrLine2: actionFormData.courierAddressJson?.line2 ?? undefined,
+                                  courierCity: actionFormData.courierAddressJson?.city ?? undefined,
+                                  courierState: actionFormData.courierAddressJson?.state ?? undefined,
+                                  courierPincode: actionFormData.courierAddressJson?.pincode ?? undefined,
+                                  empFrom: actionFormData.courierAddressJson?.empFrom != null ? String(actionFormData.courierAddressJson.empFrom) : undefined,
+                                  delDate: actionFormData.courierAddressJson?.delDate ?? undefined,
+                                  urgency: actionFormData.courierAddressJson?.urgency != null ? String(actionFormData.courierAddressJson.urgency) : undefined,
+                              }
+                            : undefined,
+                        initiateFollowup: followupData
+                            ? {
+                                  organisationName: followupData.organisationName ?? undefined,
+                                  contacts: followupData.contacts ?? [],
+                                  followupStartDate: followupData.followupStartDate ? new Date(followupData.followupStartDate).toISOString() : undefined,
+                                  frequency: followupData.frequency ?? undefined,
+                              }
+                            : undefined,
+                        returnedCourier: actionFormData
+                            ? {
+                                  docketNo: actionFormData.docketNo ?? undefined,
+                                  docketSlip: actionFormData.docketSlip ?? undefined,
+                              }
+                            : undefined,
+                        returnedBankTransfer: actionFormData
+                            ? {
+                                  transferDate: actionFormData.utr ? undefined : undefined,
+                                  utr: actionFormData.utr ?? undefined,
+                              }
+                            : undefined,
+                        settled: actionFormData?.action !== undefined && actionFormData.action >= 5 ? {} : undefined,
+                        requestCancellation: actionFormData?.action !== undefined && actionFormData.action >= 6 ? {} : undefined,
+                        cancellationConfirmation: actionFormData
+                            ? {
+                                  cancellationDate: (actionFormData as any).creditDate ?? undefined,
+                                  cancellationAmount: (actionFormData as any).creditAmount ?? undefined,
+                                  cancellationReferenceNo: (actionFormData as any).referenceNo ?? undefined,
+                              }
+                            : undefined,
                     }}
                 />
             </CardContent>

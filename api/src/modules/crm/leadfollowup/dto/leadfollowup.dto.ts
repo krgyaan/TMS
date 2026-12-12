@@ -1,9 +1,9 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // ─── Contact Schema (used in Call/Visit) ──────────────────────────────────────
 
 export const ContactSchema = z.object({
-    name: z.string().min(1, { message: 'Contact name is required' }),
+    name: z.string().min(1, { message: "Contact name is required" }),
     designation: z.string().optional().nullable(),
     phone: z.string().optional().nullable(),
     email: z.string().email().optional().nullable(),
@@ -12,10 +12,10 @@ export const ContactSchema = z.object({
 // ─── Mail Follow-up ───────────────────────────────────────────────────────────
 
 export const MailFollowupSchema = z.object({
-    type: z.literal('mail'),
-    body: z.string().min(1, { message: 'Mail body is required' }),
-    subject: z.string().min(1, { message: 'Subject is required' }),
-    frequency: z.enum(['daily', 'weekly', 'monthly', 'custom']),
+    type: z.literal("mail"),
+    body: z.string().min(1, { message: "Mail body is required" }),
+    subject: z.string().min(1, { message: "Subject is required" }),
+    frequency: z.enum(["daily", "weekly", "monthly", "custom"]),
     attachments: z.array(z.string()).default([]),
     nextFollowupDate: z.string().optional().nullable(),
 });
@@ -23,8 +23,8 @@ export const MailFollowupSchema = z.object({
 // ─── Call Follow-up ───────────────────────────────────────────────────────────
 
 export const CallFollowupSchema = z.object({
-    type: z.literal('call'),
-    body: z.string().min(1, { message: 'Points discussed is required' }),
+    type: z.literal("call"),
+    body: z.string().min(1, { message: "Points discussed is required" }),
     veResponsibility: z.string().optional().nullable(),
     contacts: z.array(ContactSchema).default([]),
     nextFollowupDate: z.string().optional().nullable(),
@@ -33,8 +33,8 @@ export const CallFollowupSchema = z.object({
 // ─── Visit Follow-up ──────────────────────────────────────────────────────────
 
 export const VisitFollowupSchema = z.object({
-    type: z.literal('visit'),
-    body: z.string().min(1, { message: 'Points discussed is required' }),
+    type: z.literal("visit"),
+    body: z.string().min(1, { message: "Points discussed is required" }),
     veResponsibility: z.string().optional().nullable(),
     contacts: z.array(ContactSchema).default([]),
     nextFollowupDate: z.string().optional().nullable(),
@@ -43,7 +43,7 @@ export const VisitFollowupSchema = z.object({
 // ─── Letter Follow-up ─────────────────────────────────────────────────────────
 
 export const LetterFollowupSchema = z.object({
-    type: z.literal('letter'),
+    type: z.literal("letter"),
     courierId: z.number().int().positive().optional(),
     // Courier fields (used when creating a new courier request)
     toOrg: z.string().optional(),
@@ -61,8 +61,8 @@ export const LetterFollowupSchema = z.object({
 // ─── WhatsApp Follow-up ───────────────────────────────────────────────────────
 
 export const WhatsappFollowupSchema = z.object({
-    type: z.literal('whatsapp'),
-    body: z.string().min(1, { message: 'Please enter what you sent' }),
+    type: z.literal("whatsapp"),
+    body: z.string().min(1, { message: "Please enter what you sent" }),
     attachments: z.array(z.string()).default([]),
     nextFollowupDate: z.string().optional().nullable(),
 });
@@ -70,27 +70,20 @@ export const WhatsappFollowupSchema = z.object({
 // ─── Union Schema (discriminated by type) ─────────────────────────────────────
 
 export const CreateFollowupSchema = z
-    .discriminatedUnion('type', [
-        MailFollowupSchema,
-        CallFollowupSchema,
-        VisitFollowupSchema,
-        LetterFollowupSchema,
-        WhatsappFollowupSchema,
-    ])
+    .discriminatedUnion("type", [MailFollowupSchema, CallFollowupSchema, VisitFollowupSchema, LetterFollowupSchema, WhatsappFollowupSchema])
     .superRefine((data, ctx) => {
-        if (data.type !== 'letter' || data.courierId) return;
+        if (data.type !== "letter" || data.courierId) return;
 
-        const addIssue = (path: string, message: string) =>
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [path] });
+        const addIssue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [path] });
 
-        if (!data.toOrg) addIssue('toOrg', 'Organization name is required');
-        if (!data.toName) addIssue('toName', 'Recipient name is required');
-        if (!data.toAddr) addIssue('toAddr', 'Address is required');
-        if (!data.toPin) addIssue('toPin', 'Pin code is required');
-        if (!data.toMobile) addIssue('toMobile', 'Mobile number is required');
-        if (!data.empFrom) addIssue('empFrom', 'Please select an employee');
-        if (!data.delDate) addIssue('delDate', 'Expected delivery date is required');
-        if (!data.urgency) addIssue('urgency', 'Please select urgency');
+        if (!data.toOrg) addIssue("toOrg", "Organization name is required");
+        if (!data.toName) addIssue("toName", "Recipient name is required");
+        if (!data.toAddr) addIssue("toAddr", "Address is required");
+        if (!data.toPin) addIssue("toPin", "Pin code is required");
+        if (!data.toMobile) addIssue("toMobile", "Mobile number is required");
+        if (!data.empFrom) addIssue("empFrom", "Please select an employee");
+        if (!data.delDate) addIssue("delDate", "Expected delivery date is required");
+        if (!data.urgency) addIssue("urgency", "Please select urgency");
     });
 
 export type ContactDto = z.infer<typeof ContactSchema>;

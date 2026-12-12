@@ -27,7 +27,7 @@ export default function RaShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["ra-management"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -35,23 +35,34 @@ export default function RaShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map((s) => s.id))), [tenderSteps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map(s => s.id))), [tenderSteps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
     const renderSectionContent = (stepId: string) => {
         if (!tenderIdNum) return null;
         switch (stepId) {
-            case "tender-details": return <TenderDetailsSection tenderId={tenderIdNum} />;
-            case "physical-docs":  return <PhysicalDocsSection tenderId={tenderIdNum} />;
-            case "rfq":            return <RfqSection tenderId={tenderIdNum} />;
-            case "emd-fees":       return <EmdTenderFeeSection tenderId={tenderIdNum} />;
-            case "checklist":      return <DocumentChecklistSection tenderId={tenderIdNum} />;
-            case "costing":        return <CostingSheetSection tenderId={tenderIdNum} />;
-            case "bid":            return <BidSubmissionSection tenderId={tenderIdNum} />;
-            case "tq-management":  return <TqTenderSection tenderId={tenderIdNum} />;
-            case "ra-management":  return <RaSection tenderId={tenderIdNum} />;
-            case "result":         return <TenderResultSection tenderId={tenderIdNum} />;
-            default: return null;
+            case "tender-details":
+                return <TenderDetailsSection tenderId={tenderIdNum} />;
+            case "physical-docs":
+                return <PhysicalDocsSection tenderId={tenderIdNum} />;
+            case "rfq":
+                return <RfqSection tenderId={tenderIdNum} />;
+            case "emd-fees":
+                return <EmdTenderFeeSection tenderId={tenderIdNum} />;
+            case "checklist":
+                return <DocumentChecklistSection tenderId={tenderIdNum} />;
+            case "costing":
+                return <CostingSheetSection tenderId={tenderIdNum} />;
+            case "bid":
+                return <BidSubmissionSection tenderId={tenderIdNum} />;
+            case "tq-management":
+                return <TqTenderSection tenderId={tenderIdNum} />;
+            case "ra-management":
+                return <RaSection tenderId={tenderIdNum} />;
+            case "result":
+                return <TenderResultSection tenderId={tenderIdNum} />;
+            default:
+                return null;
         }
     };
 
@@ -77,8 +88,11 @@ export default function RaShowPage() {
     }
 
     return (
-        <TenderStepsPageLayout tenderId={tenderIdNum}
-            steps={tenderSteps.filter(s => ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id))}
+        <TenderStepsPageLayout
+            tenderId={tenderIdNum}
+            steps={tenderSteps.filter(s =>
+                ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id)
+            )}
             expandedSections={expandedSections}
             onToggleSection={toggleSection}
             onExpandAll={expandAll}

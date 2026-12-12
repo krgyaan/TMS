@@ -1,9 +1,9 @@
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useEffect, useMemo, useState } from 'react';
-import { mockDashboardData, mockUsers } from '../helpers/dashboard.constants';
-import { Calendar } from '@/components/ui/calendar';
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useEffect, useMemo, useState } from "react";
+import { mockDashboardData, mockUsers } from "../helpers/dashboard.constants";
+import { Calendar } from "@/components/ui/calendar";
 
 const DashboardCalendar = () => {
     const [dashboardData, setDashboardData] = useState(mockDashboardData);
@@ -79,7 +79,6 @@ const DashboardCalendar = () => {
         return events.filter(event => selectedUser === "all" || event.user === selectedUser);
     }, [dashboardData, teamColors, selectedUser]);
 
-
     return (
         <Card className="col-span-1 md:col-span-2">
             <CardHeader>
@@ -144,18 +143,15 @@ const DashboardCalendar = () => {
                         </TabsContent>
 
                         <TabsContent value="week">
-                            <div className="text-center py-8 text-muted-foreground">
-                                Week view implementation would go here
-                            </div>
+                            <div className="text-center py-8 text-muted-foreground">Week view implementation would go here</div>
                         </TabsContent>
 
-                        <TabsContent value="list">
-                        </TabsContent>
+                        <TabsContent value="list"></TabsContent>
                     </Tabs>
                 </div>
             </CardContent>
         </Card>
-    )
-}
+    );
+};
 
-export default DashboardCalendar
+export default DashboardCalendar;

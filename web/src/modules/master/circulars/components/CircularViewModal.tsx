@@ -5,7 +5,6 @@ import { Separator } from "@/components/ui/separator";
 import type { Circular } from "@/types/api.types";
 import { User, FileText, Download, ExternalLink, ShieldCheck, ShieldAlert } from "lucide-react";
 
-
 type CircularViewModalProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -50,7 +49,10 @@ export const CircularViewModal = ({ open, onOpenChange, circular }: CircularView
                         <div className="space-y-1 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <DialogTitle className="text-xl font-semibold tracking-tight">{circular.title}</DialogTitle>
-                                <Badge variant={circular.status ? "default" : "secondary"} className={circular.status ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border-emerald-200" : "bg-muted text-muted-foreground"}>
+                                <Badge
+                                    variant={circular.status ? "default" : "secondary"}
+                                    className={circular.status ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border-emerald-200" : "bg-muted text-muted-foreground"}
+                                >
                                     {circular.status ? "Active Notice" : "Inactive"}
                                 </Badge>
                             </div>
@@ -75,22 +77,14 @@ export const CircularViewModal = ({ open, onOpenChange, circular }: CircularView
                             <FileText className="h-4 w-4 text-muted-foreground" />
                             Document Preview
                         </h4>
-                        
+
                         {isPdf ? (
                             <div className="border rounded-xl overflow-hidden shadow-inner bg-muted/40 h-[350px]">
-                                <iframe 
-                                    src={`${fileUrl}#toolbar=0`} 
-                                    className="w-full h-full" 
-                                    title={circular.title}
-                                />
+                                <iframe src={`${fileUrl}#toolbar=0`} className="w-full h-full" title={circular.title} />
                             </div>
                         ) : isImage ? (
                             <div className="border rounded-xl overflow-hidden shadow-inner bg-muted/10 p-2 flex items-center justify-center max-h-[350px]">
-                                <img 
-                                    src={fileUrl} 
-                                    alt={circular.title} 
-                                    className="max-w-full max-h-[330px] object-contain rounded-lg shadow-sm"
-                                />
+                                <img src={fileUrl} alt={circular.title} className="max-w-full max-h-[330px] object-contain rounded-lg shadow-sm" />
                             </div>
                         ) : (
                             <div className="border border-dashed rounded-xl p-8 flex flex-col items-center justify-center bg-muted/20 text-center">

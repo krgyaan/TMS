@@ -32,12 +32,7 @@ export default function EditImprestPage() {
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription>
                         {error instanceof Error ? error.message : "Imprest not found or failed to load."}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="ml-4"
-                            onClick={() => navigate(isAccountsSection ? paths.accounts.imprests : paths.shared.imprest)}
-                        >
+                        <Button variant="outline" size="sm" className="ml-4" onClick={() => navigate(isAccountsSection ? paths.accounts.imprests : paths.shared.imprest)}>
                             <ArrowLeft className="h-4 w-4 mr-1" />
                             Back to List
                         </Button>

@@ -1,21 +1,21 @@
-import type { ColDef } from 'ag-grid-community';
-import { dateCol } from '@/components/data-grid';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { ProjectRfqListRow, ProjectRfqStatus } from './projectRfqListRow';
+import type { ColDef } from "ag-grid-community";
+import { dateCol } from "@/components/data-grid";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { ProjectRfqListRow, ProjectRfqStatus } from "./projectRfqListRow";
 
 const STATUS_LABEL: Record<ProjectRfqStatus, string> = {
-    awaiting: 'Awaiting',
-    responded: 'Responded',
-    overdue: 'Overdue',
+    awaiting: "Awaiting",
+    responded: "Responded",
+    overdue: "Overdue",
 };
 
-const STATUS_VARIANT: Record<ProjectRfqStatus, 'secondary' | 'success' | 'destructive'> = {
-    awaiting: 'secondary',
-    responded: 'success',
-    overdue: 'destructive',
+const STATUS_VARIANT: Record<ProjectRfqStatus, "secondary" | "success" | "destructive"> = {
+    awaiting: "secondary",
+    responded: "success",
+    overdue: "destructive",
 };
 
 interface BuildProjectRfqColumnsOptions {
@@ -34,113 +34,104 @@ interface BuildProjectRfqColumnsOptions {
  * vendor, status and row actions. Ops RFQs have no timer, so that column
  * is intentionally absent.
  */
-export function buildProjectRfqColumns({
-    actions,
-    showProject = true,
-    defaultSortable = true,
-}: BuildProjectRfqColumnsOptions): ColDef<ProjectRfqListRow>[] {
+export function buildProjectRfqColumns({ actions, showProject = true, defaultSortable = true }: BuildProjectRfqColumnsOptions): ColDef<ProjectRfqListRow>[] {
     const columns: ColDef<ProjectRfqListRow>[] = [];
 
     if (showProject) {
         columns.push({
-            headerName: 'Project Details',
-            colId: 'projectName',
-            field: 'projectName',
+            headerName: "Project Details",
+            colId: "projectName",
+            field: "projectName",
             minWidth: 240,
             width: 250,
             sortable: defaultSortable,
             filter: true,
-            valueGetter: params => params.data?.projectName ?? '—',
+            valueGetter: params => params.data?.projectName ?? "—",
             cellRenderer: (params: { data?: ProjectRfqListRow }) => {
                 const row = params.data;
                 if (!row) return null;
 
-                return <span className="text-xs">{row.projectName || '—'}</span>;
+                return <span className="text-xs">{row.projectName || "—"}</span>;
             },
         });
     }
 
     columns.push(
         {
-            headerName: 'Requirements',
-            colId: 'requirement',
-            field: 'requirement',
+            headerName: "Requirements",
+            colId: "requirement",
+            field: "requirement",
             minWidth: 240,
             flex: 1,
             sortable: false,
             filter: true,
-            valueGetter: params => params.data?.requirement || '—',
+            valueGetter: params => params.data?.requirement || "—",
             cellRenderer: (params: { data?: ProjectRfqListRow; value?: string }) => {
                 const itemCount = params.data?.itemCount ?? 0;
                 return (
-                    <span className="text-xs truncate" title={params.value ?? ''}>
-                        {params.value || '—'} ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+                    <span className="text-xs truncate" title={params.value ?? ""}>
+                        {params.value || "—"} ({itemCount} {itemCount === 1 ? "item" : "items"})
                     </span>
                 );
             },
         },
         {
-            headerName: 'Sent By',
-            colId: 'createdByName',
-            field: 'createdByName',
+            headerName: "Sent By",
+            colId: "createdByName",
+            field: "createdByName",
             width: 150,
             sortable: defaultSortable,
             filter: true,
-            valueGetter: params => params.data?.createdByName || '—',
+            valueGetter: params => params.data?.createdByName || "—",
         },
-        dateCol<ProjectRfqListRow>('dueDate', { includeTime: true }, {
-            headerName: 'Due Date',
-            colId: 'dueDate',
-            width: 150,
-            sortable: defaultSortable,
-        }),
+        dateCol<ProjectRfqListRow>(
+            "dueDate",
+            { includeTime: true },
+            {
+                headerName: "Due Date",
+                colId: "dueDate",
+                width: 150,
+                sortable: defaultSortable,
+            }
+        ),
         {
-            headerName: 'Batch',
-            colId: 'batchNo',
-            field: 'batchNo',
+            headerName: "Batch",
+            colId: "batchNo",
+            field: "batchNo",
             width: 110,
             sortable: defaultSortable,
             filter: true,
-            cellRenderer: (params: { data?: ProjectRfqListRow }) =>
-                params.data?.batchNo ? (
-                    <Badge variant="outline">Batch #{params.data.batchNo}</Badge>
-                ) : (
-                    '—'
-                ),
+            cellRenderer: (params: { data?: ProjectRfqListRow }) => (params.data?.batchNo ? <Badge variant="outline">Batch #{params.data.batchNo}</Badge> : "—"),
         },
         {
-            headerName: 'Resp Recorded',
-            colId: 'responseCount',
-            field: 'responseCount',
+            headerName: "Resp Recorded",
+            colId: "responseCount",
+            field: "responseCount",
             width: 130,
             sortable: defaultSortable,
             filter: true,
             cellRenderer: (params: { data?: ProjectRfqListRow }) => {
                 const count = params.data?.responseCount ?? 0;
-                return (
-                    <Badge variant={count > 0 ? 'success' : 'secondary'}>
-                        {count} Responses
-                    </Badge>
-                );
+                return <Badge variant={count > 0 ? "success" : "secondary"}>{count} Responses</Badge>;
             },
         },
         {
-            headerName: 'Vendor',
-            colId: 'vendor',
+            headerName: "Vendor",
+            colId: "vendor",
             width: 220,
             sortable: false,
             filter: true,
-            valueGetter: params => (params.data?.vendorNames ?? []).join(', ') || '—',
+            valueGetter: params => (params.data?.vendorNames ?? []).join(", ") || "—",
             cellRenderer: (params: { data?: ProjectRfqListRow }) => {
                 const names = params.data?.vendorNames ?? [];
-                if (names.length === 0) return '—';
+                if (names.length === 0) return "—";
 
                 return (
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Badge variant="secondary" className="cursor-default">
-                                    {names.length} {names.length === 1 ? 'vendor' : 'vendors'}
+                                    {names.length} {names.length === 1 ? "vendor" : "vendors"}
                                 </Badge>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -156,27 +147,27 @@ export function buildProjectRfqColumns({
             },
         },
         {
-            headerName: 'RFQ Status',
-            colId: 'status',
-            field: 'status',
+            headerName: "RFQ Status",
+            colId: "status",
+            field: "status",
             width: 140,
             sortable: false,
             filter: true,
             cellRenderer: (params: { data?: ProjectRfqListRow }) => {
                 const status = params.data?.status;
-                if (!status) return '—';
+                if (!status) return "—";
                 return <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>;
             },
         },
         {
-            headerName: '',
-            colId: 'actions',
+            headerName: "",
+            colId: "actions",
             filter: false,
             sortable: false,
             cellRenderer: createActionColumnRenderer<ProjectRfqListRow>(actions),
-            pinned: 'right',
+            pinned: "right",
             width: 57,
-        },
+        }
     );
 
     return columns;

@@ -38,16 +38,7 @@ const defaultValues: Page2FormValues = {
     detailedPoApplicable: "false",
 };
 
-export function Page2Compliance({
-    woDetailId,
-    tenderId,
-    initialData,
-    onSaveDraft,
-    onSaveDraftOnly,
-    onSkip,
-    onBack,
-    isSaving,
-}: Page2ComplianceProps) {
+export function Page2Compliance({ woDetailId, tenderId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page2ComplianceProps) {
     const form = useForm<Page2FormValues>({
         resolver: zodResolver(Page2FormSchema),
         defaultValues: { ...defaultValues, ...initialData },
@@ -67,7 +58,7 @@ export function Page2Compliance({
     const { dirtyFields } = form.formState;
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -156,7 +147,7 @@ export function Page2Compliance({
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -168,16 +159,10 @@ export function Page2Compliance({
                         {/* LD Section */}
                         <div>
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <SelectField
-                                    control={form.control}
-                                    name="ldApplicable"
-                                    label="LD Applicable?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="ldApplicable" label="LD Applicable?" options={YES_NO_OPTIONS} placeholder="Select" />
                                 <ConditionalSection show={watchLdApplicable === "true"}>
                                     <FieldWrapper control={form.control} name="maxLd" label="Max LD %">
-                                        {(field) => <Input {...field} placeholder="e.g., 10.00" type="number" step="0.01" min="0" max="100" />}
+                                        {field => <Input {...field} placeholder="e.g., 10.00" type="number" step="0.01" min="0" max="100" />}
                                     </FieldWrapper>
                                 </ConditionalSection>
                                 <ConditionalSection show={watchLdApplicable === "true"}>
@@ -213,7 +198,8 @@ export function Page2Compliance({
                             </div>
                             {infoSheet && watchLdApplicable === "true" && (infoSheet.ldPercentagePerWeek != null || infoSheet.maxLdPercentage != null) && (
                                 <p className="mt-2 text-xs text-muted-foreground">
-                                    From tender info sheet: LD {infoSheet.ldPercentagePerWeek ?? "-"}% per week, max {infoSheet.maxLdPercentage ?? "-"}%. Max LD Date is calculated from the LD Start Date.
+                                    From tender info sheet: LD {infoSheet.ldPercentagePerWeek ?? "-"}% per week, max {infoSheet.maxLdPercentage ?? "-"}%. Max LD Date is calculated
+                                    from the LD Start Date.
                                 </p>
                             )}
                         </div>
@@ -223,37 +209,25 @@ export function Page2Compliance({
                         {/* PBG & Contract Agreement Section */}
                         <div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-                                <SelectField
-                                    control={form.control}
-                                    name="isPbgApplicable"
-                                    label="PBG Applicable?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="isPbgApplicable" label="PBG Applicable?" options={YES_NO_OPTIONS} placeholder="Select" />
                                 <ConditionalSection show={watchPbgApplicable === "true"}>
                                     <div className="space-y-1">
                                         <label className="text-sm font-medium">BG Format / Instrument File</label>
                                         <FileUploader
                                             context="tender-documents"
                                             value={form.watch("filledBgFormat") || []}
-                                            onChange={(paths) => form.setValue("filledBgFormat", paths, { shouldValidate: true })}
+                                            onChange={paths => form.setValue("filledBgFormat", paths, { shouldValidate: true })}
                                         />
                                     </div>
                                 </ConditionalSection>
-                                <SelectField
-                                    control={form.control}
-                                    name="isContractAgreement"
-                                    label="Contract Agreement Required?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="isContractAgreement" label="Contract Agreement Required?" options={YES_NO_OPTIONS} placeholder="Select" />
                                 <ConditionalSection show={watchContractAgreement === "true"}>
                                     <div className="space-y-1">
                                         <label className="text-sm font-medium">Contract Agreement File</label>
                                         <FileUploader
                                             context="tender-documents"
                                             value={form.watch("contractAgreementFormat") || []}
-                                            onChange={(paths) => form.setValue("contractAgreementFormat", paths, { shouldValidate: true })}
+                                            onChange={paths => form.setValue("contractAgreementFormat", paths, { shouldValidate: true })}
                                         />
                                     </div>
                                 </ConditionalSection>
@@ -265,28 +239,18 @@ export function Page2Compliance({
                         {/* PO Section */}
                         <div>
                             <div className="max-w-xs">
-                                <SelectField
-                                    control={form.control}
-                                    name="detailedPoApplicable"
-                                    label="Detailed PO Applicable?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="detailedPoApplicable" label="Detailed PO Applicable?" options={YES_NO_OPTIONS} placeholder="Select" />
                             </div>
                             <ConditionalSection show={form.watch("detailedPoApplicable") === "true"}>
                                 <Alert className="mt-3">
                                     <Info className="h-4 w-4" />
-                                    <AlertDescription>
-                                        A followup for SAP PO will be automatically initiated once the TL accepts the PO.
-                                    </AlertDescription>
+                                    <AlertDescription>A followup for SAP PO will be automatically initiated once the TL accepts the PO.</AlertDescription>
                                 </Alert>
                             </ConditionalSection>
                             <ConditionalSection show={form.watch("detailedPoApplicable") === "false"}>
                                 <Alert className="mt-3">
                                     <Info className="h-4 w-4" />
-                                    <AlertDescription>
-                                        The WO Upload step will be skipped as Detailed PO is not applicable for this project.
-                                    </AlertDescription>
+                                    <AlertDescription>The WO Upload step will be skipped as Detailed PO is not applicable for this project.</AlertDescription>
                                 </Alert>
                             </ConditionalSection>
                         </div>

@@ -32,7 +32,7 @@ const ImprestVoucherView: React.FC = () => {
     const [accApprove, setAccApprove] = React.useState(false);
     const [adminApprove, setAdminApprove] = React.useState(false);
 
-    const { data, isLoading, refetch, error: queryError } = useImprestVoucherView({ userId, from: from ?? '', to: to ?? '' });
+    const { data, isLoading, refetch, error: queryError } = useImprestVoucherView({ userId, from: from ?? "", to: to ?? "" });
 
     const voucher = data?.voucher;
     const items = data?.items || [];
@@ -42,7 +42,7 @@ const ImprestVoucherView: React.FC = () => {
         const ax = queryError as { response?: { status?: number; data?: { message?: string | string[] } } };
         const errStatus = ax?.response?.status;
         const rawMsg = ax?.response?.data?.message;
-        const errText = Array.isArray(rawMsg) ? rawMsg.filter(Boolean).join(", ") : rawMsg ?? "";
+        const errText = Array.isArray(rawMsg) ? rawMsg.filter(Boolean).join(", ") : (rawMsg ?? "");
         if (errStatus === 409) {
             return (
                 <div className="flex h-[80vh] flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in duration-300">
@@ -50,7 +50,9 @@ const ImprestVoucherView: React.FC = () => {
                         <AlertCircle className="h-10 w-10 text-destructive" />
                     </div>
                     <h2 className="text-2xl font-semibold tracking-tight">Voucher Amount Mismatch</h2>
-                    <p className="text-muted-foreground mt-2 max-w-md text-sm">{errText || "The stored voucher total does not match its linked imprests, and the week is signed — cannot auto-correct."}</p>
+                    <p className="text-muted-foreground mt-2 max-w-md text-sm">
+                        {errText || "The stored voucher total does not match its linked imprests, and the week is signed — cannot auto-correct."}
+                    </p>
                     <Button variant="outline" className="mt-6" onClick={() => navigate(-1)}>
                         <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
                     </Button>
@@ -66,16 +68,14 @@ const ImprestVoucherView: React.FC = () => {
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">Access Denied</h2>
-                <p className="text-muted-foreground mt-2 max-w-sm">
-                    You do not have the required permissions to view imprest vouchers. Please contact your administrator.
-                </p>
+                <p className="text-muted-foreground mt-2 max-w-sm">You do not have the required permissions to view imprest vouchers. Please contact your administrator.</p>
                 <Button variant="outline" className="mt-6" onClick={() => navigate(-1)}>
                     <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
                 </Button>
             </div>
         );
     }
-    
+
     if (!userId || !from || !to) {
         return (
             <div className="flex h-[80vh] flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in duration-300">
@@ -83,16 +83,14 @@ const ImprestVoucherView: React.FC = () => {
                     <AlertCircle className="h-10 w-10 text-orange-500" />
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">Invalid Link</h2>
-                <p className="text-muted-foreground mt-2 max-w-sm">
-                    The voucher link is incomplete or malformed. Please verify the URL and try again.
-                </p>
+                <p className="text-muted-foreground mt-2 max-w-sm">The voucher link is incomplete or malformed. Please verify the URL and try again.</p>
                 <Button variant="outline" className="mt-6" onClick={() => navigate(-1)}>
                     <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
                 </Button>
             </div>
         );
     }
-    
+
     if (isLoading) {
         return (
             <div className="flex h-[80vh] flex-col items-center justify-center p-6 text-center">
@@ -109,16 +107,13 @@ const ImprestVoucherView: React.FC = () => {
                     <FileQuestion className="h-10 w-10 text-muted-foreground" />
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">Voucher Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-sm">
-                    We couldn't find the voucher you're looking for. It may have been deleted or the dates might be incorrect.
-                </p>
+                <p className="text-muted-foreground mt-2 max-w-sm">We couldn't find the voucher you're looking for. It may have been deleted or the dates might be incorrect.</p>
                 <Button variant="outline" className="mt-6" onClick={() => navigate(-1)}>
                     <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
                 </Button>
             </div>
         );
     }
-
 
     if (!voucher) {
         return (
@@ -127,16 +122,13 @@ const ImprestVoucherView: React.FC = () => {
                     <FileQuestion className="h-10 w-10 text-muted-foreground" />
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">Voucher Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-sm">
-                    We couldn't load the voucher details. It may have been removed or the link is incomplete.
-                </p>
+                <p className="text-muted-foreground mt-2 max-w-sm">We couldn't load the voucher details. It may have been removed or the link is incomplete.</p>
                 <Button variant="outline" className="mt-6" onClick={() => navigate(-1)}>
                     <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
                 </Button>
             </div>
         );
     }
-
 
     const totalAmount = items.reduce((sum, i) => sum + i.amount, 0);
 
@@ -265,9 +257,8 @@ const ImprestVoucherView: React.FC = () => {
                 <div className="flex items-center gap-3 bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 rounded-xl px-4 py-3 mb-4 print:hidden">
                     <Lock className="h-4 w-4 shrink-0" />
                     <p className="text-sm">
-                        This expense week is locked — accounts has approved this voucher on{" "}
-                        <b>{formatDate(voucher.accountsSignedAt)}</b>.
-                        No new entries may be created or modified in this week.
+                        This expense week is locked — accounts has approved this voucher on <b>{formatDate(voucher.accountsSignedAt)}</b>. No new entries may be created or modified
+                        in this week.
                     </p>
                 </div>
             )}
@@ -277,9 +268,7 @@ const ImprestVoucherView: React.FC = () => {
                 <div className="flex items-center gap-3 bg-blue-500/10 border border-blue-500/30 text-blue-900 dark:text-blue-200 rounded-xl px-4 py-3 mb-4 print:hidden">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     <p className="text-sm">
-                        This voucher's total was auto-corrected from{" "}
-                        <b>{formatINR(Number(voucher.amount))}</b> to{" "}
-                        <b>{formatINR(items.reduce((s, i) => s + i.amount, 0))}</b> to
+                        This voucher's total was auto-corrected from <b>{formatINR(Number(voucher.amount))}</b> to <b>{formatINR(items.reduce((s, i) => s + i.amount, 0))}</b> to
                         match its linked imprests.
                     </p>
                 </div>
@@ -338,12 +327,14 @@ const ImprestVoucherView: React.FC = () => {
                 <table className="voucher-items">
                     <thead>
                         <tr>
-                            <th style={{ width: '10mm' }}>Sr.No.</th>
-                            <th style={{ width: '22mm' }}>Date of Expense</th>
-                            <th style={{ width: '20mm' }}>Category</th>
-                            <th style={{ width: '60mm' }}>Project</th>
-                            <th style={{ width: '60mm' }}>Remarks</th>
-                            <th style={{ width: '16mm' }} className="text-right">Amount</th>
+                            <th style={{ width: "10mm" }}>Sr.No.</th>
+                            <th style={{ width: "22mm" }}>Date of Expense</th>
+                            <th style={{ width: "20mm" }}>Category</th>
+                            <th style={{ width: "60mm" }}>Project</th>
+                            <th style={{ width: "60mm" }}>Remarks</th>
+                            <th style={{ width: "16mm" }} className="text-right">
+                                Amount
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -357,15 +348,19 @@ const ImprestVoucherView: React.FC = () => {
 
                         {items.map((i, idx) => (
                             <tr key={i.id}>
-                                <td style={{ width: '10mm' }}>{idx + 1}</td>
-                                <td style={{ width: '22mm' }}>{formatDate(i.dateOfExpense)}</td>
-                                <td style={{ width: '20mm' }} className="wrap">{i.category}</td>
-                                <td style={{ width: '60mm' }} className="wrap">
+                                <td style={{ width: "10mm" }}>{idx + 1}</td>
+                                <td style={{ width: "22mm" }}>{formatDate(i.dateOfExpense)}</td>
+                                <td style={{ width: "20mm" }} className="wrap">
+                                    {i.category}
+                                </td>
+                                <td style={{ width: "60mm" }} className="wrap">
                                     <span className="block">{i.projectName || "-"}</span>
                                     <span className="block">{i.projectCode || "-"}</span>
                                 </td>
-                                <td style={{ width: '60mm' }}>{i.remark}</td>
-                                <td style={{ width: '16mm' }} className="text-right">{formatINR(i.amount)}</td>
+                                <td style={{ width: "60mm" }}>{i.remark}</td>
+                                <td style={{ width: "16mm" }} className="text-right">
+                                    {formatINR(i.amount)}
+                                </td>
                             </tr>
                         ))}
 
@@ -444,29 +439,20 @@ const ImprestVoucherView: React.FC = () => {
                 {/* Actions Section */}
                 <div className="flex flex-wrap items-center justify-center gap-3">
                     {canMutateStatus && (
-                        <Button 
-                            variant="default" 
-                            onClick={() => setAccModalOpen(true)}
-                        >
+                        <Button variant="default" onClick={() => setAccModalOpen(true)}>
                             <CheckCircle className="h-4 w-4 mr-2" />
                             Approve by Accounts
                         </Button>
                     )}
 
                     {canMutateStatus && (
-                        <Button 
-                            variant="default" 
-                            onClick={() => setAdminModalOpen(true)}
-                        >
+                        <Button variant="default" onClick={() => setAdminModalOpen(true)}>
                             <CheckCircle className="h-4 w-4 mr-2" />
                             Approve by CEO
                         </Button>
                     )}
 
-                    <Button 
-                        variant="outline" 
-                        onClick={handleExportPDF}
-                    >
+                    <Button variant="outline" onClick={handleExportPDF}>
                         <Printer className="h-4 w-4 mr-2" />
                         Print Voucher
                     </Button>
@@ -480,36 +466,29 @@ const ImprestVoucherView: React.FC = () => {
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-xl">Accounts Approval</DialogTitle>
-                        <DialogDescription>
-                            Add an optional remark and confirm your approval for this imprest voucher.
-                        </DialogDescription>
+                        <DialogDescription>Add an optional remark and confirm your approval for this imprest voucher.</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleAccountSubmit} className="space-y-6 pt-4">
                         <div className="space-y-2">
                             <label className="text-sm font-semibold text-foreground">Remark (Optional)</label>
-                            <Textarea 
-                                placeholder="Add any comments or notes here..." 
-                                value={remark} 
-                                onChange={e => setRemark(e.target.value)} 
-                                className="resize-none h-24 p-2"
-                            />
+                            <Textarea placeholder="Add any comments or notes here..." value={remark} onChange={e => setRemark(e.target.value)} className="resize-none h-24 p-2" />
                         </div>
 
                         {!voucher.accountsSignedBy ? (
                             <div className="flex items-start gap-3 p-4 bg-muted/40 border rounded-lg">
-                                <input 
-                                    type="checkbox" 
+                                <input
+                                    type="checkbox"
                                     id="acc-approve"
-                                    checked={accApprove} 
-                                    onChange={e => setAccApprove(e.target.checked)} 
+                                    checked={accApprove}
+                                    onChange={e => setAccApprove(e.target.checked)}
                                     className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                                 />
                                 <div className="space-y-1">
                                     <label htmlFor="acc-approve" className="text-sm font-medium leading-none cursor-pointer">
                                         Approve Voucher
-                                    </label> 
-                                {/* <p className="text-sm text-muted-foreground">
+                                    </label>
+                                    {/* <p className="text-sm text-muted-foreground">
                                     By checking this, you officially mark the voucher as Accounts Approved.
                                 </p> */}
                                 </div>
@@ -539,41 +518,33 @@ const ImprestVoucherView: React.FC = () => {
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-xl">CEO Approval</DialogTitle>
-                        <DialogDescription>
-                            Add an optional remark and confirm your approval for this imprest voucher.
-                        </DialogDescription>
+                        <DialogDescription>Add an optional remark and confirm your approval for this imprest voucher.</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleAdminSubmit} className="space-y-6 pt-4">
                         <div className="space-y-2">
                             <label className="text-sm font-semibold text-foreground">Remark (Optional)</label>
-                            <Textarea 
-                                placeholder="Add any comments or notes here..." 
-                                value={remark} 
-                                onChange={e => setRemark(e.target.value)} 
-                                className="resize-none h-24 p-2"
-                            />
+                            <Textarea placeholder="Add any comments or notes here..." value={remark} onChange={e => setRemark(e.target.value)} className="resize-none h-24 p-2" />
                         </div>
 
                         {!voucher.adminSignedBy ? (
                             <div className={`flex items-start gap-3 p-4 border rounded-lg ${!voucher.accountsSignedBy ? "bg-muted/60 opacity-80" : "bg-muted/40"}`}>
-                                <input 
-                                    type="checkbox" 
+                                <input
+                                    type="checkbox"
                                     id="admin-approve"
-                                    checked={adminApprove} 
+                                    checked={adminApprove}
                                     disabled={!voucher.accountsSignedBy}
-                                    onChange={e => setAdminApprove(e.target.checked)} 
+                                    onChange={e => setAdminApprove(e.target.checked)}
                                     className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary disabled:cursor-not-allowed"
                                 />
                                 <div className="space-y-1">
-                                    <label htmlFor="admin-approve" className={`text-sm font-medium leading-none ${!voucher.accountsSignedBy ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                                    <label
+                                        htmlFor="admin-approve"
+                                        className={`text-sm font-medium leading-none ${!voucher.accountsSignedBy ? "cursor-not-allowed" : "cursor-pointer"}`}
+                                    >
                                         Approve this voucher
                                     </label>
-                                    {!voucher.accountsSignedBy && (
-                                        <p className="text-xs font-medium text-destructive mt-1">
-                                            Accounts approval is required first.
-                                        </p>
-                                    )}
+                                    {!voucher.accountsSignedBy && <p className="text-xs font-medium text-destructive mt-1">Accounts approval is required first.</p>}
                                 </div>
                             </div>
                         ) : (

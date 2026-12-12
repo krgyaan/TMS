@@ -1,11 +1,11 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, FileText } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useRfqResponse } from '@/hooks/api/useRfqResponses';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, FileText } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRfqResponse } from "@/hooks/api/useRfqResponses";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface RfqResponseSectionProps {
     responseId: number;
@@ -15,7 +15,7 @@ export function RfqResponseSection({ responseId }: RfqResponseSectionProps) {
     const { data: response, isLoading: responseLoading } = useRfqResponse(responseId);
 
     if (responseLoading) return <Skeleton className="h-64 w-full" />;
-    
+
     if (!response) {
         return (
             <Alert variant="destructive">
@@ -31,46 +31,42 @@ export function RfqResponseSection({ responseId }: RfqResponseSectionProps) {
                 <CardHeader>
                     <CardTitle>RFQ Response Details</CardTitle>
                     <div className="text-sm text-muted-foreground mt-1 space-x-2">
-                        <span className="font-semibold text-foreground">{response.organizationName ?? '—'}</span>
+                        <span className="font-semibold text-foreground">{response.organizationName ?? "—"}</span>
                         <span>·</span>
-                        <span>{response.vendorName ?? '—'}</span>
+                        <span>{response.vendorName ?? "—"}</span>
                         <span>·</span>
-                        <span>Receipt: {response.receiptDatetime ? formatDateTime(response.receiptDatetime) : '—'}</span>
+                        <span>Receipt: {response.receiptDatetime ? formatDateTime(response.receiptDatetime) : "—"}</span>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Organization</p>
-                            <p className="text-sm font-semibold">{response.organizationName ?? '—'}</p>
+                            <p className="text-sm font-semibold">{response.organizationName ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Vendor contact</p>
-                            <p className="text-sm">{response.vendorName ?? '—'}</p>
+                            <p className="text-sm">{response.vendorName ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Receipt date</p>
-                            <p className="text-sm">
-                                {response.receiptDatetime
-                                    ? formatDateTime(response.receiptDatetime)
-                                    : '—'}
-                            </p>
+                            <p className="text-sm">{response.receiptDatetime ? formatDateTime(response.receiptDatetime) : "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">GST %</p>
-                            <p className="text-sm">{response.gstPercentage ?? '—'}</p>
+                            <p className="text-sm">{response.gstPercentage ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">GST type</p>
-                            <p className="text-sm">{response.gstType ?? '—'}</p>
+                            <p className="text-sm">{response.gstType ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Delivery time</p>
-                            <p className="text-sm">{response.deliveryTime ?? '—'}</p>
+                            <p className="text-sm">{response.deliveryTime ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Freight type</p>
-                            <p className="text-sm">{response.freightType ?? '—'}</p>
+                            <p className="text-sm">{response.freightType ?? "—"}</p>
                         </div>
                     </div>
                     {response.notes && (
@@ -101,21 +97,13 @@ export function RfqResponseSection({ responseId }: RfqResponseSectionProps) {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {response.items.map((item) => (
+                                {response.items.map(item => (
                                     <TableRow key={item.id}>
                                         <TableCell>{item.requirement}</TableCell>
-                                        <TableCell>{item.unit ?? '—'}</TableCell>
-                                        <TableCell>{item.qty ?? '—'}</TableCell>
-                                        <TableCell className="text-right">
-                                            {item.unitPrice != null
-                                                ? formatINR(parseFloat(item.unitPrice))
-                                                : '—'}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {item.totalPrice != null
-                                                ? formatINR(parseFloat(item.totalPrice))
-                                                : '—'}
-                                        </TableCell>
+                                        <TableCell>{item.unit ?? "—"}</TableCell>
+                                        <TableCell>{item.qty ?? "—"}</TableCell>
+                                        <TableCell className="text-right">{item.unitPrice != null ? formatINR(parseFloat(item.unitPrice)) : "—"}</TableCell>
+                                        <TableCell className="text-right">{item.totalPrice != null ? formatINR(parseFloat(item.totalPrice)) : "—"}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -134,12 +122,10 @@ export function RfqResponseSection({ responseId }: RfqResponseSectionProps) {
                     </CardHeader>
                     <CardContent>
                         <ul className="list-disc list-inside space-y-1 text-sm">
-                            {response.documents.map((doc) => (
+                            {response.documents.map(doc => (
                                 <li key={doc.id}>
                                     <span className="font-medium">{doc.docType}</span>
-                                    {doc.path && (
-                                        <span className="text-muted-foreground"> — {doc.path}</span>
-                                    )}
+                                    {doc.path && <span className="text-muted-foreground"> — {doc.path}</span>}
                                 </li>
                             ))}
                         </ul>

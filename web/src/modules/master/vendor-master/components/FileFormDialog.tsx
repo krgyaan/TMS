@@ -38,9 +38,12 @@ export const FileFormDialog = ({ orgId, open, onOpenChange, initial, onSaved }: 
 
     const handleSave = form.handleSubmit(values => {
         if (initial?.id) {
-            updateFile.mutate({ id: initial.id, data: toUpdateFileDto(values) }, {
-                onSuccess: updated => onSaved(fileApiToForm(updated)),
-            });
+            updateFile.mutate(
+                { id: initial.id, data: toUpdateFileDto(values) },
+                {
+                    onSuccess: updated => onSaved(fileApiToForm(updated)),
+                }
+            );
         } else if (orgId) {
             createFile.mutate(toCreateFileDto(values, orgId), {
                 onSuccess: created => onSaved(fileApiToForm(created)),
@@ -67,11 +70,7 @@ export const FileFormDialog = ({ orgId, open, onOpenChange, initial, onSaved }: 
 
                     <FieldWrapper control={form.control} name="filePath" label="File">
                         {() => (
-                            <CompactFileUploader
-                                context="vendor-documents"
-                                value={form.watch("filePath") || undefined}
-                                onChange={path => form.setValue("filePath", path ?? "")}
-                            />
+                            <CompactFileUploader context="vendor-documents" value={form.watch("filePath") || undefined} onChange={path => form.setValue("filePath", path ?? "")} />
                         )}
                     </FieldWrapper>
                 </div>

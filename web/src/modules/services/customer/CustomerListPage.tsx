@@ -25,15 +25,7 @@ type StatusTab = "pending" | "done";
 
 const isDoneStatus = (status?: string | null) => status === "Done";
 
-function ComplaintTimerCell({
-    createdAt,
-    allotedEngineer,
-    allottedAt,
-}: {
-    createdAt?: string | null;
-    allotedEngineer?: boolean;
-    allottedAt?: string | null;
-}) {
+function ComplaintTimerCell({ createdAt, allotedEngineer, allottedAt }: { createdAt?: string | null; allotedEngineer?: boolean; allottedAt?: string | null }) {
     const [now, setNow] = useState(() => Date.now());
     const frozenSeconds = useRef<number | null>(null);
 
@@ -63,13 +55,7 @@ function ComplaintTimerCell({
 
     const overdue = end - now <= 0;
 
-    return (
-        <TenderTimerDisplay
-            remainingSeconds={remaining}
-            status={overdue ? "OVERDUE" : "RUNNING"}
-            deadline={new Date(end)}
-        />
-    );
+    return <TenderTimerDisplay remainingSeconds={remaining} status={overdue ? "OVERDUE" : "RUNNING"} deadline={new Date(end)} />;
 }
 
 export default function CustomerListPage() {
@@ -104,11 +90,7 @@ export default function CustomerListPage() {
         const query = debouncedSearch.trim().toLowerCase();
         if (!query) return filtered;
         return filtered.filter(row =>
-            [row.ticketNo, row.organization, row.siteProjectName, row.siteLocation, row.issueFaced]
-                .filter(Boolean)
-                .join(" ")
-                .toLowerCase()
-                .includes(query),
+            [row.ticketNo, row.organization, row.siteProjectName, row.siteLocation, row.issueFaced].filter(Boolean).join(" ").toLowerCase().includes(query)
         );
     }, [complaints, debouncedSearch, statusTab]);
 
@@ -151,9 +133,7 @@ export default function CustomerListPage() {
                         <Badge
                             className={cn(
                                 "capitalize",
-                                value === "Pending"
-                                    ? "bg-amber-100 text-amber-800 border-transparent"
-                                    : "bg-emerald-100 text-emerald-800 border-transparent",
+                                value === "Pending" ? "bg-amber-100 text-amber-800 border-transparent" : "bg-emerald-100 text-emerald-800 border-transparent"
                             )}
                         >
                             {value}
@@ -168,11 +148,7 @@ export default function CustomerListPage() {
                 sortable: false,
                 filter: false,
                 cellRenderer: (params: CustomCellRendererProps<CustomerComplaintListItem>) => (
-                    <ComplaintTimerCell
-                        createdAt={params.data?.createdAt}
-                        allotedEngineer={params.data?.status !== "Pending"}
-                        allottedAt={params.data?.allottedAt}
-                    />
+                    <ComplaintTimerCell createdAt={params.data?.createdAt} allotedEngineer={params.data?.status !== "Pending"} allottedAt={params.data?.allottedAt} />
                 ),
             },
             {
@@ -226,13 +202,7 @@ export default function CustomerListPage() {
                     <div className="flex-1 flex justify-end">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search complaints..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8 w-64"
-                            />
+                            <Input type="text" placeholder="Search complaints..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                         </div>
                     </div>
                 </div>
@@ -249,12 +219,7 @@ export default function CustomerListPage() {
                 />
             </CardContent>
 
-            <AllotEngineerModal
-                open={allotOpen}
-                onOpenChange={setAllotOpen}
-                complaintId={allotComplaint?.id ?? null}
-                ticketNo={allotComplaint?.ticketNo}
-            />
+            <AllotEngineerModal open={allotOpen} onOpenChange={setAllotOpen} complaintId={allotComplaint?.id ?? null} ticketNo={allotComplaint?.ticketNo} />
         </Card>
     );
 }

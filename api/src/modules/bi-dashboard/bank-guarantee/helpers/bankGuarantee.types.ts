@@ -25,33 +25,36 @@ export interface BankGuaranteeDashboardRow {
     /** Stage timer: Stage 1 = 12h, Stage 2 = BG Needed In hours. */
     timer: {
         remainingSeconds: number;
-        status: 'RUNNING' | 'OVERDUE';
+        status: "RUNNING" | "OVERDUE";
         deadline: Date;
     } | null;
     isOldEntry: boolean;
 }
 
 export interface BankGuaranteeDashboardCounts {
-    'new-requests': number;
-    'live-pnb': number;
-    'live-bg-limit': number;
-    'live-sbi': number;
-    'live-yes': number;
-    'live-au': number;
+    "new-requests": number;
+    "live-pnb": number;
+    "live-bg-limit": number;
+    "live-sbi": number;
+    "live-yes": number;
+    "live-au": number;
     cancelled: number;
     rejected: number;
     total: number;
 }
 
 export interface BankGuaranteeCardStats {
-    bankStats: Record<string, {
-        count: number;
-        percentage: number;
-        amount: number;
-        fdrAmount10: number;
-        fdrAmount15: number;
-        fdrAmount100: number;
-    }>;
+    bankStats: Record<
+        string,
+        {
+            count: number;
+            percentage: number;
+            amount: number;
+            fdrAmount10: number;
+            fdrAmount15: number;
+            fdrAmount100: number;
+        }
+    >;
     totalBgCount: number;
     totalBgAmount: number;
 }

@@ -28,8 +28,7 @@ const OrgSummaryCard = ({ title, org }: { title: string; org: VendorMergeOrgSumm
                 <Badge variant={org.status ? "default" : "secondary"}>{org.status ? "Active" : "Inactive"}</Badge>
             </CardTitle>
             <CardDescription>
-                {org.name} (#{org.id})
-                {org.pan ? ` · PAN ${org.pan}` : ""}
+                {org.name} (#{org.id}){org.pan ? ` · PAN ${org.pan}` : ""}
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
@@ -83,30 +82,14 @@ const VendorSelect = ({ value, onChange, excludeId, placeholder }: VendorSelectP
     const filtered = (orgs ?? []).filter(org => {
         if (org.id === excludeId) return false;
         if (!normalizedQuery) return true;
-        return (
-            org.name.toLowerCase().includes(normalizedQuery) ||
-            org.id.toString().includes(normalizedQuery) ||
-            (org.pan ?? "").toLowerCase().includes(normalizedQuery)
-        );
+        return org.name.toLowerCase().includes(normalizedQuery) || org.id.toString().includes(normalizedQuery) || (org.pan ?? "").toLowerCase().includes(normalizedQuery);
     });
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full justify-between font-normal"
-                >
-                    <span className="truncate">
-                        {isLoading
-                            ? "Loading vendors..."
-                            : selected
-                              ? `${selected.name} (#${selected.id})`
-                              : placeholder}
-                    </span>
+                <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between font-normal">
+                    <span className="truncate">{isLoading ? "Loading vendors..." : selected ? `${selected.name} (#${selected.id})` : placeholder}</span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
             </PopoverTrigger>
@@ -167,14 +150,11 @@ const VendorMergePage = () => {
         const confirmed = window.confirm(
             `Merge "${dropName}" (#${dropId}) into "${keepName}" (#${keepId})?\n\n` +
                 "All references (tenders, RFQs, costing sheets, purchase orders, vendor work orders, contacts, GSTs, bank accounts and files) will be re-pointed to the keeper, " +
-                `and "${dropName}" will be deactivated.\n\nThis cannot be undone from the UI.`,
+                `and "${dropName}" will be deactivated.\n\nThis cannot be undone from the UI.`
         );
         if (!confirmed) return;
 
-        mergeVendors.mutate(
-            { keepId, dropId },
-            { onSuccess: () => navigate(paths.master.vendors) },
-        );
+        mergeVendors.mutate({ keepId, dropId }, { onSuccess: () => navigate(paths.master.vendors) });
     };
 
     if (!canMerge) {
@@ -183,9 +163,7 @@ const VendorMergePage = () => {
                 <CardContent className="py-16 flex flex-col items-center text-center gap-3">
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                     <CardTitle>Access Denied</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                        Vendor merging is restricted to approved users.
-                    </p>
+                    <p className="text-sm text-muted-foreground">Vendor merging is restricted to approved users.</p>
                 </CardContent>
             </Card>
         );
@@ -202,9 +180,7 @@ const VendorMergePage = () => {
         { label: "Projects", key: "projects" },
     ];
 
-    const totalMovingRefs = preview
-        ? Object.values(preview.references).reduce((sum, group) => sum + group.count, 0)
-        : 0;
+    const totalMovingRefs = preview ? Object.values(preview.references).reduce((sum, group) => sum + group.count, 0) : 0;
 
     return (
         <div className="space-y-6">
@@ -226,12 +202,7 @@ const VendorMergePage = () => {
                 <CardContent className="grid gap-6 md:grid-cols-[1fr_auto_1fr] md:items-start">
                     <div className="space-y-2">
                         <div className="text-sm font-medium">Keep (survivor)</div>
-                        <VendorSelect
-                            value={keepId}
-                            onChange={setKeepId}
-                            excludeId={dropId}
-                            placeholder="Select the vendor to keep"
-                        />
+                        <VendorSelect value={keepId} onChange={setKeepId} excludeId={dropId} placeholder="Select the vendor to keep" />
                     </div>
 
                     <div className="hidden md:flex md:items-center md:pt-7">
@@ -240,19 +211,10 @@ const VendorMergePage = () => {
 
                     <div className="space-y-2">
                         <div className="text-sm font-medium">Merge into this one (duplicate)</div>
-                        <VendorSelect
-                            value={dropId}
-                            onChange={setDropId}
-                            excludeId={keepId}
-                            placeholder="Select the duplicate vendor"
-                        />
+                        <VendorSelect value={dropId} onChange={setDropId} excludeId={keepId} placeholder="Select the duplicate vendor" />
                     </div>
 
-                    {sameSelection && (
-                        <p className="text-sm text-destructive md:col-span-3">
-                            Keep and merge-into must be different vendors.
-                        </p>
-                    )}
+                    {sameSelection && <p className="text-sm text-destructive md:col-span-3">Keep and merge-into must be different vendors.</p>}
                 </CardContent>
             </Card>
 
@@ -260,9 +222,7 @@ const VendorMergePage = () => {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        Error loading merge preview: {previewError.message}
-                    </AlertDescription>
+                    <AlertDescription>Error loading merge preview: {previewError.message}</AlertDescription>
                 </Alert>
             )}
 
@@ -305,13 +265,9 @@ const VendorMergePage = () => {
                                             <TableRow key={key}>
                                                 <TableCell className="font-medium">{label}</TableCell>
                                                 <TableCell>
-                                                    <Badge variant={group.count > 0 ? "default" : "secondary"}>
-                                                        {group.count}
-                                                    </Badge>
+                                                    <Badge variant={group.count > 0 ? "default" : "secondary"}>{group.count}</Badge>
                                                 </TableCell>
-                                                <TableCell className="break-all text-sm text-muted-foreground">
-                                                    {group.count === 0 ? "-" : group.ids.join(", ")}
-                                                </TableCell>
+                                                <TableCell className="break-all text-sm text-muted-foreground">{group.count === 0 ? "-" : group.ids.join(", ")}</TableCell>
                                             </TableRow>
                                         );
                                     })}
@@ -321,11 +277,7 @@ const VendorMergePage = () => {
                     </Card>
 
                     <div className="flex justify-end">
-                        <Button
-                            variant="destructive"
-                            onClick={handleMerge}
-                            disabled={mergeVendors.isPending || sameSelection || !keepId || !dropId}
-                        >
+                        <Button variant="destructive" onClick={handleMerge} disabled={mergeVendors.isPending || sameSelection || !keepId || !dropId}>
                             {mergeVendors.isPending ? "Merging..." : `Merge into "${preview.keep.name}"`}
                         </Button>
                     </div>

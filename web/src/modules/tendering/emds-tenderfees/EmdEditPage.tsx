@@ -42,22 +42,13 @@ const EMDEditPage = () => {
             <div className="p-6">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        Payment request not found or could not be loaded.
-                    </AlertDescription>
+                    <AlertDescription>Payment request not found or could not be loaded.</AlertDescription>
                 </Alert>
             </div>
         );
     }
 
-    return (
-        <EmdTenderFeeRequestForm
-            tenderId={editData.tenderId}
-            requestIds={requestIds}
-            initialData={formData}
-            mode="edit"
-        />
-    );
+    return <EmdTenderFeeRequestForm tenderId={editData.tenderId} requestIds={requestIds} initialData={formData} mode="edit" />;
 };
 
 export default EMDEditPage;

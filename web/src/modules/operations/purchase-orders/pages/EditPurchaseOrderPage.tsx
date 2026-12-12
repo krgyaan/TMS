@@ -161,7 +161,7 @@ export default function EditPurchaseOrderPage() {
                 name: g.gstNo || "No GSTIN",
                 description: [g.gstState, g.address].filter(Boolean).join(" · ") || undefined,
             })),
-        [sellerGsts],
+        [sellerGsts]
     );
 
     useEffect(() => {

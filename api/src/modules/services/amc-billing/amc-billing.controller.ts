@@ -1,14 +1,4 @@
-import {
-    BadRequestException,
-    Body,
-    Controller,
-    Delete,
-    Get,
-    Param,
-    ParseIntPipe,
-    Post,
-    Query,
-} from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query } from "@nestjs/common";
 import { AmcBillingService } from "./amc-billing.service";
 
 @Controller("amc-billing")
@@ -26,10 +16,7 @@ export class AmcBillingController {
     }
 
     @Post("bills/:id/invoices")
-    async addInvoices(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { paths: string[] },
-    ) {
+    async addInvoices(@Param("id", ParseIntPipe) id: number, @Body() body: { paths: string[] }) {
         if (!body?.paths || body.paths.length === 0) {
             throw new BadRequestException("At least one file path is required");
         }
@@ -37,10 +24,7 @@ export class AmcBillingController {
     }
 
     @Post("bills/:id/receipts")
-    async addReceipts(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { paths: string[] },
-    ) {
+    async addReceipts(@Param("id", ParseIntPipe) id: number, @Body() body: { paths: string[] }) {
         if (!body?.paths || body.paths.length === 0) {
             throw new BadRequestException("At least one file path is required");
         }
@@ -48,18 +32,12 @@ export class AmcBillingController {
     }
 
     @Delete("bills/:id/invoices/:index")
-    async removeInvoice(
-        @Param("id", ParseIntPipe) id: number,
-        @Param("index", ParseIntPipe) index: number,
-    ) {
+    async removeInvoice(@Param("id", ParseIntPipe) id: number, @Param("index", ParseIntPipe) index: number) {
         return this.service.removeInvoice(id, index);
     }
 
     @Delete("bills/:id/receipts/:index")
-    async removeReceipt(
-        @Param("id", ParseIntPipe) id: number,
-        @Param("index", ParseIntPipe) index: number,
-    ) {
+    async removeReceipt(@Param("id", ParseIntPipe) id: number, @Param("index", ParseIntPipe) index: number) {
         return this.service.removeReceipt(id, index);
     }
 

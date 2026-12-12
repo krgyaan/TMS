@@ -31,11 +31,7 @@ export default function ServiceFeedbackListPage() {
         return feedbacks.filter(row => {
             if (!row.hasFeedback || !row.feedbackId) return false;
             if (!query) return true;
-            return [row.ticketNo, row.suggestions]
-                .filter(Boolean)
-                .join(" ")
-                .toLowerCase()
-                .includes(query);
+            return [row.ticketNo, row.suggestions].filter(Boolean).join(" ").toLowerCase().includes(query);
         });
     }, [feedbacks, debouncedSearch]);
 
@@ -63,14 +59,7 @@ export default function ServiceFeedbackListPage() {
                     const value = params.data?.problemResolved;
                     if (!value) return <span className="text-muted-foreground">—</span>;
                     return (
-                        <Badge
-                            className={cn(
-                                "capitalize",
-                                value === "1"
-                                    ? "bg-emerald-100 text-emerald-800 border-transparent"
-                                    : "bg-rose-100 text-rose-800 border-transparent",
-                            )}
-                        >
+                        <Badge className={cn("capitalize", value === "1" ? "bg-emerald-100 text-emerald-800 border-transparent" : "bg-rose-100 text-rose-800 border-transparent")}>
                             {value === "1" ? "Yes" : "No"}
                         </Badge>
                     );
@@ -138,13 +127,7 @@ export default function ServiceFeedbackListPage() {
                     <div className="flex-1 flex justify-end">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search customer feedback..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8 w-64"
-                            />
+                            <Input type="text" placeholder="Search customer feedback..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                         </div>
                     </div>
                 </div>

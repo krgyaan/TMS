@@ -5,13 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Form } from "@/components/ui/form";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-import {
-    isToday,
-    sourceFollowupPath,
-    useLeadFollowups,
-    useVisitForm,
-    type VisitFormValues
-} from "@/hooks/api/useLeadFollowups";
+import { isToday, sourceFollowupPath, useLeadFollowups, useVisitForm, type VisitFormValues } from "@/hooks/api/useLeadFollowups";
 import { format } from "date-fns";
 import { Calendar, ChevronDown, ChevronUp, ClipboardList, Edit, Loader2, MapPin, MessageSquare, Save, User, X } from "lucide-react";
 import React, { useMemo, useState } from "react";
@@ -22,13 +16,13 @@ import type { BaseFollowup, FollowupSource } from "../helpers/leadfollowup.types
 
 interface VisitTabProps {
     source: FollowupSource;
-    mode?: 'create' | 'view';
+    mode?: "create" | "view";
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function VisitTab({ source, mode = 'create' }: VisitTabProps) {
-    if (mode === 'view') {
+export function VisitTab({ source, mode = "create" }: VisitTabProps) {
+    if (mode === "view") {
         return <VisitFollowupList source={source} />;
     }
     return <VisitCreateForm source={source} />;
@@ -37,28 +31,14 @@ export function VisitTab({ source, mode = 'create' }: VisitTabProps) {
 // ─── Create / Edit Form ───────────────────────────────────────────────────────
 
 function VisitCreateForm({ source }: { source: FollowupSource }) {
-    const {
-        form,
-        isEditMode,
-        saving,
-        handleSubmit,
-        handleCancelEdit,
-    } = useVisitForm(source);
+    const { form, isEditMode, saving, handleSubmit, handleCancelEdit } = useVisitForm(source);
 
     return (
         <Form {...form}>
             {isEditMode && (
                 <div className="flex items-center justify-between p-3 mb-6 bg-amber-50 border border-amber-200 rounded-lg dark:bg-amber-950/30 dark:border-amber-800">
-                    <p className="text-sm text-amber-800 font-medium dark:text-amber-400">
-                        ✏️ Editing existing visit follow-up
-                    </p>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={handleCancelEdit}
-                        disabled={saving}
-                    >
+                    <p className="text-sm text-amber-800 font-medium dark:text-amber-400">✏️ Editing existing visit follow-up</p>
+                    <Button type="button" size="sm" variant="ghost" onClick={handleCancelEdit} disabled={saving}>
                         <X className="h-3 w-3 mr-1" />
                         Cancel Edit
                     </Button>
@@ -67,12 +47,8 @@ function VisitCreateForm({ source }: { source: FollowupSource }) {
 
             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <FieldWrapper<VisitFormValues, "body">
-                        control={form.control}
-                        name="body"
-                        label="Points Discussed"
-                    >
-                        {(field) => (
+                    <FieldWrapper<VisitFormValues, "body"> control={form.control} name="body" label="Points Discussed">
+                        {field => (
                             <textarea
                                 className="border-input placeholder:text-muted-foreground dark:bg-input/30 min-h-[150px] w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                                 placeholder="Enter points discussed during the visit..."
@@ -82,12 +58,8 @@ function VisitCreateForm({ source }: { source: FollowupSource }) {
                         )}
                     </FieldWrapper>
 
-                    <FieldWrapper<VisitFormValues, "veResponsibility">
-                        control={form.control}
-                        name="veResponsibility"
-                        label="VE Responsibility"
-                    >
-                        {(field) => (
+                    <FieldWrapper<VisitFormValues, "veResponsibility"> control={form.control} name="veResponsibility" label="VE Responsibility">
+                        {field => (
                             <textarea
                                 className="border-input placeholder:text-muted-foreground dark:bg-input/30 min-h-[100px] w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                                 placeholder="Enter VE responsibilities..."
@@ -98,12 +70,8 @@ function VisitCreateForm({ source }: { source: FollowupSource }) {
                         )}
                     </FieldWrapper>
 
-                    <FieldWrapper<VisitFormValues, "nextFollowupDate">
-                        control={form.control}
-                        name="nextFollowupDate"
-                        label="Next Follow-up Date"
-                    >
-                        {(field) => (
+                    <FieldWrapper<VisitFormValues, "nextFollowupDate"> control={form.control} name="nextFollowupDate" label="Next Follow-up Date">
+                        {field => (
                             <input
                                 type="date"
                                 className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
@@ -146,18 +114,12 @@ function VisitFollowupList({ source }: { source: FollowupSource }) {
     const { data: allFollowups = [] } = useLeadFollowups(source);
 
     const visitFollowups = useMemo(
-        () => allFollowups
-            .filter(f => f.type === 'visit')
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+        () => allFollowups.filter(f => f.type === "visit").sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
         [allFollowups]
     );
 
     if (visitFollowups.length === 0) {
-        return (
-            <div className="text-center py-12 text-muted-foreground">
-                No visit follow-ups yet
-            </div>
-        );
+        return <div className="text-center py-12 text-muted-foreground">No visit follow-ups yet</div>;
     }
 
     return (
@@ -181,25 +143,16 @@ function VisitFollowupCard({ followup, source }: { followup: BaseFollowup; sourc
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="text-left">
-                            <p className="font-medium">
-                                {format(new Date(followup.createdAt), 'PPp')}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                                by {followup.createdByName || "Unknown"}
-                            </p>
+                            <p className="font-medium">{format(new Date(followup.createdAt), "PPp")}</p>
+                            <p className="text-sm text-muted-foreground">by {followup.createdByName || "Unknown"}</p>
                         </div>
-                        {isToday(followup.createdAt) && (
-                            <Badge className="bg-green-500">Today</Badge>
-                        )}
+                        {isToday(followup.createdAt) && <Badge className="bg-green-500">Today</Badge>}
                     </div>
-                    {isOpen
-                        ? <ChevronUp className="h-5 w-5" />
-                        : <ChevronDown className="h-5 w-5" />
-                    }
+                    {isOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                 </div>
             </CollapsibleTrigger>
 
-<CollapsibleContent>
+            <CollapsibleContent>
                 <Card className="border-0 shadow-none rounded-none">
                     <CardContent className="pt-4 px-4">
                         <Table>
@@ -217,20 +170,14 @@ function VisitFollowupCard({ followup, source }: { followup: BaseFollowup; sourc
                                             Points Discussed
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-sm whitespace-pre-wrap w-1/4">
-                                        {followup.body || "—"}
-                                    </TableCell>
+                                    <TableCell className="text-sm whitespace-pre-wrap w-1/4">{followup.body || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
                                         <div className="flex items-center gap-2">
                                             <Calendar className="h-4 w-4" />
                                             Next Follow-up Date
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-sm w-1/4">
-                                        {followup.nextFollowupDate
-                                            ? format(new Date(followup.nextFollowupDate), "PP")
-                                            : "—"}
-                                    </TableCell>
+                                    <TableCell className="text-sm w-1/4">{followup.nextFollowupDate ? format(new Date(followup.nextFollowupDate), "PP") : "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">
@@ -261,29 +208,15 @@ function VisitFollowupCard({ followup, source }: { followup: BaseFollowup; sourc
                                                             {idx === 0 ? "Primary Contact" : `Contact ${idx + 1}`}
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="text-sm font-semibold w-1/4">
-                                                        {contact.name}
-                                                    </TableCell>
-                                                    <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                                        Phone
-                                                    </TableCell>
-                                                    <TableCell className="text-sm w-1/4">
-                                                        {contact.phone || "—"}
-                                                    </TableCell>
+                                                    <TableCell className="text-sm font-semibold w-1/4">{contact.name}</TableCell>
+                                                    <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Phone</TableCell>
+                                                    <TableCell className="text-sm w-1/4">{contact.phone || "—"}</TableCell>
                                                 </TableRow>
                                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                                        Designation
-                                                    </TableCell>
-                                                    <TableCell className="text-sm">
-                                                        {contact.designation || "—"}
-                                                    </TableCell>
-                                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                                        Email
-                                                    </TableCell>
-                                                    <TableCell className="text-sm">
-                                                        {contact.email || "—"}
-                                                    </TableCell>
+                                                    <TableCell className="text-sm font-medium text-muted-foreground">Designation</TableCell>
+                                                    <TableCell className="text-sm">{contact.designation || "—"}</TableCell>
+                                                    <TableCell className="text-sm font-medium text-muted-foreground">Email</TableCell>
+                                                    <TableCell className="text-sm">{contact.email || "—"}</TableCell>
                                                 </TableRow>
                                             </React.Fragment>
                                         ))}
@@ -296,14 +229,7 @@ function VisitFollowupCard({ followup, source }: { followup: BaseFollowup; sourc
 
                 {isToday(followup.createdAt) && (
                     <div className="px-4 pb-4">
-                        <Button
-                            size="sm"
-                            onClick={() =>
-                                navigate(
-                                    `${sourceFollowupPath(source)}?tab=visit&followupId=${followup.id}`
-                                )
-                            }
-                        >
+                        <Button size="sm" onClick={() => navigate(`${sourceFollowupPath(source)}?tab=visit&followupId=${followup.id}`)}>
                             <Edit className="h-3 w-3 mr-1" />
                             Edit
                         </Button>

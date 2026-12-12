@@ -7,7 +7,10 @@ describe("inventory item conversion rules", () => {
         expect(CONVERSION_RULES.filter(rule => rule.from === "RMtr").map(rule => rule.to)).toEqual(["Sq. Mtr."]);
     });
 
-    it.each([["Mtr", "Ft", "3.28084"], ["Ft", "Mtr", "0.3048"]])("uses fixed factors for %s to %s", (from, to, factor) => {
+    it.each([
+        ["Mtr", "Ft", "3.28084"],
+        ["Ft", "Mtr", "0.3048"],
+    ])("uses fixed factors for %s to %s", (from, to, factor) => {
         expect(resolveConversion(from, to, "999", {}).conversionFactor).toBe(factor);
     });
 
@@ -21,9 +24,7 @@ describe("inventory item conversion rules", () => {
             { to: "Kg", factor: null, factorMode: "manual" },
             { to: "Ft", factor: 3.28084, factorMode: "fixed" },
         ]);
-        expect(getConversionOptions("RMtr", { width: "1000 mm" })).toEqual([
-            { to: "Sq. Mtr.", factor: 1, factorMode: "width" },
-        ]);
+        expect(getConversionOptions("RMtr", { width: "1000 mm" })).toEqual([{ to: "Sq. Mtr.", factor: 1, factorMode: "width" }]);
     });
 
     it("uses the submitted factor if Width is missing or malformed", () => {
@@ -38,7 +39,7 @@ describe("inventory item conversion rules", () => {
         expect(() => resolveConversion("Litre", "Container", null, {})).toThrow("A positive conversion factor with up to 6 decimals is required");
     });
 
-    it.each(["0", "-1", "1.1234567", "1e-3"]) ("rejects invalid manual factor %s", factor => {
+    it.each(["0", "-1", "1.1234567", "1e-3"])("rejects invalid manual factor %s", factor => {
         expect(() => resolveConversion("Kg", "Mtr", factor, {})).toThrow();
     });
 

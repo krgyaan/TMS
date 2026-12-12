@@ -23,18 +23,10 @@ export default function HappyCallingEnquiryCreatePage() {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    Happy Calling record not found or failed to load.
-                </AlertDescription>
+                <AlertDescription>Happy Calling record not found or failed to load.</AlertDescription>
             </Alert>
         );
     }
 
-    return (
-        <LeadEnquiryForm
-            mode="create"
-            defaultHappyCallingId={happyCallingId}
-            prefillOrganizationName={record.organization ?? undefined}
-        />
-    );
+    return <LeadEnquiryForm mode="create" defaultHappyCallingId={happyCallingId} prefillOrganizationName={record.organization ?? undefined} />;
 }

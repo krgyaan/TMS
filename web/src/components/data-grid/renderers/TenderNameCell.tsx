@@ -6,9 +6,7 @@ type TenderNameData = {
     tenderName: string;
 };
 
-export function TenderNameCell<TData extends TenderNameData>(
-    params: CustomCellRendererProps<TData>
-) {
+export function TenderNameCell<TData extends TenderNameData>(params: CustomCellRendererProps<TData>) {
     const data = params.data;
 
     if (!data) return null;

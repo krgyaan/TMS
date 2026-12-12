@@ -1,15 +1,4 @@
-import {
-    pgTable,
-    serial,
-    integer,
-    varchar,
-    text,
-    jsonb,
-    timestamp,
-    uniqueIndex,
-    index,
-    bigint,
-} from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, varchar, text, jsonb, timestamp, uniqueIndex, index, bigint } from "drizzle-orm/pg-core";
 
 export const biddingRequirementsJobs = pgTable(
     "bidding_requirements_jobs",
@@ -28,13 +17,7 @@ export const biddingRequirementsJobs = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     },
-    (table) => [
-        uniqueIndex("bidding_requirements_jobs_tender_hash_uidx").on(
-            table.tenderId,
-            table.documentHash,
-        ),
-        index("bidding_requirements_jobs_tender_id_idx").on(table.tenderId),
-    ],
+    table => [uniqueIndex("bidding_requirements_jobs_tender_hash_uidx").on(table.tenderId, table.documentHash), index("bidding_requirements_jobs_tender_id_idx").on(table.tenderId)]
 );
 
 export type BiddingRequirementsJob = typeof biddingRequirementsJobs.$inferSelect;

@@ -1,18 +1,20 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { FileText, Receipt, Users, Eye } from 'lucide-react';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
-import { fileUploadService } from '@/services/api/file-upload.service';
-import type { DDFollowupData } from '../helpers/demandDraft.types';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { FileText, Receipt, Users, Eye } from "lucide-react";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
+import { fileUploadService } from "@/services/api/file-upload.service";
+import type { DDFollowupData } from "../helpers/demandDraft.types";
 
-const docUrl = (doc: string): string =>
-    doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`;
+const docUrl = (doc: string): string => (doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`);
 
 function DocLinks({ value }: { value?: string | null }) {
     if (!value) return <span className="text-muted-foreground">Not Uploaded</span>;
-    const files = value.split(',').map((v) => v.trim()).filter(Boolean);
+    const files = value
+        .split(",")
+        .map(v => v.trim())
+        .filter(Boolean);
     if (files.length === 0) return <span className="text-muted-foreground">Not Uploaded</span>;
     return (
         <div className="flex flex-wrap gap-3">
@@ -24,7 +26,7 @@ function DocLinks({ value }: { value?: string | null }) {
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:underline inline-flex items-center gap-1"
                 >
-                    <Eye className="h-3 w-3" /> {files.length > 1 ? `View ${index + 1}` : 'View'}
+                    <Eye className="h-3 w-3" /> {files.length > 1 ? `View ${index + 1}` : "View"}
                 </a>
             ))}
         </div>
@@ -47,19 +49,17 @@ function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.Comp
 function FieldRow({ label, value, fullWidth = false }: { label: string; value: React.ReactNode; fullWidth?: boolean }) {
     return (
         <TableRow className="hover:bg-muted/30 transition-colors">
-            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                {label}
-            </TableCell>
-            <TableCell className={`text-sm ${fullWidth ? 'col-span-3' : 'w-3/4'} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
-                {value || '—'}
+            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">{label}</TableCell>
+            <TableCell className={`text-sm ${fullWidth ? "col-span-3" : "w-3/4"} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
+                {value || "—"}
             </TableCell>
         </TableRow>
     );
 }
 
 const formatDdNeeds = (value: string | number | null | undefined): string => {
-    if (value === null || value === undefined || value === '') return '—';
-    return String(value) === 'TENDER_DUE' ? 'Tender Due Date' : `${value} Hours`;
+    if (value === null || value === undefined || value === "") return "—";
+    return String(value) === "TENDER_DUE" ? "Tender Due Date" : `${value} Hours`;
 };
 
 function EmptyState({ message }: { message: string }) {
@@ -76,33 +76,59 @@ function CourierAddressBlock({ addressJson, address }: { addressJson: Record<str
     if (addressJson) {
         return (
             <div className="space-y-0.5">
-                <div><span className="font-medium">Name:</span> {addressJson.name || '—'}</div>
-                {addressJson.phone && <div><span className="font-medium">Phone:</span> {addressJson.phone}</div>}
-                <div><span className="font-medium">Address:</span> {[addressJson.line1, addressJson.line2].filter(Boolean).join(', ') || '—'}</div>
                 <div>
-                    {[addressJson.city, addressJson.state].filter(Boolean).join(', ')}
-                    {addressJson.pincode ? ` - ${addressJson.pincode}` : ''}
+                    <span className="font-medium">Name:</span> {addressJson.name || "—"}
+                </div>
+                {addressJson.phone && (
+                    <div>
+                        <span className="font-medium">Phone:</span> {addressJson.phone}
+                    </div>
+                )}
+                <div>
+                    <span className="font-medium">Address:</span> {[addressJson.line1, addressJson.line2].filter(Boolean).join(", ") || "—"}
+                </div>
+                <div>
+                    {[addressJson.city, addressJson.state].filter(Boolean).join(", ")}
+                    {addressJson.pincode ? ` - ${addressJson.pincode}` : ""}
                 </div>
             </div>
         );
     }
-    return <pre className="whitespace-pre-wrap">{address || '—'}</pre>;
+    return <pre className="whitespace-pre-wrap">{address || "—"}</pre>;
 }
 
 function CourierDetailsBlock({ details }: { details: any }) {
     if (!details) return <span className="text-muted-foreground italic">Not available</span>;
     return (
         <div className="space-y-0.5">
-            <div><span className="font-medium">Organisation:</span> {details.toOrg || '—'}</div>
-            <div><span className="font-medium">Contact:</span> {details.toName || '—'} {details.toMobile ? `(${details.toMobile})` : ''}</div>
-            <div><span className="font-medium">Address:</span> {details.toAddr || '—'} {details.toPin ? `- ${details.toPin}` : ''}</div>
-            <div><span className="font-medium">Provider:</span> {details.courierProvider || '—'}</div>
-            <div><span className="font-medium">Status:</span> {details.courierStatusName || details.status || '—'}</div>
-            {details.trackingNumber && <div><span className="font-medium">Tracking:</span> {details.trackingNumber}</div>}
-            {details.docketNo && <div><span className="font-medium">Docket No:</span> {details.docketNo}</div>}
+            <div>
+                <span className="font-medium">Organisation:</span> {details.toOrg || "—"}
+            </div>
+            <div>
+                <span className="font-medium">Contact:</span> {details.toName || "—"} {details.toMobile ? `(${details.toMobile})` : ""}
+            </div>
+            <div>
+                <span className="font-medium">Address:</span> {details.toAddr || "—"} {details.toPin ? `- ${details.toPin}` : ""}
+            </div>
+            <div>
+                <span className="font-medium">Provider:</span> {details.courierProvider || "—"}
+            </div>
+            <div>
+                <span className="font-medium">Status:</span> {details.courierStatusName || details.status || "—"}
+            </div>
+            {details.trackingNumber && (
+                <div>
+                    <span className="font-medium">Tracking:</span> {details.trackingNumber}
+                </div>
+            )}
+            {details.docketNo && (
+                <div>
+                    <span className="font-medium">Docket No:</span> {details.docketNo}
+                </div>
+            )}
             {details.docketSlip && (
                 <div>
-                    <span className="font-medium">Docket Slip:</span>{' '}
+                    <span className="font-medium">Docket Slip:</span>{" "}
                     <a href={docUrl(details.docketSlip)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
                         <Eye className="h-3 w-3" /> View
                     </a>
@@ -110,14 +136,22 @@ function CourierDetailsBlock({ details }: { details: any }) {
             )}
             {details.deliveryPod && (
                 <div>
-                    <span className="font-medium">Proof of Delivery:</span>{' '}
+                    <span className="font-medium">Proof of Delivery:</span>{" "}
                     <a href={docUrl(details.deliveryPod)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
                         <Eye className="h-3 w-3" /> View
                     </a>
                 </div>
             )}
-            {details.pickupDate && <div><span className="font-medium">Pickup Date:</span> {formatDate(details.pickupDate)}</div>}
-            {details.deliveryDate && <div><span className="font-medium">Delivery Date:</span> {formatDate(details.deliveryDate)}</div>}
+            {details.pickupDate && (
+                <div>
+                    <span className="font-medium">Pickup Date:</span> {formatDate(details.pickupDate)}
+                </div>
+            )}
+            {details.deliveryDate && (
+                <div>
+                    <span className="font-medium">Delivery Date:</span> {formatDate(details.deliveryDate)}
+                </div>
+            )}
             {details.courierDocs && details.courierDocs.length > 0 && (
                 <div>
                     <span className="font-medium">Courier Docs:</span>
@@ -144,11 +178,7 @@ interface DemandDraftViewProps {
     className?: string;
 }
 
-export function DemandDraftView({
-    data,
-    followupData,
-    className = '',
-}: DemandDraftViewProps) {
+export function DemandDraftView({ data, followupData, className = "" }: DemandDraftViewProps) {
     console.log("Demand Draft: ", data);
     if (!data) {
         return null;
@@ -156,28 +186,28 @@ export function DemandDraftView({
 
     const deriveDdStatus = (s: string | null): string => {
         const map: Record<string, string> = {
-            PENDING: 'Pending',
-            ACCOUNTS_FORM_ACCEPTED: 'DD Created',
-            ACCOUNTS_FORM_REJECTED: 'DD Rejected',
-            FOLLOWUP_INITIATED: 'Followup Initiated',
-            RETURN_VIA_COURIER: 'Returned via courier',
-            RETURN_VIA_BANK_TRANSFER: 'Returned via Bank Transfer',
-            SETTLED_WITH_PROJECT: 'Settled with Project Account',
-            CANCELLATION_REQUESTED: 'DD Cancellation request sent to branch',
-            CANCELLED: 'DD Cancelled at Branch',
+            PENDING: "Pending",
+            ACCOUNTS_FORM_ACCEPTED: "DD Created",
+            ACCOUNTS_FORM_REJECTED: "DD Rejected",
+            FOLLOWUP_INITIATED: "Followup Initiated",
+            RETURN_VIA_COURIER: "Returned via courier",
+            RETURN_VIA_BANK_TRANSFER: "Returned via Bank Transfer",
+            SETTLED_WITH_PROJECT: "Settled with Project Account",
+            CANCELLATION_REQUESTED: "DD Cancellation request sent to branch",
+            CANCELLED: "DD Cancelled at Branch",
         };
-        return map[s as string] || s || 'Pending';
+        return map[s as string] || s || "Pending";
     };
 
     const deriveDdExpiryStatus = (ddDate: string | null): string => {
-        if (!ddDate) return 'No date';
+        if (!ddDate) return "No date";
         const expiryDate = new Date(new Date(ddDate).getTime() + 3 * 30 * 24 * 60 * 60 * 1000);
-        return expiryDate < new Date() ? 'Expired' : 'Valid';
+        return expiryDate < new Date() ? "Expired" : "Valid";
     };
 
     const status = deriveDdStatus(data.ddStatus || data.status);
     const hasAccountsFormData = data.hasAccountsFormData === true;
-    const isAccountsFormRejected = (data.ddStatus === 'ACCOUNTS_FORM_REJECTED' || data.status === 'ACCOUNTS_FORM_REJECTED');
+    const isAccountsFormRejected = data.ddStatus === "ACCOUNTS_FORM_REJECTED" || data.status === "ACCOUNTS_FORM_REJECTED";
     const expiryStatus = data.ddDate ? deriveDdExpiryStatus(data.ddDate) : null;
 
     return (
@@ -194,94 +224,54 @@ export function DemandDraftView({
                         {/* Request Form Information */}
                         <SectionHeader title="Request Form" />
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                Amount
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold w-1/4">
-                                {data.amount ? formatINR(Number(data.amount)) : '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Status
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Amount</TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{data.amount ? formatINR(Number(data.amount)) : "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                             <TableCell className="text-sm">
                                 <Badge variant="outline">{status}</Badge>
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Expiry Status
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Expiry Status</TableCell>
                             <TableCell className="text-sm">
-                                {expiryStatus === 'No date' ? (
+                                {expiryStatus === "No date" ? (
                                     <Badge variant="secondary">No date</Badge>
-                                ) : expiryStatus === 'Expired' ? (
+                                ) : expiryStatus === "Expired" ? (
                                     <Badge variant="destructive">Expired</Badge>
                                 ) : expiryStatus ? (
                                     <Badge variant="default">{expiryStatus}</Badge>
-                                ) : '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                DD Purpose
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.ddPurpose || '—'}
-                                {data.ddPurposeReason && (
-                                    <div className="text-xs text-muted-foreground mt-0.5">
-                                        Reason: {data.ddPurposeReason}
-                                    </div>
+                                ) : (
+                                    "—"
                                 )}
                             </TableCell>
-                        </TableRow>
-                        <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                DD Needed In
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">DD Purpose</TableCell>
                             <TableCell className="text-sm">
-                                {formatDdNeeds(data.ddNeeds || data.courierDeadline)}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Favouring
-                            </TableCell>
-                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
-                                {data.favouring || '—'}
+                                {data.ddPurpose || "—"}
+                                {data.ddPurposeReason && <div className="text-xs text-muted-foreground mt-0.5">Reason: {data.ddPurposeReason}</div>}
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Payable At
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.payableAt || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Issue Date
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.issueDate ? formatDate(data.issueDate) : '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">DD Needed In</TableCell>
+                            <TableCell className="text-sm">{formatDdNeeds(data.ddNeeds || data.courierDeadline)}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Favouring</TableCell>
+                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{data.favouring || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Courier Address
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Payable At</TableCell>
+                            <TableCell className="text-sm">{data.payableAt || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Issue Date</TableCell>
+                            <TableCell className="text-sm">{data.issueDate ? formatDate(data.issueDate) : "—"}</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Courier Address</TableCell>
                             <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                 <CourierAddressBlock addressJson={data.courierAddressJson} address={data.courierAddress} />
                             </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Requested By
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.requestedByName || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Requested By</TableCell>
+                            <TableCell className="text-sm">{data.requestedByName || "—"}</TableCell>
                         </TableRow>
-                        <FieldRow
-                            label="Requested Date"
-                            value={data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : '—'}
-                            fullWidth
-                        />
-                        {data.requestRemarks && (
-                            <FieldRow label="Request Remarks" value={data.requestRemarks} fullWidth />
-                        )}
+                        <FieldRow label="Requested Date" value={data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : "—"} fullWidth />
+                        {data.requestRemarks && <FieldRow label="Request Remarks" value={data.requestRemarks} fullWidth />}
 
                         {/* Accounts Form */}
                         {hasAccountsFormData || data.ddNo ? (
@@ -289,38 +279,22 @@ export function DemandDraftView({
                                 <SectionHeader title="Accounts Form" icon={FileText} />
                                 {isAccountsFormRejected ? (
                                     <>
-                                        <FieldRow
-                                            label="Status"
-                                            value={<Badge variant="destructive">DD Rejected</Badge>}
-                                        />
+                                        <FieldRow label="Status" value={<Badge variant="destructive">DD Rejected</Badge>} />
                                         <FieldRow label="Rejection Reason" value={data.rejectionReason || data.ddRemarks} fullWidth />
                                     </>
                                 ) : (
                                     <>
-                                        <FieldRow
-                                            label="Status"
-                                            value={<Badge variant="default">DD Created</Badge>}
-                                        />
+                                        <FieldRow label="Status" value={<Badge variant="default">DD Created</Badge>} />
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                DD No
-                                            </TableCell>
-                                            <TableCell className="text-sm font-semibold">
-                                                {data.ddNo || '—'}
-                                            </TableCell>
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                DD Date
-                                            </TableCell>
-                                            <TableCell className="text-sm">
-                                                {data.ddDate ? formatDate(data.ddDate) : '—'}
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">DD No</TableCell>
+                                            <TableCell className="text-sm font-semibold">{data.ddNo || "—"}</TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">DD Date</TableCell>
+                                            <TableCell className="text-sm">{data.ddDate ? formatDate(data.ddDate) : "—"}</TableCell>
                                         </TableRow>
                                         <FieldRow label="DD Soft Copy" value={<DocLinks value={data.ddCopyPath} />} />
                                         <FieldRow label="Courier Req No" value={data.reqNo} />
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Courier Details
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Courier Details</TableCell>
                                             <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>
                                                 <CourierDetailsBlock details={data.courierDetails} />
                                             </TableCell>
@@ -335,19 +309,19 @@ export function DemandDraftView({
                         {followupData ? (
                             <>
                                 <SectionHeader title="Initiate Followup" icon={Users} />
-                                <FieldRow label="Organisation Name" value={followupData.organisationName || '—'} />
+                                <FieldRow label="Organisation Name" value={followupData.organisationName || "—"} />
                                 {followupData.contacts && followupData.contacts.length > 0 ? (
                                     followupData.contacts.map((contact: any, index: number) => (
                                         <FieldRow
                                             key={index}
                                             label={`Contact ${index + 1}`}
-                                            value={`${contact.name}${contact.phone ? ` - ${contact.phone}` : ''}${contact.email ? ` (${contact.email})` : ''}`}
+                                            value={`${contact.name}${contact.phone ? ` - ${contact.phone}` : ""}${contact.email ? ` (${contact.email})` : ""}`}
                                         />
                                     ))
                                 ) : (
                                     <EmptyState message="No contacts added" />
                                 )}
-                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : '—'} />
+                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : "—"} />
                                 <FieldRow label="Frequency" value={followupData.frequency} />
                             </>
                         ) : null}
@@ -365,21 +339,23 @@ export function DemandDraftView({
                             <TableBody>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Cheque No</TableCell>
-                                    <TableCell className="text-sm font-semibold">{data.linkedCheque.chequeNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-semibold">{data.linkedCheque.chequeNo || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Cheque Date</TableCell>
-                                    <TableCell className="text-sm">{data.linkedCheque.chequeDate ? formatDate(data.linkedCheque.chequeDate) : '—'}</TableCell>
+                                    <TableCell className="text-sm">{data.linkedCheque.chequeDate ? formatDate(data.linkedCheque.chequeDate) : "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Bank Name</TableCell>
-                                    <TableCell className="text-sm">{data.linkedCheque.bankName || '—'}</TableCell>
+                                    <TableCell className="text-sm">{data.linkedCheque.bankName || "—"}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Amount</TableCell>
-                                    <TableCell className="text-sm font-semibold">{data.linkedCheque.amount ? formatINR(Number(data.linkedCheque.amount)) : '—'}</TableCell>
+                                    <TableCell className="text-sm font-semibold">{data.linkedCheque.amount ? formatINR(Number(data.linkedCheque.amount)) : "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
-                                    <TableCell><Badge variant="outline">{data.linkedCheque.status || '—'}</Badge></TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline">{data.linkedCheque.status || "—"}</Badge>
+                                    </TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Favouring</TableCell>
-                                    <TableCell className="text-sm">{data.linkedCheque.favouring || '—'}</TableCell>
+                                    <TableCell className="text-sm">{data.linkedCheque.favouring || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Soft Copy of Cheque</TableCell>

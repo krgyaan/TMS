@@ -4,13 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type SubmitHandler, useForm, useWatch } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -26,26 +20,18 @@ import { useItems } from "@/hooks/api/useItems";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import axiosInstance from "@/lib/axios";
-import type {
-    CreateLeadRequest,
-    LeadWithNames,
-    LiveLocation,
-    UpdateLeadRequest,
-} from "../helpers/leads.type";
+import type { CreateLeadRequest, LeadWithNames, LiveLocation, UpdateLeadRequest } from "../helpers/leads.type";
 import { LocationPickerModal } from "./LocationPickerModal";
 
 type Option = { value: string; label: string };
 
 const reverseGeocode = async (lat: number, lng: number): Promise<string | null> => {
     try {
-        const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`,
-            {
-                headers: {
-                    'User-Agent': 'tms-web/1.0',
-                },
-            }
-        );
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`, {
+            headers: {
+                "User-Agent": "tms-web/1.0",
+            },
+        });
         if (!res.ok) return null;
         const data = await res.json();
         return data?.display_name || null;
@@ -96,7 +82,7 @@ interface LeadFormProps {
 }
 
 const fetchStates = async (): Promise<Option[]> => {
-    const res = await axiosInstance.get('/states');
+    const res = await axiosInstance.get("/states");
     return res.data.map((s: { id: number; name: string }) => ({
         label: s.name,
         value: s.name,
@@ -104,7 +90,7 @@ const fetchStates = async (): Promise<Option[]> => {
 };
 
 const fetchLeadTypes = async (): Promise<Option[]> => {
-    const res = await axiosInstance.get('/lead-types');
+    const res = await axiosInstance.get("/lead-types");
     return res.data.map((t: { id: number; name: string }) => ({
         label: t.name,
         value: t.id.toString(),
@@ -112,7 +98,7 @@ const fetchLeadTypes = async (): Promise<Option[]> => {
 };
 
 const fetchIndustries = async (): Promise<Option[]> => {
-    const res = await axiosInstance.get('/lead-industries');
+    const res = await axiosInstance.get("/lead-industries");
     return res.data.map((i: { id: number; name: string }) => ({
         label: i.name,
         value: i.id.toString(),
@@ -121,9 +107,7 @@ const fetchIndustries = async (): Promise<Option[]> => {
 
 const SectionSeparator = ({ text }: { text: string }) => (
     <div className="col-span-full flex items-center gap-4 py-1">
-        <span className="text-sm font-semibold text-muted-foreground whitespace-nowrap">
-            {text}
-        </span>
+        <span className="text-sm font-semibold text-muted-foreground whitespace-nowrap">{text}</span>
         <Separator className="flex-1" />
     </div>
 );
@@ -132,8 +116,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
     const navigate = useNavigate();
     const location = useLocation();
     // Return to whichever list page the user came from (Leads or Happy Calling).
-    const returnTo =
-        (location.state as { from?: string } | null)?.from ?? paths.crm.happyCalling;
+    const returnTo = (location.state as { from?: string } | null)?.from ?? paths.crm.happyCalling;
     const createLead = useCreateLead();
     const updateLead = useUpdateLead();
     const { user, roleId, effectiveTeamId } = useAuth();
@@ -159,17 +142,15 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
     const { data: allItems = [] } = useItems();
 
     const itemOptions = allItems
-        .filter((item) => item.status)
-        .map((item) => ({
+        .filter(item => item.status)
+        .map(item => ({
             value: item.id.toString(),
             label: item.name,
         }));
 
-    const { data: teamMembers = [], isLoading: teamMembersLoading } = useGetTeamMembers(
-        effectiveTeamId ?? 0
-    );
+    const { data: teamMembers = [], isLoading: teamMembersLoading } = useGetTeamMembers(effectiveTeamId ?? 0);
 
-    const teamMemberOptions = teamMembers.map((member) => ({
+    const teamMemberOptions = teamMembers.map(member => ({
         value: member.id.toString(),
         label: member.name ?? "",
     }));
@@ -185,7 +166,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
             phone: lead?.phone || "",
             email: lead?.email || "",
             address: lead?.address || "",
-            country: mode === "create" ? "India" : (lead?.country || ""),
+            country: mode === "create" ? "India" : lead?.country || "",
             state: lead?.state || "",
             type: lead?.type || "",
             industry: lead?.industry || "",
@@ -201,9 +182,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
     const addFirstInteraction = form.watch("addFirstInteraction") ?? false;
 
     const selectedType = useWatch({ control: form.control, name: "type" });
-    const selectedTypeName =
-        typeOptions.find((option) => option.value === selectedType)?.label ??
-        (mode === "edit" ? (lead?.typeName ?? "") : "");
+    const selectedTypeName = typeOptions.find(option => option.value === selectedType)?.label ?? (mode === "edit" ? (lead?.typeName ?? "") : "");
     const isVendor = selectedTypeName.trim().toLowerCase() === "vendor";
     const previousIsVendor = useRef<boolean | null>(null);
 
@@ -225,9 +204,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
 
     const [locationBlocked, setLocationBlocked] = useState(false);
     const [locationModal, setLocationModal] = useState<{ open: boolean; lat?: number; lng?: number }>({ open: false });
-    const [liveLocation, setLiveLocation] = useState<LiveLocation | null>(
-        mode === "edit" && lead?.liveLocation ? lead.liveLocation : null
-    );
+    const [liveLocation, setLiveLocation] = useState<LiveLocation | null>(mode === "edit" && lead?.liveLocation ? lead.liveLocation : null);
 
     const requestLocation = useCallback(() => {
         if (!navigator.geolocation) {
@@ -235,9 +212,9 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
             return;
         }
         navigator.geolocation.getCurrentPosition(
-            (pos) => {
+            pos => {
                 setLocationBlocked(false);
-                reverseGeocode(pos.coords.latitude, pos.coords.longitude).then((address) => {
+                reverseGeocode(pos.coords.latitude, pos.coords.longitude).then(address => {
                     setLiveLocation({
                         address,
                         latitude: pos.coords.latitude,
@@ -293,7 +270,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
         previousCountry.current = country;
     }, [country, form]);
 
-    const handleSubmit: SubmitHandler<LeadFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<LeadFormValues> = async values => {
         try {
             const basePayload = {
                 companyName: values.companyName,
@@ -307,20 +284,12 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
             if (mode === "create") {
                 const payload: CreateLeadRequest = {
                     ...basePayload,
-                    ...(values.designation?.trim()
-                        ? { designation: values.designation.trim() }
-                        : {}),
+                    ...(values.designation?.trim() ? { designation: values.designation.trim() } : {}),
                     ...(values.email?.trim() ? { email: values.email.trim() } : {}),
                     ...(values.type ? { type: values.type } : {}),
-                    ...(isVendor && values.itemId
-                        ? { itemId: Number(values.itemId) }
-                        : {}),
-                    ...(!isVendor && values.industry
-                        ? { industry: values.industry }
-                        : {}),
-                    ...(values.allocatedTe
-                        ? { allocatedTe: Number(values.allocatedTe) }
-                        : {}),
+                    ...(isVendor && values.itemId ? { itemId: Number(values.itemId) } : {}),
+                    ...(!isVendor && values.industry ? { industry: values.industry } : {}),
+                    ...(values.allocatedTe ? { allocatedTe: Number(values.allocatedTe) } : {}),
                     ...(liveLocation ? { liveLocation } : {}),
                 };
 
@@ -338,9 +307,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                     type: values.type || null,
                     itemId: isVendor && values.itemId ? Number(values.itemId) : null,
                     industry: !isVendor && values.industry ? values.industry : null,
-                    allocatedTe: values.allocatedTe
-                        ? Number(values.allocatedTe)
-                        : null,
+                    allocatedTe: values.allocatedTe ? Number(values.allocatedTe) : null,
                     liveLocation,
                 };
 
@@ -361,14 +328,9 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>
-                    {mode === "create" ? "Create New Lead" : "Edit Lead"}
-                </CardTitle>
+                <CardTitle>{mode === "create" ? "Create New Lead" : "Edit Lead"}</CardTitle>
                 <CardAction>
-                    <Button
-                        variant="outline"
-                        onClick={() => navigate(returnTo)}
-                    >
+                    <Button variant="outline" onClick={() => navigate(returnTo)}>
                         <ArrowLeft />
                         Return Back
                     </Button>
@@ -379,26 +341,19 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                 {mode === "create" && (
                     <div className="mb-6 flex items-center gap-3 text-sm">
                         <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                                1
-                            </span>
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">1</span>
                             <span className="font-medium">Basic Details</span>
                         </div>
                         <div className="h-px w-10 bg-border" />
                         <div className="flex items-center gap-2 text-muted-foreground">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold">
-                                2
-                            </span>
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold">2</span>
                             <span>First Interaction</span>
                         </div>
                     </div>
                 )}
 
                 <Form {...form}>
-                    <form
-                        onSubmit={form.handleSubmit(handleSubmit)}
-                        className="space-y-6"
-                    >
+                    <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                         {/* Location permission blocked (create only) */}
                         {isLocationRequired && locationBlocked && (
                             <Alert variant="destructive" className="mb-4">
@@ -406,23 +361,12 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                 <AlertDescription>
                                     <div className="flex items-start justify-between gap-4">
                                         <div className="space-y-1">
-                                            <p>
-                                                Location access is required when adding first interaction
-                                                details. Please allow location access to continue.
-                                            </p>
+                                            <p>Location access is required when adding first interaction details. Please allow location access to continue.</p>
                                             <p className="text-xs text-muted-foreground">
-                                                To allow location: click the lock icon in the browser
-                                                address bar → Site Settings → Location → Allow, then
-                                                click Reload below.
+                                                To allow location: click the lock icon in the browser address bar → Site Settings → Location → Allow, then click Reload below.
                                             </p>
                                         </div>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            className="shrink-0"
-                                            onClick={() => window.location.reload()}
-                                        >
+                                        <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => window.location.reload()}>
                                             <MapPin className="mr-1 h-4 w-4" />
                                             Reload Page
                                         </Button>
@@ -437,12 +381,9 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                 <MapPin className="h-4 w-4 text-red-600 mt-0.5" />
                                 <div className="flex-1">
                                     <p className="text-sm font-medium">Live Location (creator)</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        {liveLocation.address || "Address not resolved"}
-                                    </p>
+                                    <p className="text-sm text-muted-foreground">{liveLocation.address || "Address not resolved"}</p>
                                     <p className="text-xs text-muted-foreground mt-0.5">
-                                        Lat: {liveLocation.latitude?.toFixed(6) ?? "—"} · Lng:{" "}
-                                        {liveLocation.longitude?.toFixed(6) ?? "—"}
+                                        Lat: {liveLocation.latitude?.toFixed(6) ?? "—"} · Lng: {liveLocation.longitude?.toFixed(6) ?? "—"}
                                     </p>
                                 </div>
                                 {mode === "create" && (
@@ -467,75 +408,30 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
 
                         <fieldset disabled={formDisabled} className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
                                 <SectionSeparator text="Basic Information" />
 
-                                <FieldWrapper<LeadFormValues, "companyName">
-                                    control={form.control}
-                                    name="companyName"
-                                    label="Company Name"
-                                >
-                                    {(field) => (
-                                        <Input placeholder="Enter company name" {...field} />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "companyName"> control={form.control} name="companyName" label="Company Name">
+                                    {field => <Input placeholder="Enter company name" {...field} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<LeadFormValues, "name">
-                                    control={form.control}
-                                    name="name"
-                                    label="Person Name"
-                                >
-                                    {(field) => (
-                                        <Input placeholder="Enter person name" {...field} />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "name"> control={form.control} name="name" label="Person Name">
+                                    {field => <Input placeholder="Enter person name" {...field} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<LeadFormValues, "designation">
-                                    control={form.control}
-                                    name="designation"
-                                    label="Designation"
-                                >
-                                    {(field) => (
-                                        <Input placeholder="Enter designation" {...field} />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "designation"> control={form.control} name="designation" label="Designation">
+                                    {field => <Input placeholder="Enter designation" {...field} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<LeadFormValues, "phone">
-                                    control={form.control}
-                                    name="phone"
-                                    label="Phone"
-                                >
-                                    {(field) => (
-                                        <Input
-                                            type="tel"
-                                            placeholder="Enter phone number"
-                                            {...field}
-                                        />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "phone"> control={form.control} name="phone" label="Phone">
+                                    {field => <Input type="tel" placeholder="Enter phone number" {...field} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<LeadFormValues, "email">
-                                    control={form.control}
-                                    name="email"
-                                    label="Email"
-                                >
-                                    {(field) => (
-                                        <Input
-                                            type="email"
-                                            placeholder="Enter email address"
-                                            {...field}
-                                        />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "email"> control={form.control} name="email" label="Email">
+                                    {field => <Input type="email" placeholder="Enter email address" {...field} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<LeadFormValues, "address">
-                                    control={form.control}
-                                    name="address"
-                                    label="Address"
-                                >
-                                    {(field) => (
-                                        <Input placeholder="Enter address" {...field} />
-                                    )}
+                                <FieldWrapper<LeadFormValues, "address"> control={form.control} name="address" label="Address">
+                                    {field => <Input placeholder="Enter address" {...field} />}
                                 </FieldWrapper>
 
                                 <SectionSeparator text="Location Details" />
@@ -549,47 +445,19 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                 />
 
                                 {isIndia ? (
-                                    <SelectField<LeadFormValues, "state">
-                                        control={form.control}
-                                        name="state"
-                                        label="State"
-                                        options={stateOptions}
-                                        placeholder="Select State"
-                                    />
+                                    <SelectField<LeadFormValues, "state"> control={form.control} name="state" label="State" options={stateOptions} placeholder="Select State" />
                                 ) : (
-                                    <FieldWrapper<LeadFormValues, "state">
-                                        control={form.control}
-                                        name="state"
-                                        label="State"
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                placeholder="Enter state name"
-                                                disabled={!country}
-                                                {...field}
-                                            />
-                                        )}
+                                    <FieldWrapper<LeadFormValues, "state"> control={form.control} name="state" label="State">
+                                        {field => <Input placeholder="Enter state name" disabled={!country} {...field} />}
                                     </FieldWrapper>
                                 )}
 
                                 <SectionSeparator text="Lead Details" />
 
-                                <SelectField<LeadFormValues, "type">
-                                    control={form.control}
-                                    name="type"
-                                    label="Type"
-                                    options={typeOptions}
-                                    placeholder="Select Type"
-                                />
+                                <SelectField<LeadFormValues, "type"> control={form.control} name="type" label="Type" options={typeOptions} placeholder="Select Type" />
 
                                 {isVendor ? (
-                                    <SelectField<LeadFormValues, "itemId">
-                                        control={form.control}
-                                        name="itemId"
-                                        label="Item"
-                                        options={itemOptions}
-                                        placeholder="Select Item"
-                                    />
+                                    <SelectField<LeadFormValues, "itemId"> control={form.control} name="itemId" label="Item" options={itemOptions} placeholder="Select Item" />
                                 ) : (
                                     <SelectField<LeadFormValues, "industry">
                                         control={form.control}
@@ -605,14 +473,9 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                     name="allocatedTe"
                                     label="Allocate Team Member"
                                     options={teamMemberOptions}
-                                    placeholder={
-                                        teamMembersLoading
-                                            ? "Loading team members..."
-                                            : "-- Select Team Member --"
-                                    }
+                                    placeholder={teamMembersLoading ? "Loading team members..." : "-- Select Team Member --"}
                                     disabled={!canChangeTE}
                                 />
-
                             </div>
 
                             {mode === "create" && (
@@ -620,15 +483,11 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                     <div className="flex items-start justify-between gap-4">
                                         <div>
                                             <h3 className="text-sm font-medium">First Interaction</h3>
-                                            <p className="text-sm text-muted-foreground">
-                                                Want to add first interaction details?
-                                            </p>
+                                            <p className="text-sm text-muted-foreground">Want to add first interaction details?</p>
                                         </div>
                                         <Switch
                                             checked={form.watch("addFirstInteraction") ?? false}
-                                            onCheckedChange={(checked) =>
-                                                form.setValue("addFirstInteraction", checked)
-                                            }
+                                            onCheckedChange={checked => form.setValue("addFirstInteraction", checked)}
                                             disabled={saving || formDisabled}
                                         />
                                     </div>
@@ -655,27 +514,19 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
                                             Saving...
                                         </>
                                     ) : mode === "create" ? (
-                                        form.watch("addFirstInteraction")
-                                            ? "Save & Add First Interaction"
-                                            : "Create Lead"
+                                        form.watch("addFirstInteraction") ? (
+                                            "Save & Add First Interaction"
+                                        ) : (
+                                            "Create Lead"
+                                        )
                                     ) : (
                                         "Update Lead"
                                     )}
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => navigate(returnTo)}
-                                    disabled={saving}
-                                >
+                                <Button type="button" variant="outline" onClick={() => navigate(returnTo)} disabled={saving}>
                                     Cancel
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => form.reset()}
-                                    disabled={saving}
-                                >
+                                <Button type="button" variant="outline" onClick={() => form.reset()} disabled={saving}>
                                     Reset
                                 </Button>
                             </div>
@@ -685,7 +536,7 @@ export function LeadForm({ mode, lead }: LeadFormProps) {
 
                 <LocationPickerModal
                     open={locationModal.open}
-                    onOpenChange={(open) => setLocationModal((m) => ({ ...m, open }))}
+                    onOpenChange={open => setLocationModal(m => ({ ...m, open }))}
                     initialLat={locationModal.lat}
                     initialLng={locationModal.lng}
                     onConfirm={handleLocationConfirm}

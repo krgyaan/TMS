@@ -21,7 +21,23 @@ import { useCreateTransporter, useTransporterOptions } from "@/hooks/api/useTran
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardCheck, FileText, ListChecks, Loader2, Mail, MapPin, Plus, UserCheck, Truck, Trash2 } from "lucide-react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    ArrowRight,
+    Building2,
+    CheckCircle2,
+    ClipboardCheck,
+    FileText,
+    ListChecks,
+    Loader2,
+    Mail,
+    MapPin,
+    Plus,
+    UserCheck,
+    Truck,
+    Trash2,
+} from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -162,7 +178,7 @@ function StepIndicator({ current, completed, onSelect }: StepIndicatorProps) {
                                         ? "bg-primary border-primary text-primary-foreground"
                                         : isActive
                                           ? "border-primary text-primary bg-primary/10"
-                                          : "border-border text-muted-foreground bg-background",
+                                          : "border-border text-muted-foreground bg-background"
                                 )}
                             >
                                 {isDone ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -170,19 +186,14 @@ function StepIndicator({ current, completed, onSelect }: StepIndicatorProps) {
                             <span
                                 className={cn(
                                     "text-[10px] font-medium hidden sm:block transition-colors",
-                                    isActive ? "text-primary" : isDone ? "text-muted-foreground" : "text-muted-foreground/60",
+                                    isActive ? "text-primary" : isDone ? "text-muted-foreground" : "text-muted-foreground/60"
                                 )}
                             >
                                 {step.title}
                             </span>
                         </button>
                         {i < STEPS.length - 1 && (
-                            <div
-                                className={cn(
-                                    "h-0.5 w-12 sm:w-20 mb-4 mx-1 transition-colors duration-500",
-                                    completed.includes(step.id) ? "bg-primary" : "bg-border",
-                                )}
-                            />
+                            <div className={cn("h-0.5 w-12 sm:w-20 mb-4 mx-1 transition-colors duration-500", completed.includes(step.id) ? "bg-primary" : "bg-border")} />
                         )}
                     </Fragment>
                 );
@@ -200,11 +211,11 @@ const FormSkeleton = () => (
                 <Skeleton className="h-4 w-48" />
             </div>
         </div>
-        {[1, 2, 3].map((i) => (
+        {[1, 2, 3].map(i => (
             <div key={i} className="rounded-lg border p-6 space-y-4">
                 <Skeleton className="h-6 w-40" />
                 <div className="grid grid-cols-3 gap-4">
-                    {[1, 2, 3].map((j) => (
+                    {[1, 2, 3].map(j => (
                         <div key={j} className="space-y-2">
                             <Skeleton className="h-4 w-24" />
                             <Skeleton className="h-10 w-full" />
@@ -259,38 +270,27 @@ export default function CreateSaleInvoicePage() {
     const hasBoq = (woBillingData?.billingBoq?.length ?? 0) > 0;
     const boqRows = woBillingData?.billingBoq ?? [];
 
-    const inventoryItems = useMemo(
-        () => (inventoryData?.items ?? []).filter((i: ProjectInventoryItem) => i.remainingQty > 0),
-        [inventoryData],
-    );
+    const inventoryItems = useMemo(() => (inventoryData?.items ?? []).filter((i: ProjectInventoryItem) => i.remainingQty > 0), [inventoryData]);
 
     const usedProductIds = useMemo(() => {
         const set = new Set<number>();
-        items.forEach((it) => {
+        items.forEach(it => {
             if (it?.purchaseOrderProductId) set.add(Number(it.purchaseOrderProductId));
         });
         return set;
     }, [items]);
 
-    const availableInventory = useMemo(
-        () => inventoryItems.filter((i) => !usedProductIds.has(i.id)),
-        [inventoryItems, usedProductIds],
-    );
+    const availableInventory = useMemo(() => inventoryItems.filter(i => !usedProductIds.has(i.id)), [inventoryItems, usedProductIds]);
 
     const calculations = useMemo(() => calculateSaleInvoice(items, boqRows), [items, boqRows]);
     const totals = calculations.totals;
 
-    const grandTotal =
-        totals.subtotal +
-        totals.totalGst +
-        Number(fv.freight || 0) +
-        Number(fv.otherCharges || 0) +
-        Number(fv.roundOff || 0);
+    const grandTotal = totals.subtotal + totals.totalGst + Number(fv.freight || 0) + Number(fv.otherCharges || 0) + Number(fv.roundOff || 0);
 
     const groups = useMemo(() => {
-        const srNos = hasBoq ? boqRows.filter((b) => selectedLineSrNos.includes(b.srNo)).map((b) => b.srNo) : [0];
-        return srNos.map((srNo) => {
-            const boq = hasBoq ? (boqRows.find((b) => b.srNo === srNo) ?? null) : null;
+        const srNos = hasBoq ? boqRows.filter(b => selectedLineSrNos.includes(b.srNo)).map(b => b.srNo) : [0];
+        return srNos.map(srNo => {
+            const boq = hasBoq ? (boqRows.find(b => b.srNo === srNo) ?? null) : null;
             const indexes: number[] = [];
             items.forEach((it, i) => {
                 if (Number(it?.lineItemSrNo) === srNo) indexes.push(i);
@@ -301,52 +301,52 @@ export default function CreateSaleInvoicePage() {
 
     const billingAddressOptions = useMemo(
         () =>
-            (woBillingData?.billingAddresses ?? []).map((a) => ({
+            (woBillingData?.billingAddresses ?? []).map(a => ({
                 id: String(a.id),
                 name: a.customerName,
                 description: a.address,
             })),
-        [woBillingData],
+        [woBillingData]
     );
 
     const shippingAddressOptions = useMemo(
         () =>
-            (woBillingData?.shippingAddresses ?? []).map((a) => ({
+            (woBillingData?.shippingAddresses ?? []).map(a => ({
                 id: String(a.id),
                 name: a.customerName,
                 description: a.address,
             })),
-        [woBillingData],
+        [woBillingData]
     );
 
     const debouncedTransporterQuery = useDebouncedSearch(transporterQuery);
     const transporterIdList = transporterId ? [Number(transporterId)] : [];
-    const { data: transporterRows, isLoading: isTransporterLoading } = useTransporterOptions(
-        debouncedTransporterQuery,
-        transporterIdList,
-    );
+    const { data: transporterRows, isLoading: isTransporterLoading } = useTransporterOptions(debouncedTransporterQuery, transporterIdList);
     const transporterOptions = useMemo(
         () =>
-            (transporterRows ?? []).map((t) => ({
+            (transporterRows ?? []).map(t => ({
                 id: String(t.id),
                 name: t.name,
                 description: [t.gstNo, t.phone].filter(Boolean).join(" · ") || undefined,
             })),
-        [transporterRows],
+        [transporterRows]
     );
-    const selectedTransporter = transporterRows?.find((t) => String(t.id) === transporterId);
+    const selectedTransporter = transporterRows?.find(t => String(t.id) === transporterId);
 
-    const prefillGstState = useCallback((side: "billing" | "shipping", gstin: string, force = false) => {
-        const stateName = getGstStateName(gstin);
-        if (!stateName) return;
-        const stateField = side === "billing" ? "billingStateName" : "shippingStateName";
-        const placeField = side === "billing" ? "billingPlaceOfSupply" : "shippingPlaceOfSupply";
-        if (force || !form.getFieldState(stateField).isDirty) form.setValue(stateField, stateName);
-        if (force || !form.getFieldState(placeField).isDirty) form.setValue(placeField, stateName);
-    }, [form]);
+    const prefillGstState = useCallback(
+        (side: "billing" | "shipping", gstin: string, force = false) => {
+            const stateName = getGstStateName(gstin);
+            if (!stateName) return;
+            const stateField = side === "billing" ? "billingStateName" : "shippingStateName";
+            const placeField = side === "billing" ? "billingPlaceOfSupply" : "shippingPlaceOfSupply";
+            if (force || !form.getFieldState(stateField).isDirty) form.setValue(stateField, stateName);
+            if (force || !form.getFieldState(placeField).isDirty) form.setValue(placeField, stateName);
+        },
+        [form]
+    );
 
     useEffect(() => {
-        const user = activeTeamMembers.find((member) => String(member.id) === selectedProjectManagerId);
+        const user = activeTeamMembers.find(member => String(member.id) === selectedProjectManagerId);
         if (!user) return;
         form.setValue("projectManagerName", user.name || "");
         form.setValue("projectManagerPhone", user.mobile || "");
@@ -360,7 +360,7 @@ export default function CreateSaleInvoicePage() {
             return;
         }
         if (!woBillingData) return;
-        const addr = woBillingData.billingAddresses?.find((a) => String(a.id) === selectedBillingAddressId);
+        const addr = woBillingData.billingAddresses?.find(a => String(a.id) === selectedBillingAddressId);
         if (!addr) return;
         const key = `billing:${selectedBillingAddressId}`;
         if (lastAppliedBillingRef.current === key) return;
@@ -378,7 +378,7 @@ export default function CreateSaleInvoicePage() {
             return;
         }
         if (!woBillingData) return;
-        const addr = woBillingData.shippingAddresses?.find((a) => String(a.id) === selectedShippingAddressId);
+        const addr = woBillingData.shippingAddresses?.find(a => String(a.id) === selectedShippingAddressId);
         if (!addr) return;
         const key = `shipping:${selectedShippingAddressId}`;
         if (lastAppliedShippingRef.current === key) return;
@@ -414,24 +414,25 @@ export default function CreateSaleInvoicePage() {
         if (checked) {
             if (!current.includes(srNo)) form.setValue("selectedLineSrNos", [...current, srNo]);
         } else {
-            form.setValue("selectedLineSrNos", current.filter((s) => s !== srNo));
+            form.setValue(
+                "selectedLineSrNos",
+                current.filter(s => s !== srNo)
+            );
             const rows = (form.getValues("items") as any[]) || [];
             const toRemove = rows
                 .map((it, i) => ({ sr: Number(it?.lineItemSrNo), i }))
-                .filter((x) => x.sr === srNo)
-                .map((x) => x.i)
+                .filter(x => x.sr === srNo)
+                .map(x => x.i)
                 .sort((a, b) => b - a);
-            toRemove.forEach((i) => remove(i));
+            toRemove.forEach(i => remove(i));
         }
         void form.trigger([...stepOneFields]);
     };
 
     const appendToLine = (srNo: number, item: ProjectInventoryItem) => {
         if (usedProductIds.has(item.id)) return;
-        const boq = hasBoq ? boqRows.find((b) => b.srNo === srNo) : undefined;
-        const existingDiscount = (form.getValues("items") as any[]).find(
-            (it) => Number(it?.lineItemSrNo) === srNo,
-        )?.discountPercent;
+        const boq = hasBoq ? boqRows.find(b => b.srNo === srNo) : undefined;
+        const existingDiscount = (form.getValues("items") as any[]).find(it => Number(it?.lineItemSrNo) === srNo)?.discountPercent;
         append({
             lineItemSrNo: srNo,
             itemDescription: boq?.itemDescription ?? item.description,
@@ -465,7 +466,7 @@ export default function CreateSaleInvoicePage() {
                 toast.error("Please fix the highlighted fields before continuing.");
                 return;
             }
-            setCompleted((c) => (c.includes(1) ? c : [...c, 1]));
+            setCompleted(c => (c.includes(1) ? c : [...c, 1]));
             setStep(2);
         } else if (step === 2) {
             const ok = await form.trigger([...stepTwoFields]);
@@ -473,12 +474,12 @@ export default function CreateSaleInvoicePage() {
                 toast.error("Please fill in all required address details.");
                 return;
             }
-            setCompleted((c) => (c.includes(2) ? c : [...c, 2]));
+            setCompleted(c => (c.includes(2) ? c : [...c, 2]));
             setStep(3);
         }
     };
 
-    const goBack = () => setStep((s) => Math.max(1, s - 1));
+    const goBack = () => setStep(s => Math.max(1, s - 1));
 
     const goToStep = (target: number) => {
         if (target === step) return;
@@ -503,14 +504,14 @@ export default function CreateSaleInvoicePage() {
 
     const handleCreateError = (errs: Record<string, any>) => {
         const keys = Object.keys(errs);
-        const target = keys.some((k) => k === "items" || k === "selectedLineSrNos")
+        const target = keys.some(k => k === "items" || k === "selectedLineSrNos")
             ? 1
-            : keys.some((k) => STEP_THREE_ERROR_KEYS.has(k))
+            : keys.some(k => STEP_THREE_ERROR_KEYS.has(k))
               ? 3
-              : keys.some((k) => STEP_TWO_ERROR_KEYS.has(k))
+              : keys.some(k => STEP_TWO_ERROR_KEYS.has(k))
                 ? 2
                 : 2;
-        setCompleted((c) => c.filter((s) => s < target));
+        setCompleted(c => c.filter(s => s < target));
         setStep(target);
         toast.error("Some fields need attention. Taking you back to fix them.");
     };
@@ -589,18 +590,10 @@ export default function CreateSaleInvoicePage() {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Request for Sale Invoice</CardTitle>
-                        {overview?.project?.projectName && (
-                            <p className="text-sm text-muted-foreground mt-1">{overview.project.projectName}</p>
-                        )}
+                        {overview?.project?.projectName && <p className="text-sm text-muted-foreground mt-1">{overview.project.projectName}</p>}
                     </div>
                     <CardAction>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            type="button"
-                            onClick={() => navigate(-1)}
-                            className="flex items-center space-x-2"
-                        >
+                        <Button variant="outline" size="sm" type="button" onClick={() => navigate(-1)} className="flex items-center space-x-2">
                             <ArrowLeft className="h-4 w-4" />
                             <span>Go Back</span>
                         </Button>
@@ -648,45 +641,27 @@ export default function CreateSaleInvoicePage() {
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {boqRows.map((b) => {
+                                                    {boqRows.map(b => {
                                                         const checked = selectedLineSrNos.includes(b.srNo);
                                                         const qty = Number(b.quantity || 0);
                                                         const rate = Number(b.rate || 0);
                                                         const basicAmount = b.amount ? Number(b.amount) : qty * rate;
                                                         const gstRate = Number(b.gstRate || 0);
-                                                        const gstAmount = b.gstAmount
-                                                            ? Number(b.gstAmount)
-                                                            : (basicAmount * gstRate) / 100;
-                                                        const totalAmount = b.totalAmount
-                                                            ? Number(b.totalAmount)
-                                                            : basicAmount + gstAmount;
+                                                        const gstAmount = b.gstAmount ? Number(b.gstAmount) : (basicAmount * gstRate) / 100;
+                                                        const totalAmount = b.totalAmount ? Number(b.totalAmount) : basicAmount + gstAmount;
                                                         return (
-                                                            <TableRow
-                                                                key={b.id}
-                                                                className={cn(checked && "bg-primary/5 hover:bg-primary/10")}
-                                                            >
+                                                            <TableRow key={b.id} className={cn(checked && "bg-primary/5 hover:bg-primary/10")}>
                                                                 <TableCell>
-                                                                    <Checkbox
-                                                                        checked={checked}
-                                                                        onCheckedChange={(v) => toggleLine(b.srNo, v === true)}
-                                                                    />
+                                                                    <Checkbox checked={checked} onCheckedChange={v => toggleLine(b.srNo, v === true)} />
                                                                 </TableCell>
                                                                 <TableCell className="font-mono text-sm">{b.srNo}</TableCell>
                                                                 <TableCell className="text-xs whitespace-normal [overflow-wrap:anywhere]">{b.itemDescription}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{b.quantity}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(rate)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(basicAmount)}
-                                                                </TableCell>
+                                                                <TableCell className="text-right tabular-nums">{formatCurrency(rate)}</TableCell>
+                                                                <TableCell className="text-right tabular-nums">{formatCurrency(basicAmount)}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{gstRate}%</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(gstAmount)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(totalAmount)}
-                                                                </TableCell>
+                                                                <TableCell className="text-right tabular-nums">{formatCurrency(gstAmount)}</TableCell>
+                                                                <TableCell className="text-right tabular-nums font-medium">{formatCurrency(totalAmount)}</TableCell>
                                                             </TableRow>
                                                         );
                                                     })}
@@ -717,200 +692,148 @@ export default function CreateSaleInvoicePage() {
                                 </div>
 
                                 <div className="space-y-4">
-                                    {groups.map((g) => {
+                                    {groups.map(g => {
                                         const lineCalc = calculations.lines.get(g.srNo);
-                                        const groupQty = g.indexes.reduce(
-                                            (sum, i) => sum + Number(items[i]?.qty || 0),
-                                            0,
-                                        );
+                                        const groupQty = g.indexes.reduce((sum, i) => sum + Number(items[i]?.qty || 0), 0);
                                         const boqRate = lineCalc?.rate ?? Number(g.boq?.rate || 0);
                                         const groupDiscount = lineCalc?.discountPercent ?? Number(items[g.indexes[0]]?.discountPercent || 0);
                                         const groupDiscountAmount = lineCalc?.discount ?? 0;
                                         return (
-                                        <div key={g.srNo} className="rounded-lg border p-4 space-y-3">
-                                            <div className="flex items-start justify-between gap-3 flex-wrap">
-                                                <div>
-                                                    <h5 className="font-semibold text-sm">
-                                                        {hasBoq ? `Line ${g.srNo}` : "Mapped Items"}
-                                                        {g.boq ? ` — ${g.boq.itemDescription}` : ""}
-                                                    </h5>
-                                                    {g.boq && (
-                                                        <p className="text-xs text-muted-foreground">
-                                                            BOQ Qty {g.boq.quantity} × Rate{" "}
-                                                            {formatCurrency(boqRate)}
-                                                            {g.boq.amount ? ` = ${formatCurrency(Number(g.boq.amount))}` : ""}
-                                                        </p>
-                                                    )}
+                                            <div key={g.srNo} className="rounded-lg border p-4 space-y-3">
+                                                <div className="flex items-start justify-between gap-3 flex-wrap">
+                                                    <div>
+                                                        <h5 className="font-semibold text-sm">
+                                                            {hasBoq ? `Line ${g.srNo}` : "Mapped Items"}
+                                                            {g.boq ? ` — ${g.boq.itemDescription}` : ""}
+                                                        </h5>
+                                                        {g.boq && (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                BOQ Qty {g.boq.quantity} × Rate {formatCurrency(boqRate)}
+                                                                {g.boq.amount ? ` = ${formatCurrency(Number(g.boq.amount))}` : ""}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <Badge variant="outline">
+                                                        {g.indexes.length} mapped · {formatCurrency(groupAmount(g.indexes))}
+                                                    </Badge>
                                                 </div>
-                                                <Badge variant="outline">
-                                                    {g.indexes.length} mapped · {formatCurrency(groupAmount(g.indexes))}
-                                                </Badge>
-                                            </div>
 
-                                            <div className="space-y-1.5">
-                                                <label className="text-sm font-medium">Add PO inventory item</label>
-                                                <InventoryItemCombobox
-                                                    items={availableInventory}
-                                                    onSelect={(inv) => appendToLine(g.srNo, inv)}
-                                                    disabled={availableInventory.length === 0}
-                                                    placeholder={
-                                                        availableInventory.length === 0
-                                                            ? "All available PO items are mapped"
-                                                            : "Choose an item to add..."
-                                                    }
-                                                />
-                                            </div>
+                                                <div className="space-y-1.5">
+                                                    <label className="text-sm font-medium">Add PO inventory item</label>
+                                                    <InventoryItemCombobox
+                                                        items={availableInventory}
+                                                        onSelect={inv => appendToLine(g.srNo, inv)}
+                                                        disabled={availableInventory.length === 0}
+                                                        placeholder={availableInventory.length === 0 ? "All available PO items are mapped" : "Choose an item to add..."}
+                                                    />
+                                                </div>
 
-                                            <div className="rounded-md border overflow-hidden">
-                                                <Table>
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead className="w-[4%]">#</TableHead>
-                                                            <TableHead className={hasBoq ? "w-[34%]" : "w-[56%]"}>Description</TableHead>
-                                                            {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
-                                                            <TableHead className="w-[8%] text-right">{hasBoq ? "Mapped Qty *" : "Qty *"}</TableHead>
-                                                            <TableHead className="w-[9%] text-right">Rate (₹)</TableHead>
-                                                            <TableHead className="w-[7%] text-right">GST %</TableHead>
-                                                            {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
-                                                            {hasBoq && <TableHead className="w-[8%] text-right">Disc Amt</TableHead>}
-                                                            <TableHead className="w-[11%] text-right">Amount</TableHead>
-                                                            <TableHead className="w-[4%]"></TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {hasBoq && g.boq && g.indexes.length > 0 && (
-                                                            <TableRow className="bg-muted/40 hover:bg-muted/50">
-                                                                <TableCell />
-                                                                <TableCell className="text-sm font-medium">
-                                                                    <span className="inline-flex items-center gap-1.5">
-                                                                        {g.boq.itemDescription}
-                                                                        <Badge variant="secondary" className="text-[10px]">BOQ</Badge>
-                                                                    </span>
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(boqRate)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {Number(g.boq.gstRate || 0)}%
-                                                                </TableCell>
-                                                                <TableCell className="p-1 text-right">
-                                                                    <NumberInput
-                                                                        value={groupDiscount}
-                                                                        onChange={(v) => setGroupDiscount(g.srNo, Number(v ?? 0))}
-                                                                        min={0}
-                                                                        max={100}
-                                                                        step={0.01}
-                                                                        placeholder="0"
-                                                                        className="h-8 text-right"
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                    {formatCurrency(groupDiscountAmount)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(lineCalc?.taxable ?? 0)}
-                                                                </TableCell>
-                                                                <TableCell />
-                                                            </TableRow>
-                                                        )}
-                                                        {g.indexes.length === 0 && (
+                                                <div className="rounded-md border overflow-hidden">
+                                                    <Table>
+                                                        <TableHeader>
                                                             <TableRow>
-                                                                <TableCell
-                                                                    colSpan={hasBoq ? 10 : 7}
-                                                                    className="text-center py-6 text-sm text-muted-foreground"
-                                                                >
-                                                                    No PO items mapped to this line yet.
-                                                                </TableCell>
+                                                                <TableHead className="w-[4%]">#</TableHead>
+                                                                <TableHead className={hasBoq ? "w-[34%]" : "w-[56%]"}>Description</TableHead>
+                                                                {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
+                                                                <TableHead className="w-[8%] text-right">{hasBoq ? "Mapped Qty *" : "Qty *"}</TableHead>
+                                                                <TableHead className="w-[9%] text-right">Rate (₹)</TableHead>
+                                                                <TableHead className="w-[7%] text-right">GST %</TableHead>
+                                                                {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
+                                                                {hasBoq && <TableHead className="w-[8%] text-right">Disc Amt</TableHead>}
+                                                                <TableHead className="w-[11%] text-right">Amount</TableHead>
+                                                                <TableHead className="w-[4%]"></TableHead>
                                                             </TableRow>
-                                                        )}
-                                                        {g.indexes.map((index, rowIndex) => {
-                                                            const item = items[index] ?? {};
-                                                            const linkedItem = item.purchaseOrderProductId
-                                                                ? (inventoryData?.items ?? []).find(
-                                                                      (i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId,
-                                                                  )
-                                                                : undefined;
-                                                            const qty = Number(item?.qty ?? 0);
-                                                            const rate = Number(item?.rate ?? 0);
-                                                            const discountPercent = Number(item?.discountPercent ?? 0);
-                                                            const rowCalc = calculations.rowCalcs.get(index);
-                                                            const rowDiscount = rowCalc?.discount ?? 0;
-                                                            const rowAmount = rowCalc?.taxable ?? 0;
-                                                            const rowIssues = rowErrorMessages(index);
-                                                            return (
-                                                                <TableRow key={fields[index]?.id ?? index} className="group">
-                                                                    <TableCell className="text-muted-foreground font-medium align-top pt-4">
-                                                                        {rowIndex + 1}
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {hasBoq && g.boq && g.indexes.length > 0 && (
+                                                                <TableRow className="bg-muted/40 hover:bg-muted/50">
+                                                                    <TableCell />
+                                                                    <TableCell className="text-sm font-medium">
+                                                                        <span className="inline-flex items-center gap-1.5">
+                                                                            {g.boq.itemDescription}
+                                                                            <Badge variant="secondary" className="text-[10px]">
+                                                                                BOQ
+                                                                            </Badge>
+                                                                        </span>
                                                                     </TableCell>
-                                                                    <TableCell className="p-1 align-top pt-2">
-                                                                        <p className="text-sm">{linkedItem?.description ?? item.itemDescription}</p>
-                                                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                                                            {linkedItem && (
-                                                                                <Badge
-                                                                                    variant="secondary"
-                                                                                    className="text-[10px] font-mono"
-                                                                                >
-                                                                                    PO: {linkedItem.poNumber}
-                                                                                </Badge>
-                                                                            )}
-                                                                            {linkedItem && (
-                                                                                <span className="text-[10px] text-muted-foreground">
-                                                                                    Remaining: {linkedItem.remainingQty}{" "}
-                                                                                    {linkedItem.unit || "NOS"}
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                        {rowIssues.map((msg) => (
-                                                                            <p key={msg} className="text-xs text-destructive mt-1">
-                                                                                {msg}
-                                                                            </p>
-                                                                        ))}
+                                                                    <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
+                                                                    <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
+                                                                    <TableCell className="text-right tabular-nums">{formatCurrency(boqRate)}</TableCell>
+                                                                    <TableCell className="text-right tabular-nums">{Number(g.boq.gstRate || 0)}%</TableCell>
+                                                                    <TableCell className="p-1 text-right">
+                                                                        <NumberInput
+                                                                            value={groupDiscount}
+                                                                            onChange={v => setGroupDiscount(g.srNo, Number(v ?? 0))}
+                                                                            min={0}
+                                                                            max={100}
+                                                                            step={0.01}
+                                                                            placeholder="0"
+                                                                            className="h-8 text-right"
+                                                                        />
                                                                     </TableCell>
-                                                                    {hasBoq && <TableCell />}
-                                                                    <TableCell className="p-1 align-top pt-2">
-                                                                        <FieldWrapper
-                                                                            control={form.control}
-                                                                            name={`items.${index}.qty` as any}
-                                                                            label=""
-                                                                        >
-                                                                            {(fieldProps) => (
-                                                                                <NumberInput
-                                                                                    value={fieldProps.value}
-                                                                                    onChange={(v) => {
-                                                                                        const next = Number(v ?? 0);
-                                                                                        if (linkedItem && next > linkedItem.remainingQty) {
-                                                                                            toast.error(
-                                                                                                `Quantity cannot exceed remaining PO qty (${linkedItem.remainingQty})`,
-                                                                                            );
-                                                                                            return;
-                                                                                        }
-                                                                                        fieldProps.onChange(v);
-                                                                                    }}
-                                                                                    min={0}
-                                                                                    step={0.01}
-                                                                                    placeholder="0"
-                                                                                    className="h-9 text-right"
-                                                                                />
-                                                                            )}
-                                                                        </FieldWrapper>
+                                                                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                                        {formatCurrency(groupDiscountAmount)}
                                                                     </TableCell>
-                                                                    <TableCell className="p-1 align-top pt-2">
-                                                                        {hasBoq ? (
-                                                                            <div className="pt-2 text-right text-sm tabular-nums">
-                                                                                {formatCurrency(rate)}
+                                                                    <TableCell className="text-right tabular-nums font-medium">{formatCurrency(lineCalc?.taxable ?? 0)}</TableCell>
+                                                                    <TableCell />
+                                                                </TableRow>
+                                                            )}
+                                                            {g.indexes.length === 0 && (
+                                                                <TableRow>
+                                                                    <TableCell colSpan={hasBoq ? 10 : 7} className="text-center py-6 text-sm text-muted-foreground">
+                                                                        No PO items mapped to this line yet.
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                            {g.indexes.map((index, rowIndex) => {
+                                                                const item = items[index] ?? {};
+                                                                const linkedItem = item.purchaseOrderProductId
+                                                                    ? (inventoryData?.items ?? []).find((i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId)
+                                                                    : undefined;
+                                                                const qty = Number(item?.qty ?? 0);
+                                                                const rate = Number(item?.rate ?? 0);
+                                                                const discountPercent = Number(item?.discountPercent ?? 0);
+                                                                const rowCalc = calculations.rowCalcs.get(index);
+                                                                const rowDiscount = rowCalc?.discount ?? 0;
+                                                                const rowAmount = rowCalc?.taxable ?? 0;
+                                                                const rowIssues = rowErrorMessages(index);
+                                                                return (
+                                                                    <TableRow key={fields[index]?.id ?? index} className="group">
+                                                                        <TableCell className="text-muted-foreground font-medium align-top pt-4">{rowIndex + 1}</TableCell>
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            <p className="text-sm">{linkedItem?.description ?? item.itemDescription}</p>
+                                                                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                                                                {linkedItem && (
+                                                                                    <Badge variant="secondary" className="text-[10px] font-mono">
+                                                                                        PO: {linkedItem.poNumber}
+                                                                                    </Badge>
+                                                                                )}
+                                                                                {linkedItem && (
+                                                                                    <span className="text-[10px] text-muted-foreground">
+                                                                                        Remaining: {linkedItem.remainingQty} {linkedItem.unit || "NOS"}
+                                                                                    </span>
+                                                                                )}
                                                                             </div>
-                                                                        ) : (
-                                                                            <FieldWrapper
-                                                                                control={form.control}
-                                                                                name={`items.${index}.rate` as any}
-                                                                                label=""
-                                                                            >
-                                                                                {(fieldProps) => (
+                                                                            {rowIssues.map(msg => (
+                                                                                <p key={msg} className="text-xs text-destructive mt-1">
+                                                                                    {msg}
+                                                                                </p>
+                                                                            ))}
+                                                                        </TableCell>
+                                                                        {hasBoq && <TableCell />}
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            <FieldWrapper control={form.control} name={`items.${index}.qty` as any} label="">
+                                                                                {fieldProps => (
                                                                                     <NumberInput
                                                                                         value={fieldProps.value}
-                                                                                        onChange={fieldProps.onChange}
+                                                                                        onChange={v => {
+                                                                                            const next = Number(v ?? 0);
+                                                                                            if (linkedItem && next > linkedItem.remainingQty) {
+                                                                                                toast.error(`Quantity cannot exceed remaining PO qty (${linkedItem.remainingQty})`);
+                                                                                                return;
+                                                                                            }
+                                                                                            fieldProps.onChange(v);
+                                                                                        }}
                                                                                         min={0}
                                                                                         step={0.01}
                                                                                         placeholder="0"
@@ -918,54 +841,69 @@ export default function CreateSaleInvoicePage() {
                                                                                     />
                                                                                 )}
                                                                             </FieldWrapper>
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell className="p-1 align-top pt-2">
-                                                                        {hasBoq ? (
-                                                                            <div className="pt-2 text-right text-sm tabular-nums">
-                                                                                {Number(item?.gstRate || 0)}%
-                                                                            </div>
-                                                                        ) : (
-                                                                            <SelectField
-                                                                                control={form.control}
-                                                                                name={`items.${index}.gstRate` as any}
-                                                                                label=""
-                                                                                options={GST_OPTIONS}
-                                                                                placeholder="GST"
-                                                                            />
-                                                                        )}
-                                                                    </TableCell>
-                                                                    {hasBoq && (
-                                                                        <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
-                                                                            {discountPercent}%
                                                                         </TableCell>
-                                                                    )}
-                                                                    {hasBoq && (
-                                                                        <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
-                                                                            {formatCurrency(rowDiscount)}
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            {hasBoq ? (
+                                                                                <div className="pt-2 text-right text-sm tabular-nums">{formatCurrency(rate)}</div>
+                                                                            ) : (
+                                                                                <FieldWrapper control={form.control} name={`items.${index}.rate` as any} label="">
+                                                                                    {fieldProps => (
+                                                                                        <NumberInput
+                                                                                            value={fieldProps.value}
+                                                                                            onChange={fieldProps.onChange}
+                                                                                            min={0}
+                                                                                            step={0.01}
+                                                                                            placeholder="0"
+                                                                                            className="h-9 text-right"
+                                                                                        />
+                                                                                    )}
+                                                                                </FieldWrapper>
+                                                                            )}
                                                                         </TableCell>
-                                                                    )}
-                                                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                                                        {qty > 0 && rate > 0 ? formatCurrency(rowAmount) : "-"}
-                                                                    </TableCell>
-                                                                    <TableCell className="p-1 align-top pt-2">
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
-                                                                            onClick={() => remove(index)}
-                                                                        >
-                                                                            <Trash2 className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            );
-                                                        })}
-                                                    </TableBody>
-                                                </Table>
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            {hasBoq ? (
+                                                                                <div className="pt-2 text-right text-sm tabular-nums">{Number(item?.gstRate || 0)}%</div>
+                                                                            ) : (
+                                                                                <SelectField
+                                                                                    control={form.control}
+                                                                                    name={`items.${index}.gstRate` as any}
+                                                                                    label=""
+                                                                                    options={GST_OPTIONS}
+                                                                                    placeholder="GST"
+                                                                                />
+                                                                            )}
+                                                                        </TableCell>
+                                                                        {hasBoq && (
+                                                                            <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
+                                                                                {discountPercent}%
+                                                                            </TableCell>
+                                                                        )}
+                                                                        {hasBoq && (
+                                                                            <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
+                                                                                {formatCurrency(rowDiscount)}
+                                                                            </TableCell>
+                                                                        )}
+                                                                        <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
+                                                                            {qty > 0 && rate > 0 ? formatCurrency(rowAmount) : "-"}
+                                                                        </TableCell>
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
+                                                                                onClick={() => remove(index)}
+                                                                            >
+                                                                                <Trash2 className="h-4 w-4" />
+                                                                            </Button>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            })}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
                                             </div>
-                                        </div>
                                         );
                                     })}
                                 </div>
@@ -977,9 +915,7 @@ export default function CreateSaleInvoicePage() {
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">Discount</p>
-                                        <p className="font-semibold tabular-nums text-destructive">
-                                            -{formatCurrency(totals.discount)}
-                                        </p>
+                                        <p className="font-semibold tabular-nums text-destructive">-{formatCurrency(totals.discount)}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">Subtotal (Pre-GST)</p>
@@ -987,15 +923,11 @@ export default function CreateSaleInvoicePage() {
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">GST</p>
-                                        <p className="font-semibold tabular-nums text-blue-600">
-                                            {formatCurrency(totals.totalGst)}
-                                        </p>
+                                        <p className="font-semibold tabular-nums text-blue-600">{formatCurrency(totals.totalGst)}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">Total</p>
-                                        <p className="font-bold tabular-nums">
-                                            {formatCurrency(totals.subtotal + totals.totalGst)}
-                                        </p>
+                                        <p className="font-bold tabular-nums">{formatCurrency(totals.subtotal + totals.totalGst)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -1013,7 +945,7 @@ export default function CreateSaleInvoicePage() {
                                             </>
                                         }
                                     >
-                                        {(field) => <DateInput value={field.value} onChange={field.onChange} />}
+                                        {field => <DateInput value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
                                 </div>
 
@@ -1035,13 +967,13 @@ export default function CreateSaleInvoicePage() {
                                             valueType="string"
                                         />
                                         <FieldWrapper control={form.control} name="projectManagerName" label="Name">
-                                            {(field) => <Input {...field} placeholder="Project manager name" />}
+                                            {field => <Input {...field} placeholder="Project manager name" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="projectManagerPhone" label="Phone">
-                                            {(field) => <Input {...field} placeholder="Phone number" />}
+                                            {field => <Input {...field} placeholder="Phone number" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="projectManagerEmail" label="Email">
-                                            {(field) => <Input {...field} type="email" placeholder="Email address" />}
+                                            {field => <Input {...field} type="email" placeholder="Email address" />}
                                         </FieldWrapper>
                                     </div>
                                 </div>
@@ -1053,13 +985,7 @@ export default function CreateSaleInvoicePage() {
                                                 <Building2 className="h-5 w-5" />
                                                 Billing Address
                                             </h3>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => setWoAddrDialog("billing")}
-                                                disabled={!woBillingData?.woDetailId}
-                                            >
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setWoAddrDialog("billing")} disabled={!woBillingData?.woDetailId}>
                                                 <Plus className="mr-2 h-4 w-4" />
                                                 Add New
                                             </Button>
@@ -1072,9 +998,7 @@ export default function CreateSaleInvoicePage() {
                                             placeholder="Choose an address..."
                                             valueType="string"
                                         />
-                                        <p className="text-xs text-muted-foreground">
-                                            Pick a saved address or add a new one — details below are pre-filled and stay editable.
-                                        </p>
+                                        <p className="text-xs text-muted-foreground">Pick a saved address or add a new one — details below are pre-filled and stay editable.</p>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                             <FieldWrapper
                                                 control={form.control}
@@ -1085,7 +1009,7 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => <Input {...field} placeholder="Enter customer name" />}
+                                                {field => <Input {...field} placeholder="Enter customer name" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
@@ -1096,16 +1020,16 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => <Textarea {...field} placeholder="Enter billing address" rows={3} />}
+                                                {field => <Textarea {...field} placeholder="Enter billing address" rows={3} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingGst" label="GST Number">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. 27ABCDE1234F1Z5"
                                                         className="font-mono"
                                                         maxLength={15}
-                                                        onChange={(e) => {
+                                                        onChange={e => {
                                                             const gstin = e.target.value.toUpperCase();
                                                             field.onChange(gstin);
                                                             prefillGstState("billing", gstin);
@@ -1114,16 +1038,16 @@ export default function CreateSaleInvoicePage() {
                                                 )}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingStateName" label="State Name">
-                                                {(field) => <Input {...field} placeholder="State name" />}
+                                                {field => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingPlaceOfSupply" label="Place of Supply">
-                                                {(field) => <Input {...field} placeholder="Place of supply" />}
+                                                {field => <Input {...field} placeholder="Place of supply" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingContactPerson" label="Contact Person">
-                                                {(field) => <Input {...field} placeholder="Contact person" />}
+                                                {field => <Input {...field} placeholder="Contact person" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingPhone" label="Phone No">
-                                                {(field) => <Input {...field} type="tel" placeholder="Phone number" />}
+                                                {field => <Input {...field} type="tel" placeholder="Phone number" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
@@ -1135,26 +1059,26 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => <Input {...field} type="email" placeholder="billing@example.com" />}
+                                                {field => <Input {...field} type="email" placeholder="billing@example.com" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingPanNo" label="PAN Number">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. ABCDE1234F"
                                                         className="font-mono"
                                                         maxLength={10}
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingMsmeNo" label="MSME Number">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. UDYAM-XX-00-0000000"
                                                         className="font-mono"
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
@@ -1168,12 +1092,12 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. U74999KA2020PTC123456"
                                                         className="font-mono"
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
@@ -1186,13 +1110,7 @@ export default function CreateSaleInvoicePage() {
                                                 <MapPin className="h-5 w-5" />
                                                 Shipping Address
                                             </h3>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => setWoAddrDialog("shipping")}
-                                                disabled={!woBillingData?.woDetailId}
-                                            >
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setWoAddrDialog("shipping")} disabled={!woBillingData?.woDetailId}>
                                                 <Plus className="mr-2 h-4 w-4" />
                                                 Add New
                                             </Button>
@@ -1205,9 +1123,7 @@ export default function CreateSaleInvoicePage() {
                                             placeholder="Choose an address..."
                                             valueType="string"
                                         />
-                                        <p className="text-xs text-muted-foreground">
-                                            Delivery destination — pick a saved address or add a new one.
-                                        </p>
+                                        <p className="text-xs text-muted-foreground">Delivery destination — pick a saved address or add a new one.</p>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                             <FieldWrapper
                                                 control={form.control}
@@ -1218,7 +1134,7 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => <Input {...field} placeholder="Enter customer name" />}
+                                                {field => <Input {...field} placeholder="Enter customer name" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
@@ -1229,16 +1145,16 @@ export default function CreateSaleInvoicePage() {
                                                     </>
                                                 }
                                             >
-                                                {(field) => <Textarea {...field} placeholder="Enter shipping address" rows={3} />}
+                                                {field => <Textarea {...field} placeholder="Enter shipping address" rows={3} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingGst" label="GST Number">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. 27ABCDE1234F1Z5"
                                                         className="font-mono"
                                                         maxLength={15}
-                                                        onChange={(e) => {
+                                                        onChange={e => {
                                                             const gstin = e.target.value.toUpperCase();
                                                             field.onChange(gstin);
                                                             prefillGstState("shipping", gstin);
@@ -1247,25 +1163,25 @@ export default function CreateSaleInvoicePage() {
                                                 )}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingStateName" label="State Name">
-                                                {(field) => <Input {...field} placeholder="State name" />}
+                                                {field => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingPlaceOfSupply" label="Place of Supply">
-                                                {(field) => <Input {...field} placeholder="Place of supply" />}
+                                                {field => <Input {...field} placeholder="Place of supply" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingContactPerson" label="Contact Person">
-                                                {(field) => <Input {...field} placeholder="Contact person" />}
+                                                {field => <Input {...field} placeholder="Contact person" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingPhone" label="Phone No">
-                                                {(field) => <Input {...field} type="tel" placeholder="Phone number" />}
+                                                {field => <Input {...field} type="tel" placeholder="Phone number" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingPanNo" label="PAN Number">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. ABCDE1234F"
                                                         className="font-mono"
                                                         maxLength={10}
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
@@ -1296,11 +1212,10 @@ export default function CreateSaleInvoicePage() {
                                             valueType="string"
                                         />
                                         <FieldWrapper control={form.control} name="transportVia" label="Transport Via">
-                                            {(field) => <Input {...field} placeholder="Road, rail, air, etc." />}
+                                            {field => <Input {...field} placeholder="Road, rail, air, etc." />}
                                         </FieldWrapper>
                                         <p className="text-sm text-muted-foreground md:col-span-2">
-                                            Transporter details are stored with the invoice at creation time. Vehicle and LR numbers can
-                                            still be edited below.
+                                            Transporter details are stored with the invoice at creation time. Vehicle and LR numbers can still be edited below.
                                         </p>
                                     </div>
                                 </div>
@@ -1313,28 +1228,28 @@ export default function CreateSaleInvoicePage() {
                                         </h3>
                                         <div className="space-y-4 mt-4">
                                             <FieldWrapper control={form.control} name="dispatchFromName" label="Name">
-                                                {(field) => <Input {...field} placeholder="Dispatch from name" />}
+                                                {field => <Input {...field} placeholder="Dispatch from name" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="dispatchFromAddress" label="Address">
-                                                {(field) => <Textarea {...field} placeholder="Dispatch from address" rows={2} />}
+                                                {field => <Textarea {...field} placeholder="Dispatch from address" rows={2} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="dispatchFromGst" label="GST">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. 27ABCDE1234F1Z5"
                                                         className="font-mono"
                                                         maxLength={15}
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <FieldWrapper control={form.control} name="dispatchVehicleNo" label="Vehicle No.">
-                                                    {(field) => <Input {...field} placeholder="Vehicle number" />}
+                                                    {field => <Input {...field} placeholder="Vehicle number" />}
                                                 </FieldWrapper>
                                                 <FieldWrapper control={form.control} name="dispatchLrNo" label="LR No.">
-                                                    {(field) => <Input {...field} placeholder="LR number" />}
+                                                    {field => <Input {...field} placeholder="LR number" />}
                                                 </FieldWrapper>
                                             </div>
                                         </div>
@@ -1349,7 +1264,7 @@ export default function CreateSaleInvoicePage() {
                                             <Checkbox
                                                 id="dispatch-same-as-shipping"
                                                 checked={dispatchSameAsShipping}
-                                                onCheckedChange={(v) => handleDispatchSameAsShipping(v === true)}
+                                                onCheckedChange={v => handleDispatchSameAsShipping(v === true)}
                                             />
                                             <label htmlFor="dispatch-same-as-shipping" className="text-sm cursor-pointer">
                                                 Same as Shipping Address
@@ -1357,19 +1272,19 @@ export default function CreateSaleInvoicePage() {
                                         </div>
                                         <div className="space-y-4">
                                             <FieldWrapper control={form.control} name="dispatchToName" label="Name">
-                                                {(field) => <Input {...field} placeholder="Dispatch to name" />}
+                                                {field => <Input {...field} placeholder="Dispatch to name" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="dispatchToAddress" label="Address">
-                                                {(field) => <Textarea {...field} placeholder="Dispatch to address" rows={2} />}
+                                                {field => <Textarea {...field} placeholder="Dispatch to address" rows={2} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="dispatchToGst" label="GST">
-                                                {(field) => (
+                                                {field => (
                                                     <Input
                                                         {...field}
                                                         placeholder="e.g. 27ABCDE1234F1Z5"
                                                         className="font-mono"
                                                         maxLength={15}
-                                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
                                             </FieldWrapper>
@@ -1386,9 +1301,7 @@ export default function CreateSaleInvoicePage() {
                                         <ClipboardCheck className="h-4 w-4" />
                                         Review & Totals
                                     </h4>
-                                    <p className="text-sm text-muted-foreground">
-                                        Check the mapped lines, addresses and totals before creating the invoice request.
-                                    </p>
+                                    <p className="text-sm text-muted-foreground">Check the mapped lines, addresses and totals before creating the invoice request.</p>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1414,132 +1327,105 @@ export default function CreateSaleInvoicePage() {
                                                 {fv.dispatchLrNo && `LR: ${fv.dispatchLrNo}`}
                                             </p>
                                         )}
-                                        {fv.dispatchToName && (
-                                            <p className="text-xs text-muted-foreground">To: {fv.dispatchToName}</p>
-                                        )}
+                                        {fv.dispatchToName && <p className="text-xs text-muted-foreground">To: {fv.dispatchToName}</p>}
                                     </div>
                                 </div>
 
                                 <div className="space-y-4">
-                                    {groups.map((g) => {
+                                    {groups.map(g => {
                                         const lineCalc = calculations.lines.get(g.srNo);
-                                        const groupQty = g.indexes.reduce(
-                                            (sum, i) => sum + Number(items[i]?.qty || 0),
-                                            0,
-                                        );
+                                        const groupQty = g.indexes.reduce((sum, i) => sum + Number(items[i]?.qty || 0), 0);
                                         const groupDiscount = lineCalc?.discountPercent ?? Number(items[g.indexes[0]]?.discountPercent || 0);
                                         return (
-                                        <div key={g.srNo} className="rounded-lg border overflow-hidden">
-                                            <div className="bg-muted/50 px-4 py-2 flex items-center justify-between gap-3">
-                                                <span className="font-medium text-sm">
-                                                    {hasBoq ? `Line ${g.srNo} — ${g.boq?.itemDescription ?? ""}` : "Line Items"}
-                                                </span>
-                                                <span className="text-sm font-medium tabular-nums">
-                                                    {formatCurrency(groupAmount(g.indexes))}
-                                                </span>
-                                            </div>
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead className="w-[6%]">SR</TableHead>
-                                                        <TableHead className={hasBoq ? "w-[32%]" : "w-[55%]"}>Description</TableHead>
-                                                        {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
-                                                        <TableHead className="w-[9%] text-right">{hasBoq ? "Mapped Qty" : "Qty"}</TableHead>
-                                                        <TableHead className="w-[10%] text-right">Rate</TableHead>
-                                                        <TableHead className="w-[7%] text-right">GST</TableHead>
-                                                        {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
-                                                        {hasBoq && <TableHead className="w-[8%] text-right">Disc Amt</TableHead>}
-                                                        <TableHead className="w-[13%] text-right">Amount</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {g.indexes.length === 0 && (
+                                            <div key={g.srNo} className="rounded-lg border overflow-hidden">
+                                                <div className="bg-muted/50 px-4 py-2 flex items-center justify-between gap-3">
+                                                    <span className="font-medium text-sm">{hasBoq ? `Line ${g.srNo} — ${g.boq?.itemDescription ?? ""}` : "Line Items"}</span>
+                                                    <span className="text-sm font-medium tabular-nums">{formatCurrency(groupAmount(g.indexes))}</span>
+                                                </div>
+                                                <Table>
+                                                    <TableHeader>
                                                         <TableRow>
-                                                            <TableCell colSpan={hasBoq ? 9 : 6} className="text-center py-4 text-muted-foreground text-sm">
-                                                                No items mapped to this line.
-                                                            </TableCell>
+                                                            <TableHead className="w-[6%]">SR</TableHead>
+                                                            <TableHead className={hasBoq ? "w-[32%]" : "w-[55%]"}>Description</TableHead>
+                                                            {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
+                                                            <TableHead className="w-[9%] text-right">{hasBoq ? "Mapped Qty" : "Qty"}</TableHead>
+                                                            <TableHead className="w-[10%] text-right">Rate</TableHead>
+                                                            <TableHead className="w-[7%] text-right">GST</TableHead>
+                                                            {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
+                                                            {hasBoq && <TableHead className="w-[8%] text-right">Disc Amt</TableHead>}
+                                                            <TableHead className="w-[13%] text-right">Amount</TableHead>
                                                         </TableRow>
-                                                    )}
-                                                    {hasBoq && g.boq && g.indexes.length > 0 && (
-                                                        <TableRow className="bg-muted/30">
-                                                            <TableCell className="font-mono text-sm">{g.srNo}</TableCell>
-                                                            <TableCell className="text-sm font-medium">
-                                                                <span className="inline-flex items-center gap-1.5">
-                                                                    {g.boq.itemDescription}
-                                                                    <Badge variant="secondary" className="text-[10px]">BOQ</Badge>
-                                                                </span>
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">
-                                                                {formatCurrency(Number(g.boq.rate || 0))}
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums">
-                                                                {Number(g.boq.gstRate || 0)}%
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                {groupDiscount}%
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                {formatCurrency(lineCalc?.discount ?? 0)}
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums font-medium">
-                                                                {formatCurrency(lineCalc?.taxable ?? 0)}
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    )}
-                                                    {g.indexes.map((index) => {
-                                                        const item = items[index] ?? {};
-                                                        const linkedItem = item.purchaseOrderProductId
-                                                            ? (inventoryData?.items ?? []).find(
-                                                                  (i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId,
-                                                              )
-                                                            : undefined;
-                                                        const qty = Number(item?.qty ?? 0);
-                                                        const rate = Number(item?.rate ?? 0);
-                                                        const discountPercent = Number(item?.discountPercent ?? 0);
-                                                        const rowCalc = calculations.rowCalcs.get(index);
-                                                        const rowDiscount = rowCalc?.discount ?? 0;
-                                                        return (
-                                                            <TableRow key={fields[index]?.id ?? index}>
-                                                                <TableCell className="font-mono text-sm">{g.srNo || "—"}</TableCell>
-                                                                <TableCell className="text-sm">
-                                                                    <span className="block">{linkedItem?.description ?? item.itemDescription}</span>
-                                                                    {linkedItem && (
-                                                                        <Badge variant="secondary" className="text-[10px] font-mono mt-1">
-                                                                            PO: {linkedItem.poNumber}
-                                                                        </Badge>
-                                                                    )}
-                                                                </TableCell>
-                                                                {hasBoq && <TableCell />}
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {qty} {item.unit || ""}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(rate)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {Number(item?.gstRate || 0)}%
-                                                                </TableCell>
-                                                                {hasBoq && (
-                                                                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                        {discountPercent}%
-                                                                    </TableCell>
-                                                                )}
-                                                                {hasBoq && (
-                                                                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                        {formatCurrency(rowDiscount)}
-                                                                    </TableCell>
-                                                                )}
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(rowCalc?.taxable ?? 0)}
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {g.indexes.length === 0 && (
+                                                            <TableRow>
+                                                                <TableCell colSpan={hasBoq ? 9 : 6} className="text-center py-4 text-muted-foreground text-sm">
+                                                                    No items mapped to this line.
                                                                 </TableCell>
                                                             </TableRow>
-                                                        );
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
+                                                        )}
+                                                        {hasBoq && g.boq && g.indexes.length > 0 && (
+                                                            <TableRow className="bg-muted/30">
+                                                                <TableCell className="font-mono text-sm">{g.srNo}</TableCell>
+                                                                <TableCell className="text-sm font-medium">
+                                                                    <span className="inline-flex items-center gap-1.5">
+                                                                        {g.boq.itemDescription}
+                                                                        <Badge variant="secondary" className="text-[10px]">
+                                                                            BOQ
+                                                                        </Badge>
+                                                                    </span>
+                                                                </TableCell>
+                                                                <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
+                                                                <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
+                                                                <TableCell className="text-right tabular-nums">{formatCurrency(Number(g.boq.rate || 0))}</TableCell>
+                                                                <TableCell className="text-right tabular-nums">{Number(g.boq.gstRate || 0)}%</TableCell>
+                                                                <TableCell className="text-right tabular-nums text-muted-foreground">{groupDiscount}%</TableCell>
+                                                                <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                                    {formatCurrency(lineCalc?.discount ?? 0)}
+                                                                </TableCell>
+                                                                <TableCell className="text-right tabular-nums font-medium">{formatCurrency(lineCalc?.taxable ?? 0)}</TableCell>
+                                                            </TableRow>
+                                                        )}
+                                                        {g.indexes.map(index => {
+                                                            const item = items[index] ?? {};
+                                                            const linkedItem = item.purchaseOrderProductId
+                                                                ? (inventoryData?.items ?? []).find((i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId)
+                                                                : undefined;
+                                                            const qty = Number(item?.qty ?? 0);
+                                                            const rate = Number(item?.rate ?? 0);
+                                                            const discountPercent = Number(item?.discountPercent ?? 0);
+                                                            const rowCalc = calculations.rowCalcs.get(index);
+                                                            const rowDiscount = rowCalc?.discount ?? 0;
+                                                            return (
+                                                                <TableRow key={fields[index]?.id ?? index}>
+                                                                    <TableCell className="font-mono text-sm">{g.srNo || "—"}</TableCell>
+                                                                    <TableCell className="text-sm">
+                                                                        <span className="block">{linkedItem?.description ?? item.itemDescription}</span>
+                                                                        {linkedItem && (
+                                                                            <Badge variant="secondary" className="text-[10px] font-mono mt-1">
+                                                                                PO: {linkedItem.poNumber}
+                                                                            </Badge>
+                                                                        )}
+                                                                    </TableCell>
+                                                                    {hasBoq && <TableCell />}
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {qty} {item.unit || ""}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">{formatCurrency(rate)}</TableCell>
+                                                                    <TableCell className="text-right tabular-nums">{Number(item?.gstRate || 0)}%</TableCell>
+                                                                    {hasBoq && <TableCell className="text-right tabular-nums text-muted-foreground">{discountPercent}%</TableCell>}
+                                                                    {hasBoq && (
+                                                                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                                            {formatCurrency(rowDiscount)}
+                                                                        </TableCell>
+                                                                    )}
+                                                                    <TableCell className="text-right tabular-nums font-medium">{formatCurrency(rowCalc?.taxable ?? 0)}</TableCell>
+                                                                </TableRow>
+                                                            );
+                                                        })}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
                                         );
                                     })}
                                 </div>
@@ -1549,43 +1435,17 @@ export default function CreateSaleInvoicePage() {
                                         <h4 className="font-semibold text-sm">Additional Charges & Notes</h4>
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                             <FieldWrapper control={form.control} name="freight" label="Freight (₹)">
-                                                {(field) => (
-                                                    <NumberInput
-                                                        value={field.value}
-                                                        onChange={field.onChange}
-                                                        min={0}
-                                                        step={0.01}
-                                                        placeholder="0"
-                                                        className="text-right"
-                                                    />
-                                                )}
+                                                {field => <NumberInput value={field.value} onChange={field.onChange} min={0} step={0.01} placeholder="0" className="text-right" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="otherCharges" label="Other Charges (₹)">
-                                                {(field) => (
-                                                    <NumberInput
-                                                        value={field.value}
-                                                        onChange={field.onChange}
-                                                        min={0}
-                                                        step={0.01}
-                                                        placeholder="0"
-                                                        className="text-right"
-                                                    />
-                                                )}
+                                                {field => <NumberInput value={field.value} onChange={field.onChange} min={0} step={0.01} placeholder="0" className="text-right" />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="roundOff" label="Round Off (₹)">
-                                                {(field) => (
-                                                    <NumberInput
-                                                        value={field.value}
-                                                        onChange={field.onChange}
-                                                        step={0.01}
-                                                        placeholder="0"
-                                                        className="text-right"
-                                                    />
-                                                )}
+                                                {field => <NumberInput value={field.value} onChange={field.onChange} step={0.01} placeholder="0" className="text-right" />}
                                             </FieldWrapper>
                                         </div>
                                         <FieldWrapper control={form.control} name="remarks" label="Remarks">
-                                            {(field) => <Textarea {...field} placeholder="Any additional notes..." rows={3} />}
+                                            {field => <Textarea {...field} placeholder="Any additional notes..." rows={3} />}
                                         </FieldWrapper>
                                     </div>
 
@@ -1597,9 +1457,7 @@ export default function CreateSaleInvoicePage() {
                                         </div>
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-muted-foreground">Discount</span>
-                                            <span className="tabular-nums text-destructive">
-                                                -{formatCurrency(totals.discount)}
-                                            </span>
+                                            <span className="tabular-nums text-destructive">-{formatCurrency(totals.discount)}</span>
                                         </div>
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-muted-foreground">Subtotal (Pre-GST)</span>
@@ -1607,9 +1465,7 @@ export default function CreateSaleInvoicePage() {
                                         </div>
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-muted-foreground">GST</span>
-                                            <span className="tabular-nums text-blue-600">
-                                                {formatCurrency(totals.totalGst)}
-                                            </span>
+                                            <span className="tabular-nums text-blue-600">{formatCurrency(totals.totalGst)}</span>
                                         </div>
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-muted-foreground">Freight</span>
@@ -1652,12 +1508,7 @@ export default function CreateSaleInvoicePage() {
                                         <ArrowRight className="ml-2 h-4 w-4" />
                                     </Button>
                                 ) : (
-                                    <Button
-                                        type="button"
-                                        onClick={handleFinalSubmit}
-                                        disabled={createSIMutation.isPending}
-                                        className="min-w-[200px]"
-                                    >
+                                    <Button type="button" onClick={handleFinalSubmit} disabled={createSIMutation.isPending} className="min-w-[200px]">
                                         {createSIMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                         Create Sale Invoice
                                     </Button>
@@ -1669,26 +1520,26 @@ export default function CreateSaleInvoicePage() {
 
                 <WoAddressDialog
                     open={woAddrDialog === "billing"}
-                    onOpenChange={(open) => {
+                    onOpenChange={open => {
                         if (!open) setWoAddrDialog(null);
                     }}
                     type="billing"
-                    onSubmit={(data) => void handleAddWoAddress("billing", data)}
+                    onSubmit={data => void handleAddWoAddress("billing", data)}
                     isLoading={addWoAddressMutation.isPending}
                 />
                 <WoAddressDialog
                     open={woAddrDialog === "shipping"}
-                    onOpenChange={(open) => {
+                    onOpenChange={open => {
                         if (!open) setWoAddrDialog(null);
                     }}
                     type="shipping"
-                    onSubmit={(data) => void handleAddWoAddress("shipping", data)}
+                    onSubmit={data => void handleAddWoAddress("shipping", data)}
                     isLoading={addWoAddressMutation.isPending}
                 />
                 <TransporterDialog
                     open={isTransporterDialogOpen}
                     onOpenChange={setIsTransporterDialogOpen}
-                    onSubmit={(data) => void handleCreateTransporter(data)}
+                    onSubmit={data => void handleCreateTransporter(data)}
                     isLoading={createTransporterMutation.isPending}
                 />
             </CardContent>

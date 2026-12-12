@@ -1,20 +1,20 @@
-import { paths } from '@/app/routes/paths';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { usePaymentRequest } from '@/hooks/api/usePaymentRequests';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { PaymentInstrumentView } from '@/modules/tendering/emds-tenderfees/components/PaymentInstrumentView';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
-import React from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { paths } from "@/app/routes/paths";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usePaymentRequest } from "@/hooks/api/usePaymentRequests";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { PaymentInstrumentView } from "@/modules/tendering/emds-tenderfees/components/PaymentInstrumentView";
+import { AlertCircle, ArrowLeft } from "lucide-react";
+import React from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
 const DetailField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="space-y-1">
         <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
-        <dd className="text-sm font-medium break-words">{children ?? '-'}</dd>
+        <dd className="text-sm font-medium break-words">{children ?? "-"}</dd>
     </div>
 );
 
@@ -83,7 +83,7 @@ export default function BiRequestViewPage() {
                             <CardTitle>BI Request Details</CardTitle>
                             <CardDescription>
                                 Request #{data.id}
-                                {data.type ? ` · ${data.type}` : ''}
+                                {data.type ? ` · ${data.type}` : ""}
                             </CardDescription>
                         </div>
                         <Button variant="outline" size="sm" onClick={goBack}>
@@ -94,18 +94,16 @@ export default function BiRequestViewPage() {
                 </CardHeader>
                 <CardContent>
                     <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                        <DetailField label="Project Name">{data.projectName || '-'}</DetailField>
-                        <DetailField label="Work No.">{data.tenderNo || '-'}</DetailField>
-                        <DetailField label="Instrument">{instrumentType || '-'}</DetailField>
-                        <DetailField label="Purpose">{data.purpose || '-'}</DetailField>
+                        <DetailField label="Project Name">{data.projectName || "-"}</DetailField>
+                        <DetailField label="Work No.">{data.tenderNo || "-"}</DetailField>
+                        <DetailField label="Instrument">{instrumentType || "-"}</DetailField>
+                        <DetailField label="Purpose">{data.purpose || "-"}</DetailField>
                         <DetailField label="Amount">{formatINR(Number(data.amountRequired || 0))}</DetailField>
                         <DetailField label="Status">
-                            <Badge variant="outline">{data.status || 'Pending'}</Badge>
+                            <Badge variant="outline">{data.status || "Pending"}</Badge>
                         </DetailField>
-                        <DetailField label="Requested By">{data.requestedByName || '-'}</DetailField>
-                        <DetailField label="Created">
-                            {data.createdAt ? new Date(data.createdAt).toLocaleString() : '-'}
-                        </DetailField>
+                        <DetailField label="Requested By">{data.requestedByName || "-"}</DetailField>
+                        <DetailField label="Created">{data.createdAt ? new Date(data.createdAt).toLocaleString() : "-"}</DetailField>
                     </dl>
                     {data.remarks && (
                         <div className="mt-5 space-y-1">

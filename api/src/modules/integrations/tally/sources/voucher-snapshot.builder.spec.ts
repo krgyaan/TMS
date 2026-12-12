@@ -95,7 +95,12 @@ describe("buildVoucherSnapshot", () => {
         const original = buildVoucherSnapshot(config, voucher());
         const overridden = buildVoucherSnapshot(
             config,
-            voucher({ lines: [line({ categoryLedger: { ledger: "Travelling Expenses", group: "Indirect Expenses", active: true } }), line({ imprestId: 102, amount: "250.50", categoryId: 6 })] })
+            voucher({
+                lines: [
+                    line({ categoryLedger: { ledger: "Travelling Expenses", group: "Indirect Expenses", active: true } }),
+                    line({ imprestId: 102, amount: "250.50", categoryId: 6 }),
+                ],
+            })
         );
 
         expect(overridden.lines[0]?.ledger).toBe("Travelling Expenses");

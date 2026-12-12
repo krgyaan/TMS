@@ -38,27 +38,19 @@ export function OrderRevisionsSection({ woBasicDetailId }: OrderRevisionsSection
             <CardContent className="pt-0 overflow-x-auto">
                 <Table>
                     <TableBody>
-                        {revisions.map((rev) => (
+                        {revisions.map(rev => (
                             <TableRow key={rev.id} className="hover:bg-muted/30 transition-colors">
                                 <TableCell className="text-sm font-semibold w-24">
                                     <Badge variant="secondary">v{rev.revisionNumber}</Badge>
                                 </TableCell>
                                 <TableCell className="text-sm">
-                                    <span className="font-medium">{rev.woNumber || '—'}</span>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {rev.woDate ? formatDateTime(rev.woDate) : '—'}
-                                    </span>
+                                    <span className="font-medium">{rev.woNumber || "—"}</span>
+                                    <span className="block text-xs text-muted-foreground">{rev.woDate ? formatDateTime(rev.woDate) : "—"}</span>
                                 </TableCell>
-                                <TableCell className="text-sm">
-                                    {rev.woValuePreGst
-                                        ? formatINR(parseFloat(String(rev.woValuePreGst)))
-                                        : '—'}
-                                </TableCell>
-                                <TableCell className="text-sm text-muted-foreground">
-                                    {rev.revisionNotes || '—'}
-                                </TableCell>
+                                <TableCell className="text-sm">{rev.woValuePreGst ? formatINR(parseFloat(String(rev.woValuePreGst))) : "—"}</TableCell>
+                                <TableCell className="text-sm text-muted-foreground">{rev.revisionNotes || "—"}</TableCell>
                                 <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                                    {rev.revisedByName || `User ${rev.revisedBy ?? ''}`} · {rev.revisionDate ? formatDateTime(rev.revisionDate) : ''}
+                                    {rev.revisedByName || `User ${rev.revisedBy ?? ""}`} · {rev.revisionDate ? formatDateTime(rev.revisionDate) : ""}
                                 </TableCell>
                             </TableRow>
                         ))}

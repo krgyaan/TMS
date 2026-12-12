@@ -1,22 +1,22 @@
-import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
-import { paths } from '@/app/routes/paths';
-import { useProjectOverview } from '@/hooks/api/useProjectDashboard';
-import { useProjectRfqs } from '@/hooks/api/useProjectRfqs';
-import { useAuth } from '@/contexts/AuthContext';
-import { RfqList } from '@/modules/tendering/rfqs/components/RfqView';
+import { paths } from "@/app/routes/paths";
+import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { useProjectRfqs } from "@/hooks/api/useProjectRfqs";
+import { useAuth } from "@/contexts/AuthContext";
+import { RfqList } from "@/modules/tendering/rfqs/components/RfqView";
 
 export default function ProjectRfqViewPage() {
     const navigate = useNavigate();
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
     const projectId = projectIdParam ? Number(projectIdParam) : null;
     const { hasPermission } = useAuth();
-    const canCreate = hasPermission('ops.rfqs', 'create');
+    const canCreate = hasPermission("ops.rfqs", "create");
 
     const { data: overview, isLoading: isProjectLoading, error: projectError } = useProjectOverview(projectId ?? 0);
     const { data: rfqs, isLoading: isRfqLoading, error: rfqError } = useProjectRfqs(projectId);
@@ -71,9 +71,9 @@ export default function ProjectRfqViewPage() {
                         <div className="space-y-1">
                             <CardTitle>Project RFQs</CardTitle>
                             <CardDescription>
-                                {project.projectName || '—'}
-                                {project.projectCode ? ` (${project.projectCode})` : ''}
-                                {project.teamName ? ` · ${project.teamName}` : ''}
+                                {project.projectName || "—"}
+                                {project.projectCode ? ` (${project.projectCode})` : ""}
+                                {project.teamName ? ` · ${project.teamName}` : ""}
                             </CardDescription>
                         </div>
                         <CardAction className="flex items-center gap-2">
@@ -89,11 +89,7 @@ export default function ProjectRfqViewPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="pt-6">
-                    <RfqList
-                        rfqs={rfqs}
-                        responseHref={paths.operations.projectRfqResponse}
-                        emptyMessage="No RFQ has been sent for this project yet."
-                    />
+                    <RfqList rfqs={rfqs} responseHref={paths.operations.projectRfqResponse} emptyMessage="No RFQ has been sent for this project yet." />
                 </CardContent>
             </Card>
         </div>

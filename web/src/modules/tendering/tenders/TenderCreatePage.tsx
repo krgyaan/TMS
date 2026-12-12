@@ -1,5 +1,5 @@
-import { TenderForm } from './components/TenderForm';
+import { TenderForm } from "./components/TenderForm";
 
 export default function TenderCreatePage() {
-  return <TenderForm mode="create" />;
+    return <TenderForm mode="create" />;
 }

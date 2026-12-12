@@ -6,10 +6,7 @@ export const INSURANCE_CATEGORY_ID = 8;
 
 export const imprestFormSchema = z
     .object({
-        userId: z.preprocess(
-            v => (v === "" || v === undefined || v === null ? undefined : Number(v)),
-            z.number().min(1, "User is required")
-        ),
+        userId: z.preprocess(v => (v === "" || v === undefined || v === null ? undefined : Number(v)), z.number().min(1, "User is required")),
 
         categoryId: z.preprocess(
             v => {
@@ -22,10 +19,7 @@ export const imprestFormSchema = z
 
         partyName: z.string().optional().nullable(),
         projectName: z.string().optional().nullable(),
-        transferToId: z.preprocess(
-            v => (v === "" || v === undefined || v === null ? null : Number(v)),
-            z.number().nullable()
-        ),
+        transferToId: z.preprocess(v => (v === "" || v === undefined || v === null ? null : Number(v)), z.number().nullable()),
 
         amount: z.preprocess(
             v => {
@@ -36,10 +30,7 @@ export const imprestFormSchema = z
             z.number().int().min(1, "Amount must be greater than 0")
         ),
 
-        dateOfExpense: z.preprocess(
-            v => (v === "" || v === undefined || v === null ? undefined : new Date(v as string)),
-            z.date({ error: "Expense Date is required" })
-        ),
+        dateOfExpense: z.preprocess(v => (v === "" || v === undefined || v === null ? undefined : new Date(v as string)), z.date({ error: "Expense Date is required" })),
 
         remark: z.string().trim().min(1, "Remark is required"),
 

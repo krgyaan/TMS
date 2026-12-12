@@ -1,12 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -33,28 +26,15 @@ interface LeadEnquirySiteVisitDetailsModalProps {
         documents: string | null;
         contacts: { name: string; designation: string | null; phone: string | null; email: string | null }[];
     } | null;
-    onSave: (data: {
-        information: string;
-        documents: string;
-        conductedAt: string;
-        contacts: ContactEntry[];
-    }) => Promise<void>;
+    onSave: (data: { information: string; documents: string; conductedAt: string; contacts: ContactEntry[] }) => Promise<void>;
 }
 
-export function LeadEnquirySiteVisitDetailsModal({
-    open,
-    onOpenChange,
-    siteVisitId,
-    initialData,
-    onSave,
-}: LeadEnquirySiteVisitDetailsModalProps) {
+export function LeadEnquirySiteVisitDetailsModal({ open, onOpenChange, siteVisitId, initialData, onSave }: LeadEnquirySiteVisitDetailsModalProps) {
     const [information, setInformation] = useState("");
     const [documents, setDocuments] = useState<string[]>([]);
     const [documentsStr, setDocumentsStr] = useState("");
     const [conductedAt, setConductedAt] = useState("");
-    const [contacts, setContacts] = useState<ContactEntry[]>([
-        { name: "", designation: "", phone: "", email: "" },
-    ]);
+    const [contacts, setContacts] = useState<ContactEntry[]>([{ name: "", designation: "", phone: "", email: "" }]);
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
@@ -62,19 +42,25 @@ export function LeadEnquirySiteVisitDetailsModal({
             setInformation(initialData.information || "");
             setConductedAt(initialData.conductedAt ? initialData.conductedAt.slice(0, 16) : "");
             setDocumentsStr(initialData.documents || "");
-            setDocuments((initialData.documents || "")
-                .split(",").map(s => s.trim()).filter(Boolean)
-                .map(v => v.includes("/") ? v : `site-visit/${v}`));
+            setDocuments(
+                (initialData.documents || "")
+                    .split(",")
+                    .map(s => s.trim())
+                    .filter(Boolean)
+                    .map(v => (v.includes("/") ? v : `site-visit/${v}`))
+            );
             if (initialData.contacts && initialData.contacts.length > 0) {
-                setContacts(initialData.contacts.map(c => ({
-                    name: c.name,
-                    designation: c.designation || "",
-                    phone: c.phone || "",
-                    email: c.email || "",
-                })));
+                setContacts(
+                    initialData.contacts.map(c => ({
+                        name: c.name,
+                        designation: c.designation || "",
+                        phone: c.phone || "",
+                        email: c.email || "",
+                    }))
+                );
             }
         }
-}, [open, initialData]);
+    }, [open, initialData]);
 
     const addContact = () => {
         setContacts([...contacts, { name: "", designation: "", phone: "", email: "" }]);
@@ -90,21 +76,26 @@ export function LeadEnquirySiteVisitDetailsModal({
         setContacts(updated);
     };
 
-const handleSave = async () => {
+    const handleSave = async () => {
         if (!siteVisitId) return;
         setIsSaving(true);
         try {
             let finalDocs = documentsStr;
             if (documents.length > 0) {
                 await leadEnquiryService.uploadSiteVisitDocs(siteVisitId, documents);
-                const existingList = documentsStr ? documentsStr.split(",").map(s => s.trim()).filter(Boolean) : [];
+                const existingList = documentsStr
+                    ? documentsStr
+                          .split(",")
+                          .map(s => s.trim())
+                          .filter(Boolean)
+                    : [];
                 finalDocs = [...existingList, ...documents].join(",");
             }
             await onSave({
                 information,
                 documents: finalDocs,
                 conductedAt,
-                contacts: contacts.filter((c) => c.name.trim()),
+                contacts: contacts.filter(c => c.name.trim()),
             });
             handleClose();
         } catch (error) {
@@ -131,28 +122,18 @@ const handleSave = async () => {
                         <MapPin className="h-5 w-5" />
                         Site Visit Details
                     </DialogTitle>
-                    <DialogDescription>
-                        Fill in the site visit information, upload documents, and add contact details.
-                    </DialogDescription>
+                    <DialogDescription>Fill in the site visit information, upload documents, and add contact details.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-6 py-4">
                     <Alert>
                         <MapPin className="h-4 w-4" />
-                        <AlertDescription>
-                            Provide details gathered during the site visit.
-                        </AlertDescription>
+                        <AlertDescription>Provide details gathered during the site visit.</AlertDescription>
                     </Alert>
 
                     <div className="space-y-2">
                         <Label htmlFor="conductedAt">Conducted At</Label>
-                        <Input
-                            id="conductedAt"
-                            type="datetime-local"
-                            value={conductedAt}
-                            onChange={(e) => setConductedAt(e.target.value)}
-                            disabled={isSaving}
-                        />
+                        <Input id="conductedAt" type="datetime-local" value={conductedAt} onChange={e => setConductedAt(e.target.value)} disabled={isSaving} />
                     </div>
 
                     <div className="space-y-2">
@@ -161,7 +142,7 @@ const handleSave = async () => {
                             id="information"
                             placeholder="Enter the information received during the site visit..."
                             value={information}
-                            onChange={(e) => setInformation(e.target.value)}
+                            onChange={e => setInformation(e.target.value)}
                             className="min-h-[120px]"
                             disabled={isSaving}
                         />
@@ -169,12 +150,7 @@ const handleSave = async () => {
 
                     <div className="space-y-2">
                         <Label>Upload Documents/Photos/Videos</Label>
-                        <FileUploader
-                            context="site-visit"
-                            value={documents}
-                            onChange={setDocuments}
-                            disabled={isSaving}
-                        />
+                        <FileUploader context="site-visit" value={documents} onChange={setDocuments} disabled={isSaving} />
                         {documentsStr && documents.length === 0 && (
                             <div className="mt-2 flex flex-wrap gap-1">
                                 {documentsStr.split(",").map((doc, i) => (
@@ -184,22 +160,13 @@ const handleSave = async () => {
                                 ))}
                             </div>
                         )}
-                        <p className="text-xs text-muted-foreground">
-                            Max file size: 25MB each
-                        </p>
+                        <p className="text-xs text-muted-foreground">Max file size: 25MB each</p>
                     </div>
 
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
                             <Label>Contact Details</Label>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={addContact}
-                                disabled={isSaving}
-                                className="flex items-center gap-1"
-                            >
+                            <Button type="button" variant="outline" size="sm" onClick={addContact} disabled={isSaving} className="flex items-center gap-1">
                                 <Plus className="h-3 w-3" /> Add Contact
                             </Button>
                         </div>
@@ -211,7 +178,7 @@ const handleSave = async () => {
                                     <Input
                                         placeholder="Name"
                                         value={contact.name}
-                                        onChange={(e) => updateContact(index, "name", e.target.value)}
+                                        onChange={e => updateContact(index, "name", e.target.value)}
                                         disabled={isSaving}
                                         className="h-8"
                                     />
@@ -221,7 +188,7 @@ const handleSave = async () => {
                                     <Input
                                         placeholder="Designation"
                                         value={contact.designation}
-                                        onChange={(e) => updateContact(index, "designation", e.target.value)}
+                                        onChange={e => updateContact(index, "designation", e.target.value)}
                                         disabled={isSaving}
                                         className="h-8"
                                     />
@@ -231,7 +198,7 @@ const handleSave = async () => {
                                     <Input
                                         placeholder="Phone"
                                         value={contact.phone}
-                                        onChange={(e) => updateContact(index, "phone", e.target.value)}
+                                        onChange={e => updateContact(index, "phone", e.target.value)}
                                         disabled={isSaving}
                                         className="h-8"
                                     />
@@ -242,20 +209,13 @@ const handleSave = async () => {
                                         <Input
                                             placeholder="Email"
                                             value={contact.email}
-                                            onChange={(e) => updateContact(index, "email", e.target.value)}
+                                            onChange={e => updateContact(index, "email", e.target.value)}
                                             disabled={isSaving}
                                             className="h-8"
                                         />
                                     </div>
                                     {contacts.length > 1 && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-8 w-8 text-red-500"
-                                            onClick={() => removeContact(index)}
-                                            disabled={isSaving}
-                                        >
+                                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => removeContact(index)} disabled={isSaving}>
                                             <Trash2 className="h-4 w-4" />
                                         </Button>
                                     )}
@@ -266,19 +226,10 @@ const handleSave = async () => {
                 </div>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleClose}
-                        disabled={isSaving}
-                    >
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={isSaving}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={isSaving}
-                    >
+                    <Button type="button" onClick={handleSave} disabled={isSaving}>
                         {isSaving ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -164,11 +164,7 @@ export class VendorMasterService {
      */
     async findAllOrganizations(options?: { activeOnly?: boolean }): Promise<VendorOrganization[]> {
         if (options?.activeOnly) {
-            return this.db
-                .select()
-                .from(vendorOrganizations)
-                .where(eq(vendorOrganizations.status, true))
-                .orderBy(asc(vendorOrganizations.name));
+            return this.db.select().from(vendorOrganizations).where(eq(vendorOrganizations.status, true)).orderBy(asc(vendorOrganizations.name));
         }
         return this.db.select().from(vendorOrganizations).orderBy(asc(vendorOrganizations.name));
     }

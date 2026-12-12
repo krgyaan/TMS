@@ -20,12 +20,10 @@ export default function LeadShowPage() {
     const backLabel = "Back to Happy Calling";
 
     const { data: lead, isLoading: l1 } = useLead(leadId);
-    const { data: followups, isLoading: l2 } = useLeadFollowups({ sourceType: 'lead', sourceId: leadId ?? 0 });
-    const { data: enquiriesResponse } = useLeadEnquiries(
-        { page: 1, limit: 1, leadId: leadId ?? undefined },
-    );
+    const { data: followups, isLoading: l2 } = useLeadFollowups({ sourceType: "lead", sourceId: leadId ?? 0 });
+    const { data: enquiriesResponse } = useLeadEnquiries({ page: 1, limit: 1, leadId: leadId ?? undefined });
 
-    const linkedEnquiry = enquiriesResponse?.data?.find((e) => e.tenderId) ?? null;
+    const linkedEnquiry = enquiriesResponse?.data?.find(e => e.tenderId) ?? null;
 
     const hasEnquiry = (enquiriesResponse?.meta?.total ?? 0) > 0;
 
@@ -47,18 +45,16 @@ export default function LeadShowPage() {
                 stepNumber: 2,
                 hasData: Array.isArray(followups) && followups.length > 0,
                 isLoading: l2,
-                status: l2 ? "loading" : (Array.isArray(followups) && followups.length > 0) ? "completed" : "pending",
+                status: l2 ? "loading" : Array.isArray(followups) && followups.length > 0 ? "completed" : "pending",
             },
         ];
         return list;
     }, [lead, l1, followups, l2]);
 
-    const [expandedSections, setExpandedSections] = useState<Set<string>>(
-        () => new Set(["lead-details"])
-    );
+    const [expandedSections, setExpandedSections] = useState<Set<string>>(() => new Set(["lead-details"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -66,10 +62,7 @@ export default function LeadShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(
-        () => setExpandedSections(new Set(simpleSteps.map((s) => s.id))),
-        [simpleSteps]
-    );
+    const expandAll = useCallback(() => setExpandedSections(new Set(simpleSteps.map(s => s.id))), [simpleSteps]);
 
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
@@ -79,7 +72,7 @@ export default function LeadShowPage() {
                 case "lead-details":
                     return leadId ? <LeadDetailsSection leadId={leadId} /> : null;
                 case "followups":
-                    return leadId ? <LeadFollowupViewPage source={{ sourceType: 'lead', sourceId: leadId }} /> : null;
+                    return leadId ? <LeadFollowupViewPage source={{ sourceType: "lead", sourceId: leadId }} /> : null;
                 default:
                     return null;
             }

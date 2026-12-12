@@ -14,4 +14,3 @@ import { TallyModule } from "@/modules/integrations/tally/tally.module";
     exports: [HealthService, AdminUsageService, ClaudeUsageModule],
 })
 export class HealthModule {}
-

@@ -14,25 +14,15 @@ export class AmcBillingService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async list(amcId?: number) {
-        const where = amcId
-            ? eq(amcBills.amcId, amcId)
-            : undefined;
+        const where = amcId ? eq(amcBills.amcId, amcId) : undefined;
 
-        const rows = await this.db
-            .select()
-            .from(amcBills)
-            .where(where)
-            .orderBy(asc(amcBills.billDueDate));
+        const rows = await this.db.select().from(amcBills).where(where).orderBy(asc(amcBills.billDueDate));
 
         return this.enrichAll(rows);
     }
 
     async getById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`AMC bill with ID ${id} not found`);
@@ -45,19 +35,12 @@ export class AmcBillingService {
     async addInvoices(id: number, filePaths: string[]) {
         await this.ensureExists(id);
 
-        const [bill] = await this.db
-            .select({ invoices: amcBills.invoices })
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [bill] = await this.db.select({ invoices: amcBills.invoices }).from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         const currentInvoices = (bill?.invoices as string[]) ?? [];
         const updatedInvoices = [...currentInvoices, ...filePaths];
 
-        await this.db
-            .update(amcBills)
-            .set({ invoices: updatedInvoices, status: "Bill Submitted" })
-            .where(eq(amcBills.id, id));
+        await this.db.update(amcBills).set({ invoices: updatedInvoices, status: "Bill Submitted" }).where(eq(amcBills.id, id));
 
         return this.getById(id);
     }
@@ -65,19 +48,12 @@ export class AmcBillingService {
     async addReceipts(id: number, filePaths: string[]) {
         await this.ensureExists(id);
 
-        const [bill] = await this.db
-            .select({ paymentReceipts: amcBills.paymentReceipts })
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [bill] = await this.db.select({ paymentReceipts: amcBills.paymentReceipts }).from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         const currentReceipts = (bill?.paymentReceipts as string[]) ?? [];
         const updatedReceipts = [...currentReceipts, ...filePaths];
 
-        await this.db
-            .update(amcBills)
-            .set({ paymentReceipts: updatedReceipts, status: "Payment Received" })
-            .where(eq(amcBills.id, id));
+        await this.db.update(amcBills).set({ paymentReceipts: updatedReceipts, status: "Payment Received" }).where(eq(amcBills.id, id));
 
         return this.getById(id);
     }
@@ -85,11 +61,7 @@ export class AmcBillingService {
     async removeInvoice(id: number, index: number) {
         await this.ensureExists(id);
 
-        const [bill] = await this.db
-            .select({ invoices: amcBills.invoices })
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [bill] = await this.db.select({ invoices: amcBills.invoices }).from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         const currentInvoices = (bill?.invoices as string[]) ?? [];
         if (index < 0 || index >= currentInvoices.length) {
@@ -98,10 +70,7 @@ export class AmcBillingService {
 
         const updatedInvoices = currentInvoices.filter((_, i) => i !== index);
 
-        await this.db
-            .update(amcBills)
-            .set({ invoices: updatedInvoices })
-            .where(eq(amcBills.id, id));
+        await this.db.update(amcBills).set({ invoices: updatedInvoices }).where(eq(amcBills.id, id));
 
         return this.getById(id);
     }
@@ -109,11 +78,7 @@ export class AmcBillingService {
     async removeReceipt(id: number, index: number) {
         await this.ensureExists(id);
 
-        const [bill] = await this.db
-            .select({ paymentReceipts: amcBills.paymentReceipts })
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [bill] = await this.db.select({ paymentReceipts: amcBills.paymentReceipts }).from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         const currentReceipts = (bill?.paymentReceipts as string[]) ?? [];
         if (index < 0 || index >= currentReceipts.length) {
@@ -122,10 +87,7 @@ export class AmcBillingService {
 
         const updatedReceipts = currentReceipts.filter((_, i) => i !== index);
 
-        await this.db
-            .update(amcBills)
-            .set({ paymentReceipts: updatedReceipts })
-            .where(eq(amcBills.id, id));
+        await this.db.update(amcBills).set({ paymentReceipts: updatedReceipts }).where(eq(amcBills.id, id));
 
         return this.getById(id);
     }
@@ -133,10 +95,7 @@ export class AmcBillingService {
     async followup(id: number) {
         await this.ensureExists(id);
 
-        await this.db
-            .update(amcBills)
-            .set({ status: "Follow-up" })
-            .where(eq(amcBills.id, id));
+        await this.db.update(amcBills).set({ status: "Follow-up" }).where(eq(amcBills.id, id));
 
         return this.getById(id);
     }
@@ -150,54 +109,29 @@ export class AmcBillingService {
         const siteIds = [...new Set(rows.map(row => row.amcSiteId))];
         const billIds = rows.map(row => row.id);
 
-        const amcRows = amcIds.length
-            ? await this.db
-                  .select()
-                  .from(amcs)
-                  .where(inArray(amcs.id, amcIds))
-            : [];
+        const amcRows = amcIds.length ? await this.db.select().from(amcs).where(inArray(amcs.id, amcIds)) : [];
 
-        const siteRows = siteIds.length
-            ? await this.db
-                  .select()
-                  .from(amcSites)
-                  .where(inArray(amcSites.id, siteIds))
-            : [];
+        const siteRows = siteIds.length ? await this.db.select().from(amcSites).where(inArray(amcSites.id, siteIds)) : [];
 
         const engineerRows = amcIds.length
             ? await this.db
                   .select()
                   .from(amcContacts)
-                  .where(
-                      and(
-                          inArray(amcContacts.amcId, amcIds),
-                          eq(amcContacts.source, CONTACT_SOURCE.engineer),
-                      ),
-                  )
+                  .where(and(inArray(amcContacts.amcId, amcIds), eq(amcContacts.source, CONTACT_SOURCE.engineer)))
             : [];
 
         const contactRows = siteIds.length
             ? await this.db
                   .select()
                   .from(amcContacts)
-                  .where(
-                      and(
-                          inArray(amcContacts.amcSiteId, siteIds),
-                          eq(amcContacts.source, CONTACT_SOURCE.site),
-                      ),
-                  )
+                  .where(and(inArray(amcContacts.amcSiteId, siteIds), eq(amcContacts.source, CONTACT_SOURCE.site)))
             : [];
 
         const serviceRows = billIds.length
             ? await this.db
                   .select()
                   .from(amcServices)
-                  .where(
-                      and(
-                          inArray(amcServices.billId, billIds),
-                          isNotNull(amcServices.billId),
-                      ),
-                  )
+                  .where(and(inArray(amcServices.billId, billIds), isNotNull(amcServices.billId)))
                   .orderBy(asc(amcServices.serviceDueDate))
             : [];
 
@@ -209,16 +143,15 @@ export class AmcBillingService {
                       orgId: projects.organisationId,
                   })
                   .from(projects)
-                  .where(inArray(projects.id, amcRows.map(amc => amc.projectId)))
+                  .where(
+                      inArray(
+                          projects.id,
+                          amcRows.map(amc => amc.projectId)
+                      )
+                  )
             : [];
 
-        const orgIds = Array.from(
-            new Set(
-                projectRows
-                    .map(p => p.orgId)
-                    .filter((id): id is number => id !== null && id !== undefined),
-            ),
-        );
+        const orgIds = Array.from(new Set(projectRows.map(p => p.orgId).filter((id): id is number => id !== null && id !== undefined)));
 
         // ── Fetch both name AND acronym from organizations ────────────────────
         const orgRows = orgIds.length
@@ -226,7 +159,7 @@ export class AmcBillingService {
                   .select({
                       id: organizations.id,
                       name: organizations.name,
-                      acronym: organizations.acronym,   // ← added
+                      acronym: organizations.acronym, // ← added
                   })
                   .from(organizations)
                   .where(inArray(organizations.id, orgIds))
@@ -296,8 +229,8 @@ export class AmcBillingService {
                           id: amc.id,
                           teamName: amc.teamName,
                           projectName: projectNameById.get(amc.projectId) ?? null,
-                          orgName: resolveOrg(orgNameById),           // full name
-                          orgAcronym: resolveOrg(orgAcronymById),     // ← acronym
+                          orgName: resolveOrg(orgNameById), // full name
+                          orgAcronym: resolveOrg(orgAcronymById), // ← acronym
                           allocatedTe: amc.allocatedTe,
                           signedServiceReportPath: amc.signedServiceReportPath,
                           serviceEngineers: engineersByAmcId.get(amc.id) ?? [],
@@ -306,9 +239,7 @@ export class AmcBillingService {
                 site: site
                     ? {
                           ...site,
-                          contacts: row.amcSiteId
-                              ? (contactsBySiteId.get(row.amcSiteId) ?? [])
-                              : [],
+                          contacts: row.amcSiteId ? (contactsBySiteId.get(row.amcSiteId) ?? []) : [],
                       }
                     : null,
                 services: servicesByBillId.get(row.id) ?? [],
@@ -317,11 +248,7 @@ export class AmcBillingService {
     }
 
     private async ensureExists(id: number) {
-        const [row] = await this.db
-            .select({ id: amcBills.id })
-            .from(amcBills)
-            .where(eq(amcBills.id, id))
-            .limit(1);
+        const [row] = await this.db.select({ id: amcBills.id }).from(amcBills).where(eq(amcBills.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`AMC bill with ID ${id} not found`);

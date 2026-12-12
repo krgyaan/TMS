@@ -6,7 +6,7 @@ export interface SignupPayload {
     middleName?: string;
     lastName: string;
     dateOfBirth: string;
-    gender: 'Male' | 'Female' | 'Other';
+    gender: "Male" | "Female" | "Other";
     maritalStatus: string;
     nationality: string;
     personalEmail: string;
@@ -14,14 +14,14 @@ export interface SignupPayload {
     alternatePhone?: string;
     aadharNumber?: string;
     panNumber?: string;
-    
+
     currentAddressLine1: string;
     currentAddressLine2?: string;
     currentCity: string;
     currentState: string;
     currentCountry: string;
     currentPostalCode: string;
-    
+
     sameAsCurrent?: boolean;
     permanentAddressLine1?: string;
     permanentAddressLine2?: string;
@@ -29,7 +29,7 @@ export interface SignupPayload {
     permanentState?: string;
     permanentCountry?: string;
     permanentPostalCode?: string;
-    
+
     emergencyContactName: string;
     emergencyContactRelationship: string;
     emergencyContactPhone: string;

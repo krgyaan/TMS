@@ -36,8 +36,7 @@ export function useCreateMakerRequest() {
 export function useUpdateMakerRequestStatus() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: { status: string; utrNumber?: string; rejectionReason?: string } }) =>
-            makerRequestApi.updateStatus(id, data),
+        mutationFn: ({ id, data }: { id: number; data: { status: string; utrNumber?: string; rejectionReason?: string } }) => makerRequestApi.updateStatus(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["maker-requests"] });
         },
@@ -47,8 +46,7 @@ export function useUpdateMakerRequestStatus() {
 export function useUploadMakerInvoiceAfterPayment() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, files }: { id: number; files: string[] }) =>
-            makerRequestApi.uploadInvoiceAfterPayment(id, files),
+        mutationFn: ({ id, files }: { id: number; files: string[] }) => makerRequestApi.uploadInvoiceAfterPayment(id, files),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["maker-requests"] });
         },

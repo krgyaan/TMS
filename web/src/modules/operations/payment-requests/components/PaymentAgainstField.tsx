@@ -111,10 +111,7 @@ export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({
     const remainingPo = React.useMemo(() => {
         if (!selectedPo) return 0;
         const base = Number(selectedPo.grandTotal || 0) - Number(selectedPo.totalPaymentRequested || 0);
-        const ownAmount =
-            ownAmountCountedInTotal && existingRequestPoId != null && String(existingRequestPoId) === String(selectedPo.id)
-                ? Number(existingRequestAmount || 0)
-                : 0;
+        const ownAmount = ownAmountCountedInTotal && existingRequestPoId != null && String(existingRequestPoId) === String(selectedPo.id) ? Number(existingRequestAmount || 0) : 0;
         return base + ownAmount;
     }, [selectedPo, existingRequestPoId, existingRequestAmount, ownAmountCountedInTotal]);
 
@@ -122,9 +119,7 @@ export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({
         if (!selectedVwo) return 0;
         const base = Number(selectedVwo.grandTotal || 0) - Number(selectedVwo.totalPaymentRequested || 0);
         const ownAmount =
-            ownAmountCountedInTotal && existingRequestVwoId != null && String(existingRequestVwoId) === String(selectedVwo.id)
-                ? Number(existingRequestAmount || 0)
-                : 0;
+            ownAmountCountedInTotal && existingRequestVwoId != null && String(existingRequestVwoId) === String(selectedVwo.id) ? Number(existingRequestAmount || 0) : 0;
         return base + ownAmount;
     }, [selectedVwo, existingRequestVwoId, existingRequestAmount, ownAmountCountedInTotal]);
 
@@ -182,43 +177,22 @@ export const PaymentAgainstField: React.FC<PaymentAgainstFieldProps> = ({
             />
 
             {paymentAgainst === "po" && (
-                <SelectField
-                    control={control}
-                    name="selectedPoId"
-                    label="Select PO"
-                    options={poOptions}
-                    placeholder="Choose a PO..."
-                    disabled={isPreSelected}
-                />
+                <SelectField control={control} name="selectedPoId" label="Select PO" options={poOptions} placeholder="Choose a PO..." disabled={isPreSelected} />
             )}
-
 
             {paymentAgainst === "vwo" && (
-                <SelectField
-                control={control}
-                name="selectedVwoId"
-                label="Select Work Order"
-                options={vwoOptions}
-                placeholder="Choose a Work Order..."
-                disabled={isPreSelected}
-                />
+                <SelectField control={control} name="selectedVwoId" label="Select Work Order" options={vwoOptions} placeholder="Choose a Work Order..." disabled={isPreSelected} />
             )}
             <div className="col-span-1 md:col-span-3">
-                {paymentAgainst === "po" && selectedPo && (
-                    <PoDetailsCard po={selectedPo} requestAmount={amount} />
-                )}
-                {paymentAgainst === "vwo" && selectedVwo && (
-                    <VwoDetailsCard vwo={selectedVwo} requestAmount={amount} />
-                )}
+                {paymentAgainst === "po" && selectedPo && <PoDetailsCard po={selectedPo} requestAmount={amount} />}
+                {paymentAgainst === "vwo" && selectedVwo && <VwoDetailsCard vwo={selectedVwo} requestAmount={amount} />}
             </div>
-            {((paymentAgainst === "po" && selectedPo && selectedPo.poApproved !== true) ||
-                (paymentAgainst === "vwo" && selectedVwo && selectedVwo.woApproved !== true)) && (
+            {((paymentAgainst === "po" && selectedPo && selectedPo.poApproved !== true) || (paymentAgainst === "vwo" && selectedVwo && selectedVwo.woApproved !== true)) && (
                 <div className="col-span-1 md:col-span-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <p>
-                        This {paymentAgainst === "vwo" ? "Work Order" : "PO"} is not yet approved. The payment
-                        request will stay in <span className="font-semibold">PO Approval Pending</span> and only
-                        move forward once the {paymentAgainst === "vwo" ? "Work Order" : "PO"} is approved.
+                        This {paymentAgainst === "vwo" ? "Work Order" : "PO"} is not yet approved. The payment request will stay in{" "}
+                        <span className="font-semibold">PO Approval Pending</span> and only move forward once the {paymentAgainst === "vwo" ? "Work Order" : "PO"} is approved.
                     </p>
                 </div>
             )}

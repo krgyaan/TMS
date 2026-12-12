@@ -27,7 +27,12 @@ const FinalizeDialog = ({ row, open, onClose }: Props) => {
     }, [row, finalizeMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Finalize Invoice</DialogTitle>
@@ -35,13 +40,21 @@ const FinalizeDialog = ({ row, open, onClose }: Props) => {
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
-                        <p className="text-sm"><strong>Customer:</strong> {row.billingCustomerName}</p>
-                        <p className="text-sm"><strong>Grand Total:</strong> {formatINR(Number(row.grandTotal || 0))}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Customer:</strong> {row.billingCustomerName}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Grand Total:</strong> {formatINR(Number(row.grandTotal || 0))}
+                        </p>
                     </div>
                 )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button onClick={handleSubmit} disabled={finalizeMutation.isPending}>
                         {finalizeMutation.isPending ? "Finalizing..." : "Finalize Invoice"}
                     </Button>

@@ -3,13 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { checklistApi } from "./task-checklist.service";
-import type {
-    CreateChecklistInput,
-    UpdateChecklistInput,
-    ResponsibilityRemarkInput,
-    AccountabilityRemarkInput,
-    GetTasksInput,
-} from "./task-checklist.types";
+import type { CreateChecklistInput, UpdateChecklistInput, ResponsibilityRemarkInput, AccountabilityRemarkInput, GetTasksInput } from "./task-checklist.types";
 
 // Query keys
 export const checklistKeys = {
@@ -112,8 +106,7 @@ export const useStoreResponsibilityRemark = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data, filenames }: { id: number; data: ResponsibilityRemarkInput; filenames?: string[] }) =>
-            checklistApi.storeResponsibilityRemark(id, data, filenames),
+        mutationFn: ({ id, data, filenames }: { id: number; data: ResponsibilityRemarkInput; filenames?: string[] }) => checklistApi.storeResponsibilityRemark(id, data, filenames),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: checklistKeys.all });
             toast.success("Responsibility remark saved successfully");
@@ -131,8 +124,7 @@ export const useStoreAccountabilityRemark = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data, filenames }: { id: number; data: AccountabilityRemarkInput; filenames?: string[] }) =>
-            checklistApi.storeAccountabilityRemark(id, data, filenames),
+        mutationFn: ({ id, data, filenames }: { id: number; data: AccountabilityRemarkInput; filenames?: string[] }) => checklistApi.storeAccountabilityRemark(id, data, filenames),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: checklistKeys.all });
             toast.success("Accountability remark saved successfully");

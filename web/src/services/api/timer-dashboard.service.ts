@@ -1,7 +1,7 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 
 export interface TenderEntity {
-    type: 'TENDER';
+    type: "TENDER";
     id: number;
     tenderNo: string;
     tenderName: string;
@@ -13,7 +13,7 @@ export interface TenderEntity {
 }
 
 export interface EmdEntity {
-    type: 'EMD';
+    type: "EMD";
     id: number;
     tenderId: number;
     tenderNo: string | null;
@@ -29,7 +29,7 @@ export type ExpiringTimerEntity = TenderEntity | EmdEntity;
 
 export interface ExpiringTimer {
     id: number;
-    entityType: 'TENDER' | 'EMD' | 'COURIER' | 'SERVICE' | 'OPERATION';
+    entityType: "TENDER" | "EMD" | "COURIER" | "SERVICE" | "OPERATION";
     entityId: number;
     stage: string;
     status: string;
@@ -50,11 +50,13 @@ export interface ExpiringTimersResponse {
 
 class TimerDashboardService extends BaseApiService {
     constructor() {
-        super('/timer-dashboard');
+        super("/timer-dashboard");
     }
 
     async search(by: string, value: string) {
-        return this.get<{ results: Array<{ tender: Record<string, unknown>; timers: Array<Record<string, unknown>> }> }>(`/search?by=${encodeURIComponent(by)}&value=${encodeURIComponent(value)}`);
+        return this.get<{ results: Array<{ tender: Record<string, unknown>; timers: Array<Record<string, unknown>> }> }>(
+            `/search?by=${encodeURIComponent(by)}&value=${encodeURIComponent(value)}`
+        );
     }
 
     async expiringSoon(hours: number = 12, includeOverdue: boolean = false) {
@@ -62,7 +64,7 @@ class TimerDashboardService extends BaseApiService {
     }
 
     async stopTimer(data: { entityType: string; entityId: number; stage: string }) {
-        return this.post('/stop', data);
+        return this.post("/stop", data);
     }
 }
 

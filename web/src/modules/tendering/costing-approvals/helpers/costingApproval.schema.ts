@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-const priceField = z.string().min(1, 'Price is required');
+const priceField = z.string().min(1, "Price is required");
 
 /**
  * Schema for a single detail approval line
@@ -11,7 +11,7 @@ export const DetailApprovalFormSchema = z.object({
     receiptPrice: priceField,
     budgetPrice: priceField,
     grossMargin: z.string(),
-    tlRemarks: z.string().min(1, 'Remarks are required'),
+    tlRemarks: z.string().min(1, "Remarks are required"),
 });
 
 export type DetailApprovalFormValues = z.infer<typeof DetailApprovalFormSchema>;
@@ -25,8 +25,8 @@ export const SingleApproveSchema = z.object({
     receiptPrice: priceField,
     budgetPrice: priceField,
     grossMargin: z.string(),
-    oemVendorIds: z.array(z.string()).min(1, 'At least one vendor must be selected'),
-    tlRemarks: z.string().min(1, 'Remarks are required'),
+    oemVendorIds: z.array(z.string()).min(1, "At least one vendor must be selected"),
+    tlRemarks: z.string().min(1, "Remarks are required"),
 });
 
 export type SingleApproveFormValues = z.infer<typeof SingleApproveSchema>;
@@ -35,7 +35,7 @@ export type SingleApproveFormValues = z.infer<typeof SingleApproveSchema>;
  * Schema for bulk approve (per-detail form values used in multi-detail form)
  */
 export const MultiDetailFormSchema = z.object({
-    oemVendorIds: z.array(z.string()).min(1, 'At least one vendor must be selected'),
+    oemVendorIds: z.array(z.string()).min(1, "At least one vendor must be selected"),
     details: z.array(DetailApprovalFormSchema),
 });
 
@@ -47,7 +47,7 @@ export type CostingApprovalFormValues = MultiDetailFormValues;
  * Schema for rejecting a costing sheet (single or bulk)
  */
 export const CostingRejectionFormSchema = z.object({
-    rejectionReason: z.string().min(10, 'Rejection reason must be at least 10 characters'),
+    rejectionReason: z.string().min(10, "Rejection reason must be at least 10 characters"),
 });
 
 export type CostingRejectionFormValues = z.infer<typeof CostingRejectionFormSchema>;

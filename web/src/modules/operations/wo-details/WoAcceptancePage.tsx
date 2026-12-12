@@ -1,13 +1,13 @@
-import React from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { useWoAcceptanceDetails, useSubmitAcceptanceDecision } from '@/hooks/api/useWoAcceptance';
-import { WoAcceptanceForm } from './components/WoAcceptanceForm';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import type { WoAcceptanceFormValues } from './helpers/wo-acceptance.types';
-import type { WoAcceptanceDecisionDto } from '@/modules/operations/types/wo.types';
+import React from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { useWoAcceptanceDetails, useSubmitAcceptanceDecision } from "@/hooks/api/useWoAcceptance";
+import { WoAcceptanceForm } from "./components/WoAcceptanceForm";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import type { WoAcceptanceFormValues } from "./helpers/wo-acceptance.types";
+import type { WoAcceptanceDecisionDto } from "@/modules/operations/types/wo.types";
 
 const WoAcceptancePage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -22,22 +22,25 @@ const WoAcceptancePage: React.FC = () => {
             decision: values.decision,
             remarks: values.remarks,
             amendments: values.amendments?.map(am => ({
-                pageNo: am.pageNo || '',
-                clauseNo: am.clauseNo || '',
-                currentStatement: am.currentStatement || '',
-                correctedStatement: am.correctedStatement || '',
+                pageNo: am.pageNo || "",
+                clauseNo: am.clauseNo || "",
+                currentStatement: am.currentStatement || "",
+                correctedStatement: am.correctedStatement || "",
             })),
-            initiateFollowUp: values.initiateFollowUp === 'true',
+            initiateFollowUp: values.initiateFollowUp === "true",
             oeSiteVisitId: values.oeSiteVisitId ? parseInt(values.oeSiteVisitId, 10) : null,
             oeDocsPrepId: values.oeDocsPrepId ? parseInt(values.oeDocsPrepId, 10) : null,
             signedWoFilePath: values.signedWoFilePath,
         };
 
-        submitDecision({ woDetailId, data: dto }, {
-            onSuccess: () => {
-                navigate(paths.operations.woDetailAcceptanceListPage);
+        submitDecision(
+            { woDetailId, data: dto },
+            {
+                onSuccess: () => {
+                    navigate(paths.operations.woDetailAcceptanceListPage);
+                },
             }
-        });
+        );
     };
 
     if (isLoading) {
@@ -55,9 +58,7 @@ const WoAcceptancePage: React.FC = () => {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        {error instanceof Error ? error.message : 'Failed to load WO acceptance details. Please ensure the WO ID is valid.'}
-                    </AlertDescription>
+                    <AlertDescription>{error instanceof Error ? error.message : "Failed to load WO acceptance details. Please ensure the WO ID is valid."}</AlertDescription>
                 </Alert>
             </div>
         );

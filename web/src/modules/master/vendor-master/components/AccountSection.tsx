@@ -101,14 +101,7 @@ export const AccountSection = ({ orgId, permissionModule }: VendorSectionProps) 
                 ))}
             </CardContent>
 
-            <AccountFormDialog
-                orgId={orgId}
-                open={open}
-                onOpenChange={setOpen}
-                initial={initial}
-                siblings={getValues("accounts")}
-                onSaved={handleSaved}
-            />
+            <AccountFormDialog orgId={orgId} open={open} onOpenChange={setOpen} initial={initial} siblings={getValues("accounts")} onSaved={handleSaved} />
         </Card>
     );
 };

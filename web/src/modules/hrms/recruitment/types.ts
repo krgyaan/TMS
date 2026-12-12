@@ -1,14 +1,6 @@
 // Recruitment Module — Typed Entities & Payloads
 
-export type RecruitmentTab =
-    | "vacancies"
-    | "candidates"
-    | "todays-calls"
-    | "interviews"
-    | "referrals"
-    | "whatsapp-templates"
-    | "reference"
-    | "filled-archive";
+export type RecruitmentTab = "vacancies" | "candidates" | "todays-calls" | "interviews" | "referrals" | "whatsapp-templates" | "reference" | "filled-archive";
 
 export type RecruitmentRole = "HR" | "Team Leader" | "Director" | "Leadership";
 
@@ -18,14 +10,7 @@ export type JDStatus = "Not Started" | "In Progress" | "Finalized";
 export type SalaryPeriod = "Per Month" | "Per Annum";
 export type ProgressStepStatus = "Not Started" | "In Progress" | "Done";
 
-export type ProgressKey =
-    | "jd"
-    | "sourcing"
-    | "pruning"
-    | "enrollmentAndScreening"
-    | "coordinationWithCandidates"
-    | "coordinationWithHiringManagers"
-    | "offer";
+export type ProgressKey = "jd" | "sourcing" | "pruning" | "enrollmentAndScreening" | "coordinationWithCandidates" | "coordinationWithHiringManagers" | "offer";
 
 export interface VacancyProgressItem {
     status: ProgressStepStatus;
@@ -87,36 +72,18 @@ export interface Vacancy {
     updatedAt: string;
 }
 
-export type CandidateSource =
-    | "Naukri Resdex"
-    | "LinkedIn"
-    | "Employee Referral"
-    | "Website"
-    | "Direct Contact"
-    | "Walk-in"
-    | "Consultant";
+export type CandidateSource = "Naukri Resdex" | "LinkedIn" | "Employee Referral" | "Website" | "Direct Contact" | "Walk-in" | "Consultant";
 
 // Derived automatically from stage results (Section 6)
 export type ScreeningDecision = "Pruning Cleared" | "Pruning Rejected";
-export type CallOutcome =
-    | "Interested"
-    | "Semi Interested"
-    | "Call Back"
-    | "Not Reachable"
-    | "Perpetually Not Reachable"
-    | "Not Interested";
+export type CallOutcome = "Interested" | "Semi Interested" | "Call Back" | "Not Reachable" | "Perpetually Not Reachable" | "Not Interested";
 
 export type HrRecommendation = "Shortlist for Technical Interview" | "Hold" | "Reject";
 export type TechnicalRecommendation = "Selected for Director Interview" | "Hold" | "Reject";
 export type DirectorDecision = "Selected" | "Hold" | "Rejected";
 export type OfferResponseStatus = "Accepted" | "Rejected" | "Pending";
 export type JoiningOutcomeStatus = "Joined" | "Did Not Join" | "Deferred Joining";
-export type ClosureFinalStatus =
-    | "Joined"
-    | "Rejected"
-    | "Offer Declined"
-    | "Position Closed"
-    | "Did Not Join";
+export type ClosureFinalStatus = "Joined" | "Rejected" | "Offer Declined" | "Position Closed" | "Did Not Join";
 
 export type CandidateCurrentStatus =
     // Initial / New
@@ -148,17 +115,7 @@ export type CandidateCurrentStatus =
     | "Position Closed";
 
 export type CandidateStageBucket =
-    | "Pruning"
-    | "Called"
-    | "Interested"
-    | "HR Shortlisted"
-    | "With Team Leader"
-    | "With Director"
-    | "Selected"
-    | "Offered"
-    | "Joined"
-    | "Rejected"
-    | "Closed";
+    "Pruning" | "Called" | "Interested" | "HR Shortlisted" | "With Team Leader" | "With Director" | "Selected" | "Offered" | "Joined" | "Rejected" | "Closed";
 
 export interface Screening {
     primaryRelevance: number; // 1-5
@@ -190,12 +147,7 @@ export interface CallLog {
 
 export type InterviewRound = "HR" | "Technical" | "Director";
 export type InterviewMode = "Offline" | "Online (Google Meet / Teams)" | "Telephonic";
-export type InterviewStatus =
-    | "Scheduled"
-    | "Completed"
-    | "Rescheduled"
-    | "Cancelled"
-    | "No Show";
+export type InterviewStatus = "Scheduled" | "Completed" | "Rescheduled" | "Cancelled" | "No Show";
 
 export interface Interview {
     id: string;
@@ -531,4 +483,3 @@ export interface CandidateListItemDto extends Candidate {
     closedByLabel: string;
     closingRemarksLabel: string;
 }
-

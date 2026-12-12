@@ -40,7 +40,6 @@ export class PaymentCategoriesService {
         return row;
     }
 
-    
     async create(data: CreatePaymentCategoryDto, createdBy: number): Promise<PaymentCategory> {
         const category = data.category.trim();
         const subCategory = data.subCategory?.trim() || null;

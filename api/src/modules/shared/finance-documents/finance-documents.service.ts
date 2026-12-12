@@ -1,18 +1,15 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, desc, asc, sql, and, or, ilike } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { financeDocuments, financeDocTypes, financialYears } from '@db/schemas/shared';
-import type {
-    CreateFinanceDocumentDto,
-    UpdateFinanceDocumentDto,
-} from './dto/finance-documents.dto';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, desc, asc, sql, and, or, ilike } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { financeDocuments, financeDocTypes, financialYears } from "@db/schemas/shared";
+import type { CreateFinanceDocumentDto, UpdateFinanceDocumentDto } from "./dto/finance-documents.dto";
 
 export type FinanceDocumentListFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
@@ -20,7 +17,7 @@ export type FinanceDocumentRow = typeof financeDocuments.$inferSelect;
 
 @Injectable()
 export class FinanceDocumentsService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     private normalizeFilePaths(value: string[] | string | null | undefined): string[] | null {
         if (!value) return null;
@@ -29,17 +26,19 @@ export class FinanceDocumentsService {
 
         if (Array.isArray(value)) {
             paths = value;
-        } else if (typeof value === 'string') {
+        } else if (typeof value === "string") {
             paths = [value];
         }
 
         // Normalize each path
         const normalized = paths
-            .filter(p => p && typeof p === 'string' && p.trim() !== '')
-            .map(p =>
-                p.trim()
-                    .replace(/\\/g, '/')      // Replace backslashes
-                    .replace(/\/+/g, '/')     // Remove duplicate slashes
+            .filter(p => p && typeof p === "string" && p.trim() !== "")
+            .map(
+                p =>
+                    p
+                        .trim()
+                        .replace(/\\/g, "/") // Replace backslashes
+                        .replace(/\/+/g, "/") // Remove duplicate slashes
             );
 
         return normalized.length > 0 ? normalized : null;
@@ -61,10 +60,8 @@ export class FinanceDocumentsService {
     private mapUpdateToDb(data: UpdateFinanceDocumentDto) {
         const out: Record<string, unknown> = { updatedAt: new Date() };
         if (data.documentName !== undefined) out.documentName = data.documentName;
-        if (data.documentType !== undefined)
-            out.documentType = Number(data.documentType);
-        if (data.financialYear !== undefined)
-            out.financialYear = Number(data.financialYear);
+        if (data.documentType !== undefined) out.documentType = Number(data.documentType);
+        if (data.financialYear !== undefined) out.financialYear = Number(data.financialYear);
         if (data.uploadFile !== undefined) {
             const normalizedPaths = this.normalizeFilePaths(data.uploadFile);
             out.documentPath = normalizedPaths;
@@ -88,19 +85,19 @@ export class FinanceDocumentsService {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
-        const sortBy = filters?.sortBy ?? 'createdAt';
+        const sortOrder = filters?.sortOrder ?? "desc";
+        const sortBy = filters?.sortBy ?? "createdAt";
         const search = filters?.search?.trim();
 
         const orderColumn =
-            sortBy === 'documentName'
+            sortBy === "documentName"
                 ? financeDocuments.documentName
-                : sortBy === 'documentType'
-                    ? financeDocTypes.documentType
-                    : sortBy === 'financialYear'
-                        ? financialYears.financialYear
-                        : financeDocuments.createdAt;
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+                : sortBy === "documentType"
+                  ? financeDocTypes.documentType
+                  : sortBy === "financialYear"
+                    ? financialYears.financialYear
+                    : financeDocuments.createdAt;
+        const orderFn = sortOrder === "desc" ? desc : asc;
 
         const conditions = [];
         if (search) {
@@ -108,8 +105,8 @@ export class FinanceDocumentsService {
                 or(
                     ilike(financeDocuments.documentName, `%${search}%`),
                     ilike(financeDocTypes.documentType, `%${search}%`),
-                    ilike(financialYears.financialYear, `%${search}%`),
-                ) as never,
+                    ilike(financialYears.financialYear, `%${search}%`)
+                ) as never
             );
         }
         const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -142,7 +139,7 @@ export class FinanceDocumentsService {
         ]);
 
         const total = countResult;
-        const data = rows.map((r) => this.mapRowToResponse(r));
+        const data = rows.map(r => this.mapRowToResponse(r));
 
         return {
             data,
@@ -156,16 +153,10 @@ export class FinanceDocumentsService {
     }
 
     async findById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(financeDocuments)
-            .where(eq(financeDocuments.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(financeDocuments).where(eq(financeDocuments.id, id)).limit(1);
 
         if (!row) {
-            throw new NotFoundException(
-                `Finance document with ID ${id} not found`,
-            );
+            throw new NotFoundException(`Finance document with ID ${id} not found`);
         }
 
         return this.mapRowToResponse(row);
@@ -173,40 +164,26 @@ export class FinanceDocumentsService {
 
     async create(data: CreateFinanceDocumentDto) {
         const insertValues = this.mapCreateToDb(data);
-        const [row] = await this.db
-            .insert(financeDocuments)
-            .values(insertValues)
-            .returning();
+        const [row] = await this.db.insert(financeDocuments).values(insertValues).returning();
         return this.mapRowToResponse(row!);
     }
 
     async update(id: number, data: UpdateFinanceDocumentDto) {
         const updateValues = this.mapUpdateToDb(data);
-        const [row] = await this.db
-            .update(financeDocuments)
-            .set(updateValues)
-            .where(eq(financeDocuments.id, id))
-            .returning();
+        const [row] = await this.db.update(financeDocuments).set(updateValues).where(eq(financeDocuments.id, id)).returning();
 
         if (!row) {
-            throw new NotFoundException(
-                `Finance document with ID ${id} not found`,
-            );
+            throw new NotFoundException(`Finance document with ID ${id} not found`);
         }
 
         return this.mapRowToResponse(row);
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(financeDocuments)
-            .where(eq(financeDocuments.id, id))
-            .returning();
+        const [row] = await this.db.delete(financeDocuments).where(eq(financeDocuments.id, id)).returning();
 
         if (!row) {
-            throw new NotFoundException(
-                `Finance document with ID ${id} not found`,
-            );
+            throw new NotFoundException(`Finance document with ID ${id} not found`);
         }
     }
 }

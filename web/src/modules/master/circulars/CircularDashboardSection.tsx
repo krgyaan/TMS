@@ -55,30 +55,32 @@ const CircularDashboardSection = () => {
         circular: null,
     });
 
-    const circularActions = ([
-        {
-            label: "View",
-            onClick: row => setViewState({ open: true, circular: row }),
-        },
-        {
-            label: "Edit",
-            onClick: row => setDrawerState({ open: true, circular: row }),
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (!confirm(`Delete circular "${row.title}"?`)) {
-                    return;
-                }
-                try {
-                    await deleteCircular.mutateAsync(row.id);
-                } catch (err) {
-                    console.error("Delete failed:", err);
-                }
+    const circularActions = (
+        [
+            {
+                label: "View",
+                onClick: row => setViewState({ open: true, circular: row }),
             },
-        },
-    ] as ActionItem<Circular>[]).filter(action => canWriteMasterData || action.label === "View");
+            {
+                label: "Edit",
+                onClick: row => setDrawerState({ open: true, circular: row }),
+            },
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (!confirm(`Delete circular "${row.title}"?`)) {
+                        return;
+                    }
+                    try {
+                        await deleteCircular.mutateAsync(row.id);
+                    } catch (err) {
+                        console.error("Delete failed:", err);
+                    }
+                },
+            },
+        ] as ActionItem<Circular>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const colDefs: ColDef<Circular>[] = [
         { field: "title", headerName: "Title", flex: 1.2, minWidth: 200 },
@@ -120,11 +122,7 @@ const CircularDashboardSection = () => {
             field: "status",
             headerName: "Status",
             width: 110,
-            cellRenderer: (params: any) => (
-                <Badge variant={params.value ? "default" : "secondary"}>
-                    {params.value ? "Active" : "Inactive"}
-                </Badge>
-            ),
+            cellRenderer: (params: any) => <Badge variant={params.value ? "default" : "secondary"}>{params.value ? "Active" : "Inactive"}</Badge>,
         },
         {
             headerName: "Actions",
@@ -214,11 +212,7 @@ const CircularDashboardSection = () => {
                 }}
             />
 
-            <CircularViewModal
-                open={viewState.open}
-                onOpenChange={open => setViewState({ ...viewState, open })}
-                circular={viewState.circular}
-            />
+            <CircularViewModal open={viewState.open} onOpenChange={open => setViewState({ ...viewState, open })} circular={viewState.circular} />
         </>
     );
 };

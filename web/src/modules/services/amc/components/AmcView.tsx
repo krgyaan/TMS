@@ -20,8 +20,7 @@ import { UploadedByTooltip } from "../helpers/UploadedByMeta";
 
 const sectionCls = "py-6 px-6 border-b last:border-b-0";
 
-const sectionTitleCls =
-    "text-sm font-semibold flex items-center gap-2 text-foreground mb-4";
+const sectionTitleCls = "text-sm font-semibold flex items-center gap-2 text-foreground mb-4";
 
 function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     return (
@@ -47,42 +46,27 @@ function SectionRow({ children }: { children: ReactNode }) {
 function InfoCell({ label, value }: { label: string; value: ReactNode }) {
     return (
         <>
-            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">
-                {label}
-            </TableCell>
-            <TableCell className="text-sm font-semibold w-[32%]">
-                {value ?? "—"}
-            </TableCell>
+            <TableCell className="text-sm font-medium text-muted-foreground w-[18%]">{label}</TableCell>
+            <TableCell className="text-sm font-semibold w-[32%]">{value ?? "—"}</TableCell>
         </>
     );
 }
 
-function FileDownload({
-    label,
-    path,
-    users,
-}: {
-    label: string;
-    path: string;
-    users?: Array<{ id: number; name: string }>;
-}) {
+function FileDownload({ label, path, users }: { label: string; path: string; users?: Array<{ id: number; name: string }> }) {
     if (!path) {
         return (
             <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">{label}</span>
-                <Badge variant="outline" className="text-xs">No file</Badge>
+                <Badge variant="outline" className="text-xs">
+                    No file
+                </Badge>
             </div>
         );
     }
     return (
         <UploadedByTooltip path={path} users={users}>
-            <a
-                href={path}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 text-sm text-primary hover:underline"
-            >
+            <a href={path} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-primary hover:underline">
                 <Download className="h-4 w-4" />
                 {label}
             </a>
@@ -102,40 +86,28 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
     const project = projects.find(p => p.id === amc.projectId);
     const itemName = (id: number) => items.find(i => i.id === id)?.name || `Item ${id}`;
     const allocatedTeUser = allUsers.find(u => u.id === amc.allocatedTe);
-    const allocatedTeName = allocatedTeUser
-        ? allocatedTeUser.team?.name
-            ? `${allocatedTeUser.name} (${allocatedTeUser.team.name})`
-            : (allocatedTeUser.name ?? "—")
-        : null;
+    const allocatedTeName = allocatedTeUser ? (allocatedTeUser.team?.name ? `${allocatedTeUser.name} (${allocatedTeUser.team.name})` : (allocatedTeUser.name ?? "—")) : null;
 
     return (
         <Card className="overflow-hidden">
-
             {/* ── Card header ─────────────────────────────────────────────── */}
             <div className="px-6 py-4 border-b bg-muted/30">
                 <h2 className="text-base font-semibold flex items-center gap-2">
                     <FileText className="h-4 w-4" />
                     AMC / Warranty Service
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                    Full details for AMC #{amc.id}
-                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">Full details for AMC #{amc.id}</p>
             </div>
 
             {/* ── 1. Basic Information ────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Basic Information
-                </SectionTitle>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Basic Information</SectionTitle>
                 <div className="rounded-lg border overflow-hidden">
                     <Table>
                         <TableBody>
                             <TableRow className="hover:bg-muted/30">
                                 <InfoCell label="Team Name" value={amc.teamName} />
-                                <InfoCell
-                                    label="Project"
-                                    value={project?.projectName || amc.projectId}
-                                />
+                                <InfoCell label="Project" value={project?.projectName || amc.projectId} />
                             </TableRow>
                             <TableRow className="hover:bg-muted/30">
                                 <InfoCell label="Allocated TE" value={allocatedTeName ?? "—"} />
@@ -151,14 +123,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                             </TableRow>
                             <TableRow className="hover:bg-muted/30">
                                 <InfoCell label="Next Service Due" value={formatDate(amc.nextServiceDue)} />
-                                <InfoCell
-                                    label="Bill Type"
-                                    value={
-                                        <Badge variant="outline">
-                                            {amc.billType === "variable" ? "Variable" : "Constant"}
-                                        </Badge>
-                                    }
-                                />
+                                <InfoCell label="Bill Type" value={<Badge variant="outline">{amc.billType === "variable" ? "Variable" : "Constant"}</Badge>} />
                             </TableRow>
                         </TableBody>
                     </Table>
@@ -167,9 +132,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 2. Billing Information ──────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<BadgeDollarSign className="h-4 w-4" />}>
-                    Billing Information
-                </SectionTitle>
+                <SectionTitle icon={<BadgeDollarSign className="h-4 w-4" />}>Billing Information</SectionTitle>
 
                 {amc.bills?.length ? (
                     <div className="rounded-lg border overflow-hidden">
@@ -188,12 +151,8 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                     <TableRow key={bill.id} className="hover:bg-muted/30">
                                         <TableCell>{bill.billNo}</TableCell>
                                         <TableCell>{formatDate(bill.billDueDate)}</TableCell>
-                                        <TableCell>
-                                            {amc.sites.find(s => s.id === bill.amcSiteId)?.name ?? "—"}
-                                        </TableCell>
-                                        <TableCell>
-                                            {bill.amount != null ? formatINR(bill.amount) : "—"}
-                                        </TableCell>
+                                        <TableCell>{amc.sites.find(s => s.id === bill.amcSiteId)?.name ?? "—"}</TableCell>
+                                        <TableCell>{bill.amount != null ? formatINR(bill.amount) : "—"}</TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className="capitalize">
                                                 {bill.status}
@@ -209,12 +168,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                         <Table>
                             <TableBody>
                                 <TableRow className="hover:bg-muted/30">
-                                    <InfoCell
-                                        label="Bill Value"
-                                        value={
-                                            amc.billValue != null ? formatINR(amc.billValue) : "—"
-                                        }
-                                    />
+                                    <InfoCell label="Bill Value" value={amc.billValue != null ? formatINR(amc.billValue) : "—"} />
                                     <TableCell />
                                     <TableCell />
                                 </TableRow>
@@ -235,17 +189,12 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                     amc.variableBills.map((b, idx) => (
                                         <TableRow key={idx} className="hover:bg-muted/30">
                                             <TableCell>{formatDate(b.date || b.label)}</TableCell>
-                                            <TableCell>
-                                                {b.amount != null ? formatINR(b.amount) : "—"}
-                                            </TableCell>
+                                            <TableCell>{b.amount != null ? formatINR(b.amount) : "—"}</TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell
-                                            colSpan={2}
-                                            className="text-center text-sm text-muted-foreground py-4"
-                                        >
+                                        <TableCell colSpan={2} className="text-center text-sm text-muted-foreground py-4">
                                             No variable bills recorded.
                                         </TableCell>
                                     </TableRow>
@@ -258,14 +207,10 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 2b. Service Schedule ─────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Wrench className="h-4 w-4" />}>
-                    Service Schedule (Visit-wise)
-                </SectionTitle>
+                <SectionTitle icon={<Wrench className="h-4 w-4" />}>Service Schedule (Visit-wise)</SectionTitle>
 
                 {!amc.services?.length ? (
-                    <p className="text-sm text-muted-foreground">
-                        No service schedule generated yet.
-                    </p>
+                    <p className="text-sm text-muted-foreground">No service schedule generated yet.</p>
                 ) : (
                     <div className="rounded-lg border overflow-hidden">
                         <Table>
@@ -285,9 +230,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                     <TableRow key={service.id} className="hover:bg-muted/30">
                                         <TableCell>{service.serviceNo}</TableCell>
                                         <TableCell>{formatDate(service.serviceDueDate)}</TableCell>
-                                        <TableCell>
-                                            {amc.sites.find(s => s.id === service.amcSiteId)?.name ?? "—"}
-                                        </TableCell>
+                                        <TableCell>{amc.sites.find(s => s.id === service.amcSiteId)?.name ?? "—"}</TableCell>
                                         <TableCell>
                                             <Badge
                                                 variant="outline"
@@ -295,17 +238,13 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                                     "capitalize",
                                                     service.status === "Done"
                                                         ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                                        : "bg-amber-100 text-amber-800 border-amber-200",
+                                                        : "bg-amber-100 text-amber-800 border-amber-200"
                                                 )}
                                             >
                                                 {service.status}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell>
-                                            {service.serviceCompletedDate
-                                                ? formatDateTime(service.serviceCompletedDate)
-                                                : "—"}
-                                        </TableCell>
+                                        <TableCell>{service.serviceCompletedDate ? formatDateTime(service.serviceCompletedDate) : "—"}</TableCell>
                                         <TableCell>
                                             {service.filledReport ? (
                                                 <a
@@ -344,9 +283,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 3. Site Details ─────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<MapPin className="h-4 w-4" />}>
-                    Site Details
-                </SectionTitle>
+                <SectionTitle icon={<MapPin className="h-4 w-4" />}>Site Details</SectionTitle>
 
                 {amc.sites.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No sites added.</p>
@@ -381,11 +318,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                             />
                                             <InfoCell
                                                 label="Status"
-                                                value={
-                                                    <Badge className="capitalize bg-amber-100 text-amber-800 border-transparent">
-                                                        {site.status ?? "Pending"}
-                                                    </Badge>
-                                                }
+                                                value={<Badge className="capitalize bg-amber-100 text-amber-800 border-transparent">{site.status ?? "Pending"}</Badge>}
                                             />
                                         </TableRow>
                                     </TableBody>
@@ -394,9 +327,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                                 {/* Contacts sub-table */}
                                 {site.contacts.length > 0 && (
                                     <div className="border-t">
-                                        <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">
-                                            Site Contacts
-                                        </p>
+                                        <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">Site Contacts</p>
                                         <Table>
                                             <TableHeader>
                                                 <TableRow className="bg-muted/20">
@@ -427,9 +358,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 4. Service Engineers ────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Wrench className="h-4 w-4" />}>
-                    Service Engineers
-                </SectionTitle>
+                <SectionTitle icon={<Wrench className="h-4 w-4" />}>Service Engineers</SectionTitle>
 
                 {amc.serviceEngineers.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No engineers assigned.</p>
@@ -461,9 +390,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 5. Products ─────────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Package className="h-4 w-4" />}>
-                    Products under AMC
-                </SectionTitle>
+                <SectionTitle icon={<Package className="h-4 w-4" />}>Products under AMC</SectionTitle>
 
                 {amc.products.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No products added.</p>
@@ -499,9 +426,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
             {/* ── 6. Documents ────────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Documents
-                </SectionTitle>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Documents</SectionTitle>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {[
                         { label: "Service Report Format (Sample)", path: amcDocUrl(sampleReport(amc.serviceReportPath)) },
@@ -509,16 +434,12 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
                         { label: "AMC PO", path: amcDocUrl(amc.amcPoPath) },
                         { label: "Signed Service Report", path: amcDocUrl(amc.signedServiceReportPath) },
                     ].map(({ label, path }) => (
-                        <div
-                            key={label}
-                            className="flex items-center gap-3 rounded-lg border px-4 py-3 bg-muted/10"
-                        >
+                        <div key={label} className="flex items-center gap-3 rounded-lg border px-4 py-3 bg-muted/10">
                             <FileDownload label={label} path={path} users={allUsers} />
                         </div>
                     ))}
                 </div>
             </div>
-
         </Card>
     );
 }
@@ -560,19 +481,13 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
     const project = projects.find(p => p.id === amc.projectId);
     const itemName = (id: number) => items.find(i => i.id === id)?.name || `Item ${id}`;
     const allocatedTeUser = allUsers.find(u => u.id === amc.allocatedTe);
-    const allocatedTeName = allocatedTeUser
-        ? allocatedTeUser.team?.name
-            ? `${allocatedTeUser.name} (${allocatedTeUser.team.name})`
-            : (allocatedTeUser.name ?? "—")
-        : null;
+    const allocatedTeName = allocatedTeUser ? (allocatedTeUser.team?.name ? `${allocatedTeUser.name} (${allocatedTeUser.team.name})` : (allocatedTeUser.name ?? "—")) : null;
 
     return (
         <Card className="overflow-hidden">
             {/* ── 1. Basic Information ────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Basic Information
-                </SectionTitle>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Basic Information</SectionTitle>
                 <div className="rounded-lg border overflow-hidden">
                     <Table>
                         <TableBody>
@@ -594,14 +509,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
                             </TableRow>
                             <TableRow className="hover:bg-muted/30">
                                 <InfoCell label="Next Service Due" value={formatDate(amc.nextServiceDue)} />
-                                <InfoCell
-                                    label="Bill Type"
-                                    value={
-                                        <Badge variant="outline">
-                                            {amc.billType === "variable" ? "Variable" : "Constant"}
-                                        </Badge>
-                                    }
-                                />
+                                <InfoCell label="Bill Type" value={<Badge variant="outline">{amc.billType === "variable" ? "Variable" : "Constant"}</Badge>} />
                             </TableRow>
                         </TableBody>
                     </Table>
@@ -610,9 +518,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
 
             {/* ── 2. Site Details ─────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<MapPin className="h-4 w-4" />}>
-                    Site Details
-                </SectionTitle>
+                <SectionTitle icon={<MapPin className="h-4 w-4" />}>Site Details</SectionTitle>
 
                 {amc.sites.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No sites added.</p>
@@ -646,11 +552,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
                                             />
                                             <InfoCell
                                                 label="Status"
-                                                value={
-                                                    <Badge className="capitalize bg-amber-100 text-amber-800 border-transparent">
-                                                        {site.status ?? "Pending"}
-                                                    </Badge>
-                                                }
+                                                value={<Badge className="capitalize bg-amber-100 text-amber-800 border-transparent">{site.status ?? "Pending"}</Badge>}
                                             />
                                         </TableRow>
                                     </TableBody>
@@ -658,9 +560,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
 
                                 {site.contacts.length > 0 && (
                                     <div className="border-t">
-                                        <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">
-                                            Site Contacts
-                                        </p>
+                                        <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/30">Site Contacts</p>
                                         <Table>
                                             <TableHeader>
                                                 <TableRow className="bg-muted/20">
@@ -691,9 +591,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
 
             {/* ── 3. Service Engineers ────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Wrench className="h-4 w-4" />}>
-                    Service Engineers
-                </SectionTitle>
+                <SectionTitle icon={<Wrench className="h-4 w-4" />}>Service Engineers</SectionTitle>
 
                 {amc.serviceEngineers.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No engineers assigned.</p>
@@ -725,9 +623,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
 
             {/* ── 4. Products ─────────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<Package className="h-4 w-4" />}>
-                    Products under AMC
-                </SectionTitle>
+                <SectionTitle icon={<Package className="h-4 w-4" />}>Products under AMC</SectionTitle>
 
                 {amc.products.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No products added.</p>
@@ -763,9 +659,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
 
             {/* ── 5. Documents ────────────────────────────────────────────── */}
             <div className={sectionCls}>
-                <SectionTitle icon={<FileText className="h-4 w-4" />}>
-                    Documents
-                </SectionTitle>
+                <SectionTitle icon={<FileText className="h-4 w-4" />}>Documents</SectionTitle>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {[
                         { label: "Service Report Format (Sample)", path: amcDocUrl(sampleReport(amc.serviceReportPath)) },
@@ -773,10 +667,7 @@ export function AmcDetailsSection({ amcId }: { amcId: number }) {
                         { label: "AMC PO", path: amcDocUrl(amc.amcPoPath) },
                         { label: "Signed Service Report", path: amcDocUrl(amc.signedServiceReportPath) },
                     ].map(({ label, path }) => (
-                        <div
-                            key={label}
-                            className="flex items-center gap-3 rounded-lg border px-4 py-3 bg-muted/10"
-                        >
+                        <div key={label} className="flex items-center gap-3 rounded-lg border px-4 py-3 bg-muted/10">
                             <FileDownload label={label} path={path} users={allUsers} />
                         </div>
                     ))}

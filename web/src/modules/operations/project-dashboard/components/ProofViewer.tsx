@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { ScrollBar, ScrollArea } from "@/components/ui/scroll-area";
-import {  Tooltip,  TooltipContent,  TooltipProvider,  TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertCircle, ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Maximize2, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
-import React from "react"
-import {useState} from  "react";
+import React from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency } from "@/modules/performance/tender-executive/components/emd-helpers";
@@ -25,12 +25,7 @@ export interface ProofViewerProps {
     };
 }
 
-export const ProofViewer: React.FC<ProofViewerProps> = ({ 
-    isOpen, 
-    onClose, 
-    proofs, 
-    imprestInfo 
-}) => {
+export const ProofViewer: React.FC<ProofViewerProps> = ({ isOpen, onClose, proofs, imprestInfo }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
@@ -55,20 +50,20 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
     }, [currentIndex]);
 
     const handlePrev = () => {
-        setCurrentIndex((prev) => (prev > 0 ? prev - 1 : proofs.length - 1));
+        setCurrentIndex(prev => (prev > 0 ? prev - 1 : proofs.length - 1));
         setZoom(1);
         setRotation(0);
     };
 
     const handleNext = () => {
-        setCurrentIndex((prev) => (prev < proofs.length - 1 ? prev + 1 : 0));
+        setCurrentIndex(prev => (prev < proofs.length - 1 ? prev + 1 : 0));
         setZoom(1);
         setRotation(0);
     };
 
-    const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.25, 3));
-    const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.25, 0.5));
-    const handleRotate = () => setRotation((prev) => (prev + 90) % 360);
+    const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.25, 3));
+    const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.25, 0.5));
+    const handleRotate = () => setRotation(prev => (prev + 90) % 360);
     const handleReset = () => {
         setZoom(1);
         setRotation(0);
@@ -76,55 +71,55 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
 
     // Check if URL is valid (absolute URL with http/https)
     const isValidUrl = (url: string): boolean => {
-        if (!url || typeof url !== 'string') return false;
+        if (!url || typeof url !== "string") return false;
         try {
             const parsed = new URL(url);
-            return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            return parsed.protocol === "http:" || parsed.protocol === "https:";
         } catch {
-            return url.startsWith('http://') || url.startsWith('https://');
+            return url.startsWith("http://") || url.startsWith("https://");
         }
     };
 
     // Get full URL (handle relative paths)
     const getFullUrl = (url: string): string => {
-        if (!url) return '';
+        if (!url) return "";
         if (isValidUrl(url)) return url;
 
-        return resolveFileUrl(url, 'employee-imprest');
+        return resolveFileUrl(url, "employee-imprest");
     };
 
     // Determine file type from URL
-    const getFileType = (url: string): 'image' | 'pdf' | 'document' => {
-        if (!url) return 'document';
+    const getFileType = (url: string): "image" | "pdf" | "document" => {
+        if (!url) return "document";
         const lowerUrl = url.toLowerCase();
-        
-        const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+
+        const imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp"];
         if (imageExtensions.some(ext => lowerUrl.includes(ext))) {
-            return 'image';
+            return "image";
         }
-        
-        if (lowerUrl.includes('.pdf')) {
-            return 'pdf';
+
+        if (lowerUrl.includes(".pdf")) {
+            return "pdf";
         }
-        
-        return 'document';
+
+        return "document";
     };
 
     // Get file name from URL
     const getFileName = (url: string): string => {
-        if (!url) return 'document';
+        if (!url) return "document";
         try {
             const urlObj = new URL(url);
             const pathname = urlObj.pathname;
-            const fileName = pathname.split('/').pop() || 'document';
+            const fileName = pathname.split("/").pop() || "document";
             return fileName;
         } catch {
-            const parts = url.split('/');
-            return parts[parts.length - 1] || 'document';
+            const parts = url.split("/");
+            return parts[parts.length - 1] || "document";
         }
     };
 
-    const currentProof = proofs[currentIndex] || '';
+    const currentProof = proofs[currentIndex] || "";
     const fullUrl = getFullUrl(currentProof);
     const fileType = getFileType(currentProof);
     const fileName = getFileName(currentProof);
@@ -143,12 +138,11 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
         }
 
         // Image rendering
-        if (fileType === 'image' && !imageError) {
+        if (fileType === "image" && !imageError) {
             return (
                 <div className="absolute inset-0 overflow-auto p-4">
                     {/* Centering wrapper */}
                     <div className="flex items-center justify-center min-w-full min-h-full">
-                        
                         {/* Loader */}
                         {imageLoading && (
                             <div className="absolute inset-0 flex items-center justify-center bg-muted/50 z-10">
@@ -160,17 +154,14 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                         <img
                             src={fullUrl}
                             alt={`Proof ${currentIndex + 1}`}
-                            className={cn(
-                                "transition-transform duration-200 object-contain",
-                                imageLoading && "opacity-0"
-                            )}
+                            className={cn("transition-transform duration-200 object-contain", imageLoading && "opacity-0")}
                             style={{
                                 maxWidth: "100%",
                                 maxHeight: "100%",
                                 transform: `scale(${zoom}) rotate(${rotation}deg)`,
                                 transformOrigin: "center center",
                             }}
-                            onLoad={(e) => {
+                            onLoad={e => {
                                 const img = e.currentTarget;
                                 const container = img.parentElement;
 
@@ -197,7 +188,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
         }
 
         // PDF rendering - show placeholder with action buttons
-        if (fileType === 'pdf') {
+        if (fileType === "pdf") {
             return (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6">
                     <div className="rounded-full bg-red-100 dark:bg-red-900/20 p-5">
@@ -208,27 +199,21 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                         <p className="text-sm text-muted-foreground truncate w-full" title={fileName}>
                             {fileName}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                            PDF preview is not available inline. Please open in a new tab or download to view.
-                        </p>
+                        <p className="text-xs text-muted-foreground">PDF preview is not available inline. Please open in a new tab or download to view.</p>
                     </div>
                     <div className="flex gap-2 mt-2">
-                        <Button 
-                            size="sm"
-                            variant="outline"
-                            onClick={() => window.open(fullUrl, '_blank')}
-                        >
+                        <Button size="sm" variant="outline" onClick={() => window.open(fullUrl, "_blank")}>
                             <ExternalLink className="h-4 w-4 mr-2" />
                             Open PDF
                         </Button>
-                        <Button 
+                        <Button
                             size="sm"
                             variant="default"
                             onClick={() => {
-                                const link = document.createElement('a');
+                                const link = document.createElement("a");
                                 link.href = fullUrl;
                                 link.download = fileName;
-                                link.target = '_blank';
+                                link.target = "_blank";
                                 document.body.appendChild(link);
                                 link.click();
                                 document.body.removeChild(link);
@@ -246,42 +231,32 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
         return (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6">
                 <div className="rounded-full bg-muted p-5">
-                    {imageError ? (
-                        <AlertCircle className="h-12 w-12 text-destructive" />
-                    ) : (
-                        <FileText className="h-12 w-12 text-muted-foreground" />
-                    )}
+                    {imageError ? <AlertCircle className="h-12 w-12 text-destructive" /> : <FileText className="h-12 w-12 text-muted-foreground" />}
                 </div>
                 <div className="text-center space-y-2 max-w-[280px]">
-                    <p className="text-base font-semibold">
-                        {imageError ? 'Failed to Load Image' : 'Document Preview'}
-                    </p>
+                    <p className="text-base font-semibold">{imageError ? "Failed to Load Image" : "Document Preview"}</p>
                     <p className="text-sm text-muted-foreground truncate w-full" title={fileName}>
                         {fileName}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        {imageError 
-                            ? 'The image could not be loaded. Try opening in a new tab or downloading.'
-                            : 'Preview not available for this file type. Click below to view or download.'}
+                        {imageError
+                            ? "The image could not be loaded. Try opening in a new tab or downloading."
+                            : "Preview not available for this file type. Click below to view or download."}
                     </p>
                 </div>
                 <div className="flex gap-2 mt-2">
-                    <Button 
-                        size="sm"
-                        variant="outline"
-                        onClick={() => window.open(fullUrl, '_blank')}
-                    >
+                    <Button size="sm" variant="outline" onClick={() => window.open(fullUrl, "_blank")}>
                         <ExternalLink className="h-4 w-4 mr-2" />
                         Open File
                     </Button>
-                    <Button 
+                    <Button
                         size="sm"
                         variant="default"
                         onClick={() => {
-                            const link = document.createElement('a');
+                            const link = document.createElement("a");
                             link.href = fullUrl;
                             link.download = fileName;
-                            link.target = '_blank';
+                            link.target = "_blank";
                             document.body.appendChild(link);
                             link.click();
                             document.body.removeChild(link);
@@ -303,11 +278,9 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                     <SheetHeader>
                         <div className="flex items-start justify-between">
                             <div>
-                                <SheetTitle className="text-xl font-semibold">
-                                    Invoice Proofs
-                                </SheetTitle>
+                                <SheetTitle className="text-xl font-semibold">Invoice Proofs</SheetTitle>
                                 <SheetDescription className="mt-1">
-                                    {proofs.length} document{proofs.length !== 1 ? 's' : ''} attached
+                                    {proofs.length} document{proofs.length !== 1 ? "s" : ""} attached
                                 </SheetDescription>
                             </div>
                         </div>
@@ -323,9 +296,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground text-xs">Amount</span>
-                                    <p className="font-semibold text-primary">
-                                        {formatCurrency(imprestInfo.amount)}
-                                    </p>
+                                    <p className="font-semibold text-primary">{formatCurrency(imprestInfo.amount)}</p>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground text-xs">Category</span>
@@ -338,9 +309,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                 {imprestInfo.remark && (
                                     <div className="col-span-2">
                                         <span className="text-muted-foreground text-xs">Remark</span>
-                                        <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">
-                                            {imprestInfo.remark}
-                                        </p>
+                                        <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">{imprestInfo.remark}</p>
                                     </div>
                                 )}
                             </div>
@@ -357,42 +326,24 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                             {/* Navigation & Controls */}
                             <div className="flex items-center justify-between mb-4">
                                 <div className="flex items-center gap-2">
-                                    <Button 
-                                        variant="outline" 
-                                        size="icon" 
-                                        className="h-8 w-8"
-                                        onClick={handlePrev}
-                                        disabled={proofs.length <= 1}
-                                    >
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={handlePrev} disabled={proofs.length <= 1}>
                                         <ChevronLeft className="h-4 w-4" />
                                     </Button>
                                     <span className="text-sm font-medium px-3 py-1 rounded-md bg-muted min-w-[60px] text-center">
                                         {currentIndex + 1} / {proofs.length}
                                     </span>
-                                    <Button 
-                                        variant="outline" 
-                                        size="icon" 
-                                        className="h-8 w-8"
-                                        onClick={handleNext}
-                                        disabled={proofs.length <= 1}
-                                    >
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleNext} disabled={proofs.length <= 1}>
                                         <ChevronRight className="h-4 w-4" />
                                     </Button>
                                 </div>
 
                                 {/* Image Controls - Only show for images that loaded successfully */}
-                                {fileType === 'image' && !imageError && (
+                                {fileType === "image" && !imageError && (
                                     <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1">
                                         <TooltipProvider delayDuration={0}>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Button 
-                                                        variant="ghost" 
-                                                        size="icon" 
-                                                        className="h-7 w-7"
-                                                        onClick={handleZoomOut}
-                                                        disabled={zoom <= 0.5}
-                                                    >
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleZoomOut} disabled={zoom <= 0.5}>
                                                         <ZoomOut className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </TooltipTrigger>
@@ -400,20 +351,12 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                             </Tooltip>
                                         </TooltipProvider>
 
-                                        <span className="text-xs font-mono w-10 text-center text-muted-foreground">
-                                            {Math.round(zoom * 100)}%
-                                        </span>
+                                        <span className="text-xs font-mono w-10 text-center text-muted-foreground">{Math.round(zoom * 100)}%</span>
 
                                         <TooltipProvider delayDuration={0}>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Button 
-                                                        variant="ghost" 
-                                                        size="icon" 
-                                                        className="h-7 w-7"
-                                                        onClick={handleZoomIn}
-                                                        disabled={zoom >= 3}
-                                                    >
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleZoomIn} disabled={zoom >= 3}>
                                                         <ZoomIn className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </TooltipTrigger>
@@ -426,12 +369,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                         <TooltipProvider delayDuration={0}>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Button 
-                                                        variant="ghost" 
-                                                        size="icon" 
-                                                        className="h-7 w-7"
-                                                        onClick={handleRotate}
-                                                    >
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleRotate}>
                                                         <RotateCw className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </TooltipTrigger>
@@ -442,12 +380,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                         <TooltipProvider delayDuration={0}>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Button 
-                                                        variant="ghost" 
-                                                        size="icon" 
-                                                        className="h-7 w-7"
-                                                        onClick={handleReset}
-                                                    >
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleReset}>
                                                         <Maximize2 className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </TooltipTrigger>
@@ -458,17 +391,15 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                 )}
 
                                 {/* File type badge for non-images */}
-                                {(fileType !== 'image' || imageError) && (
-                                    <Badge variant={fileType === 'pdf' ? 'destructive' : 'outline'} className="text-xs uppercase">
+                                {(fileType !== "image" || imageError) && (
+                                    <Badge variant={fileType === "pdf" ? "destructive" : "outline"} className="text-xs uppercase">
                                         {fileType}
                                     </Badge>
                                 )}
                             </div>
 
                             {/* Proof Display */}
-                            <div className="relative flex-1 min-h-[300px] rounded-xl border bg-muted/10 overflow-hidden">
-                                {renderProofContent()}
-                            </div>
+                            <div className="relative flex-1 min-h-[300px] rounded-xl border bg-muted/10 overflow-hidden">{renderProofContent()}</div>
 
                             {/* Thumbnails */}
                             {proofs.length > 1 && (
@@ -478,7 +409,7 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                             {proofs.map((proof, idx) => {
                                                 const thumbType = getFileType(proof);
                                                 const thumbUrl = getFullUrl(proof);
-                                                
+
                                                 return (
                                                     <button
                                                         key={idx}
@@ -489,40 +420,32 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                                                         }}
                                                         className={cn(
                                                             "relative flex-shrink-0 w-14 h-14 rounded-lg border-2 overflow-hidden transition-all",
-                                                            idx === currentIndex 
-                                                                ? "border-primary ring-2 ring-primary/20 shadow-sm" 
+                                                            idx === currentIndex
+                                                                ? "border-primary ring-2 ring-primary/20 shadow-sm"
                                                                 : "border-border/50 hover:border-primary/50 opacity-70 hover:opacity-100"
                                                         )}
                                                     >
-                                                        {thumbType === 'image' ? (
+                                                        {thumbType === "image" ? (
                                                             <>
                                                                 <img
                                                                     src={thumbUrl}
                                                                     alt={`Thumbnail ${idx + 1}`}
                                                                     className="w-full h-full object-cover"
-                                                                    onError={(e) => {
+                                                                    onError={e => {
                                                                         // Hide image and show fallback
                                                                         const target = e.target as HTMLImageElement;
-                                                                        target.style.display = 'none';
+                                                                        target.style.display = "none";
                                                                         const fallback = target.nextElementSibling as HTMLElement;
-                                                                        if (fallback) fallback.style.display = 'flex';
+                                                                        if (fallback) fallback.style.display = "flex";
                                                                     }}
                                                                 />
-                                                                <div 
-                                                                    className="w-full h-full items-center justify-center bg-muted hidden"
-                                                                    style={{ display: 'none' }}
-                                                                >
+                                                                <div className="w-full h-full items-center justify-center bg-muted hidden" style={{ display: "none" }}>
                                                                     <AlertCircle className="h-5 w-5 text-destructive" />
                                                                 </div>
                                                             </>
                                                         ) : (
                                                             <div className="w-full h-full flex items-center justify-center bg-muted">
-                                                                <FileText className={cn(
-                                                                    "h-5 w-5",
-                                                                    thumbType === 'pdf' 
-                                                                        ? "text-red-500" 
-                                                                        : "text-muted-foreground"
-                                                                )} />
+                                                                <FileText className={cn("h-5 w-5", thumbType === "pdf" ? "text-red-500" : "text-muted-foreground")} />
                                                             </div>
                                                         )}
                                                         <span className="absolute bottom-0.5 right-0.5 text-[10px] font-medium bg-background/90 rounded px-1 shadow-sm">
@@ -549,25 +472,21 @@ export const ProofViewer: React.FC<ProofViewerProps> = ({
                 </div>
 
                 {/* Footer Actions - Only show for images (PDFs have their own buttons) */}
-                {proofs.length > 0 && currentProof && fileType === 'image' && !imageError && (
+                {proofs.length > 0 && currentProof && fileType === "image" && !imageError && (
                     <div className="p-6 pt-4 border-t bg-muted/10">
                         <div className="flex gap-2">
-                            <Button 
-                                variant="outline" 
-                                className="flex-1"
-                                onClick={() => window.open(fullUrl, '_blank')}
-                            >
+                            <Button variant="outline" className="flex-1" onClick={() => window.open(fullUrl, "_blank")}>
                                 <ExternalLink className="h-4 w-4 mr-2" />
                                 Open in New Tab
                             </Button>
-                            <Button 
-                                variant="default" 
+                            <Button
+                                variant="default"
                                 className="flex-1"
                                 onClick={() => {
-                                    const link = document.createElement('a');
+                                    const link = document.createElement("a");
                                     link.href = fullUrl;
                                     link.download = fileName;
-                                    link.target = '_blank';
+                                    link.target = "_blank";
                                     document.body.appendChild(link);
                                     link.click();
                                     document.body.removeChild(link);

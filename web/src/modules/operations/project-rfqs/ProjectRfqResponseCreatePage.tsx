@@ -1,4 +1,4 @@
-import { RfqResponsePage } from '@/modules/tendering/rfq-response/RfqResponseCreatePage';
+import { RfqResponsePage } from "@/modules/tendering/rfq-response/RfqResponseCreatePage";
 
 /**
  * Operations flavour of the RFQ response capture page.

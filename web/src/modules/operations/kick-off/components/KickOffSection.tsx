@@ -41,8 +41,8 @@ export function KickOffSection({ woDetailId }: KickOffSectionProps) {
                 <TableRow>
                     <TableCell className="font-medium text-muted-foreground w-1/4">Status</TableCell>
                     <TableCell>
-                        <Badge variant={data.status === 'mom_uploaded' ? 'default' : 'secondary'} className="capitalize">
-                            {data.status === 'mom_uploaded' ? 'MOM Uploaded' : 'Scheduled'}
+                        <Badge variant={data.status === "mom_uploaded" ? "default" : "secondary"} className="capitalize">
+                            {data.status === "mom_uploaded" ? "MOM Uploaded" : "Scheduled"}
                         </Badge>
                     </TableCell>
                 </TableRow>
@@ -51,7 +51,7 @@ export function KickOffSection({ woDetailId }: KickOffSectionProps) {
                     <TableCell>
                         <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-muted-foreground" />
-                            {data.meetingDate ? formatDateTime(data.meetingDate) : '—'}
+                            {data.meetingDate ? formatDateTime(data.meetingDate) : "—"}
                         </div>
                     </TableCell>
                 </TableRow>
@@ -59,8 +59,7 @@ export function KickOffSection({ woDetailId }: KickOffSectionProps) {
                     <TableCell className="font-medium text-muted-foreground">Meeting Link</TableCell>
                     <TableCell>
                         {data.meetingLink ? (
-                            <a href={data.meetingLink} target="_blank" rel="noopener noreferrer"
-                                className="flex items-center gap-2 text-primary hover:underline">
+                            <a href={data.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
                                 <Link2 className="h-4 w-4" />
                                 {data.meetingLink}
                             </a>
@@ -75,7 +74,7 @@ export function KickOffSection({ woDetailId }: KickOffSectionProps) {
                         {data.momFilePath ? (
                             <div className="flex items-center gap-2">
                                 <FileText className="h-4 w-4 text-emerald-500" />
-                                <span className="text-sm">Uploaded {data.momUploadedAt ? formatDateTime(data.momUploadedAt) : ''}</span>
+                                <span className="text-sm">Uploaded {data.momUploadedAt ? formatDateTime(data.momUploadedAt) : ""}</span>
                             </div>
                         ) : (
                             <span className="text-muted-foreground italic">Not uploaded</span>

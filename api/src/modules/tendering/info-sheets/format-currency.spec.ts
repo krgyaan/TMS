@@ -1,43 +1,40 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import * as handlebars from 'handlebars';
+import * as fs from "fs";
+import * as path from "path";
+import * as handlebars from "handlebars";
 
-jest.mock('uuid', () => ({
-    v4: () => 'mock-uuid-v4',
+jest.mock("uuid", () => ({
+    v4: () => "mock-uuid-v4",
 }));
 
-import { formatCurrency } from './info-sheets.service';
+import { formatCurrency } from "./info-sheets.service";
 
-describe('formatCurrency helper', () => {
+describe("formatCurrency helper", () => {
     it('returns "—" for null, undefined, empty, whitespace, and unparseable strings', () => {
-        expect(formatCurrency(null)).toBe('—');
-        expect(formatCurrency(undefined)).toBe('—');
-        expect(formatCurrency('')).toBe('—');
-        expect(formatCurrency('   ')).toBe('—');
-        expect(formatCurrency('NA')).toBe('—');
-        expect(formatCurrency('invalid-number')).toBe('—');
+        expect(formatCurrency(null)).toBe("—");
+        expect(formatCurrency(undefined)).toBe("—");
+        expect(formatCurrency("")).toBe("—");
+        expect(formatCurrency("   ")).toBe("—");
+        expect(formatCurrency("NA")).toBe("—");
+        expect(formatCurrency("invalid-number")).toBe("—");
     });
 
     it('returns "0" for a real 0 (number or numeric string)', () => {
-        expect(formatCurrency(0)).toBe('0');
-        expect(formatCurrency('0')).toBe('0');
-        expect(formatCurrency(0.0)).toBe('0');
-        expect(formatCurrency('0.00')).toBe('0');
+        expect(formatCurrency(0)).toBe("0");
+        expect(formatCurrency("0")).toBe("0");
+        expect(formatCurrency(0.0)).toBe("0");
+        expect(formatCurrency("0.00")).toBe("0");
     });
 
-    it('returns formatted INR currency for positive numbers', () => {
-        expect(formatCurrency(1500)).toBe('₹1,500');
-        expect(formatCurrency('250000')).toBe('₹2,50,000');
-        expect(formatCurrency(10000000)).toBe('₹1,00,00,000');
+    it("returns formatted INR currency for positive numbers", () => {
+        expect(formatCurrency(1500)).toBe("₹1,500");
+        expect(formatCurrency("250000")).toBe("₹2,50,000");
+        expect(formatCurrency(10000000)).toBe("₹1,00,00,000");
     });
 });
 
-describe('tender-info-sheet-filled.hbs template rendering', () => {
-    const templatePath = path.resolve(
-        __dirname,
-        '../../email/templates/tender-info-sheet-filled.hbs'
-    );
-    const templateSource = fs.readFileSync(templatePath, 'utf-8');
+describe("tender-info-sheet-filled.hbs template rendering", () => {
+    const templatePath = path.resolve(__dirname, "../../email/templates/tender-info-sheet-filled.hbs");
+    const templateSource = fs.readFileSync(templatePath, "utf-8");
     const compiled = handlebars.compile(templateSource);
 
     it('renders "0" when tender_value is formatted from 0', () => {

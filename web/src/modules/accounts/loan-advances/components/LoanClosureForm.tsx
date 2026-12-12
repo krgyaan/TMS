@@ -1,14 +1,14 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type SubmitHandler, useWatch } from 'react-hook-form';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { Save, FileCheck, AlertTriangle, ArrowLeft } from 'lucide-react';
-import { LoanClosureFormSchema, type LoanClosureFormValues } from '../helpers/loanAdvance.schema';
-import { useCloseLoanAdvance } from '@/hooks/api/useLoanAdvance';
-import { FileUploader } from '@/components/file-upload';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import type { LoanAdvanceResponse } from '../helpers/loanAdvance.types';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, type SubmitHandler, useWatch } from "react-hook-form";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { Save, FileCheck, AlertTriangle, ArrowLeft } from "lucide-react";
+import { LoanClosureFormSchema, type LoanClosureFormValues } from "../helpers/loanAdvance.schema";
+import { useCloseLoanAdvance } from "@/hooks/api/useLoanAdvance";
+import { FileUploader } from "@/components/file-upload";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { LoanAdvanceResponse } from "../helpers/loanAdvance.types";
 
 interface LoanClosureFormProps {
     loan: LoanAdvanceResponse;
@@ -19,7 +19,7 @@ interface LoanClosureFormProps {
 export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormProps) {
     const closeLoanMutation = useCloseLoanAdvance();
 
-    const requiresMcaClosure = loan.chargeMcaWebsite === 'Yes';
+    const requiresMcaClosure = loan.chargeMcaWebsite === "Yes";
 
     const form = useForm<LoanClosureFormValues>({
         resolver: zodResolver(LoanClosureFormSchema),
@@ -29,17 +29,17 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
         },
     });
 
-    const bankNocDocument = useWatch({ control: form.control, name: 'bankNocDocument' }) ?? [];
-    const closureCreatedMca = useWatch({ control: form.control, name: 'closureCreatedMca' }) ?? [];
+    const bankNocDocument = useWatch({ control: form.control, name: "bankNocDocument" }) ?? [];
+    const closureCreatedMca = useWatch({ control: form.control, name: "closureCreatedMca" }) ?? [];
 
     const isSubmitting = closeLoanMutation.isPending;
 
-    const handleSubmit: SubmitHandler<LoanClosureFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<LoanClosureFormValues> = async values => {
         // Validate MCA closure document if required
         if (requiresMcaClosure && (!values.closureCreatedMca || values.closureCreatedMca.length === 0)) {
-            form.setError('closureCreatedMca', {
-                type: 'manual',
-                message: 'MCA closure document is required since charge was created on MCA website',
+            form.setError("closureCreatedMca", {
+                type: "manual",
+                message: "MCA closure document is required since charge was created on MCA website",
             });
             return;
         }
@@ -49,13 +49,13 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
                 id: loan.id,
                 data: {
                     bankNocDocument: values.bankNocDocument?.length ? values.bankNocDocument : null,
-                    closureCreatedMca: values.closureCreatedMca?.length ? values.closureCreatedMca : null
+                    closureCreatedMca: values.closureCreatedMca?.length ? values.closureCreatedMca : null,
                 },
             });
             form.reset();
             onSuccess?.();
         } catch (error) {
-            console.error('Error closing loan:', error);
+            console.error("Error closing loan:", error);
         }
     };
 
@@ -73,9 +73,7 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
                         </Button>
                     )}
                 </div>
-                <CardDescription>
-                    Upload required documents to close the loan for {loan.bankName}
-                </CardDescription>
+                <CardDescription>Upload required documents to close the loan for {loan.bankName}</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
@@ -96,7 +94,7 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
                                 <FileUploader
                                     context="bankNoc"
                                     value={bankNocDocument}
-                                    onChange={(paths) => form.setValue('bankNocDocument', paths)}
+                                    onChange={paths => form.setValue("bankNocDocument", paths)}
                                     label="Upload Bank NOC Document *"
                                     disabled={isSubmitting}
                                 />
@@ -108,7 +106,7 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
                                     <FileUploader
                                         context="mcaClosure"
                                         value={closureCreatedMca}
-                                        onChange={(paths) => form.setValue('closureCreatedMca', paths)}
+                                        onChange={paths => form.setValue("closureCreatedMca", paths)}
                                         label="Upload MCA Closure Document *"
                                         disabled={isSubmitting}
                                     />
@@ -122,10 +120,7 @@ export function LoanClosureForm({ loan, onSuccess, onCancel }: LoanClosureFormPr
                                     Cancel
                                 </Button>
                             )}
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting || bankNocDocument.length === 0}
-                            >
+                            <Button type="submit" disabled={isSubmitting || bankNocDocument.length === 0}>
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
                                 Close Loan

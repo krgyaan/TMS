@@ -5,7 +5,7 @@ import { CreateProjectSchema, UpdateProjectSchema, type CreateProjectDto, type U
 
 @Controller("document-dashboard/projects")
 export class ProjectsMasterController {
-    constructor(private readonly service: ProjectsMasterService) { }
+    constructor(private readonly service: ProjectsMasterService) {}
 
     @Get()
     async list(
@@ -19,7 +19,7 @@ export class ProjectsMasterController {
         @Query("itemId") itemId?: string,
         @Query("locationId") locationId?: string,
         @Query("fromDate") fromDate?: string,
-        @Query("toDate") toDate?: string,
+        @Query("toDate") toDate?: string
     ) {
         return this.service.findAll({
             page: page ? parseInt(page, 10) : undefined,
@@ -49,10 +49,7 @@ export class ProjectsMasterController {
     }
 
     @Patch(":id")
-    async update(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: unknown,
-    ) {
+    async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateProjectSchema.parse(body) as UpdateProjectDto;
         return this.service.update(id, parsed);
     }

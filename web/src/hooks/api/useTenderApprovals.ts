@@ -1,25 +1,25 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { tenderApprovalsService } from '@/services/api/tender-approvals.service';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
-import type { PaginatedResult, SaveTenderApprovalDto, TenderApprovalRow, TenderApprovalDashboardCounts, TenderApprovalFilters } from '@/types/api.types';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tenderApprovalsService } from "@/services/api/tender-approvals.service";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
+import type { PaginatedResult, SaveTenderApprovalDto, TenderApprovalRow, TenderApprovalDashboardCounts, TenderApprovalFilters } from "@/types/api.types";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 
 export const tenderApprovalsKey = {
-    all: ['tender-approvals'] as const,
-    lists: () => [...tenderApprovalsKey.all, 'list'] as const,
+    all: ["tender-approvals"] as const,
+    lists: () => [...tenderApprovalsKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...tenderApprovalsKey.lists(), { filters }] as const,
-    details: () => [...tenderApprovalsKey.all, 'detail'] as const,
+    details: () => [...tenderApprovalsKey.all, "detail"] as const,
     detail: (id: number) => [...tenderApprovalsKey.details(), id] as const,
-    byTender: (tenderId: number) => [...tenderApprovalsKey.all, 'by-tender', tenderId] as const,
-    dashboardCounts: () => [...tenderApprovalsKey.all, 'dashboard-counts'] as const,
-    rejectedStatuses: [ 'rejected-statuses'] as const,
-}
+    byTender: (tenderId: number) => [...tenderApprovalsKey.all, "by-tender", tenderId] as const,
+    dashboardCounts: () => [...tenderApprovalsKey.all, "dashboard-counts"] as const,
+    rejectedStatuses: ["rejected-statuses"] as const,
+};
 
 export const useTenderApprovals = (
-    tabKey?: 'pending' | 'accepted' | 'rejected' | 'rejected_later' | 'tender-dnb',
+    tabKey?: "pending" | "accepted" | "rejected" | "rejected_later" | "tender-dnb",
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     // Pass effective teamId for both 'all' (admin) and 'team' scopes; for 'self' it will be null
@@ -46,13 +46,13 @@ export const useTenderApprovals = (
     return useQuery<PaginatedResult<TenderApprovalRow>>({
         queryKey: tenderApprovalsKey.list(queryKeyFilters),
         queryFn: () => tenderApprovalsService.getAll(params, teamIdParam),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
         },
-    })
+    });
 };
 
 export const useTenderApproval = (tenderId: number | null) => {
@@ -106,12 +106,12 @@ export const useTenderApprovalsDashboardCounts = () => {
         queryKey,
         queryFn: () => tenderApprovalsService.getDashboardCounts(teamIdParam),
         staleTime: 0,
-    });  
+    });
 };
 
 export const useTenderRejectionStatuses = () => {
     return useQuery({
-        queryKey : tenderApprovalsKey.rejectedStatuses,
+        queryKey: tenderApprovalsKey.rejectedStatuses,
         queryFn: () => tenderApprovalsService.getTenderRejectedStatuses(),
     });
 };

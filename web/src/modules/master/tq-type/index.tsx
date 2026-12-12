@@ -28,36 +28,38 @@ const TqTypesPage = () => {
     const [selectedTqType, setSelectedTqType] = useState<TqType | null>(null);
 
     // TQ Type actions
-    const tqTypeActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedTqType(row);
-                setViewModalOpen(true);
+    const tqTypeActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedTqType(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedTqType(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedTqType(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteTqType.mutateAsync(row.id);
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteTqType.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<TqType>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<TqType>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<TqType>[]>([
         {

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft } from "lucide-react";
 import { useFinanceDocument } from "@/hooks/api/useFinanceDocuments";
@@ -32,30 +32,16 @@ const FinanceDocumentShowPage = () => {
     const { data: financialYears = [] } = useFinancialYears();
     const { data: financeDocTypes = [] } = useFinanceDocTypes();
 
-    const financialYearMap = useMemo(
-        () =>
-            Object.fromEntries(
-                financialYears.map((fy) => [String(fy.id), fy.name] as const)
-            ),
-        [financialYears]
-    );
+    const financialYearMap = useMemo(() => Object.fromEntries(financialYears.map(fy => [String(fy.id), fy.name] as const)), [financialYears]);
 
-    const financeDocTypeMap = useMemo(
-        () =>
-            Object.fromEntries(
-                financeDocTypes.map((dt) => [String(dt.id), dt.name] as const)
-            ),
-        [financeDocTypes]
-    );
+    const financeDocTypeMap = useMemo(() => Object.fromEntries(financeDocTypes.map(dt => [String(dt.id), dt.name] as const)), [financeDocTypes]);
 
     if (isLoading) {
         return (
             <Card>
                 <CardHeader>
                     <CardTitle>Finance Document Details</CardTitle>
-                    <CardDescription className="mt-2">
-                        Loading finance document information...
-                    </CardDescription>
+                    <CardDescription className="mt-2">Loading finance document information...</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Skeleton className="h-[300px] w-full" />
@@ -68,9 +54,7 @@ const FinanceDocumentShowPage = () => {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    Failed to load finance document. Please try again.
-                </AlertDescription>
+                <AlertDescription>Failed to load finance document. Please try again.</AlertDescription>
                 <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
                     Go Back
                 </Button>
@@ -78,15 +62,10 @@ const FinanceDocumentShowPage = () => {
         );
     }
 
-    const documentTypeLabel =
-        financeDocTypeMap[financeDocument.documentType] ?? "—";
-    const financialYearLabel =
-        financialYearMap[financeDocument.financialYear] ?? "—";
+    const documentTypeLabel = financeDocTypeMap[financeDocument.documentType] ?? "—";
+    const financialYearLabel = financialYearMap[financeDocument.financialYear] ?? "—";
 
-    const documentFiles = financeDocument.uploadFile ? Array.isArray(financeDocument.uploadFile)
-        ? financeDocument.uploadFile
-        : [financeDocument.uploadFile]
-        : [];
+    const documentFiles = financeDocument.uploadFile ? (Array.isArray(financeDocument.uploadFile) ? financeDocument.uploadFile : [financeDocument.uploadFile]) : [];
 
     return (
         <Card>
@@ -94,9 +73,7 @@ const FinanceDocumentShowPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Finance Document Details</CardTitle>
-                        <CardDescription className="mt-2">
-                            View finance document information
-                        </CardDescription>
+                        <CardDescription className="mt-2">View finance document information</CardDescription>
                     </div>
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -110,73 +87,47 @@ const FinanceDocumentShowPage = () => {
                     <table className="w-full text-sm">
                         <tbody>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Document Name
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {financeDocument.documentName ?? "—"}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Document Name</th>
+                                <td className="py-3 text-foreground">{financeDocument.documentName ?? "—"}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Document Type
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {documentTypeLabel}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Document Type</th>
+                                <td className="py-3 text-foreground">{documentTypeLabel}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Financial Year
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {financialYearLabel}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Financial Year</th>
+                                <td className="py-3 text-foreground">{financialYearLabel}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Document
-                                </th>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Document</th>
                                 <td className="py-3 text-foreground space-y-1">
-                                    {documentFiles.length > 0 ? (
-                                        documentFiles.map((fileName, index) => {
-                                            const url = `/api/v1/files/serve/${fileName}`;
-                                            return (
-                                                <div key={`${fileName}-${index}`}>
-                                                    <a
-                                                        href={url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:underline"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        {documentFiles.length > 1
-                                                            ? `View Document - ${index + 1}`
-                                                            : "View Document"}
-                                                    </a>
-                                                </div>
-                                            );
-                                        })
-                                    ) : (
-                                        "—"
-                                    )}
+                                    {documentFiles.length > 0
+                                        ? documentFiles.map((fileName, index) => {
+                                              const url = `/api/v1/files/serve/${fileName}`;
+                                              return (
+                                                  <div key={`${fileName}-${index}`}>
+                                                      <a
+                                                          href={url}
+                                                          target="_blank"
+                                                          rel="noopener noreferrer"
+                                                          className="text-primary hover:underline"
+                                                          onClick={e => e.stopPropagation()}
+                                                      >
+                                                          {documentFiles.length > 1 ? `View Document - ${index + 1}` : "View Document"}
+                                                      </a>
+                                                  </div>
+                                              );
+                                          })
+                                        : "—"}
                                 </td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Created At
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDateTime(financeDocument.createdAt ?? null)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Created At</th>
+                                <td className="py-3 text-foreground">{formatDateTime(financeDocument.createdAt ?? null)}</td>
                             </tr>
                             <tr>
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Updated At
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDateTime(financeDocument.updatedAt ?? null)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Updated At</th>
+                                <td className="py-3 text-foreground">{formatDateTime(financeDocument.updatedAt ?? null)}</td>
                             </tr>
                         </tbody>
                     </table>

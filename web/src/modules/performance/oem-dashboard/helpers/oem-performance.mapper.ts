@@ -1,13 +1,4 @@
-import type {
-    OemComponentData,
-    OemKpiSummary,
-    OemPerformanceResponse,
-    OemScoring,
-    RfqSentToOemRow,
-    SummaryItem,
-    TenderListItem,
-    TendersByKpi,
-} from "./oem-performance.types";
+import type { OemComponentData, OemKpiSummary, OemPerformanceResponse, OemScoring, RfqSentToOemRow, SummaryItem, TenderListItem, TendersByKpi } from "./oem-performance.types";
 
 // ─── Transform backend → component shape ─────────────────────────────────────
 

@@ -1,10 +1,6 @@
 import { round2 } from "@/utils/money";
 
-import {
-    formatProjectAmount,
-    toFiniteAmount,
-    UNAVAILABLE_AMOUNT,
-} from "./overviewDisplay";
+import { formatProjectAmount, toFiniteAmount, UNAVAILABLE_AMOUNT } from "./overviewDisplay";
 
 /**
  * Sums financial values only when every input is a valid amount.
@@ -31,23 +27,13 @@ export function sumAvailableAmounts(values: readonly unknown[]): number | null {
  *
  * The total is unavailable unless both aggregates are valid amounts.
  */
-export function approvedProcurementTotal(
-    poRaised: unknown,
-    woRaised: unknown,
-): number | null {
+export function approvedProcurementTotal(poRaised: unknown, woRaised: unknown): number | null {
     return sumAvailableAmounts([poRaised, woRaised]);
 }
 
 /* ── Phase 2: category-wise approved procurement contract ── */
 
-export const PROCUREMENT_CATEGORY_KEYS = [
-    "supply",
-    "service",
-    "freight",
-    "admin",
-    "buybackSale",
-    "uncategorised",
-] as const;
+export const PROCUREMENT_CATEGORY_KEYS = ["supply", "service", "freight", "admin", "buybackSale", "uncategorised"] as const;
 
 export type ProcurementCategoryKey = (typeof PROCUREMENT_CATEGORY_KEYS)[number];
 
@@ -63,9 +49,7 @@ export interface ProcurementCategoryAmounts extends ProcurementAmounts {
 }
 
 export interface ApprovedProcurementBreakdown {
-    byCategory: Partial<
-        Record<ProcurementCategoryKey, ProcurementCategoryAmounts>
-    >;
+    byCategory: Partial<Record<ProcurementCategoryKey, ProcurementCategoryAmounts>>;
     totals: ProcurementAmounts;
 }
 
@@ -78,15 +62,7 @@ export interface ProjectOverviewFinancials {
 
 /* ── Phase 3: Payment Done contract ── */
 
-export const PAYMENT_DONE_CATEGORY_KEYS = [
-    "supply",
-    "service",
-    "freight",
-    "admin",
-    "buybackSale",
-    "gemCharges",
-    "uncategorised",
-] as const;
+export const PAYMENT_DONE_CATEGORY_KEYS = ["supply", "service", "freight", "admin", "buybackSale", "gemCharges", "uncategorised"] as const;
 
 export type PaymentDoneCategoryKey = (typeof PAYMENT_DONE_CATEGORY_KEYS)[number];
 
@@ -110,73 +86,47 @@ export interface PaymentDoneBreakdown {
     };
 }
 
-export function getPaymentAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-    category: PaymentDoneCategoryKey,
-): PaymentAmounts | null {
+export function getPaymentAmounts(financials: ProjectOverviewFinancials | null | undefined, category: PaymentDoneCategoryKey): PaymentAmounts | null {
     return financials?.paymentDone?.byCategory?.[category] ?? null;
 }
 
-export function getPaymentTotals(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentDoneBreakdown["totals"] | null {
+export function getPaymentTotals(financials: ProjectOverviewFinancials | null | undefined): PaymentDoneBreakdown["totals"] | null {
     return financials?.paymentDone?.totals ?? null;
 }
 
-export function getExcludedNonOrderPayments(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentAmounts | null {
+export function getExcludedNonOrderPayments(financials: ProjectOverviewFinancials | null | undefined): PaymentAmounts | null {
     return financials?.paymentDone?.excluded?.nonOrderPayments ?? null;
 }
 
-export function getUnresolvedAssociations(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentAmounts | null {
+export function getUnresolvedAssociations(financials: ProjectOverviewFinancials | null | undefined): PaymentAmounts | null {
     return financials?.paymentDone?.excluded?.unresolvedAssociations ?? null;
 }
 
-export function getImprestRelatedPayments(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PaymentAmounts | null {
+export function getImprestRelatedPayments(financials: ProjectOverviewFinancials | null | undefined): PaymentAmounts | null {
     return financials?.paymentDone?.excluded?.imprestRelatedPayments ?? null;
 }
 
 /** Payment Done is a single amount per cell; it has no GST subline. */
-export function formatPaymentAmount(
-    amounts: PaymentAmounts | null | undefined,
-): string {
+export function formatPaymentAmount(amounts: PaymentAmounts | null | undefined): string {
     if (!amounts) return UNAVAILABLE_AMOUNT;
     return formatProjectAmount(amounts.amount);
 }
 
-export function getPaymentTotalAmount(
-    financials: ProjectOverviewFinancials | null | undefined,
-): string {
+export function getPaymentTotalAmount(financials: ProjectOverviewFinancials | null | undefined): string {
     const totals = getPaymentTotals(financials);
     if (!totals) return UNAVAILABLE_AMOUNT;
     return formatProjectAmount(totals.amount);
 }
 
-export function hasUncategorisedPayments(
-    financials: ProjectOverviewFinancials | null | undefined,
-): boolean {
-    const count =
-        financials?.paymentDone?.byCategory?.uncategorised
-            ?.paymentRequestCount ?? 0;
+export function hasUncategorisedPayments(financials: ProjectOverviewFinancials | null | undefined): boolean {
+    const count = financials?.paymentDone?.byCategory?.uncategorised?.paymentRequestCount ?? 0;
 
     return count > 0;
 }
 
 /* ── Phase 4: Invoice Received contract ── */
 
-export const INVOICE_CATEGORY_KEYS = [
-    "supply",
-    "service",
-    "freight",
-    "admin",
-    "buybackSale",
-    "uncategorised",
-] as const;
+export const INVOICE_CATEGORY_KEYS = ["supply", "service", "freight", "admin", "buybackSale", "uncategorised"] as const;
 
 export type InvoiceCategoryKey = (typeof INVOICE_CATEGORY_KEYS)[number];
 
@@ -195,55 +145,31 @@ export interface InvoiceReceivedBreakdown {
     };
 }
 
-export function getInvoiceAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-    category: InvoiceCategoryKey,
-): InvoiceAmounts | null {
+export function getInvoiceAmounts(financials: ProjectOverviewFinancials | null | undefined, category: InvoiceCategoryKey): InvoiceAmounts | null {
     return financials?.invoiceReceived?.byCategory?.[category] ?? null;
 }
 
-export function getInvoiceTotals(
-    financials: ProjectOverviewFinancials | null | undefined,
-): InvoiceAmounts | null {
+export function getInvoiceTotals(financials: ProjectOverviewFinancials | null | undefined): InvoiceAmounts | null {
     return financials?.invoiceReceived?.totals ?? null;
 }
 
-export function getExcludedInvoiceAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-): InvoiceAmounts | null {
-    return (
-        financials?.invoiceReceived?.excluded?.unresolvedAssociations ?? null
-    );
+export function getExcludedInvoiceAmounts(financials: ProjectOverviewFinancials | null | undefined): InvoiceAmounts | null {
+    return financials?.invoiceReceived?.excluded?.unresolvedAssociations ?? null;
 }
 
-export function hasUncategorisedInvoices(
-    financials: ProjectOverviewFinancials | null | undefined,
-): boolean {
-    const count =
-        financials?.invoiceReceived?.byCategory?.uncategorised?.invoiceCount ??
-        0;
+export function hasUncategorisedInvoices(financials: ProjectOverviewFinancials | null | undefined): boolean {
+    const count = financials?.invoiceReceived?.byCategory?.uncategorised?.invoiceCount ?? 0;
 
     return count > 0;
 }
 
 /* ── Phase 5: Planned GP contract ── */
 
-export type PlannedGpSource =
-    | "approvedCostingSheet"
-    | "woBasicDetails"
-    | "unavailable";
+export type PlannedGpSource = "approvedCostingSheet" | "woBasicDetails" | "unavailable";
 
-export type PlannedGpFallbackReason =
-    | "multipleApprovedCostingDetails"
-    | "noApprovedCostingDetails"
-    | "noLinkedTender"
-    | null;
+export type PlannedGpFallbackReason = "multipleApprovedCostingDetails" | "noApprovedCostingDetails" | "noLinkedTender" | null;
 
-export type PlannedGpUnavailableReason =
-    | "missingWoBasicDetails"
-    | "ambiguousWoAssociation"
-    | "missingWoMargin"
-    | null;
+export type PlannedGpUnavailableReason = "missingWoBasicDetails" | "ambiguousWoAssociation" | "missingWoMargin" | null;
 
 export interface PlannedGpBreakdown {
     source: PlannedGpSource;
@@ -255,16 +181,12 @@ export interface PlannedGpBreakdown {
     unavailableReason: PlannedGpUnavailableReason;
 }
 
-export function getPlannedGp(
-    financials: ProjectOverviewFinancials | null | undefined,
-): PlannedGpBreakdown | null {
+export function getPlannedGp(financials: ProjectOverviewFinancials | null | undefined): PlannedGpBreakdown | null {
     return financials?.plannedGp ?? null;
 }
 
 /** Display-only rounding; the backend amount already used the full margin. */
-export function formatPlannedGpPercentage(
-    value: string | null | undefined,
-): string {
+export function formatPlannedGpPercentage(value: string | null | undefined): string {
     if (value === null || value === undefined || value.trim() === "") {
         return UNAVAILABLE_AMOUNT;
     }
@@ -287,9 +209,7 @@ const UNAVAILABLE_REASON_LABELS: Record<string, string> = {
     missingWoMargin: "stored WO margin unavailable",
 };
 
-export function getPlannedGpSourceLabel(
-    plannedGp: PlannedGpBreakdown | null | undefined,
-): string {
+export function getPlannedGpSourceLabel(plannedGp: PlannedGpBreakdown | null | undefined): string {
     if (!plannedGp) return UNAVAILABLE_AMOUNT;
 
     if (plannedGp.source === "approvedCostingSheet") {
@@ -297,28 +217,19 @@ export function getPlannedGpSourceLabel(
     }
 
     if (plannedGp.source === "woBasicDetails") {
-        const reason = plannedGp.fallbackReason
-            ? FALLBACK_REASON_LABELS[plannedGp.fallbackReason]
-            : null;
+        const reason = plannedGp.fallbackReason ? FALLBACK_REASON_LABELS[plannedGp.fallbackReason] : null;
         return reason ? `WO Basic Details — ${reason}` : "WO Basic Details";
     }
 
-    const reason = plannedGp.unavailableReason
-        ? UNAVAILABLE_REASON_LABELS[plannedGp.unavailableReason]
-        : null;
+    const reason = plannedGp.unavailableReason ? UNAVAILABLE_REASON_LABELS[plannedGp.unavailableReason] : null;
     return reason ? `Unavailable — ${reason}` : "Unavailable";
 }
 
-export function getProcurementAmounts(
-    financials: ProjectOverviewFinancials | null | undefined,
-    category: ProcurementCategoryKey,
-): ProcurementAmounts | null {
+export function getProcurementAmounts(financials: ProjectOverviewFinancials | null | undefined, category: ProcurementCategoryKey): ProcurementAmounts | null {
     return financials?.approvedProcurement?.byCategory?.[category] ?? null;
 }
 
-export function getProcurementTotals(
-    financials: ProjectOverviewFinancials | null | undefined,
-): ProcurementAmounts | null {
+export function getProcurementTotals(financials: ProjectOverviewFinancials | null | undefined): ProcurementAmounts | null {
     return financials?.approvedProcurement?.totals ?? null;
 }
 
@@ -326,12 +237,8 @@ export function getProcurementTotals(
  * The Uncategorised row only exists when the API reports at least one approved
  * order without a recognised category — including orders whose money is zero.
  */
-export function hasUncategorisedOrders(
-    financials: ProjectOverviewFinancials | null | undefined,
-): boolean {
-    const count =
-        financials?.approvedProcurement?.byCategory?.uncategorised
-            ?.approvedOrderCount ?? 0;
+export function hasUncategorisedOrders(financials: ProjectOverviewFinancials | null | undefined): boolean {
+    const count = financials?.approvedProcurement?.byCategory?.uncategorised?.approvedOrderCount ?? 0;
 
     return count > 0;
 }
@@ -340,17 +247,13 @@ export function hasUncategorisedOrders(
  * Primary procurement value: pre-GST only. Never falls back to the
  * GST-inclusive total, so a missing pre-GST amount stays visibly unavailable.
  */
-export function formatProcurementPrimary(
-    amounts: ProcurementAmounts | null | undefined,
-): string {
+export function formatProcurementPrimary(amounts: ProcurementAmounts | null | undefined): string {
     if (!amounts) return UNAVAILABLE_AMOUNT;
     return formatProjectAmount(amounts.preGst);
 }
 
 /** Secondary GST line. `null` means the whole financial block is unavailable. */
-export function formatProcurementGst(
-    amounts: ProcurementAmounts | null | undefined,
-): string | null {
+export function formatProcurementGst(amounts: ProcurementAmounts | null | undefined): string | null {
     if (!amounts) return null;
     return formatProjectAmount(amounts.gst);
 }

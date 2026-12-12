@@ -57,7 +57,7 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
 
     for (const srNo of order) {
         const group = groups.get(srNo)!;
-        const boq = boqRows.find((row) => row.srNo === srNo);
+        const boq = boqRows.find(row => row.srNo === srNo);
 
         if (boq) {
             const boqQty = Number(boq.quantity || 0);

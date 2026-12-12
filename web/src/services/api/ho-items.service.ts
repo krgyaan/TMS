@@ -1,11 +1,6 @@
 import { BaseApiService } from "./base.service";
 import type { PaginatedResult } from "@/types/api.types";
-import type {
-    CreateHoItemPayload,
-    HoItemListParams,
-    HoItemRow,
-    UpdateHoItemPayload,
-} from "@/modules/shared/item-entry/helpers/itemEntry.types";
+import type { CreateHoItemPayload, HoItemListParams, HoItemRow, UpdateHoItemPayload } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 class HoItemsApiService extends BaseApiService {
     constructor() {

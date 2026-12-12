@@ -29,20 +29,13 @@ export default function ConferenceCreatePage() {
             </div>
 
             <div className="mb-4">
-                <h1 className="text-lg font-semibold">
-                    {existingReport ? "Edit Conference Call Report" : "New Conference Call Report"}
-                </h1>
+                <h1 className="text-lg font-semibold">{existingReport ? "Edit Conference Call Report" : "New Conference Call Report"}</h1>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                    {existingReport
-                        ? "Update the conference call report details for this complaint."
-                        : "Create a conference call report for the selected complaint."}
+                    {existingReport ? "Update the conference call report details for this complaint." : "Create a conference call report for the selected complaint."}
                 </p>
             </div>
 
-            <ConferenceForm
-                complaintId={complaintId}
-                conferenceId={existingReport?.id}
-            />
+            <ConferenceForm complaintId={complaintId} conferenceId={existingReport?.id} />
         </div>
     );
 }

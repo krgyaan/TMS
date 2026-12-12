@@ -1,51 +1,36 @@
-import type {
-    PhysicalDocsFormValues,
-    PhysicalDocsResponse,
-    CreatePhysicalDocsDto,
-    UpdatePhysicalDocsDto,
-    PhysicalDocsPerson,
-} from './physicalDocs.types';
-import type { TenderInfoSheetResponse } from '@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types';
+import type { PhysicalDocsFormValues, PhysicalDocsResponse, CreatePhysicalDocsDto, UpdatePhysicalDocsDto, PhysicalDocsPerson } from "./physicalDocs.types";
+import type { TenderInfoSheetResponse } from "@/modules/tendering/info-sheet/helpers/tenderInfoSheet.types";
 
 // Build default values (for create mode)
-export const buildDefaultValues = (
-    tenderId: number,
-    infoSheet?: TenderInfoSheetResponse | null
-): PhysicalDocsFormValues => {
+export const buildDefaultValues = (tenderId: number, infoSheet?: TenderInfoSheetResponse | null): PhysicalDocsFormValues => {
     // Pre-fill persons from info sheet clients if available
     const personsFromClients: PhysicalDocsPerson[] = infoSheet?.clients?.length
         ? infoSheet.clients.map(client => ({
-            name: client.clientName || '',
-            email: client.clientEmail || '',
-            phone: client.clientMobile || '',
-        }))
+              name: client.clientName || "",
+              email: client.clientEmail || "",
+              phone: client.clientMobile || "",
+          }))
         : [];
 
     return {
         tenderId,
-        isCourierRequested: 'no',
+        isCourierRequested: "no",
         courierNo: undefined,
-        toOrg: '',
-        toName: infoSheet?.clients?.[0]?.clientName || '',
-        toAddr: infoSheet?.courierAddress || '',
-        toPin: '',
-        toMobile: infoSheet?.clients?.[0]?.clientMobile || '',
+        toOrg: "",
+        toName: infoSheet?.clients?.[0]?.clientName || "",
+        toAddr: infoSheet?.courierAddress || "",
+        toPin: "",
+        toMobile: infoSheet?.clients?.[0]?.clientMobile || "",
         empFrom: undefined,
-        delDate: '',
+        delDate: "",
         urgency: undefined,
         submittedDocs: [],
-        physicalDocsPersons: personsFromClients.length > 0
-            ? personsFromClients
-            : [],
+        physicalDocsPersons: personsFromClients.length > 0 ? personsFromClients : [],
     };
 };
 
 // Map API response to form values (for edit mode)
-export const mapResponseToForm = (
-    tenderId: number,
-    existingData: PhysicalDocsResponse | null,
-    infoSheet?: TenderInfoSheetResponse | null
-): PhysicalDocsFormValues => {
+export const mapResponseToForm = (tenderId: number, existingData: PhysicalDocsResponse | null, infoSheet?: TenderInfoSheetResponse | null): PhysicalDocsFormValues => {
     if (!existingData) {
         return buildDefaultValues(tenderId, infoSheet);
     }
@@ -60,32 +45,33 @@ export const mapResponseToForm = (
                 submittedDocsArray = parsed.filter(Boolean);
             } else {
                 // Fallback to comma-separated string (legacy format)
-                submittedDocsArray = existingData.submittedDocs.split(',').filter(Boolean);
+                submittedDocsArray = existingData.submittedDocs.split(",").filter(Boolean);
             }
         } catch {
             // If JSON parsing fails, treat as comma-separated string (legacy format)
-            submittedDocsArray = existingData.submittedDocs.split(',').filter(Boolean);
+            submittedDocsArray = existingData.submittedDocs.split(",").filter(Boolean);
         }
     }
 
     return {
         tenderId,
-        isCourierRequested: 'yes', // Existing records are assumed to have courier requested
+        isCourierRequested: "yes", // Existing records are assumed to have courier requested
         courierNo: existingData.courierNo,
-        toOrg: '',
-        toName: '',
-        toAddr: '',
-        toPin: '',
-        toMobile: '',
+        toOrg: "",
+        toName: "",
+        toAddr: "",
+        toPin: "",
+        toMobile: "",
         empFrom: undefined,
-        delDate: '',
+        delDate: "",
         urgency: undefined,
         submittedDocs: submittedDocsArray,
-        physicalDocsPersons: existingData.persons?.map(person => ({
-            name: person.name,
-            email: person.email,
-            phone: person.phone,
-        })) || [],
+        physicalDocsPersons:
+            existingData.persons?.map(person => ({
+                name: person.name,
+                email: person.email,
+                phone: person.phone,
+            })) || [],
     };
 };
 
@@ -97,25 +83,22 @@ export const mapFormToCreatePayload = (values: PhysicalDocsFormValues): CreatePh
         submittedDocs: JSON.stringify(values.submittedDocs),
         physicalDocsPersons: values.physicalDocsPersons.map(person => ({
             name: person.name,
-            email: person.email || '',
-            phone: person.phone || '',
+            email: person.email || "",
+            phone: person.phone || "",
         })),
     };
 };
 
 // Map form values to Update DTO
-export const mapFormToUpdatePayload = (
-    id: number,
-    values: PhysicalDocsFormValues
-): UpdatePhysicalDocsDto => {
+export const mapFormToUpdatePayload = (id: number, values: PhysicalDocsFormValues): UpdatePhysicalDocsDto => {
     return {
         id,
         courierNo: values.courierNo,
         submittedDocs: JSON.stringify(values.submittedDocs),
         physicalDocsPersons: values.physicalDocsPersons.map(person => ({
             name: person.name,
-            email: person.email || '',
-            phone: person.phone || '',
+            email: person.email || "",
+            phone: person.phone || "",
         })),
     };
 };

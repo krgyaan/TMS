@@ -20,7 +20,7 @@ import type {
 const extractError = (err: unknown): { status?: number; message: string } => {
     const ax = err as { response?: { status?: number; data?: { message?: string | string[] } } };
     const raw = ax?.response?.data?.message;
-    const text = Array.isArray(raw) ? raw.filter(Boolean).join(", ") : raw ?? "";
+    const text = Array.isArray(raw) ? raw.filter(Boolean).join(", ") : (raw ?? "");
     return { status: ax?.response?.status, message: text };
 };
 
@@ -71,9 +71,7 @@ export const imprestSummaryKeys = {
 };
 
 /** Imprest rows and approved totals are embedded in the Project Dashboard. */
-const invalidateProjectDashboardImprests = (
-    qc: ReturnType<typeof useQueryClient>,
-) => {
+const invalidateProjectDashboardImprests = (qc: ReturnType<typeof useQueryClient>) => {
     qc.invalidateQueries({ queryKey: projectsDashboardKeys.all });
 };
 
@@ -128,7 +126,7 @@ export const useCreateImprest = () => {
             qc.invalidateQueries({ queryKey: imprestKeys.root });
             invalidateProjectDashboardImprests(qc);
         },
-        onError: (e) => {
+        onError: e => {
             toast.error(`Failed to create imprest: ${mapImprestError(e, "create")}`);
         },
     });
@@ -148,7 +146,7 @@ export const useDeleteImprest = () => {
             invalidateProjectDashboardImprests(qc);
         },
 
-        onError: (e) => toast.error(mapImprestError(e, "delete")),
+        onError: e => toast.error(mapImprestError(e, "delete")),
     });
 };
 
@@ -166,7 +164,7 @@ export const useApproveImprest = () => {
             invalidateProjectDashboardImprests(qc);
         },
 
-        onError: (e) => toast.error(mapImprestError(e, "approval")),
+        onError: e => toast.error(mapImprestError(e, "approval")),
     });
 };
 
@@ -236,7 +234,7 @@ export const useUploadImprestProofs = () => {
             invalidateProjectDashboardImprests(qc);
         },
 
-        onError: (e) => toast.error(mapImprestError(e, "proof upload")),
+        onError: e => toast.error(mapImprestError(e, "proof upload")),
     });
 };
 
@@ -305,7 +303,7 @@ export const useAccountApproveVoucher = () => {
             qc.invalidateQueries({ queryKey: imprestKeys.root });
         },
 
-        onError: (e) => toast.error(mapImprestError(e, "accounts approval")),
+        onError: e => toast.error(mapImprestError(e, "accounts approval")),
     });
 };
 
@@ -322,7 +320,7 @@ export const useAdminApproveVoucher = () => {
             qc.invalidateQueries({ queryKey: imprestKeys.root });
         },
 
-        onError: (e) => toast.error(mapImprestError(e, "CEO approval")),
+        onError: e => toast.error(mapImprestError(e, "CEO approval")),
     });
 };
 
@@ -338,7 +336,7 @@ export const useUpdateImprest = () => {
             invalidateProjectDashboardImprests(qc);
         },
 
-        onError: (e) => {
+        onError: e => {
             toast.error(`Failed to update imprest: ${mapImprestError(e, "update")}`);
         },
     });
@@ -361,7 +359,6 @@ export const useCreditImprest = () => {
     });
 };
 
-
 export const useImprestDetail = (id: number) => {
     return useQuery({
         queryKey: imprestKeys.detail(id),
@@ -372,17 +369,16 @@ export const useImprestDetail = (id: number) => {
 
 export const useDeleteImprestProof = () => {
     const qc = useQueryClient();
-    
+
     return useMutation({
-        mutationFn: ({ id, filename }: { id: number; filename: string }) => 
-            imprestService.deleteProof(id, filename),
+        mutationFn: ({ id, filename }: { id: number; filename: string }) => imprestService.deleteProof(id, filename),
         onSuccess: (_, variables) => {
             toast.success("Proof deleted successfully");
             qc.invalidateQueries({ queryKey: imprestKeys.detail(variables.id) });
             qc.invalidateQueries({ queryKey: imprestKeys.root });
             invalidateProjectDashboardImprests(qc);
         },
-        onError: (e) => toast.error(mapImprestError(e, "proof deletion")),
+        onError: e => toast.error(mapImprestError(e, "proof deletion")),
     });
 };
 

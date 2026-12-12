@@ -1,16 +1,10 @@
-import type { PaginatedResponse } from '@/types/api.types';
-import { BaseApiService } from './base.service';
-import type {
-    KickOffFilters,
-    KickoffMeeting,
-    KickoffMeetingCount,
-    SaveKickoffMeetingDto,
-    UpdateKickoffMeetingMomDto
-} from '@/modules/operations/types/wo.types';
+import type { PaginatedResponse } from "@/types/api.types";
+import { BaseApiService } from "./base.service";
+import type { KickOffFilters, KickoffMeeting, KickoffMeetingCount, SaveKickoffMeetingDto, UpdateKickoffMeetingMomDto } from "@/modules/operations/types/wo.types";
 
 class KickOffMeetingApiService extends BaseApiService {
     constructor() {
-        super('/kick-off-meeting');
+        super("/kick-off-meeting");
     }
 
     async getOne(id: number): Promise<KickoffMeeting> {
@@ -22,39 +16,39 @@ class KickOffMeetingApiService extends BaseApiService {
 
         if (params) {
             if (params.tab) {
-                search.set('tab', String(params.tab));
+                search.set("tab", String(params.tab));
             }
             if (params.page) {
-                search.set('page', String(params.page));
+                search.set("page", String(params.page));
             }
             if (params.limit) {
-                search.set('limit', String(params.limit));
+                search.set("limit", String(params.limit));
             }
             if (params.sortBy) {
-                search.set('sortBy', params.sortBy);
+                search.set("sortBy", params.sortBy);
             }
             if (params.sortOrder) {
-                search.set('sortOrder', params.sortOrder);
+                search.set("sortOrder", params.sortOrder);
             }
             if (params.search) {
-                search.set('search', params.search);
+                search.set("search", params.search);
             }
         }
         if (teamId !== undefined && teamId !== null) {
-            search.set('teamId', String(teamId));
+            search.set("teamId", String(teamId));
         }
 
         const queryString = search.toString();
-        return this.get<PaginatedResponse<KickoffMeeting>>(queryString ? `/dashboard?${queryString}` : '/dashboard');
+        return this.get<PaginatedResponse<KickoffMeeting>>(queryString ? `/dashboard?${queryString}` : "/dashboard");
     }
 
     async getDashboardCounts(teamId?: number) {
         const search = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            search.set('teamId', String(teamId));
+            search.set("teamId", String(teamId));
         }
         const queryString = search.toString();
-        return this.get<KickoffMeetingCount>(queryString ? `/dashboard/counts?${queryString}` : '/dashboard/counts');
+        return this.get<KickoffMeetingCount>(queryString ? `/dashboard/counts?${queryString}` : "/dashboard/counts");
     }
 
     async getByWoDetailId(woDetailId: number): Promise<KickoffMeeting | null> {
@@ -62,7 +56,7 @@ class KickOffMeetingApiService extends BaseApiService {
     }
 
     async saveMeeting(data: SaveKickoffMeetingDto): Promise<KickoffMeeting> {
-        return this.post<KickoffMeeting>('', data);
+        return this.post<KickoffMeeting>("", data);
     }
 
     async updateMom(id: number, data: UpdateKickoffMeetingMomDto): Promise<KickoffMeeting> {

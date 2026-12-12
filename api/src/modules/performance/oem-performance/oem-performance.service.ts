@@ -98,16 +98,7 @@ export class OemPerformanceService {
         this.logger.info("Fetching OEM performance", { oem, fromDate, toDate });
 
         try {
-            const [
-                tenderRows,
-                bidRows,
-                rfqInfoRows,
-                quotationTenders,
-                rfqSentRows,
-                missedBidRows,
-                resultRows,
-                resultsAwaitedNoResultRows,
-            ] = await Promise.all([
+            const [tenderRows, bidRows, rfqInfoRows, quotationTenders, rfqSentRows, missedBidRows, resultRows, resultsAwaitedNoResultRows] = await Promise.all([
                 this.fetchOemTenders(oem, from, to),
                 this.fetchBidTenders(oem, from, to),
                 this.fetchRfqInfo(oem, from, to),
@@ -132,12 +123,7 @@ export class OemPerformanceService {
             const wonTenders = this.buildResultBasedTenders(resultRows, rfqInfoByTender, ["Won"], "Won");
             const lostTenders = this.buildResultBasedTenders(resultRows, rfqInfoByTender, ["Lost"], "Lost");
             const cancelledTenders = this.buildResultBasedTenders(resultRows, rfqInfoByTender, ["Cancelled"], "Cancelled");
-            const disqualifiedTenders = this.buildResultBasedTenders(
-                resultRows,
-                rfqInfoByTender,
-                ["Disqualified", "TQ replied, Disqualified"],
-                "Disqualified"
-            );
+            const disqualifiedTenders = this.buildResultBasedTenders(resultRows, rfqInfoByTender, ["Disqualified", "TQ replied, Disqualified"], "Disqualified");
             const resultsAwaitedTenders = [
                 ...this.buildResultBasedTenders(
                     resultRows,
@@ -224,10 +210,7 @@ export class OemPerformanceService {
                 and(
                     between(tenderInfos.createdAt, from, to),
                     eq(tenderInfos.deleteStatus, 0),
-                    or(
-                        oemAssociation(oem, sql`${tenderInfos.id}`, sql`${tenderInfos.rfqTo}`),
-                        containsOemInJsonArray(tenderInfos.oemNotAllowed, oem)
-                    )
+                    or(oemAssociation(oem, sql`${tenderInfos.id}`, sql`${tenderInfos.rfqTo}`), containsOemInJsonArray(tenderInfos.oemNotAllowed, oem))
                 )
             )
             .orderBy(tenderInfos.dueDate);
@@ -578,7 +561,13 @@ export class OemPerformanceService {
     private buildResultBasedTenders(rows: any[], rfqInfoByTender: Map<number, RfqInfoRow>, targetStatuses: string[], label: string): LifecycleTenderRow[] {
         const normalizedTargets = targetStatuses.map(s => s.trim().toLowerCase());
         return rows
-            .filter(r => normalizedTargets.includes(String(r.resultStatus ?? "").trim().toLowerCase()))
+            .filter(r =>
+                normalizedTargets.includes(
+                    String(r.resultStatus ?? "")
+                        .trim()
+                        .toLowerCase()
+                )
+            )
             .map(r => {
                 const info = rfqInfoByTender.get(r.tenderId);
                 return {

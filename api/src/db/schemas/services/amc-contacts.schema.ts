@@ -14,10 +14,7 @@ export const amcContacts = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("amc_contacts_amc_id_foreign").on(table.amcId),
-        index("amc_contacts_amc_site_id_foreign").on(table.amcSiteId),
-    ]
+    table => [index("amc_contacts_amc_id_foreign").on(table.amcId), index("amc_contacts_amc_site_id_foreign").on(table.amcSiteId)]
 );
 
 export type AmcContact = typeof amcContacts.$inferSelect;

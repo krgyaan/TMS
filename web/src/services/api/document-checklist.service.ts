@@ -1,5 +1,5 @@
-import { BaseApiService } from './base.service';
-import axiosInstance from '@/lib/axios';
+import { BaseApiService } from "./base.service";
+import axiosInstance from "@/lib/axios";
 import type {
     DocumentChecklistsDashboardCounts,
     TenderDocumentChecklist,
@@ -9,8 +9,8 @@ import type {
     BiddingRequirementsAnalysisResult,
     CachedBiddingRequirementsResponse,
     BiddingRequirementsJobStatusResponse,
-} from '@/modules/tendering/checklists/helpers/documentChecklist.types';
-import type { PaginatedResult } from '@/types/api.types';
+} from "@/modules/tendering/checklists/helpers/documentChecklist.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 /**
  * Per-request timeout for the bidding-requirements analysis only (the global axios
@@ -24,17 +24,17 @@ import type { PaginatedResult } from '@/types/api.types';
 export const BIDDING_REQUIREMENTS_REQUEST_TIMEOUT_MS = 270_000;
 
 export type DocumentChecklistListParams = {
-    tab?: 'pending' | 'submitted' | 'tender-dnb';
+    tab?: "pending" | "submitted" | "tender-dnb";
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 
 class DocumentChecklistService extends BaseApiService {
     constructor() {
-        super('/document-checklists');
+        super("/document-checklists");
     }
 
     async getAll(params?: DocumentChecklistListParams, teamId?: number): Promise<PaginatedResult<TenderDocumentChecklistDashboardRow>> {
@@ -42,39 +42,39 @@ class DocumentChecklistService extends BaseApiService {
 
         if (params) {
             if (params.tab) {
-                search.set('tab', String(params.tab));
+                search.set("tab", String(params.tab));
             }
             if (params.page) {
-                search.set('page', String(params.page));
+                search.set("page", String(params.page));
             }
             if (params.limit) {
-                search.set('limit', String(params.limit));
+                search.set("limit", String(params.limit));
             }
             if (params.sortBy) {
-                search.set('sortBy', params.sortBy);
+                search.set("sortBy", params.sortBy);
             }
             if (params.sortOrder) {
-                search.set('sortOrder', params.sortOrder);
+                search.set("sortOrder", params.sortOrder);
             }
             if (params.search) {
-                search.set('search', params.search);
+                search.set("search", params.search);
             }
         }
         if (teamId !== undefined && teamId !== null) {
-            search.set('teamId', String(teamId));
+            search.set("teamId", String(teamId));
         }
 
         const queryString = search.toString();
-        return this.get<PaginatedResult<TenderDocumentChecklistDashboardRow>>(queryString ? `/dashboard?${queryString}` : '/dashboard');
+        return this.get<PaginatedResult<TenderDocumentChecklistDashboardRow>>(queryString ? `/dashboard?${queryString}` : "/dashboard");
     }
 
     async getDashboardCounts(teamId?: number): Promise<DocumentChecklistsDashboardCounts> {
         const search = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            search.set('teamId', String(teamId));
+            search.set("teamId", String(teamId));
         }
         const queryString = search.toString();
-        return this.get<DocumentChecklistsDashboardCounts>(queryString ? `/dashboard/counts?${queryString}` : '/dashboard/counts');
+        return this.get<DocumentChecklistsDashboardCounts>(queryString ? `/dashboard/counts?${queryString}` : "/dashboard/counts");
     }
 
     async getByTenderId(tenderId: number): Promise<TenderDocumentChecklist | null> {
@@ -85,25 +85,15 @@ class DocumentChecklistService extends BaseApiService {
      * Starts an asynchronous AI analysis job for bidding requirements (POST).
      * Returns immediately with job status without waiting for the slow LLM call.
      */
-    async startSuggestedRequirements(
-        tenderId: number,
-        forceRefresh = false,
-    ): Promise<BiddingRequirementsJobStatusResponse> {
-        return this.post<BiddingRequirementsJobStatusResponse>(
-            `/tender/${tenderId}/bidding-requirements${forceRefresh ? '?forceRefresh=true' : ''}`,
-            { forceRefresh },
-        );
+    async startSuggestedRequirements(tenderId: number, forceRefresh = false): Promise<BiddingRequirementsJobStatusResponse> {
+        return this.post<BiddingRequirementsJobStatusResponse>(`/tender/${tenderId}/bidding-requirements${forceRefresh ? "?forceRefresh=true" : ""}`, { forceRefresh });
     }
 
     /**
      * Polls the status of an ongoing or completed bidding requirements job.
      */
-    async getSuggestedRequirementsStatus(
-        tenderId: number,
-    ): Promise<BiddingRequirementsJobStatusResponse> {
-        return this.get<BiddingRequirementsJobStatusResponse>(
-            `/tender/${tenderId}/bidding-requirements/status`,
-        );
+    async getSuggestedRequirementsStatus(tenderId: number): Promise<BiddingRequirementsJobStatusResponse> {
+        return this.get<BiddingRequirementsJobStatusResponse>(`/tender/${tenderId}/bidding-requirements/status`);
     }
 
     /**
@@ -120,25 +110,25 @@ class DocumentChecklistService extends BaseApiService {
             signal?: AbortSignal;
             pollIntervalMs?: number;
             maxWaitMs?: number;
-        },
+        }
     ): Promise<BiddingRequirementsAnalysisResult> {
         const signal = options?.signal;
         const pollIntervalMs = options?.pollIntervalMs ?? 2000;
         const maxWaitMs = options?.maxWaitMs ?? 300_000;
 
         if (signal?.aborted) {
-            throw new DOMException('Bidding requirements request aborted', 'AbortError');
+            throw new DOMException("Bidding requirements request aborted", "AbortError");
         }
 
         // 1. Start or join existing job via POST (returns immediately)
         const initialStatus = await this.startSuggestedRequirements(tenderId, forceRefresh);
 
-        if (initialStatus.status === 'done' && initialStatus.analysis) {
+        if (initialStatus.status === "done" && initialStatus.analysis) {
             return initialStatus.analysis;
         }
 
-        if (initialStatus.status === 'failed') {
-            const err: any = new Error(initialStatus.error?.message || 'Bidding requirements analysis failed');
+        if (initialStatus.status === "failed") {
+            const err: any = new Error(initialStatus.error?.message || "Bidding requirements analysis failed");
             err.response = { data: initialStatus.error };
             throw err;
         }
@@ -147,50 +137,48 @@ class DocumentChecklistService extends BaseApiService {
         const startTime = Date.now();
         while (Date.now() - startTime < maxWaitMs) {
             if (signal?.aborted) {
-                throw new DOMException('Bidding requirements polling aborted on page unmount', 'AbortError');
+                throw new DOMException("Bidding requirements polling aborted on page unmount", "AbortError");
             }
 
             // Await pollIntervalMs with cancellation listener
             await new Promise<void>((resolve, reject) => {
                 const timer = setTimeout(() => {
-                    if (signal) signal.removeEventListener('abort', onAbort);
+                    if (signal) signal.removeEventListener("abort", onAbort);
                     resolve();
                 }, pollIntervalMs);
 
                 const onAbort = () => {
                     clearTimeout(timer);
-                    reject(new DOMException('Bidding requirements polling aborted on page unmount', 'AbortError'));
+                    reject(new DOMException("Bidding requirements polling aborted on page unmount", "AbortError"));
                 };
 
                 if (signal) {
-                    signal.addEventListener('abort', onAbort, { once: true });
+                    signal.addEventListener("abort", onAbort, { once: true });
                 }
             });
 
             if (signal?.aborted) {
-                throw new DOMException('Bidding requirements polling aborted on page unmount', 'AbortError');
+                throw new DOMException("Bidding requirements polling aborted on page unmount", "AbortError");
             }
 
             const currentStatus = await this.getSuggestedRequirementsStatus(tenderId);
 
-            if (currentStatus.status === 'done' && currentStatus.analysis) {
+            if (currentStatus.status === "done" && currentStatus.analysis) {
                 return currentStatus.analysis;
             }
 
-            if (currentStatus.status === 'failed') {
-                const err: any = new Error(currentStatus.error?.message || 'Bidding requirements analysis failed');
+            if (currentStatus.status === "failed") {
+                const err: any = new Error(currentStatus.error?.message || "Bidding requirements analysis failed");
                 err.response = { data: currentStatus.error };
                 throw err;
             }
         }
 
-        const timeoutErr: any = new Error(
-            'Bidding requirements analysis timed out while waiting for background job to finish',
-        );
+        const timeoutErr: any = new Error("Bidding requirements analysis timed out while waiting for background job to finish");
         timeoutErr.response = {
             data: {
-                code: 'ANALYSIS_TIMEOUT',
-                message: 'Bidding requirements analysis timed out. The document may be too large.',
+                code: "ANALYSIS_TIMEOUT",
+                message: "Bidding requirements analysis timed out. The document may be too large.",
             },
         };
         throw timeoutErr;
@@ -210,17 +198,14 @@ class DocumentChecklistService extends BaseApiService {
      * Returns the blob plus the server-chosen filename for the caller to save.
      */
     async downloadAnnexure(tenderId: number, annexureIndex: number): Promise<{ blob: Blob; filename: string }> {
-        const response = await axiosInstance.get<Blob>(
-            `${this.basePath}/tender/${tenderId}/annexures/${annexureIndex}/download`,
-            { responseType: 'blob' },
-        );
-        const disposition = String(response.headers?.['content-disposition'] ?? '');
+        const response = await axiosInstance.get<Blob>(`${this.basePath}/tender/${tenderId}/annexures/${annexureIndex}/download`, { responseType: "blob" });
+        const disposition = String(response.headers?.["content-disposition"] ?? "");
         const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `tender${tenderId}_annexure-${annexureIndex + 1}.docx`;
         return { blob: response.data, filename };
     }
 
     async create(data: CreateDocumentChecklistDto): Promise<TenderDocumentChecklist> {
-        return this.post<TenderDocumentChecklist>('', data);
+        return this.post<TenderDocumentChecklist>("", data);
     }
 
     async update(data: UpdateDocumentChecklistDto): Promise<TenderDocumentChecklist> {
@@ -229,5 +214,4 @@ class DocumentChecklistService extends BaseApiService {
     }
 }
 
-export const documentChecklistService =
-    new DocumentChecklistService();
+export const documentChecklistService = new DocumentChecklistService();

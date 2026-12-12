@@ -118,7 +118,7 @@ const Master_Vendors_Edit = lazy(() => import("@/modules/master/vendor-master/Ve
 const Master_Vendors_View = lazy(() => import("@/modules/master/vendor-master/VendorViewPage"));
 
 //Circulars
-const Master_Circular = lazy(() => import("@/modules/master/circulars/CircularDashboardSection"))
+const Master_Circular = lazy(() => import("@/modules/master/circulars/CircularDashboardSection"));
 
 // ==================== ROUTES ====================
 export default function MasterRoutes() {
@@ -223,8 +223,6 @@ export default function MasterRoutes() {
                     }
                 />
             </Route>
-
-            
 
             {/* Items */}
             <Route path="items">
@@ -759,7 +757,6 @@ export default function MasterRoutes() {
                         </RouteWrapper>
                     }
                 />
-
             </Route>
         </Routes>
     );

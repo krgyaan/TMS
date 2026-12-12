@@ -14,10 +14,7 @@ export const amcProducts = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("amc_products_amc_id_foreign").on(table.amcId),
-        index("amc_products_item_id_foreign").on(table.itemId),
-    ]
+    table => [index("amc_products_amc_id_foreign").on(table.amcId), index("amc_products_item_id_foreign").on(table.itemId)]
 );
 
 export type AmcProduct = typeof amcProducts.$inferSelect;

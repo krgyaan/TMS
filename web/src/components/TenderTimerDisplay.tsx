@@ -4,16 +4,12 @@ import { useEffect, useState } from "react";
 
 interface TenderTimerDisplayProps {
     remainingSeconds: number;
-    status: 'NOT_STARTED' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'OVERDUE' | 'TIMER_NOT_FOUND' | 'STOPPED';
+    status: "NOT_STARTED" | "RUNNING" | "PAUSED" | "COMPLETED" | "OVERDUE" | "TIMER_NOT_FOUND" | "STOPPED";
     deadline?: Date | null;
 }
 
-export const TenderTimerDisplay = ({
-    remainingSeconds,
-    status,
-    deadline
-}: TenderTimerDisplayProps) => {
-    const isActiveTimer = status === 'RUNNING' || status === 'OVERDUE';
+export const TenderTimerDisplay = ({ remainingSeconds, status, deadline }: TenderTimerDisplayProps) => {
+    const isActiveTimer = status === "RUNNING" || status === "OVERDUE";
     const [displaySeconds, setDisplaySeconds] = useState(0);
     const [isOverdue, setIsOverdue] = useState(false);
 
@@ -23,7 +19,7 @@ export const TenderTimerDisplay = ({
         const hours = Math.floor(absSeconds / 3600);
         const minutes = Math.floor((absSeconds % 3600) / 60);
         const secs = absSeconds % 60;
-        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     };
 
     // Calculate time based on deadline
@@ -31,7 +27,7 @@ export const TenderTimerDisplay = ({
         if (!deadline) {
             return {
                 seconds: Math.abs(remainingSeconds),
-                overdue: remainingSeconds < 0
+                overdue: remainingSeconds < 0,
             };
         }
 
@@ -42,7 +38,7 @@ export const TenderTimerDisplay = ({
 
         return {
             seconds: Math.abs(seconds),
-            overdue: diff < 0
+            overdue: diff < 0,
         };
     };
 
@@ -75,31 +71,28 @@ export const TenderTimerDisplay = ({
         const colorClass = isPositive ? "text-emerald-400" : "text-destructive";
         const badgeVariant = isPositive ? "success" : "destructive";
 
-        if (status === 'TIMER_NOT_FOUND') {
+        if (status === "TIMER_NOT_FOUND") {
             return <span className="text-muted-foreground italic text-[10px]">Timer N/A</span>;
         }
 
         if (isActiveTimer) {
             return (
-                <Badge 
-                    variant="outline" 
-                    className={`${colorClass} font-mono border-current bg-transparent`}
-                >
+                <Badge variant="outline" className={`${colorClass} font-mono border-current bg-transparent`}>
                     {formatTime(displaySeconds)}
                 </Badge>
             );
         }
 
         switch (status) {
-            case 'COMPLETED':
-            case 'STOPPED':
+            case "COMPLETED":
+            case "STOPPED":
                 return (
                     <Badge variant={badgeVariant as any} className="font-mono">
                         <CheckCircle className="w-3 h-3 mr-1" />
                         {formatTime(displaySeconds)}
                     </Badge>
                 );
-            case 'PAUSED':
+            case "PAUSED":
                 return (
                     <Badge variant="secondary" className="font-mono">
                         <Clock className="w-3 h-3 mr-1" />

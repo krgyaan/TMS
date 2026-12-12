@@ -20,15 +20,8 @@ export class ItemCatalogService {
     async getCategories(): Promise<CatalogCategory[]> {
         try {
             const [templates, fields] = await Promise.all([
-                this.db
-                    .select()
-                    .from(itemTemplates)
-                    .where(eq(itemTemplates.isActive, true))
-                    .orderBy(asc(itemTemplates.sortOrder), asc(itemTemplates.id)),
-                this.db
-                    .select()
-                    .from(itemTemplateFields)
-                    .orderBy(asc(itemTemplateFields.sortOrder), asc(itemTemplateFields.id)),
+                this.db.select().from(itemTemplates).where(eq(itemTemplates.isActive, true)).orderBy(asc(itemTemplates.sortOrder), asc(itemTemplates.id)),
+                this.db.select().from(itemTemplateFields).orderBy(asc(itemTemplateFields.sortOrder), asc(itemTemplateFields.id)),
             ]);
 
             if (!templates.length) {
@@ -36,9 +29,7 @@ export class ItemCatalogService {
             }
             return buildCatalogFromRows(templates, fields).all;
         } catch (error) {
-            this.logger.warn(
-                `Falling back to built-in item catalog because DB catalog query failed: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            this.logger.warn(`Falling back to built-in item catalog because DB catalog query failed: ${error instanceof Error ? error.message : String(error)}`);
             return ITEM_CATALOG;
         }
     }

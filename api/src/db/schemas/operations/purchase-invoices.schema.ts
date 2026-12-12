@@ -18,13 +18,13 @@ export const purchaseInvoices = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => ([
+    table => [
         index("idx_pi_invoice_no").on(table.invoiceNo),
         index("idx_pi_project_id").on(table.projectId),
         index("idx_pi_category").on(table.category),
         index("idx_pi_purchase_order_id").on(table.purchaseOrderId),
         index("idx_pi_vendor_work_order_id").on(table.vendorWorkOrderId),
-    ])
+    ]
 );
 
 export type PurchaseInvoice = typeof purchaseInvoices.$inferSelect;

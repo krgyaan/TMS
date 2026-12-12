@@ -1,8 +1,8 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+    return twMerge(clsx(inputs));
 }
 
 /**
@@ -11,21 +11,24 @@ export function cn(...inputs: ClassValue[]) {
  * This handles both legacy single strings and modern JSON arrays.
  */
 export function parseFileArray(val: any): string[] {
-  if (!val) return [];
-  if (Array.isArray(val)) return val.filter(Boolean);
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    // Check if it's a JSON array
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-      } catch {
-        // Fallback to treat as plain string if JSON parse fails
-      }
+    if (!val) return [];
+    if (Array.isArray(val)) return val.filter(Boolean);
+    if (typeof val === "string") {
+        const trimmed = val.trim();
+        // Check if it's a JSON array
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) return parsed.filter(Boolean);
+            } catch {
+                // Fallback to treat as plain string if JSON parse fails
+            }
+        }
+        // Handle comma-separated or single path
+        return trimmed
+            .split(",")
+            .map(s => s.trim())
+            .filter(Boolean);
     }
-    // Handle comma-separated or single path
-    return trimmed.split(",").map(s => s.trim()).filter(Boolean);
-  }
-  return [];
+    return [];
 }

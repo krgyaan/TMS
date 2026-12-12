@@ -11,24 +11,24 @@ export function formatDateForInput(date: Date | string): string {
 const PO_UNIT_ALIASES: Record<string, string> = {
     "NOS.": "NOS",
     "NO.": "NOS",
-    "NOS": "NOS",
-    "NO": "NOS",
-    "PAIR": "PAIR",
-    "PAIRS": "PAIRS",
-    "LITRE": "LTR",
-    "LITER": "LTR",
-    "LTR": "LTR",
-    "MTR": "MTR",
-    "METER": "MTR",
-    "METRE": "MTR",
+    NOS: "NOS",
+    NO: "NOS",
+    PAIR: "PAIR",
+    PAIRS: "PAIRS",
+    LITRE: "LTR",
+    LITER: "LTR",
+    LTR: "LTR",
+    MTR: "MTR",
+    METER: "MTR",
+    METRE: "MTR",
     "SQ. MTR": "SQM",
     "SQ.MTR": "SQM",
-    "SQM": "SQM",
-    "RMTR": "RMTR",
-    "FT": "FT",
-    "KG": "KG",
-    "KGS": "KG",
-    "CAN": "CAN",
+    SQM: "SQM",
+    RMTR: "RMTR",
+    FT: "FT",
+    KG: "KG",
+    KGS: "KG",
+    CAN: "CAN",
 };
 
 export function toPoUnit(unit?: string | null): string {
@@ -38,12 +38,7 @@ export function toPoUnit(unit?: string | null): string {
     return PO_UNIT_ALIASES[normalized] ?? normalized;
 }
 
-export function mapFormToCreateDTO(
-    values: PurchaseOrderFormValues,
-    tenderId: number | null,
-    projectId?: number,
-    projectName?: string,
-): CreatePurchaseOrderDTO {
+export function mapFormToCreateDTO(values: PurchaseOrderFormValues, tenderId: number | null, projectId?: number, projectName?: string): CreatePurchaseOrderDTO {
     return {
         tenderId,
         projectId,
@@ -95,9 +90,7 @@ export function mapFormToCreateDTO(
     };
 }
 
-export function mapFormToUpdateDTO(
-    values: PurchaseOrderFormValues,
-): UpdatePurchaseOrderDTO {
+export function mapFormToUpdateDTO(values: PurchaseOrderFormValues): UpdatePurchaseOrderDTO {
     return {
         poType: values.poType,
         piAttachments: values.piAttachments?.length ? JSON.stringify(values.piAttachments) : undefined,

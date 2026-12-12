@@ -1,12 +1,12 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import RaScheduleFormPage from './components/RaScheduleFormPage';
-import { useTender } from '@/hooks/api/useTenders';
-import { useBidSubmissionByTender } from '@/hooks/api/useBidSubmissions';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { paths } from '@/app/routes/paths';
+import { useParams, useNavigate } from "react-router-dom";
+import RaScheduleFormPage from "./components/RaScheduleFormPage";
+import { useTender } from "@/hooks/api/useTenders";
+import { useBidSubmissionByTender } from "@/hooks/api/useBidSubmissions";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { paths } from "@/app/routes/paths";
 
 export default function RaSchedulePage() {
     const { tenderId } = useParams<{ tenderId: string }>();

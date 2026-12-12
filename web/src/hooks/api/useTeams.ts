@@ -69,9 +69,9 @@ export function useDeleteTeam() {
         mutationFn: (id: number) => teamService.deleteTeam(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: teamKeys.all });
-            toast.success('Team deleted successfully');
+            toast.success("Team deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

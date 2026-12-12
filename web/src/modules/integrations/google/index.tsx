@@ -87,12 +87,9 @@ const GoogleIntegration = () => {
             }
             setDisconnectingId(connectionId);
             try {
-                const response = await fetch(
-                    `${API_BASE}/integrations/google/connections/${connectionId}?userId=${userId}`,
-                    {
-                        method: "DELETE",
-                    },
-                );
+                const response = await fetch(`${API_BASE}/integrations/google/connections/${connectionId}?userId=${userId}`, {
+                    method: "DELETE",
+                });
                 if (!response.ok) {
                     const message = await response.text();
                     throw new Error(message || "Failed to disconnect Google account");
@@ -105,7 +102,7 @@ const GoogleIntegration = () => {
                 setDisconnectingId(null);
             }
         },
-        [canLoad, fetchConnections, userId],
+        [canLoad, fetchConnections, userId]
     );
 
     return (
@@ -114,8 +111,8 @@ const GoogleIntegration = () => {
                 <CardHeader>
                     <CardTitle>Google Workspace Integration</CardTitle>
                     <CardDescription>
-                        Link a Google account with Gmail, Drive, Docs and Sheets scopes using placeholder credentials. Replace the
-                        dummy user id and OAuth client details once real auth is available.
+                        Link a Google account with Gmail, Drive, Docs and Sheets scopes using placeholder credentials. Replace the dummy user id and OAuth client details once real
+                        auth is available.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -125,12 +122,10 @@ const GoogleIntegration = () => {
                             id="google-user-id"
                             type="number"
                             value={Number.isNaN(userId) ? "" : String(userId)}
-                            onChange={(event) => setUserId(Number(event.target.value))}
+                            onChange={event => setUserId(Number(event.target.value))}
                             min={1}
                         />
-                        <p className="text-sm text-muted-foreground">
-                            Temporary helper until the core auth flow exposes the signed-in user id.
-                        </p>
+                        <p className="text-sm text-muted-foreground">Temporary helper until the core auth flow exposes the signed-in user id.</p>
                     </div>
 
                     <div className="flex flex-wrap gap-3">
@@ -150,30 +145,17 @@ const GoogleIntegration = () => {
                             <p className="text-sm text-muted-foreground">No Google accounts linked yet.</p>
                         ) : (
                             <div className="space-y-3">
-                                {connections.map((connection) => (
-                                    <div
-                                        key={connection.id}
-                                        className="flex flex-col gap-2 rounded-md border border-border p-3 md:flex-row md:items-center md:justify-between"
-                                    >
+                                {connections.map(connection => (
+                                    <div key={connection.id} className="flex flex-col gap-2 rounded-md border border-border p-3 md:flex-row md:items-center md:justify-between">
                                         <div className="space-y-1">
-                                            <p className="font-medium">
-                                                {connection.providerEmail ?? `Google user ${connection.id}`}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                Scopes: {connection.scopes.length ? connection.scopes.join(", ") : "—"}
-                                            </p>
+                                            <p className="font-medium">{connection.providerEmail ?? `Google user ${connection.id}`}</p>
+                                            <p className="text-sm text-muted-foreground">Scopes: {connection.scopes.length ? connection.scopes.join(", ") : "—"}</p>
                                             <p className="text-xs text-muted-foreground">
                                                 Expires at: {connection.expiresAt ? new Date(connection.expiresAt).toLocaleString() : "n/a"}
                                             </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                Refresh token stored: {connection.hasRefreshToken ? "yes" : "no"}
-                                            </p>
+                                            <p className="text-xs text-muted-foreground">Refresh token stored: {connection.hasRefreshToken ? "yes" : "no"}</p>
                                         </div>
-                                        <Button
-                                            variant="outline"
-                                            onClick={() => handleDisconnect(connection.id)}
-                                            disabled={disconnectingId === connection.id}
-                                        >
+                                        <Button variant="outline" onClick={() => handleDisconnect(connection.id)} disabled={disconnectingId === connection.id}>
                                             {disconnectingId === connection.id ? "Disconnecting..." : "Disconnect"}
                                         </Button>
                                     </div>

@@ -43,13 +43,17 @@ const ProjectsListPage = () => {
         setPagination({ pageIndex: 0, pageSize: newPageSize });
     }, []);
 
-    const { data: apiResponse, isLoading, error } = useProjectMasters(
+    const {
+        data: apiResponse,
+        isLoading,
+        error,
+    } = useProjectMasters(
         {
             page: pagination.pageIndex + 1,
             limit: pagination.pageSize,
             search: debouncedSearch || undefined,
         },
-        { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort },
+        { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
     );
 
     const rows = apiResponse?.data ?? [];
@@ -68,7 +72,7 @@ const ProjectsListPage = () => {
                 icon: <Edit className="h-4 w-4" />,
             },
         ],
-        [navigate],
+        [navigate]
     );
 
     const colDefs = useMemo<ColDef<ProjectMasterListRow>[]>(
@@ -119,8 +123,7 @@ const ProjectsListPage = () => {
                 headerName: "PO Date",
                 flex: 1,
                 minWidth: 130,
-                cellRenderer: (params: { data?: ProjectMasterListRow }) =>
-                    params.data?.poDate ? formatDate(params.data.poDate) : "—",
+                cellRenderer: (params: { data?: ProjectMasterListRow }) => (params.data?.poDate ? formatDate(params.data.poDate) : "—"),
                 sortable: true,
                 filter: true,
             },
@@ -130,8 +133,7 @@ const ProjectsListPage = () => {
                 headerName: "SAP PO Date",
                 flex: 1,
                 minWidth: 130,
-                cellRenderer: (params: { data?: ProjectMasterListRow }) =>
-                    params.data?.sapPoDate ? formatDate(params.data.sapPoDate) : "—",
+                cellRenderer: (params: { data?: ProjectMasterListRow }) => (params.data?.sapPoDate ? formatDate(params.data.sapPoDate) : "—"),
                 sortable: true,
                 filter: true,
             },
@@ -144,7 +146,7 @@ const ProjectsListPage = () => {
                 width: 80,
             },
         ],
-        [actions],
+        [actions]
     );
 
     if (isLoading) {
@@ -177,9 +179,7 @@ const ProjectsListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load projects. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load projects. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -192,15 +192,10 @@ const ProjectsListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Projects</CardTitle>
-                        <CardDescription className="mt-2">
-                            Manage project master entries
-                        </CardDescription>
+                        <CardDescription className="mt-2">Manage project master entries</CardDescription>
                     </div>
                     {(isAdmin || isSuperUser) && (
-                        <Button
-                            onClick={() => navigate(paths.documentDashboard.projectsCreate)}
-                            className="bg-orange-500 hover:bg-orange-600"
-                        >
+                        <Button onClick={() => navigate(paths.documentDashboard.projectsCreate)} className="bg-orange-500 hover:bg-orange-600">
                             <Plus className="mr-2 h-4 w-4" />
                             Create Project
                         </Button>
@@ -211,22 +206,14 @@ const ProjectsListPage = () => {
                 <div className="flex items-center gap-4 px-6 pb-4">
                     <div className="relative flex-1 max-w-sm">
                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search..."
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            className="pl-8"
-                        />
+                        <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                     </div>
                 </div>
                 {rows.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileX2 className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No projects</p>
-                        <p className="text-sm mt-2">
-                            Create a project using the button above.
-                        </p>
+                        <p className="text-sm mt-2">Create a project using the button above.</p>
                     </div>
                 ) : (
                     <DataTable
@@ -248,8 +235,7 @@ const ProjectsListPage = () => {
                                 resizable: true,
                             },
                             onSortChanged: handleSortChanged,
-                            overlayNoRowsTemplate:
-                                '<span style="padding: 10px; text-align: center;">No projects found</span>',
+                            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No projects found</span>',
                         }}
                     />
                 )}

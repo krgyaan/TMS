@@ -15,13 +15,8 @@ const saleInvoiceKeys = {
  * Finalized or edited sale invoices change the invoiced quantity used by the
  * approved-PO material inventory shown in the Project Summary Sheet.
  */
-const invalidateSaleInvoiceInventory = (
-    queryClient: ReturnType<typeof useQueryClient>,
-    data: unknown,
-) => {
-    const projectId = Number(
-        (data as { projectId?: unknown } | null)?.projectId,
-    );
+const invalidateSaleInvoiceInventory = (queryClient: ReturnType<typeof useQueryClient>, data: unknown) => {
+    const projectId = Number((data as { projectId?: unknown } | null)?.projectId);
     if (Number.isFinite(projectId) && projectId > 0) {
         queryClient.invalidateQueries({
             queryKey: purchaseOrderKeys.projectInventory(projectId),
@@ -57,19 +52,8 @@ export const useAddWoAddress = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({
-            type,
-            woDetailId,
-            customerName,
-            address,
-            gst,
-        }: {
-            type: "billing" | "shipping";
-            woDetailId: number;
-            customerName: string;
-            address: string;
-            gst?: string;
-        }) => saleInvoiceApi.addWoAddress(type, { woDetailId, customerName, address, gst }),
+        mutationFn: ({ type, woDetailId, customerName, address, gst }: { type: "billing" | "shipping"; woDetailId: number; customerName: string; address: string; gst?: string }) =>
+            saleInvoiceApi.addWoAddress(type, { woDetailId, customerName, address, gst }),
         onSuccess: () => {
             // Refresh the WO billing data so the new address shows up in the picker.
             queryClient.invalidateQueries({ queryKey: ["sale-invoices", "wo-billing-data"] });
@@ -104,8 +88,7 @@ export const useUpdateSaleInvoiceStatus = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: number; status: string; invoiceDocPaths?: string[] }) =>
-            saleInvoiceApi.updateSaleInvoiceStatus(id, data),
+        mutationFn: ({ id, ...data }: { id: number; status: string; invoiceDocPaths?: string[] }) => saleInvoiceApi.updateSaleInvoiceStatus(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
             invalidateSaleInvoiceInventory(queryClient, data);
@@ -117,8 +100,7 @@ export const useUpdateSaleInvoice = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: number } & Record<string, any>) =>
-            saleInvoiceApi.updateSaleInvoice(id, data),
+        mutationFn: ({ id, ...data }: { id: number } & Record<string, any>) => saleInvoiceApi.updateSaleInvoice(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
             invalidateSaleInvoiceInventory(queryClient, data);
@@ -141,8 +123,7 @@ export const useUpdateSaleInvoiceBillingDetails = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: number; billingCustomerName: string; billingAddress: string; billingGst: string }) =>
-            saleInvoiceApi.updateBillingDetails(id, data),
+        mutationFn: ({ id, ...data }: { id: number; billingCustomerName: string; billingAddress: string; billingGst: string }) => saleInvoiceApi.updateBillingDetails(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
         },

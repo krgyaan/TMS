@@ -22,116 +22,110 @@ import type { SellerPersonOption } from "@/modules/operations/purchase-orders/he
  *    no email of its own
  */
 type SellerContactForm = {
-  sellerId: string;
-  // sellerEmail mirrors the picked person: vendor_organizations has no email
-  // column of its own, so the vendor's address is the contact's address.
-  sellerEmail: string;
-  vendorPersonId: string;
-  vendorContactPersonName: string;
-  vendorContactPersonPhone: string;
-  vendorContactPersonEmail: string;
+    sellerId: string;
+    // sellerEmail mirrors the picked person: vendor_organizations has no email
+    // column of its own, so the vendor's address is the contact's address.
+    sellerEmail: string;
+    vendorPersonId: string;
+    vendorContactPersonName: string;
+    vendorContactPersonPhone: string;
+    vendorContactPersonEmail: string;
 };
 
-export function useSellerContactPerson<
-  T extends SellerContactForm
->(form: UseFormReturn<T>, options?: { autoSelectFirstOnLoad?: boolean }) {
-  const sellerId = form.watch("sellerId" as never) as unknown as string | undefined;
-  const vendorPersonId = form.watch("vendorPersonId" as never) as unknown as string | undefined;
+export function useSellerContactPerson<T extends SellerContactForm>(form: UseFormReturn<T>, options?: { autoSelectFirstOnLoad?: boolean }) {
+    const sellerId = form.watch("sellerId" as never) as unknown as string | undefined;
+    const vendorPersonId = form.watch("vendorPersonId" as never) as unknown as string | undefined;
 
-  const orgId =
-    sellerId && sellerId !== "__create_new__" ? Number(sellerId) : undefined;
-  const { data: persons = [] } = useSellerPersons(orgId);
+    const orgId = sellerId && sellerId !== "__create_new__" ? Number(sellerId) : undefined;
+    const { data: persons = [] } = useSellerPersons(orgId);
 
-  // The last person this hook pushed into the fields. Distinguishes "user chose
-  // another person" (must refill) from "effect re-ran for another reason"
-  // (must not clobber edits).
-  const lastFilledIdRef = useRef<string | null>(null);
+    // The last person this hook pushed into the fields. Distinguishes "user chose
+    // another person" (must refill) from "effect re-ran for another reason"
+    // (must not clobber edits).
+    const lastFilledIdRef = useRef<string | null>(null);
 
-    const setField = (name: keyof SellerContactForm, value: string) =>
-    form.setValue(name as never, value as never);
+    const setField = (name: keyof SellerContactForm, value: string) => form.setValue(name as never, value as never);
 
-  // Seller changed -> the previous person no longer belongs to this org.
-  // The first value is only recorded, so an Edit form's form.reset (sellerId
-  // going from "" to a real id) is not wiped out.
-  const prevSellerRef = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const prev = prevSellerRef.current;
-    prevSellerRef.current = sellerId;
-    if (prev === undefined || !prev || prev === "__create_new__") return;
-    if (prev === sellerId) return;
+    // Seller changed -> the previous person no longer belongs to this org.
+    // The first value is only recorded, so an Edit form's form.reset (sellerId
+    // going from "" to a real id) is not wiped out.
+    const prevSellerRef = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        const prev = prevSellerRef.current;
+        prevSellerRef.current = sellerId;
+        if (prev === undefined || !prev || prev === "__create_new__") return;
+        if (prev === sellerId) return;
 
-    lastFilledIdRef.current = null;
-    setField("vendorPersonId", "");
-    setField("vendorContactPersonName", "");
-    setField("vendorContactPersonPhone", "");
-    setField("vendorContactPersonEmail", "");
-    setField("sellerEmail", "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sellerId]);
+        lastFilledIdRef.current = null;
+        setField("vendorPersonId", "");
+        setField("vendorContactPersonName", "");
+        setField("vendorContactPersonPhone", "");
+        setField("vendorContactPersonEmail", "");
+        setField("sellerEmail", "");
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sellerId]);
 
-  const fillFrom = (person: SellerPersonOption) => {
-    lastFilledIdRef.current = String(person.id);
-    setField("vendorContactPersonName", person.name || "");
-    setField("vendorContactPersonPhone", person.mobile || "");
-    setField("vendorContactPersonEmail", person.email || "");
-    setField("sellerEmail", person.email || "");
-  };
+    const fillFrom = (person: SellerPersonOption) => {
+        lastFilledIdRef.current = String(person.id);
+        setField("vendorContactPersonName", person.name || "");
+        setField("vendorContactPersonPhone", person.mobile || "");
+        setField("vendorContactPersonEmail", person.email || "");
+        setField("sellerEmail", person.email || "");
+    };
 
-  useEffect(() => {
-    if (!orgId) return;
+    useEffect(() => {
+        if (!orgId) return;
 
-    if (vendorPersonId) {
-      const chosen = persons.find((p) => String(p.id) === vendorPersonId);
-      if (chosen) {
-        if (lastFilledIdRef.current !== vendorPersonId) fillFrom(chosen);
-        return;
-      }
-      // Persons still loading: keep the saved id instead of dropping it.
-      if (persons.length === 0) return;
-      // Person no longer exists in vendor master for this org.
-      setField("vendorPersonId", "");
-      lastFilledIdRef.current = null;
-    }
+        if (vendorPersonId) {
+            const chosen = persons.find(p => String(p.id) === vendorPersonId);
+            if (chosen) {
+                if (lastFilledIdRef.current !== vendorPersonId) fillFrom(chosen);
+                return;
+            }
+            // Persons still loading: keep the saved id instead of dropping it.
+            if (persons.length === 0) return;
+            // Person no longer exists in vendor master for this org.
+            setField("vendorPersonId", "");
+            lastFilledIdRef.current = null;
+        }
 
-    if (persons.length === 0) return;
+        if (persons.length === 0) return;
 
-    const current = form.getValues();
-    const savedName = current.vendorContactPersonName || "";
-    const savedEmail = current.vendorContactPersonEmail || "";
+        const current = form.getValues();
+        const savedName = current.vendorContactPersonName || "";
+        const savedEmail = current.vendorContactPersonEmail || "";
 
-    // Re-attach an already-saved contact (Edit) to its person before selecting.
-    if (savedName || savedEmail) {
-      const match = persons.find(
-        (p) =>
-          (!!savedEmail &&
-            !!p.email &&
-            p.email.toLowerCase() === savedEmail.toLowerCase()) ||
-          (!!savedName && !!p.name && p.name.toLowerCase() === savedName.toLowerCase())
-      );
-      if (match) {
-        lastFilledIdRef.current = String(match.id);
-        setField("vendorPersonId", String(match.id));
-        return;
-      }
-      // Typed manually or the person was deleted from vendor master: keep what
-      // is on the document rather than overwriting it.
-      return;
-    }
+        // Re-attach an already-saved contact (Edit) to its person before selecting.
+        if (savedName || savedEmail) {
+            const match = persons.find(
+                p =>
+                    (!!savedEmail && !!p.email && p.email.toLowerCase() === savedEmail.toLowerCase()) ||
+                    (!!savedName && !!p.name && p.name.toLowerCase() === savedName.toLowerCase())
+            );
+            if (match) {
+                lastFilledIdRef.current = String(match.id);
+                setField("vendorPersonId", String(match.id));
+                return;
+            }
+            // Typed manually or the person was deleted from vendor master: keep what
+            // is on the document rather than overwriting it.
+            return;
+        }
 
-    // Contact selection is explicit; only auto-select when a caller opts in.
-    if (options?.autoSelectFirstOnLoad !== true) return;
+        // Contact selection is explicit; only auto-select when a caller opts in.
+        if (options?.autoSelectFirstOnLoad !== true) return;
 
-    const first = persons[0];
-    setField("vendorPersonId", String(first.id));
-    fillFrom(first);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId, persons, vendorPersonId]);
+        const first = persons[0];
+        setField("vendorPersonId", String(first.id));
+        fillFrom(first);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [orgId, persons, vendorPersonId]);
 
-  // Edit pages call this after form.reset so the hydrated person is treated as
-  // already applied: the effect must not overwrite the saved contact snapshot.
-  const seedInitialSelection = useCallback((personId?: string | number | null) => {
-    lastFilledIdRef.current = personId ? String(personId) : null;
-  }, []);
+    // Edit pages call this after form.reset so the hydrated person is treated as
+    // already applied: the effect must not overwrite the saved contact snapshot.
+    const seedInitialSelection = useCallback((personId?: string | number | null) => {
+        lastFilledIdRef.current = personId ? String(personId) : null;
+    }, []);
 
-  return { sellerOrgId: orgId, sellerPersons: persons, seedInitialSelection };
+    return { sellerOrgId: orgId, sellerPersons: persons, seedInitialSelection };
 }

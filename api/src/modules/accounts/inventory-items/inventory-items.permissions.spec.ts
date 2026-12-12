@@ -4,8 +4,7 @@ import { AccountsInventoryItemsController } from "./inventory-items.controller";
 import { OperationsInventoryItemsController } from "./operations-inventory-items.controller";
 import { SettingsInventoryItemsController } from "./settings-inventory-items.controller";
 
-const methodPermission = (controller: Function, method: string) =>
-    Reflect.getMetadata(PERMISSIONS_KEY, controller.prototype[method as keyof typeof controller.prototype]);
+const methodPermission = (controller: Function, method: string) => Reflect.getMetadata(PERMISSIONS_KEY, controller.prototype[method as keyof typeof controller.prototype]);
 
 describe("Item Master API permission separation", () => {
     it.each([
@@ -25,8 +24,13 @@ describe("Item Master API permission separation", () => {
     });
 
     it.each([
-        ["list", "read"], ["catalog", "read"], ["conversionOptions", "read"], ["get", "read"],
-        ["create", "create"], ["update", "update"], ["delete", "delete"],
+        ["list", "read"],
+        ["catalog", "read"],
+        ["conversionOptions", "read"],
+        ["get", "read"],
+        ["create", "create"],
+        ["update", "update"],
+        ["delete", "delete"],
     ])("protects Settings %s with master.item-master:%s", (method, action) => {
         expect(methodPermission(SettingsInventoryItemsController, method)).toEqual([{ module: "master.item-master", action }]);
     });

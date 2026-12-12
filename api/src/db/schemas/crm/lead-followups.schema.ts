@@ -1,45 +1,23 @@
-import {
-    pgTable,
-    bigint,
-    text,
-    json,
-    timestamp,
-    varchar,
-    pgEnum,
-} from "drizzle-orm/pg-core";
+import { pgTable, bigint, text, json, timestamp, varchar, pgEnum } from "drizzle-orm/pg-core";
 import { leads } from "./leads.schema";
 import { happyCalling } from "./happy-calling.schema";
 import { leadEnquiries } from "./lead-enquiries.schema";
 import { users } from "../auth/users.schema";
 
-export const followupTypeEnum = pgEnum('followup_type', [
-    'mail',
-    'call',
-    'visit',
-    'letter',
-    'whatsapp',
-]);
+export const followupTypeEnum = pgEnum("followup_type", ["mail", "call", "visit", "letter", "whatsapp"]);
 
-export const mailFrequencyEnum = pgEnum('mail_frequency', [
-    'daily',
-    'weekly',
-    'monthly',
-    'custom',
-]);
+export const mailFrequencyEnum = pgEnum("mail_frequency", ["daily", "weekly", "monthly", "custom"]);
 
 export const leadFollowups = pgTable("lead_followups", {
     id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
 
-    leadId: bigint("lead_id", { mode: "number" })
-        .references(() => leads.id, { onDelete: "cascade" }),
+    leadId: bigint("lead_id", { mode: "number" }).references(() => leads.id, { onDelete: "cascade" }),
 
-    happyCallingId: bigint("happy_calling_id", { mode: "number" })
-        .references(() => happyCalling.id, { onDelete: "cascade" }),
+    happyCallingId: bigint("happy_calling_id", { mode: "number" }).references(() => happyCalling.id, { onDelete: "cascade" }),
 
-    enquiryId: bigint("enquiry_id", { mode: "number" })
-        .references(() => leadEnquiries.id, { onDelete: "cascade" }),
+    enquiryId: bigint("enquiry_id", { mode: "number" }).references(() => leadEnquiries.id, { onDelete: "cascade" }),
 
-    sourceType: varchar("source_type", { length: 50 }).notNull().default('lead'),
+    sourceType: varchar("source_type", { length: 50 }).notNull().default("lead"),
 
     type: followupTypeEnum("type").notNull(),
 
@@ -69,21 +47,16 @@ export const leadFollowups = pgTable("lead_followups", {
     courierId: bigint("courier_id", { mode: "number" }),
 
     // ── Status / stop (recurring follow-up turn-off) ───────────────────
-    status: varchar("status", { length: 50 }).notNull().default('active'),
+    status: varchar("status", { length: 50 }).notNull().default("active"),
     stopReason: varchar("stop_reason", { length: 255 }),
     stoppedAt: timestamp("stopped_at", { withTimezone: true }),
 
     // ── Metadata ──────────────────────────────────────────────────────
-    createdBy: bigint("created_by", { mode: "number" })
-        .references(() => users.id, { onDelete: "set null" }),
+    createdBy: bigint("created_by", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
 
-    createdAt: timestamp("created_at", { withTimezone: true })
-        .defaultNow()
-        .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-        .defaultNow()
-        .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export type LeadFollowup = typeof leadFollowups.$inferSelect;

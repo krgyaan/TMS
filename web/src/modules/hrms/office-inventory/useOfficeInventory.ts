@@ -138,8 +138,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateItem = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeInventoryItemPayload> }) =>
-            officeInventoryApi.updateItem(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeInventoryItemPayload> }) => officeInventoryApi.updateItem(id, data),
         onSuccess: () => {
             toast.success("Item updated");
             invalidateAll();
@@ -157,8 +156,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const createPurchase = useMutation({
-        mutationFn: (payload: OfficeInventoryPurchasePayload) =>
-            officeInventoryApi.createPurchase(payload),
+        mutationFn: (payload: OfficeInventoryPurchasePayload) => officeInventoryApi.createPurchase(payload),
         onSuccess: () => {
             toast.success("Purchase logged");
             invalidateAll();
@@ -167,8 +165,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updatePurchase = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeInventoryPurchasePayload> }) =>
-            officeInventoryApi.updatePurchase(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeInventoryPurchasePayload> }) => officeInventoryApi.updatePurchase(id, data),
         onSuccess: () => {
             toast.success("Purchase updated");
             invalidateAll();
@@ -186,8 +183,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const createConsumption = useMutation({
-        mutationFn: (payload: OfficeInventoryConsumptionPayload) =>
-            officeInventoryApi.createConsumption(payload),
+        mutationFn: (payload: OfficeInventoryConsumptionPayload) => officeInventoryApi.createConsumption(payload),
         onSuccess: () => {
             toast.success("Consumption logged");
             invalidateAll();
@@ -196,13 +192,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateConsumption = useMutation({
-        mutationFn: ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: Partial<OfficeInventoryConsumptionPayload>;
-        }) => officeInventoryApi.updateConsumption(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeInventoryConsumptionPayload> }) => officeInventoryApi.updateConsumption(id, data),
         onSuccess: () => {
             toast.success("Consumption updated");
             invalidateAll();
@@ -229,8 +219,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateEquipment = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeEquipmentPayload> }) =>
-            officeInventoryApi.updateEquipment(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeEquipmentPayload> }) => officeInventoryApi.updateEquipment(id, data),
         onSuccess: () => {
             toast.success("Equipment updated");
             invalidateAll();
@@ -248,8 +237,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const createEquipmentLog = useMutation({
-        mutationFn: (payload: OfficeEquipmentLogPayload) =>
-            officeInventoryApi.createEquipmentLog(payload),
+        mutationFn: (payload: OfficeEquipmentLogPayload) => officeInventoryApi.createEquipmentLog(payload),
         onSuccess: () => {
             toast.success("Equipment movement logged");
             invalidateAll();
@@ -258,8 +246,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateEquipmentLog = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeEquipmentLogPayload> }) =>
-            officeInventoryApi.updateEquipmentLog(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeEquipmentLogPayload> }) => officeInventoryApi.updateEquipmentLog(id, data),
         onSuccess: () => {
             toast.success("Equipment movement updated");
             invalidateAll();
@@ -286,8 +273,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateAppliance = useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeAppliancePayload> }) =>
-            officeInventoryApi.updateAppliance(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeAppliancePayload> }) => officeInventoryApi.updateAppliance(id, data),
         onSuccess: () => {
             toast.success("Appliance updated");
             invalidateAll();
@@ -305,8 +291,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const createApplianceService = useMutation({
-        mutationFn: (payload: OfficeApplianceServicePayload) =>
-            officeInventoryApi.createApplianceService(payload),
+        mutationFn: (payload: OfficeApplianceServicePayload) => officeInventoryApi.createApplianceService(payload),
         onSuccess: () => {
             toast.success("Service visit logged");
             invalidateAll();
@@ -315,13 +300,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateApplianceService = useMutation({
-        mutationFn: ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: Partial<OfficeApplianceServicePayload>;
-        }) => officeInventoryApi.updateApplianceService(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeApplianceServicePayload> }) => officeInventoryApi.updateApplianceService(id, data),
         onSuccess: () => {
             toast.success("Service visit updated");
             invalidateAll();
@@ -339,8 +318,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const createApplianceCleaning = useMutation({
-        mutationFn: (payload: OfficeApplianceCleaningPayload) =>
-            officeInventoryApi.createApplianceCleaning(payload),
+        mutationFn: (payload: OfficeApplianceCleaningPayload) => officeInventoryApi.createApplianceCleaning(payload),
         onSuccess: () => {
             toast.success("Cleaning logged");
             invalidateAll();
@@ -349,13 +327,7 @@ export function useOfficeInventoryMutations() {
     });
 
     const updateApplianceCleaning = useMutation({
-        mutationFn: ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: Partial<OfficeApplianceCleaningPayload>;
-        }) => officeInventoryApi.updateApplianceCleaning(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<OfficeApplianceCleaningPayload> }) => officeInventoryApi.updateApplianceCleaning(id, data),
         onSuccess: () => {
             toast.success("Cleaning log updated");
             invalidateAll();

@@ -1,12 +1,12 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { Receipt, Eye } from 'lucide-react';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
-import { fileUploadService } from '@/services/api/file-upload.service';
-import { paymentRequestsService } from '@/services/api/payment-requests.service';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { Receipt, Eye } from "lucide-react";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
+import { fileUploadService } from "@/services/api/file-upload.service";
+import { paymentRequestsService } from "@/services/api/payment-requests.service";
 
 interface ChequeViewProps {
     data: any;
@@ -27,14 +27,17 @@ const FileLink = ({ file, instrumentId }: { file?: string; instrumentId?: number
                     className="flex items-center gap-1 text-primary hover:underline"
                 >
                     <Eye className="h-4 w-4" />
-                    {'View'}
+                    {"View"}
                 </a>
             </div>
         );
     }
 
-    const values = file.split(',').map((value) => value.trim()).filter(Boolean);
-    const filePaths = values.filter((value) => value.includes('/'));
+    const values = file
+        .split(",")
+        .map(value => value.trim())
+        .filter(Boolean);
+    const filePaths = values.filter(value => value.includes("/"));
 
     if (filePaths.length === 0) {
         return <span className="text-sm">{file}</span>;
@@ -51,18 +54,14 @@ const FileLink = ({ file, instrumentId }: { file?: string; instrumentId?: number
                     className="flex items-center gap-1 text-primary hover:underline"
                 >
                     <Eye className="h-4 w-4" />
-                    {filePaths.length > 1 ? `View ${index + 1}` : 'View'}
+                    {filePaths.length > 1 ? `View ${index + 1}` : "View"}
                 </a>
             ))}
         </div>
     );
 };
 
-export function ChequeView({
-    data,
-    isLoading = false,
-    className = '',
-}: ChequeViewProps) {
+export function ChequeView({ data, isLoading = false, className = "" }: ChequeViewProps) {
     if (isLoading) {
         return (
             <Card className={className}>
@@ -84,206 +83,150 @@ export function ChequeView({
         return null;
     }
 
-    const isDdCreated = (linkedDdStatus?: string | null): boolean =>
-        !!linkedDdStatus && linkedDdStatus !== 'PENDING' && linkedDdStatus !== 'ACCOUNTS_FORM_REJECTED';
+    const isDdCreated = (linkedDdStatus?: string | null): boolean => !!linkedDdStatus && linkedDdStatus !== "PENDING" && linkedDdStatus !== "ACCOUNTS_FORM_REJECTED";
 
     const getExpiryStatus = (dueDate: string | null, chequeReason: string | null, linkedDdStatus?: string | null): string | null => {
-        if (chequeReason === 'DD') return isDdCreated(linkedDdStatus) ? 'DD Created' : 'DD Requested';
-        if (chequeReason === 'FDR') return 'FDR Created';
-        if (!dueDate) return 'No date';
+        if (chequeReason === "DD") return isDdCreated(linkedDdStatus) ? "DD Created" : "DD Requested";
+        if (chequeReason === "FDR") return "FDR Created";
+        if (!dueDate) return "No date";
         const expiryDate = new Date(new Date(dueDate).getTime() + 3 * 30 * 24 * 60 * 60 * 1000);
-        return expiryDate < new Date() ? 'Expired' : 'Valid';
+        return expiryDate < new Date() ? "Expired" : "Valid";
     };
 
     const expiryStatus = getExpiryStatus(data.dueDate || data.chequeDate, data.chequeReason, data.linkedDdStatus);
 
     const getChequeStatus = (status: string | null): string => {
-        if (status === 'ACCOUNTS_FORM_ACCEPTED') {
-            return 'Cheque Created';
+        if (status === "ACCOUNTS_FORM_ACCEPTED") {
+            return "Cheque Created";
         }
         const map: Record<string, string> = {
-            PENDING: 'Pending',
-            ACCOUNTS_FORM_REJECTED: 'Cheque Rejected',
-            FOLLOWUP_INITIATED: 'Followup Initiated',
-            STOP_REQUESTED: 'Cheque Stopped via Bank',
-            DEPOSITED_IN_BANK: 'Deposited in Bank',
-            PAID_VIA_BANK_TRANSFER: 'Paid via Bank Transfer',
-            CANCELLED_TORN: 'Returned/Cancelled/Torn by Party',
+            PENDING: "Pending",
+            ACCOUNTS_FORM_REJECTED: "Cheque Rejected",
+            FOLLOWUP_INITIATED: "Followup Initiated",
+            STOP_REQUESTED: "Cheque Stopped via Bank",
+            DEPOSITED_IN_BANK: "Deposited in Bank",
+            PAID_VIA_BANK_TRANSFER: "Paid via Bank Transfer",
+            CANCELLED_TORN: "Returned/Cancelled/Torn by Party",
         };
-        return map[status as string] || status || 'Pending';
+        return map[status as string] || status || "Pending";
     };
 
     return (
         <Card className={className}>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Receipt className="h-5 w-5" />
-                        Cheque Details
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableBody>
-                            {/* Basic Information */}
-                            <TableRow className="bg-muted/50">
-                                <TableCell colSpan={4} className="font-semibold text-sm">
-                                    Basic Information
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Tender Number
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold">
-                                    {data.tenderNo}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Tender Name
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold">
-                                    {data.tenderName}
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Requested By
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {data.requestedByName || '—'}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Requested Date
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {formatDateTime(data.requestCreatedAt)}
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Cheque in Favour of
-                                </TableCell>
-                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
-                                    {data.payeeName || data.favouring || '—'}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Amount
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold">
-                                    {data.amount ? formatINR(Number(data.amount)) : '—'}
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Status
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    <Badge variant="outline">{getChequeStatus(data.status || data.chequeStatus)}</Badge>
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Purpose
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {data.chequeReason || data.purpose || data.requestPurpose || '—'}
-                                </TableCell>
-                            </TableRow>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Receipt className="h-5 w-5" />
+                    Cheque Details
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableBody>
+                        {/* Basic Information */}
+                        <TableRow className="bg-muted/50">
+                            <TableCell colSpan={4} className="font-semibold text-sm">
+                                Basic Information
+                            </TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Number</TableCell>
+                            <TableCell className="text-sm font-semibold">{data.tenderNo}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Name</TableCell>
+                            <TableCell className="text-sm font-semibold">{data.tenderName}</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Requested By</TableCell>
+                            <TableCell className="text-sm">{data.requestedByName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Requested Date</TableCell>
+                            <TableCell className="text-sm">{formatDateTime(data.requestCreatedAt)}</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Cheque in Favour of</TableCell>
+                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{data.payeeName || data.favouring || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Amount</TableCell>
+                            <TableCell className="text-sm font-semibold">{data.amount ? formatINR(Number(data.amount)) : "—"}</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
+                            <TableCell className="text-sm">
+                                <Badge variant="outline">{getChequeStatus(data.status || data.chequeStatus)}</Badge>
+                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Purpose</TableCell>
+                            <TableCell className="text-sm">{data.chequeReason || data.purpose || data.requestPurpose || "—"}</TableCell>
+                        </TableRow>
 
-                            {/* Cheque Details */}
-                            <TableRow className="bg-muted/50">
-                                <TableCell colSpan={4} className="font-semibold text-sm">
-                                    Cheque Details
-                                </TableCell>
-                            </TableRow>
+                        {/* Cheque Details */}
+                        <TableRow className="bg-muted/50">
+                            <TableCell colSpan={4} className="font-semibold text-sm">
+                                Cheque Details
+                            </TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Cheque No</TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{data.chequeNo || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Cheque Date</TableCell>
+                            <TableCell className="text-sm w-1/4">{data.chequeDate ? formatDate(data.chequeDate) : "—"}</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Account to be debited from</TableCell>
+                            <TableCell className="text-sm">{data.bankName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Cheque Needed In</TableCell>
+                            <TableCell className="text-sm">{data.chequeNeeds || "—"} Hours</TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">Expiry Status</TableCell>
+                            <TableCell className="text-sm">
+                                {expiryStatus === "No date" ? (
+                                    <Badge variant="secondary">No date</Badge>
+                                ) : expiryStatus === "Expired" ? (
+                                    <Badge variant="destructive">Expired</Badge>
+                                ) : expiryStatus ? (
+                                    <Badge variant="default">{expiryStatus}</Badge>
+                                ) : (
+                                    "—"
+                                )}
+                            </TableCell>
+                            <TableCell colSpan={2} />
+                        </TableRow>
+                        {data.generatedPdf && (
                             <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                    Cheque No
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold w-1/4">
-                                    {data.chequeNo || '—'}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                    Cheque Date
-                                </TableCell>
-                                <TableCell className="text-sm w-1/4">
-                                    {data.chequeDate ? formatDate(data.chequeDate) : '—'}
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Account to be debited from
-                                </TableCell>
+                                <TableCell className="text-sm font-medium text-muted-foreground">Receiving PDF</TableCell>
                                 <TableCell className="text-sm">
-                                    {data.bankName || '—'}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Cheque Needed In
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {data.chequeNeeds || '—'} Hours
-                                </TableCell>
-                            </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Expiry Status
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {expiryStatus === 'No date' ? (
-                                        <Badge variant="secondary">No date</Badge>
-                                    ) : expiryStatus === 'Expired' ? (
-                                        <Badge variant="destructive">Expired</Badge>
-                                    ) : expiryStatus ? (
-                                        <Badge variant="default">{expiryStatus}</Badge>
-                                    ) : '—'}
+                                    <FileLink file={data.generatedPdf} instrumentId={data.instrumentId ?? data.id} />
                                 </TableCell>
                                 <TableCell colSpan={2} />
                             </TableRow>
-                            {data.generatedPdf && (
-                                <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Receiving PDF
+                        )}
+
+                        {/* Handover/Confirmation Details */}
+                        {(data.handover || data.confirmation || data.reference) && (
+                            <>
+                                <TableRow className="bg-muted/50">
+                                    <TableCell colSpan={4} className="font-semibold text-sm">
+                                        Handover/Confirmation Details
                                     </TableCell>
-                                    <TableCell className="text-sm">
-                                        <FileLink file={data.generatedPdf} instrumentId={data.instrumentId ?? data.id} />
-                                    </TableCell>
-                                    <TableCell colSpan={2} />
                                 </TableRow>
-                            )}
-
-                            {/* Handover/Confirmation Details */}
-                            {(data.handover || data.confirmation || data.reference) && (
-                                <>
-                                    <TableRow className="bg-muted/50">
-                                        <TableCell colSpan={4} className="font-semibold text-sm">
-                                            Handover/Confirmation Details
-                                        </TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Receiving of the cheque handed over
-                                        </TableCell>
-                                        <TableCell className="text-sm">
-                                            <FileLink file={data.handover} />
-                                        </TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Positive pay confirmation copy
-                                        </TableCell>
-                                        <TableCell className="text-sm">
-                                            <FileLink file={data.confirmation} />
-                                        </TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Soft copy of Cheque
-                                        </TableCell>
-                                        <TableCell className="text-sm">
-                                            <FileLink file={data.chequeImagePath} />
-                                        </TableCell>
-                                    </TableRow>
-                                </>
-                            )}
-
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        );
-    }
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Receiving of the cheque handed over</TableCell>
+                                    <TableCell className="text-sm">
+                                        <FileLink file={data.handover} />
+                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Positive pay confirmation copy</TableCell>
+                                    <TableCell className="text-sm">
+                                        <FileLink file={data.confirmation} />
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Soft copy of Cheque</TableCell>
+                                    <TableCell className="text-sm">
+                                        <FileLink file={data.chequeImagePath} />
+                                    </TableCell>
+                                </TableRow>
+                            </>
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
+    );
+}

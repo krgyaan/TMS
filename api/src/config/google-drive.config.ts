@@ -1,5 +1,5 @@
-import { registerAs } from '@nestjs/config';
-import { z } from 'zod';
+import { registerAs } from "@nestjs/config";
+import { z } from "zod";
 
 export type TeamDriveConfig = {
     teamId: number;
@@ -25,33 +25,30 @@ const googleDriveEnvSchema = z.object({
     GOOGLE_TEMPLATE_TEAM_7: z.string().optional(),
 });
 
-export default registerAs('googleDrive', (): GoogleDriveConfig => {
+export default registerAs("googleDrive", (): GoogleDriveConfig => {
     const env = googleDriveEnvSchema.parse(process.env);
 
     return {
         teams: {
             1: {
                 teamId: 1,
-                teamName: 'AC',
+                teamName: "AC",
                 folderId: env.GOOGLE_DRIVE_FOLDER_TEAM_1 || null,
                 templateId: env.GOOGLE_TEMPLATE_TEAM_1 || null,
             },
             2: {
                 teamId: 2,
-                teamName: 'DC',
+                teamName: "DC",
                 folderId: env.GOOGLE_DRIVE_FOLDER_TEAM_2 || null,
                 templateId: env.GOOGLE_TEMPLATE_TEAM_2 || null,
             },
             7: {
                 teamId: 7,
-                teamName: 'Private',
+                teamName: "Private",
                 folderId: env.GOOGLE_DRIVE_FOLDER_TEAM_7 || null,
                 templateId: env.GOOGLE_TEMPLATE_TEAM_7 || null,
             },
         },
-        requiredScopes: [
-            'https://www.googleapis.com/auth/drive.file',
-            'https://www.googleapis.com/auth/spreadsheets',
-        ],
+        requiredScopes: ["https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/spreadsheets"],
     };
 });

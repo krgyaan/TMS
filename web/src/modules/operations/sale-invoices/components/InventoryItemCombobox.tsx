@@ -21,7 +21,7 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
         if (!q) return items;
-        return items.filter((i) => i.description.toLowerCase().includes(q) || (i.poNumber || "").toLowerCase().includes(q));
+        return items.filter(i => i.description.toLowerCase().includes(q) || (i.poNumber || "").toLowerCase().includes(q));
     }, [items, query]);
 
     useEffect(() => {
@@ -46,14 +46,14 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
                         autoFocus
                         placeholder="Search by item or PO number..."
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        onKeyDown={(e) => e.stopPropagation()}
+                        onChange={e => setQuery(e.target.value)}
+                        onKeyDown={e => e.stopPropagation()}
                         className="h-8"
                     />
                 </div>
                 <div className="max-h-64 overflow-y-auto py-1">
                     {filtered.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">No results</div>}
-                    {filtered.map((item) => (
+                    {filtered.map(item => (
                         <DropdownMenuItem
                             key={item.id}
                             className="items-start whitespace-normal px-3 py-2.5"
@@ -64,9 +64,7 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
                             }}
                         >
                             <div className="min-w-0 flex-1">
-                                <span className="block text-sm leading-snug break-words [overflow-wrap:anywhere]">
-                                    {item.description}
-                                </span>
+                                <span className="block text-sm leading-snug break-words [overflow-wrap:anywhere]">{item.description}</span>
                                 <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                     <Badge variant="outline" className="font-mono text-[10px]">
                                         {item.poNumber}

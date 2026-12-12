@@ -7,14 +7,7 @@ import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas/auth/users.schema";
 import { couriers } from "@/db/schemas/shared/couriers.schema";
-import type {
-    CourierDashboardQuery,
-    CreateCourierDto,
-    CreateDispatchInput,
-    DispatchCourierDto,
-    UpdateCourierInput,
-    UpdateCourierStatusInput,
-} from "@/modules/courier/dto";
+import type { CourierDashboardQuery, CreateCourierDto, CreateDispatchInput, DispatchCourierDto, UpdateCourierInput, UpdateCourierStatusInput } from "@/modules/courier/dto";
 import { MailerService } from "@/mailer/mailer.service";
 import { GoogleService, type GoogleConnection } from "@/modules/integrations/google/google.service";
 import { OAuthTokenService } from "@/modules/integrations/oauth-token.service";
@@ -61,7 +54,7 @@ export class CourierService {
 
         private readonly mailAudience: MailAudienceService,
         private readonly configService: ConfigService,
-        private readonly oauthTokenService: OAuthTokenService,
+        private readonly oauthTokenService: OAuthTokenService
     ) {}
 
     private getMailboxUserId(): number {
@@ -102,10 +95,7 @@ export class CourierService {
     private async resolveCourierMailContext(empFromId: number, creatorId: number) {
         const mailboxUserId = this.getMailboxUserId();
 
-        const [requester, mailbox] = await Promise.all([
-            this.mailAudience.getActiveUserById(empFromId),
-            this.mailAudience.getActiveUserById(mailboxUserId),
-        ]);
+        const [requester, mailbox] = await Promise.all([this.mailAudience.getActiveUserById(empFromId), this.mailAudience.getActiveUserById(mailboxUserId)]);
 
         let teamId = requester?.primaryTeamId ?? requester?.team ?? null;
 
@@ -114,9 +104,7 @@ export class CourierService {
             teamId = creator?.primaryTeamId ?? creator?.team ?? null;
         }
 
-        let ccUsers = teamId !== null
-            ? await this.mailAudience.getActiveUsersByRoleNames(["Admin", "Coordinator"], teamId)
-            : [];
+        let ccUsers = teamId !== null ? await this.mailAudience.getActiveUsersByRoleNames(["Admin", "Coordinator"], teamId) : [];
 
         if (ccUsers.length === 0) {
             ccUsers = await this.mailAudience.getActiveUsersByRoleNames(["Admin", "Coordinator"]);
@@ -126,11 +114,7 @@ export class CourierService {
         if (mailbox?.email) excludedEmails.add(mailbox.email);
         if (requester?.email) excludedEmails.add(requester.email);
 
-        const ccEmails = [...new Set(
-            ccUsers
-                .map(user => user.email)
-                .filter(email => Boolean(email) && !excludedEmails.has(email))
-        )];
+        const ccEmails = [...new Set(ccUsers.map(user => user.email).filter(email => Boolean(email) && !excludedEmails.has(email)))];
 
         if (ccEmails.length === 0) {
             this.logger.warn("No active admin/coordinator CC recipients resolved for courier mail", {
@@ -362,10 +346,7 @@ export class CourierService {
 
         const data = rows.map(({ empFromUserName, empFromUserEmail, ...row }) => ({
             ...row,
-            empFromUser:
-                empFromUserName || empFromUserEmail
-                    ? { id: row.empFrom, name: empFromUserName ?? "", email: empFromUserEmail ?? "" }
-                    : null,
+            empFromUser: empFromUserName || empFromUserEmail ? { id: row.empFrom, name: empFromUserName ?? "", email: empFromUserEmail ?? "" } : null,
         }));
 
         return wrapPaginatedResponse(data, Number(count ?? 0), page, limit);
@@ -605,7 +586,7 @@ export class CourierService {
                             fromName: requester?.name ?? "",
                             delDate: this.formatMailDateOnly(courier.delDate),
                             urgency: URGENCY_LABELS[courier.urgency] ?? String(courier.urgency),
-                            dispatchLink: `${this.configService.get<string>('app.publicAppUrl')}/shared/couriers/action/${courier.id}`,
+                            dispatchLink: `${this.configService.get<string>("app.publicAppUrl")}/shared/couriers/action/${courier.id}`,
                             hasAttachments: courierDocs.length > 0,
                         },
                         {
@@ -724,10 +705,7 @@ export class CourierService {
             // ===== Mail side effect (non-blocking) =====
             if (statusChanged && statusData.status !== COURIER_STATUS.PENDING) {
                 try {
-                    const { requester, mailbox, ccEmails } = await this.resolveCourierMailContext(
-                        courierCheck.empFrom,
-                        courierCheck.userId
-                    );
+                    const { requester, mailbox, ccEmails } = await this.resolveCourierMailContext(courierCheck.empFrom, courierCheck.userId);
                     const senderConnection = await this.resolveSenderConnection(this.getMailboxUserId());
 
                     const isDelivered = statusData.status === COURIER_STATUS.DELIVERED;
@@ -823,10 +801,7 @@ export class CourierService {
 
             // ===== Mail side effect (non-blocking) =====
             try {
-                const { requester, mailbox, ccEmails } = await this.resolveCourierMailContext(
-                    courierCheck.empFrom,
-                    courierCheck.userId
-                );
+                const { requester, mailbox, ccEmails } = await this.resolveCourierMailContext(courierCheck.empFrom, courierCheck.userId);
                 const senderConnection = await this.resolveSenderConnection(this.getMailboxUserId());
 
                 if (!requester?.email) {
@@ -864,7 +839,7 @@ export class CourierService {
                             cc: ccEmails,
                             subject: `Courier sent to ${courier.toOrg}`,
                             replyTo: requester.email,
-                            attachments: dispatchData.docketSlip ? { files: dispatchData.docketSlip.split('/').pop() ?? dispatchData.docketSlip, baseDir: "courier" } : undefined,
+                            attachments: dispatchData.docketSlip ? { files: dispatchData.docketSlip.split("/").pop() ?? dispatchData.docketSlip, baseDir: "courier" } : undefined,
                         },
                         senderConnection
                     );

@@ -1,10 +1,10 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { ArrowRightLeft, Users, Banknote, CheckCircle2, FileText } from 'lucide-react';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
-import type { BankTransferViewProps } from '../helpers/bankTransfer.types';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { ArrowRightLeft, Users, Banknote, CheckCircle2, FileText } from "lucide-react";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
+import type { BankTransferViewProps } from "../helpers/bankTransfer.types";
 
 function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.ComponentType<{ className?: string }> }) {
     return (
@@ -22,11 +22,9 @@ function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.Comp
 function FieldRow({ label, value, fullWidth = false }: { label: string; value: React.ReactNode; fullWidth?: boolean }) {
     return (
         <TableRow className="hover:bg-muted/30 transition-colors">
-            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                {label}
-            </TableCell>
-            <TableCell className={`text-sm ${fullWidth ? 'col-span-3' : 'w-3/4'} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
-                {value || '—'}
+            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">{label}</TableCell>
+            <TableCell className={`text-sm ${fullWidth ? "col-span-3" : "w-3/4"} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
+                {value || "—"}
             </TableCell>
         </TableRow>
     );
@@ -43,12 +41,11 @@ function EmptyState({ message }: { message: string }) {
 }
 
 export function BankTransferView({ data, followupData }: BankTransferViewProps) {
-
     if (!data) {
         return null;
     }
 
-    const isAccountsFormRejected = data.btStatus === 'Rejected';
+    const isAccountsFormRejected = data.btStatus === "Rejected";
 
     return (
         <Card>
@@ -64,60 +61,30 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                         {/* Basic Information - Always shown */}
                         <SectionHeader title="Basic Information" />
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                Amount
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold w-1/4">
-                                {data.amount ? formatINR(Number(data.amount)) : '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Account Name
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.accountName || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Amount</TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{data.amount ? formatINR(Number(data.amount)) : "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Account Name</TableCell>
+                            <TableCell className="text-sm">{data.accountName || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Status
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                             <TableCell className="text-sm">
-                                <Badge variant="outline">{data.btStatus || '—'}</Badge>
+                                <Badge variant="outline">{data.btStatus || "—"}</Badge>
                             </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Purpose
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.purpose || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Purpose</TableCell>
+                            <TableCell className="text-sm">{data.purpose || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Account Number
-                            </TableCell>
-                            <TableCell className="text-sm font-mono">
-                                {data.accountNumber || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                IFSC
-                            </TableCell>
-                            <TableCell className="text-sm font-mono">
-                                {data.ifsc || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Account Number</TableCell>
+                            <TableCell className="text-sm font-mono">{data.accountNumber || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">IFSC</TableCell>
+                            <TableCell className="text-sm font-mono">{data.ifsc || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Tender Name
-                            </TableCell>
-                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
-                                {data.tenderName || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Requested Date
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Name</TableCell>
+                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{data.tenderName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Requested Date</TableCell>
+                            <TableCell className="text-sm">{data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : "—"}</TableCell>
                         </TableRow>
 
                         {/* Accounts Form Section */}
@@ -127,9 +94,7 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                                 {isAccountsFormRejected ? (
                                     <>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Status
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 <Badge variant="destructive">Rejected</Badge>
                                             </TableCell>
@@ -139,14 +104,12 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                                 ) : (
                                     <>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Status
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 <Badge variant="default">Accepted</Badge>
                                             </TableCell>
                                         </TableRow>
-                                        <FieldRow label="Payment Date/Time" value={data.paymentDateTime ? formatDateTime(data.paymentDateTime) : '—'} />
+                                        <FieldRow label="Payment Date/Time" value={data.paymentDateTime ? formatDateTime(data.paymentDateTime) : "—"} />
                                         <FieldRow label="UTR No" value={data.utrNo} />
                                         <FieldRow label="UTR Message" value={data.utrMsg} fullWidth />
                                     </>
@@ -163,13 +126,11 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                         {followupData ? (
                             <>
                                 <SectionHeader title="Initiate Followup" icon={Users} />
-                                <FieldRow label="Organisation Name" value={followupData.organisationName || '—'} />
+                                <FieldRow label="Organisation Name" value={followupData.organisationName || "—"} />
                                 {followupData.contacts && followupData.contacts.length > 0 ? (
                                     followupData.contacts.map((contact, index) => (
                                         <TableRow key={index} className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Contact {index + 1}
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Contact {index + 1}</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 {contact.name}
                                                 {contact.phone && ` - ${contact.phone}`}
@@ -180,7 +141,7 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                                 ) : (
                                     <EmptyState message="No contacts added" />
                                 )}
-                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : '—'} />
+                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : "—"} />
                                 <FieldRow label="Frequency" value={followupData.frequency} />
                             </>
                         ) : (
@@ -194,7 +155,7 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                         {data.hasReturnedData ? (
                             <>
                                 <SectionHeader title="Returned via Bank Transfer" icon={Banknote} />
-                                <FieldRow label="Transfer Date" value={data.returnTransferDate ? formatDate(data.returnTransferDate) : '—'} />
+                                <FieldRow label="Transfer Date" value={data.returnTransferDate ? formatDate(data.returnTransferDate) : "—"} />
                                 <FieldRow label="Return UTR" value={data.returnUtr} fullWidth />
                             </>
                         ) : (
@@ -208,7 +169,7 @@ export function BankTransferView({ data, followupData }: BankTransferViewProps) 
                         {data.hasSettledData ? (
                             <>
                                 <SectionHeader title="Settled with Project Account" icon={CheckCircle2} />
-                                <FieldRow label="Remarks" value={data.settledRemarks || data.remarks || '—'} fullWidth />
+                                <FieldRow label="Remarks" value={data.settledRemarks || data.remarks || "—"} fullWidth />
                             </>
                         ) : (
                             <>

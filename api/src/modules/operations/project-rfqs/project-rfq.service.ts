@@ -52,7 +52,7 @@ export interface ProjectRfqDashboardCounts {
 export class ProjectRfqsService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly rfqsService: RfqsService,
+        private readonly rfqsService: RfqsService
     ) {}
 
     create(data: CreateProjectRfqDto, userId: number) {
@@ -66,19 +66,10 @@ export class ProjectRfqsService {
         }
 
         // Resolve "Sent By" names in a single lookup (hydrateRfqs does not join users).
-        const creatorIds = [
-            ...new Set(
-                rfqRows
-                    .map(rfq => rfq.createdBy)
-                    .filter((id): id is number => typeof id === "number"),
-            ),
-        ];
+        const creatorIds = [...new Set(rfqRows.map(rfq => rfq.createdBy).filter((id): id is number => typeof id === "number"))];
         const nameById = new Map<number, string | null>();
         if (creatorIds.length > 0) {
-            const creatorRows = await this.db
-                .select({ id: users.id, name: users.name })
-                .from(users)
-                .where(inArray(users.id, creatorIds));
+            const creatorRows = await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, creatorIds));
             creatorRows.forEach(row => nameById.set(row.id, row.name));
         }
 
@@ -172,9 +163,7 @@ export class ProjectRfqsService {
                 .where(where),
         ]);
 
-        const vendorNamesByRfq = await this.resolveVendorOrganizationNames(
-            rows.map(row => ({ rfqId: row.rfqId, requestedOrganization: row.requestedOrganization })),
-        );
+        const vendorNamesByRfq = await this.resolveVendorOrganizationNames(rows.map(row => ({ rfqId: row.rfqId, requestedOrganization: row.requestedOrganization })));
 
         const data: ProjectRfqDashboardRow[] = rows.map(row => ({
             rfqId: row.rfqId,
@@ -206,10 +195,7 @@ export class ProjectRfqsService {
         };
     }
 
-    async getDashboardCounts(
-        user: ValidatedUser | undefined,
-        teamId?: number,
-    ): Promise<ProjectRfqDashboardCounts> {
+    async getDashboardCounts(user: ValidatedUser | undefined, teamId?: number): Promise<ProjectRfqDashboardCounts> {
         const baseConditions = await this.buildBaseConditions(user, { teamId });
         if (baseConditions === null) {
             return { all: 0, awaiting: 0, responded: 0, overdue: 0 };
@@ -231,12 +217,7 @@ export class ProjectRfqsService {
             return Number(row?.count ?? 0);
         };
 
-        const [all, awaiting, responded, overdue] = await Promise.all([
-            countFor("all"),
-            countFor("awaiting"),
-            countFor("responded"),
-            countFor("overdue"),
-        ]);
+        const [all, awaiting, responded, overdue] = await Promise.all([countFor("all"), countFor("awaiting"), countFor("responded"), countFor("overdue")]);
 
         return { all, awaiting, responded, overdue };
     }
@@ -245,10 +226,7 @@ export class ProjectRfqsService {
      * Scope + search conditions shared by the list and the counts.
      * Returns null when the caller is not allowed to see any project.
      */
-    private async buildBaseConditions(
-        user: ValidatedUser | undefined,
-        filters: { search?: string; teamId?: number },
-    ): Promise<SQL[] | null> {
+    private async buildBaseConditions(user: ValidatedUser | undefined, filters: { search?: string; teamId?: number }): Promise<SQL[] | null> {
         if (!user) {
             return null;
         }
@@ -261,11 +239,7 @@ export class ProjectRfqsService {
             const effectiveTeamId = filters.teamId ?? user.teamId ?? null;
             const teamName = await this.resolveTeamName(effectiveTeamId);
 
-            const teamScope = or(
-                teamName ? eq(projects.teamName, teamName) : sql`1 = 0`,
-                eq(projects.teamName, "IT"),
-                eq(projects.teamName, "BD"),
-            );
+            const teamScope = or(teamName ? eq(projects.teamName, teamName) : sql`1 = 0`, eq(projects.teamName, "IT"), eq(projects.teamName, "BD"));
             if (teamScope) {
                 conditions.push(teamScope as SQL);
             }
@@ -280,7 +254,7 @@ export class ProjectRfqsService {
                 ilike(projects.projectName, pattern),
                 ilike(projects.projectCode, pattern),
                 ilike(projects.teamName, pattern),
-                ilike(projects.poNo, pattern),
+                ilike(projects.poNo, pattern)
             );
             if (searchCondition) {
                 conditions.push(searchCondition as SQL);
@@ -331,9 +305,7 @@ export class ProjectRfqsService {
      * is a comma-separated id list, so ids are collected across the whole page and
      * looked up once instead of one query per row.
      */
-    private async resolveVendorOrganizationNames(
-        rows: Array<{ rfqId: number; requestedOrganization: string | null }>,
-    ): Promise<Map<number, string[]>> {
+    private async resolveVendorOrganizationNames(rows: Array<{ rfqId: number; requestedOrganization: string | null }>): Promise<Map<number, string[]>> {
         const idsByRfq = new Map<number, number[]>();
         const allIds = new Set<number>();
 
@@ -361,9 +333,7 @@ export class ProjectRfqsService {
         idsByRfq.forEach((ids, rfqId) => {
             namesByRfq.set(
                 rfqId,
-                ids
-                    .map(id => nameById.get(id))
-                    .filter((name): name is string => Boolean(name)),
+                ids.map(id => nameById.get(id)).filter((name): name is string => Boolean(name))
             );
         });
 
@@ -372,11 +342,7 @@ export class ProjectRfqsService {
 
     private async resolveTeamName(teamId?: number | null): Promise<string | null> {
         if (!teamId) return null;
-        const [team] = await this.db
-            .select({ name: teams.name })
-            .from(teams)
-            .where(eq(teams.id, teamId))
-            .limit(1);
+        const [team] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
         return team?.name ?? null;
     }
 }

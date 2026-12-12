@@ -1,14 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -62,12 +55,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
 
     const isProjectWarehouse = selectedWarehouse === "Project";
 
-    const {
-        data: projects = [],
-        isLoading: isProjectsLoading,
-        isError: isProjectsError,
-        refetch: refetchProjects,
-    } = useHoProjectOptions(open && isProjectWarehouse);
+    const { data: projects = [], isLoading: isProjectsLoading, isError: isProjectsError, refetch: refetchProjects } = useHoProjectOptions(open && isProjectWarehouse);
 
     const projectOptions = useMemo<SelectOption[]>(
         () =>
@@ -80,7 +68,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                     description: codePart || undefined,
                 };
             }),
-        [projects],
+        [projects]
     );
 
     useEffect(() => {
@@ -162,21 +150,15 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                         <div
                             className={cn(
                                 "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-                                isEdit
-                                    ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
-                                    : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
+                                isEdit ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
                             )}
                         >
                             {isEdit ? <Pencil className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
                         </div>
                         <div className="space-y-1 flex-1">
-                            <DialogTitle className="text-lg">
-                                {isEdit ? "Edit Item Entry" : "Add Item Entry"}
-                            </DialogTitle>
+                            <DialogTitle className="text-lg">{isEdit ? "Edit Item Entry" : "Add Item Entry"}</DialogTitle>
                             <DialogDescription className="text-sm">
-                                {isEdit
-                                    ? "Update item details, warehouse assignment, or price."
-                                    : "Enter item details and assign stock to HO or a specific project."}
+                                {isEdit ? "Update item details, warehouse assignment, or price." : "Enter item details and assign stock to HO or a specific project."}
                             </DialogDescription>
                         </div>
                         {isEdit && item && (
@@ -198,11 +180,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                     )}
 
                     <Form {...form}>
-                        <form
-                            id="ho-item-entry-form"
-                            onSubmit={form.handleSubmit(handleSubmit)}
-                            className="space-y-4"
-                        >
+                        <form id="ho-item-entry-form" onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
                             <FieldWrapper
                                 control={form.control}
                                 name="itemCode"
@@ -282,11 +260,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                                             </span>
                                         }
                                         options={projectOptions}
-                                        placeholder={
-                                            isProjectsLoading
-                                                ? "Loading projects..."
-                                                : "Select project (Name / Code)"
-                                        }
+                                        placeholder={isProjectsLoading ? "Loading projects..." : "Select project (Name / Code)"}
                                         valueType="number"
                                         descriptionPlacement="below"
                                         disabled={saving || isProjectsLoading}
@@ -294,13 +268,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                                     {isProjectsError && (
                                         <div className="flex items-center justify-between text-xs text-destructive">
                                             <span>Failed to load projects.</span>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-7 px-2 text-xs"
-                                                onClick={() => void refetchProjects()}
-                                            >
+                                            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => void refetchProjects()}>
                                                 Retry
                                             </Button>
                                         </div>
@@ -367,20 +335,10 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                             <span className="text-destructive">*</span> Required field
                         </p>
                         <div className="flex gap-2 ml-auto">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                                disabled={saving}
-                            >
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="submit"
-                                form="ho-item-entry-form"
-                                disabled={saving}
-                                className="min-w-[120px]"
-                            >
+                            <Button type="submit" form="ho-item-entry-form" disabled={saving} className="min-w-[120px]">
                                 {saving ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -17,12 +17,8 @@ const AvatarComponent = ({ user, className, fallbackClassName }: AvatarComponent
 
     return (
         <Avatar className={cn("h-14 w-14 rounded-2xl ring-2 ring-border/50", className)}>
-            {user?.profilePhoto && (
-                <AvatarImage src={user.profilePhoto} alt={displayName} className="object-cover" />
-            )}
-            <AvatarFallback className={cn("rounded-2xl text-lg font-bold", fallbackClassName)}>
-                {getInitials(displayName)}
-            </AvatarFallback>
+            {user?.profilePhoto && <AvatarImage src={user.profilePhoto} alt={displayName} className="object-cover" />}
+            <AvatarFallback className={cn("rounded-2xl text-lg font-bold", fallbackClassName)}>{getInitials(displayName)}</AvatarFallback>
         </Avatar>
     );
 };

@@ -1,4 +1,4 @@
-import type { Rfq } from './rfq.types';
+import type { Rfq } from "./rfq.types";
 
 export interface RfqBatch {
     id: number;
@@ -12,10 +12,7 @@ export interface RfqBatch {
  * Stable ordering for RFQ send batches: earliest createdAt first, then ID.
  * Shared so batch numbering stays consistent across the app.
  */
-export function compareRfqBatchOrder(
-    a: { createdAt?: Date | string | null; id: number },
-    b: { createdAt?: Date | string | null; id: number },
-): number {
+export function compareRfqBatchOrder(a: { createdAt?: Date | string | null; id: number }, b: { createdAt?: Date | string | null; id: number }): number {
     const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
     const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     if (aTime !== bTime) return aTime - bTime;
@@ -27,10 +24,7 @@ export function compareRfqBatchOrder(
  * Batch #1 is the earliest sent RFQ and response counts are derived from
  * the responses grouped by their rfqId.
  */
-export function buildRfqBatches(
-    batches: Rfq[] | undefined | null,
-    allResponses: Array<{ rfqId?: number | null }> | undefined | null,
-): RfqBatch[] {
+export function buildRfqBatches(batches: Rfq[] | undefined | null, allResponses: Array<{ rfqId?: number | null }> | undefined | null): RfqBatch[] {
     const list = [...(batches ?? [])].sort(compareRfqBatchOrder);
 
     const counts = new Map<number, number>();

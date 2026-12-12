@@ -35,45 +35,33 @@ const devConsoleFormat = winston.format.combine(
     })
 );
 
-const prodConsoleFormat = winston.format.combine(
-    addRequestId(),
-    addContext(),
-    winston.format.timestamp(),
-    winston.format.errors({ stack: true }),
-    winston.format.json()
-);
+const prodConsoleFormat = winston.format.combine(addRequestId(), addContext(), winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json());
 
-const dailyFileFormat = winston.format.combine(
-    addRequestId(),
-    addContext(),
-    winston.format.timestamp(),
-    winston.format.errors({ stack: true }),
-    winston.format.json()
-);
+const dailyFileFormat = winston.format.combine(addRequestId(), addContext(), winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json());
 
 const logDir = process.env.LOG_DIR || "../logs";
 
 const isProduction = (process.env.NODE_ENV || "development").toLowerCase() === "production";
 
 const transports: winston.transport[] = [
-  new winston.transports.Console({
-    format: environment === "production" ? prodConsoleFormat : devConsoleFormat,
-  }),
+    new winston.transports.Console({
+        format: environment === "production" ? prodConsoleFormat : devConsoleFormat,
+    }),
 ];
 
 if (isProduction) {
-  transports.unshift(
-    new DailyRotateFile({
-      dirname: logDir,
-      filename: `${serviceName}-%DATE%.log`,
-      datePattern: "YYYY-MM-DD",
-      maxSize: "20m",
-      maxFiles: "14d",
-      zippedArchive: true,
-      format: dailyFileFormat,
-      level: "info",
-    })
-  );
+    transports.unshift(
+        new DailyRotateFile({
+            dirname: logDir,
+            filename: `${serviceName}-%DATE%.log`,
+            datePattern: "YYYY-MM-DD",
+            maxSize: "20m",
+            maxFiles: "14d",
+            zippedArchive: true,
+            format: dailyFileFormat,
+            level: "info",
+        })
+    );
 }
 
 export const winstonLogger = winston.createLogger({

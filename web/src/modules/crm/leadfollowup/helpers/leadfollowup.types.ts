@@ -1,6 +1,6 @@
-export type FollowupType = 'mail' | 'call' | 'visit' | 'letter' | 'whatsapp';
-export type MailFrequency = 'daily' | 'weekly' | 'monthly' | 'custom';
-export type FollowupSourceType = 'lead' | 'happy_calling' | 'enquiry';
+export type FollowupType = "mail" | "call" | "visit" | "letter" | "whatsapp";
+export type MailFrequency = "daily" | "weekly" | "monthly" | "custom";
+export type FollowupSourceType = "lead" | "happy_calling" | "enquiry";
 
 export interface FollowupSource {
     sourceType: FollowupSourceType;
@@ -58,7 +58,7 @@ export interface CourierFollowup {
 // ── Request Types ─────────────────────────────────────────────────────────────
 
 export interface MailFollowupRequest {
-    type: 'mail';
+    type: "mail";
     body: string;
     subject: string;
     frequency: MailFrequency;
@@ -67,21 +67,21 @@ export interface MailFollowupRequest {
 }
 
 export interface CallFollowupRequest {
-    type: 'call';
+    type: "call";
     body: string;
     veResponsibility?: string | null;
     nextFollowupDate?: string | null;
 }
 
 export interface VisitFollowupRequest {
-    type: 'visit';
+    type: "visit";
     body: string;
     veResponsibility?: string | null;
     nextFollowupDate?: string | null;
 }
 
 export interface LetterFollowupRequest {
-    type: 'letter';
+    type: "letter";
     courierId?: number;
     toOrg?: string;
     toName?: string;
@@ -96,15 +96,10 @@ export interface LetterFollowupRequest {
 }
 
 export interface WhatsappFollowupRequest {
-    type: 'whatsapp';
+    type: "whatsapp";
     body: string;
     attachments: string[];
     nextFollowupDate?: string | null;
 }
 
-export type CreateFollowupRequest =
-    | MailFollowupRequest
-    | CallFollowupRequest
-    | VisitFollowupRequest
-    | LetterFollowupRequest
-    | WhatsappFollowupRequest;
+export type CreateFollowupRequest = MailFollowupRequest | CallFollowupRequest | VisitFollowupRequest | LetterFollowupRequest | WhatsappFollowupRequest;

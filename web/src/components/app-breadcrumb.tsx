@@ -1,14 +1,7 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import {
-    Breadcrumb,
-    BreadcrumbItem,
-    BreadcrumbLink,
-    BreadcrumbList,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { buildBreadcrumbs } from "@/lib/breadcrumbs";
 import { navMain } from "@/lib/nav-config";
 

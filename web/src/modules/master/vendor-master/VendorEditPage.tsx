@@ -117,12 +117,7 @@ const EditVendorPage = () => {
             </div>
 
             <Form {...form}>
-                <form
-                    onSubmit={form.handleSubmit(handleSubmit, () =>
-                        toast.error("Please fix the highlighted fields before saving.")
-                    )}
-                    className="space-y-6"
-                >
+                <form onSubmit={form.handleSubmit(handleSubmit, () => toast.error("Please fix the highlighted fields before saving."))} className="space-y-6">
                     {/* Organization Details */}
                     <Card>
                         <CardHeader>

@@ -39,20 +39,7 @@ interface ContactGroupProps {
     disabled: boolean;
 }
 
-const ContactGroup: React.FC<ContactGroupProps> = ({
-    label,
-    choices,
-    selected,
-    locked,
-    format,
-    onToggle,
-    input,
-    onInputChange,
-    onAdd,
-    placeholder,
-    inputType,
-    disabled,
-}) => (
+const ContactGroup: React.FC<ContactGroupProps> = ({ label, choices, selected, locked, format, onToggle, input, onInputChange, onAdd, placeholder, inputType, disabled }) => (
     <div className="space-y-1.5">
         <Label className="text-xs font-medium">{label}</Label>
         <div className="space-y-1.5 rounded-md border border-border p-2.5">
@@ -61,11 +48,7 @@ const ContactGroup: React.FC<ContactGroupProps> = ({
                 const isLocked = locked.includes(choice);
                 return (
                     <label key={choice} className="flex cursor-pointer items-center gap-2 text-xs">
-                        <Checkbox
-                            checked={isLocked || selected.includes(choice)}
-                            onCheckedChange={() => onToggle(choice)}
-                            disabled={disabled || isLocked}
-                        />
+                        <Checkbox checked={isLocked || selected.includes(choice)} onCheckedChange={() => onToggle(choice)} disabled={disabled || isLocked} />
                         <span>
                             {format(choice)}
                             {isLocked && <span className="text-muted-foreground"> · added by TL</span>}
@@ -113,12 +96,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     const [numberInput, setNumberInput] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const emailChoices = uniqueStrings([
-        ...lockedEmails,
-        ...emailOptions.map(email => email?.trim().toLowerCase()),
-        ...value.emails.map(normalizeEmailInput),
-        ...extraEmails,
-    ]);
+    const emailChoices = uniqueStrings([...lockedEmails, ...emailOptions.map(email => email?.trim().toLowerCase()), ...value.emails.map(normalizeEmailInput), ...extraEmails]);
     const numberChoices = uniqueStrings([
         ...lockedNumbers,
         ...numberOptions.map(number => (number ? normalizeNumberInput(number) : null)),
@@ -126,8 +104,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
         ...extraNumbers,
     ]);
 
-    const setSendCopy = (sendCopy: boolean) =>
-        onChange(sendCopy ? { ...value, sendCopy: true } : { sendCopy: false, emails: [], numbers: [] });
+    const setSendCopy = (sendCopy: boolean) => onChange(sendCopy ? { ...value, sendCopy: true } : { sendCopy: false, emails: [], numbers: [] });
 
     const addEmail = () => {
         const email = normalizeEmailInput(emailInput);

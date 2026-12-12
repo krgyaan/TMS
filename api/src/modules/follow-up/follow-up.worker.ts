@@ -13,11 +13,11 @@ export class FollowupWorker implements OnModuleInit {
         private readonly configService: ConfigService,
         @Inject(WINSTON_MODULE_PROVIDER)
         private readonly logger: Logger
-    ) { }
+    ) {}
 
     onModuleInit() {
-        const host = this.configService.get<string>('redis.host');
-        const port = this.configService.get<number>('redis.port');
+        const host = this.configService.get<string>("redis.host");
+        const port = this.configService.get<number>("redis.port");
 
         startHeartbeat({ key: "worker:followup", host, port, queue: "followup-mail-queue" });
 

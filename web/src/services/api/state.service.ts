@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { State, CreateStateDto, UpdateStateDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { State, CreateStateDto, UpdateStateDto } from "@/types/api.types";
 
 class StatesService extends BaseApiService {
     constructor() {
-        super('/states');
+        super("/states");
     }
 
     async getAll(): Promise<State[]> {
-        return this.get<State[]>('');
+        return this.get<State[]>("");
     }
 
     async getById(id: number): Promise<State> {
@@ -15,7 +15,7 @@ class StatesService extends BaseApiService {
     }
 
     async create(data: CreateStateDto): Promise<State> {
-        return this.post<State>('', data);
+        return this.post<State>("", data);
     }
 
     async update(id: number, data: UpdateStateDto): Promise<State> {

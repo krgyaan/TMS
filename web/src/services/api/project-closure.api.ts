@@ -15,9 +15,7 @@ class ProjectClosureApiService extends BaseApiService {
     }
 
     async deleteClosureDocument(projectId: number, documentName: string): Promise<{ success: boolean; documentName: string }> {
-        return this.delete<{ success: boolean; documentName: string }>(
-            `/${projectId}/closure-documents/${encodeURIComponent(documentName)}`
-        );
+        return this.delete<{ success: boolean; documentName: string }>(`/${projectId}/closure-documents/${encodeURIComponent(documentName)}`);
     }
 }
 

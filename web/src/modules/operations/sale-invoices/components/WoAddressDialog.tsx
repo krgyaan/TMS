@@ -45,40 +45,27 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Add New {type === "billing" ? "Billing" : "Shipping"} Address</DialogTitle>
-                    <DialogDescription>
-                        Saved to this work order and available for future sale invoices.
-                    </DialogDescription>
+                    <DialogDescription>Saved to this work order and available for future sale invoices.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                     <div className="space-y-2">
                         <Label htmlFor={`wo-addr-name-${type}`}>
                             Customer Name <span className="text-destructive">*</span>
                         </Label>
-                        <Input
-                            id={`wo-addr-name-${type}`}
-                            value={customerName}
-                            onChange={(e) => setCustomerName(e.target.value)}
-                            placeholder="Enter customer name"
-                        />
+                        <Input id={`wo-addr-name-${type}`} value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Enter customer name" />
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor={`wo-addr-address-${type}`}>
                             Address <span className="text-destructive">*</span>
                         </Label>
-                        <Textarea
-                            id={`wo-addr-address-${type}`}
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Enter full address"
-                            rows={3}
-                        />
+                        <Textarea id={`wo-addr-address-${type}`} value={address} onChange={e => setAddress(e.target.value)} placeholder="Enter full address" rows={3} />
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor={`wo-addr-gst-${type}`}>GST Number</Label>
                         <Input
                             id={`wo-addr-gst-${type}`}
                             value={gst}
-                            onChange={(e) => setGst(e.target.value.toUpperCase())}
+                            onChange={e => setGst(e.target.value.toUpperCase())}
                             placeholder="e.g. 27ABCDE1234F1Z5"
                             className="font-mono"
                             maxLength={15}

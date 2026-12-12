@@ -1,24 +1,12 @@
-import { randomUUID } from 'node:crypto';
-import * as path from 'path';
+import { randomUUID } from "node:crypto";
+import * as path from "path";
 
-const isProd = process.env.NODE_ENV === 'production';
-const rootDir = isProd ? 'dist' : 'src';
+const isProd = process.env.NODE_ENV === "production";
+const rootDir = isProd ? "dist" : "src";
 
-const BG_BG_PREFIXED_TYPES = new Set([
-    'bg',
-    'bgEnvelopeSlip',
-    'bgCoveringLetter',
-    'bgPrefilledFormat',
-    'bgAuthorizationLetter',
-]);
+const BG_BG_PREFIXED_TYPES = new Set(["bg", "bgEnvelopeSlip", "bgCoveringLetter", "bgPrefilledFormat", "bgAuthorizationLetter"]);
 
-const FDR_PREFIXED_TYPES = new Set([
-    'fdrCoveringLetter',
-    'fdrAuthorizationLetter',
-    'fdrRequestLetter',
-    'fdrForm',
-    'fdrEnvelopeSlip',
-]);
+const FDR_PREFIXED_TYPES = new Set(["fdrCoveringLetter", "fdrAuthorizationLetter", "fdrRequestLetter", "fdrForm", "fdrEnvelopeSlip"]);
 
 /**
  * PDF Generation Configuration
@@ -27,19 +15,19 @@ export const PDF_CONFIG = {
     /**
      * Base directory for PDF templates
      */
-    templatesBasePath: path.join(process.cwd(), rootDir, 'modules', 'pdf', 'templates'),
+    templatesBasePath: path.join(process.cwd(), rootDir, "modules", "pdf", "templates"),
 
     /**
      * Puppeteer PDF generation options
      */
     puppeteerOptions: {
-        format: 'A4' as const,
+        format: "A4" as const,
         printBackground: true,
         margin: {
-            top: '20mm',
-            right: '15mm',
-            bottom: '20mm',
-            left: '15mm',
+            top: "20mm",
+            right: "15mm",
+            bottom: "20mm",
+            left: "15mm",
         },
         preferCSSPageSize: false,
     },
@@ -50,233 +38,225 @@ export const PDF_CONFIG = {
      */
     templateTypes: {
         chqCret: {
-            directory: 'dd', // DD and FDR use same templates
-            templates: ['receiving'],
-            storagePath: 'chqcreate',
-            baseDir: 'bi-dashboard/chqcreate',
+            directory: "dd", // DD and FDR use same templates
+            templates: ["receiving"],
+            storagePath: "chqcreate",
+            baseDir: "bi-dashboard/chqcreate",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         bg: {
-            directory: 'bg',
-            templates: [
-                'handover',
-                'indicative',
-                'indicative2',
-                'undertaking',
-                'sfms',
-                'yes-authorisation',
-                'set-off',
-            ],
-            storagePath: 'bgpdfs',
+            directory: "bg",
+            templates: ["handover", "indicative", "indicative2", "undertaking", "sfms", "yes-authorisation", "set-off"],
+            storagePath: "bgpdfs",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         bgEnvelopeSlip: {
-            directory: 'bg',
-            templates: ['envelope-slip'],
-            storagePath: 'bgenvslip',
-            baseDir: 'bi-dashboard/bank-guarantee/bgenvslip',
+            directory: "bg",
+            templates: ["envelope-slip"],
+            storagePath: "bgenvslip",
+            baseDir: "bi-dashboard/bank-guarantee/bgenvslip",
             landscape: true,
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         ddCancellation: {
-            directory: 'dd',
-            templates: ['dd-cancellation'],
-            storagePath: 'ddcancel',
+            directory: "dd",
+            templates: ["dd-cancellation"],
+            storagePath: "ddcancel",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         reqExtLetter: {
-            directory: 'letters',
-            templates: ['req-ext-letter'],
-            storagePath: 'reqext',
-            baseDir: 'bi-dashboard/bank-guarantee/reqext',
+            directory: "letters",
+            templates: ["req-ext-letter"],
+            storagePath: "reqext",
+            baseDir: "bi-dashboard/bank-guarantee/reqext",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         reqCancelLetter: {
-            directory: 'letters',
-            templates: ['req-cancel-letter'],
-            storagePath: 'reqcancel',
-            baseDir: 'bi-dashboard/bank-guarantee/reqcancel',
+            directory: "letters",
+            templates: ["req-cancel-letter"],
+            storagePath: "reqcancel",
+            baseDir: "bi-dashboard/bank-guarantee/reqcancel",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         bgCoveringLetter: {
-            directory: 'letters',
-            templates: ['bg-covering-letter'],
-            storagePath: 'bgcovletter',
-            baseDir: 'bi-dashboard/bank-guarantee/bgcovletter',
+            directory: "letters",
+            templates: ["bg-covering-letter"],
+            storagePath: "bgcovletter",
+            baseDir: "bi-dashboard/bank-guarantee/bgcovletter",
             margin: {
-                top: '35mm',
-                right: '12mm',
-                bottom: '18mm',
-                left: '12mm',
+                top: "35mm",
+                right: "12mm",
+                bottom: "18mm",
+                left: "12mm",
             },
         },
         bgPrefilledFormat: {
-            directory: 'letters',
-            templates: ['bg-prefilled-format'],
-            storagePath: 'bgprefill',
-            baseDir: 'bi-dashboard/bank-guarantee/bgprefill',
+            directory: "letters",
+            templates: ["bg-prefilled-format"],
+            storagePath: "bgprefill",
+            baseDir: "bi-dashboard/bank-guarantee/bgprefill",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         bgAuthorizationLetter: {
-            directory: 'letters',
-            templates: ['bg-authorization-letter'],
-            storagePath: 'bgauthletter',
-            baseDir: 'bi-dashboard/bank-guarantee/bgauthletter',
+            directory: "letters",
+            templates: ["bg-authorization-letter"],
+            storagePath: "bgauthletter",
+            baseDir: "bi-dashboard/bank-guarantee/bgauthletter",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         fdrCoveringLetter: {
-            directory: 'letters',
-            templates: ['fdr-covering-letter'],
-            storagePath: 'fdrcovletter',
-            baseDir: 'bi-dashboard/fdr/fdrcovletter',
+            directory: "letters",
+            templates: ["fdr-covering-letter"],
+            storagePath: "fdrcovletter",
+            baseDir: "bi-dashboard/fdr/fdrcovletter",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         fdrAuthorizationLetter: {
-            directory: 'letters',
-            templates: ['fdr-authorization-letter'],
-            storagePath: 'fdrauthletter',
-            baseDir: 'bi-dashboard/fdr/fdrauthletter',
+            directory: "letters",
+            templates: ["fdr-authorization-letter"],
+            storagePath: "fdrauthletter",
+            baseDir: "bi-dashboard/fdr/fdrauthletter",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         fdrRequestLetter: {
-            directory: 'letters',
-            templates: ['fdr-request-letter'],
-            storagePath: 'fdrreqletter',
-            baseDir: 'bi-dashboard/fdr/fdrreqletter',
+            directory: "letters",
+            templates: ["fdr-request-letter"],
+            storagePath: "fdrreqletter",
+            baseDir: "bi-dashboard/fdr/fdrreqletter",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         fdrForm: {
-            directory: 'forms',
-            templates: ['fdr-form'],
-            storagePath: 'fdrform',
-            baseDir: 'bi-dashboard/fdr/fdrform',
+            directory: "forms",
+            templates: ["fdr-form"],
+            storagePath: "fdrform",
+            baseDir: "bi-dashboard/fdr/fdrform",
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         fdrEnvelopeSlip: {
-            directory: 'fdr',
-            templates: ['envelope-slip'],
-            storagePath: 'fdrenvslip',
-            baseDir: 'bi-dashboard/fdr/fdrenvslip',
+            directory: "fdr",
+            templates: ["envelope-slip"],
+            storagePath: "fdrenvslip",
+            baseDir: "bi-dashboard/fdr/fdrenvslip",
             landscape: true,
             margin: {
-                top: '0mm',
-                right: '0mm',
-                bottom: '0mm',
-                left: '0mm',
+                top: "0mm",
+                right: "0mm",
+                bottom: "0mm",
+                left: "0mm",
             },
         },
         ddFormat: {
-            directory: 'dd',
-            templates: ['dd-format'],
-            storagePath: 'ddformat',
+            directory: "dd",
+            templates: ["dd-format"],
+            storagePath: "ddformat",
             paperSize: [0, 0, 900, 500], // Custom size: width=900pt, height=500pt
         },
         po: {
-            directory: '.',
-            templates: ['po-template'],
-            storagePath: 'po',
-            baseDir: 'operations/po',
+            directory: ".",
+            templates: ["po-template"],
+            storagePath: "po",
+            baseDir: "operations/po",
             margin: {
-                top: '10mm',
-                right: '7.5mm',
-                bottom: '10mm',
-                left: '7.5mm',
+                top: "10mm",
+                right: "7.5mm",
+                bottom: "10mm",
+                left: "7.5mm",
             },
         },
         vwo: {
-            directory: '.',
-            templates: ['vendor-wo-template'],
-            storagePath: 'vwo',
-            baseDir: 'operations/vwo',
+            directory: ".",
+            templates: ["vendor-wo-template"],
+            storagePath: "vwo",
+            baseDir: "operations/vwo",
             margin: {
-                top: '10mm',
-                right: '7.5mm',
-                bottom: '10mm',
-                left: '7.5mm',
+                top: "10mm",
+                right: "7.5mm",
+                bottom: "10mm",
+                left: "7.5mm",
             },
         },
         si: {
-            directory: '.',
-            templates: ['si-portrait'],
-            storagePath: 'si',
-            baseDir: 'operations/si',
+            directory: ".",
+            templates: ["si-portrait"],
+            storagePath: "si",
+            baseDir: "operations/si",
             margin: {
-                top: '8mm',
-                right: '8mm',
-                bottom: '8mm',
-                left: '8mm',
+                top: "8mm",
+                right: "8mm",
+                bottom: "8mm",
+                left: "8mm",
             },
         },
         voucher: {
-            directory: '.',
-            templates: ['imprest-voucher'],
-            storagePath: 'imprest-vouchers',
-            baseDir: 'accounts/imprest-vouchers',
+            directory: ".",
+            templates: ["imprest-voucher"],
+            storagePath: "imprest-vouchers",
+            baseDir: "accounts/imprest-vouchers",
             margin: {
-                top: '8mm',
-                right: '8mm',
-                bottom: '8mm',
-                left: '8mm',
+                top: "8mm",
+                right: "8mm",
+                bottom: "8mm",
+                left: "8mm",
             },
         },
     },
@@ -286,13 +266,7 @@ export const PDF_CONFIG = {
      */
     browserOptions: {
         headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-accelerated-2d-canvas',
-            '--disable-gpu',
-        ],
+        args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-accelerated-2d-canvas", "--disable-gpu"],
     },
 };
 
@@ -330,7 +304,7 @@ export function getOutputBaseDir(templateType: string): string {
         throw new Error(`Unknown template type: ${templateType}`);
     }
     const storagePath = typeConfig.storagePath || templateType.toLowerCase();
-    return (typeConfig as { baseDir?: string }).baseDir ?? path.posix.join('tendering', 'payment-pdfs', storagePath);
+    return (typeConfig as { baseDir?: string }).baseDir ?? path.posix.join("tendering", "payment-pdfs", storagePath);
 }
 
 /**
@@ -342,7 +316,7 @@ export function getPaperSize(templateType: string): string | { width: number; he
         return undefined;
     }
 
-    if ('paperSize' in typeConfig && Array.isArray(typeConfig.paperSize)) {
+    if ("paperSize" in typeConfig && Array.isArray(typeConfig.paperSize)) {
         // Custom paper size: [0, 0, width, height] in points
         const [, , width, height] = typeConfig.paperSize;
         return { width, height };
@@ -353,7 +327,7 @@ export function getPaperSize(templateType: string): string | { width: number; he
 
 export function isLandscape(templateType: string): boolean {
     const typeConfig = PDF_CONFIG.templateTypes[templateType as keyof typeof PDF_CONFIG.templateTypes];
-    return typeConfig && 'landscape' in typeConfig ? typeConfig.landscape === true : false;
+    return typeConfig && "landscape" in typeConfig ? typeConfig.landscape === true : false;
 }
 
 /**
@@ -366,7 +340,7 @@ export function getPdfMargins(templateType: string): { top: string; right: strin
         return PDF_CONFIG.puppeteerOptions.margin;
     }
 
-    if ('margin' in typeConfig && typeConfig.margin) {
+    if ("margin" in typeConfig && typeConfig.margin) {
         return typeConfig.margin;
     }
 
@@ -376,12 +350,7 @@ export function getPdfMargins(templateType: string): { top: string; right: strin
 /**
  * Get output path for a generated PDF
  */
-export function getOutputPath(
-    templateType: string,
-    templateName: string,
-    instrumentId?: number,
-    suffix?: string
-): string {
+export function getOutputPath(templateType: string, templateName: string, instrumentId?: number, suffix?: string): string {
     const s = suffix ?? randomUUID();
     const storagePath = getStoragePath(templateType);
 
@@ -395,18 +364,13 @@ export function getOutputPath(
         fileName = `${prefix}_${templateName}_${s}.pdf`;
     }
 
-    return path.join(process.cwd(), 'uploads', getOutputBaseDir(templateType), fileName);
+    return path.join(process.cwd(), "uploads", getOutputBaseDir(templateType), fileName);
 }
 
 /**
  * Get relative path for database storage
  */
-export function getRelativePath(
-    templateType: string,
-    templateName: string,
-    instrumentId?: number,
-    suffix?: string
-): string {
+export function getRelativePath(templateType: string, templateName: string, instrumentId?: number, suffix?: string): string {
     const s = suffix ?? randomUUID();
     const storagePath = getStoragePath(templateType);
 

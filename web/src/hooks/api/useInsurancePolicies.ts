@@ -1,15 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { insuranceService } from '@/services/api/insurance.service';
-import type { InsuranceCreatePayload, InsurancePolicyDetail, InsurancePolicyRow } from '@/modules/insurance/helpers/insurance.types';
-import type { PaginatedResult } from '@/types/api.types';
-import { toast } from 'sonner';
-import { handleQueryError } from '@/lib/react-query';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { insuranceService } from "@/services/api/insurance.service";
+import type { InsuranceCreatePayload, InsurancePolicyDetail, InsurancePolicyRow } from "@/modules/insurance/helpers/insurance.types";
+import type { PaginatedResult } from "@/types/api.types";
+import { toast } from "sonner";
+import { handleQueryError } from "@/lib/react-query";
 
 export const insurancePolicyKeys = {
-    all: ['insurance-policies'] as const,
-    lists: () => [...insurancePolicyKeys.all, 'list'] as const,
+    all: ["insurance-policies"] as const,
+    lists: () => [...insurancePolicyKeys.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...insurancePolicyKeys.lists(), { filters }] as const,
-    detail: (id: number) => [...insurancePolicyKeys.all, 'detail', id] as const,
+    detail: (id: number) => [...insurancePolicyKeys.all, "detail", id] as const,
 };
 
 export const useInsurancePolicies = (
@@ -25,10 +25,7 @@ export const useInsurancePolicies = (
             insuranceType: filters?.insuranceType,
         }),
         queryFn: () => insuranceService.getAll({ ...pagination, ...filters }),
-        placeholderData: (previousData) =>
-            previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData
-                ? previousData
-                : undefined,
+        placeholderData: previousData => (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData ? previousData : undefined),
     });
 };
 
@@ -46,7 +43,7 @@ export const useCreateInsurancePolicy = () => {
         mutationFn: (data: InsuranceCreatePayload) => insuranceService.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: insurancePolicyKeys.all });
-            toast.success('Insurance policy created successfully');
+            toast.success("Insurance policy created successfully");
         },
         onError: handleQueryError,
     });
@@ -55,12 +52,11 @@ export const useCreateInsurancePolicy = () => {
 export const useUpdateInsurancePolicy = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Partial<InsuranceCreatePayload> }) =>
-            insuranceService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: Partial<InsuranceCreatePayload> }) => insuranceService.update(id, data),
         onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: insurancePolicyKeys.all });
             queryClient.invalidateQueries({ queryKey: insurancePolicyKeys.detail(id) });
-            toast.success('Insurance policy updated successfully');
+            toast.success("Insurance policy updated successfully");
         },
         onError: handleQueryError,
     });
@@ -72,7 +68,7 @@ export const useDeleteInsurancePolicy = () => {
         mutationFn: (id: number) => insuranceService.remove(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: insurancePolicyKeys.all });
-            toast.success('Insurance policy deleted successfully');
+            toast.success("Insurance policy deleted successfully");
         },
         onError: handleQueryError,
     });

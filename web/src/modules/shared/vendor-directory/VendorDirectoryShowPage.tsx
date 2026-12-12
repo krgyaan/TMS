@@ -20,12 +20,7 @@ import { VendorRelationTables, type VendorRelationTab } from "./VendorRelationTa
 const PERMISSION_MODULE = "document-dashboard.vendors";
 const ADMIN_PERMISSION_MODULE = "master.vendors";
 
-const StatusBadge = ({ status }: { status?: boolean | null }) =>
-    status === false ? (
-        <Badge variant="secondary">Inactive</Badge>
-    ) : (
-        <Badge variant="default">Active</Badge>
-    );
+const StatusBadge = ({ status }: { status?: boolean | null }) => (status === false ? <Badge variant="secondary">Inactive</Badge> : <Badge variant="default">Active</Badge>);
 
 const VendorDirectoryShowPage = () => {
     const navigate = useNavigate();
@@ -61,9 +56,7 @@ const VendorDirectoryShowPage = () => {
                 <CardContent className="py-16 flex flex-col items-center text-center gap-3">
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                     <CardTitle>Access Denied</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                        You don&apos;t have permission to view the vendor directory.
-                    </p>
+                    <p className="text-sm text-muted-foreground">You don&apos;t have permission to view the vendor directory.</p>
                 </CardContent>
             </Card>
         );
@@ -84,9 +77,7 @@ const VendorDirectoryShowPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Error loading vendor organization: {error?.message || "Not found"}
-                </AlertDescription>
+                <AlertDescription>Error loading vendor organization: {error?.message || "Not found"}</AlertDescription>
             </Alert>
         );
     }
@@ -150,7 +141,9 @@ const VendorDirectoryShowPage = () => {
                             </TableRow>
                             <TableRow>
                                 <TableCell className="font-medium text-muted-foreground align-top">Address</TableCell>
-                                <TableCell className="align-top break-words" colSpan={3}>{organization.address || "-"}</TableCell>
+                                <TableCell className="align-top break-words" colSpan={3}>
+                                    {organization.address || "-"}
+                                </TableCell>
                             </TableRow>
                             <TableRow>
                                 <TableCell className="font-medium text-muted-foreground align-top">Status</TableCell>
@@ -188,13 +181,7 @@ const VendorDirectoryShowPage = () => {
                 </CardContent>
             </Card>
 
-            <FileFormDialog
-                orgId={orgId}
-                open={fileDialogOpen}
-                onOpenChange={setFileDialogOpen}
-                initial={null}
-                onSaved={handleFileSaved}
-            />
+            <FileFormDialog orgId={orgId} open={fileDialogOpen} onOpenChange={setFileDialogOpen} initial={null} onSaved={handleFileSaved} />
         </div>
     );
 };

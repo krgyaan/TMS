@@ -13,10 +13,7 @@ interface TallyStatusCardProps {
     error?: Error | null;
 }
 
-const STATUS_META: Record<
-    TallyStatusState,
-    { label: string; dot: string; text: string; badge: "default" | "secondary" | "destructive" | "outline" }
-> = {
+const STATUS_META: Record<TallyStatusState, { label: string; dot: string; text: string; badge: "default" | "secondary" | "destructive" | "outline" }> = {
     ok: { label: "Connected", dot: "bg-emerald-500", text: "text-emerald-600", badge: "default" },
     degraded: { label: "Degraded", dot: "bg-amber-500", text: "text-amber-600", badge: "secondary" },
     down: { label: "Down", dot: "bg-red-500", text: "text-red-600", badge: "destructive" },
@@ -54,7 +51,6 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
     return (
-
         <div className="flex items-start justify-between gap-3">
             <dt className="text-muted-foreground">{label}</dt>
             <dd>{children}</dd>

@@ -246,13 +246,7 @@ export default function UserListPage() {
                         <div className="flex items-center gap-2">
                             <div className="relative">
                                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search employees..."
-                                    value={search}
-                                    onChange={e => setSearch(e.target.value)}
-                                    className="pl-8 w-64"
-                                />
+                                <Input type="text" placeholder="Search employees..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                             </div>
                             <Button variant="default" asChild>
                                 <NavLink to={paths.master.users_create}>Add New Employee</NavLink>

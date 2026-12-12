@@ -34,7 +34,12 @@ const RequestChangesDialog = ({ row, open, onClose }: Props) => {
     }, [row, remark, requestChangesMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Request Changes</DialogTitle>
@@ -42,21 +47,24 @@ const RequestChangesDialog = ({ row, open, onClose }: Props) => {
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
-                        <p className="text-sm"><strong>Customer:</strong> {row.billingCustomerName}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Customer:</strong> {row.billingCustomerName}
+                        </p>
                         <div className="space-y-1">
-                            <Label>Changes Remark <span className="text-destructive">*</span></Label>
-                            <Textarea
-                                rows={4}
-                                value={remark}
-                                onChange={(e) => setRemark(e.target.value)}
-                                placeholder="Describe what needs to be corrected..."
-                            />
+                            <Label>
+                                Changes Remark <span className="text-destructive">*</span>
+                            </Label>
+                            <Textarea rows={4} value={remark} onChange={e => setRemark(e.target.value)} placeholder="Describe what needs to be corrected..." />
                         </div>
                     </div>
                 )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button onClick={handleSubmit} disabled={requestChangesMutation.isPending}>
                         {requestChangesMutation.isPending ? "Submitting..." : "Request Changes"}
                     </Button>

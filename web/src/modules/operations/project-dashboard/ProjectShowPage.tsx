@@ -30,32 +30,36 @@ export default function ProjectShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["basic-details"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
-            if (next.has(id)) next.delete(id); else next.add(id);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
             return next;
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map((s) => s.id))), [steps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map(s => s.id))), [steps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
-    const renderSectionContent = useCallback((stepId: string) => {
-        switch (stepId) {
-            case "basic-details":
-                return woBasicDetailId ? <BasicDetailsSection woBasicDetailId={woBasicDetailId} /> : null;
-            case "wo-details":
-                return woDetailId ? <WoDetailsSection woDetailId={woDetailId} /> : null;
-            case "kick-off":
-                return woDetailId ? <KickOffSection woDetailId={woDetailId} /> : null;
-            case "contract-agreement":
-                return woDetailId ? <ContractAgreementSection woDetailId={woDetailId} /> : null;
-            case "po-dashboard":
-                return woDetailId ? <PoDashboardSection woDetailId={woDetailId} /> : null;
-            default:
-                return null;
-        }
-    }, [woBasicDetailId, woDetailId]);
+    const renderSectionContent = useCallback(
+        (stepId: string) => {
+            switch (stepId) {
+                case "basic-details":
+                    return woBasicDetailId ? <BasicDetailsSection woBasicDetailId={woBasicDetailId} /> : null;
+                case "wo-details":
+                    return woDetailId ? <WoDetailsSection woDetailId={woDetailId} /> : null;
+                case "kick-off":
+                    return woDetailId ? <KickOffSection woDetailId={woDetailId} /> : null;
+                case "contract-agreement":
+                    return woDetailId ? <ContractAgreementSection woDetailId={woDetailId} /> : null;
+                case "po-dashboard":
+                    return woDetailId ? <PoDashboardSection woDetailId={woDetailId} /> : null;
+                default:
+                    return null;
+            }
+        },
+        [woBasicDetailId, woDetailId]
+    );
 
     if (!projectId) {
         return (
@@ -66,7 +70,7 @@ export default function ProjectShowPage() {
     }
 
     return (
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "operation" | "tendering" | "cash-flow")}>
+        <Tabs value={activeTab} onValueChange={v => setActiveTab(v as "operation" | "tendering" | "cash-flow")}>
             <TabsList className="m-auto">
                 <TabsTrigger value="operation">Operation Details</TabsTrigger>
                 <TabsTrigger value="tendering">Tendering Details</TabsTrigger>
@@ -96,11 +100,7 @@ export default function ProjectShowPage() {
 
             <TabsContent value="tendering" className="mt-6">
                 {activeTab === "tendering" && tenderId ? (
-                    <TenderViewPage
-                        tenderId={tenderId}
-                        onBack={() => navigate(paths.operations.projectDashboard(projectId))}
-                        backLabel="Back to Dashboard"
-                    />
+                    <TenderViewPage tenderId={tenderId} onBack={() => navigate(paths.operations.projectDashboard(projectId))} backLabel="Back to Dashboard" />
                 ) : (
                     <Card>
                         <CardContent className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">

@@ -1,7 +1,4 @@
-export type RecipientSource =
-    | { type: 'user'; userId: number }
-    | { type: 'role'; role: string; teamId: number }
-    | { type: 'emails'; emails: string[] };
+export type RecipientSource = { type: "user"; userId: number } | { type: "role"; role: string; teamId: number } | { type: "emails"; emails: string[] };
 
 export interface SendEmailOptions {
     // Reference (for threading & labeling)
@@ -45,8 +42,8 @@ export interface SendTenderEmailOptions {
 }
 
 export interface SendPaymentEmailOptions {
-    requestId: number;          // Always present — used as referenceId when no tender
-    tenderId?: number;          // Optional, 0/null/undefined for non-tender requests
+    requestId: number; // Always present — used as referenceId when no tender
+    tenderId?: number; // Optional, 0/null/undefined for non-tender requests
     eventType: string;
     fromUserId: number;
     to: RecipientSource[];
@@ -81,4 +78,4 @@ export interface SendResult {
     error?: string;
 }
 
-export type EmailStatus = 'pending' | 'sending' | 'sent' | 'failed';
+export type EmailStatus = "pending" | "sending" | "sent" | "failed";

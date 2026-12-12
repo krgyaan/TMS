@@ -20,9 +20,7 @@ export const customerComplaints = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("customer_complaints_created_by_foreign").on(table.createdBy),
-    ],
+    table => [index("customer_complaints_created_by_foreign").on(table.createdBy)]
 );
 
 export type CustomerComplaint = typeof customerComplaints.$inferSelect;

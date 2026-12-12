@@ -160,7 +160,10 @@ export class LocationPerformanceService {
         if (filters.state) conditions.push(eq(locations.state, filters.state));
         if (filters.region) conditions.push(eq(locations.region, filters.region));
 
-        const rows = await this.db.select({ id: locations.id }).from(locations).where(and(...conditions));
+        const rows = await this.db
+            .select({ id: locations.id })
+            .from(locations)
+            .where(and(...conditions));
         return rows.map(r => r.id);
     }
 

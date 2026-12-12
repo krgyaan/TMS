@@ -31,19 +31,10 @@ import {
 // ---------------------------------------------------------------------------
 
 test("Activity log formats strictly as DD.MM.YY: Initials: Note", () => {
-    const entry = createActivityLogEntry(
-        "vacancy",
-        "vac-1",
-        "Priya Nair",
-        "JD finalized and published.",
-        "2026-11-28T10:00:00.000Z"
-    );
+    const entry = createActivityLogEntry("vacancy", "vac-1", "Priya Nair", "JD finalized and published.", "2026-11-28T10:00:00.000Z");
     assert.equal(entry.formattedDate, "28.11.26");
     assert.equal(entry.initials, "PN");
-    assert.equal(
-        formatActivityLogLine(entry),
-        "28.11.26: PN: JD finalized and published."
-    );
+    assert.equal(formatActivityLogLine(entry), "28.11.26: PN: JD finalized and published.");
 });
 
 test("Date formatting converts ISO YYYY-MM-DD to DD-MM-YYYY", () => {
@@ -54,15 +45,9 @@ test("Date formatting converts ISO YYYY-MM-DD to DD-MM-YYYY", () => {
 
 test("Auto-generates sequential VC-### and RC-### codes", () => {
     assert.equal(generateNextVacancyCode([]), "VC-001");
-    assert.equal(
-        generateNextVacancyCode(["VC-001", "VC-013", "VC-009"]),
-        "VC-014"
-    );
+    assert.equal(generateNextVacancyCode(["VC-001", "VC-013", "VC-009"]), "VC-014");
     assert.equal(generateNextCandidateCode([]), "RC-001");
-    assert.equal(
-        generateNextCandidateCode(["RC-001", "RC-020", "RC-005"]),
-        "RC-021"
-    );
+    assert.equal(generateNextCandidateCode(["RC-001", "RC-020", "RC-005"]), "RC-021");
 });
 
 test("Role dropdown rule: only Active vacancies with a Finalized JD are eligible", () => {
@@ -83,26 +68,14 @@ test("Role dropdown rule: only Active vacancies with a Finalized JD are eligible
 
 test("Position title must be unique among open roles (case-insensitive)", () => {
     const activeVac = SAMPLE_VACANCIES.find(v => v.status === "Active")!;
-    assert.equal(
-        isPositionUniqueAmongOpenRoles(activeVac.position.toLowerCase(), SAMPLE_VACANCIES),
-        false
-    );
+    assert.equal(isPositionUniqueAmongOpenRoles(activeVac.position.toLowerCase(), SAMPLE_VACANCIES), false);
     // Allowed when editing the same vacancy
-    assert.equal(
-        isPositionUniqueAmongOpenRoles(activeVac.position, SAMPLE_VACANCIES, activeVac.id),
-        true
-    );
+    assert.equal(isPositionUniqueAmongOpenRoles(activeVac.position, SAMPLE_VACANCIES, activeVac.id), true);
     // Filled role title can be reopened as a new requisition
     const filledVac = SAMPLE_VACANCIES.find(v => v.status === "Filled")!;
-    assert.equal(
-        isPositionUniqueAmongOpenRoles(filledVac.position, SAMPLE_VACANCIES),
-        true
-    );
+    assert.equal(isPositionUniqueAmongOpenRoles(filledVac.position, SAMPLE_VACANCIES), true);
     // Brand new title is unique
-    assert.equal(
-        isPositionUniqueAmongOpenRoles("Senior BMS Engineer", SAMPLE_VACANCIES),
-        true
-    );
+    assert.equal(isPositionUniqueAmongOpenRoles("Senior BMS Engineer", SAMPLE_VACANCIES), true);
 });
 
 test("Screening overall score averages Primary & Secondary to 1 decimal", () => {
@@ -113,76 +86,29 @@ test("Screening overall score averages Primary & Secondary to 1 decimal", () => 
 
 test("Duplicate check detects existing candidate by Email or Contact No.", () => {
     const first = SAMPLE_CANDIDATES[0]!;
-    const byEmail = findDuplicateCandidate(
-        SAMPLE_CANDIDATES,
-        first.email.toUpperCase(),
-        "9999999999"
-    );
+    const byEmail = findDuplicateCandidate(SAMPLE_CANDIDATES, first.email.toUpperCase(), "9999999999");
     assert.equal(byEmail?.candidateCode, first.candidateCode);
 
-    const byPhone = findDuplicateCandidate(
-        SAMPLE_CANDIDATES,
-        "new.person@example.com",
-        `+91 ${first.contactNo}`
-    );
+    const byPhone = findDuplicateCandidate(SAMPLE_CANDIDATES, "new.person@example.com", `+91 ${first.contactNo}`);
     assert.equal(byPhone?.candidateCode, first.candidateCode);
 
-    const excluded = findDuplicateCandidate(
-        SAMPLE_CANDIDATES,
-        first.email,
-        first.contactNo,
-        first.id
-    );
+    const excluded = findDuplicateCandidate(SAMPLE_CANDIDATES, first.email, first.contactNo, first.id);
     assert.equal(excluded, null);
 
-    const unique = findDuplicateCandidate(
-        SAMPLE_CANDIDATES,
-        "unique.candidate@example.com",
-        "9000011111"
-    );
+    const unique = findDuplicateCandidate(SAMPLE_CANDIDATES, "unique.candidate@example.com", "9000011111");
     assert.equal(unique, null);
 });
 
 test("Referral due date = Joining Date + 90 days ONLY when Joined and Employee Referral", () => {
-    assert.equal(
-        calculateReferralPaymentDueDate(
-            "2026-09-02",
-            "Joined",
-            "Employee Referral"
-        ),
-        "2026-12-01"
-    );
+    assert.equal(calculateReferralPaymentDueDate("2026-09-02", "Joined", "Employee Referral"), "2026-12-01");
     // Never calculate for blank date
-    assert.equal(
-        calculateReferralPaymentDueDate("", "Joined", "Employee Referral"),
-        null
-    );
-    assert.equal(
-        calculateReferralPaymentDueDate(null, "Joined", "Employee Referral"),
-        null
-    );
+    assert.equal(calculateReferralPaymentDueDate("", "Joined", "Employee Referral"), null);
+    assert.equal(calculateReferralPaymentDueDate(null, "Joined", "Employee Referral"), null);
     // Never calculate for non-Joined candidates
-    assert.equal(
-        calculateReferralPaymentDueDate(
-            "2026-09-02",
-            "Offer Released",
-            "Employee Referral"
-        ),
-        null
-    );
-    assert.equal(
-        calculateReferralPaymentDueDate(
-            "2026-09-02",
-            "Did Not Join",
-            "Employee Referral"
-        ),
-        null
-    );
+    assert.equal(calculateReferralPaymentDueDate("2026-09-02", "Offer Released", "Employee Referral"), null);
+    assert.equal(calculateReferralPaymentDueDate("2026-09-02", "Did Not Join", "Employee Referral"), null);
     // Never calculate for non-Referral sources
-    assert.equal(
-        calculateReferralPaymentDueDate("2026-09-02", "Joined", "LinkedIn"),
-        null
-    );
+    assert.equal(calculateReferralPaymentDueDate("2026-09-02", "Joined", "LinkedIn"), null);
 });
 
 test("Vacancy seat summary derives filled and open seats accurately", () => {
@@ -193,19 +119,9 @@ test("Vacancy seat summary derives filled and open seats accurately", () => {
 });
 
 test("Candidate stage status derivation across pipeline outcomes", () => {
-    assert.equal(
-        deriveCandidateState({ screeningDecision: "Pruning Rejected" })
-            .isClosed,
-        true
-    );
-    assert.equal(
-        deriveCandidateState({ latestCallOutcome: "Not Interested" }).isClosed,
-        true
-    );
-    assert.equal(
-        deriveCandidateState({ latestCallOutcome: "Interested" }).currentStatus,
-        "Interested"
-    );
+    assert.equal(deriveCandidateState({ screeningDecision: "Pruning Rejected" }).isClosed, true);
+    assert.equal(deriveCandidateState({ latestCallOutcome: "Not Interested" }).isClosed, true);
+    assert.equal(deriveCandidateState({ latestCallOutcome: "Interested" }).currentStatus, "Interested");
     assert.equal(
         deriveCandidateState({
             hrRecommendation: "Shortlist for Technical Interview",
@@ -218,10 +134,7 @@ test("Candidate stage status derivation across pipeline outcomes", () => {
         }).currentStatus,
         "Selected for Director Interview"
     );
-    assert.equal(
-        deriveCandidateState({ directorDecision: "Selected" }).currentStatus,
-        "Selected"
-    );
+    assert.equal(deriveCandidateState({ directorDecision: "Selected" }).currentStatus, "Selected");
     assert.equal(
         deriveCandidateState({
             offerReleased: true,
@@ -229,10 +142,7 @@ test("Candidate stage status derivation across pipeline outcomes", () => {
         }).currentStatus,
         "Offer Released"
     );
-    assert.equal(
-        deriveCandidateState({ joiningStatus: "Joined" }).isClosed,
-        true
-    );
+    assert.equal(deriveCandidateState({ joiningStatus: "Joined" }).isClosed, true);
 });
 
 test("Stage gating locks Steps 4–8 until prerequisite decision passes", () => {
@@ -273,19 +183,13 @@ test("Stage gating locks Steps 4–8 until prerequisite decision passes", () => 
 });
 
 test("WhatsApp template interpolation, wa.me URL, and [AMOUNT] placeholder formatting", () => {
-    const text = interpolateWhatsAppTemplate(
-        "Hello {{candidateName}}, interview for {{role}} at {{interviewTime}} ({{amount}}).",
-        {
-            candidateName: "Nikhil Sawant",
-            role: "HVAC Tender Executive",
-            interviewTime: "02-12-2026 11:00",
-            amount: formatAmountOrPlaceholder(null, true),
-        }
-    );
-    assert.equal(
-        text,
-        "Hello Nikhil Sawant, interview for HVAC Tender Executive at 02-12-2026 11:00 ([AMOUNT])."
-    );
+    const text = interpolateWhatsAppTemplate("Hello {{candidateName}}, interview for {{role}} at {{interviewTime}} ({{amount}}).", {
+        candidateName: "Nikhil Sawant",
+        role: "HVAC Tender Executive",
+        interviewTime: "02-12-2026 11:00",
+        amount: formatAmountOrPlaceholder(null, true),
+    });
+    assert.equal(text, "Hello Nikhil Sawant, interview for HVAC Tender Executive at 02-12-2026 11:00 ([AMOUNT]).");
     const url = buildWaMeUrl("9820667788", text);
     assert.ok(url.startsWith("https://wa.me/919820667788?text="));
 });
@@ -321,9 +225,5 @@ test("O(1) Map/Set indexers and lightweight DTO mappers produce exact flattened 
 
     const first = SAMPLE_CANDIDATES[0]!;
     const dupIdx = buildDuplicateCandidateIndex(SAMPLE_CANDIDATES, SAMPLE_CANDIDATES[1]!.id);
-    assert.equal(
-        findDuplicateCandidate(dupIdx, first.email.toUpperCase(), "0000000000")?.candidateCode,
-        first.candidateCode
-    );
+    assert.equal(findDuplicateCandidate(dupIdx, first.email.toUpperCase(), "0000000000")?.candidateCode, first.candidateCode);
 });
-

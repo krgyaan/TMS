@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Banknote, Trash2 } from "lucide-react";
 import { useAmcBilling, useAddReceipts, useRemoveReceipt } from "@/hooks/api/useAmcBilling";
@@ -63,29 +56,17 @@ export function ManageReceiptsModal({ open, onOpenChange, billingId }: ManageRec
                     <DialogTitle className="flex items-center gap-2">
                         <Banknote className="h-5 w-5" /> Manage Payment Receipts
                     </DialogTitle>
-                    <DialogDescription>
-                        Upload and manage payment receipt files for this bill.
-                    </DialogDescription>
+                    <DialogDescription>Upload and manage payment receipt files for this bill.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 py-4">
                     {/* Existing receipts */}
                     {existingReceipts.length > 0 && (
                         <div className="space-y-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Existing Receipts ({existingReceipts.length})
-                            </p>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Existing Receipts ({existingReceipts.length})</p>
                             {existingReceipts.map((receipt, idx) => (
-                                <div
-                                    key={idx}
-                                    className="rounded-lg border bg-muted/30 p-3 flex items-center justify-between gap-2"
-                                >
-                                    <a
-                                        href={billFileUrl(receipt)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-sm font-medium truncate flex-1 min-w-0 hover:underline"
-                                    >
+                                <div key={idx} className="rounded-lg border bg-muted/30 p-3 flex items-center justify-between gap-2">
+                                    <a href={billFileUrl(receipt)} target="_blank" rel="noreferrer" className="text-sm font-medium truncate flex-1 min-w-0 hover:underline">
                                         {receipt.split("/").pop() || receipt}
                                     </a>
                                     <Button
@@ -107,14 +88,8 @@ export function ManageReceiptsModal({ open, onOpenChange, billingId }: ManageRec
 
                     {/* File upload */}
                     <div className="space-y-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            Receipt Files
-                        </p>
-                        <FileUploader
-                            context="amc-receipts"
-                            value={paths}
-                            onChange={setPaths}
-                        />
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Receipt Files</p>
+                        <FileUploader context="amc-receipts" value={paths} onChange={setPaths} />
                     </div>
                 </div>
 
@@ -122,11 +97,7 @@ export function ManageReceiptsModal({ open, onOpenChange, billingId }: ManageRec
                     <Button type="button" variant="outline" onClick={handleClose} disabled={pending}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={handleUpload}
-                        disabled={pending || paths.length === 0}
-                    >
+                    <Button type="button" onClick={handleUpload} disabled={pending || paths.length === 0}>
                         {pending ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...

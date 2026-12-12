@@ -16,14 +16,7 @@ interface CreateFollowUpColumnsArgs {
     canDelete: boolean;
 }
 
-export function createFollowUpColumns({
-    onView,
-    onEdit,
-    onUpdateStatus,
-    onViewContacts,
-    onDelete,
-    canDelete,
-}: CreateFollowUpColumnsArgs): ColDef<FollowUpListRow>[] {
+export function createFollowUpColumns({ onView, onEdit, onUpdateStatus, onViewContacts, onDelete, canDelete }: CreateFollowUpColumnsArgs): ColDef<FollowUpListRow>[] {
     const actions: ActionItem<FollowUpListRow>[] = [
         {
             label: "Auto Followup",
@@ -76,11 +69,7 @@ export function createFollowUpColumns({
                     return <span className="text-muted-foreground">—</span>;
                 }
                 return (
-                    <button
-                        type="button"
-                        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                        onClick={() => onViewContacts(contacts)}
-                    >
+                    <button type="button" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline" onClick={() => onViewContacts(contacts)}>
                         <Users className="h-3.5 w-3.5" />
                         {contacts.length}
                     </button>
@@ -121,9 +110,7 @@ export function createFollowUpColumns({
             headerName: "Last Comment",
             flex: 1,
             minWidth: 180,
-            cellRenderer: (params: { value?: string | null }) => (
-                <span className="block truncate text-sm text-muted-foreground">{params.value || "—"}</span>
-            ),
+            cellRenderer: (params: { value?: string | null }) => <span className="block truncate text-sm text-muted-foreground">{params.value || "—"}</span>,
         },
         {
             field: "assignee.name",

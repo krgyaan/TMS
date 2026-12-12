@@ -21,13 +21,31 @@ const itemCodePreviewSchema = z.object({
 export class SettingsInventoryItemsController {
     constructor(
         private readonly service: InventoryItemsService,
-        private readonly catalogService: ItemCatalogService,
+        private readonly catalogService: ItemCatalogService
     ) {}
 
     @Get()
     @CanRead("master.item-master")
-    list(@Query("search") search?: string, @Query("page") page?: string, @Query("limit") limit?: string, @Query("teamId") teamId?: string, @Query("itemGroup") itemGroup?: string, @Query("itemName") itemName?: string, @Query("unit") unit?: string, @Query("isActive") isActive?: string) {
-        return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
+    list(
+        @Query("search") search?: string,
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("teamId") teamId?: string,
+        @Query("itemGroup") itemGroup?: string,
+        @Query("itemName") itemName?: string,
+        @Query("unit") unit?: string,
+        @Query("isActive") isActive?: string
+    ) {
+        return this.service.findAll({
+            teamId: teamId ? Number(teamId) : undefined,
+            itemGroup,
+            search,
+            page: page ? Number(page) : undefined,
+            limit: limit ? Number(limit) : undefined,
+            itemName,
+            unit,
+            isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true",
+        });
     }
 
     @Get("catalog")
@@ -38,14 +56,16 @@ export class SettingsInventoryItemsController {
 
     @Get("conversion-options")
     @CanRead("master.item-master")
-    async conversionOptions(@Query("unit") unit?: string, @Query("width") width?: string, @Query("category") category?: string, @Query("itemName") itemName?: string, @Query("type") type?: string) {
+    async conversionOptions(
+        @Query("unit") unit?: string,
+        @Query("width") width?: string,
+        @Query("category") category?: string,
+        @Query("itemName") itemName?: string,
+        @Query("type") type?: string
+    ) {
         const specifications = { ...(width ? { width } : {}), ...(type ? { type } : {}) };
         const categories = category && itemName ? await this.catalogService.getCategories() : undefined;
-        return getConversionOptions(
-            unit || "",
-            specifications,
-            category && itemName ? getAllowedConversionPairs(category, itemName, specifications, categories) : undefined,
-        );
+        return getConversionOptions(unit || "", specifications, category && itemName ? getAllowedConversionPairs(category, itemName, specifications, categories) : undefined);
     }
 
     @Post("code-preview")
@@ -59,7 +79,9 @@ export class SettingsInventoryItemsController {
 
     @Get(":id")
     @CanRead("master.item-master")
-    get(@Param("id", ParseIntPipe) id: number) { return this.service.findById(id); }
+    get(@Param("id", ParseIntPipe) id: number) {
+        return this.service.findById(id);
+    }
 
     @Post()
     @CanCreate("master.item-master")
@@ -77,5 +99,7 @@ export class SettingsInventoryItemsController {
     @Delete(":id")
     @CanDelete("master.item-master")
     @HttpCode(HttpStatus.NO_CONTENT)
-    async delete(@Param("id", ParseIntPipe) id: number) { await this.service.softDelete(id); }
+    async delete(@Param("id", ParseIntPipe) id: number) {
+        await this.service.softDelete(id);
+    }
 }

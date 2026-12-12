@@ -29,9 +29,7 @@ const WoDetailEditPage = () => {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        Failed to load WO Details. The record may not exist or you may not have permission to view it.
-                    </AlertDescription>
+                    <AlertDescription>Failed to load WO Details. The record may not exist or you may not have permission to view it.</AlertDescription>
                 </Alert>
             </div>
         );

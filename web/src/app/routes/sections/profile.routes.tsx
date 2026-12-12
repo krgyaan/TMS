@@ -15,18 +15,37 @@ export default function ProfileRoutes() {
         <Routes>
             <Route
                 path="support/complaints/create"
-                element={<RouteWrapper><ComplaintCreatePage /></RouteWrapper>}
+                element={
+                    <RouteWrapper>
+                        <ComplaintCreatePage />
+                    </RouteWrapper>
+                }
             />
             <Route
                 path="support/complaints/:id"
-                element={<RouteWrapper><ComplaintViewPage /></RouteWrapper>}
+                element={
+                    <RouteWrapper>
+                        <ComplaintViewPage />
+                    </RouteWrapper>
+                }
             />
             <Route
                 path="support/complaints/:id/edit"
-                element={<RouteWrapper><ComplaintEditPage /></RouteWrapper>}
+                element={
+                    <RouteWrapper>
+                        <ComplaintEditPage />
+                    </RouteWrapper>
+                }
             />
 
-            <Route path="*" element={<RouteWrapper><Profile /></RouteWrapper>} />
+            <Route
+                path="*"
+                element={
+                    <RouteWrapper>
+                        <Profile />
+                    </RouteWrapper>
+                }
+            />
         </Routes>
     );
 }

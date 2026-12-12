@@ -52,11 +52,13 @@ describe("AC item catalog", () => {
         const specs = { construction: "Rigid", insulationStatus: "Non-Insulated", diameter: "300" };
         expect(generateTemplatedItemCode(category, "Round Duct with Aluminium Foil", specs)).toBe("RoundDuct/R/NI");
         expect(validateCatalogItemValues(category, "Round Duct with Aluminium Foil", undefined, { ...specs, insulationThickness: "N/A" })).toMatch(/not available/);
-        expect(generateTemplatedItemCode(category, "Underdeck Insulation", { type: "Glasswool (Roll)", thickness: "50" })).not.toBe(generateTemplatedItemCode(category, "Underdeck Insulation", { type: "Glasswool (Bag)", thickness: "50" }));
+        expect(generateTemplatedItemCode(category, "Underdeck Insulation", { type: "Glasswool (Roll)", thickness: "50" })).not.toBe(
+            generateTemplatedItemCode(category, "Underdeck Insulation", { type: "Glasswool (Bag)", thickness: "50" })
+        );
     });
 
     it("enforces Pipe versus fittings units and conversion availability", () => {
-    expect(getAllowedUnits(category, "PVC Pipe", { type: "Pipe" })).toEqual(["Mtr", "Ft", "Length (3M)", "Length (6M)"]);
+        expect(getAllowedUnits(category, "PVC Pipe", { type: "Pipe" })).toEqual(["Mtr", "Ft", "Length (3M)", "Length (6M)"]);
         expect(getAllowedUnits(category, "PVC Pipe", { type: "Elbow" })).toContain("Nos.");
         expect(getAllowedConversionPairs(category, "Copper", { type: "Elbow" })).toEqual([]);
         expect(getAllowedConversionPairs(category, "Copper", { type: "Pipe" })).toContainEqual({ from: "Kg", to: "Ft" });
@@ -79,14 +81,31 @@ describe("AC item catalog", () => {
             expect(generateTemplatedItemCode("HVAC", name, specs)).toBe(expected);
             expect(validateCatalogItemValues("HVAC", name, null, specs)).toBeUndefined();
         }
-        expect(validateCatalogItemValues("HVAC", "Split AC", null, { type: "Fixed Speed", operation: "Cooling", tonnage: "one", btu: "18000", starRating: "5" })).toMatch(/Tonnage.*number/);
+        expect(validateCatalogItemValues("HVAC", "Split AC", null, { type: "Fixed Speed", operation: "Cooling", tonnage: "one", btu: "18000", starRating: "5" })).toMatch(
+            /Tonnage.*number/
+        );
     });
 
     it("includes only applicable duct attributes in the code", () => {
-        expect(generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", { material: "GI", shape: "Round", fabrication: "Hand", thickness: "22", coating: "120" })).toBe("Duct/GI/Rd/H/22G/120");
-        expect(generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", { material: "MS", shape: "Oval", fabrication: "Factory", thickness: "16", insulationStatus: "Insulated", insulationThickness: "9" })).toBe("Duct/MS/Ov/F/16G/I/9");
-        expect(generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", { material: "MS", shape: "Rectangular", fabrication: "Factory", thickness: "16" })).toBe("Duct/MS/Re/F/16G");
-        expect(generateTemplatedItemCode("AC Accessories", "Round Duct with Aluminium Foil", { construction: "Rigid", insulationStatus: "Non-Insulated", diameter: "300" })).toBe("RoundDuct/R/NI");
+        expect(generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", { material: "GI", shape: "Round", fabrication: "Hand", thickness: "22", coating: "120" })).toBe(
+            "Duct/GI/Rd/H/22G/120"
+        );
+        expect(
+            generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", {
+                material: "MS",
+                shape: "Oval",
+                fabrication: "Factory",
+                thickness: "16",
+                insulationStatus: "Insulated",
+                insulationThickness: "9",
+            })
+        ).toBe("Duct/MS/Ov/F/16G/I/9");
+        expect(generateTemplatedItemCode("AC Accessories", "GI Duct / MS Duct", { material: "MS", shape: "Rectangular", fabrication: "Factory", thickness: "16" })).toBe(
+            "Duct/MS/Re/F/16G"
+        );
+        expect(generateTemplatedItemCode("AC Accessories", "Round Duct with Aluminium Foil", { construction: "Rigid", insulationStatus: "Non-Insulated", diameter: "300" })).toBe(
+            "RoundDuct/R/NI"
+        );
     });
 
     it("resolves prefilled HSN codes for static and attribute-dependent items including Helmet", () => {
@@ -128,7 +147,10 @@ describe("AC item catalog", () => {
         expect(getAllowedUnits(category, "Round Duct with Aluminium Foil")).toEqual(["Mtrs."]);
         expect(getAllowedUnits(category, "GI Duct / MS Duct")).toEqual(["Sq. Mtrs."]);
         expect(getAllowedUnits(category, "GI Sheet / MS Sheet")).toEqual(["Pcs", "Sq. Mtr."]);
-        expect(getAllowedConversionPairs(category, "GI Sheet / MS Sheet")).toEqual([{ from: "Pcs", to: "Sq. Mtr." }, { from: "Sq. Mtr.", to: "Pcs" }]);
+        expect(getAllowedConversionPairs(category, "GI Sheet / MS Sheet")).toEqual([
+            { from: "Pcs", to: "Sq. Mtr." },
+            { from: "Sq. Mtr.", to: "Pcs" },
+        ]);
         expect(getAllowedUnits(category, "Canvas")).toEqual(["RMtr."]);
         expect(getAllowedConversionPairs(category, "Canvas")).toEqual([]);
         expect(getAllowedUnits(category, "AC Stand")).toEqual(["Nos.", "Kgs."]);

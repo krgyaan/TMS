@@ -210,7 +210,7 @@ export interface TenderListParams {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 }
 
 export interface TenderInfoDashboardCounts {
@@ -222,7 +222,7 @@ export interface TenderInfoDashboardCounts {
     total: number;
 }
 
-export type TimerStatus = 'RUNNING' | 'PAUSED' | 'OVERDUE' | 'COMPLETED' | 'NOT_STARTED';
+export type TimerStatus = "RUNNING" | "PAUSED" | "OVERDUE" | "COMPLETED" | "NOT_STARTED";
 
 export interface TenderTimer {
     hasTimer: boolean;

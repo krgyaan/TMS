@@ -26,7 +26,7 @@ export class FdrService {
         private readonly appLogger: AppLogger,
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly followUpService: FollowUpService,
-        private readonly notificationService: PaymentRequestsNotificationService,
+        private readonly notificationService: PaymentRequestsNotificationService
     ) {
         this.logger = this.appLogger.withContext(FdrService.name);
     }
@@ -51,20 +51,17 @@ export class FdrService {
      * name first, then the joined tender name, and falls back to
      * "Accounts/Admin" when neither was captured (BI-raised FDRs).
      */
-    private resolveFdrProjectLabel(
-        projectName: string | null | undefined,
-        tenderName: string | null | undefined,
-    ): string {
+    private resolveFdrProjectLabel(projectName: string | null | undefined, tenderName: string | null | undefined): string {
         const isRealName = (value: string | null | undefined) => {
             const trimmed = value?.trim();
-            return trimmed && trimmed.toUpperCase() !== 'NA' ? trimmed : null;
+            return trimmed && trimmed.toUpperCase() !== "NA" ? trimmed : null;
         };
-        return isRealName(projectName) ?? isRealName(tenderName) ?? 'Accounts/Admin';
+        return isRealName(projectName) ?? isRealName(tenderName) ?? "Accounts/Admin";
     }
 
     private deriveFdrExpiryStatus(fdrExpiryDate: Date | null): string {
-        if (!fdrExpiryDate) return 'No date';
-        return new Date(fdrExpiryDate) < new Date() ? 'Renewed' : 'Valid';
+        if (!fdrExpiryDate) return "No date";
+        return new Date(fdrExpiryDate) < new Date() ? "Renewed" : "Valid";
     }
 
     private buildFdrDashboardConditions(tab?: string): { conditions: any[]; needsFdrDetails: boolean } {
@@ -226,16 +223,14 @@ export class FdrService {
         // Follow-ups that have been stopped: shown as "Followup Stopped"
         // instead of "Followup Initiated" on the dashboard.
         const stoppedFollowupIds = new Set<number>();
-        const instrumentIds = rows.map((row) => row.id);
+        const instrumentIds = rows.map(row => row.id);
         if (instrumentIds.length > 0) {
             const stoppedRows = await this.db
                 .select({ emdId: followUps.emdId })
                 .from(followUps)
-                .where(and(
-                    inArray(followUps.emdId, instrumentIds),
-                    isNull(followUps.deletedAt),
-                    sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`,
-                ));
+                .where(
+                    and(inArray(followUps.emdId, instrumentIds), isNull(followUps.deletedAt), sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`)
+                );
             for (const stopped of stoppedRows) {
                 if (stopped.emdId != null) stoppedFollowupIds.add(Number(stopped.emdId));
             }
@@ -251,14 +246,10 @@ export class FdrService {
             tenderName: row.tenderName || row.projectName,
             projectLabel: this.resolveFdrProjectLabel(row.projectName, row.tenderName),
             tenderNo: row.tenderNo || row.projectNo,
-            tenderStatus: row.requestTenderId ? (row.tenderStatus ?? 'Other than Tender') : 'Other than Tender',
+            tenderStatus: row.requestTenderId ? (row.tenderStatus ?? "Other than Tender") : "Other than Tender",
             member: row.teamMember?.toString() ?? null,
-            expiry: this.deriveFdrExpiryStatus(
-                (row.fdrValidity ?? row.expiry) ? new Date((row.fdrValidity ?? row.expiry) as any) : null,
-            ),
-            fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED
-                ? 'Followup Stopped'
-                : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
+            expiry: this.deriveFdrExpiryStatus((row.fdrValidity ?? row.expiry) ? new Date((row.fdrValidity ?? row.expiry) as any) : null),
+            fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED ? "Followup Stopped" : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
         }));
 
         return wrapPaginatedResponse(data, total, page, limit);
@@ -268,7 +259,7 @@ export class FdrService {
         tab?: string,
         options?: {
             teamId?: number;
-        },
+        }
     ): Promise<{ data: any[] }> {
         const { conditions } = this.buildFdrDashboardConditions(tab);
 
@@ -318,16 +309,18 @@ export class FdrService {
             .orderBy(desc(paymentInstruments.createdAt));
 
         const stoppedFollowupIds = new Set<number>();
-        const exportInstrumentIds = rows.map((row) => row.id);
+        const exportInstrumentIds = rows.map(row => row.id);
         if (exportInstrumentIds.length > 0) {
             const stoppedRows = await this.db
                 .select({ emdId: followUps.emdId })
                 .from(followUps)
-                .where(and(
-                    inArray(followUps.emdId, exportInstrumentIds),
-                    isNull(followUps.deletedAt),
-                    sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`,
-                ));
+                .where(
+                    and(
+                        inArray(followUps.emdId, exportInstrumentIds),
+                        isNull(followUps.deletedAt),
+                        sql`(${followUps.stopReason} is not null or ${followUps.stopRemarks} is not null)`
+                    )
+                );
             for (const stopped of stoppedRows) {
                 if (stopped.emdId != null) stoppedFollowupIds.add(Number(stopped.emdId));
             }
@@ -343,14 +336,10 @@ export class FdrService {
             projectName: row.projectName,
             projectNo: row.projectNo,
             projectLabel: this.resolveFdrProjectLabel(row.projectName, row.tenderName),
-            tenderStatus: row.requestTenderId ? (row.tenderStatus ?? 'Other than Tender') : 'Other than Tender',
+            tenderStatus: row.requestTenderId ? (row.tenderStatus ?? "Other than Tender") : "Other than Tender",
             member: row.teamMember?.toString() ?? null,
-            expiry: this.deriveFdrExpiryStatus(
-                (row.fdrValidity ?? row.expiry) ? new Date((row.fdrValidity ?? row.expiry) as any) : null,
-            ),
-            fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED
-                ? 'Followup Stopped'
-                : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
+            expiry: this.deriveFdrExpiryStatus((row.fdrValidity ?? row.expiry) ? new Date((row.fdrValidity ?? row.expiry) as any) : null),
+            fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED ? "Followup Stopped" : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
             reqNo: row.reqNo,
             fdrNeeds: row.fdrNeeds,
             fdrPurpose: row.fdrPurpose,
@@ -370,20 +359,11 @@ export class FdrService {
     }
 
     async getDashboardCounts(): Promise<FdrDashboardCounts> {
-        const baseWhere = and(
-            eq(paymentInstruments.instrumentType, "FDR"),
-            eq(paymentInstruments.isActive, true),
-        );
+        const baseWhere = and(eq(paymentInstruments.instrumentType, "FDR"), eq(paymentInstruments.isActive, true));
 
-        const pendingFilter = and(
-            eq(paymentInstruments.action, 0),
-            eq(paymentInstruments.status, FDR_STATUSES.PENDING),
-        );
+        const pendingFilter = and(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, FDR_STATUSES.PENDING));
 
-        const rejectedFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            eq(paymentInstruments.status, FDR_STATUSES.ACCOUNTS_FORM_REJECTED),
-        );
+        const rejectedFilter = and(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, FDR_STATUSES.ACCOUNTS_FORM_REJECTED));
 
         const returnedFilter = inArray(paymentInstruments.action, [3, 4, 5]);
 
@@ -396,46 +376,32 @@ export class FdrService {
                 INNER JOIN payment_instruments pi_bg ON pi_bg.id = bg.instrument_id
                 WHERE bg.fdr_no = ${instrumentFdrDetails.fdrNo}
                 AND pi_bg.is_active = true
-            )`,
+            )`
         );
 
-        const bgPurposeFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            eq(instrumentFdrDetails.fdrPurpose, "BANK_GUARANTEE"),
-        );
+        const bgPurposeFilter = and(inArray(paymentInstruments.action, [1, 2]), eq(instrumentFdrDetails.fdrPurpose, "BANK_GUARANTEE"));
 
-        const otherSecurityFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            eq(instrumentFdrDetails.fdrPurpose, "OTHER_SECURITY"),
-        );
+        const otherSecurityFilter = and(inArray(paymentInstruments.action, [1, 2]), eq(instrumentFdrDetails.fdrPurpose, "OTHER_SECURITY"));
 
-        const emdFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            eq(instrumentFdrDetails.fdrPurpose, "EMD"),
-        );
+        const emdFilter = and(inArray(paymentInstruments.action, [1, 2]), eq(instrumentFdrDetails.fdrPurpose, "EMD"));
 
-        const securityDepositFilter = and(
-            inArray(paymentInstruments.action, [1, 2]),
-            inArray(instrumentFdrDetails.fdrPurpose, ["deposit", "SECURITY_DEPOSIT"]),
-        );
+        const securityDepositFilter = and(inArray(paymentInstruments.action, [1, 2]), inArray(instrumentFdrDetails.fdrPurpose, ["deposit", "SECURITY_DEPOSIT"]));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${pendingFilter})`,
-            rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
-            returned: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${returnedFilter})`,
-            cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
-            bgLinked: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${bgLinkedFilter})`,
-            bgPurpose: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${bgPurposeFilter})`,
-            otherSecurity: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${otherSecurityFilter})`,
-            emd: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${emdFilter})`,
-            securityDeposit: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${securityDepositFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${pendingFilter})`,
+                rejected: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${rejectedFilter})`,
+                returned: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${returnedFilter})`,
+                cancelled: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${cancelledFilter})`,
+                bgLinked: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${bgLinkedFilter})`,
+                bgPurpose: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${bgPurposeFilter})`,
+                otherSecurity: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${otherSecurityFilter})`,
+                emd: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${emdFilter})`,
+                securityDeposit: sql<number>`count(distinct ${paymentInstruments.id}) filter (where ${securityDepositFilter})`,
+            })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
-            .leftJoin(
-                instrumentFdrDetails,
-                eq(instrumentFdrDetails.instrumentId, paymentInstruments.id),
-            )
+            .leftJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
             .where(baseWhere);
 
         const pending = Number(counts?.pending ?? 0);
@@ -476,8 +442,6 @@ export class FdrService {
         return actionMap[action] || 1;
     }
 
-
-
     /**
      * Creates the courier dispatch record for an FDR from the courier address
      * captured on the request form. Runs on the first Stage 2 save, mirroring
@@ -492,7 +456,7 @@ export class FdrService {
             courierAddress?: string | null;
             purpose?: string | null;
         },
-        userId: number,
+        userId: number
     ): Promise<void> {
         // Already linked to a courier (e.g. created at request time before this change).
         if (instrument.reqNo?.trim()) {
@@ -506,13 +470,13 @@ export class FdrService {
             .limit(1);
 
         // FDRs raised against a Bank Guarantee do not need a courier dispatch.
-        const rawPurpose = (fdrDetails?.fdrPurpose || instrument.purpose || '').trim();
-        if (rawPurpose.toUpperCase() === 'BANK_GUARANTEE') {
+        const rawPurpose = (fdrDetails?.fdrPurpose || instrument.purpose || "").trim();
+        if (rawPurpose.toUpperCase() === "BANK_GUARANTEE") {
             return;
         }
 
         let rawJson: any = instrument.courierAddressJson;
-        if (typeof rawJson === 'string') {
+        if (typeof rawJson === "string") {
             try {
                 rawJson = JSON.parse(rawJson);
             } catch {
@@ -520,32 +484,25 @@ export class FdrService {
             }
         }
 
-        const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson)
-            ? (rawJson as Record<string, any>)
-            : {};
+        const json = rawJson !== null && typeof rawJson === "object" && !Array.isArray(rawJson) ? (rawJson as Record<string, any>) : {};
 
-        const org = String(json.org ?? '').trim();
+        const org = String(json.org ?? "").trim();
         if (!org) {
             return;
         }
 
-        const toAddr = [
-            json.line1,
-            json.line2,
-            json.city,
-            json.state,
-        ].filter(Boolean).join(', ') || (instrument.courierAddress ?? '');
+        const toAddr = [json.line1, json.line2, json.city, json.state].filter(Boolean).join(", ") || (instrument.courierAddress ?? "");
 
-        await this.db.transaction(async (tx) => {
+        await this.db.transaction(async tx => {
             const [row] = await tx
                 .insert(couriers)
                 .values({
                     userId: userId || 0,
                     toOrg: org,
-                    toName: String(json.name ?? '').trim(),
+                    toName: String(json.name ?? "").trim(),
                     toAddr,
-                    toPin: String(json.pincode ?? '').trim(),
-                    toMobile: String(json.phone ?? '').trim(),
+                    toPin: String(json.pincode ?? "").trim(),
+                    toMobile: String(json.phone ?? "").trim(),
                     empFrom: Number(json.empFrom) || userId || 0,
                     delDate: json.delDate ? new Date(json.delDate) : new Date(),
                     urgency: Number(json.urgency) || 1,
@@ -576,10 +533,7 @@ export class FdrService {
             throw new BadRequestException("Instrument is not an FDR");
         }
 
-        if (
-            body.action === "accounts-form-2" &&
-            (instrument.status === FDR_STATUSES.PENDING || instrument.status === FDR_STATUSES.ACCOUNTS_FORM_REJECTED)
-        ) {
+        if (body.action === "accounts-form-2" && (instrument.status === FDR_STATUSES.PENDING || instrument.status === FDR_STATUSES.ACCOUNTS_FORM_REJECTED)) {
             throw new BadRequestException("Accounts Form must be accepted before capturing FDR details");
         }
 
@@ -611,14 +565,12 @@ export class FdrService {
 
             if (linkedCheque) {
                 if (linkedCheque.status === CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED) {
-                    body.fdr_req = 'Rejected';
+                    body.fdr_req = "Rejected";
                     if (!body.reason_req) {
-                        body.reason_req = linkedCheque.rejectionReason || 'Linked Cheque was rejected';
+                        body.reason_req = linkedCheque.rejectionReason || "Linked Cheque was rejected";
                     }
                 } else if (linkedCheque.status !== CHEQUE_STATUSES.ACCOUNTS_FORM_ACCEPTED) {
-                    throw new BadRequestException(
-                        'Cannot process: linked Cheque is not yet accepted. Please accept the Cheque first.'
-                    );
+                    throw new BadRequestException("Cannot process: linked Cheque is not yet accepted. Please accept the Cheque first.");
                 }
             }
         }
@@ -629,11 +581,9 @@ export class FdrService {
                 if (body.req_no) updateData.reqNo = body.req_no;
                 if (body.courier_address_json) {
                     try {
-                        updateData.courierAddressJson = typeof body.courier_address_json === 'string'
-                            ? JSON.parse(body.courier_address_json)
-                            : body.courier_address_json;
+                        updateData.courierAddressJson = typeof body.courier_address_json === "string" ? JSON.parse(body.courier_address_json) : body.courier_address_json;
                     } catch {
-                        this.logger.warn('Failed to parse courier_address_json');
+                        this.logger.warn("Failed to parse courier_address_json");
                     }
                 }
             } else if (body.fdr_req === "Rejected") {
@@ -690,7 +640,7 @@ export class FdrService {
             if (body.fdr_no) fdrDetailsUpdate.fdrNo = body.fdr_no;
             if (body.fdr_date) fdrDetailsUpdate.fdrDate = body.fdr_date;
             if (body.fdr_validity) fdrDetailsUpdate.fdrValidity = body.fdr_validity;
-            if (body.fdr_roi !== undefined && body.fdr_roi !== '') fdrDetailsUpdate.roi = body.fdr_roi;
+            if (body.fdr_roi !== undefined && body.fdr_roi !== "") fdrDetailsUpdate.roi = body.fdr_roi;
             if (body.fdr_copy !== undefined) {
                 try {
                     const copyFiles = typeof body.fdr_copy === "string" ? JSON.parse(body.fdr_copy) : body.fdr_copy;
@@ -703,19 +653,13 @@ export class FdrService {
             if (body.fdr_amount) fdrDetailsUpdate.fdrAmt = body.fdr_amount;
             if (body.fdr_roi) fdrDetailsUpdate.roi = body.fdr_roi;
             if (body.upload_documents !== undefined) {
-                const raw = Array.isArray(body.upload_documents)
-                    ? body.upload_documents[0]
-                    : body.upload_documents;
+                const raw = Array.isArray(body.upload_documents) ? body.upload_documents[0] : body.upload_documents;
                 fdrDetailsUpdate.uploadDocuments = raw ? String(raw) : null;
             }
             if (body.prefilled_signed_fdr !== undefined) {
                 try {
-                    const prefilledFiles = typeof body.prefilled_signed_fdr === "string"
-                        ? JSON.parse(body.prefilled_signed_fdr)
-                        : body.prefilled_signed_fdr;
-                    fdrDetailsUpdate.prefilledSignedFdr = Array.isArray(prefilledFiles)
-                        ? JSON.stringify(prefilledFiles)
-                        : null;
+                    const prefilledFiles = typeof body.prefilled_signed_fdr === "string" ? JSON.parse(body.prefilled_signed_fdr) : body.prefilled_signed_fdr;
+                    fdrDetailsUpdate.prefilledSignedFdr = Array.isArray(prefilledFiles) ? JSON.stringify(prefilledFiles) : null;
                 } catch (e) {
                     this.logger.warn("Failed to parse prefilled_signed_fdr", e);
                 }
@@ -725,7 +669,7 @@ export class FdrService {
                     const parsed = typeof value === "string" ? JSON.parse(value) : value;
                     if (!Array.isArray(parsed)) return null;
                     return parsed
-                        .map((entry) => {
+                        .map(entry => {
                             if (typeof entry === "string") return entry.trim();
                             if (entry && typeof entry === "object" && "email" in entry) {
                                 return String((entry as { email?: unknown }).email ?? "").trim();
@@ -767,9 +711,7 @@ export class FdrService {
             // Check if fdrDetails record exists
             const [existingFdrDetails] = await this.db.select().from(instrumentFdrDetails).where(eq(instrumentFdrDetails.instrumentId, instrumentId)).limit(1);
 
-            wasFdrCreated = Boolean(
-                existingFdrDetails?.fdrNo && String(existingFdrDetails.fdrNo).trim().length > 0,
-            );
+            wasFdrCreated = Boolean(existingFdrDetails?.fdrNo && String(existingFdrDetails.fdrNo).trim().length > 0);
 
             if (existingFdrDetails) {
                 await this.db.update(instrumentFdrDetails).set(fdrDetailsUpdate).where(eq(instrumentFdrDetails.instrumentId, instrumentId));
@@ -796,12 +738,7 @@ export class FdrService {
         if (body.action === "accounts-form" && body.fdr_req === "Accepted") {
             this.notificationService
                 .sendFdrBankRequestEmail(instrumentId)
-                .catch((error) =>
-                    this.logger.error(
-                        `FDR bank request email failed for instrument ${instrumentId}:`,
-                        error,
-                    ),
-                );
+                .catch(error => this.logger.error(`FDR bank request email failed for instrument ${instrumentId}:`, error));
         }
 
         // Create the courier dispatch from the address captured at request time
@@ -810,10 +747,7 @@ export class FdrService {
             try {
                 await this.createFdrCourierDispatch(instrument, user?.id ?? user?.sub ?? 0);
             } catch (error) {
-                this.logger.error(
-                    `Failed to create FDR courier dispatch for instrument ${instrumentId}:`,
-                    error,
-                );
+                this.logger.error(`Failed to create FDR courier dispatch for instrument ${instrumentId}:`, error);
             }
         }
 
@@ -821,12 +755,7 @@ export class FdrService {
         if (body.action === "accounts-form-2" && !wasFdrCreated) {
             this.notificationService
                 .sendFdrCreatedTeamEmail(instrumentId, body)
-                .catch((error) =>
-                    this.logger.error(
-                        `FDR created (team) email failed for instrument ${instrumentId}:`,
-                        error,
-                    ),
-                );
+                .catch(error => this.logger.error(`FDR created (team) email failed for instrument ${instrumentId}:`, error));
         }
 
         // Create follow-up if action is initiate-followup
@@ -882,7 +811,7 @@ export class FdrService {
 
                         // Create followup DTO
                         const followUpDto: CreateFollowUpDto = {
-                            area: (body.area || 'Accounts'),
+                            area: body.area || "Accounts",
                             partyName: body.organisation_name || "",
                             amount: instrument.amount ? Number(instrument.amount) : 0,
                             followupFor: "EMD Refund",
@@ -1003,11 +932,7 @@ export class FdrService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentRequests.id, id),
-                eq(paymentInstruments.instrumentType, 'FDR'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentRequests.id, id), eq(paymentInstruments.instrumentType, "FDR"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -1086,13 +1011,9 @@ export class FdrService {
         if (result.reqNo) {
             const courierId = Number(result.reqNo);
             if (!isNaN(courierId)) {
-                const [courier] = await this.db
-                    .select()
-                    .from(couriers)
-                    .where(eq(couriers.id, courierId))
-                    .limit(1);
+                const [courier] = await this.db.select().from(couriers).where(eq(couriers.id, courierId)).limit(1);
                 if (courier) {
-                    const courierStatusLabels = ['Pending', 'In Transit', 'Dispatched', 'Not Delivered', 'Delivered', 'Rejected'];
+                    const courierStatusLabels = ["Pending", "In Transit", "Dispatched", "Not Delivered", "Delivered", "Rejected"];
                     courierDetails = {
                         id: courier.id,
                         toOrg: courier.toOrg,
@@ -1112,7 +1033,7 @@ export class FdrService {
                         deliveryDate: courier.deliveryDate,
                         pickupDate: courier.pickupDate,
                         status: courier.status,
-                        courierStatusName: courier.status != null ? (courierStatusLabels[courier.status] || 'Unknown') : 'Unknown',
+                        courierStatusName: courier.status != null ? courierStatusLabels[courier.status] || "Unknown" : "Unknown",
                     };
                 }
             }
@@ -1121,13 +1042,13 @@ export class FdrService {
         const parseDocPaths = (value: unknown): string[] => {
             if (!value) return [];
             if (Array.isArray(value)) {
-                return value.filter((entry): entry is string => typeof entry === 'string');
+                return value.filter((entry): entry is string => typeof entry === "string");
             }
-            if (typeof value === 'string') {
+            if (typeof value === "string") {
                 try {
                     const parsed = JSON.parse(value);
                     if (Array.isArray(parsed)) {
-                        return parsed.filter((entry): entry is string => typeof entry === 'string');
+                        return parsed.filter((entry): entry is string => typeof entry === "string");
                     }
                 } catch {
                     // Not JSON — treat as a single path.
@@ -1151,12 +1072,16 @@ export class FdrService {
             bankMailIds: (result.bankMailIds as string[] | null) ?? [],
             bankMailIdsCc: (result.bankMailIdsCc as string[] | null) ?? [],
             courierDetails,
-            deliverBy: result.courierDeadline != null
-                ? (result.courierDeadline === -1 ? 'Tender Due Date'
-                    : result.courierDeadline === 24 ? '24 Hours'
-                    : result.courierDeadline === 48 ? '48 Hours'
-                    : `${result.courierDeadline} Hours`)
-                : null,
+            deliverBy:
+                result.courierDeadline != null
+                    ? result.courierDeadline === -1
+                        ? "Tender Due Date"
+                        : result.courierDeadline === 24
+                          ? "24 Hours"
+                          : result.courierDeadline === 48
+                            ? "48 Hours"
+                            : `${result.courierDeadline} Hours`
+                    : null,
             hasAccountsFormData: result.action != null && result.action >= 1,
             hasReturnedData: result.action != null && result.action >= 3,
             hasSettledData: result.action === 4 || result.action === 7,
@@ -1211,11 +1136,7 @@ export class FdrService {
             .leftJoin(instrumentFdrDetails, eq(instrumentFdrDetails.instrumentId, paymentInstruments.id))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
-            .where(and(
-                eq(paymentInstruments.id, id),
-                eq(paymentInstruments.instrumentType, 'FDR'),
-                eq(paymentInstruments.isActive, true)
-            ))
+            .where(and(eq(paymentInstruments.id, id), eq(paymentInstruments.instrumentType, "FDR"), eq(paymentInstruments.isActive, true)))
             .limit(1);
 
         if (!result) {
@@ -1269,13 +1190,9 @@ export class FdrService {
         if (result.reqNo) {
             const courierId = Number(result.reqNo);
             if (!isNaN(courierId)) {
-                const [courier] = await this.db
-                    .select()
-                    .from(couriers)
-                    .where(eq(couriers.id, courierId))
-                    .limit(1);
+                const [courier] = await this.db.select().from(couriers).where(eq(couriers.id, courierId)).limit(1);
                 if (courier) {
-                    const courierStatusLabels = ['Pending', 'In Transit', 'Dispatched', 'Not Delivered', 'Delivered', 'Rejected'];
+                    const courierStatusLabels = ["Pending", "In Transit", "Dispatched", "Not Delivered", "Delivered", "Rejected"];
                     courierDetails = {
                         id: courier.id,
                         toOrg: courier.toOrg,
@@ -1295,7 +1212,7 @@ export class FdrService {
                         deliveryDate: courier.deliveryDate,
                         pickupDate: courier.pickupDate,
                         status: courier.status,
-                        courierStatusName: courier.status != null ? (courierStatusLabels[courier.status] || 'Unknown') : 'Unknown',
+                        courierStatusName: courier.status != null ? courierStatusLabels[courier.status] || "Unknown" : "Unknown",
                     };
                 }
             }
@@ -1306,8 +1223,8 @@ export class FdrService {
         const rawPrefilled = result.prefilledSignedFdr ?? legacyData.prefilled_signed_fdr;
         if (rawPrefilled) {
             try {
-                const parsed = typeof rawPrefilled === 'string' ? JSON.parse(rawPrefilled) : rawPrefilled;
-                if (Array.isArray(parsed)) prefilledSignedFdr = parsed.filter((entry): entry is string => typeof entry === 'string');
+                const parsed = typeof rawPrefilled === "string" ? JSON.parse(rawPrefilled) : rawPrefilled;
+                if (Array.isArray(parsed)) prefilledSignedFdr = parsed.filter((entry): entry is string => typeof entry === "string");
             } catch {
                 prefilledSignedFdr = [];
             }
@@ -1317,11 +1234,7 @@ export class FdrService {
             id: result.id,
             action: result.action,
             fdrStatus: this.deriveFdrStatus(result.status),
-            fdrReq: result.rejectionReason
-                ? 'Rejected'
-                : result.status === FDR_STATUSES.PENDING
-                    ? null
-                    : 'Accepted',
+            fdrReq: result.rejectionReason ? "Rejected" : result.status === FDR_STATUSES.PENDING ? null : "Accepted",
             rejectionReason: result.rejectionReason,
             tenderNo: result.tenderNo,
             tenderName: result.tenderName,
@@ -1360,12 +1273,16 @@ export class FdrService {
             courierAddress: result.courierAddress,
             courierAddressJson: result.courierAddressJson as Record<string, any> | null,
             courierDeadline: result.courierDeadline ? Number(result.courierDeadline) : null,
-            deliverBy: result.courierDeadline != null
-                ? (result.courierDeadline === -1 ? 'Tender Due Date'
-                    : result.courierDeadline === 24 ? '24 Hours'
-                    : result.courierDeadline === 48 ? '48 Hours'
-                    : `${result.courierDeadline} Hours`)
-                : null,
+            deliverBy:
+                result.courierDeadline != null
+                    ? result.courierDeadline === -1
+                        ? "Tender Due Date"
+                        : result.courierDeadline === 24
+                          ? "24 Hours"
+                          : result.courierDeadline === 48
+                            ? "48 Hours"
+                            : `${result.courierDeadline} Hours`
+                    : null,
             utr: result.utr,
             docketNo: result.docketNo,
             generatedPdf: result.generatedPdf,
@@ -1379,13 +1296,10 @@ export class FdrService {
         };
     }
 
-    async getMailPreview(
-        instrumentId: number,
-        body: { stage?: number | string; files?: Record<string, string[]> } = {},
-    ) {
+    async getMailPreview(instrumentId: number, body: { stage?: number | string; files?: Record<string, string[]> } = {}) {
         const stage = Number(body.stage);
         if (![1, 2].includes(stage)) {
-            throw new BadRequestException('mail-preview stage must be 1 or 2');
+            throw new BadRequestException("mail-preview stage must be 1 or 2");
         }
 
         return this.notificationService.getFdrMailPreview(instrumentId, stage, body.files ?? {});
@@ -1411,10 +1325,7 @@ export class FdrService {
                 createdAt: followUps.createdAt,
             })
             .from(followUps)
-            .where(and(
-                eq(followUps.emdId, instrumentId),
-                isNull(followUps.deletedAt)
-            ))
+            .where(and(eq(followUps.emdId, instrumentId), isNull(followUps.deletedAt)))
             .orderBy(desc(followUps.createdAt))
             .limit(1);
 

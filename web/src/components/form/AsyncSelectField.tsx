@@ -98,9 +98,7 @@ export function AsyncSelectField<TFieldValues extends FieldValues, TName extends
 }
 
 const matchesQuery = (option: AsyncSelectOption, query: string): boolean =>
-    (option.name ?? "").toLowerCase().includes(query) ||
-    (option.description ?? "").toLowerCase().includes(query) ||
-    (option.keywords ?? "").toLowerCase().includes(query);
+    (option.name ?? "").toLowerCase().includes(query) || (option.description ?? "").toLowerCase().includes(query) || (option.keywords ?? "").toLowerCase().includes(query);
 
 export function AsyncCombobox({
     value,
@@ -165,14 +163,7 @@ export function AsyncCombobox({
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild disabled={disabled}>
-                <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full justify-between min-w-0"
-                    disabled={disabled}
-                >
+                <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between min-w-0" disabled={disabled}>
                     <span className="truncate">{selected ? selected.name : placeholder}</span>
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -188,11 +179,7 @@ export function AsyncCombobox({
                     </svg>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-                className="w-(--radix-popper-anchor-width) p-0"
-                align="start"
-                onKeyDown={handleContentKeyDown}
-            >
+            <DropdownMenuContent className="w-(--radix-popper-anchor-width) p-0" align="start" onKeyDown={handleContentKeyDown}>
                 {/* Clicking the padding must not move focus off the search box. */}
                 <div className="p-2 border-b" onMouseDown={e => e.preventDefault()}>
                     <Input
@@ -212,17 +199,15 @@ export function AsyncCombobox({
                             Loading...
                         </div>
                     )}
-                    {!isLoading && filtered.length === 0 && (
-                        <div className="text-muted-foreground px-2 py-2 text-sm">No results</div>
-                    )}
+                    {!isLoading && filtered.length === 0 && <div className="text-muted-foreground px-2 py-2 text-sm">No results</div>}
                     {filtered.map(o => {
                         const isSelected = value === o.id;
                         const isAiSuggested = Boolean(
                             aiIndicator &&
-                                aiIndicator.suggestedValue !== undefined &&
-                                aiIndicator.suggestedValue !== null &&
-                                (String(o.id).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase() ||
-                                    String(o.name).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase())
+                            aiIndicator.suggestedValue !== undefined &&
+                            aiIndicator.suggestedValue !== null &&
+                            (String(o.id).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase() ||
+                                String(o.name).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase())
                         );
 
                         return (

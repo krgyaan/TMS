@@ -24,7 +24,7 @@ interface EmailTemplateData {
     courierDetails?: string;
 }
 
-const formatVal = (v: string | number | null | undefined) => v != null ? String(v) : "";
+const formatVal = (v: string | number | null | undefined) => (v != null ? String(v) : "");
 
 const renderTenderNo = (tenderNo: string) => {
     if (!tenderNo || tenderNo === "NA" || tenderNo.trim() === "") return "";
@@ -43,7 +43,7 @@ export function buildEmailTemplate(instrumentType: string, data: EmailTemplateDa
     const expiryDate = formatDateTime(data.expiryDate || data.fdrExpiryDate);
 
     switch (instrumentType) {
-        case 'Bank Transfer':
+        case "Bank Transfer":
             return `<!DOCTYPE html>
 <html><body>
 <div>
@@ -67,7 +67,7 @@ export function buildEmailTemplate(instrumentType: string, data: EmailTemplateDa
 </div>
 </body></html>`;
 
-        case 'Portal Payment':
+        case "Portal Payment":
             return `<!DOCTYPE html>
 <html><body>
 <div>
@@ -91,7 +91,7 @@ export function buildEmailTemplate(instrumentType: string, data: EmailTemplateDa
 </div>
 </body></html>`;
 
-        case 'DD':
+        case "DD":
             return `<!DOCTYPE html>
 <html><body>
 <div>
@@ -117,12 +117,12 @@ export function buildEmailTemplate(instrumentType: string, data: EmailTemplateDa
     Phone no.: +91-8882591733
     </p>
     <p>In case of a courier, please reply to this mail with the Courier Docket Number and the Courier Docket Slip so that we can effectively track the envelope and ensure it is not lost in transit.</p>
-    <p>Also please find the Courier Docket Slip and POD attached, sent to <pre>${data.courierDetails ?? 'your address'}</pre></p>
+    <p>Also please find the Courier Docket Slip and POD attached, sent to <pre>${data.courierDetails ?? "your address"}</pre></p>
     <p>Best Regards,<br />Accounts team,<br />Volks Energie Pvt. Ltd.</p>
 </div>
 </body></html>`;
 
-        case 'FDR':
+        case "FDR":
             return `<!DOCTYPE html>
 <html><body>
 <div>
@@ -143,13 +143,13 @@ export function buildEmailTemplate(instrumentType: string, data: EmailTemplateDa
         New Delhi - 110044<br />
         Phone no.: +91-8882591733
     </p>
-    <p>Also please find the Courier Docket Slip and POD attached, sent to <pre>${data.courierDetails ?? 'your address'}</pre></p>
+    <p>Also please find the Courier Docket Slip and POD attached, sent to <pre>${data.courierDetails ?? "your address"}</pre></p>
     <p>Please reply to this mail with the Courier Docket Number and the Courier Docket Slip so that we can effectively track the envelope and ensure its preservation in transit.</p>
     <p>Best Regards,<br />Accounts team,<br />Volks Energie Pvt. Ltd.</p>
 </div>
 </body></html>`;
 
-        case 'Quotation':
+        case "Quotation":
             return ``;
 
         default:

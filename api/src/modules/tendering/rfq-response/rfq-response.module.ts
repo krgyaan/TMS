@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common';
-import { DatabaseModule } from '@db/database.module';
-import { RfqResponseService } from './rfq-response.service';
-import { RfqResponseController } from './rfq-response.controller';
-import { RfqsModule } from '@/modules/tendering/rfqs/rfq.module';
+import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@db/database.module";
+import { RfqResponseService } from "./rfq-response.service";
+import { RfqResponseController } from "./rfq-response.controller";
+import { RfqsModule } from "@/modules/tendering/rfqs/rfq.module";
 
 @Module({
     imports: [DatabaseModule, RfqsModule],

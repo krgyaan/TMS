@@ -132,7 +132,7 @@ export default function CreatePaymentRequestPage() {
         return (
             <div className="container mx-auto py-6 max-w-4xl">
                 <div className="space-y-6">
-                    {[1, 2, 3].map((i) => (
+                    {[1, 2, 3].map(i => (
                         <Skeleton key={i} className="h-32 w-full rounded-lg" />
                     ))}
                 </div>
@@ -159,12 +159,7 @@ export default function CreatePaymentRequestPage() {
                                 This project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy before creating a Payment Request.
                             </p>
                         </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="hidden md:flex gap-2"
-                            onClick={() => navigate(paths.operations.projectDashboard(projectId))}
-                        >
+                        <Button variant="outline" size="sm" className="hidden md:flex gap-2" onClick={() => navigate(paths.operations.projectDashboard(projectId))}>
                             <AlertCircle className="h-4 w-4" />
                             Go to Dashboard
                         </Button>
@@ -185,12 +180,8 @@ export default function CreatePaymentRequestPage() {
                         <CardTitle>Raise Payment Request</CardTitle>
                         <CardDescription className="mt-2">
                             <div className="flex items-center gap-3">
-                                <Badge variant="outline">
-                                    {overview?.tender?.tenderNumber || "N/A"}
-                                </Badge>
-                                <Badge variant="secondary">
-                                    {overview?.project?.projectName || "N/A"}
-                                </Badge>
+                                <Badge variant="outline">{overview?.tender?.tenderNumber || "N/A"}</Badge>
+                                <Badge variant="secondary">{overview?.project?.projectName || "N/A"}</Badge>
                             </div>
                         </CardDescription>
                     </div>
@@ -222,18 +213,18 @@ export default function CreatePaymentRequestPage() {
                                 <Input value={overview?.project?.projectName || ""} readOnly className="bg-muted" />
                             </div>
                         </div>
-                        <RadioGroup
-                            value={paymentMode}
-                            onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
-                            className="flex gap-6"
-                        >
+                        <RadioGroup value={paymentMode} onValueChange={v => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")} className="flex gap-6">
                             <div className="flex items-center gap-2">
                                 <RadioGroupItem value="BANK_TRANSFER" id="bank-transfer" />
-                                <Label htmlFor="bank-transfer" className="cursor-pointer">Bank Transfer</Label>
+                                <Label htmlFor="bank-transfer" className="cursor-pointer">
+                                    Bank Transfer
+                                </Label>
                             </div>
                             <div className="flex items-center gap-2">
                                 <RadioGroupItem value="PORTAL" id="pay-on-portal" />
-                                <Label htmlFor="pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                                <Label htmlFor="pay-on-portal" className="cursor-pointer">
+                                    Pay on Portal
+                                </Label>
                             </div>
                         </RadioGroup>
                         <div className="border rounded-lg border-dashed p-4 grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
@@ -260,23 +251,42 @@ export default function CreatePaymentRequestPage() {
                                             />
                                         </div>
                                     </div>
-                                    <FieldWrapper control={form.control} name="partyName" label={<>Party Name <span className="text-destructive">*</span></>}>
-                                        {(field) => <Input {...field} placeholder="Enter party name" />}
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="partyName"
+                                        label={
+                                            <>
+                                                Party Name <span className="text-destructive">*</span>
+                                            </>
+                                        }
+                                    >
+                                        {field => <Input {...field} placeholder="Enter party name" />}
                                     </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="accountNumber" label={<>Account Number <span className="text-destructive">*</span></>}>
-                                        {(field) => <Input {...field} placeholder="Enter account number" />}
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="accountNumber"
+                                        label={
+                                            <>
+                                                Account Number <span className="text-destructive">*</span>
+                                            </>
+                                        }
+                                    >
+                                        {field => <Input {...field} placeholder="Enter account number" />}
                                     </FieldWrapper>
                                     <FieldWrapper control={form.control} name="bankName" label="Bank Name">
-                                        {(field) => <Input {...field} placeholder="e.g. State Bank of India" />}
+                                        {field => <Input {...field} placeholder="e.g. State Bank of India" />}
                                     </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="ifsc" label={<>IFSC <span className="text-destructive">*</span></>}>
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                placeholder="e.g. SBIN0001234"
-                                                className="font-mono"
-                                                onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                                            />
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="ifsc"
+                                        label={
+                                            <>
+                                                IFSC <span className="text-destructive">*</span>
+                                            </>
+                                        }
+                                    >
+                                        {field => (
+                                            <Input {...field} placeholder="e.g. SBIN0001234" className="font-mono" onChange={e => field.onChange(e.target.value.toUpperCase())} />
                                         )}
                                     </FieldWrapper>
                                 </>
@@ -284,30 +294,43 @@ export default function CreatePaymentRequestPage() {
 
                             {paymentMode === "PORTAL" && (
                                 <FieldWrapper control={form.control} name="portalLink" label="Portal URL">
-                                    {(field) => <Input {...field} placeholder="Enter portal payment link..." />}
+                                    {field => <Input {...field} placeholder="Enter portal payment link..." />}
                                 </FieldWrapper>
                             )}
 
-                            <FieldWrapper control={form.control} name="amount" label={<>Amount <span className="text-destructive">*</span></>}>
-                                {(field) => (
+                            <FieldWrapper
+                                control={form.control}
+                                name="amount"
+                                label={
+                                    <>
+                                        Amount <span className="text-destructive">*</span>
+                                    </>
+                                }
+                            >
+                                {field => (
                                     <Input
                                         type="number"
                                         step="0.01"
                                         placeholder="0.00"
                                         value={field.value ?? ""}
-                                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                        onChange={e => field.onChange(e.target.value ? Number(e.target.value) : null)}
                                     />
                                 )}
                             </FieldWrapper>
                             <div className="col-span-3">
-                                <PaymentAgainstField control={form.control} projectId={projectId} preSelectedPoId={preSelectedPoId} preSelectedVwoId={preSelectedVwoId} onRemainingChange={onRemainingChange} />
+                                <PaymentAgainstField
+                                    control={form.control}
+                                    projectId={projectId}
+                                    preSelectedPoId={preSelectedPoId}
+                                    preSelectedVwoId={preSelectedVwoId}
+                                    onRemainingChange={onRemainingChange}
+                                />
                             </div>
                         </div>
 
-
                         <div className="flex items-end justify-between">
                             <div>
-                                {(remainingAmount <= 0 && (poIdParam || vwoIdParam)) && (
+                                {remainingAmount <= 0 && (poIdParam || vwoIdParam) && (
                                     <p className="text-destructive text-sm font-medium">
                                         This {poIdParam ? "PO" : "Work Order"} has no remaining balance. Payment request cannot be created.
                                     </p>
@@ -319,7 +342,10 @@ export default function CreatePaymentRequestPage() {
                                 </Button>
                                 <Button type="submit" className="min-w-40" disabled={createPRMutation.isPending || (remainingAmount <= 0 && (!!poIdParam || !!vwoIdParam))}>
                                     {createPRMutation.isPending ? (
-                                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</>
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Creating...
+                                        </>
                                     ) : (
                                         "Create Request"
                                     )}

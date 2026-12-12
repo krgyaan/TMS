@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
 
 const EditLeadTypePage = () => {
     const navigate = useNavigate();
@@ -10,6 +10,6 @@ const EditLeadTypePage = () => {
     }, [navigate]);
 
     return null;
-}
+};
 
 export default EditLeadTypePage;

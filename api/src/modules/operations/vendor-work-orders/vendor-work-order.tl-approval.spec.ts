@@ -14,8 +14,7 @@ function createMockSelectChain(rows: any[]) {
         where: jest.fn(() => chain),
         for: jest.fn(() => chain),
         limit: jest.fn(() => Promise.resolve(rows)),
-        then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) =>
-            Promise.resolve(rows).then(resolve, reject),
+        then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) => Promise.resolve(rows).then(resolve, reject),
     };
     return chain;
 }
@@ -37,8 +36,7 @@ function createMockDb(selectResponses: any[][], returningRow: any = {}) {
                         const result = [returningRow];
                         const whereResult: any = {
                             returning: jest.fn(() => Promise.resolve(result)),
-                            then: (resolve: (value: any) => any, reject?: (reason: any) => any) =>
-                                Promise.resolve(result).then(resolve, reject),
+                            then: (resolve: (value: any) => any, reject?: (reason: any) => any) => Promise.resolve(result).then(resolve, reject),
                         };
                         return whereResult;
                     }),
@@ -94,28 +92,15 @@ describe("WoApprovalService.submitTlApproval", () => {
         const vendorDispatch = {
             sendCopy: jest.fn().mockResolvedValue({ status: "sent", emailSent: 0, whatsappSent: 0, failures: [] }),
         };
-        const service = new WoApprovalService(
-            db,
-            logger as any,
-            notifications as any,
-            undefined,
-            vendorDispatch as any
-        );
+        const service = new WoApprovalService(db, logger as any, notifications as any, undefined, vendorDispatch as any);
         return { service, db, updateCalls, notifications, vendorDispatch };
     }
 
     it("allows Super User (roleId = 1) to approve a VWO and triggers notifyVwoTlDecision", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1, tlComment: "Verified scope" };
-        const { service, updateCalls, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 2, team: 2 }], items, extraCharges],
-            updatedVwo
-        );
+        const { service, updateCalls, notifications } = buildService([[baseVwo], [{ primaryTeamId: 2, team: 2 }], items, extraCharges], updatedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 1, tlComment: "Verified scope" },
-            makeUser({ id: 1, role: "Super User", roleId: 1, teamId: 9 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 1, tlComment: "Verified scope" }, makeUser({ id: 1, role: "Super User", roleId: 1, teamId: 9 }));
 
         expect(result).toEqual(updatedVwo);
         expect(updateCalls).toHaveLength(1);
@@ -139,16 +124,9 @@ describe("WoApprovalService.submitTlApproval", () => {
 
     it("allows a same-team Admin (roleId = 2) to approve a VWO", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1, tlComment: null };
-        const { service, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []],
-            updatedVwo
-        );
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []], updatedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 4 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 4 }));
 
         expect(result).toEqual(updatedVwo);
         expect(notifications.notifyVwoTlDecision).toHaveBeenCalledWith(
@@ -162,34 +140,18 @@ describe("WoApprovalService.submitTlApproval", () => {
     });
 
     it("throws ForbiddenException for an Admin from a different team", async () => {
-        const { service, notifications } = buildService([
-            [baseVwo],
-            [{ primaryTeamId: 4, team: 4 }],
-        ]);
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 4, team: 4 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a VWO", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1, tlComment: "OK" };
-        const { service, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 3, team: 3 }], items, []],
-            updatedVwo
-        );
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 3, team: 3 }], items, []], updatedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 1, tlComment: "OK" },
-            makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 3 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 1, tlComment: "OK" }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 3 }));
 
         expect(result).toEqual(updatedVwo);
         expect(notifications.notifyVwoTlDecision).toHaveBeenCalledTimes(1);
@@ -198,13 +160,7 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("throws ForbiddenException for a Team Leader from a different team", async () => {
         const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 2, team: 2 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 31, role: "Team Leader", roleId: 3, teamId: 5 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 31, role: "Team Leader", roleId: 3, teamId: 5 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
@@ -212,13 +168,7 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("throws ForbiddenException for a regular employee (roleId > 3) even on the same team", async () => {
         const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 50, role: "Operation Executive", roleId: 5, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 50, role: "Operation Executive", roleId: 5, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
@@ -230,25 +180,14 @@ describe("WoApprovalService.submitTlApproval", () => {
             { tlStatus: 2, tlComment: "Rejected by the raiser" },
             {
                 tlStatus: 3,
-                editFields: [
-                    { field: "pricing", label: "Pricing", oldValue: "1", newValue: "2" },
-                ],
+                editFields: [{ field: "pricing", label: "Pricing", oldValue: "1", newValue: "2" }],
             },
         ];
 
         for (const payload of payloads) {
-            const { service, notifications } = buildService([
-                [ownVwo],
-                [{ primaryTeamId: 1, team: 1, roleId: 3 }],
-            ]);
+            const { service, notifications } = buildService([[ownVwo], [{ primaryTeamId: 1, team: 1, roleId: 3 }]]);
 
-            await expect(
-                service.submitTlApproval(
-                    77,
-                    payload as any,
-                    makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
-                )
-            ).rejects.toThrow(
+            await expect(service.submitTlApproval(77, payload as any, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(
                 "You cannot approve, reject, or request edits on an order you raised yourself."
             );
 
@@ -257,68 +196,36 @@ describe("WoApprovalService.submitTlApproval", () => {
     });
 
     it("does not let a peer Team Leader approve an order raised by another Team Leader", async () => {
-        const { service, notifications } = buildService([
-            [baseVwo],
-            [{ primaryTeamId: 1, team: 1, roleId: 3 }],
-        ]);
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1, roleId: 3 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
 
     it("lets a same-team Admin approve an order raised by a Team Leader", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1 };
-        const { service, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 1, team: 1, roleId: 3 }], items, []],
-            updatedVwo
-        );
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1, roleId: 3 }], items, []], updatedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 }));
 
         expect(result).toEqual(updatedVwo);
         expect(notifications.notifyVwoTlDecision).toHaveBeenCalledTimes(1);
     });
 
     it("does not let a Team Leader approve an order raised by an Admin", async () => {
-        const { service, notifications } = buildService([
-            [baseVwo],
-            [{ primaryTeamId: 1, team: 1, roleId: 2 }],
-        ]);
+        const { service, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1, roleId: 2 }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
 
     it("resolves the actor role from the role name when the role id is missing", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1 };
-        const { service } = buildService(
-            [[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []],
-            updatedVwo
-        );
+        const { service } = buildService([[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []], updatedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: null, teamId: 4 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 2, role: "Admin", roleId: null, teamId: 4 }));
 
         expect(result).toEqual(updatedVwo);
     });
@@ -326,13 +233,9 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("throws BadRequestException when rejecting without a tlComment", async () => {
         const { service, notifications } = buildService([]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 2, tlComment: "   " },
-                makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
-            )
-        ).rejects.toThrow(BadRequestException);
+        await expect(service.submitTlApproval(77, { tlStatus: 2, tlComment: "   " }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }))).rejects.toThrow(
+            BadRequestException
+        );
 
         expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
     });
@@ -345,16 +248,9 @@ describe("WoApprovalService.submitTlApproval", () => {
             woApproved: false,
             woApprovalRemark: "Scope incomplete",
         };
-        const { service, updateCalls, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, []],
-            rejectedVwo
-        );
+        const { service, updateCalls, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, []], rejectedVwo);
 
-        const result = await service.submitTlApproval(
-            77,
-            { tlStatus: 2, tlComment: "Scope incomplete" },
-            makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
-        );
+        const result = await service.submitTlApproval(77, { tlStatus: 2, tlComment: "Scope incomplete" }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }));
 
         expect(result).toEqual(rejectedVwo);
         expect(updateCalls).toHaveLength(2);
@@ -381,25 +277,13 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("throws BadRequestException if the VWO is already finally approved by Accounts", async () => {
         const { service } = buildService([[{ ...baseVwo, woApproved: true }]]);
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 1, role: "Super User", roleId: 1 })
-            )
-        ).rejects.toThrow(BadRequestException);
+        await expect(service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 1, role: "Super User", roleId: 1 }))).rejects.toThrow(BadRequestException);
     });
 
     it("throws NotFoundException when VWO does not exist", async () => {
         const { service } = buildService([[]]);
 
-        await expect(
-            service.submitTlApproval(
-                999,
-                { tlStatus: 1 },
-                makeUser({ id: 1, role: "Super User", roleId: 1 })
-            )
-        ).rejects.toThrow(NotFoundException);
+        await expect(service.submitTlApproval(999, { tlStatus: 1 }, makeUser({ id: 1, role: "Super User", roleId: 1 }))).rejects.toThrow(NotFoundException);
     });
 
     it("supports Edit Requested (tlStatus = 3) with Old vs New field values and notifies GROUPS.POVWO", async () => {
@@ -408,10 +292,7 @@ describe("WoApprovalService.submitTlApproval", () => {
             tlStatus: 3,
             tlComment: 'Unit Rates / Pricing: "₹80,000" → "₹75,000" (As per negotiated quote)',
         };
-        const { service, updateCalls, notifications } = buildService(
-            [[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, []],
-            editVwo
-        );
+        const { service, updateCalls, notifications } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, []], editVwo);
 
         const result = await service.submitTlApproval(
             77,
@@ -466,17 +347,12 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("blocks Stage 2 Accounts approval (setVwoApproval) when Stage 1 TL approval is not completed", async () => {
         const { service } = buildService([[{ ...baseVwo, tlStatus: 0 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, 62)
-        ).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
+        await expect(service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, 62)).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
     });
 
     it("captures the TL's vendor recipients without sending anything", async () => {
         const updatedVwo = { ...baseVwo, tlStatus: 1 };
-        const { service, updateCalls, vendorDispatch } = buildService(
-            [[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, extraCharges],
-            updatedVwo
-        );
+        const { service, updateCalls, vendorDispatch } = buildService([[baseVwo], [{ primaryTeamId: 1, team: 1 }], items, extraCharges], updatedVwo);
 
         await service.submitTlApproval(
             77,
@@ -496,10 +372,7 @@ describe("WoApprovalService.submitTlApproval", () => {
 
     it("keeps the saved recipients when a re-approval omits vendorSend", async () => {
         const approvedByTl = { ...baseVwo, tlStatus: 1 };
-        const { service, updateCalls } = buildService(
-            [[approvedByTl], [{ primaryTeamId: 1, team: 1 }], items, extraCharges],
-            approvedByTl
-        );
+        const { service, updateCalls } = buildService([[approvedByTl], [{ primaryTeamId: 1, team: 1 }], items, extraCharges], approvedByTl);
 
         await service.submitTlApproval(77, { tlStatus: 1 }, makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 }));
 
@@ -509,10 +382,7 @@ describe("WoApprovalService.submitTlApproval", () => {
 
     it("dispatches the vendor copy when Accounts approves", async () => {
         const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true, tdsPercentage: "1" };
-        const { service, vendorDispatch } = buildService(
-            [[{ ...baseVwo, tlStatus: 1 }], items, extraCharges, []],
-            approvedVwo
-        );
+        const { service, vendorDispatch } = buildService([[{ ...baseVwo, tlStatus: 1 }], items, extraCharges, []], approvedVwo);
 
         await service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, 62);
 
@@ -556,10 +426,7 @@ describe("WoApprovalService.submitTlApproval", () => {
             vendorSendEmails: { tl: ["tl@x.com"], accounts: ["added@x.com"] },
             vendorSendNumbers: { tl: ["919000000001"], accounts: ["919000000002"] },
         };
-        const { service, updateCalls, vendorDispatch } = buildService(
-            [[vwoWithTl], [], [], items],
-            { ...vwoWithTl, woApproved: false }
-        );
+        const { service, updateCalls, vendorDispatch } = buildService([[vwoWithTl], [], [], items], { ...vwoWithTl, woApproved: false });
 
         await service.setVwoApproval(77, { approve: false, remark: "Rates too high" }, 62);
 
@@ -576,9 +443,7 @@ describe("WoApprovalService.submitTlApproval", () => {
         const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [{ id: 9 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
-        ).rejects.toThrow(/payment has been marked done/);
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)).rejects.toThrow(/payment has been marked done/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
@@ -587,9 +452,7 @@ describe("WoApprovalService.submitTlApproval", () => {
         const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [], [{ id: 5 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
-        ).rejects.toThrow(/invoice has been received/);
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)).rejects.toThrow(/invoice has been received/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });

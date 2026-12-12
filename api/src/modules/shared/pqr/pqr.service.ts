@@ -1,16 +1,16 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, desc, asc, sql, and, or, ilike, SQL } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { Pqr, pqrDocuments } from '@db/schemas/shared/pqr.schema';
-import type { CreatePqrDto, UpdatePqrDto } from './dto/pqr.dto';
-import { teams } from '@/db/schemas';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, desc, asc, sql, and, or, ilike, SQL } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { Pqr, pqrDocuments } from "@db/schemas/shared/pqr.schema";
+import type { CreatePqrDto, UpdatePqrDto } from "./dto/pqr.dto";
+import { teams } from "@/db/schemas";
 
 export type PqrListFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
 };
 export type PqrRow = Pqr;
@@ -35,7 +35,7 @@ export type PqrResponse = {
 
 @Injectable()
 export class PqrService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     private parseDate(value: string | undefined): Date | null {
         if (!value) return null;
@@ -50,17 +50,19 @@ export class PqrService {
 
         if (Array.isArray(value)) {
             paths = value;
-        } else if (typeof value === 'string') {
+        } else if (typeof value === "string") {
             paths = [value];
         }
 
         // Normalize each path
         const normalized = paths
-            .filter(p => p && typeof p === 'string' && p.trim() !== '')
-            .map(p =>
-                p.trim()
-                    .replace(/\\/g, '/')      // Replace backslashes
-                    .replace(/\/+/g, '/')     // Remove duplicate slashes
+            .filter(p => p && typeof p === "string" && p.trim() !== "")
+            .map(
+                p =>
+                    p
+                        .trim()
+                        .replace(/\\/g, "/") // Replace backslashes
+                        .replace(/\/+/g, "/") // Remove duplicate slashes
             );
 
         return normalized.length > 0 ? normalized : null;
@@ -130,19 +132,13 @@ export class PqrService {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
-        const sortBy = filters?.sortBy ?? 'createdAt';
+        const sortOrder = filters?.sortOrder ?? "desc";
+        const sortBy = filters?.sortBy ?? "createdAt";
         const search = filters?.search?.trim();
 
         const orderColumn =
-            sortBy === 'projectName'
-                ? pqrDocuments.projectName
-                : sortBy === 'poDate'
-                    ? pqrDocuments.poDate
-                    : sortBy === 'value'
-                        ? pqrDocuments.value
-                        : pqrDocuments.createdAt;
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+            sortBy === "projectName" ? pqrDocuments.projectName : sortBy === "poDate" ? pqrDocuments.poDate : sortBy === "value" ? pqrDocuments.value : pqrDocuments.createdAt;
+        const orderFn = sortOrder === "desc" ? desc : asc;
 
         const conditions: (SQL<any> | undefined)[] = [];
         if (search) {
@@ -152,8 +148,8 @@ export class PqrService {
                     ilike(pqrDocuments.item, `%${search}%`),
                     ilike(teams.name, `%${search}%`),
                     ilike(pqrDocuments.value, `%${search}%`),
-                    ilike(pqrDocuments.remarks, `%${search}%`),
-                ),
+                    ilike(pqrDocuments.remarks, `%${search}%`)
+                )
             );
         }
         const whereClause = conditions.length > 0 ? and(...conditions.filter(Boolean)) : undefined;
@@ -166,9 +162,7 @@ export class PqrService {
             .innerJoin(teams, eq(pqrDocuments.teamId, teams.id));
 
         const [countResult, rows] = await Promise.all([
-            baseQuery
-                .where(whereClause)
-                .then(([r]) => Number(r?.count ?? 0)),
+            baseQuery.where(whereClause).then(([r]) => Number(r?.count ?? 0)),
             this.db
                 .select({
                     id: pqrDocuments.id,
@@ -197,7 +191,7 @@ export class PqrService {
         ]);
 
         const total = countResult;
-        const data = rows.map((r) => this.mapRowToResponse(r));
+        const data = rows.map(r => this.mapRowToResponse(r));
 
         return {
             data,
@@ -211,7 +205,8 @@ export class PqrService {
     }
 
     async findById(id: number) {
-        const [row] = await this.db.select({
+        const [row] = await this.db
+            .select({
                 id: pqrDocuments.id,
                 teamId: pqrDocuments.teamId,
                 teamName: teams.name,
@@ -253,19 +248,13 @@ export class PqrService {
 
     async update(id: number, data: UpdatePqrDto) {
         const updateValues = this.mapUpdateToDb(data);
-        await this.db
-        .update(pqrDocuments)
-        .set(updateValues)
-        .where(eq(pqrDocuments.id, id));
+        await this.db.update(pqrDocuments).set(updateValues).where(eq(pqrDocuments.id, id));
 
         return this.findById(id);
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(pqrDocuments)
-            .where(eq(pqrDocuments.id, id))
-            .returning();
+        const [row] = await this.db.delete(pqrDocuments).where(eq(pqrDocuments.id, id)).returning();
 
         if (!row) {
             throw new NotFoundException(`PQR with ID ${id} not found`);

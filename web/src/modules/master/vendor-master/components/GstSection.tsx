@@ -99,14 +99,7 @@ export const GstSection = ({ orgId, permissionModule }: VendorSectionProps) => {
                 ))}
             </CardContent>
 
-            <GstFormDialog
-                orgId={orgId}
-                open={open}
-                onOpenChange={setOpen}
-                initial={initial}
-                siblings={getValues("gsts")}
-                onSaved={handleSaved}
-            />
+            <GstFormDialog orgId={orgId} open={open} onOpenChange={setOpen} initial={initial} siblings={getValues("gsts")} onSaved={handleSaved} />
         </Card>
     );
 };

@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import TqReceivedForm from './components/TqReceivedForm';
-import TqSelector from './components/TqSelector';
-import { useTender } from '@/hooks/api/useTenders';
-import { useTqByTender } from '@/hooks/api/useTqManagement';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
+import TqReceivedForm from "./components/TqReceivedForm";
+import TqSelector from "./components/TqSelector";
+import { useTender } from "@/hooks/api/useTenders";
+import { useTqByTender } from "@/hooks/api/useTqManagement";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 export default function TqEditReceivedPage() {
     const { tenderId } = useParams<{ tenderId: string }>();
@@ -15,7 +15,7 @@ export default function TqEditReceivedPage() {
     const { data: allTqs, isLoading: tqsLoading } = useTqByTender(parsedTenderId);
     const [selectedTqId, setSelectedTqId] = useState<number | null>(null);
 
-    const filteredTqs = (allTqs || []).filter(tq => tq.status === 'TQ received');
+    const filteredTqs = (allTqs || []).filter(tq => tq.status === "TQ received");
 
     useEffect(() => {
         if (filteredTqs.length === 1 && !selectedTqId) {
@@ -32,9 +32,7 @@ export default function TqEditReceivedPage() {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    No TQ records with "TQ received" status found for this tender.
-                </AlertDescription>
+                <AlertDescription>No TQ records with "TQ received" status found for this tender.</AlertDescription>
             </Alert>
         );
     }
@@ -44,7 +42,7 @@ export default function TqEditReceivedPage() {
             <TqSelector
                 tqs={filteredTqs}
                 selectedTqId={selectedTqId}
-                onSelect={(tq) => setSelectedTqId(tq.id)}
+                onSelect={tq => setSelectedTqId(tq.id)}
                 label="Select TQ to Edit"
                 emptyMessage="No TQ records with 'TQ received' status found for this tender."
             />

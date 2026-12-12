@@ -33,30 +33,32 @@ const OrganizationPage = () => {
         organization: null,
     });
 
-    const organizationActions = ([
-        {
-            label: "View",
-            onClick: row => setViewState({ open: true, organization: row }),
-        },
-        {
-            label: "Edit",
-            onClick: row => setDrawerState({ open: true, organization: row }),
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (!confirm(`Delete organization "${row.name}"?`)) {
-                    return;
-                }
-                try {
-                    await deleteOrganization.mutateAsync(row.id);
-                } catch (err) {
-                    console.error("Delete failed:", err);
-                }
+    const organizationActions = (
+        [
+            {
+                label: "View",
+                onClick: row => setViewState({ open: true, organization: row }),
             },
-        },
-    ] as ActionItem<Organization>[]).filter(action => canWriteMasterData || action.label === "View");
+            {
+                label: "Edit",
+                onClick: row => setDrawerState({ open: true, organization: row }),
+            },
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (!confirm(`Delete organization "${row.name}"?`)) {
+                        return;
+                    }
+                    try {
+                        await deleteOrganization.mutateAsync(row.id);
+                    } catch (err) {
+                        console.error("Delete failed:", err);
+                    }
+                },
+            },
+        ] as ActionItem<Organization>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const colDefs: ColDef<Organization>[] = [
         { field: "acronym", headerName: "Acronym", width: 120 },

@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions } from "ag-grid-community";
 import { Building2, Copy, MapPin, Search, SearchCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +7,7 @@ import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { QuickFilter } from "@/components/ui/quick-filter";
 import { toast } from "sonner";
-import type {
-    SearchLogReference,
-    TargetCompanyReference,
-    Vacancy,
-} from "../types";
+import type { SearchLogReference, TargetCompanyReference, Vacancy } from "../types";
 import { formatDdMmYyyy } from "../utils";
 
 export type ReferenceSubView = "locations" | "target-companies" | "search-log";
@@ -37,12 +26,7 @@ interface ReferenceTabProps {
     loading: boolean;
     search: string;
     onSearchChange: (q: string) => void;
-    onExportSnapshotChange?: (payload: {
-        subView: ReferenceSubView;
-        locations: ReferenceLocationRow[];
-        companies: TargetCompanyReference[];
-        logs: SearchLogReference[];
-    }) => void;
+    onExportSnapshotChange?: (payload: { subView: ReferenceSubView; locations: ReferenceLocationRow[]; companies: TargetCompanyReference[]; logs: SearchLogReference[] }) => void;
 }
 
 const GRID_STYLE: CSSProperties = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
@@ -111,10 +95,7 @@ export const ReferenceTab = memo(function ReferenceTab({
             if (!displayByNormalized.has(norm)) {
                 displayByNormalized.set(norm, trimmed);
             }
-            vacancyCountByNormalized.set(
-                norm,
-                (vacancyCountByNormalized.get(norm) || 0) + 1
-            );
+            vacancyCountByNormalized.set(norm, (vacancyCountByNormalized.get(norm) || 0) + 1);
         }
 
         return Array.from(displayByNormalized.entries())
@@ -122,23 +103,14 @@ export const ReferenceTab = memo(function ReferenceTab({
             .map(([norm, loc]) => ({
                 location: loc,
                 vacanciesCount: vacancyCountByNormalized.get(norm) || 0,
-                source: referenceSet.has(loc)
-                    ? "Reference List"
-                    : "Vacancy Entry",
+                source: referenceSet.has(loc) ? "Reference List" : "Vacancy Entry",
             }));
     }, [locations, vacancies]);
 
     const q = search.trim().toLowerCase();
 
     const filteredLocations = useMemo(
-        () =>
-            q
-                ? locationRows.filter(
-                      r =>
-                          r.location.toLowerCase().includes(q) ||
-                          r.source.toLowerCase().includes(q)
-                  )
-                : locationRows,
+        () => (q ? locationRows.filter(r => r.location.toLowerCase().includes(q) || r.source.toLowerCase().includes(q)) : locationRows),
         [locationRows, q]
     );
 
@@ -179,13 +151,7 @@ export const ReferenceTab = memo(function ReferenceTab({
             companies: filteredCompanies,
             logs: filteredLogs,
         });
-    }, [
-        subView,
-        filteredLocations,
-        filteredCompanies,
-        filteredLogs,
-        onExportSnapshotChange,
-    ]);
+    }, [subView, filteredLocations, filteredCompanies, filteredLogs, onExportSnapshotChange]);
 
     const locationCols = useMemo<ColDef<ReferenceLocationRow>[]>(
         () => [
@@ -215,9 +181,7 @@ export const ReferenceTab = memo(function ReferenceTab({
                 field: "source",
                 headerName: "List Source",
                 width: 150,
-                cellRenderer: (p: { value?: string }) => (
-                    <Badge variant="outline">{p.value || "Reference"}</Badge>
-                ),
+                cellRenderer: (p: { value?: string }) => <Badge variant="outline">{p.value || "Reference"}</Badge>,
             },
         ],
         []
@@ -290,9 +254,7 @@ export const ReferenceTab = memo(function ReferenceTab({
                 field: "portal",
                 headerName: "Portal",
                 width: 140,
-                cellRenderer: (p: { value?: string }) => (
-                    <Badge variant="outline">{p.value || "Resdex"}</Badge>
-                ),
+                cellRenderer: (p: { value?: string }) => <Badge variant="outline">{p.value || "Resdex"}</Badge>,
             },
             {
                 field: "booleanString",
@@ -330,9 +292,7 @@ export const ReferenceTab = memo(function ReferenceTab({
                             variant="outline"
                             className="h-7 px-2 text-xs"
                             onClick={() => {
-                                navigator.clipboard?.writeText(
-                                    p.data!.booleanString
-                                );
+                                navigator.clipboard?.writeText(p.data!.booleanString);
                                 toast.success("Boolean string copied");
                             }}
                         >
@@ -365,77 +325,35 @@ export const ReferenceTab = memo(function ReferenceTab({
         [locationRows.length, targetCompanies.length, searchLogs.length]
     );
 
-    const handleSubViewChange = useCallback(
-        (v: string) => setSubView(v as ReferenceSubView),
-        []
-    );
+    const handleSubViewChange = useCallback((v: string) => setSubView(v as ReferenceSubView), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     return (
         <div className="rec-reference-tab space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={subViewOptions}
-                    value={subView}
-                    onChange={handleSubViewChange}
-                />
+                <QuickFilter options={subViewOptions} value={subView} onChange={handleSubViewChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Reference Lists..."
-                        aria-label="Search Reference Lists"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Reference Lists..." aria-label="Search Reference Lists" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
             <div className="flex items-center gap-2 rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                 <SearchCheck className="h-4 w-4 shrink-0 text-primary" />
                 <span>
-                    Read-only recruitment reference lists (Locations, Target
-                    Companies, and Resdex Search Log). New Boolean search
-                    strings saved via{" "}
-                    <strong>Vacancies → Update Progress</strong> automatically
-                    appear in the Search Log.
+                    Read-only recruitment reference lists (Locations, Target Companies, and Resdex Search Log). New Boolean search strings saved via{" "}
+                    <strong>Vacancies → Update Progress</strong> automatically appear in the Search Log.
                 </span>
             </div>
 
             <div style={GRID_STYLE}>
-                {subView === "locations" && (
-                    <DataTable
-                        data={filteredLocations}
-                        columnDefs={locationCols}
-                        loading={loading}
-                        pageSize={25}
-                        gridOptions={LOCATION_GRID_OPTIONS}
-                    />
-                )}
+                {subView === "locations" && <DataTable data={filteredLocations} columnDefs={locationCols} loading={loading} pageSize={25} gridOptions={LOCATION_GRID_OPTIONS} />}
                 {subView === "target-companies" && (
-                    <DataTable
-                        data={filteredCompanies}
-                        columnDefs={companyCols}
-                        loading={loading}
-                        pageSize={25}
-                        gridOptions={COMPANY_GRID_OPTIONS}
-                    />
+                    <DataTable data={filteredCompanies} columnDefs={companyCols} loading={loading} pageSize={25} gridOptions={COMPANY_GRID_OPTIONS} />
                 )}
-                {subView === "search-log" && (
-                    <DataTable
-                        data={filteredLogs}
-                        columnDefs={searchLogCols}
-                        loading={loading}
-                        pageSize={25}
-                        gridOptions={SEARCH_LOG_GRID_OPTIONS}
-                    />
-                )}
+                {subView === "search-log" && <DataTable data={filteredLogs} columnDefs={searchLogCols} loading={loading} pageSize={25} gridOptions={SEARCH_LOG_GRID_OPTIONS} />}
             </div>
         </div>
     );

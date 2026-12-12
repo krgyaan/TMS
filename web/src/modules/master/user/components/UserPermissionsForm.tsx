@@ -52,9 +52,7 @@ export default function UserPermissionsForm({ userId, allPermissions, userPermis
         <div className="space-y-4 rounded-md border p-4">
             <div>
                 <p className="text-sm font-semibold">Permissions</p>
-                <p className="text-xs text-muted-foreground">
-                    Tender access is granted only here. Other modules also use the user's role permissions.
-                </p>
+                <p className="text-xs text-muted-foreground">Tender access is granted only here. Other modules also use the user's role permissions.</p>
             </div>
             <PermissionSelector
                 permissions={allPermissions}
@@ -76,11 +74,7 @@ export default function UserPermissionsForm({ userId, allPermissions, userPermis
                 onChange={handlePermissionChange}
             />
             <div className="flex justify-end">
-                <Button
-                    type="button"
-                    onClick={handlePermissionsSave}
-                    disabled={saving}
-                >
+                <Button type="button" onClick={handlePermissionsSave} disabled={saving}>
                     {assignPermissions.isPending ? "Saving..." : "Save Permissions"}
                 </Button>
             </div>

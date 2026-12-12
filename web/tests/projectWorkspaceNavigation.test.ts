@@ -11,12 +11,7 @@ import {
 } from "../src/modules/operations/project-dashboard/workspace/workspaceNavigation.ts";
 import type { StoredWorkspaceNavigation } from "../src/modules/operations/project-dashboard/workspace/workspaceNavigation.ts";
 
-const resolve = (
-    explicitTab: string | null,
-    explicitSection: string | null,
-    stored: StoredWorkspaceNavigation | null = null,
-    canReadRfq = false,
-) =>
+const resolve = (explicitTab: string | null, explicitSection: string | null, stored: StoredWorkspaceNavigation | null = null, canReadRfq = false) =>
     resolveWorkspaceNavigation({
         explicitTab,
         explicitSection,
@@ -75,17 +70,11 @@ test("RFQ is available with ops.rfqs read permission", () => {
 });
 
 test("stored RFQ preference is revalidated against permissions", () => {
-    assert.deepEqual(
-        resolve(null, null, { tab: "procurement", section: "rfq" }, false),
-        { tab: "procurement", section: "po" },
-    );
+    assert.deepEqual(resolve(null, null, { tab: "procurement", section: "rfq" }, false), { tab: "procurement", section: "po" });
 });
 
 test("restores a stored tab when no explicit tab is supplied", () => {
-    assert.deepEqual(
-        resolve(null, null, { tab: "finance", section: "payments" }),
-        { tab: "finance", section: "payments" },
-    );
+    assert.deepEqual(resolve(null, null, { tab: "finance", section: "payments" }), { tab: "finance", section: "payments" });
 });
 
 test("missing preference falls back to Overview", () => {
@@ -97,11 +86,7 @@ test("missing preference falls back to Overview", () => {
     const current = new URLSearchParams("");
     const resolution = resolve(null, null);
     assert.equal(needsWorkspaceNormalization(current, resolution), true);
-    const next = buildWorkspaceSearchParams(
-        current,
-        resolution.tab,
-        resolution.section,
-    );
+    const next = buildWorkspaceSearchParams(current, resolution.tab, resolution.section);
     assert.equal(next.get("tab"), "overview");
     assert.equal(next.get("section"), null);
 });
@@ -109,23 +94,12 @@ test("missing preference falls back to Overview", () => {
 test("malformed stored preference is ignored", () => {
     assert.equal(parseStoredWorkspaceNavigation("{not-json"), null);
     assert.equal(parseStoredWorkspaceNavigation("[1,2,3]"), null);
-    assert.equal(
-        parseStoredWorkspaceNavigation(JSON.stringify({ tab: "bogus" })),
-        null,
-    );
-    assert.deepEqual(
-        parseStoredWorkspaceNavigation(
-            JSON.stringify({ tab: "finance", section: "payments", extra: 1 }),
-        ),
-        { tab: "finance", section: "payments" },
-    );
+    assert.equal(parseStoredWorkspaceNavigation(JSON.stringify({ tab: "bogus" })), null);
+    assert.deepEqual(parseStoredWorkspaceNavigation(JSON.stringify({ tab: "finance", section: "payments", extra: 1 })), { tab: "finance", section: "payments" });
 });
 
 test("explicit URL takes precedence over a stored preference", () => {
-    assert.deepEqual(
-        resolve("procurement", "po", { tab: "finance", section: "payments" }),
-        { tab: "procurement", section: "po" },
-    );
+    assert.deepEqual(resolve("procurement", "po", { tab: "finance", section: "payments" }), { tab: "procurement", section: "po" });
 });
 
 test("stale section parameters are removed for tabs without sections", () => {
@@ -133,11 +107,7 @@ test("stale section parameters are removed for tabs without sections", () => {
     assert.deepEqual(resolution, { tab: "inventory", section: null });
 
     const current = new URLSearchParams("tab=inventory&section=po&q=keep");
-    const next = buildWorkspaceSearchParams(
-        current,
-        resolution.tab,
-        resolution.section,
-    );
+    const next = buildWorkspaceSearchParams(current, resolution.tab, resolution.section);
 
     assert.equal(next.get("section"), null);
     assert.equal(next.get("q"), "keep");
@@ -155,9 +125,7 @@ test("builds params without dropping unrelated values", () => {
 });
 
 test("a complete URL needs no normalization", () => {
-    const current = new URLSearchParams(
-        "tab=finance&section=payments&q=keep",
-    );
+    const current = new URLSearchParams("tab=finance&section=payments&q=keep");
     const resolution = resolve("finance", "payments");
 
     assert.equal(needsWorkspaceNormalization(current, resolution), false);
@@ -165,11 +133,7 @@ test("a complete URL needs no normalization", () => {
 
 test("section lists respect the RFQ permission", () => {
     assert.deepEqual(getWorkspaceSections("procurement", false), ["po", "vwo"]);
-    assert.deepEqual(getWorkspaceSections("procurement", true), [
-        "po",
-        "vwo",
-        "rfq",
-    ]);
+    assert.deepEqual(getWorkspaceSections("procurement", true), ["po", "vwo", "rfq"]);
     assert.equal(getWorkspaceSections("finance", false).length, 5);
     assert.deepEqual(getWorkspaceSections("overview", false), []);
 });

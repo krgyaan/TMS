@@ -13,51 +13,35 @@ import { useProjectWorkspaceNavigation } from "./workspace/useProjectWorkspaceNa
 const ProcurementTab = lazy(() =>
     import("./workspace/ProcurementTab").then(module => ({
         default: module.ProcurementTab,
-    })),
+    }))
 );
 const FinanceTab = lazy(() =>
     import("./workspace/FinanceTab").then(module => ({
         default: module.FinanceTab,
-    })),
+    }))
 );
-const InventorySection = lazy(() =>
-    import("@/modules/operations/inventory/components/InventorySection").then(
-        module => ({ default: module.InventorySection }),
-    ),
-);
+const InventorySection = lazy(() => import("@/modules/operations/inventory/components/InventorySection").then(module => ({ default: module.InventorySection })));
 const InsuranceSection = lazy(() =>
     import("./sections/InsuranceSection").then(module => ({
         default: module.InsuranceSection,
-    })),
+    }))
 );
 const ProjectClosureSection = lazy(() =>
     import("./sections/ProjectClosureSection").then(module => ({
         default: module.ProjectClosureSection,
-    })),
+    }))
 );
 
 export default function ProjectDashboardPage() {
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
     const parsedProjectId = projectIdParam ? Number(projectIdParam) : NaN;
-    const projectId =
-        Number.isFinite(parsedProjectId) && parsedProjectId > 0
-            ? parsedProjectId
-            : null;
+    const projectId = Number.isFinite(parsedProjectId) && parsedProjectId > 0 ? parsedProjectId : null;
 
-    const {
-        data: overview,
-        isError: isOverviewError,
-        error: overviewError,
-    } = useProjectOverview(projectId ?? 0);
-    const overviewBlocking =
-        isOverviewError &&
-        (isBlockingOverviewError(overviewError) || !overview);
-    const insuranceRequired = overviewBlocking
-        ? true
-        : overview?.project?.insuranceRequired ?? true;
+    const { data: overview, isError: isOverviewError, error: overviewError } = useProjectOverview(projectId ?? 0);
+    const overviewBlocking = isOverviewError && (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking ? true : (overview?.project?.insuranceRequired ?? true);
 
-    const { tab, section, canReadRfq, selectTab, selectSection } =
-        useProjectWorkspaceNavigation();
+    const { tab, section, canReadRfq, selectTab, selectSection } = useProjectWorkspaceNavigation();
 
     return (
         <ProjectWorkspaceTabs
@@ -73,9 +57,7 @@ export default function ProjectDashboardPage() {
              * project changes so no previous-project state can bleed through.
              */}
             <div key={projectId ?? 0} className="space-y-6">
-                <Suspense
-                    fallback={<WorkspaceSectionLoading rows={4} />}
-                >
+                <Suspense fallback={<WorkspaceSectionLoading rows={4} />}>
                     {tab === "overview" && (
                         <>
                             <ProjectOverviewSection projectId={projectId} />
@@ -83,30 +65,15 @@ export default function ProjectDashboardPage() {
                         </>
                     )}
 
-                    {tab === "procurement" && (
-                        <ProcurementTab
-                            projectId={projectId}
-                            section={section}
-                            insuranceRequired={insuranceRequired}
-                            canReadRfq={canReadRfq}
-                        />
-                    )}
+                    {tab === "procurement" && <ProcurementTab projectId={projectId} section={section} insuranceRequired={insuranceRequired} canReadRfq={canReadRfq} />}
 
-                    {tab === "inventory" && (
-                        <InventorySection projectId={projectId} />
-                    )}
+                    {tab === "inventory" && <InventorySection projectId={projectId} />}
 
-                    {tab === "finance" && (
-                        <FinanceTab projectId={projectId} section={section} />
-                    )}
+                    {tab === "finance" && <FinanceTab projectId={projectId} section={section} />}
 
-                    {tab === "insurance" && (
-                        <InsuranceSection projectId={projectId} />
-                    )}
+                    {tab === "insurance" && <InsuranceSection projectId={projectId} />}
 
-                    {tab === "closure" && (
-                        <ProjectClosureSection projectId={projectId} />
-                    )}
+                    {tab === "closure" && <ProjectClosureSection projectId={projectId} />}
                 </Suspense>
             </div>
         </ProjectWorkspaceTabs>

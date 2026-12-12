@@ -1,12 +1,7 @@
-import type { TimersService } from './timers.service';
-import { transformTimerForFrontend, type FrontendTimerData } from './timer-transform';
+import type { TimersService } from "./timers.service";
+import { transformTimerForFrontend, type FrontendTimerData } from "./timer-transform";
 
-export async function getFrontendTimer(
-    timersService: TimersService,
-    entityType: string,
-    entityId: number,
-    stage?: string
-) {
+export async function getFrontendTimer(timersService: TimersService, entityType: string, entityId: number, stage?: string) {
     try {
         if (stage) {
             const timer = await timersService.getTimer(entityType, entityId, stage);
@@ -38,9 +33,7 @@ export async function getFrontendTimersBatch(
     entityIds: number[],
     stage?: string
 ): Promise<Map<number, FrontendTimerData & { deadline: Date | null; allocatedHours: number | null }>> {
-    const timerMap = stage
-        ? await timersService.getTimersByEntityIds(entityType, entityIds, stage)
-        : new Map();
+    const timerMap = stage ? await timersService.getTimersByEntityIds(entityType, entityIds, stage) : new Map();
 
     const result = new Map<number, FrontendTimerData & { deadline: Date | null; allocatedHours: number | null }>();
 

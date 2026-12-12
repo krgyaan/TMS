@@ -15,8 +15,7 @@ export const useCreateRfqResponse = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ rfqId, data }: { rfqId: number; data: CreateRfqResponseBodyDto }) =>
-            rfqResponseService.createRfqResponse(rfqId, data),
+        mutationFn: ({ rfqId, data }: { rfqId: number; data: CreateRfqResponseBodyDto }) => rfqResponseService.createRfqResponse(rfqId, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: ["rfqs", "list"] });
             queryClient.invalidateQueries({ queryKey: ["rfqs", "detail"] });

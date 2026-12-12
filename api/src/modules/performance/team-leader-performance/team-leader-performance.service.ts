@@ -73,7 +73,7 @@ export class TeamLeaderPerformanceService {
     constructor(
         @Inject(DRIZZLE)
         private readonly db: DbInstance
-    ) { }
+    ) {}
 
     /* =====================================================
        CONTEXT
@@ -273,8 +273,8 @@ export class TeamLeaderPerformanceService {
                     stage.stageKey === "tender_approval"
                         ? { approvalType: "Tender Approval" }
                         : stage.stageKey === "costing_sheet_approval"
-                            ? { approvalType: "Costing Sheet Approval" }
-                            : {},
+                          ? { approvalType: "Costing Sheet Approval" }
+                          : {},
             };
 
             /* ---------- NOT APPLICABLE ---------- */

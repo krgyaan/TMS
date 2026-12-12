@@ -33,7 +33,7 @@ const ForgotPasswordPage: React.FC = () => {
     const resetPassword = useResetPassword();
 
     const progress = ((step - 1) / 2) * 100;
-    const currentStep = STEP_CONFIG.find((s) => s.id === step)!;
+    const currentStep = STEP_CONFIG.find(s => s.id === step)!;
 
     const handleEmailSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -103,7 +103,7 @@ const ForgotPasswordPage: React.FC = () => {
         if (step === 1) {
             navigate("/login");
         } else {
-            setStep((prev) => (prev - 1) as 1 | 2 | 3);
+            setStep(prev => (prev - 1) as 1 | 2 | 3);
         }
     };
 
@@ -149,12 +149,7 @@ const ForgotPasswordPage: React.FC = () => {
                                             </span>
                                         </div>
                                         {i < STEP_CONFIG.length - 1 && (
-                                            <div
-                                                className={cn(
-                                                    "h-0.5 w-10 sm:w-16 mb-5 mx-1 transition-colors",
-                                                    s.id < step ? "bg-primary" : "bg-border"
-                                                )}
-                                            />
+                                            <div className={cn("h-0.5 w-10 sm:w-16 mb-5 mx-1 transition-colors", s.id < step ? "bg-primary" : "bg-border")} />
                                         )}
                                     </React.Fragment>
                                 );
@@ -163,13 +158,7 @@ const ForgotPasswordPage: React.FC = () => {
                     </div>
 
                     <AnimatePresence mode="wait">
-                        <motion.div
-                            key={step}
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            transition={{ duration: 0.2 }}
-                        >
+                        <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
                             {step === 1 && (
                                 <form onSubmit={handleEmailSubmit} className="space-y-4">
                                     <div className="space-y-2">
@@ -179,7 +168,7 @@ const ForgotPasswordPage: React.FC = () => {
                                             type="email"
                                             placeholder="you@example.com"
                                             value={email}
-                                            onChange={(e) => setEmail(e.target.value)}
+                                            onChange={e => setEmail(e.target.value)}
                                             className={cn(errors.email && "border-destructive")}
                                         />
                                         {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
@@ -200,7 +189,7 @@ const ForgotPasswordPage: React.FC = () => {
                                             maxLength={6}
                                             placeholder="123456"
                                             value={otp}
-                                            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                                            onChange={e => setOtp(e.target.value.replace(/\D/g, ""))}
                                             className={cn("font-mono tracking-widest text-center text-lg", errors.otp && "border-destructive")}
                                         />
                                         {errors.otp && <p className="text-xs text-destructive">{errors.otp}</p>}
@@ -231,7 +220,7 @@ const ForgotPasswordPage: React.FC = () => {
                                             type="password"
                                             placeholder="Min 6 characters"
                                             value={password}
-                                            onChange={(e) => setPassword(e.target.value)}
+                                            onChange={e => setPassword(e.target.value)}
                                             className={cn(errors.password && "border-destructive")}
                                         />
                                         {errors.password && <p className="text-xs text-destructive">{errors.password}</p>}
@@ -243,7 +232,7 @@ const ForgotPasswordPage: React.FC = () => {
                                             type="password"
                                             placeholder="Re-enter new password"
                                             value={confirmPassword}
-                                            onChange={(e) => setConfirmPassword(e.target.value)}
+                                            onChange={e => setConfirmPassword(e.target.value)}
                                             className={cn(errors.confirm && "border-destructive")}
                                         />
                                         {errors.confirm && <p className="text-xs text-destructive">{errors.confirm}</p>}

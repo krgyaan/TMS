@@ -1,12 +1,12 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { FileText, ExternalLink, Download } from 'lucide-react';
-import type { TenderDocumentChecklist } from '../helpers/documentChecklist.types';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { fileUploadService } from '@/services/api/file-upload.service';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { FileText, ExternalLink, Download } from "lucide-react";
+import type { TenderDocumentChecklist } from "../helpers/documentChecklist.types";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { fileUploadService } from "@/services/api/file-upload.service";
 
 interface DocumentChecklistViewProps {
     checklist?: TenderDocumentChecklist | null;
@@ -33,9 +33,7 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Documents
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Documents</TableCell>
                             <TableCell className="text-sm" colSpan={3}>
                                 {checklist.selectedDocuments && checklist.selectedDocuments.length > 0 ? (
                                     <div className="flex flex-wrap gap-2">
@@ -70,8 +68,8 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
                                                             <span className="font-medium text-sm truncate" title={doc.name}>
                                                                 {doc.name}
                                                             </span>
-                                                            <span className="text-xs text-muted-foreground truncate" title={doc.path?.split('/').pop() || doc.path}>
-                                                                {doc.path ? (doc.path.split('/').pop() || doc.path) : 'No file path'}
+                                                            <span className="text-xs text-muted-foreground truncate" title={doc.path?.split("/").pop() || doc.path}>
+                                                                {doc.path ? doc.path.split("/").pop() || doc.path : "No file path"}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -81,7 +79,7 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
                                                             size="sm"
                                                             className="flex-1 h-8 text-xs gap-1"
                                                             disabled={!doc.path}
-                                                            onClick={() => doc.path && window.open(fileUploadService.getFileUrl(doc.path), '_blank')}
+                                                            onClick={() => doc.path && window.open(fileUploadService.getFileUrl(doc.path), "_blank")}
                                                         >
                                                             <ExternalLink className="h-3 w-3" />
                                                         </Button>
@@ -92,9 +90,9 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
                                                             disabled={!doc.path}
                                                             onClick={() => {
                                                                 if (doc.path) {
-                                                                    const a = document.createElement('a');
+                                                                    const a = document.createElement("a");
                                                                     a.href = fileUploadService.getFileUrl(doc.path);
-                                                                    a.download = doc.path.split('/').pop() || doc.name;
+                                                                    a.download = doc.path.split("/").pop() || doc.name;
                                                                     a.click();
                                                                 }
                                                             }}
@@ -117,18 +115,10 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Created At
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {formatDateTime(checklist.createdAt)}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Last Updated
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {formatDateTime(checklist.updatedAt)}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Created At</TableCell>
+                            <TableCell className="text-sm">{formatDateTime(checklist.createdAt)}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Last Updated</TableCell>
+                            <TableCell className="text-sm">{formatDateTime(checklist.updatedAt)}</TableCell>
                         </TableRow>
                     </TableBody>
                 </Table>
@@ -137,13 +127,13 @@ export function DocumentChecklistView({ checklist }: DocumentChecklistViewProps)
     );
 }
 
-import { useDocumentChecklistByTender } from '@/hooks/api/useDocumentChecklists';
+import { useDocumentChecklistByTender } from "@/hooks/api/useDocumentChecklists";
 
 /** Self-fetching section for Document Checklist */
 export function DocumentChecklistSection({ tenderId }: { tenderId: number | null }) {
     const { data: checklist, isLoading } = useDocumentChecklistByTender(tenderId ?? 0);
 
-        if (isLoading) {
+    if (isLoading) {
         return (
             <Card>
                 <CardHeader className="pb-3">

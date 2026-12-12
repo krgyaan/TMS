@@ -1,12 +1,7 @@
 import { buildInsurancePayload } from "@/modules/insurance/helpers/insurance.mapper";
 import type { ProjectInsuranceFormValues } from "./projectInsurance.schema";
 
-export function mapProjectInsuranceFormToCreateDTO(
-    values: ProjectInsuranceFormValues,
-    projectId: number,
-    projectName?: string,
-    insurancePolicyId?: number | null,
-) {
+export function mapProjectInsuranceFormToCreateDTO(values: ProjectInsuranceFormValues, projectId: number, projectName?: string, insurancePolicyId?: number | null) {
     const dto: Record<string, unknown> = {
         projectId,
         projectName: projectName || undefined,

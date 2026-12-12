@@ -1,15 +1,8 @@
-import { useEffect } from "react";  // ← REMOVED useState
+import { useEffect } from "react"; // ← REMOVED useState
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SubmitHandler, useForm } from "react-hook-form";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Loader2, UserPlus } from "lucide-react";
@@ -43,15 +36,7 @@ interface LeadAllocationModalProps {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function LeadAllocationModal({
-    open,
-    onOpenChange,
-    leadId,
-    leadName,
-    mode = "lead",
-    tenderId,
-    tenderName,
-}: LeadAllocationModalProps) {
+export function LeadAllocationModal({ open, onOpenChange, leadId, leadName, mode = "lead", tenderId, tenderName }: LeadAllocationModalProps) {
     const allocateLead = useAllocateLead();
     const updateTender = useUpdateTender();
 
@@ -64,7 +49,7 @@ export function LeadAllocationModal({
     const { data: allUsers = [], isLoading: teLoading } = useUsers();
 
     // ── Build dropdown options ────────────────────────────────────────
-    const teOptions = allUsers.map((u) => ({
+    const teOptions = allUsers.map(u => ({
         value: u.id.toString(),
         label: u.team?.name ? `${u.name} (${u.team.name})` : (u.name ?? ""),
     }));
@@ -94,7 +79,7 @@ export function LeadAllocationModal({
     }, [open, lead, isTenderMode, form]);
 
     // ── Submit ───────────────────────────────────────────────────────
-    const handleSubmit: SubmitHandler<AllocationFormValues> = async (values) => {
+    const handleSubmit: SubmitHandler<AllocationFormValues> = async values => {
         try {
             if (isTenderMode) {
                 if (!tenderId) return;
@@ -138,36 +123,33 @@ export function LeadAllocationModal({
                     </DialogTitle>
                     <DialogDescription>
                         {isTenderMode ? (
-                            <>Assigning tender: <strong>{tenderName || "—"}</strong></>
+                            <>
+                                Assigning tender: <strong>{tenderName || "—"}</strong>
+                            </>
                         ) : (
-                            <>Allocating lead: <strong>{leadName || "—"}</strong></>
+                            <>
+                                Allocating lead: <strong>{leadName || "—"}</strong>
+                            </>
                         )}
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6 py-4">
-                        
                         {/* ── TE Selector ─────────────────────────── */}
                         <SelectField<AllocationFormValues, "te_id">
                             control={form.control}
                             name="te_id"
                             label="Select Technical Executive"
                             options={teOptions}
-                            placeholder={
-                                teLoading ? "Loading executives..." : "-- Select TE --"
-                            }
+                            placeholder={teLoading ? "Loading executives..." : "-- Select TE --"}
                             disabled={teLoading || saving}
                         />
 
                         {/* ── Allocation Notes (lead mode only) ────── */}
                         {!isTenderMode && (
-                            <FieldWrapper<AllocationFormValues, "allocation_notes">
-                                control={form.control}
-                                name="allocation_notes"
-                                label="Allocation Notes"
-                            >
-                                {(field) => (
+                            <FieldWrapper<AllocationFormValues, "allocation_notes"> control={form.control} name="allocation_notes" label="Allocation Notes">
+                                {field => (
                                     <textarea
                                         className="border-input placeholder:text-muted-foreground dark:bg-input/30 h-28 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                                         placeholder="Enter any notes about this allocation..."
@@ -178,24 +160,14 @@ export function LeadAllocationModal({
                                 )}
                             </FieldWrapper>
                         )}
-
                     </form>
                 </Form>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleClose}
-                        disabled={saving}
-                    >
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button
-                        type="submit"
-                        onClick={form.handleSubmit(handleSubmit)}
-                        disabled={saving || teLoading}
-                    >
+                    <Button type="submit" onClick={form.handleSubmit(handleSubmit)} disabled={saving || teLoading}>
                         {saving ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

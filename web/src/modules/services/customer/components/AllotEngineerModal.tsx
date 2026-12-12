@@ -2,14 +2,7 @@ import { useEffect } from "react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SubmitHandler, useForm } from "react-hook-form";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form } from "@/components/ui/form";
@@ -39,12 +32,7 @@ interface AllotEngineerModalProps {
     ticketNo?: string | null;
 }
 
-export function AllotEngineerModal({
-    open,
-    onOpenChange,
-    complaintId,
-    ticketNo,
-}: AllotEngineerModalProps) {
+export function AllotEngineerModal({ open, onOpenChange, complaintId, ticketNo }: AllotEngineerModalProps) {
     const allotEngineer = useAllotEngineer();
     const updateEngineer = useUpdateEngineer();
 
@@ -106,75 +94,31 @@ export function AllotEngineerModal({
                         {isEditing ? "Update Engineer" : "Allot Engineer"}
                     </DialogTitle>
                     <DialogDescription>
-                        {isEditing
-                            ? "Update engineer details for ticket"
-                            : "Allot an engineer for ticket"}{" "}
-                        <strong>{ticketNo || (complaintId ? `#${complaintId}` : "—")}</strong>
+                        {isEditing ? "Update engineer details for ticket" : "Allot an engineer for ticket"} <strong>{ticketNo || (complaintId ? `#${complaintId}` : "—")}</strong>
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5 py-4">
-                        <FieldWrapper<AllotEngineerFormValues, "name">
-                            control={form.control}
-                            name="name"
-                            label="Name"
-                        >
-                            {field => (
-                                <Input
-                                    placeholder="Engineer name"
-                                    disabled={saving}
-                                    {...field}
-                                />
-                            )}
+                        <FieldWrapper<AllotEngineerFormValues, "name"> control={form.control} name="name" label="Name">
+                            {field => <Input placeholder="Engineer name" disabled={saving} {...field} />}
                         </FieldWrapper>
 
-                        <FieldWrapper<AllotEngineerFormValues, "email">
-                            control={form.control}
-                            name="email"
-                            label="Email"
-                        >
-                            {field => (
-                                <Input
-                                    type="email"
-                                    placeholder="engineer@company.com"
-                                    disabled={saving}
-                                    {...field}
-                                />
-                            )}
+                        <FieldWrapper<AllotEngineerFormValues, "email"> control={form.control} name="email" label="Email">
+                            {field => <Input type="email" placeholder="engineer@company.com" disabled={saving} {...field} />}
                         </FieldWrapper>
 
-                        <FieldWrapper<AllotEngineerFormValues, "phone">
-                            control={form.control}
-                            name="phone"
-                            label="Mobile No."
-                        >
-                            {field => (
-                                <Input
-                                    type="tel"
-                                    placeholder="Mobile number"
-                                    disabled={saving}
-                                    {...field}
-                                />
-                            )}
+                        <FieldWrapper<AllotEngineerFormValues, "phone"> control={form.control} name="phone" label="Mobile No.">
+                            {field => <Input type="tel" placeholder="Mobile number" disabled={saving} {...field} />}
                         </FieldWrapper>
                     </form>
                 </Form>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleClose}
-                        disabled={saving}
-                    >
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button
-                        type="submit"
-                        onClick={form.handleSubmit(handleSubmit)}
-                        disabled={saving}
-                    >
+                    <Button type="submit" onClick={form.handleSubmit(handleSubmit)} disabled={saving}>
                         {saving ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -1,16 +1,16 @@
-import { relations } from 'drizzle-orm';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { organizations } from '@db/schemas/master/organizations.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { locations } from '@db/schemas/master/locations.schema';
-import { websites } from '@db/schemas/master/websites.schema';
-import { rfqs } from '@db/schemas/tendering/rfqs.schema';
-import { paymentRequests } from './payment-requests.schema';
-import { tenderStatusHistory } from '@db/schemas/tendering/tender-status-history.schema';
-import { tenderIncompleteFields } from '@db/schemas/tendering/tender-incomplete-fields.schema';
+import { relations } from "drizzle-orm";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { organizations } from "@db/schemas/master/organizations.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { locations } from "@db/schemas/master/locations.schema";
+import { websites } from "@db/schemas/master/websites.schema";
+import { rfqs } from "@db/schemas/tendering/rfqs.schema";
+import { paymentRequests } from "./payment-requests.schema";
+import { tenderStatusHistory } from "@db/schemas/tendering/tender-status-history.schema";
+import { tenderIncompleteFields } from "@db/schemas/tendering/tender-incomplete-fields.schema";
 
 export const tenderInfosRelations = relations(tenderInfos, ({ one, many }) => ({
     team: one(teams, {

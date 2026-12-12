@@ -18,7 +18,7 @@ export const checklistApi = {
     // Get index data (all checklists + user tasks)
     getIndexData: async (): Promise<ChecklistIndexData> => {
         const response = await api.get(ENDPOINT);
-        console.log("API endpoint called ")
+        console.log("API endpoint called ");
         return response.data;
     },
 

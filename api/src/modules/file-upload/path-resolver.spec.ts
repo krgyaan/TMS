@@ -7,9 +7,7 @@ describe("resolveUploadRelativePath", () => {
 
     it("keeps paths that already include a storage dir", () => {
         expect(resolveUploadRelativePath("accounts/file.pdf")).toBe("accounts/file.pdf");
-        expect(resolveUploadRelativePath("bi-dashboard/bank-guarantee/bg/file.pdf")).toBe(
-            "bi-dashboard/bank-guarantee/bg/file.pdf"
-        );
+        expect(resolveUploadRelativePath("bi-dashboard/bank-guarantee/bg/file.pdf")).toBe("bi-dashboard/bank-guarantee/bg/file.pdf");
     });
 
     it("uses the default context for bare filenames", () => {

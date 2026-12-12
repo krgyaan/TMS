@@ -14,7 +14,7 @@ export const BeneficiaryViewDialog: React.FC<BeneficiaryViewDialogProps> = ({ be
     if (!beneficiary) return null;
 
     return (
-        <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={open} onOpenChange={open => !open && onClose()}>
             <DialogContent className="sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
@@ -48,7 +48,9 @@ export const BeneficiaryViewDialog: React.FC<BeneficiaryViewDialogProps> = ({ be
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Close
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

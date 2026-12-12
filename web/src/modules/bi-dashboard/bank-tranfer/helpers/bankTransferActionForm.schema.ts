@@ -1,21 +1,21 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Contact Person Schema (for follow-up)
 const ContactPersonSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
+    name: z.string().min(1, "Name is required"),
     phone: z.string().optional().nullable(),
     email: z.string().email().optional().nullable(),
 });
 
 // Base schema with common fields
 const BaseActionFormSchema = z.object({
-    action: z.string().min(1, 'Action is required'),
+    action: z.string().min(1, "Action is required"),
 });
 
 // Bank Transfer Action Form Schema
 export const BankTransferActionFormSchema = BaseActionFormSchema.extend({
     // Accounts Form (BT) 1 - Request to Bank
-    bt_req: z.enum(['Accepted', 'Rejected']).optional(),
+    bt_req: z.enum(["Accepted", "Rejected"]).optional(),
     reason_req: z.string().optional(),
     payment_datetime: z.string().optional(),
     utr_no: z.string().optional(),
@@ -34,109 +34,117 @@ export const BankTransferActionFormSchema = BaseActionFormSchema.extend({
 
     // Settled with Project Account
     settle_remarks: z.string().optional(),
-}).refine(
-    (data) => {
-        // Action 1: status is required
-        if (data.action === 'accounts-form') {
-            return !!data.bt_req;
+})
+    .refine(
+        data => {
+            // Action 1: status is required
+            if (data.action === "accounts-form") {
+                return !!data.bt_req;
+            }
+            return true;
+        },
+        {
+            message: "BT Request status is required",
+            path: ["bt_req"],
         }
-        return true;
-    },
-    {
-        message: 'BT Request status is required',
-        path: ['bt_req'],
-    }
-).refine(
-    (data) => {
-        if (data.action === 'accounts-form' && data.bt_req === 'Rejected') {
-            return !!data.reason_req;
+    )
+    .refine(
+        data => {
+            if (data.action === "accounts-form" && data.bt_req === "Rejected") {
+                return !!data.reason_req;
+            }
+            return true;
+        },
+        {
+            message: "Reason for rejection is required",
+            path: ["reason_req"],
         }
-        return true;
-    },
-    {
-        message: 'Reason for rejection is required',
-        path: ['reason_req'],
-    }
-).refine(
-    (data) => {
-        // Action 1: When Accepted, payment_datetime, utr_no, utr_message are required
-        if (data.action === 'accounts-form' && data.bt_req === 'Accepted') {
-            return !!data.payment_datetime && !!data.utr_no && !!data.utr_message;
+    )
+    .refine(
+        data => {
+            // Action 1: When Accepted, payment_datetime, utr_no, utr_message are required
+            if (data.action === "accounts-form" && data.bt_req === "Accepted") {
+                return !!data.payment_datetime && !!data.utr_no && !!data.utr_message;
+            }
+            return true;
+        },
+        {
+            message: "Date and time of payment, UTR number, and UTR message are required when accepted",
+            path: ["payment_datetime"],
         }
-        return true;
-    },
-    {
-        message: 'Date and time of payment, UTR number, and UTR message are required when accepted',
-        path: ['payment_datetime'],
-    }
-).refine(
-    (data) => {
-        // Action 2: org_name, contacts[].name, contacts[].phone, frequency are required
-        if (data.action === 'initiate-followup') {
-            if (!data.organisation_name) return false;
-            if (!data.contacts || data.contacts.length === 0) return false;
-            if (!data.frequency) return false;
-            return data.contacts.every(contact => contact.name && contact.phone);
+    )
+    .refine(
+        data => {
+            // Action 2: org_name, contacts[].name, contacts[].phone, frequency are required
+            if (data.action === "initiate-followup") {
+                if (!data.organisation_name) return false;
+                if (!data.contacts || data.contacts.length === 0) return false;
+                if (!data.frequency) return false;
+                return data.contacts.every(contact => contact.name && contact.phone);
+            }
+            return true;
+        },
+        {
+            message: "Organisation name, at least one contact with name and phone, and frequency are required",
+            path: ["organisation_name"],
         }
-        return true;
-    },
-    {
-        message: 'Organisation name, at least one contact with name and phone, and frequency are required',
-        path: ['organisation_name'],
-    }
-).refine(
-    (data) => {
-        if (data.action === 'initiate-followup' && data.contacts && data.contacts.length > 0) {
-            const invalidContact = data.contacts.find(c => !c.name || !c.phone);
-            return !invalidContact;
+    )
+    .refine(
+        data => {
+            if (data.action === "initiate-followup" && data.contacts && data.contacts.length > 0) {
+                const invalidContact = data.contacts.find(c => !c.name || !c.phone);
+                return !invalidContact;
+            }
+            return true;
+        },
+        {
+            message: "Each contact must have a name and phone number",
+            path: ["contacts"],
         }
-        return true;
-    },
-    {
-        message: 'Each contact must have a name and phone number',
-        path: ['contacts'],
-    }
-).refine(
-    (data) => {
-        if (data.action === 'initiate-followup') {
-            return !!data.frequency;
+    )
+    .refine(
+        data => {
+            if (data.action === "initiate-followup") {
+                return !!data.frequency;
+            }
+            return true;
+        },
+        {
+            message: "Frequency is required",
+            path: ["frequency"],
         }
-        return true;
-    },
-    {
-        message: 'Frequency is required',
-        path: ['frequency'],
-    }
-).refine(
-    (data) => {
-        // Action 3: transfer_date and return_utr are required
-        if (data.action === 'returned') {
-            return !!data.transfer_date && !!data.return_utr;
+    )
+    .refine(
+        data => {
+            // Action 3: transfer_date and return_utr are required
+            if (data.action === "returned") {
+                return !!data.transfer_date && !!data.return_utr;
+            }
+            return true;
+        },
+        {
+            message: "Transfer date and Return UTR are required",
+            path: ["transfer_date"],
         }
-        return true;
-    },
-    {
-        message: 'Transfer date and Return UTR are required',
-        path: ['transfer_date'],
-    }
-).refine(
-    (data) => {
-        if (data.action === 'settled') {
-            return !!data.settle_remarks;
+    )
+    .refine(
+        data => {
+            if (data.action === "settled") {
+                return !!data.settle_remarks;
+            }
+            return true;
+        },
+        {
+            message: "Settlement remarks are required",
+            path: ["settle_remarks"],
         }
-        return true;
-    },
-    {
-        message: 'Settlement remarks are required',
-        path: ['settle_remarks'],
-    }
-);
+    );
 
 export type BankTransferActionFormValues = z.infer<typeof BankTransferActionFormSchema>;
 
 export interface BankTransferActionPayload {
     action: string;
-    bt_req?: 'Accepted' | 'Rejected';
+    bt_req?: "Accepted" | "Rejected";
     reason_req?: string;
     payment_datetime?: string;
     utr_no?: string;

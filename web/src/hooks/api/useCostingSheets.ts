@@ -1,23 +1,30 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { costingSheetsService } from '@/services/api/costing-sheets.service';
-import type { PaginatedResult } from '@/types/api.types';
-import { toast } from 'sonner';
-import type { CostingSheetDashboardCounts, CostingSheetDashboardRow, CostingSheetTab, CostingSheetListParams, CreateCostingDetailDto, SubmitCostingSheetDto } from '@/modules/tendering/costing-sheets/helpers/costingSheet.types';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { costingSheetsService } from "@/services/api/costing-sheets.service";
+import type { PaginatedResult } from "@/types/api.types";
+import { toast } from "sonner";
+import type {
+    CostingSheetDashboardCounts,
+    CostingSheetDashboardRow,
+    CostingSheetTab,
+    CostingSheetListParams,
+    CreateCostingDetailDto,
+    SubmitCostingSheetDto,
+} from "@/modules/tendering/costing-sheets/helpers/costingSheet.types";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 
 export const costingSheetsKey = {
-    all: ['costing-sheets'] as const,
-    lists: () => [...costingSheetsKey.all, 'list'] as const,
-    detail: (id: number) => [...costingSheetsKey.all, 'detail', id] as const,
-    byTender: (tenderId: number) => [...costingSheetsKey.all, 'byTender', tenderId] as const,
+    all: ["costing-sheets"] as const,
+    lists: () => [...costingSheetsKey.all, "list"] as const,
+    detail: (id: number) => [...costingSheetsKey.all, "detail", id] as const,
+    byTender: (tenderId: number) => [...costingSheetsKey.all, "byTender", tenderId] as const,
     list: (params?: CostingSheetListParams) => [...costingSheetsKey.lists(), { params }] as const,
-    dashboardCounts: () => [...costingSheetsKey.all, 'dashboardCounts'] as const,
+    dashboardCounts: () => [...costingSheetsKey.all, "dashboardCounts"] as const,
 };
 
 export const useCostingSheets = (
     tab?: CostingSheetTab,
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     // Only pass teamId for Super User/Admin (dataScope === 'all') when a team is selected
@@ -42,8 +49,8 @@ export const useCostingSheets = (
     return useQuery<PaginatedResult<CostingSheetDashboardRow>>({
         queryKey: costingSheetsKey.list(queryKeyFilters),
         queryFn: () => costingSheetsService.getAll(params, teamIdParam),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -75,10 +82,10 @@ export const useSubmitCostingSheet = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingSheetsKey.all });
             queryClient.invalidateQueries({ queryKey: costingSheetsKey.dashboardCounts() });
-            toast.success('Costing sheet submitted successfully');
+            toast.success("Costing sheet submitted successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to submit costing sheet');
+            toast.error(error?.response?.data?.message || "Failed to submit costing sheet");
         },
     });
 };
@@ -87,15 +94,14 @@ export const useUpdateCostingSheet = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            costingSheetsService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => costingSheetsService.update(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingSheetsKey.all });
             queryClient.invalidateQueries({ queryKey: costingSheetsKey.dashboardCounts() });
-            toast.success('Costing sheet updated successfully');
+            toast.success("Costing sheet updated successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to update costing sheet');
+            toast.error(error?.response?.data?.message || "Failed to update costing sheet");
         },
     });
 };
@@ -104,11 +110,11 @@ export const useCostingSheetsCounts = () => {
     const { teamId, userId, dataScope } = useTeamFilter();
     // Only pass teamId for Super User/Admin (dataScope === 'all') when a team is selected
     const teamIdParam = teamId !== null ? teamId : undefined;
-    
+
     // Include all filter context in query key to ensure proper cache invalidation
     // Use explicit values (including null) so React Query can properly differentiate cache entries
     const queryKey = [...costingSheetsKey.dashboardCounts(), dataScope, teamId ?? null, userId ?? null];
-    
+
     return useQuery<CostingSheetDashboardCounts>({
         queryKey,
         queryFn: () => costingSheetsService.getDashboardCounts(teamIdParam),
@@ -118,7 +124,7 @@ export const useCostingSheetsCounts = () => {
 
 export const useCheckDriveScopes = () => {
     return useQuery({
-        queryKey: [...costingSheetsKey.all, 'driveScopes'],
+        queryKey: [...costingSheetsKey.all, "driveScopes"],
         queryFn: () => costingSheetsService.checkDriveScopes(),
         staleTime: 60000, // Cache for 1 minute
     });
@@ -129,15 +135,15 @@ export const useCreateCostingSheet = () => {
 
     return useMutation({
         mutationFn: (tenderId: number) => costingSheetsService.createSheet(tenderId),
-        onSuccess: (data) => {
+        onSuccess: data => {
             if (data.success) {
                 queryClient.invalidateQueries({ queryKey: costingSheetsKey.all });
                 queryClient.invalidateQueries({ queryKey: costingSheetsKey.dashboardCounts() });
-                toast.success('Costing sheet created successfully');
+                toast.success("Costing sheet created successfully");
             }
         },
         onError: (error: any) => {
-            const message = error?.response?.data?.message || 'Failed to create costing sheet';
+            const message = error?.response?.data?.message || "Failed to create costing sheet";
             toast.error(message);
         },
     });
@@ -147,17 +153,16 @@ export const useCreateCostingSheetWithName = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ tenderId, customName }: { tenderId: number; customName: string }) =>
-            costingSheetsService.createSheetWithName(tenderId, customName),
-        onSuccess: (data) => {
+        mutationFn: ({ tenderId, customName }: { tenderId: number; customName: string }) => costingSheetsService.createSheetWithName(tenderId, customName),
+        onSuccess: data => {
             if (data.success) {
                 queryClient.invalidateQueries({ queryKey: costingSheetsKey.all });
                 queryClient.invalidateQueries({ queryKey: costingSheetsKey.dashboardCounts() });
-                toast.success('Costing sheet created successfully');
+                toast.success("Costing sheet created successfully");
             }
         },
         onError: (error: any) => {
-            const message = error?.response?.data?.message || 'Failed to create costing sheet';
+            const message = error?.response?.data?.message || "Failed to create costing sheet";
             toast.error(message);
         },
     });
@@ -166,10 +171,10 @@ export const useCreateCostingSheetWithName = () => {
 // --- Costing Detail Hooks (merged from useCostingDetails) ---
 
 export const costingDetailsKey = {
-    all: ['costing-details'] as const,
-    byTender: (tenderId: number) => [...costingDetailsKey.all, 'byTender', tenderId] as const,
-    combined: (tenderId: number) => [...costingDetailsKey.all, 'combined', tenderId] as const,
-    detail: (id: number) => [...costingDetailsKey.all, 'detail', id] as const,
+    all: ["costing-details"] as const,
+    byTender: (tenderId: number) => [...costingDetailsKey.all, "byTender", tenderId] as const,
+    combined: (tenderId: number) => [...costingDetailsKey.all, "combined", tenderId] as const,
+    detail: (id: number) => [...costingDetailsKey.all, "detail", id] as const,
 };
 
 export const useCostingDetailById = (id: number) => {
@@ -204,12 +209,10 @@ export const useCreateCostingDetail = () => {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: costingDetailsKey.byTender(variables.tenderId) });
             queryClient.invalidateQueries({ queryKey: costingDetailsKey.combined(variables.tenderId) });
-            toast.success('Costing detail added successfully');
+            toast.success("Costing detail added successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to add costing detail');
+            toast.error(error?.response?.data?.message || "Failed to add costing detail");
         },
     });
 };
-
-

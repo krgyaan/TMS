@@ -1,21 +1,17 @@
-import axiosInstance from '@/lib/axios';
-import type {
-    FileContext,
-    FileConfig,
-    UploadResult,
-} from '@/components/file-upload/types';
+import axiosInstance from "@/lib/axios";
+import type { FileContext, FileConfig, UploadResult } from "@/components/file-upload/types";
 
-const BASE_URL = '/files';
+const BASE_URL = "/files";
 
 const LEGACY_CONTEXT_ALIASES: Record<string, string> = {
-    draftWo: 'wo-draft',
+    draftWo: "wo-draft",
 };
 
 const normalizeLegacyContext = (filePath: string): string => {
-    const segments = filePath.replace(/\\/g, '/').replace(/^\/+/, '').split('/');
+    const segments = filePath.replace(/\\/g, "/").replace(/^\/+/, "").split("/");
     const canonical = LEGACY_CONTEXT_ALIASES[segments[0]];
     if (canonical) segments[0] = canonical;
-    return segments.join('/');
+    return segments.join("/");
 };
 
 export const fileUploadService = {
@@ -38,18 +34,14 @@ export const fileUploadService = {
     /**
      * Upload files
      */
-    upload: async (
-        files: File[],
-        context: FileContext,
-        onProgress?: (progress: number) => void,
-    ): Promise<UploadResult> => {
+    upload: async (files: File[], context: FileContext, onProgress?: (progress: number) => void): Promise<UploadResult> => {
         const formData = new FormData();
-        files.forEach((file) => formData.append('files', file));
-        formData.append('context', context);
+        files.forEach(file => formData.append("files", file));
+        formData.append("context", context);
 
         const { data } = await axiosInstance.post(`${BASE_URL}/upload`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-            onUploadProgress: (e) => {
+            headers: { "Content-Type": "multipart/form-data" },
+            onUploadProgress: e => {
                 if (e.total && onProgress) {
                     onProgress(Math.round((e.loaded * 100) / e.total));
                 }
@@ -62,7 +54,7 @@ export const fileUploadService = {
      * Get file URL
      */
     getFileUrl: (filePath: string): string => {
-        const baseUrl = axiosInstance.defaults.baseURL || '';
+        const baseUrl = axiosInstance.defaults.baseURL || "";
         return `${baseUrl}${BASE_URL}/serve/${normalizeLegacyContext(filePath)}`;
     },
 

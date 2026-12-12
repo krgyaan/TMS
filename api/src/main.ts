@@ -53,7 +53,7 @@ async function bootstrap() {
     await StatusCache.load(app.get(DRIZZLE));
 
     // CORS (unchanged logic)
-    const allowedOrigins = ["http://localhost:5173","http://localhost:5174", "http://localhost:4173",  "https://tmsv2.volksenergie.in"];
+    const allowedOrigins = ["http://localhost:5173", "http://localhost:5174", "http://localhost:4173", "https://tmsv2.volksenergie.in"];
 
     app.enableCors({
         origin: (origin, callback) => {
@@ -101,35 +101,35 @@ async function bootstrap() {
     try {
         const openwa = app.get(OpenwaService);
         const config = app.get(ConfigService);
-        const sessionId = config.getOrThrow<string>('OPENWA_SESSION_ID');
-        const webhookUrl = 'https://tmsv2.volksenergie.in/api/v1/webhook/openwa';
-        const secret = config.getOrThrow<string>('OPENWA_WEBHOOK_SECRET');
+        const sessionId = config.getOrThrow<string>("OPENWA_SESSION_ID");
+        const webhookUrl = "https://tmsv2.volksenergie.in/api/v1/webhook/openwa";
+        const secret = config.getOrThrow<string>("OPENWA_WEBHOOK_SECRET");
 
         // Check existing webhooks for this session
         const existingWebhooks = await openwa.getClient().webhooks.list(sessionId);
-        const existing = existingWebhooks.find((w) => w.url === webhookUrl);
+        const existing = existingWebhooks.find(w => w.url === webhookUrl);
 
         if (existing) {
             // Update if events changed (secret not returned in response)
-            if (!arraysEqual(existing.events || [], ['message.received', 'message.sent', 'message.ack'])) {
+            if (!arraysEqual(existing.events || [], ["message.received", "message.sent", "message.ack"])) {
                 await openwa.getClient().webhooks.update(sessionId, existing.id, {
-                    events: ['message.received', 'message.sent', 'message.ack'],
+                    events: ["message.received", "message.sent", "message.ack"],
                     secret,
                 });
-                winstonLogger.info('OpenWA webhook updated');
+                winstonLogger.info("OpenWA webhook updated");
             } else {
-                winstonLogger.info('OpenWA webhook already registered');
+                winstonLogger.info("OpenWA webhook already registered");
             }
         } else {
             await openwa.getClient().webhooks.create(sessionId, {
                 url: webhookUrl,
-                events: ['message.received', 'message.sent', 'message.ack'],
+                events: ["message.received", "message.sent", "message.ack"],
                 secret,
             });
-            winstonLogger.info('OpenWA webhook registered successfully');
+            winstonLogger.info("OpenWA webhook registered successfully");
         }
     } catch (error) {
-        winstonLogger.warn('OpenWA webhook registration failed (will retry on next start):', error instanceof Error ? error.message : String(error));
+        winstonLogger.warn("OpenWA webhook registration failed (will retry on next start):", error instanceof Error ? error.message : String(error));
     }
 }
 

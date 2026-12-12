@@ -52,7 +52,10 @@ export const CreateAmcSchema = z.object({
     amcEndDate: z.string().date(),
     billFrequency: z.string().min(1),
     billType: z.enum(["constant", "variable"]).default("constant"),
-    billValue: z.coerce.string().regex(/^\d+(\.\d{1,2})?$/, "Invalid decimal format").optional(),
+    billValue: z.coerce
+        .string()
+        .regex(/^\d+(\.\d{1,2})?$/, "Invalid decimal format")
+        .optional(),
     variableBills: z.array(VariableBillItemSchema).optional(),
     amcPoPath: z.string().nullable().optional(),
     serviceReportPath: z.array(z.string()).nullable().optional(),

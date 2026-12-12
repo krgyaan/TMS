@@ -4,9 +4,8 @@ import { register } from "node:module";
 
 register("./helpers/vite-env-loader.mjs", import.meta.url);
 
-const { formatProjectAmount, toFiniteAmount, UNAVAILABLE_AMOUNT, getHttpStatus, isBlockingOverviewError, isForbiddenError } = await import(
-    "../src/modules/operations/project-dashboard/helpers/overviewDisplay.ts"
-);
+const { formatProjectAmount, toFiniteAmount, UNAVAILABLE_AMOUNT, getHttpStatus, isBlockingOverviewError, isForbiddenError } =
+    await import("../src/modules/operations/project-dashboard/helpers/overviewDisplay.ts");
 
 test("explicit numeric zero formats as zero currency", () => {
     assert.equal(formatProjectAmount(0), "₹0.00");

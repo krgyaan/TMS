@@ -116,8 +116,8 @@ const JournalPreviewPage: React.FC = () => {
                     {optionalCreated && (
                         <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
                             <CheckCircle className="h-4 w-4" />
-                            Created as an optional voucher in Tally{data.tallyVoucherNumber ? ` (${data.tallyVoucherNumber})` : ""}. It will not affect the
-                            books until it is regularized/approved in the Tally Day Book.
+                            Created as an optional voucher in Tally{data.tallyVoucherNumber ? ` (${data.tallyVoucherNumber})` : ""}. It will not affect the books until it is
+                            regularized/approved in the Tally Day Book.
                         </div>
                     )}
 
@@ -130,8 +130,8 @@ const JournalPreviewPage: React.FC = () => {
 
                     {data.optional && !alreadyCreated && (
                         <div className="flex items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-800 dark:text-blue-200">
-                            <AlertCircle className="h-4 w-4" /> This will be created as an optional voucher in Tally. It will not affect the books until it
-                            is regularized/approved in the Tally Day Book.
+                            <AlertCircle className="h-4 w-4" /> This will be created as an optional voucher in Tally. It will not affect the books until it is regularized/approved
+                            in the Tally Day Book.
                         </div>
                     )}
 

@@ -6,7 +6,7 @@ class PaymentRequestApiService extends BaseApiService {
     }
 
     async getAll(teamId?: number) {
-        const params = teamId ? `?teamId=${teamId}` : '';
+        const params = teamId ? `?teamId=${teamId}` : "";
         return this.get<any[]>(`/${params}`);
     }
 

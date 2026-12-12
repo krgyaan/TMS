@@ -4,7 +4,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import PublicOnlyRoute from "@/components/PublicOnlyRoute";
 import DashboardLayout from "@/app/layout/DashboardLayout";
 import Login from "@/modules/auth/login";
-import SignUp from "@/modules/auth/sign-up"
+import SignUp from "@/modules/auth/sign-up";
 import ForgotPasswordPage from "@/modules/auth/forgot-password";
 import Dashboard from "@/modules/dashboard";
 import { RouteWrapper } from "./components/RouteWrapper";
@@ -108,162 +108,168 @@ export default function AppRoutes() {
             {/* ==================== PROTECTED ROUTES ==================== */}
             <Route element={<ProtectedRoute />}>
                 <Route element={<FieldGate />}>
-                    <Route element={<ProfileProvider><DashboardLayout /></ProfileProvider>}>
-                    {/* Dashboard */}
-                    <Route path="/" element={<Dashboard />} />
-                    <Route path="/dashboard" element={<Navigate to="/" replace />} />
-
-                    {/* Profile (incl. employee complaint pages) */}
-                    <Route path="/profile/*" element={<ProfileRoutes />} />
-
                     <Route
-                        path="training/*"
                         element={
-                            <RouteWrapper>
-                                <TrainingRoutes />
-                            </RouteWrapper>
+                            <ProfileProvider>
+                                <DashboardLayout />
+                            </ProfileProvider>
                         }
-                    />
+                    >
+                        {/* Dashboard */}
+                        <Route path="/" element={<Dashboard />} />
+                        <Route path="/dashboard" element={<Navigate to="/" replace />} />
 
-                    {/* Integrations */}
-                    <Route
-                        path="integrations/*"
-                        element={
-                            <RouteWrapper>
-                                <IntegrationsRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Profile (incl. employee complaint pages) */}
+                        <Route path="/profile/*" element={<ProfileRoutes />} />
 
-                    {/* Tendering */}
-                    <Route
-                        path="tendering/*"
-                        element={
-                            <RouteWrapper>
-                                <TenderingRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        <Route
+                            path="training/*"
+                            element={
+                                <RouteWrapper>
+                                    <TrainingRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Operations */}
-                    <Route
-                        path="operations/*"
-                        element={
-                            <RouteWrapper>
-                                <OperationsRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Integrations */}
+                        <Route
+                            path="integrations/*"
+                            element={
+                                <RouteWrapper>
+                                    <IntegrationsRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Services */}
-                    <Route
-                        path="services/*"
-                        element={
-                            <RouteWrapper>
-                                <ServicesRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Tendering */}
+                        <Route
+                            path="tendering/*"
+                            element={
+                                <RouteWrapper>
+                                    <TenderingRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* BI Dashboard */}
-                    <Route
-                        path="bi-dashboard/*"
-                        element={
-                            <RouteWrapper>
-                                <BIDashboardRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Operations */}
+                        <Route
+                            path="operations/*"
+                            element={
+                                <RouteWrapper>
+                                    <OperationsRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Accounts */}
-                    <Route
-                        path="accounts/*"
-                        element={
-                            <RouteWrapper>
-                                <AccountsRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Services */}
+                        <Route
+                            path="services/*"
+                            element={
+                                <RouteWrapper>
+                                    <ServicesRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* CRM */}
-                    <Route
-                        path="crm/*"
-                        element={
-                            <RouteWrapper>
-                                <CRMRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* BI Dashboard */}
+                        <Route
+                            path="bi-dashboard/*"
+                            element={
+                                <RouteWrapper>
+                                    <BIDashboardRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Performance */}
-                    <Route
-                        path="performance/*"
-                        element={
-                            <RouteWrapper>
-                                <PerformanceRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Accounts */}
+                        <Route
+                            path="accounts/*"
+                            element={
+                                <RouteWrapper>
+                                    <AccountsRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Master Data */}
-                    <Route
-                        path="master/*"
-                        element={
-                            <RouteWrapper>
-                                <MasterRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* CRM */}
+                        <Route
+                            path="crm/*"
+                            element={
+                                <RouteWrapper>
+                                    <CRMRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Shared */}
-                    <Route
-                        path="shared/*"
-                        element={
-                            <RouteWrapper>
-                                <SharedRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Performance */}
+                        <Route
+                            path="performance/*"
+                            element={
+                                <RouteWrapper>
+                                    <PerformanceRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Document Dashboard */}
-                    <Route
-                        path="document-dashboard/*"
-                        element={
-                            <RouteWrapper>
-                                <DocumentDashboardRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Master Data */}
+                        <Route
+                            path="master/*"
+                            element={
+                                <RouteWrapper>
+                                    <MasterRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* HRMS Dashboard */}
-                    <Route
-                        path="hrms/*"
-                        element={
-                            <RouteWrapper>
-                                <HrmsRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Shared */}
+                        <Route
+                            path="shared/*"
+                            element={
+                                <RouteWrapper>
+                                    <SharedRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* System Health (direct URL only, not in sidebar) */}
-                    <Route
-                        path="system-health/*"
-                        element={
-                            <RouteWrapper>
-                                <SystemRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* Document Dashboard */}
+                        <Route
+                            path="document-dashboard/*"
+                            element={
+                                <RouteWrapper>
+                                    <DocumentDashboardRoutes />
+                                </RouteWrapper>
+                            }
+                        />
 
-                    {/* Queue Monitoring */}
-                    <Route
-                        path="queue-monitoring/*"
-                        element={
-                            <RouteWrapper>
-                                <QueueMonitoringRoutes />
-                            </RouteWrapper>
-                        }
-                    />
+                        {/* HRMS Dashboard */}
+                        <Route
+                            path="hrms/*"
+                            element={
+                                <RouteWrapper>
+                                    <HrmsRoutes />
+                                </RouteWrapper>
+                            }
+                        />
+
+                        {/* System Health (direct URL only, not in sidebar) */}
+                        <Route
+                            path="system-health/*"
+                            element={
+                                <RouteWrapper>
+                                    <SystemRoutes />
+                                </RouteWrapper>
+                            }
+                        />
+
+                        {/* Queue Monitoring */}
+                        <Route
+                            path="queue-monitoring/*"
+                            element={
+                                <RouteWrapper>
+                                    <QueueMonitoringRoutes />
+                                </RouteWrapper>
+                            }
+                        />
                     </Route>
                 </Route>
             </Route>

@@ -34,9 +34,7 @@ export const VendorCopyPreview: React.FC<VendorCopyPreviewProps> = ({ docType, i
                             <li key={number}>WhatsApp {formatWhatsappNumber(number)}</li>
                         ))}
                     </ul>
-                    <p className="text-muted-foreground">
-                        CC: accounts@volksenergie.in, Admin and Team Leader of the team.
-                    </p>
+                    <p className="text-muted-foreground">CC: accounts@volksenergie.in, Admin and Team Leader of the team.</p>
                 </>
             ) : (
                 <p className="text-muted-foreground">The Team Leader did not choose any vendor recipients. Nothing will be sent automatically.</p>

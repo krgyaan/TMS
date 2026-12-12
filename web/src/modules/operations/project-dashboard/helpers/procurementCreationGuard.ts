@@ -5,12 +5,7 @@ import { getHttpStatus, isBlockingOverviewError } from "./overviewDisplay";
  * `null` means the project context is available and submission is allowed.
  * A missing tender is NOT a block: orders may be created without a tender.
  */
-export type ProcurementCreationBlock =
-    | "loading"
-    | "unauthorized"
-    | "notFound"
-    | "error"
-    | null;
+export type ProcurementCreationBlock = "loading" | "unauthorized" | "notFound" | "error" | null;
 
 export interface ProcurementCreationState {
     isLoading: boolean;

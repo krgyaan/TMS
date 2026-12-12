@@ -63,11 +63,7 @@ function formatUptime(seconds?: number): string {
 function StatusDot({ status, pulse = false }: { status: StatusKind; pulse?: boolean }) {
     return (
         <span className="relative inline-flex h-2.5 w-2.5">
-            {pulse && (
-                <span
-                    className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${statusDotClass[status]}`}
-                />
-            )}
+            {pulse && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${statusDotClass[status]}`} />}
             <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${statusDotClass[status]}`} />
         </span>
     );
@@ -84,10 +80,7 @@ function ToneBar({ value, colorClass, max = 100 }: { value?: number; colorClass:
     const pct = Math.max(0, Math.min(100, ((value ?? 0) / max) * 100));
     return (
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-                className={`h-full rounded-full transition-all ${colorClass}`}
-                style={{ width: `${pct}%` }}
-            />
+            <div className={`h-full rounded-full transition-all ${colorClass}`} style={{ width: `${pct}%` }} />
         </div>
     );
 }
@@ -132,18 +125,16 @@ function HeaderBanner({
 
                 <div className="flex items-center gap-4">
                     <div className="text-right">
-                    <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-                        <span className={`inline-flex h-2 w-2 rounded-full bg-emerald-500 ${pingClass}`} />
-                        Auto-refresh 30s
+                        <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+                            <span className={`inline-flex h-2 w-2 rounded-full bg-emerald-500 ${pingClass}`} />
+                            Auto-refresh 30s
+                        </div>
+                        <div className="text-xs text-muted-foreground">Last checked {lastChecked ? relativeTime(lastChecked) : "—"}</div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                        Last checked {lastChecked ? relativeTime(lastChecked) : "—"}
-                    </div>
-                </div>
-                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
-                    <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                    Refresh
-                </Button>
+                    <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
+                        <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                        Refresh
+                    </Button>
                 </div>
             </div>
         </div>
@@ -184,9 +175,7 @@ function KpiCard({
                     <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>
                 </div>
             </div>
-            {barValue != null && (
-                <ToneBar value={barValue} colorClass={barClass ?? "bg-emerald-500"} />
-            )}
+            {barValue != null && <ToneBar value={barValue} colorClass={barClass ?? "bg-emerald-500"} />}
             {children}
         </Card>
     );
@@ -214,8 +203,12 @@ function QueueNameList({ queues }: { queues: Record<string, QueueCounts> }) {
                         <span className="shrink-0 text-red-600">{counts.error}</span>
                     ) : (
                         <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                            <span title="Waiting">W <span className="font-medium text-foreground">{counts?.waiting ?? 0}</span></span>
-                            <span title="Delayed">D <span className="font-medium text-foreground">{counts?.delayed ?? 0}</span></span>
+                            <span title="Waiting">
+                                W <span className="font-medium text-foreground">{counts?.waiting ?? 0}</span>
+                            </span>
+                            <span title="Delayed">
+                                D <span className="font-medium text-foreground">{counts?.delayed ?? 0}</span>
+                            </span>
                             <span title="Failed" className={counts?.failed ? "text-red-600" : ""}>
                                 F <span className="font-medium">{counts?.failed ?? 0}</span>
                             </span>
@@ -293,9 +286,7 @@ const SystemHealthPage = () => {
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Could not load system health</AlertTitle>
-                        <AlertDescription className="mt-1">
-                            {error ? (error as Error).message : "No data available"}
-                        </AlertDescription>
+                        <AlertDescription className="mt-1">{error ? (error as Error).message : "No data available"}</AlertDescription>
                         <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-4">
                             Try again
                         </Button>
@@ -314,31 +305,16 @@ const SystemHealthPage = () => {
     const queueData = overview.queues.data ?? {};
     const workerData = overview.workers.data ?? {};
 
-    const queueBacklog = Object.values(overview.queues.data ?? {}).reduce(
-        (sum, q) => sum + (q?.waiting ?? 0) + (q?.delayed ?? 0),
-        0,
-    );
+    const queueBacklog = Object.values(overview.queues.data ?? {}).reduce((sum, q) => sum + (q?.waiting ?? 0) + (q?.delayed ?? 0), 0);
     const totalWorkers = Object.keys(overview.workers.data ?? {}).length;
-    const upWorkers = Object.values(overview.workers.data ?? {}).filter((w) => w?.status === "up").length;
+    const upWorkers = Object.values(overview.workers.data ?? {}).filter(w => w?.status === "up").length;
 
     return (
         <div className="space-y-6 p-6">
-            <HeaderBanner
-                status={overall}
-                version={apiData?.version}
-                lastChecked={apiData?.timestamp}
-                onRefresh={() => refetch()}
-                isRefreshing={isFetching}
-            />
+            <HeaderBanner status={overall} version={apiData?.version} lastChecked={apiData?.timestamp} onRefresh={() => refetch()} isRefreshing={isFetching} />
 
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-                <KpiCard
-                    icon={Server}
-                    label="API"
-                    value={apiData?.version ?? "—"}
-                    sub={`up ${formatUptime(apiData?.uptimeSeconds)}`}
-                    status={toStatusKind(overview.api.status)}
-                />
+                <KpiCard icon={Server} label="API" value={apiData?.version ?? "—"} sub={`up ${formatUptime(apiData?.uptimeSeconds)}`} status={toStatusKind(overview.api.status)} />
                 <KpiCard
                     icon={Database}
                     label="Database"
@@ -366,13 +342,7 @@ const SystemHealthPage = () => {
                 >
                     <QueueNameList queues={queueData} />
                 </KpiCard>
-                <KpiCard
-                    icon={Cpu}
-                    label="Workers"
-                    value={`${upWorkers}/${totalWorkers}`}
-                    sub="online"
-                    status={toStatusKind(overview.workers.status)}
-                >
+                <KpiCard icon={Cpu} label="Workers" value={`${upWorkers}/${totalWorkers}`} sub="online" status={toStatusKind(overview.workers.status)}>
                     <WorkerNameList workers={workerData} />
                 </KpiCard>
                 <KpiCard
@@ -391,12 +361,7 @@ const SystemHealthPage = () => {
                 />
             </div>
 
-            <TallyStatusCard
-                status={tallyStatus.data}
-                isLoading={tallyStatus.isLoading}
-                isFetching={tallyStatus.isFetching}
-                error={tallyStatus.error}
-            />
+            <TallyStatusCard status={tallyStatus.data} isLoading={tallyStatus.isLoading} isFetching={tallyStatus.isFetching} error={tallyStatus.error} />
 
             {/* Claude AI Token Telemetry, Sliding TPM & Leaderboard */}
             <ClaudeTelemetrySection />

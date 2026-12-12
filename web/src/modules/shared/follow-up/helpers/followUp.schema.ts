@@ -1,15 +1,8 @@
 import { z } from "zod";
 
-const optionalText = (message?: string) =>
-    z.preprocess(
-        val => (typeof val === "string" && val.trim() === "" ? null : val),
-        z.string().trim().nullable().optional()
-    );
+const optionalText = (message?: string) => z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().nullable().optional());
 
-const optionalEmail = z.preprocess(
-    val => (typeof val === "string" && val.trim() === "" ? null : val),
-    z.string().trim().email("Invalid email address").nullable().optional()
-);
+const optionalEmail = z.preprocess(val => (typeof val === "string" && val.trim() === "" ? null : val), z.string().trim().email("Invalid email address").nullable().optional());
 
 export const contactPersonFormSchema = z.object({
     id: z.number().optional(),

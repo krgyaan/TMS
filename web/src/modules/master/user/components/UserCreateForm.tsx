@@ -30,8 +30,8 @@ export default function UserCreateForm({ mode = "create", user }: UserCreateForm
     const updateUser = useUpdateUser();
     const updateProfile = useUpdateUserProfile();
     const { data: roles = [] } = useRoles();
-    const { data: primaryTeams = [] } = useTeams({ category: 'primary' });
-    const { data: secondaryTeams = [] } = useTeams({ category: 'secondary' });
+    const { data: primaryTeams = [] } = useTeams({ category: "primary" });
+    const { data: secondaryTeams = [] } = useTeams({ category: "secondary" });
     const [showPassword, setShowPassword] = useState(false);
     const [expectedCode, setExpectedCode] = useState("");
     const emailDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -147,20 +147,11 @@ export default function UserCreateForm({ mode = "create", user }: UserCreateForm
         }
     };
 
-    const teamOptions = useMemo(
-        () => primaryTeams.map(t => ({ id: String(t.id), name: t.name })),
-        [primaryTeams]
-    );
+    const teamOptions = useMemo(() => primaryTeams.map(t => ({ id: String(t.id), name: t.name })), [primaryTeams]);
 
-    const subTeamOptions = useMemo(
-        () => secondaryTeams.map(t => ({ id: String(t.id), name: t.name })),
-        [secondaryTeams]
-    );
+    const subTeamOptions = useMemo(() => secondaryTeams.map(t => ({ id: String(t.id), name: t.name })), [secondaryTeams]);
 
-    const roleOptions = useMemo(
-        () => roles.map(r => ({ id: String(r.id), name: r.name })),
-        [roles]
-    );
+    const roleOptions = useMemo(() => roles.map(r => ({ id: String(r.id), name: r.name })), [roles]);
 
     const saving = createUser.isPending || updateUser.isPending || updateProfile.isPending;
 
@@ -168,9 +159,7 @@ export default function UserCreateForm({ mode = "create", user }: UserCreateForm
         <Card>
             <CardHeader>
                 <CardTitle>{isEdit ? "Edit User" : "Create User"}</CardTitle>
-                <CardDescription>
-                    {isEdit ? "Update employee account details." : "Fill in the details to create a new employee account."}
-                </CardDescription>
+                <CardDescription>{isEdit ? "Update employee account details." : "Fill in the details to create a new employee account."}</CardDescription>
                 <CardAction>
                     <Button variant="outline" onClick={() => navigate(paths.master.users)}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
@@ -247,33 +236,11 @@ export default function UserCreateForm({ mode = "create", user }: UserCreateForm
                             <div className="grid gap-6 md:grid-cols-2">
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Employee Code</label>
-                                    <Input
-                                        value={isEdit ? (user?.profile?.employeeCode || "—") : (expectedCode || "Fetching...")}
-                                        disabled
-                                        className="text-muted-foreground"
-                                    />
+                                    <Input value={isEdit ? user?.profile?.employeeCode || "—" : expectedCode || "Fetching..."} disabled className="text-muted-foreground" />
                                 </div>
-                                <SelectField
-                                    control={form.control}
-                                    name="teamId"
-                                    label="Team"
-                                    options={teamOptions}
-                                    placeholder="Select a team"
-                                />
-                                <SelectField
-                                    control={form.control}
-                                    name="subTeamId"
-                                    label="Sub-team"
-                                    options={subTeamOptions}
-                                    placeholder="Select sub-team"
-                                />
-                                <SelectField
-                                    control={form.control}
-                                    name="roleId"
-                                    label="Role"
-                                    options={roleOptions}
-                                    placeholder="Select a role"
-                                />
+                                <SelectField control={form.control} name="teamId" label="Team" options={teamOptions} placeholder="Select a team" />
+                                <SelectField control={form.control} name="subTeamId" label="Sub-team" options={subTeamOptions} placeholder="Select sub-team" />
+                                <SelectField control={form.control} name="roleId" label="Role" options={roleOptions} placeholder="Select a role" />
                             </div>
                         </div>
 
@@ -303,12 +270,7 @@ export default function UserCreateForm({ mode = "create", user }: UserCreateForm
                                         <p className="text-sm font-semibold">Role & Permissions</p>
                                         <p className="text-xs text-muted-foreground">Manage role assignment and permission overrides.</p>
                                     </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => navigate(paths.master.users_permissions(user.id))}
-                                    >
+                                    <Button type="button" variant="outline" size="sm" onClick={() => navigate(paths.master.users_permissions(user.id))}>
                                         <Shield className="mr-2 h-4 w-4" />
                                         Manage Permissions
                                     </Button>

@@ -10,11 +10,14 @@ export class StatusCache {
 
         const rows = await db.select({ id: statuses.id, tenderCategory: statuses.tenderCategory }).from(statuses);
 
-        this.categoryMap = rows.reduce((acc, row) => {
-            if (!acc[row.tenderCategory]) acc[row.tenderCategory] = [];
-            acc[row.tenderCategory].push(row.id as number);
-            return acc;
-        }, {} as Record<string, number[]>);
+        this.categoryMap = rows.reduce(
+            (acc, row) => {
+                if (!acc[row.tenderCategory]) acc[row.tenderCategory] = [];
+                acc[row.tenderCategory].push(row.id as number);
+                return acc;
+            },
+            {} as Record<string, number[]>
+        );
 
         this.loaded = true;
     }

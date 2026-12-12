@@ -1,14 +1,14 @@
-export type DDSubTab = 'pending' | 'created' | 'rejected' | 'returned' | 'cancelled';
-export type PortalSubTab = 'pending' | 'accepted' | 'rejected' | 'returned' | 'settled';
-export type TransferSubTab = 'pending' | 'accepted' | 'rejected' | 'returned' | 'settled';
-export type InstrumentType = 'dd' | 'portal' | 'transfer';
+export type DDSubTab = "pending" | "created" | "rejected" | "returned" | "cancelled";
+export type PortalSubTab = "pending" | "accepted" | "rejected" | "returned" | "settled";
+export type TransferSubTab = "pending" | "accepted" | "rejected" | "returned" | "settled";
+export type InstrumentType = "dd" | "portal" | "transfer";
 
 export interface DashboardFilters {
     tab?: string;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 }

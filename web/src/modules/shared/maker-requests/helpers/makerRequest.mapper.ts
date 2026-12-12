@@ -2,9 +2,7 @@ import type { CreateMakerRequestDTO } from "./makerRequest.types";
 import type { MakerRequestFormValues } from "./makerRequest.schema";
 import { buildInsurancePayload } from "@/modules/insurance/helpers/insurance.mapper";
 
-export function mapMakerRequestFormToCreateDTO(
-    values: MakerRequestFormValues,
-): CreateMakerRequestDTO {
+export function mapMakerRequestFormToCreateDTO(values: MakerRequestFormValues): CreateMakerRequestDTO {
     const dto: CreateMakerRequestDTO = {
         paymentMode: values.paymentMode,
         amount: values.amount!,

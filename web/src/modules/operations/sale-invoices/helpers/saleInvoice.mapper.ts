@@ -52,14 +52,9 @@ export function formatDateForInput(date: Date | string): string {
     return d.toISOString().split("T")[0];
 }
 
-export const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
+export const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
 
-export function mapSaleInvoiceFormToCreateDTO(
-    values: SaleInvoiceFormValues,
-    projectId: number,
-    woDetailId?: number,
-): CreateSaleInvoiceDTO {
+export function mapSaleInvoiceFormToCreateDTO(values: SaleInvoiceFormValues, projectId: number, woDetailId?: number): CreateSaleInvoiceDTO {
     return {
         projectId,
         woDetailId,
@@ -102,8 +97,8 @@ export function mapSaleInvoiceFormToCreateDTO(
         otherCharges: Number(values.otherCharges || 0),
         roundOff: Number(values.roundOff || 0),
         items: values.items
-            .filter((item) => item.itemDescription && item.qty !== null && item.rate !== null && item.qty > 0)
-            .map((item) => ({
+            .filter(item => item.itemDescription && item.qty !== null && item.rate !== null && item.qty > 0)
+            .map(item => ({
                 lineItemSrNo: item.lineItemSrNo,
                 purchaseOrderProductId: item.purchaseOrderProductId,
                 srNo: item.lineItemSrNo > 0 ? item.lineItemSrNo : undefined,

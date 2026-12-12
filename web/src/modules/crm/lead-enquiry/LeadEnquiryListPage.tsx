@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-    Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,27 +22,27 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const TEAM_TABS = [
-    { key: 'AC', label: 'AC' },
-    { key: 'DC', label: 'DC' },
-    { key: 'BD', label: 'BD' },
+    { key: "AC", label: "AC" },
+    { key: "DC", label: "DC" },
+    { key: "BD", label: "BD" },
 ];
 
 const ENQUIRY_TYPE_TABS = [
-    { key: 'Budgetary Quotation', label: 'Budgetary' },
-    { key: 'RFQ Received', label: 'RFQ' },
+    { key: "Budgetary Quotation", label: "Budgetary" },
+    { key: "RFQ Received", label: "RFQ" },
 ];
 
 const ENQUIRY_STATUS_LABELS: Record<number, string> = {
-    2: 'Enquiry Info Filled',
-    3: 'Enquiry Info Approved',
-    29: 'Enquiry Info Sheet Incomplete',
-    17: 'Quotation Submitted',
-    1: 'Read Enquiry',
+    2: "Enquiry Info Filled",
+    3: "Enquiry Info Approved",
+    29: "Enquiry Info Sheet Incomplete",
+    17: "Quotation Submitted",
+    1: "Read Enquiry",
 };
 
 // Mapping function to convert frontend team names to backend team names
 const mapTeamForBackend = (frontendTeam: string): string => {
-    if (frontendTeam === 'BD') return 'Business Development';
+    if (frontendTeam === "BD") return "Business Development";
     return frontendTeam;
 };
 
@@ -56,56 +54,52 @@ const EnquiryListPage = () => {
     const updateSiteVisitDetails = useUpdateSiteVisitDetails();
     const createSiteVisitContacts = useCreateSiteVisitContacts();
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTeam = searchParams.get('tab') || 'AC';
-    const activeType = searchParams.get('type') || 'Budgetary Quotation';
+    const activeTeam = searchParams.get("tab") || "AC";
+    const activeType = searchParams.get("type") || "Budgetary Quotation";
 
     const setActiveTeam = (team: string) => {
         const next = new URLSearchParams(searchParams);
-        next.set('tab', team);
-        next.delete('page');
+        next.set("tab", team);
+        next.delete("page");
         setSearchParams(next, { replace: true });
     };
 
     const setActiveType = (type: string) => {
         const next = new URLSearchParams(searchParams);
-        next.set('type', type);
-        next.delete('page');
+        next.set("type", type);
+        next.delete("page");
         setSearchParams(next, { replace: true });
     };
 
-    const {
-        search, setSearch, debouncedSearch,
-        pagination, setPagination,
-        sortModel, handleSortChanged, handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'lead-enquiries',
-        defaultTab: 'all',
-        tabParam: 'enquiryTab',
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "lead-enquiries",
+        defaultTab: "all",
+        tabParam: "enquiryTab",
     });
 
     // Convert frontend team names to backend team names for API calls
-    const { data: acResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend('AC'), enquiryType: activeType });
-    const { data: dcResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend('DC'), enquiryType: activeType });
-    const { data: bdResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend('BD'), enquiryType: activeType });
+    const { data: acResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend("AC"), enquiryType: activeType });
+    const { data: dcResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend("DC"), enquiryType: activeType });
+    const { data: bdResponse } = useLeadEnquiries({ page: 1, limit: 1, team: mapTeamForBackend("BD"), enquiryType: activeType });
 
     const acCount = acResponse?.meta?.total ?? 0;
     const dcCount = dcResponse?.meta?.total ?? 0;
     const bdCount = bdResponse?.meta?.total ?? 0;
 
     const getTeamCount = (key: string) => {
-        if (key === 'AC') return acCount;
-        if (key === 'DC') return dcCount;
-        if (key === 'BD') return bdCount;
+        if (key === "AC") return acCount;
+        if (key === "DC") return dcCount;
+        if (key === "BD") return bdCount;
         return 0;
     };
 
     const { data: apiResponse, isLoading } = useLeadEnquiries(
-        { 
-            page: pagination.pageIndex + 1, 
-            limit: pagination.pageSize, 
-            search: debouncedSearch || undefined, 
-            team: mapTeamForBackend(activeTeam), 
-            enquiryType: activeType 
+        {
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch || undefined,
+            team: mapTeamForBackend(activeTeam),
+            enquiryType: activeType,
         },
         { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
     );
@@ -168,7 +162,12 @@ const EnquiryListPage = () => {
         }
     };
 
-    const handleSiteVisitDetailsSave = async (data: { information: string; documents: string; conductedAt: string; contacts: { name: string; designation: string; phone: string; email: string }[] }) => {
+    const handleSiteVisitDetailsSave = async (data: {
+        information: string;
+        documents: string;
+        conductedAt: string;
+        contacts: { name: string; designation: string; phone: string; email: string }[];
+    }) => {
         if (!siteVisitDetailsModal.siteVisitId) return;
         await updateSiteVisitDetails.mutateAsync({
             id: siteVisitDetailsModal.siteVisitId,
@@ -185,7 +184,7 @@ const EnquiryListPage = () => {
     const enquiryActions: ActionItem<LeadEnquiryWithNames>[] = [
         {
             label: "Fill Info Sheet",
-            onClick: (row) => {
+            onClick: row => {
                 if (!row.tenderId) {
                     toast.error("No linked tender found for this enquiry");
                     return;
@@ -197,149 +196,154 @@ const EnquiryListPage = () => {
         },
         {
             label: "Quotation Followup",
-            onClick: (row) => navigate(paths.crm.enquiryQuotationFollowup(row.id)),
+            onClick: row => navigate(paths.crm.enquiryQuotationFollowup(row.id)),
             icon: <MessageCircle className="h-4 w-4" />,
-            visible: (row) => row.tenderStatusId === 17 && canUpdate("crm.enquiries"),
+            visible: row => row.tenderStatusId === 17 && canUpdate("crm.enquiries"),
         },
         {
             label: "View",
-            onClick: (row) => navigate(paths.crm.enquiryView(row.id)),
+            onClick: row => navigate(paths.crm.enquiryView(row.id)),
             icon: <Eye className="h-4 w-4" />,
         },
         {
             label: "Edit",
-            onClick: (row) => navigate(paths.crm.enquiryEdit(row.id)),
+            onClick: row => navigate(paths.crm.enquiryEdit(row.id)),
             icon: <Pencil className="h-4 w-4" />,
             visible: () => canUpdate("crm.enquiries"),
         },
         {
             label: "Reject Enquiry",
             className: "text-red-600",
-            onClick: (row) => setRejectModal({ open: true, enquiryId: row.id, enquiryName: row.enqName }),
+            onClick: row => setRejectModal({ open: true, enquiryId: row.id, enquiryName: row.enqName }),
             icon: <XCircle className="h-4 w-4 text-red-600" />,
             visible: () => canDelete("crm.enquiries"),
         },
         {
             label: "Allocate Site Visit",
             icon: <MapPin className="h-4 w-4" />,
-            visible: (row) => row.siteVisitRequired === true && !row.hasSiteVisit && canUpdate("crm.enquiries"),
-            onClick: (row) => setSiteVisitModal({ open: true, enquiryId: row.id, enquiryName: row.enqName }),
+            visible: row => row.siteVisitRequired === true && !row.hasSiteVisit && canUpdate("crm.enquiries"),
+            onClick: row => setSiteVisitModal({ open: true, enquiryId: row.id, enquiryName: row.enqName }),
         },
         {
             label: "Site Visit Details",
             icon: <MapPin className="h-4 w-4" />,
-            visible: (row) => row.hasSiteVisit === true,
+            visible: row => row.hasSiteVisit === true,
             onClick: handleSiteVisitDetailsClick,
         },
     ];
 
-    const colDefs = useMemo<ColDef<LeadEnquiryWithNames>[]>(() => [
-        {
-            field: "enqName",
-            headerName: "Enquiry Name",
-            width: 240,
-            cellRenderer: (params: any) => (
-                <div className="flex flex-col gap-0.5">
-                    <p className="text-xs">{params.value}</p>
-                    {params.data?.enquiryNumber && (
-                        <p className="text-xs text-[10px] text-muted-foreground truncate">{params.data.enquiryNumber}</p>
-                    )}
-                </div>
-            ),
-        },
-        {
-            field: "teamMemberName",
-            headerName: "Team Member",
-            width: 160,
-            cellRenderer: (params: any) => params.value ? params.value : <span className="text-muted-foreground">-</span>,
-        },
-        {
-            field: "approxValue",
-            headerName: "Approx Value",
-            width: 130,
-            valueFormatter: (params: ValueFormatterParams) =>
-                params.value == null || Number.isNaN(Number(params.value))
-                    ? "-"
-                    : `₹${Number(params.value).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                      })}`,
-        },
-        {
-            headerName: "Site Visit",
-            width: 110,
-            cellRenderer: (params: any) => {
-                if (!params.data?.siteVisitRequired) return "No";
-                if (params.data?.hasSiteVisit) return "Done";
-                return "Yes";
+    const colDefs = useMemo<ColDef<LeadEnquiryWithNames>[]>(
+        () => [
+            {
+                field: "enqName",
+                headerName: "Enquiry Name",
+                width: 240,
+                cellRenderer: (params: any) => (
+                    <div className="flex flex-col gap-0.5">
+                        <p className="text-xs">{params.value}</p>
+                        {params.data?.enquiryNumber && <p className="text-xs text-[10px] text-muted-foreground truncate">{params.data.enquiryNumber}</p>}
+                    </div>
+                ),
             },
-        },
-        {
-            field: "tenderStatusName",
-            headerName: "Status",
-            width: 160,
-            cellRenderer: (params: any) => {
-                const id = params.data?.tenderStatusId;
-                const name = params.data?.tenderStatusName;
-                const label = id != null ? (ENQUIRY_STATUS_LABELS[id] ?? name) : name;
-                if (!label) return "-";
-                return <Badge variant="secondary">{label}</Badge>;
+            {
+                field: "teamMemberName",
+                headerName: "Team Member",
+                width: 160,
+                cellRenderer: (params: any) => (params.value ? params.value : <span className="text-muted-foreground">-</span>),
             },
-        },
-        {
-            field: "nextFollowupDate",
-            headerName: "Next Followup",
-            width: 150,
-            cellRenderer: (params: any) => {
-                if (!params.value) {
-                    return <span className="text-muted-foreground">-</span>;
-                }
-                const date = new Date(params.value);
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const tomorrow = new Date(today);
-                tomorrow.setDate(today.getDate() + 1);
-                const formatted = date.toLocaleDateString('en-IN', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                });
-                if (date < today) {
-                    return <span className="text-red-500 font-medium">{formatted}</span>;
-                }
-                if (date >= today && date < tomorrow) {
-                    return <span className="text-green-600 font-semibold">Today</span>;
-                }
-                return <span className="text-blue-500">{formatted}</span>;
+            {
+                field: "approxValue",
+                headerName: "Approx Value",
+                width: 130,
+                valueFormatter: (params: ValueFormatterParams) =>
+                    params.value == null || Number.isNaN(Number(params.value))
+                        ? "-"
+                        : `₹${Number(params.value).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                          })}`,
             },
-        },
-        {
-            field: "latestFollowupType",
-            headerName: "Last Followup",
-            width: 130,
-            cellRenderer: (params: any) => {
-                const val: string | null | undefined = params.value;
-                if (!val) return "-";
-                return <Badge variant="outline" className="capitalize font-medium">{val}</Badge>;
+            {
+                headerName: "Site Visit",
+                width: 110,
+                cellRenderer: (params: any) => {
+                    if (!params.data?.siteVisitRequired) return "No";
+                    if (params.data?.hasSiteVisit) return "Done";
+                    return "Yes";
+                },
             },
-        },
-        {
-            field: "dueDate",
-            headerName: "Due Date",
-            width: 120,
-            cellRenderer: (params: any) => {
-                const val: string | null | undefined = params.value;
-                if (!val) return "-";
-                return new Date(val).toLocaleDateString("en-IN");
+            {
+                field: "tenderStatusName",
+                headerName: "Status",
+                width: 160,
+                cellRenderer: (params: any) => {
+                    const id = params.data?.tenderStatusId;
+                    const name = params.data?.tenderStatusName;
+                    const label = id != null ? (ENQUIRY_STATUS_LABELS[id] ?? name) : name;
+                    if (!label) return "-";
+                    return <Badge variant="secondary">{label}</Badge>;
+                },
             },
-        },
-        {
-            headerName: "Action",
-            cellRenderer: createActionColumnRenderer(enquiryActions),
-            pinned: "right",
-            width: 80,
-        },
-    ], [enquiryActions]);
+            {
+                field: "nextFollowupDate",
+                headerName: "Next Followup",
+                width: 150,
+                cellRenderer: (params: any) => {
+                    if (!params.value) {
+                        return <span className="text-muted-foreground">-</span>;
+                    }
+                    const date = new Date(params.value);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(today.getDate() + 1);
+                    const formatted = date.toLocaleDateString("en-IN", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                    });
+                    if (date < today) {
+                        return <span className="text-red-500 font-medium">{formatted}</span>;
+                    }
+                    if (date >= today && date < tomorrow) {
+                        return <span className="text-green-600 font-semibold">Today</span>;
+                    }
+                    return <span className="text-blue-500">{formatted}</span>;
+                },
+            },
+            {
+                field: "latestFollowupType",
+                headerName: "Last Followup",
+                width: 130,
+                cellRenderer: (params: any) => {
+                    const val: string | null | undefined = params.value;
+                    if (!val) return "-";
+                    return (
+                        <Badge variant="outline" className="capitalize font-medium">
+                            {val}
+                        </Badge>
+                    );
+                },
+            },
+            {
+                field: "dueDate",
+                headerName: "Due Date",
+                width: 120,
+                cellRenderer: (params: any) => {
+                    const val: string | null | undefined = params.value;
+                    if (!val) return "-";
+                    return new Date(val).toLocaleDateString("en-IN");
+                },
+            },
+            {
+                headerName: "Action",
+                cellRenderer: createActionColumnRenderer(enquiryActions),
+                pinned: "right",
+                width: 80,
+            },
+        ],
+        [enquiryActions]
+    );
 
     return (
         <Card className="min-h-[calc(100vh-2rem)] flex flex-col">
@@ -362,9 +366,7 @@ const EnquiryListPage = () => {
                                     onClick={() => setActiveType(tab.key)}
                                     className={cn(
                                         "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                        activeType === tab.key
-                                            ? "bg-background text-foreground shadow-sm"
-                                            : "text-muted-foreground hover:text-foreground"
+                                        activeType === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                     )}
                                 >
                                     {tab.label}
@@ -376,10 +378,7 @@ const EnquiryListPage = () => {
                     {/* Right: Add Enquiry button */}
                     <div className="flex justify-end flex-1">
                         {canCreate("crm.enquiries") && (
-                            <Button
-                                onClick={() => navigate(paths.crm.enquiryCreate)}
-                                className="flex items-center gap-2"
-                            >
+                            <Button onClick={() => navigate(paths.crm.enquiryCreate)} className="flex items-center gap-2">
                                 <Plus className="h-4 w-4" /> Add Enquiry
                             </Button>
                         )}
@@ -398,19 +397,11 @@ const EnquiryListPage = () => {
                                 onClick={() => setActiveTeam(tab.key)}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                    activeTeam === tab.key
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground"
+                                    activeTeam === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 {tab.label}
-                                <Badge
-                                    variant="secondary"
-                                    className={cn(
-                                        "text-xs h-4 min-w-4 px-1",
-                                        activeTeam === tab.key && "bg-primary/10 text-primary"
-                                    )}
-                                >
+                                <Badge variant="secondary" className={cn("text-xs h-4 min-w-4 px-1", activeTeam === tab.key && "bg-primary/10 text-primary")}>
                                     {getTeamCount(tab.key)}
                                 </Badge>
                             </button>
@@ -420,13 +411,7 @@ const EnquiryListPage = () => {
                     {/* Search */}
                     <div className="relative">
                         <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search enquiries..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="pl-8 w-64"
-                        />
+                        <Input type="text" placeholder="Search enquiries..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                     </div>
                 </div>
 
@@ -452,7 +437,7 @@ const EnquiryListPage = () => {
 
             <LeadEnquiryRejectModal
                 open={rejectModal.open}
-                onOpenChange={(open) => setRejectModal({ ...rejectModal, open })}
+                onOpenChange={open => setRejectModal({ ...rejectModal, open })}
                 enquiryId={rejectModal.enquiryId}
                 enquiryName={rejectModal.enquiryName}
                 onConfirm={handleRejectConfirm}
@@ -460,7 +445,7 @@ const EnquiryListPage = () => {
 
             <LeadEnquirySiteVisitModal
                 open={siteVisitModal.open}
-                onOpenChange={(open) => setSiteVisitModal({ ...siteVisitModal, open })}
+                onOpenChange={open => setSiteVisitModal({ ...siteVisitModal, open })}
                 enquiryId={siteVisitModal.enquiryId}
                 enquiryName={siteVisitModal.enquiryName}
                 onConfirm={handleSiteVisitConfirm}
@@ -468,11 +453,13 @@ const EnquiryListPage = () => {
 
             <LeadEnquirySiteVisitDetailsModal
                 open={siteVisitDetailsModal.open}
-                onOpenChange={(open) => setSiteVisitDetailsModal({
-                    ...siteVisitDetailsModal,
-                    open,
-                    initialData: open ? siteVisitDetailsModal.initialData : null,
-                })}
+                onOpenChange={open =>
+                    setSiteVisitDetailsModal({
+                        ...siteVisitDetailsModal,
+                        open,
+                        initialData: open ? siteVisitDetailsModal.initialData : null,
+                    })
+                }
                 siteVisitId={siteVisitDetailsModal.siteVisitId}
                 initialData={siteVisitDetailsModal.initialData}
                 onSave={handleSiteVisitDetailsSave}

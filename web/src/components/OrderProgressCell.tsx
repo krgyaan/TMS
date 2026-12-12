@@ -13,11 +13,7 @@ function calcPct(value: number, base: number): number {
     return Math.min(100, Math.max(0, (value / base) * 100));
 }
 
-export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({
-    paid = 0,
-    invoiced = 0,
-    paymentBase = 0,
-}) => {
+export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({ paid = 0, invoiced = 0, paymentBase = 0 }) => {
     const metrics = useMemo(() => {
         const base = Number(paymentBase || 0);
         const paidAmount = Number(paid || 0);
@@ -45,21 +41,14 @@ export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({
                 <TooltipTrigger asChild>
                     <div className="w-full min-w-[100px] cursor-default py-1" role="img" aria-label={`Payment ${Math.round(paymentPct)}%, Invoiced ${Math.round(invoicePct)}%`}>
                         <div className="flex flex-col gap-1 w-full">
-
                             {/* Paid Bar Track */}
                             <div className="h-1.5 w-full overflow-hidden rounded bg-muted-foreground/20 dark:bg-muted-foreground/30">
-                                <div
-                                    className="h-full bg-emerald-500 transition-all duration-300"
-                                    style={{ width: `${paymentPct}%` }}
-                                />
+                                <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${paymentPct}%` }} />
                             </div>
 
                             {/* Invoiced Bar Track */}
                             <div className="h-1.5 w-full overflow-hidden rounded bg-muted-foreground/20 dark:bg-muted-foreground/30">
-                                <div
-                                    className="h-full bg-sky-500 transition-all duration-300"
-                                    style={{ width: `${invoicePct}%` }}
-                                />
+                                <div className="h-full bg-sky-500 transition-all duration-300" style={{ width: `${invoicePct}%` }} />
                             </div>
                         </div>
                     </div>
@@ -71,10 +60,7 @@ export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({
                             <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500" />
                             <dt className="font-semibold">Payment Done:</dt>
                             <dd>
-                                {formatINR(paidAmount)}{" "}
-                                <span className="text-muted-foreground">
-                                    ({Math.round(paymentPct)}%)
-                                </span>
+                                {formatINR(paidAmount)} <span className="text-muted-foreground">({Math.round(paymentPct)}%)</span>
                             </dd>
                         </div>
 
@@ -82,10 +68,7 @@ export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({
                             <span className="inline-block h-2 w-2 rounded-sm bg-sky-500" />
                             <dt className="font-semibold">Invoiced:</dt>
                             <dd>
-                                {formatINR(invoicedAmount)}{" "}
-                                <span className="text-muted-foreground">
-                                    ({Math.round(invoicePct)}%)
-                                </span>
+                                {formatINR(invoicedAmount)} <span className="text-muted-foreground">({Math.round(invoicePct)}%)</span>
                             </dd>
                         </div>
 

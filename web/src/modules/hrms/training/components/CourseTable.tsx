@@ -37,12 +37,7 @@ const CourseTable = ({ videos, isLoading, searchQuery, onSearchChange, onPreview
         <div className="space-y-4">
             <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                    placeholder="Search videos..."
-                    value={searchQuery}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    className="pl-9 h-10 w-full rounded-xl"
-                />
+                <Input placeholder="Search videos..." value={searchQuery} onChange={e => onSearchChange(e.target.value)} className="pl-9 h-10 w-full rounded-xl" />
             </div>
 
             <div className="border rounded-lg overflow-hidden">
@@ -80,7 +75,7 @@ const CourseTable = ({ videos, isLoading, searchQuery, onSearchChange, onPreview
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            videos.map((video) => (
+                            videos.map(video => (
                                 <TableRow key={video.id} className="hover:bg-muted/8 transition-colors">
                                     <TableCell className="align-middle py-4">
                                         <div className="flex items-start gap-3">
@@ -89,11 +84,7 @@ const CourseTable = ({ videos, isLoading, searchQuery, onSearchChange, onPreview
                                                 className="w-[72px] aspect-video rounded bg-primary/10 border border-primary/10 flex items-center justify-center flex-shrink-0 cursor-pointer overflow-hidden"
                                             >
                                                 {video.thumbnailPath ? (
-                                                    <img
-                                                        src={`${getServerOrigin()}/${video.thumbnailPath}`}
-                                                        alt={video.title}
-                                                        className="w-full h-full object-cover"
-                                                    />
+                                                    <img src={`${getServerOrigin()}/${video.thumbnailPath}`} alt={video.title} className="w-full h-full object-cover" />
                                                 ) : (
                                                     <Play className="h-5 w-5 text-primary/70" />
                                                 )}
@@ -106,7 +97,10 @@ const CourseTable = ({ videos, isLoading, searchQuery, onSearchChange, onPreview
                                                     {video.title}
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    <Badge variant="secondary" className={cn("text-[9px] font-bold px-2 py-0.5 rounded-md border", getCategoryColor(video.category))}>
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className={cn("text-[9px] font-bold px-2 py-0.5 rounded-md border", getCategoryColor(video.category))}
+                                                    >
                                                         {video.category}
                                                     </Badge>
                                                     <span className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -155,10 +149,7 @@ const CourseTable = ({ videos, isLoading, searchQuery, onSearchChange, onPreview
                                         </div>
                                     </TableCell>
                                     <TableCell className="align-middle text-center">
-                                        <Switch
-                                            checked={video.isPublished}
-                                            onCheckedChange={() => onTogglePublish(video.id)}
-                                        />
+                                        <Switch checked={video.isPublished} onCheckedChange={() => onTogglePublish(video.id)} />
                                     </TableCell>
                                     <TableCell className="align-middle text-right">
                                         <Button

@@ -85,9 +85,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     const amountAfterTds = grandTotal - tdsAmount;
     const selectOptions = useMemo(() => TDS_RATES.map(rate => ({ value: rate.value, label: rate.label })), []);
     const rejectBlocked = isReject && Boolean(rejectBlockedReason);
-    const canSave = isReject
-        ? remark.trim().length > 0 && !rejectBlocked
-        : tlApproved && Boolean(selectedRate);
+    const canSave = isReject ? remark.trim().length > 0 && !rejectBlocked : tlApproved && Boolean(selectedRate);
 
     useEffect(() => {
         setAction(tlApproved ? "approve" : "reject");
@@ -146,9 +144,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                 ) : (
                     <Alert className="py-2">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription className="text-xs">
-                            Approval becomes available after the Team Leader approves this {docLabel}.
-                        </AlertDescription>
+                        <AlertDescription className="text-xs">Approval becomes available after the Team Leader approves this {docLabel}.</AlertDescription>
                     </Alert>
                 )}
 
@@ -161,13 +157,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
 
                 {!isReject && (
                     <Form {...form}>
-                        <SelectField
-                            control={form.control}
-                            name="tdsRate"
-                            label="TDS Section"
-                            options={selectOptions}
-                            placeholder="Select TDS rate"
-                        />
+                        <SelectField control={form.control} name="tdsRate" label="TDS Section" options={selectOptions} placeholder="Select TDS rate" />
                     </Form>
                 )}
 
@@ -204,9 +194,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                             <span>Amount After TDS</span>
                             <span>{formatINR(amountAfterTds)}</span>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                            This amount is the maximum limit for raising payment requests against this {docLabel}.
-                        </p>
+                        <p className="text-xs text-muted-foreground">This amount is the maximum limit for raising payment requests against this {docLabel}.</p>
                     </div>
                 )}
 
@@ -256,21 +244,9 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     </Alert>
                 )}
 
-                <Button
-                    type="button"
-                    className="w-full gap-1.5"
-                    variant={isReject ? "destructive" : "default"}
-                    disabled={!canSave || isPending}
-                    onClick={handleSave}
-                >
+                <Button type="button" className="w-full gap-1.5" variant={isReject ? "destructive" : "default"} disabled={!canSave || isPending} onClick={handleSave}>
                     {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                    {isPending
-                        ? "Saving..."
-                        : isReject
-                          ? "Reject & Save"
-                          : approved
-                            ? "Correct TDS & Save"
-                            : "Approve & Save"}
+                    {isPending ? "Saving..." : isReject ? "Reject & Save" : approved ? "Correct TDS & Save" : "Approve & Save"}
                 </Button>
             </CardContent>
         </Card>

@@ -67,7 +67,6 @@ export function AssignOeForm({ mode, existingData, users }: AssignOeFormProps) {
 
             // Navigate back to list or stay on page
             navigate(paths.operations.woBasicDetailListPage);
-
         } catch (error: any) {
             console.error("Submit error:", error);
             toast.error(error?.message || "Failed to save OE assignments");
@@ -79,14 +78,8 @@ export function AssignOeForm({ mode, existingData, users }: AssignOeFormProps) {
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>
-                            Assign OEs to {existingData?.projectName || existingData?.woNumber}
-                        </CardTitle>
-                        <CardDescription className="mt-2">
-                            {mode === "create"
-                                ? "Assign OEs for this Work Order"
-                                : "Update OE assignments for this Work Order"}
-                        </CardDescription>
+                        <CardTitle>Assign OEs to {existingData?.projectName || existingData?.woNumber}</CardTitle>
+                        <CardDescription className="mt-2">{mode === "create" ? "Assign OEs for this Work Order" : "Update OE assignments for this Work Order"}</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -104,55 +97,47 @@ export function AssignOeForm({ mode, existingData, users }: AssignOeFormProps) {
                                 name="oeFirst"
                                 label="Primary OE"
                                 placeholder="Select Primary OE"
-                                options={users?.map(user => ({
-                                    value: String(user.id),
-                                    label: user.name
-                                })) ?? []}
+                                options={
+                                    users?.map(user => ({
+                                        value: String(user.id),
+                                        label: user.name,
+                                    })) ?? []
+                                }
                             />
                             <SelectField
                                 control={form.control}
                                 name="oeDocsPrep"
                                 label="OE Docs Prep"
                                 placeholder="Select OE Docs Prep"
-                                options={users?.map(user => ({
-                                    value: String(user.id),
-                                    label: user.name
-                                })) ?? []}
+                                options={
+                                    users?.map(user => ({
+                                        value: String(user.id),
+                                        label: user.name,
+                                    })) ?? []
+                                }
                             />
                             <SelectField
                                 control={form.control}
                                 name="oeSiteVisit"
                                 label="OE Site Visit"
                                 placeholder="Select OE Site Visit"
-                                options={users?.map(user => ({
-                                    value: String(user.id),
-                                    label: user.name
-                                })) ?? []}
+                                options={
+                                    users?.map(user => ({
+                                        value: String(user.id),
+                                        label: user.name,
+                                    })) ?? []
+                                }
                             />
                         </div>
 
                         <div className="flex justify-end gap-2 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset(initialValues)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset(initialValues)} disabled={isSubmitting}>
                                 Reset
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className="bg-orange-500 hover:bg-orange-600 text-white"
-                            >
+                            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white">
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
                                 {mode === "create" ? "Assign" : "Update"}

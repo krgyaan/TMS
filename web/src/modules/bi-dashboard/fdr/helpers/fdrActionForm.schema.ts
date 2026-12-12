@@ -1,13 +1,13 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 const ContactPersonSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
+    name: z.string().min(1, "Name is required"),
     phone: z.string().optional().nullable(),
     email: z.string().email().optional().nullable(),
 });
 
 const BaseActionFormSchema = z.object({
-    action: z.string().min(1, 'Action is required'),
+    action: z.string().min(1, "Action is required"),
 });
 
 const MailRowSchema = z.object({
@@ -15,7 +15,7 @@ const MailRowSchema = z.object({
 });
 
 export const FdrActionFormSchema = BaseActionFormSchema.extend({
-    fdr_req: z.enum(['Accepted', 'Rejected']).optional(),
+    fdr_req: z.enum(["Accepted", "Rejected"]).optional(),
     reason_req: z.string().optional(),
     fdr_no: z.string().optional(),
     fdr_date: z.string().optional(),
@@ -60,75 +60,89 @@ export const FdrActionFormSchema = BaseActionFormSchema.extend({
     cancellation_date: z.string().optional(),
     cancellation_amount: z.coerce.number().optional(),
     cancellation_reference_no: z.string().optional(),
-}).refine(
-    (data) => {
-        if (data.action === 'accounts-form') {
-            return !!data.fdr_req;
-        }
-        return true;
-    },
-    { message: 'FDR Request status is required', path: ['fdr_req'] }
-).refine(
-    (data) => {
-        if (data.action === 'accounts-form' && data.fdr_req === 'Rejected') {
-            return !!data.reason_req;
-        }
-        return true;
-    },
-    { message: 'Reason for Rejection/Changes required is required', path: ['reason_req'] }
-).refine(
-    (data) => {
-        if (data.action === 'accounts-form-2') {
-            return !!data.fdr_no && !!data.fdr_date && !!data.fdr_validity &&
-                data.fdr_roi !== undefined && !Number.isNaN(data.fdr_roi) &&
-                Array.isArray(data.fdr_copy) && data.fdr_copy.length > 0;
-        }
-        return true;
-    },
-    { message: 'FDR No., FDR Date, FDR Validity, FDR ROI and FDR copy are required', path: ['fdr_no'] }
-).refine(
-    (data) => {
-        if (data.action === 'initiate-followup') {
-            if (!data.organisation_name) return false;
-            if (!data.contacts || data.contacts.length === 0) return false;
-            if (!data.frequency) return false;
-            return data.contacts.every(contact => contact.name && contact.phone);
-        }
-        return true;
-    },
-    { message: 'Organisation name, at least one contact with name and phone, and frequency are required', path: ['organisation_name'] }
-).refine(
-    (data) => {
-        if (data.action === 'returned-courier') {
-            return !!data.docket_no;
-        }
-        return true;
-    },
-    { message: 'Docket number is required', path: ['docket_no'] }
-).refine(
-    (data) => {
-        if (data.action === 'returned-bank-transfer') {
-            return !!data.transfer_date && !!data.utr;
-        }
-        return true;
-    },
-    { message: 'Transfer date and UTR are required', path: ['transfer_date'] }
-).refine(
-    (data) => {
-        if (data.action === 'request-cancellation') {
-            return !!data.covering_letter && !!data.req_receive;
-        }
-        return true;
-    },
-    { message: 'Covering letter and bank cancellation request are required', path: ['covering_letter'] }
-).refine(
-    (data) => {
-        if (data.action === 'cancellation-confirmation') {
-            return !!data.cancellation_date && !!data.cancellation_amount && !!data.cancellation_reference_no;
-        }
-        return true;
-    },
-    { message: 'Cancellation date, amount, and reference number are required', path: ['cancellation_date'] }
-);
+})
+    .refine(
+        data => {
+            if (data.action === "accounts-form") {
+                return !!data.fdr_req;
+            }
+            return true;
+        },
+        { message: "FDR Request status is required", path: ["fdr_req"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "accounts-form" && data.fdr_req === "Rejected") {
+                return !!data.reason_req;
+            }
+            return true;
+        },
+        { message: "Reason for Rejection/Changes required is required", path: ["reason_req"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "accounts-form-2") {
+                return (
+                    !!data.fdr_no &&
+                    !!data.fdr_date &&
+                    !!data.fdr_validity &&
+                    data.fdr_roi !== undefined &&
+                    !Number.isNaN(data.fdr_roi) &&
+                    Array.isArray(data.fdr_copy) &&
+                    data.fdr_copy.length > 0
+                );
+            }
+            return true;
+        },
+        { message: "FDR No., FDR Date, FDR Validity, FDR ROI and FDR copy are required", path: ["fdr_no"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "initiate-followup") {
+                if (!data.organisation_name) return false;
+                if (!data.contacts || data.contacts.length === 0) return false;
+                if (!data.frequency) return false;
+                return data.contacts.every(contact => contact.name && contact.phone);
+            }
+            return true;
+        },
+        { message: "Organisation name, at least one contact with name and phone, and frequency are required", path: ["organisation_name"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "returned-courier") {
+                return !!data.docket_no;
+            }
+            return true;
+        },
+        { message: "Docket number is required", path: ["docket_no"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "returned-bank-transfer") {
+                return !!data.transfer_date && !!data.utr;
+            }
+            return true;
+        },
+        { message: "Transfer date and UTR are required", path: ["transfer_date"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "request-cancellation") {
+                return !!data.covering_letter && !!data.req_receive;
+            }
+            return true;
+        },
+        { message: "Covering letter and bank cancellation request are required", path: ["covering_letter"] }
+    )
+    .refine(
+        data => {
+            if (data.action === "cancellation-confirmation") {
+                return !!data.cancellation_date && !!data.cancellation_amount && !!data.cancellation_reference_no;
+            }
+            return true;
+        },
+        { message: "Cancellation date, amount, and reference number are required", path: ["cancellation_date"] }
+    );
 
 export type FdrActionFormValues = z.infer<typeof FdrActionFormSchema>;

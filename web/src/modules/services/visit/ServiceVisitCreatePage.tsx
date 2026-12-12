@@ -29,20 +29,13 @@ export default function ServiceVisitCreatePage() {
             </div>
 
             <div className="mb-4">
-                <h1 className="text-lg font-semibold">
-                    {existingReport ? "Edit Service Visit Report" : "New Service Visit Report"}
-                </h1>
+                <h1 className="text-lg font-semibold">{existingReport ? "Edit Service Visit Report" : "New Service Visit Report"}</h1>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                    {existingReport
-                        ? "Update the service visit report details for this complaint."
-                        : "Create a service visit report for the selected complaint."}
+                    {existingReport ? "Update the service visit report details for this complaint." : "Create a service visit report for the selected complaint."}
                 </p>
             </div>
 
-            <ServiceReportForm
-                complaintId={complaintId}
-                reportId={existingReport?.id}
-            />
+            <ServiceReportForm complaintId={complaintId} reportId={existingReport?.id} />
         </div>
     );
 }

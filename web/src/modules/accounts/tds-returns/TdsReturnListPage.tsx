@@ -1,64 +1,61 @@
-import { useMemo, useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { currencyCol, dateOnlyCol } from '@/components/data-grid';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useYearMonthFilter } from '@/hooks/useYearMonthFilter';
-import { useTdsReturns } from '@/hooks/api/useTdsReturn';
-import type { TdsReturnRow } from '@/services/api/tds-return.api';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, FileX2, Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { TDS_SECTIONS, findSectionEntry } from '@/modules/operations/helpers/tds-sections';
+import { useMemo, useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { currencyCol, dateOnlyCol } from "@/components/data-grid";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import { useYearMonthFilter } from "@/hooks/useYearMonthFilter";
+import { useTdsReturns } from "@/hooks/api/useTdsReturn";
+import type { TdsReturnRow } from "@/services/api/tds-return.api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, FileX2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { TDS_SECTIONS, findSectionEntry } from "@/modules/operations/helpers/tds-sections";
 
 const TdsReturnListPage = () => {
-    const {
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'tds-returns',
-        defaultTab: 'all' as const,
-        defaultSortBy: 'id',
-        defaultSortOrder: 'desc',
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "tds-returns",
+        defaultTab: "all" as const,
+        defaultSortBy: "id",
+        defaultSortOrder: "desc",
     });
 
     const yearMonth = useYearMonthFilter();
 
     const handleYearChange = (value: string) => {
         yearMonth.setYear(value);
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
+        setPagination(p => ({ ...p, pageIndex: 0 }));
     };
 
     const handleMonthChange = (value: string) => {
         yearMonth.setMonth(value);
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
+        setPagination(p => ({ ...p, pageIndex: 0 }));
     };
 
     // Section filter state
-    const [selectedSectionFilter, setSelectedSectionFilter] = useState<'all' | '__unspecified__' | string>('all');
+    const [selectedSectionFilter, setSelectedSectionFilter] = useState<"all" | "__unspecified__" | string>("all");
 
     useEffect(() => {
         // When filter changes, reset to page 1
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
+        setPagination(p => ({ ...p, pageIndex: 0 }));
     }, [selectedSectionFilter]);
 
-    const { data: apiResponse, isLoading: loading, error } = useTdsReturns(
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+    } = useTdsReturns(
         {
             page: pagination.pageIndex + 1,
             limit: pagination.pageSize,
             search: debouncedSearch || undefined,
             year: yearMonth.filterYear,
             month: yearMonth.filterMonth,
-            tdsSection: selectedSectionFilter === 'all' ? undefined : selectedSectionFilter,
+            tdsSection: selectedSectionFilter === "all" ? undefined : selectedSectionFilter,
         },
         { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
     );
@@ -68,79 +65,80 @@ const TdsReturnListPage = () => {
     const summary = apiResponse?.summary;
 
     // Section-wise summary from apiResponse.summary.sectionWise
-    const sectionWiseSummary = summary?.sectionWise?.map((s: any) => ({
-        section: findSectionEntry(s.section)?.label ?? s.section ?? 'Unspecified',
-        percentage: s.percentage ?? '—',
-        count: s.count,
-        totalAmount: s.totalAmount,
-        totalTds: s.totalTdsAmount,
-    })) ?? [];
+    const sectionWiseSummary =
+        summary?.sectionWise?.map((s: any) => ({
+            section: findSectionEntry(s.section)?.label ?? s.section ?? "Unspecified",
+            percentage: s.percentage ?? "—",
+            count: s.count,
+            totalAmount: s.totalAmount,
+            totalTds: s.totalTdsAmount,
+        })) ?? [];
 
     const colDefs = useMemo<ColDef<TdsReturnRow>[]>(
         () => [
-            dateOnlyCol<TdsReturnRow>('tdsReturnDate', {
-                headerName: 'TDS Return On',
-                colId: 'tdsReturnDate',
+            dateOnlyCol<TdsReturnRow>("tdsReturnDate", {
+                headerName: "TDS Return On",
+                colId: "tdsReturnDate",
                 width: 140,
             }),
             {
-                field: 'projectName',
-                colId: 'projectName',
-                headerName: 'Project',
+                field: "projectName",
+                colId: "projectName",
+                headerName: "Project",
                 width: 220,
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'tdsSection',
-                colId: 'tdsSection',
-                headerName: 'TDS Section',
+                field: "tdsSection",
+                colId: "tdsSection",
+                headerName: "TDS Section",
                 width: 140,
                 sortable: true,
                 filter: true,
                 cellRenderer: (params: any) => {
-                    if (!params.value || params.value === 'null' || params.value === '') return 'Unspecified';
+                    if (!params.value || params.value === "null" || params.value === "") return "Unspecified";
                     const entry = findSectionEntry(params.value);
                     return entry ? entry.label : params.value;
                 },
             },
             {
-                field: 'partyName',
-                colId: 'partyName',
-                headerName: 'Party Name',
+                field: "partyName",
+                colId: "partyName",
+                headerName: "Party Name",
                 width: 180,
                 sortable: true,
                 filter: true,
             },
-            currencyCol<TdsReturnRow>('amount', {
-                headerName: 'PR Amount',
-                colId: 'amount',
+            currencyCol<TdsReturnRow>("amount", {
+                headerName: "PR Amount",
+                colId: "amount",
                 width: 130,
             }),
-            currencyCol<TdsReturnRow>('tdsAmount', {
-                headerName: 'TDS Amount',
-                colId: 'tdsAmount',
+            currencyCol<TdsReturnRow>("tdsAmount", {
+                headerName: "TDS Amount",
+                colId: "tdsAmount",
                 width: 130,
             }),
             {
-                field: 'poNumber',
-                colId: 'poNumber',
-                headerName: 'PO Number',
+                field: "poNumber",
+                colId: "poNumber",
+                headerName: "PO Number",
                 width: 250,
                 sortable: true,
                 filter: true,
             },
             {
-                field: 'partyName',
-                colId: 'partyName',
-                headerName: 'Party Name',
+                field: "partyName",
+                colId: "partyName",
+                headerName: "Party Name",
                 width: 150,
                 sortable: true,
                 filter: true,
             },
-            dateOnlyCol<TdsReturnRow>('invoiceDate', {
-                headerName: 'Invoice Date',
-                colId: 'invoiceDate',
+            dateOnlyCol<TdsReturnRow>("invoiceDate", {
+                headerName: "Invoice Date",
+                colId: "invoiceDate",
                 width: 140,
             }),
         ],
@@ -148,11 +146,10 @@ const TdsReturnListPage = () => {
     );
 
     // Build section filter options: All / Unspecified / section codes
-    const sectionFilterOptions = useMemo(() => [
-        { value: 'all', label: 'All' },
-        { value: '__unspecified__', label: 'Unspecified' },
-        ...TDS_SECTIONS.map(s => ({ value: s.value, label: s.label })),
-    ], []);
+    const sectionFilterOptions = useMemo(
+        () => [{ value: "all", label: "All" }, { value: "__unspecified__", label: "Unspecified" }, ...TDS_SECTIONS.map(s => ({ value: s.value, label: s.label }))],
+        []
+    );
 
     if (loading && !tableData.length) {
         return (
@@ -182,9 +179,7 @@ const TdsReturnListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load TDS returns. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load TDS returns. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -228,17 +223,11 @@ const TdsReturnListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>TDS Returns</CardTitle>
-                        <CardDescription className="mt-2">
-                            Section-wise TDS returns listed
-                        </CardDescription>
+                        <CardDescription className="mt-2">Section-wise TDS returns listed</CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Badge variant="secondary">
-                            PR Amount: {formatINR(summary?.totalAmount ?? 0)}
-                        </Badge>
-                        <Badge variant="secondary">
-                            TDS Amount: {formatINR(summary?.totalTdsAmount ?? 0)}
-                        </Badge>
+                        <Badge variant="secondary">PR Amount: {formatINR(summary?.totalAmount ?? 0)}</Badge>
+                        <Badge variant="secondary">TDS Amount: {formatINR(summary?.totalTdsAmount ?? 0)}</Badge>
                     </div>
                     {sectionWiseHeader}
                 </div>
@@ -259,11 +248,7 @@ const TdsReturnListPage = () => {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Select
-                                value={yearMonth.month}
-                                onValueChange={handleMonthChange}
-                                disabled={yearMonth.year === 'all'}
-                            >
+                            <Select value={yearMonth.month} onValueChange={handleMonthChange} disabled={yearMonth.year === "all"}>
                                 <SelectTrigger className="w-[150px]">
                                     <SelectValue placeholder="Month" />
                                 </SelectTrigger>
@@ -275,15 +260,12 @@ const TdsReturnListPage = () => {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Select
-                                value={selectedSectionFilter}
-                                onValueChange={setSelectedSectionFilter}
-                            >
+                            <Select value={selectedSectionFilter} onValueChange={setSelectedSectionFilter}>
                                 <SelectTrigger className="w-[170px]">
                                     <SelectValue placeholder="TDS Section" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {sectionFilterOptions.map((option) => (
+                                    {sectionFilterOptions.map(option => (
                                         <SelectItem key={option.value} value={option.value}>
                                             {option.label}
                                         </SelectItem>
@@ -300,7 +282,7 @@ const TdsReturnListPage = () => {
                                 type="text"
                                 placeholder="Search by project, PO number, section..."
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={e => setSearch(e.target.value)}
                                 className="pl-8 w-80"
                             />
                         </div>
@@ -332,8 +314,7 @@ const TdsReturnListPage = () => {
                                 resizable: true,
                             },
                             onSortChanged: handleSortChanged,
-                            overlayNoRowsTemplate:
-                                '<span style="padding: 10px; text-align: center;">No TDS returns found</span>',
+                            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No TDS returns found</span>',
                         }}
                     />
                 )}

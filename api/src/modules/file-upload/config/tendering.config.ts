@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, ARCHIVES, MIME, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, ARCHIVES, MIME, type FileConfig } from "./common";
 
 /**
  * Tendering module contexts. All files stored under uploads/tendering/.
@@ -128,7 +128,7 @@ export const tenderingConfigs: Record<string, FileConfig> = {
         maxFiles: 1,
         maxSizeBytes: MB(15),
         allowedMimeTypes: [MIME.PDF, MIME.XLS, MIME.XLSX],
-allowedExtensions: [".pdf", ".xls", ".xlsx"],
+        allowedExtensions: [".pdf", ".xls", ".xlsx"],
         compressImages: false,
     },
     "bid-submitted-docs": {

@@ -8,10 +8,12 @@ const BasicDetailEditPage = () => {
     const { data: woBasicDetail, isLoading } = useWoBasicDetailById(Number(id));
 
     if (isLoading) {
-        return <Skeleton>
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-        </Skeleton>;
+        return (
+            <Skeleton>
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+            </Skeleton>
+        );
     }
 
     return (

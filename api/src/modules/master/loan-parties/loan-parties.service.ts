@@ -1,27 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, ilike, like } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import {
-    loanParties,
-    type LoanParty,
-    type NewLoanParty,
-} from '@db/schemas/accounts/loan-parties.schema';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, ilike, like } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { loanParties, type LoanParty, type NewLoanParty } from "@db/schemas/accounts/loan-parties.schema";
 
 @Injectable()
 export class LoanPartiesService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async findAll(): Promise<LoanParty[]> {
         return this.db.select().from(loanParties);
     }
 
     async findById(id: number): Promise<LoanParty | null> {
-        const result = await this.db
-            .select()
-            .from(loanParties)
-            .where(eq(loanParties.id, id))
-            .limit(1);
+        const result = await this.db.select().from(loanParties).where(eq(loanParties.id, id)).limit(1);
         return result[0] ?? null;
     }
 
@@ -44,10 +36,7 @@ export class LoanPartiesService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(loanParties)
-            .where(eq(loanParties.id, id))
-            .returning();
+        const result = await this.db.delete(loanParties).where(eq(loanParties.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException(`Loan Party with ID ${id} not found`);
@@ -56,9 +45,6 @@ export class LoanPartiesService {
 
     async search(query: string): Promise<LoanParty[]> {
         const searchPattern = `%${query}%`;
-        return this.db
-            .select()
-            .from(loanParties)
-            .where(ilike(loanParties.name, searchPattern));
+        return this.db.select().from(loanParties).where(ilike(loanParties.name, searchPattern));
     }
 }

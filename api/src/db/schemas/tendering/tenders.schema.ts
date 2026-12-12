@@ -22,7 +22,7 @@ export const tenderInfos = pgTable("tender_infos", {
     // Tender approval fields
     tlRemarks: text("tl_remarks"),
     tlApprovalRemarks: text("tl_approval_remarks"),
-    tlApprovalTimestamp: timestamp("tl_approval_timestamp", {withTimezone : true}),
+    tlApprovalTimestamp: timestamp("tl_approval_timestamp", { withTimezone: true }),
     rfqTo: varchar("rfq_to", { length: 200 }),
     tlStatus: integer("tl_status").default(0).notNull(),
     processingFeeMode: varchar("processing_fee_mode", { length: 100 }),
@@ -36,9 +36,7 @@ export const tenderInfos = pgTable("tender_infos", {
     oemNotAllowed: text("oem_not_allowed").array(),
     rfqRequired: varchar("rfq_required", { length: 10 }),
 
-    createdAt: timestamp("created_at", { withTimezone: true })
-        .defaultNow()
-        .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
         .defaultNow()
         .notNull()

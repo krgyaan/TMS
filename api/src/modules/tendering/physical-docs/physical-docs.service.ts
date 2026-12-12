@@ -85,7 +85,7 @@ export class PhysicalDocsService {
         private readonly emailService: EmailService,
         private readonly recipientResolver: RecipientResolver,
         private readonly timersService: TimersService,
-        private readonly clientDirectorySyncService: ClientDirectorySyncService,
+        private readonly clientDirectorySyncService: ClientDirectorySyncService
     ) {
         this.logger = appLogger;
     }
@@ -97,7 +97,7 @@ export class PhysicalDocsService {
         const roleFilterConditions: any[] = [];
 
         if (user && user.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -105,7 +105,7 @@ export class PhysicalDocsService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -207,11 +207,11 @@ export class PhysicalDocsService {
 
         if (activeTab === "pending") {
             conditions.push(isNull(physicalDocs.id));
-            conditions.push(or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions.status)));
+            conditions.push(or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status)));
             // conditions.push(TenderInfosService.getExcludeStatusCondition(["dnb", "lost"]));
         } else if (activeTab === "sent") {
             conditions.push(isNotNull(physicalDocs.id));
-            conditions.push(or(ne(bidSubmissions.status, 'Tender Missed'), isNull(bidSubmissions.status)));
+            conditions.push(or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status)));
             // conditions.push(TenderInfosService.getExcludeStatusCondition(["dnb", "lost"]));
         } else if (activeTab === "tender-dnb") {
             // const dnbStatusIds = StatusCache.getIds('dnb');
@@ -223,10 +223,7 @@ export class PhysicalDocsService {
 
             //--------------------  NEW BID MISSED SHOW LOGIC ---------------------//
             //we will be getting all the tenders whose phy doc sent and bid missed
-            conditions.push(and(
-                (eq(bidSubmissions.status, "Tender Missed")),
-                (ilike(tenderInformation.physicalDocsRequired,'Yes'))
-            ));
+            conditions.push(and(eq(bidSubmissions.status, "Tender Missed"), ilike(tenderInformation.physicalDocsRequired, "Yes")));
         } else {
             throw new BadRequestException(`Invalid tab: ${activeTab}`);
         }
@@ -359,36 +356,25 @@ export class PhysicalDocsService {
         const baseWhere = and(
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
-            or(
-                inArray(tenderInformation.physicalDocsRequired, ["Yes", "YES"]),
-                inArray(tenderInformation.physicalDocType, ["EMD_AND_OTHER_DOCUMENTS", "ONLY_OTHER_DOCUMENT"])
-            ),
+            or(inArray(tenderInformation.physicalDocsRequired, ["Yes", "YES"]), inArray(tenderInformation.physicalDocType, ["EMD_AND_OTHER_DOCUMENTS", "ONLY_OTHER_DOCUMENT"])),
             or(isNull(tenderInformation.physicalDocType), ne(tenderInformation.physicalDocType, "ONLY_EMD")),
-            ...roleFilterConditions,
+            ...roleFilterConditions
         );
 
         const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status));
 
-        const pendingFilter = and(
-            isNull(physicalDocs.id),
-            notTenderMissed,
-        );
+        const pendingFilter = and(isNull(physicalDocs.id), notTenderMissed);
 
-        const sentFilter = and(
-            isNotNull(physicalDocs.id),
-            notTenderMissed,
-        );
+        const sentFilter = and(isNotNull(physicalDocs.id), notTenderMissed);
 
-        const dnbFilter = and(
-            eq(bidSubmissions.status, 'Tender Missed'),
-            isNotNull(physicalDocs.id),
-        );
+        const dnbFilter = and(eq(bidSubmissions.status, "Tender Missed"), isNotNull(physicalDocs.id));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
-            sent: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${sentFilter})`,
-            'tender-dnb': sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
+                sent: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${sentFilter})`,
+                "tender-dnb": sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
+            })
             .from(tenderInfos)
             .innerJoin(users, eq(users.id, tenderInfos.teamMember))
             .innerJoin(statuses, eq(statuses.id, tenderInfos.status))
@@ -400,7 +386,7 @@ export class PhysicalDocsService {
 
         const pending = Number(counts?.pending ?? 0);
         const sent = Number(counts?.sent ?? 0);
-        const dnb = Number(counts?.['tender-dnb'] ?? 0);
+        const dnb = Number(counts?.["tender-dnb"] ?? 0);
 
         return {
             pending,
@@ -550,22 +536,22 @@ export class PhysicalDocsService {
 
                     // Sync to client directory
                     await this.clientDirectorySyncService.syncToClientDirectory(
-                        data.physicalDocsPersons.map((p) => ({
+                        data.physicalDocsPersons.map(p => ({
                             name: p.name,
                             email: p.email,
                             phone: p.phone,
                             org: null,
-                        })),
+                        }))
                     );
                 }
 
                 // Update tender status only if there are no existing bid submissions
-                let [bidSubmission] = await tx.select({id: bidSubmissions.id}).from(bidSubmissions).where(eq(bidSubmissions.tenderId, data.tenderId));
-                
-                if(!bidSubmission){
+                let [bidSubmission] = await tx.select({ id: bidSubmissions.id }).from(bidSubmissions).where(eq(bidSubmissions.tenderId, data.tenderId));
+
+                if (!bidSubmission) {
                     // update only when no bid submission found
                     await tx.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
-                    
+
                     // Track status change (only track it if the status actually changed)
                     await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, changedBy, prevStatus, "Physical docs submitted", tx);
                 }
@@ -690,12 +676,12 @@ export class PhysicalDocsService {
 
                 // Sync to client directory
                 await this.clientDirectorySyncService.syncToClientDirectory(
-                    data.physicalDocsPersons.map((p) => ({
+                    data.physicalDocsPersons.map(p => ({
                         name: p.name,
                         email: p.email,
                         phone: p.phone,
                         org: null,
-                    })),
+                    }))
                 );
             } else {
                 // If persons not provided, fetch existing ones

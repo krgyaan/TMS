@@ -41,7 +41,7 @@ export default function ServiceVisitViewPage() {
                     return complaint ? <CustomerView complaint={complaint} /> : <p className="text-sm text-muted-foreground">Complaint details not available.</p>;
                 case "conference-report":
                     return conference ? <ConferenceView conference={conference} /> : <p className="text-sm text-muted-foreground">No conference call report yet.</p>;
-                 case "service-visit-report":
+                case "service-visit-report":
                     return report ? <ServiceReportView report={report} /> : <p className="text-sm text-muted-foreground">No service visit report yet.</p>;
                 case "customer-feedback":
                     return feedback ? <ServiceFeedbackView feedback={feedback} /> : <p className="text-sm text-muted-foreground">No customer feedback yet.</p>;
@@ -49,7 +49,7 @@ export default function ServiceVisitViewPage() {
                     return null;
             }
         },
-        [report, complaint, conference, feedback],
+        [report, complaint, conference, feedback]
     );
 
     if (isReportLoading) {

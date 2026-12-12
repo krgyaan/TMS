@@ -1,33 +1,33 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { tenderInfosService, tenderStatusHistoryService } from '@/services/api';
-import { toast } from 'sonner';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
-import type { CreateTenderRequest, TenderListParams, UpdateTenderRequest, PaginatedResult, TenderInfoWithNames } from '@/types/api.types';
-import type { TenderStatusHistoryEntry } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
-import { showErrorToast } from '@/utils/errorToast';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenderInfosService, tenderStatusHistoryService } from "@/services/api";
+import { toast } from "sonner";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
+import type { CreateTenderRequest, TenderListParams, UpdateTenderRequest, PaginatedResult, TenderInfoWithNames } from "@/types/api.types";
+import type { TenderStatusHistoryEntry } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
+import { showErrorToast } from "@/utils/errorToast";
 
 export const tendersKey = {
-    all: ['tenders'] as const,
-    lists: () => [...tendersKey.all, 'list'] as const,
+    all: ["tenders"] as const,
+    lists: () => [...tendersKey.all, "list"] as const,
     // list: (filters?: Record<string, unknown>) => [...tendersKey.lists(), { filters }] as const,
-    details: () => [...tendersKey.all, 'detail'] as const,
+    details: () => [...tendersKey.all, "detail"] as const,
     detail: (id: number) => [...tendersKey.details(), id] as const,
     list: (filters?: Record<string, unknown>) => [...tendersKey.lists(), { filters }] as const,
-    dashboardCounts: () => [...tendersKey.all, 'dashboard-counts'] as const,
-    statusHistory: (id: number) => [...tendersKey.all, 'status-history', id] as const,
+    dashboardCounts: () => [...tendersKey.all, "dashboard-counts"] as const,
+    statusHistory: (id: number) => [...tendersKey.all, "status-history", id] as const,
 };
 
 export const useTenders = (
     activeTab?: string,
     category?: string,
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { queryParams: teamParams, teamId, userId, dataScope } = useTeamFilter();
 
     const filters: TenderListParams = {
-        ...(activeTab === 'unallocated' ? { unallocated: true } : {}),
-        ...(activeTab !== 'unallocated' && category ? { category } : {}),
+        ...(activeTab === "unallocated" ? { unallocated: true } : {}),
+        ...(activeTab !== "unallocated" && category ? { category } : {}),
         ...teamParams,
         page: pagination.page,
         limit: pagination.limit,
@@ -50,9 +50,9 @@ export const useTenders = (
         queryKey: tendersKey.list(queryKeyFilters),
         queryFn: () => tenderInfosService.getAll(filters),
         // Prevents table flashing while fetching next page
-        placeholderData: (previousData) => {
+        placeholderData: previousData => {
             // Only keep previous data if it's the correct structure (PaginatedResult)
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -110,8 +110,7 @@ export const useDeleteTender = () => {
 
 export const useGenerateTenderName = () => {
     return useMutation({
-        mutationFn: (params: { organization: number; item: number; location?: number }) =>
-            tenderInfosService.generateName(params),
+        mutationFn: (params: { organization: number; item: number; location?: number }) => tenderInfosService.generateName(params),
         onError: error => {
             console.error("Error generating tender name:", error);
         },
@@ -120,7 +119,7 @@ export const useGenerateTenderName = () => {
 
 export const useCheckTenderName = (tenderName: string, organization?: number, item?: number) => {
     return useQuery({
-        queryKey: [...tendersKey.all, 'tender-name-check', tenderName, organization, item] as const,
+        queryKey: [...tendersKey.all, "tender-name-check", tenderName, organization, item] as const,
         queryFn: () => tenderInfosService.checkTenderNameExists(tenderName, organization, item),
         enabled: !!tenderName && tenderName.trim().length > 0,
     });
@@ -128,7 +127,7 @@ export const useCheckTenderName = (tenderName: string, organization?: number, it
 
 export const useCheckTenderNo = (tenderNo: string, organization?: number, item?: number) => {
     return useQuery({
-        queryKey: [...tendersKey.all, 'tender-no-check', tenderNo, organization, item] as const,
+        queryKey: [...tendersKey.all, "tender-no-check", tenderNo, organization, item] as const,
         queryFn: () => tenderInfosService.checkTenderNoExists(tenderNo, organization, item),
         enabled: !!tenderNo && tenderNo.trim().length > 0,
     });
@@ -162,8 +161,7 @@ export const useUpdateTenderStatus = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: { status: number; comment: string } }) =>
-            tenderInfosService.updateStatus(id, data),
+        mutationFn: ({ id, data }: { id: number; data: { status: number; comment: string } }) => tenderInfosService.updateStatus(id, data),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: tendersKey.lists() });
             queryClient.invalidateQueries({ queryKey: tendersKey.detail(variables.id) });

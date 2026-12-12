@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { AlertCircle, Banknote, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,20 +10,10 @@ import { QuickFilter } from "@/components/ui/quick-filter";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import type { Candidate, Referral } from "../types";
-import {
-    buildEntityByIdMap,
-    formatAmountOrPlaceholder,
-    formatDdMmYyyy,
-    isReferralDueWithin7Days,
-} from "../utils";
+import { buildEntityByIdMap, formatAmountOrPlaceholder, formatDdMmYyyy, isReferralDueWithin7Days } from "../utils";
 import { StatusPill } from "./StatusPill";
 
-export type ReferralsChipFilter =
-    | "All"
-    | "In Process"
-    | "Joined"
-    | "Incentive Due"
-    | "Incentive Paid";
+export type ReferralsChipFilter = "All" | "In Process" | "Joined" | "Incentive Due" | "Incentive Paid";
 
 export interface EnrichedReferralRow {
     id: string;
@@ -75,15 +58,11 @@ const DEFAULT_COL_DEF: ColDef<EnrichedReferralRow> = {
     cellStyle: { display: "flex", alignItems: "center" },
 };
 
-function matchesReferralChip(
-    row: EnrichedReferralRow,
-    target: ReferralsChipFilter
-): boolean {
+function matchesReferralChip(row: EnrichedReferralRow, target: ReferralsChipFilter): boolean {
     if (target === "All") return true;
     if (target === "In Process") return !row.isJoined;
     if (target === "Joined") return row.isJoined;
-    if (target === "Incentive Due")
-        return row.isJoined && row.paymentStatus !== "Paid";
+    if (target === "Incentive Due") return row.isJoined && row.paymentStatus !== "Paid";
     if (target === "Incentive Paid") return row.paymentStatus === "Paid";
     return true;
 }
@@ -116,12 +95,8 @@ export const ReferralsTab = memo(function ReferralsTab({
 
         for (const ref of referrals) {
             const cand = candMap.get(ref.candidateId) ?? null;
-            const isDueSoon = isReferralDueWithin7Days(
-                ref.paymentDueDate,
-                ref.paymentStatus
-            );
-            const isJoined =
-                cand?.currentStatus === "Joined" || Boolean(ref.joiningDate);
+            const isDueSoon = isReferralDueWithin7Days(ref.paymentDueDate, ref.paymentStatus);
+            const isJoined = cand?.currentStatus === "Joined" || Boolean(ref.joiningDate);
 
             if (isJoined) {
                 joined += 1;
@@ -138,17 +113,12 @@ export const ReferralsTab = memo(function ReferralsTab({
                 candidateName: ref.candidateName,
                 appliedRole: ref.appliedRole,
                 referrer: ref.referrer,
-                candidateStage:
-                    cand?.currentStatus ||
-                    (ref.joiningDate ? "Joined" : "In Process"),
+                candidateStage: cand?.currentStatus || (ref.joiningDate ? "Joined" : "In Process"),
                 isJoined,
                 joiningDateLabel: formatDdMmYyyy(ref.joiningDate),
                 paymentDueDate: ref.paymentDueDate,
                 paymentDueDateLabel: formatDdMmYyyy(ref.paymentDueDate),
-                referralAmountLabel: formatAmountOrPlaceholder(
-                    ref.referralAmount,
-                    ref.isSample
-                ),
+                referralAmountLabel: formatAmountOrPlaceholder(ref.referralAmount, ref.isSample),
                 paymentStatus: ref.paymentStatus,
                 paymentDateLabel: formatDdMmYyyy(ref.paymentDate),
                 remarks: ref.remarks,
@@ -227,14 +197,9 @@ export const ReferralsTab = memo(function ReferralsTab({
                 cellRenderer: (p: { data?: EnrichedReferralRow }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
-                            </span>
+                            <span className="truncate font-medium">{p.data.candidateName}</span>
                             {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
                                     SAMPLE
                                 </Badge>
                             )}
@@ -261,9 +226,7 @@ export const ReferralsTab = memo(function ReferralsTab({
                 headerName: "Candidate Stage",
                 width: 145,
                 minWidth: 130,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "joiningDateLabel",
@@ -279,22 +242,13 @@ export const ReferralsTab = memo(function ReferralsTab({
                 cellRenderer: (p: { data?: EnrichedReferralRow }) => {
                     const row = p.data;
                     if (!row || !row.paymentDueDate) {
-                        return (
-                            <span className="text-xs text-muted-foreground">
-                                Pending Joining
-                            </span>
-                        );
+                        return <span className="text-xs text-muted-foreground">Pending Joining</span>;
                     }
                     return (
                         <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-xs font-semibold">
-                                {row.paymentDueDateLabel}
-                            </span>
+                            <span className="font-mono text-xs font-semibold">{row.paymentDueDateLabel}</span>
                             {row.isDueSoon && (
-                                <Badge
-                                    variant="destructive"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="destructive" className="h-4 px-1 text-[10px]">
                                     Due ≤ 7d
                                 </Badge>
                             )}
@@ -314,9 +268,7 @@ export const ReferralsTab = memo(function ReferralsTab({
                 headerName: "Payment Status",
                 width: 130,
                 minWidth: 118,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "paymentDateLabel",
@@ -389,24 +341,14 @@ export const ReferralsTab = memo(function ReferralsTab({
         [chipCounts]
     );
 
-    const handleChipChange = useCallback(
-        (v: string) => setChip(v as ReferralsChipFilter),
-        []
-    );
+    const handleChipChange = useCallback((v: string) => setChip(v as ReferralsChipFilter), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleRowClicked = useCallback(
         (event: RowClickedEvent<EnrichedReferralRow>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -422,10 +364,7 @@ export const ReferralsTab = memo(function ReferralsTab({
             rowHeight: 46,
             headerHeight: 40,
             rowBuffer: 10,
-            getRowClass: params =>
-                params.data?.isDueSoon
-                    ? "bg-amber-500/10 font-medium"
-                    : undefined,
+            getRowClass: params => (params.data?.isDueSoon ? "bg-amber-500/10 font-medium" : undefined),
             onRowClicked: handleRowClicked,
             rowStyle: ROW_STYLE,
             defaultColDef: DEFAULT_COL_DEF,
@@ -434,13 +373,7 @@ export const ReferralsTab = memo(function ReferralsTab({
     );
 
     const dueSoonSummary = useMemo(
-        () =>
-            dueSoonRows
-                .map(
-                    r =>
-                        `${r.candidateCode} (${r.candidateName} → Referrer: ${r.referrer}, Due: ${r.paymentDueDateLabel})`
-                )
-                .join("; "),
+        () => dueSoonRows.map(r => `${r.candidateCode} (${r.candidateName} → Referrer: ${r.referrer}, Due: ${r.paymentDueDateLabel})`).join("; "),
         [dueSoonRows]
     );
 
@@ -451,43 +384,23 @@ export const ReferralsTab = memo(function ReferralsTab({
                     <AlertCircle className="h-4 w-4 text-amber-600" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span>
-                            <strong>
-                                {dueSoonRows.length} Referral Payout(s)
-                            </strong>{" "}
-                            are due within 7 days (90-day post-joining milestone
-                            reached): {dueSoonSummary}
+                            <strong>{dueSoonRows.length} Referral Payout(s)</strong> are due within 7 days (90-day post-joining milestone reached): {dueSoonSummary}
                         </span>
                     </AlertDescription>
                 </Alert>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={quickFilterOptions}
-                    value={chip}
-                    onChange={handleChipChange}
-                />
+                <QuickFilter options={quickFilterOptions} value={chip} onChange={handleChipChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Referrals..."
-                        aria-label="Search Referrals"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Referrals..." aria-label="Search Referrals" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
             <div style={GRID_STYLE}>
-                <DataTable
-                    data={filteredRows}
-                    columnDefs={columns}
-                    loading={loading}
-                    pageSize={25}
-                    gridOptions={gridOptions}
-                />
+                <DataTable data={filteredRows} columnDefs={columns} loading={loading} pageSize={25} gridOptions={gridOptions} />
             </div>
         </div>
     );

@@ -341,7 +341,6 @@ export class CustomerPerformanceService {
 
     // ─── Utilities ────────────────────────────────────────────────────────────
 
-    
     private avgGrossMarginSubquery() {
         return sql<number | null>`
             (SELECT AVG(${tenderCostingDetails.grossMargin})::float8

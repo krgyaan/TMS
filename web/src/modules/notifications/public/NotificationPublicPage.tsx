@@ -34,8 +34,7 @@ const APPROVAL_CHIP: Record<ApprovalStatus, { label: string; color: string }> = 
 
 const formatAmount = (value: string | null | undefined): string => (value != null && value !== "" ? formatINR(value) : "—");
 
-const formatDate = (value: string | null | undefined): string =>
-    value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+const formatDate = (value: string | null | undefined): string => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 export default function NotificationPublicPage() {
     const { token } = useParams<{ token: string }>();
@@ -43,12 +42,7 @@ export default function NotificationPublicPage() {
 
     let body: ReactNode;
     if (!token) {
-        body = (
-            <ProblemCard
-                title="Invalid link"
-                message="This link is missing notification information. Please open the link exactly as it was shared with you."
-            />
-        );
+        body = <ProblemCard title="Invalid link" message="This link is missing notification information. Please open the link exactly as it was shared with you." />;
     } else if (isLoading) {
         body = (
             <div className="flex justify-center py-20">
@@ -58,10 +52,7 @@ export default function NotificationPublicPage() {
     } else if (isError) {
         const expired = isAxiosError(error) && (error.response?.status === 400 || error.response?.status === 404);
         body = expired ? (
-            <ProblemCard
-                title="Link expired or invalid"
-                message="This notification link is no longer valid. Please request an updated link from the TMS team."
-            />
+            <ProblemCard title="Link expired or invalid" message="This notification link is no longer valid. Please request an updated link from the TMS team." />
         ) : (
             <ProblemCard title="Something went wrong" message="We could not load this notification right now. Please try again later." />
         );
@@ -162,21 +153,14 @@ function NotificationCard({ data }: { data: PublicNotificationResponse }) {
             <Card className="p-5 space-y-3">
                 <DetailRow label={referenceLabel} value={entity.referenceNo} />
                 {isTender && <DetailRow label="Tender Name" value={tender.tenderName} />}
-                <DetailRow
-                    label={isTender ? "Tender Value" : "Amount"}
-                    value={formatAmount(isTender ? tender.grandTotal : isPr ? pr.amount : order.grandTotal)}
-                />
-                {!isPr && !isTender && order.amountAfterTds && (
-                    <DetailRow label={`After TDS (${order.tdsPercentage || "0"}%)`} value={formatAmount(order.amountAfterTds)} />
-                )}
+                <DetailRow label={isTender ? "Tender Value" : "Amount"} value={formatAmount(isTender ? tender.grandTotal : isPr ? pr.amount : order.grandTotal)} />
+                {!isPr && !isTender && order.amountAfterTds && <DetailRow label={`After TDS (${order.tdsPercentage || "0"}%)`} value={formatAmount(order.amountAfterTds)} />}
                 {!isTender && <DetailRow label={isPr ? "Party" : "Seller"} value={isPr ? pr.partyName : order.sellerName} />}
                 {!isPr && !isTender && <DetailRow label="Project" value={order.projectName} />}
                 {isPr && pr.category && <DetailRow label="Category" value={PAYMENT_AGAINST_LABELS[pr.category] ?? pr.category} />}
                 {!isPr && !isTender && order.category && <DetailRow label="Category" value={PAYMENT_AGAINST_LABELS[order.category] ?? order.category} />}
                 <DetailRow label={actorLabel} value={isTender ? tender.allocatedToName : isPr ? pr.requestedByName : order.raisedByName} />
-                {!isPr && !isTender && order.orderDate && (
-                    <DetailRow label={type === "po" ? "PO Date" : "WO Date"} value={order.orderDate} />
-                )}
+                {!isPr && !isTender && order.orderDate && <DetailRow label={type === "po" ? "PO Date" : "WO Date"} value={order.orderDate} />}
                 {isTender && <DetailRow label="Due Date" value={formatDate(tender.dueDate)} />}
                 {isPr && pr.utrNumber && <DetailRow label="UTR" value={pr.utrNumber} />}
                 {isPr && pr.rejectionReason && <DetailRow label="Rejection Reason" value={pr.rejectionReason} />}

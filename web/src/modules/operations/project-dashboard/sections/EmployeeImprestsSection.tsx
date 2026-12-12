@@ -12,21 +12,13 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { useProjectImprests } from "@/hooks/api/useProjectDashboard";
 import { ProofViewer } from "../components/ProofViewer";
 import { isBlockingOverviewError } from "../helpers/overviewDisplay";
-import {
-    WorkspaceSectionEmpty,
-    WorkspaceSectionHeader,
-    WorkspaceSectionLoading,
-    WorkspaceSectionQueryFallback,
-    WorkspaceStaleAlert,
-} from "../workspace/WorkspaceSectionState";
+import { WorkspaceSectionEmpty, WorkspaceSectionHeader, WorkspaceSectionLoading, WorkspaceSectionQueryFallback, WorkspaceStaleAlert } from "../workspace/WorkspaceSectionState";
 
 interface EmployeeImprestsSectionProps {
     projectId: number | null;
 }
 
-export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = ({
-    projectId,
-}) => {
+export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = ({ projectId }) => {
     const [imprestGridApi, setImprestGridApi] = useState<GridApi | null>(null);
     const [imprestSearch, setImprestSearch] = useState("");
     const [proofViewerOpen, setProofViewerOpen] = useState(false);
@@ -55,137 +47,131 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
         setProofViewerOpen(true);
     }, []);
 
-    const imprestColumns = useMemo(() => [
-        {
-            field: "userName",
-            headerName: "Employee",
-            sortable: true,
-            filter: true,
-            minWidth: 130,
-            cellRenderer: (p: any) => (
-                <span className="font-medium truncate block">{p.value || "-"}</span>
-            ),
-        },
-        {
-            field: "partyName",
-            headerName: "Party",
-            sortable: true,
-            filter: true,
-            minWidth: 140,
-            cellRenderer: (p: any) => {
-                const value = p.value;
-                if (!value) return <span className="text-muted-foreground">-</span>;
-                return (
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="truncate block max-w-[130px]">{value}</span>
-                            </TooltipTrigger>
-                            <TooltipContent side="top">{value}</TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                );
+    const imprestColumns = useMemo(
+        () => [
+            {
+                field: "userName",
+                headerName: "Employee",
+                sortable: true,
+                filter: true,
+                minWidth: 130,
+                cellRenderer: (p: any) => <span className="font-medium truncate block">{p.value || "-"}</span>,
             },
-        },
-        {
-            field: "amount",
-            headerName: "Amount",
-            sortable: true,
-            filter: "agNumberColumnFilter",
-            type: "numericColumn",
-            width: 120,
-            valueFormatter: (p: any) => formatINR(p.value),
-            cellClass: "tabular-nums font-semibold",
-        },
-        {
-            field: "category",
-            headerName: "Category",
-            sortable: true,
-            filter: true,
-            width: 120,
-            cellRenderer: (p: any) => (
-                <Badge variant="outline" className="text-xs font-normal">
-                    {p.value || "-"}
-                </Badge>
-            ),
-        },
-        {
-            field: "remark",
-            headerName: "Remark",
-            sortable: true,
-            filter: true,
-            flex: 1,
-            minWidth: 150,
-            cellRenderer: (p: any) => {
-                const value = p.value;
-                if (!value) return <span className="text-muted-foreground">-</span>;
-                return (
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="truncate block max-w-[180px] text-muted-foreground">
-                                    {value}
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" className="max-w-xs">
-                                {value}
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                );
+            {
+                field: "partyName",
+                headerName: "Party",
+                sortable: true,
+                filter: true,
+                minWidth: 140,
+                cellRenderer: (p: any) => {
+                    const value = p.value;
+                    if (!value) return <span className="text-muted-foreground">-</span>;
+                    return (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="truncate block max-w-[130px]">{value}</span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">{value}</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    );
+                },
             },
-        },
-        {
-            field: "approvalStatus",
-            headerName: "Status",
-            sortable: true,
-            filter: true,
-            width: 110,
-            cellRenderer: (p: any) =>
-                p.value == "1" ? (
-                    <Badge variant="default" className="text-xs">
-                        Approved
-                    </Badge>
-                ) : (
-                    <Badge variant="secondary" className="text-xs">
-                        Pending
+            {
+                field: "amount",
+                headerName: "Amount",
+                sortable: true,
+                filter: "agNumberColumnFilter",
+                type: "numericColumn",
+                width: 120,
+                valueFormatter: (p: any) => formatINR(p.value),
+                cellClass: "tabular-nums font-semibold",
+            },
+            {
+                field: "category",
+                headerName: "Category",
+                sortable: true,
+                filter: true,
+                width: 120,
+                cellRenderer: (p: any) => (
+                    <Badge variant="outline" className="text-xs font-normal">
+                        {p.value || "-"}
                     </Badge>
                 ),
-        },
-        {
-            field: "approvalDate",
-            headerName: "Approved",
-            sortable: true,
-            filter: true,
-            width: 110,
-            valueFormatter: (p: any) => formatDate(p.value),
-            cellClass: "text-muted-foreground text-sm",
-        },
-        {
-            field: "proof",
-            headerName: "Proof",
-            sortable: false,
-            filter: false,
-            width: 90,
-            cellRenderer: (p: any) => {
-                const proofs = p.value || [];
-                if (proofs.length === 0) {
-                    return <span className="text-muted-foreground text-xs">—</span>;
-                }
-                return (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 gap-1"
-                        onClick={() => handleViewProofs(p.data)}
-                    >
-                        <ImageIcon className="h-3.5 w-3.5" />
-                        <span className="text-xs font-medium">{proofs.length}</span>
-                    </Button>
-                );
             },
-        },
-    ], [handleViewProofs]);
+            {
+                field: "remark",
+                headerName: "Remark",
+                sortable: true,
+                filter: true,
+                flex: 1,
+                minWidth: 150,
+                cellRenderer: (p: any) => {
+                    const value = p.value;
+                    if (!value) return <span className="text-muted-foreground">-</span>;
+                    return (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="truncate block max-w-[180px] text-muted-foreground">{value}</span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-xs">
+                                    {value}
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    );
+                },
+            },
+            {
+                field: "approvalStatus",
+                headerName: "Status",
+                sortable: true,
+                filter: true,
+                width: 110,
+                cellRenderer: (p: any) =>
+                    p.value == "1" ? (
+                        <Badge variant="default" className="text-xs">
+                            Approved
+                        </Badge>
+                    ) : (
+                        <Badge variant="secondary" className="text-xs">
+                            Pending
+                        </Badge>
+                    ),
+            },
+            {
+                field: "approvalDate",
+                headerName: "Approved",
+                sortable: true,
+                filter: true,
+                width: 110,
+                valueFormatter: (p: any) => formatDate(p.value),
+                cellClass: "text-muted-foreground text-sm",
+            },
+            {
+                field: "proof",
+                headerName: "Proof",
+                sortable: false,
+                filter: false,
+                width: 90,
+                cellRenderer: (p: any) => {
+                    const proofs = p.value || [];
+                    if (proofs.length === 0) {
+                        return <span className="text-muted-foreground text-xs">—</span>;
+                    }
+                    return (
+                        <Button size="sm" variant="ghost" className="h-7 px-2 gap-1" onClick={() => handleViewProofs(p.data)}>
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            <span className="text-xs font-medium">{proofs.length}</span>
+                        </Button>
+                    );
+                },
+            },
+        ],
+        [handleViewProofs]
+    );
 
     if (!projectId) return null;
 
@@ -194,14 +180,7 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
     }
 
     if (isError && (!data || isBlockingOverviewError(error))) {
-        return (
-            <WorkspaceSectionQueryFallback
-                title="Employee Imprests"
-                description="Employee imprests recorded for this project"
-                error={error}
-                onRetry={() => void refetch()}
-            />
-        );
+        return <WorkspaceSectionQueryFallback title="Employee Imprests" description="Employee imprests recorded for this project" error={error} onRetry={() => void refetch()} />;
     }
 
     return (
@@ -215,14 +194,8 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
                             <>
                                 {imprests.length > 0 && (
                                     <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5">
-                                        <span className="text-xs text-muted-foreground">
-                                            Total:
-                                        </span>
-                                        <span className="text-sm font-bold tabular-nums text-primary">
-                                            {formatINR(
-                                                Number(imprestSum || 0),
-                                            )}
-                                        </span>
+                                        <span className="text-xs text-muted-foreground">Total:</span>
+                                        <span className="text-sm font-bold tabular-nums text-primary">{formatINR(Number(imprestSum || 0))}</span>
                                     </div>
                                 )}
                                 <div className="relative">
@@ -233,10 +206,7 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
                                         onChange={e => {
                                             const value = e.target.value;
                                             setImprestSearch(value);
-                                            imprestGridApi?.setGridOption(
-                                                "quickFilterText",
-                                                value,
-                                            );
+                                            imprestGridApi?.setGridOption("quickFilterText", value);
                                         }}
                                         className="h-9 w-64 pl-9"
                                     />
@@ -246,10 +216,7 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
                                             aria-label="Clear imprest search"
                                             onClick={() => {
                                                 setImprestSearch("");
-                                                imprestGridApi?.setGridOption(
-                                                    "quickFilterText",
-                                                    "",
-                                                );
+                                                imprestGridApi?.setGridOption("quickFilterText", "");
                                             }}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                                         >
@@ -262,21 +229,14 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
                     />
                 </CardHeader>
                 <CardContent className="space-y-4 pt-0">
-                    {isError && (
-                        <WorkspaceStaleAlert
-                            onRetry={() => void refetch()}
-                        />
-                    )}
+                    {isError && <WorkspaceStaleAlert onRetry={() => void refetch()} />}
                     {imprests.length > 0 ? (
                         <DataTable
                             data={imprests}
                             columnDefs={imprestColumns}
                             onGridReady={params => {
                                 setImprestGridApi(params.api);
-                                params.api.setGridOption(
-                                    "quickFilterText",
-                                    imprestSearch,
-                                );
+                                params.api.setGridOption("quickFilterText", imprestSearch);
                             }}
                             gridOptions={{
                                 pagination: true,
@@ -285,20 +245,12 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
                             }}
                         />
                     ) : (
-                        <WorkspaceSectionEmpty
-                            title="No employee imprests"
-                            description="No employee imprests have been recorded for this project."
-                        />
+                        <WorkspaceSectionEmpty title="No employee imprests" description="No employee imprests have been recorded for this project." />
                     )}
                 </CardContent>
             </Card>
 
-            <ProofViewer
-                isOpen={proofViewerOpen}
-                onClose={() => setProofViewerOpen(false)}
-                proofs={selectedProofs}
-                imprestInfo={selectedImprestInfo || undefined}
-            />
+            <ProofViewer isOpen={proofViewerOpen} onClose={() => setProofViewerOpen(false)} proofs={selectedProofs} imprestInfo={selectedImprestInfo || undefined} />
         </>
     );
 };

@@ -4,7 +4,7 @@ import { z } from "zod";
 const optionalFileArray = z
     .array(z.string())
     .nullish()
-    .transform((val) => (val && val.length > 0 ? val : undefined));
+    .transform(val => (val && val.length > 0 ? val : undefined));
 
 export const ProjectBaseSchema = z.object({
     teamName: z.string().max(255, "Team name is too long"),

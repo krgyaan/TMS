@@ -1,10 +1,10 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-export const GiftingTierEnum = z.enum(['T0', 'T1', 'T2', 'T3', 'T4']);
+export const GiftingTierEnum = z.enum(["T0", "T1", "T2", "T3", "T4"]);
 export type GiftingTier = z.infer<typeof GiftingTierEnum>;
 
 export const CreateClientDirectorySchema = z.object({
-    name: z.string().min(1, 'Name is required').max(255),
+    name: z.string().min(1, "Name is required").max(255),
     designation: z.string().max(255).nullish(),
     address: z
         .object({

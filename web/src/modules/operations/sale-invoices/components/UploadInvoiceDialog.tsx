@@ -26,27 +26,34 @@ const UploadInvoiceDialog = ({ row, open, onClose }: Props) => {
     }, [row, createDraftMutation, onClose]);
 
     return (
-        <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={o => {
+                if (!o) onClose();
+            }}
+        >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Create Draft</DialogTitle>
-                    <DialogDescription>
-                        Generate the account draft for this OE request. Review the latest invoice PDF before approval.
-                    </DialogDescription>
+                    <DialogDescription>Generate the account draft for this OE request. Review the latest invoice PDF before approval.</DialogDescription>
                 </DialogHeader>
                 {row && (
                     <div className="space-y-4 py-2">
-                        <p className="text-sm"><strong>Invoice:</strong> {row.invoiceNumber}</p>
-                        <p className="text-sm"><strong>Customer:</strong> {row.billingCustomerName}</p>
+                        <p className="text-sm">
+                            <strong>Invoice:</strong> {row.invoiceNumber}
+                        </p>
+                        <p className="text-sm">
+                            <strong>Customer:</strong> {row.billingCustomerName}
+                        </p>
                         {row.status === "changes_requested" && (
-                            <p className="text-sm text-muted-foreground">
-                                This will reopen the draft. Any corrected billing details create a new PDF version.
-                            </p>
+                            <p className="text-sm text-muted-foreground">This will reopen the draft. Any corrected billing details create a new PDF version.</p>
                         )}
                     </div>
                 )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
                     <Button onClick={handleSubmit} disabled={createDraftMutation.isPending}>
                         {createDraftMutation.isPending ? "Creating..." : "Create Draft"}
                     </Button>

@@ -1,12 +1,4 @@
-import {
-    addDaysIso,
-    computeEquipmentQty,
-    computeItemStock,
-    computeNextCleaningDue,
-    generateNextCode,
-    getCurrentWeekBounds,
-    monthEndIso,
-} from "./office-inventory.helpers";
+import { addDaysIso, computeEquipmentQty, computeItemStock, computeNextCleaningDue, generateNextCode, getCurrentWeekBounds, monthEndIso } from "./office-inventory.helpers";
 
 describe("OfficeInventory helpers (exact Excel formulas)", () => {
     it("generates sequential item, equipment, and appliance codes", () => {

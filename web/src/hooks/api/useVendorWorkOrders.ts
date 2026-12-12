@@ -13,7 +13,7 @@ export function useAllVendorWorkOrders(status?: string, section?: string) {
     return useQuery({
         queryKey: [...vwoKeys.all, "all", section, status],
         queryFn: () => vendorWorkOrderApi.getAll(status, section),
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 }
 
@@ -28,16 +28,13 @@ export function useVendorWorkOrderApprovalCounts(section?: string) {
 export function useSetVwoApproval() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: SetVwoApprovalDTO }) =>
-            vendorWorkOrderApi.setApproval(id, data),
+        mutationFn: ({ id, data }: { id: number; data: SetVwoApprovalDTO }) => vendorWorkOrderApi.setApproval(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: vwoKeys.all });
             // Accounts may have added recipients.
             queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    (data as { projectId?: unknown } | null)?.projectId,
-                ),
+                queryKey: overviewInvalidationKey((data as { projectId?: unknown } | null)?.projectId),
             });
         },
     });
@@ -67,9 +64,7 @@ export function useSubmitVwoTlApproval() {
             // The TL rejection branch sets woApproved = false, which changes the
             // approved VWO aggregate returned by the project overview.
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    (data as { projectId?: unknown } | null)?.projectId,
-                ),
+                queryKey: overviewInvalidationKey((data as { projectId?: unknown } | null)?.projectId),
             });
         },
     });
@@ -106,10 +101,7 @@ export function useCreateVendorWorkOrder() {
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables),
-                ),
+                queryKey: overviewInvalidationKey(projectIdFromPayload(data) ?? projectIdFromPayload(variables)),
             });
         },
     });
@@ -118,16 +110,12 @@ export function useCreateVendorWorkOrder() {
 export function useUpdateVendorWorkOrder() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateVendorWorkOrderDTO }) =>
-            vendorWorkOrderApi.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateVendorWorkOrderDTO }) => vendorWorkOrderApi.update(id, data),
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
             // Approved VWOs can be edited (amounts, category, extra charges).
             queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables.data),
-                ),
+                queryKey: overviewInvalidationKey(projectIdFromPayload(data) ?? projectIdFromPayload(variables.data)),
             });
         },
     });

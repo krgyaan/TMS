@@ -1,11 +1,4 @@
-import {
-    trainingApiService,
-    type Comment,
-    type Employee,
-    type LearnerProgress,
-    type Reactions,
-    type VideoCourse
-} from "@/services/api/training.service";
+import { trainingApiService, type Comment, type Employee, type LearnerProgress, type Reactions, type VideoCourse } from "@/services/api/training.service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -31,7 +24,7 @@ export const useUploadTrainingVideo = () => {
 
     return useMutation({
         mutationFn: (execute: () => Promise<VideoCourse>) => execute(),
-        onSuccess: (newVideo) => {
+        onSuccess: newVideo => {
             queryClient.invalidateQueries({ queryKey: trainingKey.lists() });
             toast.success(`Video "${newVideo.title}" uploaded and queued for processing.`);
         },
@@ -64,7 +57,7 @@ export const useTogglePublishTrainingVideo = () => {
 
     return useMutation({
         mutationFn: (id: number) => trainingApiService.togglePublish(id),
-        onSuccess: (video) => {
+        onSuccess: video => {
             queryClient.invalidateQueries({ queryKey: trainingKey.lists() });
             toast.success(`"${video.title}" has been ${video.isPublished ? "published" : "hidden"}.`);
         },
@@ -74,7 +67,6 @@ export const useTogglePublishTrainingVideo = () => {
         },
     });
 };
-
 
 export const useTrainingEmployees = () => {
     return useQuery<Employee[]>({
@@ -113,9 +105,7 @@ export const useAssignTrainingVideo = () => {
 
             // Each call targets a distinct videoId, so concurrent inserts cannot
             // collide on the (videoId, userId) pair.
-            const results = await Promise.allSettled(
-                ids.map(id => trainingApiService.assignVideo(id, data.userIds)),
-            );
+            const results = await Promise.allSettled(ids.map(id => trainingApiService.assignVideo(id, data.userIds)));
             const succeeded = results.filter(r => r.status === "fulfilled").length;
             const rejected = results.find(r => r.status === "rejected") as PromiseRejectedResult | undefined;
 
@@ -123,7 +113,7 @@ export const useAssignTrainingVideo = () => {
 
             return { succeeded, failed: ids.length - succeeded, total: ids.length };
         },
-        onSuccess: (result) => {
+        onSuccess: result => {
             queryClient.invalidateQueries({ queryKey: trainingKey.progress() });
 
             if (result.total === 0) return;
@@ -163,15 +153,14 @@ export const useLogProgress = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (payload: { videoId: number; lastPositionSecs: number; totalWatchSecs: number; completionPct: number }) => 
-            trainingApiService.logProgress(payload),
+        mutationFn: (payload: { videoId: number; lastPositionSecs: number; totalWatchSecs: number; completionPct: number }) => trainingApiService.logProgress(payload),
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: trainingKey.employeeAssignments() });
             queryClient.invalidateQueries({ queryKey: trainingKey.progress() });
         },
-        onError: (err) => {
+        onError: err => {
             console.error("Failed to log watch progress:", err);
-        }
+        },
     });
 };
 
@@ -191,9 +180,9 @@ export const useAddReaction = (videoId: number) => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: trainingKey.reactions(videoId) });
         },
-        onError: (err) => {
+        onError: err => {
             console.error("Failed to add reaction:", err);
-        }
+        },
     });
 };
 
@@ -205,9 +194,9 @@ export const useRemoveReaction = (videoId: number) => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: trainingKey.reactions(videoId) });
         },
-        onError: (err) => {
+        onError: err => {
             console.error("Failed to remove reaction:", err);
-        }
+        },
     });
 };
 
@@ -223,8 +212,7 @@ export const useAddComment = (videoId: number) => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (payload: { body: string; parentCommentId?: number }) => 
-            trainingApiService.addComment(videoId, payload.body, payload.parentCommentId),
+        mutationFn: (payload: { body: string; parentCommentId?: number }) => trainingApiService.addComment(videoId, payload.body, payload.parentCommentId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: trainingKey.comments(videoId) });
             toast.success("Comment posted!");
@@ -235,4 +223,3 @@ export const useAddComment = (videoId: number) => {
         },
     });
 };
-

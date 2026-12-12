@@ -15,27 +15,13 @@ const ACTION_ORDER = ["create", "delete", "read", "update"];
  */
 const USER_ONLY_MODULES = new Set(["tenders"]);
 
-
-
 function includesText(haystack: string | null | undefined, needle: string) {
     if (!needle) return true;
     return (haystack ?? "").toLowerCase().includes(needle);
 }
 
 /** Sidebar areas, in the same order as app-sidebar.tsx navMain (Dashboard has no permission module). */
-const AREA_ORDER = [
-    "Tendering",
-    "Operations",
-    "Services",
-    "BI Dashboard",
-    "Accounts",
-    "Document Dashboard",
-    "CRM",
-    "Performance",
-    "HRMS",
-    "Settings",
-    "Shared",
-] as const;
+const AREA_ORDER = ["Tendering", "Operations", "Services", "BI Dashboard", "Accounts", "Document Dashboard", "CRM", "Performance", "HRMS", "Settings", "Shared"] as const;
 
 const FALLBACK_AREA = "Other";
 
@@ -118,12 +104,7 @@ export function PermissionSelector({
         if (!q) return null;
         const set = new Set<string>();
         for (const p of permissions) {
-            if (
-                includesText(p.module, q) ||
-                includesText(p.action, q) ||
-                includesText(p.description, q) ||
-                includesText(`${p.module}.${p.action}`, q)
-            ) {
+            if (includesText(p.module, q) || includesText(p.action, q) || includesText(p.description, q) || includesText(`${p.module}.${p.action}`, q)) {
                 set.add(p.module);
             }
         }
@@ -184,12 +165,12 @@ export function PermissionSelector({
         return map;
     }, [areas]);
 
-    const selectedMap = new Map(selectedPermissions.map((p) => [p.permissionId, p.granted]));
+    const selectedMap = new Map(selectedPermissions.map(p => [p.permissionId, p.granted]));
     const inheritedSet = new Set(
         (rolePermissions ?? [])
             // Role permissions are ignored for user-only modules such as tenders.
-            .filter((p) => !USER_ONLY_MODULES.has(p.module))
-            .map((p) => p.id)
+            .filter(p => !USER_ONLY_MODULES.has(p.module))
+            .map(p => p.id)
     );
 
     const getState = (id: number) => {
@@ -216,8 +197,7 @@ export function PermissionSelector({
 
     const moduleGrantCount = (module: string) => countFor(byAreaModule.get(module) ?? []);
 
-    const areaGrantCount = (group: AreaGroup) =>
-        countFor(group.modules.flatMap((entry) => entry.permissions));
+    const areaGrantCount = (group: AreaGroup) => countFor(group.modules.flatMap(entry => entry.permissions));
 
     const grantAll = (module: string, grant: boolean) => {
         for (const p of byAreaModule.get(module) ?? []) {
@@ -233,20 +213,9 @@ export function PermissionSelector({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative w-full max-w-md">
                     <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                        placeholder="Search modules, actions or descriptions..."
-                        className="h-8 pl-8 pr-8 text-sm"
-                    />
+                    <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search modules, actions or descriptions..." className="h-8 pl-8 pr-8 text-sm" />
                     {query && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="absolute right-0.5 top-1/2 -translate-y-1/2 h-7 w-7"
-                            onClick={() => setQuery("")}
-                            aria-label="Clear search"
-                        >
+                        <Button variant="ghost" size="icon" className="absolute right-0.5 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => setQuery("")} aria-label="Clear search">
                             <X className="h-3.5 w-3.5" />
                         </Button>
                     )}
@@ -259,96 +228,73 @@ export function PermissionSelector({
             </div>
 
             {areas.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {q ? "No modules match your search" : "No permissions found"}
-                </p>
+                <p className="py-8 text-center text-sm text-muted-foreground">{q ? "No modules match your search" : "No permissions found"}</p>
             ) : (
                 areas.map(group => {
-                const { total, granted } = areaGrantCount(group);
-                return (
-                    <AreaCard
-                        key={group.area}
-                        area={group.area}
-                        total={total}
-                        granted={granted}
-                        moduleCount={group.modules.length}
-                        forcedOpen={q.length > 0}
-                    >
-                        <div className="grid grid-cols-[minmax(8rem,1fr)_auto_auto] gap-x-6">
-                            {group.modules.map(entry => {
-                                const counts = moduleGrantCount(entry.module);
-                                return (
-                                    <div
-                                        key={entry.module}
-                                        className="col-span-full grid grid-cols-subgrid items-center border-b bg-background px-3 py-2 last:border-b-0 first:rounded-t-md last:rounded-b-md"
-                                    >
-                                        <div className="flex min-w-0 items-baseline gap-2">
-                                            <span className="truncate font-medium capitalize">{entry.label}</span>
-<span className="shrink-0 text-xs text-muted-foreground">
-                                                ({counts.granted}/{counts.total} granted)
-                                            </span>
-                                        </div>
-
+                    const { total, granted } = areaGrantCount(group);
+                    return (
+                        <AreaCard key={group.area} area={group.area} total={total} granted={granted} moduleCount={group.modules.length} forcedOpen={q.length > 0}>
+                            <div className="grid grid-cols-[minmax(8rem,1fr)_auto_auto] gap-x-6">
+                                {group.modules.map(entry => {
+                                    const counts = moduleGrantCount(entry.module);
+                                    return (
                                         <div
-                                            className="grid items-center justify-items-center gap-x-5"
-                                            style={{
-                                                gridTemplateColumns: `repeat(${ACTION_ORDER.length}, minmax(0, 1fr))`,
-                                            }}
+                                            key={entry.module}
+                                            className="col-span-full grid grid-cols-subgrid items-center border-b bg-background px-3 py-2 last:border-b-0 first:rounded-t-md last:rounded-b-md"
                                         >
-                                            {ACTION_ORDER.map(action => {
-                                                const perm = entry.permissions.find((p) => p.action === action);
-                                                if (!perm) {
-                                                    // Keep the slot so later actions stay in their column.
-                                                    return <span key={`${entry.module}-${action}`} />;
-                                                }
-                                                const state = getState(perm.id);
-                                                const checked = state === "granted" || state === "inherited";
-                                                const isInherited = state === "inherited";
+                                            <div className="flex min-w-0 items-baseline gap-2">
+                                                <span className="truncate font-medium capitalize">{entry.label}</span>
+                                                <span className="shrink-0 text-xs text-muted-foreground">
+                                                    ({counts.granted}/{counts.total} granted)
+                                                </span>
+                                            </div>
 
-                                                return (
-                                                    <label
-                                                        key={perm.id}
-                                                        className="flex items-center gap-2 text-sm cursor-pointer select-none"
-                                                    >
-                                                        <Checkbox
-                                                            checked={checked}
-                                                            onCheckedChange={() => toggle(perm.id)}
-                                                        />
-                                                        <span className={isInherited ? "text-muted-foreground" : ""}>
-                                                            {action}
-                                                        </span>
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
+                                            <div
+                                                className="grid items-center justify-items-center gap-x-5"
+                                                style={{
+                                                    gridTemplateColumns: `repeat(${ACTION_ORDER.length}, minmax(0, 1fr))`,
+                                                }}
+                                            >
+                                                {ACTION_ORDER.map(action => {
+                                                    const perm = entry.permissions.find(p => p.action === action);
+                                                    if (!perm) {
+                                                        // Keep the slot so later actions stay in their column.
+                                                        return <span key={`${entry.module}-${action}`} />;
+                                                    }
+                                                    const state = getState(perm.id);
+                                                    const checked = state === "granted" || state === "inherited";
+                                                    const isInherited = state === "inherited";
 
-                                        <div className="flex shrink-0 justify-end gap-1">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 text-xs"
-                                                onClick={() => grantAll(entry.module, true)}
-                                            >
-                                                Grant all
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 text-xs text-muted-foreground"
-                                                onClick={() => grantAll(entry.module, false)}
-                                            >
-                                                Deny all
-                                            </Button>
+                                                    return (
+                                                        <label key={perm.id} className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                                            <Checkbox checked={checked} onCheckedChange={() => toggle(perm.id)} />
+                                                            <span className={isInherited ? "text-muted-foreground" : ""}>{action}</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            <div className="flex shrink-0 justify-end gap-1">
+                                                <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => grantAll(entry.module, true)}>
+                                                    Grant all
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 text-xs text-muted-foreground"
+                                                    onClick={() => grantAll(entry.module, false)}
+                                                >
+                                                    Deny all
+                                                </Button>
+                                            </div>
                                         </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </AreaCard>
-                );
-            })
+                                    );
+                                })}
+                            </div>
+                        </AreaCard>
+                    );
+                })
             )}
         </div>
     );
@@ -380,7 +326,9 @@ function AreaCard({
                         <div className="flex items-center gap-2">
                             {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                             <span className="font-semibold">{area}</span>
-                            <span className="text-xs text-muted-foreground">({granted}/{total} granted)</span>
+                            <span className="text-xs text-muted-foreground">
+                                ({granted}/{total} granted)
+                            </span>
                             <Badge variant="secondary">
                                 {moduleCount} {moduleCount === 1 ? "module" : "modules"}
                             </Badge>

@@ -26,14 +26,12 @@ const LoanAdvanceShowPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Failed to load loan advance data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load loan advance data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
 
-    return <LoanAdvanceView loanAdvance={data} />
-}
+    return <LoanAdvanceView loanAdvance={data} />;
+};
 
-export default LoanAdvanceShowPage
+export default LoanAdvanceShowPage;

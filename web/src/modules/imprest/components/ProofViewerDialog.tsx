@@ -61,23 +61,11 @@ export const ProofViewerDialog: React.FC<{
             {/* Navigation */}
             {proofs.length > 1 && (
                 <div className="pointer-events-none absolute inset-y-14 left-0 right-0 flex items-center justify-between px-4">
-                    <Button
-                        size="icon"
-                        variant="secondary"
-                        className="pointer-events-auto shadow"
-                        disabled={index === 0}
-                        onClick={() => setIndex(i => i - 1)}
-                    >
+                    <Button size="icon" variant="secondary" className="pointer-events-auto shadow" disabled={index === 0} onClick={() => setIndex(i => i - 1)}>
                         ‹
                     </Button>
 
-                    <Button
-                        size="icon"
-                        variant="secondary"
-                        className="pointer-events-auto shadow"
-                        disabled={index === proofs.length - 1}
-                        onClick={() => setIndex(i => i + 1)}
-                    >
+                    <Button size="icon" variant="secondary" className="pointer-events-auto shadow" disabled={index === proofs.length - 1} onClick={() => setIndex(i => i + 1)}>
                         ›
                     </Button>
                 </div>

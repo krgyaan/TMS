@@ -15,7 +15,6 @@ export const rfqsKey = {
     detail: (id: number) => [...rfqsKey.details(), id] as const,
     byTender: (tenderId: number) => [...rfqsKey.all, "by-tender", tenderId] as const,
     dashboardCounts: () => [...rfqsKey.all, "dashboard-counts"] as const,
-
 };
 
 export const useRfqsDashboard = (filters?: RfqDashboardFilters) => {
@@ -24,7 +23,9 @@ export const useRfqsDashboard = (filters?: RfqDashboardFilters) => {
 
     const effectiveFilters: RfqDashboardFilters | undefined = filters
         ? { ...filters, ...(teamIdParam !== undefined ? { teamId: teamIdParam } : {}) }
-        : (teamIdParam !== undefined ? { teamId: teamIdParam } as RfqDashboardFilters : undefined);
+        : teamIdParam !== undefined
+          ? ({ teamId: teamIdParam } as RfqDashboardFilters)
+          : undefined;
 
     const queryKeyFilters = {
         ...filters,
@@ -34,12 +35,12 @@ export const useRfqsDashboard = (filters?: RfqDashboardFilters) => {
     };
 
     return useQuery({
-        queryKey: [...rfqsKey.all, 'dashboard', queryKeyFilters],
+        queryKey: [...rfqsKey.all, "dashboard", queryKeyFilters],
         queryFn: () => rfqsService.getDashboard(effectiveFilters),
         // Reuses the last page while the new selection loads to avoid flashing. Consumers must
         // treat `isPlaceholderData` as loading (show a fetching state and disable row actions)
         // until data for the current filter/tab/page has arrived.
-        placeholderData: (previousData) => previousData,
+        placeholderData: previousData => previousData,
     });
 };
 
@@ -115,7 +116,6 @@ export const useDeleteRfq = () => {
     });
 };
 
-
 export const useRfqVendors = (rfqToIds: string | undefined) => {
     return useQuery({
         queryKey: ["rfq-vendors", rfqToIds],
@@ -141,10 +141,10 @@ export const useRfqVendors = (rfqToIds: string | undefined) => {
 
 export const useResponseStatus = () => {
     return useQuery({
-        queryKey : ['response-statuses'],
+        queryKey: ["response-statuses"],
         queryFn: () => rfqsService.getResponseStatus(),
-    })
-}
+    });
+};
 
 export const useRfqsDashboardCounts = () => {
     const { teamId, userId, dataScope } = useTeamFilter();

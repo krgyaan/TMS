@@ -1,32 +1,32 @@
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type SubmitHandler, useForm, useWatch, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { Input } from '@/components/ui/input';
-import { ArrowLeft, Save, FileText } from 'lucide-react';
-import { paths } from '@/app/routes/paths';
-import { useEffect } from 'react';
-import { useUpdateTqReplied, useTqItems } from '@/hooks/api/useTqManagement';
-import { useTqTypes } from '@/hooks/api/useTqTypes';
-import { Badge } from '@/components/ui/badge';
-import type { TenderQuery } from '../helpers/tqManagement.types';
-import { FileUploader } from '@/components/file-upload';
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type SubmitHandler, useForm, useWatch, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, Save, FileText } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { useEffect } from "react";
+import { useUpdateTqReplied, useTqItems } from "@/hooks/api/useTqManagement";
+import { useTqTypes } from "@/hooks/api/useTqTypes";
+import { Badge } from "@/components/ui/badge";
+import type { TenderQuery } from "../helpers/tqManagement.types";
+import { FileUploader } from "@/components/file-upload";
 
 const TqRepliedFormSchema = z.object({
-    repliedDatetime: z.string().min(1, 'TQ reply date and time is required'),
-    repliedDocument: z.array(z.string()).min(1, 'TQ Replied Document is required'),
-    proofOfSubmission: z.array(z.string()).min(1, 'Proof of submission is required'),
+    repliedDatetime: z.string().min(1, "TQ reply date and time is required"),
+    repliedDocument: z.array(z.string()).min(1, "TQ Replied Document is required"),
+    proofOfSubmission: z.array(z.string()).min(1, "Proof of submission is required"),
 });
 
 type FormValues = z.infer<typeof TqRepliedFormSchema>;
 
 interface TqRepliedFormProps {
     tqData: TenderQuery;
-    mode: 'replied' | 'edit';
+    mode: "replied" | "edit";
 }
 
 export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
@@ -36,28 +36,26 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
     const { data: tqTypes } = useTqTypes();
 
     const getTqTypeName = (tqTypeId: number) => {
-        return tqTypes?.find((t: any) => t.id === tqTypeId)?.name || 'Unknown';
+        return tqTypes?.find((t: any) => t.id === tqTypeId)?.name || "Unknown";
     };
 
     const form = useForm<FormValues>({
         resolver: zodResolver(TqRepliedFormSchema) as Resolver<FormValues>,
         defaultValues: {
-            repliedDatetime: '',
+            repliedDatetime: "",
             repliedDocument: [],
             proofOfSubmission: [],
         },
     });
 
     // Watch file values for display
-    const repliedDocument = useWatch({ control: form.control, name: 'repliedDocument' });
-    const proofOfSubmission = useWatch({ control: form.control, name: 'proofOfSubmission' });
+    const repliedDocument = useWatch({ control: form.control, name: "repliedDocument" });
+    const proofOfSubmission = useWatch({ control: form.control, name: "proofOfSubmission" });
 
     useEffect(() => {
-        if (mode === 'edit' && tqData) {
+        if (mode === "edit" && tqData) {
             form.reset({
-                repliedDatetime: tqData.repliedDatetime
-                    ? new Date(tqData.repliedDatetime).toISOString().slice(0, 16)
-                    : '',
+                repliedDatetime: tqData.repliedDatetime ? new Date(tqData.repliedDatetime).toISOString().slice(0, 16) : "",
                 repliedDocument: tqData.repliedDocument ? [tqData.repliedDocument] : [],
                 proofOfSubmission: tqData.proofOfSubmission ? [tqData.proofOfSubmission] : [],
             });
@@ -66,10 +64,10 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
 
     const isSubmitting = form.formState.isSubmitting;
 
-    const onSubmit: SubmitHandler<FormValues> = async (data) => {
+    const onSubmit: SubmitHandler<FormValues> = async data => {
         try {
             const repliedDocumentPath = data.repliedDocument.length > 0 ? data.repliedDocument[0] : null;
-            const proofOfSubmissionPath = data.proofOfSubmission.length > 0 ? data.proofOfSubmission[0] : '';
+            const proofOfSubmissionPath = data.proofOfSubmission.length > 0 ? data.proofOfSubmission[0] : "";
 
             await updateMutation.mutateAsync({
                 id: tqData.id,
@@ -81,7 +79,7 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
             });
             navigate(paths.tendering.tqManagement);
         } catch (error) {
-            console.error('Error submitting TQ reply:', error);
+            console.error("Error submitting TQ reply:", error);
         }
     };
 
@@ -90,12 +88,8 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>{mode === 'replied' ? 'TQ Replied' : 'Edit TQ Reply'}</CardTitle>
-                        <CardDescription className="mt-2">
-                            {mode === 'replied'
-                                ? 'Submit technical query reply details'
-                                : 'Update TQ reply information'}
-                        </CardDescription>
+                        <CardTitle>{mode === "replied" ? "TQ Replied" : "Edit TQ Reply"}</CardTitle>
+                        <CardDescription className="mt-2">{mode === "replied" ? "Submit technical query reply details" : "Update TQ reply information"}</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -124,7 +118,7 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y">
-                                            {tqItems.map((item) => (
+                                            {tqItems.map(item => (
                                                 <tr key={item.id} className="hover:bg-muted/50">
                                                     <td className="px-4 py-2 text-xs font-medium">{item.srNo}</td>
                                                     <td className="px-4 py-2 text-xs">
@@ -132,9 +126,7 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
                                                             {getTqTypeName(item.tqTypeId)}
                                                         </Badge>
                                                     </td>
-                                                    <td className="px-4 py-2 text-xs whitespace-pre-wrap break-words">
-                                                        {item.queryDescription}
-                                                    </td>
+                                                    <td className="px-4 py-2 text-xs whitespace-pre-wrap break-words">{item.queryDescription}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -145,35 +137,23 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
 
                         {/* TQ Reply Details */}
                         <div className="space-y-4">
-                            <h4 className="font-semibold text-base text-primary border-b pb-2">
-                                TQ Reply Details
-                            </h4>
+                            <h4 className="font-semibold text-base text-primary border-b pb-2">TQ Reply Details</h4>
 
-                            <div className='grid gap-4 md:grid-cols-3 items-start'>
-                                <FieldWrapper
-                                    control={form.control}
-                                    name="repliedDatetime"
-                                    label="TQ Reply Date & Time"
-                                >
-                                    {(field) => (
-                                        <Input
-                                            {...field}
-                                            type="datetime-local"
-                                            placeholder="Select date and time"
-                                        />
-                                    )}
+                            <div className="grid gap-4 md:grid-cols-3 items-start">
+                                <FieldWrapper control={form.control} name="repliedDatetime" label="TQ Reply Date & Time">
+                                    {field => <Input {...field} type="datetime-local" placeholder="Select date and time" />}
                                 </FieldWrapper>
                                 <FileUploader
                                     context="tq-management"
                                     value={repliedDocument}
-                                    onChange={(paths) => form.setValue('repliedDocument', paths)}
+                                    onChange={paths => form.setValue("repliedDocument", paths)}
                                     label="Submitted TQ Documents"
                                     disabled={isSubmitting}
                                 />
                                 <FileUploader
                                     context="tq-management"
                                     value={proofOfSubmission}
-                                    onChange={(paths) => form.setValue('proofOfSubmission', paths)}
+                                    onChange={paths => form.setValue("proofOfSubmission", paths)}
                                     label="Proof of Submission"
                                     disabled={isSubmitting}
                                 />
@@ -182,29 +162,16 @@ export default function TqRepliedForm({ tqData, mode }: TqRepliedFormProps) {
 
                         {/* Form Actions */}
                         <div className="flex justify-end gap-2 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset()}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset()} disabled={isSubmitting}>
                                 Reset
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={isSubmitting}
-                            >
+                            <Button type="submit" disabled={isSubmitting}>
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
-                                {mode === 'replied' ? 'Submit Reply' : 'Update Reply'}
+                                {mode === "replied" ? "Submit Reply" : "Update Reply"}
                             </Button>
                         </div>
                     </form>

@@ -15,17 +15,7 @@ export interface StepConfig {
     isLoading: boolean;
 }
 
-export function StepDot({
-    status,
-    stepNumber,
-    isActive,
-    size = "md",
-}: {
-    status: StepStatus;
-    stepNumber: number;
-    isActive?: boolean;
-    size?: "sm" | "md";
-}) {
+export function StepDot({ status, stepNumber, isActive, size = "md" }: { status: StepStatus; stepNumber: number; isActive?: boolean; size?: "sm" | "md" }) {
     const sizeClass = size === "sm" ? "h-6 w-6 text-[10px]" : "h-7 w-7 text-xs";
 
     if (status === "loading") {
@@ -138,33 +128,17 @@ export function AccordionSection({
             id={`section-${step.id}`}
             className={cn(
                 "rounded-xl border transition-all duration-200 scroll-mt-32",
-                isExpanded
-                    ? "border-border bg-card shadow-sm"
-                    : "border-border/60 bg-card/50 hover:border-border hover:bg-card/80",
+                isExpanded ? "border-border bg-card shadow-sm" : "border-border/60 bg-card/50 hover:border-border hover:bg-card/80",
                 isActive && isExpanded && "ring-1 ring-primary/20"
             )}
         >
             {/* Section Header */}
-            <button
-                onClick={onToggle}
-                className="w-full flex items-center justify-between px-4 sm:px-5 py-4 text-left"
-            >
+            <button onClick={onToggle} className="w-full flex items-center justify-between px-4 sm:px-5 py-4 text-left">
                 <div className="flex items-center gap-3 min-w-0">
-                    <StepDot
-                        status={step.status}
-                        stepNumber={step.stepNumber}
-                        isActive={isActive}
-                    />
-                    <h3 className="text-sm font-medium text-foreground truncate">
-                        {step.label}
-                    </h3>
+                    <StepDot status={step.status} stepNumber={step.stepNumber} isActive={isActive} />
+                    <h3 className="text-sm font-medium text-foreground truncate">{step.label}</h3>
                 </div>
-                <ChevronDown
-                    className={cn(
-                        "h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0 ml-3",
-                        isExpanded && "rotate-180"
-                    )}
-                />
+                <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0 ml-3", isExpanded && "rotate-180")} />
             </button>
 
             {/* Section Content */}
@@ -236,10 +210,7 @@ export function ShowPageLayout({
         const apply = () => {
             const available = viewportRef.current - PANEL_TOP - BOTTOM_GAP;
             const height = panelHeightRef.current;
-            const top =
-                height > available && available > 0
-                    ? Math.max(PANEL_TOP - scrollRef.current, PANEL_TOP + available - height)
-                    : PANEL_TOP;
+            const top = height > available && available > 0 ? Math.max(PANEL_TOP - scrollRef.current, PANEL_TOP + available - height) : PANEL_TOP;
             el.style.top = `${top}px`;
         };
 
@@ -250,10 +221,7 @@ export function ShowPageLayout({
             const available = viewportRef.current - PANEL_TOP - BOTTOM_GAP;
             const overflow = Math.max(0, panelHeightRef.current - available);
             const current = spacerRef.current?.offsetHeight ?? 0;
-            const naturalMaxScroll = Math.max(
-                0,
-                document.documentElement.scrollHeight - window.innerHeight - current
-            );
+            const naturalMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight - current);
             const desired = Math.max(0, overflow - naturalMaxScroll);
             if (Math.abs(desired - current) > 1) setSpacerHeight(desired);
         };
@@ -297,9 +265,9 @@ export function ShowPageLayout({
     // Scroll spy — keeps ring highlight in sync with viewport position
     useEffect(() => {
         const observer = new IntersectionObserver(
-            (entries) => {
+            entries => {
                 if (isJumping.current) return;
-                const visible = entries.find((e) => e.isIntersecting);
+                const visible = entries.find(e => e.isIntersecting);
                 if (visible) {
                     const id = visible.target.id.replace("section-", "");
                     setInternalActive(id);
@@ -326,33 +294,18 @@ export function ShowPageLayout({
             <div className="relative z-[5] bg-background py-4 -mt-4 border rounded-2xl border-primary">
                 <div className="flex items-center justify-between px-4">
                     {onBack && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={onBack}
-                            className="-ml-2 text-muted-foreground hover:text-foreground"
-                        >
+                        <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 text-muted-foreground hover:text-foreground">
                             <ArrowLeft className="h-4 w-4 mr-2" />
                             {backLabel}
                         </Button>
                     )}
 
                     <div className="flex items-center gap-2 ml-auto">
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={onExpandAll}
-                            className="text-xs h-auto p-0 text-muted-foreground hover:text-primary"
-                        >
+                        <Button variant="link" size="sm" onClick={onExpandAll} className="text-xs h-auto p-0 text-muted-foreground hover:text-primary">
                             Expand all
                         </Button>
                         <div className="w-px h-3 bg-border" />
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={onCollapseAll}
-                            className="text-xs h-auto p-0 text-muted-foreground hover:text-primary"
-                        >
+                        <Button variant="link" size="sm" onClick={onCollapseAll} className="text-xs h-auto p-0 text-muted-foreground hover:text-primary">
                             Collapse all
                         </Button>
                     </div>
@@ -361,7 +314,7 @@ export function ShowPageLayout({
 
             {/* Sections */}
             <main className="space-y-6">
-                {steps.map((step) => (
+                {steps.map(step => (
                     <AccordionSection
                         key={step.id}
                         step={step}
@@ -381,20 +334,11 @@ export function ShowPageLayout({
             <>
                 <div ref={gridRef} className="space-y-8 xl:grid xl:grid-cols-[minmax(0,1fr)_280px] xl:items-start xl:gap-6">
                     <div className="min-w-0 space-y-8">{content}</div>
-                    <aside
-                        ref={panelRef}
-                        className="xl:fixed xl:right-4 xl:z-0 xl:w-[280px]"
-                        style={{ top: PANEL_TOP }}
-                    >
+                    <aside ref={panelRef} className="xl:fixed xl:right-4 xl:z-0 xl:w-[280px]" style={{ top: PANEL_TOP }}>
                         {rightPanel}
                     </aside>
                 </div>
-                <div
-                    ref={spacerRef}
-                    className="hidden xl:block"
-                    style={{ height: spacerHeight }}
-                    aria-hidden
-                />
+                <div ref={spacerRef} className="hidden xl:block" style={{ height: spacerHeight }} aria-hidden />
             </>
         );
     }

@@ -1,12 +1,12 @@
-export type PayOnPortalDashboardTab = 'pending' | 'accepted' | 'rejected' | 'returned' | 'settled';
-export type PayOnPortalExportTab = PayOnPortalDashboardTab | 'all';
+export type PayOnPortalDashboardTab = "pending" | "accepted" | "rejected" | "returned" | "settled";
+export type PayOnPortalExportTab = PayOnPortalDashboardTab | "all";
 
 export type PayOnPortalDashboardFilters = {
     tab?: PayOnPortalDashboardTab;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 };
@@ -105,14 +105,14 @@ export interface ActionOption {
 }
 
 export const ALL_ACTION_OPTIONS: ActionOption[] = [
-    { value: 'accounts-form', label: 'Accounts Form' },
-    { value: 'initiate-followup', label: 'Initiate Followup' },
-    { value: 'returned', label: 'Returned via Bank Transfer' },
-    { value: 'settled', label: 'Settled with Project Account' },
+    { value: "accounts-form", label: "Accounts Form" },
+    { value: "initiate-followup", label: "Initiate Followup" },
+    { value: "returned", label: "Returned via Bank Transfer" },
+    { value: "settled", label: "Settled with Project Account" },
 ];
 
 export interface AccountsFormHistory {
-    popReq?: 'Accepted' | 'Rejected';
+    popReq?: "Accepted" | "Rejected";
     reasonReq?: string;
     paymentDatetime?: string;
     utrNo?: string;

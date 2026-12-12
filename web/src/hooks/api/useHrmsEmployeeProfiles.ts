@@ -36,8 +36,7 @@ export const useUpdateHrmsEmployeeProfile = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ userId, data }: { userId: number; data: Partial<EmployeeProfile> }) => 
-            hrmsEmployeeProfilesService.updateByUserId(userId, data),
+        mutationFn: ({ userId, data }: { userId: number; data: Partial<EmployeeProfile> }) => hrmsEmployeeProfilesService.updateByUserId(userId, data),
         onSuccess: profile => {
             queryClient.invalidateQueries({ queryKey: hrmsEmployeeProfileKeys.detail(profile.userId) });
             queryClient.invalidateQueries({ queryKey: hrmsEmployeeProfileKeys.all });

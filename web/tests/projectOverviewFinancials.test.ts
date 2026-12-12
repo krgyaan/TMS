@@ -28,12 +28,8 @@ const {
     getPlannedGp,
     formatPlannedGpPercentage,
     getPlannedGpSourceLabel,
-} = await import(
-    "../src/modules/operations/project-dashboard/helpers/overviewFinancials.ts"
-);
-const { formatProjectAmount, UNAVAILABLE_AMOUNT } = await import(
-    "../src/modules/operations/project-dashboard/helpers/overviewDisplay.ts"
-);
+} = await import("../src/modules/operations/project-dashboard/helpers/overviewFinancials.ts");
+const { formatProjectAmount, UNAVAILABLE_AMOUNT } = await import("../src/modules/operations/project-dashboard/helpers/overviewDisplay.ts");
 
 test("approved procurement total sums the two verified GST-inclusive aggregates", () => {
     assert.equal(approvedProcurementTotal("1000.10", "250.20"), 1250.3);
@@ -64,21 +60,12 @@ test("approved procurement total is unavailable when either aggregate is missing
 });
 
 test("missing aggregates render as unavailable rather than zero", () => {
-    assert.equal(
-        formatProjectAmount(approvedProcurementTotal(null, 250)),
-        UNAVAILABLE_AMOUNT,
-    );
-    assert.equal(
-        formatProjectAmount(approvedProcurementTotal(250, null)),
-        UNAVAILABLE_AMOUNT,
-    );
+    assert.equal(formatProjectAmount(approvedProcurementTotal(null, 250)), UNAVAILABLE_AMOUNT);
+    assert.equal(formatProjectAmount(approvedProcurementTotal(250, null)), UNAVAILABLE_AMOUNT);
 });
 
 test("sumAvailableAmounts rounds away floating-point residue", () => {
-    assert.equal(
-        sumAvailableAmounts(["528344.85", "95102.07"]),
-        623446.92,
-    );
+    assert.equal(sumAvailableAmounts(["528344.85", "95102.07"]), 623446.92);
 });
 
 test("sumAvailableAmounts rejects empty input", () => {
@@ -99,41 +86,24 @@ test("recorded positive Buyback/Sales budget is preserved as entered", () => {
 
 /* ── Phase 2: category-wise approved procurement rendering ── */
 
-function procurementAmounts(
-    preGst: string | null,
-    gst: string | null,
-    total: string | null,
-) {
+function procurementAmounts(preGst: string | null, gst: string | null, total: string | null) {
     return { preGst, gst, total };
 }
 
-function procurementCategory(
-    preGst: string | null,
-    gst: string | null,
-    total: string | null,
-    approvedOrderCount = 0,
-) {
+function procurementCategory(preGst: string | null, gst: string | null, total: string | null, approvedOrderCount = 0) {
     return { preGst, gst, total, approvedOrderCount };
 }
 
-function buildFinancials(
-    byCategory: Record<string, ReturnType<typeof procurementCategory>>,
-    totals = procurementAmounts(null, null, null),
-) {
+function buildFinancials(byCategory: Record<string, ReturnType<typeof procurementCategory>>, totals = procurementAmounts(null, null, null)) {
     return { approvedProcurement: { byCategory, totals } };
 }
 
 test("recognised category displays pre-GST primary and GST secondary", () => {
     const financials = buildFinancials(
         {
-            supply: procurementCategory(
-                "105000.00",
-                "18900.00",
-                "123900.00",
-                1,
-            ),
+            supply: procurementCategory("105000.00", "18900.00", "123900.00", 1),
         },
-        procurementAmounts("105000.00", "18900.00", "123900.00"),
+        procurementAmounts("105000.00", "18900.00", "123900.00")
     );
 
     const amounts = getProcurementAmounts(financials, "supply");
@@ -183,12 +153,7 @@ test("missing GST value is unavailable even when pre-GST is present", () => {
 
 test("large procurement values keep Indian digit grouping", () => {
     const financials = buildFinancials({
-        admin: procurementCategory(
-            "123456789.12",
-            "22222222.04",
-            "145679011.16",
-            1,
-        ),
+        admin: procurementCategory("123456789.12", "22222222.04", "145679011.16", 1),
     });
 
     const amounts = getProcurementAmounts(financials, "admin");
@@ -200,24 +165,19 @@ test("Uncategorised row visibility follows the approved order count", () => {
     assert.equal(
         hasUncategorisedOrders(
             buildFinancials({
-                uncategorised: procurementCategory(
-                    "1000.00",
-                    "180.00",
-                    "1180.00",
-                    1,
-                ),
-            }),
+                uncategorised: procurementCategory("1000.00", "180.00", "1180.00", 1),
+            })
         ),
-        true,
+        true
     );
 
     assert.equal(
         hasUncategorisedOrders(
             buildFinancials({
                 uncategorised: procurementCategory("0.00", "0.00", "0.00", 0),
-            }),
+            })
         ),
-        false,
+        false
     );
 });
 
@@ -227,12 +187,7 @@ test("Uncategorised row stays visible when orders exist but amounts are zero", (
     });
 
     assert.equal(hasUncategorisedOrders(financials), true);
-    assert.equal(
-        formatProcurementPrimary(
-            getProcurementAmounts(financials, "uncategorised"),
-        ),
-        "₹0.00",
-    );
+    assert.equal(formatProcurementPrimary(getProcurementAmounts(financials, "uncategorised")), "₹0.00");
 });
 
 test("backend totals are used as-is, without local recomputation", () => {
@@ -242,7 +197,7 @@ test("backend totals are used as-is, without local recomputation", () => {
             service: procurementCategory("2.00", "0.36", "2.36", 1),
         },
         // Deliberately not the category sum: the client must trust the API.
-        procurementAmounts("999.00", "179.82", "1178.82"),
+        procurementAmounts("999.00", "179.82", "1178.82")
     );
 
     const totals = getProcurementTotals(financials);
@@ -252,12 +207,7 @@ test("backend totals are used as-is, without local recomputation", () => {
 
 test("positive Buyback/Sales procurement values are preserved", () => {
     const financials = buildFinancials({
-        buybackSale: procurementCategory(
-            "2500.00",
-            "450.00",
-            "2950.00",
-            1,
-        ),
+        buybackSale: procurementCategory("2500.00", "450.00", "2950.00", 1),
     });
 
     const amounts = getProcurementAmounts(financials, "buybackSale");
@@ -266,18 +216,8 @@ test("positive Buyback/Sales procurement values are preserved", () => {
 });
 
 test("the canonical procurement contract has no GeM category", () => {
-    assert.deepEqual([...PROCUREMENT_CATEGORY_KEYS], [
-        "supply",
-        "service",
-        "freight",
-        "admin",
-        "buybackSale",
-        "uncategorised",
-    ]);
-    assert.equal(
-        (PROCUREMENT_CATEGORY_KEYS as readonly string[]).includes("gem"),
-        false,
-    );
+    assert.deepEqual([...PROCUREMENT_CATEGORY_KEYS], ["supply", "service", "freight", "admin", "buybackSale", "uncategorised"]);
+    assert.equal((PROCUREMENT_CATEGORY_KEYS as readonly string[]).includes("gem"), false);
     // GeM renders as N/A, so asking the API for a GeM amount yields nothing.
     assert.equal(getProcurementAmounts(buildFinancials({}), "uncategorised"), null);
 });
@@ -329,10 +269,7 @@ test("renders completed payment amounts and the authoritative payment-only total
         },
     });
 
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(financials, "supply")),
-        "₹70,000.00",
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(financials, "supply")), "₹70,000.00");
     assert.equal(getPaymentTotalAmount(financials), "₹89,999.00");
 });
 
@@ -341,10 +278,7 @@ test("renders explicit zero payment values as zero", () => {
         byCategory: { freight: paymentAmount("0.00", 0) },
     });
 
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(financials, "freight")),
-        "₹0.00",
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(financials, "freight")), "₹0.00");
 });
 
 test("renders unavailable when the payment block or category is missing", () => {
@@ -359,10 +293,7 @@ test("renders unavailable when the payment block or category is missing", () => 
     assert.equal(getPaymentTotals(noBlock), null);
     assert.equal(formatPaymentAmount(null), UNAVAILABLE_AMOUNT);
     assert.equal(getPaymentTotalAmount(noBlock), UNAVAILABLE_AMOUNT);
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(paymentFinancials(), "supply")),
-        UNAVAILABLE_AMOUNT,
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(paymentFinancials(), "supply")), UNAVAILABLE_AMOUNT);
 });
 
 test("renders unavailable when an individual payment amount is null", () => {
@@ -370,10 +301,7 @@ test("renders unavailable when an individual payment amount is null", () => {
         byCategory: { supply: paymentAmount(null, 2) },
     });
 
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(financials, "supply")),
-        UNAVAILABLE_AMOUNT,
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(financials, "supply")), UNAVAILABLE_AMOUNT);
 });
 
 test("renders unavailable when the authoritative total is null", () => {
@@ -392,10 +320,7 @@ test("large payment amounts use Indian digit grouping", () => {
         byCategory: { supply: paymentAmount("123456789.12", 1) },
     });
 
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(financials, "supply")),
-        "₹12,34,56,789.12",
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(financials, "supply")), "₹12,34,56,789.12");
 });
 
 test("GeM completed payments render in the GeM category", () => {
@@ -403,10 +328,7 @@ test("GeM completed payments render in the GeM category", () => {
         byCategory: { gemCharges: paymentAmount("9999.00", 1) },
     });
 
-    assert.equal(
-        formatPaymentAmount(getPaymentAmounts(financials, "gemCharges")),
-        "₹9,999.00",
-    );
+    assert.equal(formatPaymentAmount(getPaymentAmounts(financials, "gemCharges")), "₹9,999.00");
 });
 
 test("Uncategorised row can be required by payments alone", () => {
@@ -419,9 +341,9 @@ test("Uncategorised row can be required by payments alone", () => {
         hasUncategorisedPayments(
             paymentFinancials({
                 byCategory: { uncategorised: paymentAmount("0.00", 0) },
-            }),
+            })
         ),
-        false,
+        false
     );
 });
 
@@ -456,10 +378,7 @@ test("imprest-related payments are disclosed separately and never added to the t
         },
     });
 
-    assert.equal(
-        formatPaymentAmount(getImprestRelatedPayments(financials)),
-        "₹5,000.00",
-    );
+    assert.equal(formatPaymentAmount(getImprestRelatedPayments(financials)), "₹5,000.00");
     // The 5,000 imprest-related request is excluded; the payment-only total is
     // the order payment. Employee imprests live under Expenses Done.
     assert.equal(getPaymentTotalAmount(financials), "₹50,000.00");
@@ -474,14 +393,8 @@ test("imprest-related and non-order payments are separate disclosed buckets", ()
         },
     });
 
-    assert.equal(
-        formatPaymentAmount(getExcludedNonOrderPayments(financials)),
-        "₹700.00",
-    );
-    assert.equal(
-        formatPaymentAmount(getImprestRelatedPayments(financials)),
-        "₹500.00",
-    );
+    assert.equal(formatPaymentAmount(getExcludedNonOrderPayments(financials)), "₹700.00");
+    assert.equal(formatPaymentAmount(getImprestRelatedPayments(financials)), "₹500.00");
 });
 
 test("backend payment total is used as-is, without frontend recomputation", () => {
@@ -502,12 +415,7 @@ test("backend payment total is used as-is, without frontend recomputation", () =
 
 /* ── Phase 4: Invoice Received rendering ── */
 
-function invoiceAmounts(
-    preGst: string | null,
-    gst: string | null,
-    total: string | null,
-    invoiceCount = 0,
-) {
+function invoiceAmounts(preGst: string | null, gst: string | null, total: string | null, invoiceCount = 0) {
     return { preGst, gst, total, invoiceCount };
 }
 
@@ -521,12 +429,7 @@ function invoiceFinancials(overrides: Record<string, unknown> = {}) {
             byCategory: {},
             totals: invoiceAmounts("0.00", "0.00", "0.00", 0),
             excluded: {
-                unresolvedAssociations: invoiceAmounts(
-                    "0.00",
-                    "0.00",
-                    "0.00",
-                    0,
-                ),
+                unresolvedAssociations: invoiceAmounts("0.00", "0.00", "0.00", 0),
             },
             ...overrides,
         },
@@ -565,10 +468,7 @@ test("renders unavailable when the invoice block or category is missing", () => 
 
     assert.equal(getInvoiceAmounts(noBlock, "supply"), null);
     assert.equal(getInvoiceTotals(noBlock), null);
-    assert.equal(
-        getInvoiceAmounts(invoiceFinancials(), "supply"),
-        null,
-    );
+    assert.equal(getInvoiceAmounts(invoiceFinancials(), "supply"), null);
 });
 
 test("missing pre-GST invoice value is unavailable and never uses the total", () => {
@@ -598,19 +498,11 @@ test("missing GST invoice value is unavailable, not zero", () => {
 test("large invoice amounts keep Indian digit grouping", () => {
     const financials = invoiceFinancials({
         byCategory: {
-            supply: invoiceAmounts(
-                "123456789.12",
-                "22222222.04",
-                "145679011.16",
-                1,
-            ),
+            supply: invoiceAmounts("123456789.12", "22222222.04", "145679011.16", 1),
         },
     });
 
-    assert.equal(
-        formatProjectAmount(getInvoiceAmounts(financials, "supply")?.preGst),
-        "₹12,34,56,789.12",
-    );
+    assert.equal(formatProjectAmount(getInvoiceAmounts(financials, "supply")?.preGst), "₹12,34,56,789.12");
 });
 
 test("backend invoice totals are authoritative", () => {
@@ -637,9 +529,9 @@ test("Uncategorised row is required by invoices alone", () => {
                 byCategory: {
                     uncategorised: invoiceAmounts("0.00", "0.00", "0.00", 0),
                 },
-            }),
+            })
         ),
-        false,
+        false
     );
 });
 
@@ -648,12 +540,7 @@ test("excluded invoices are readable and never added to the total", () => {
         byCategory: { supply: invoiceAmounts("1000.00", "180.00", "1180.00", 1) },
         totals: invoiceAmounts("1000.00", "180.00", "1180.00", 1),
         excluded: {
-            unresolvedAssociations: invoiceAmounts(
-                "3500.00",
-                "630.00",
-                "4130.00",
-                4,
-            ),
+            unresolvedAssociations: invoiceAmounts("3500.00", "630.00", "4130.00", 4),
         },
     });
 
@@ -665,9 +552,7 @@ test("excluded invoices are readable and never added to the total", () => {
 
 /* ── Phase 5: Planned GP rendering ── */
 
-function plannedGp(
-    overrides: Record<string, unknown> = {},
-) {
+function plannedGp(overrides: Record<string, unknown> = {}) {
     return {
         source: "approvedCostingSheet",
         amount: "800000.00",
@@ -707,14 +592,11 @@ test("renders the WO Basic Details fallback and reason", () => {
             marginPercentage: "14.00",
             approvedCostingDetailCount: 2,
             fallbackReason: "multipleApprovedCostingDetails",
-        }),
+        })
     );
 
     assert.equal(formatPlannedGpPercentage(gp?.marginPercentage), "14.00%");
-    assert.equal(
-        getPlannedGpSourceLabel(gp),
-        "WO Basic Details — multiple approved costing details",
-    );
+    assert.equal(getPlannedGpSourceLabel(gp), "WO Basic Details — multiple approved costing details");
 });
 
 test("renders no-approved and no-tender fallback reasons", () => {
@@ -722,23 +604,17 @@ test("renders no-approved and no-tender fallback reasons", () => {
         plannedGpFinancials({
             source: "woBasicDetails",
             fallbackReason: "noApprovedCostingDetails",
-        }),
+        })
     );
     const noTender = getPlannedGp(
         plannedGpFinancials({
             source: "woBasicDetails",
             fallbackReason: "noLinkedTender",
-        }),
+        })
     );
 
-    assert.equal(
-        getPlannedGpSourceLabel(noApproved),
-        "WO Basic Details — no approved costing details",
-    );
-    assert.equal(
-        getPlannedGpSourceLabel(noTender),
-        "WO Basic Details — no linked tender",
-    );
+    assert.equal(getPlannedGpSourceLabel(noApproved), "WO Basic Details — no approved costing details");
+    assert.equal(getPlannedGpSourceLabel(noTender), "WO Basic Details — no linked tender");
 });
 
 test("renders unavailable sources with a human-readable reason", () => {
@@ -751,23 +627,16 @@ test("renders unavailable sources with a human-readable reason", () => {
             approvedCostingDetailCount: 0,
             fallbackReason: "noApprovedCostingDetails",
             unavailableReason: "missingWoMargin",
-        }),
+        })
     );
 
     assert.equal(formatProjectAmount(gp?.amount), UNAVAILABLE_AMOUNT);
-    assert.equal(
-        getPlannedGpSourceLabel(gp),
-        "Unavailable — stored WO margin unavailable",
-    );
+    assert.equal(getPlannedGpSourceLabel(gp), "Unavailable — stored WO margin unavailable");
 });
 
 test("renders explicit zero and negative Planned GP values", () => {
-    const zero = getPlannedGp(
-        plannedGpFinancials({ amount: "0.00", marginPercentage: "0.0000" }),
-    );
-    const negative = getPlannedGp(
-        plannedGpFinancials({ amount: "-5000.00", marginPercentage: "-5.0000" }),
-    );
+    const zero = getPlannedGp(plannedGpFinancials({ amount: "0.00", marginPercentage: "0.0000" }));
+    const negative = getPlannedGp(plannedGpFinancials({ amount: "-5000.00", marginPercentage: "-5.0000" }));
 
     assert.equal(formatProjectAmount(zero?.amount), "₹0.00");
     assert.equal(formatPlannedGpPercentage(zero?.marginPercentage), "0.00%");
@@ -781,7 +650,7 @@ test("keeps a valid percentage visible when the amount is unavailable", () => {
             amount: null,
             marginPercentage: "15.0000",
             revenueBase: null,
-        }),
+        })
     );
 
     assert.equal(formatProjectAmount(gp?.amount), UNAVAILABLE_AMOUNT);
@@ -799,10 +668,7 @@ test("renders unavailable when the planned GP block is missing", () => {
     assert.equal(getPlannedGp(noBlock), null);
     assert.equal(getPlannedGpSourceLabel(null), UNAVAILABLE_AMOUNT);
     assert.equal(formatPlannedGpPercentage(null), UNAVAILABLE_AMOUNT);
-    assert.equal(
-        formatPlannedGpPercentage("not-a-number"),
-        UNAVAILABLE_AMOUNT,
-    );
+    assert.equal(formatPlannedGpPercentage("not-a-number"), UNAVAILABLE_AMOUNT);
 });
 
 test("handles unknown source metadata safely", () => {
@@ -818,7 +684,7 @@ test("uses the backend amount without recalculating from revenue and margin", ()
             amount: "999.00",
             marginPercentage: "16.0000",
             revenueBase: "1.00",
-        }),
+        })
     );
 
     assert.equal(formatProjectAmount(gp?.amount), "₹999.00");

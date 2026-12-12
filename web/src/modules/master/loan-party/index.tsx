@@ -28,36 +28,38 @@ const LoanPartyPage = () => {
     const [selectedLoanParty, setSelectedLoanParty] = useState<LoanParty | null>(null);
 
     // Loan Party actions
-    const loanPartyActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedLoanParty(row);
-                setViewModalOpen(true);
+    const loanPartyActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedLoanParty(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedLoanParty(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedLoanParty(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        // {
-        //     label: "Delete",
-        //     className: "text-red-600",
-        //     onClick: async row => {
-        //         if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-        //             try {
-        //                 // await deleteLoanParty.mutateAsync(row.id);
-        //                 console.log("Delete functionality to be implemented");
-        //             } catch (error) {
-        //                 console.error("Delete failed:", error);
-        //             }
-        //         }
-        //     },
-        // },
-    ] as ActionItem<LoanParty>[]).filter(action => canWriteMasterData || action.label === "View");
+            // {
+            //     label: "Delete",
+            //     className: "text-red-600",
+            //     onClick: async row => {
+            //         if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+            //             try {
+            //                 // await deleteLoanParty.mutateAsync(row.id);
+            //                 console.log("Delete functionality to be implemented");
+            //             } catch (error) {
+            //                 console.error("Delete failed:", error);
+            //             }
+            //         }
+            //     },
+            // },
+        ] as ActionItem<LoanParty>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<LoanParty>[]>([
         {

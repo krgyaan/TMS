@@ -32,16 +32,7 @@ const defaultValues: Page5FormValues = {
     documentsInHouse: [],
 };
 
-export function Page5Execution({
-    woDetailId,
-    tenderId,
-    initialData,
-    onSaveDraft,
-    onSaveDraftOnly,
-    onSkip,
-    onBack,
-    isSaving,
-}: Page5ExecutionProps) {
+export function Page5Execution({ woDetailId, tenderId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page5ExecutionProps) {
     const form = useForm<Page5FormValues>({
         resolver: zodResolver(Page5FormSchema) as Resolver<Page5FormValues>,
         defaultValues: { ...defaultValues, ...initialData },
@@ -50,7 +41,7 @@ export function Page5Execution({
     const { data: consolidatedData } = useTenderConsolidatedData(Number(tenderId));
 
     const tenderFormDocs = consolidatedData?.tenderDocuments ?? [];
-    const rfqResponseDocs = consolidatedData?.rfqResponseDocuments?.map((d) => d.path) ?? [];
+    const rfqResponseDocs = consolidatedData?.rfqResponseDocuments?.map(d => d.path) ?? [];
 
     const {
         fields: docsFromTenderingFields,
@@ -58,11 +49,7 @@ export function Page5Execution({
         remove: removeDocFromTendering,
     } = useFieldArray({ control: form.control, name: "documentsFromTendering" as unknown as never });
 
-    const {
-        fields: docsNeededFields,
-        append: appendDocNeeded,
-        remove: removeDocNeeded,
-    } = useFieldArray({ control: form.control, name: "documentsNeeded" as unknown as never });
+    const { fields: docsNeededFields, append: appendDocNeeded, remove: removeDocNeeded } = useFieldArray({ control: form.control, name: "documentsNeeded" as unknown as never });
 
     const {
         fields: docsInHouseFields,
@@ -75,7 +62,7 @@ export function Page5Execution({
     const watchSiteVisitNeeded = form.watch("siteVisitNeeded");
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -152,13 +139,7 @@ export function Page5Execution({
                         </Button>
                     </div>
                 ))}
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-start text-xs text-muted-foreground hover:text-primary"
-                    onClick={onAdd}
-                >
+                <Button type="button" variant="ghost" size="sm" className="w-full justify-start text-xs text-muted-foreground hover:text-primary" onClick={onAdd}>
                     <Plus className="h-3 w-3 mr-2" />
                     Add Document
                 </Button>
@@ -168,7 +149,7 @@ export function Page5Execution({
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -183,13 +164,7 @@ export function Page5Execution({
                                 Site Visit Assessment
                             </h3>
                             <div className="max-w-xs mb-4">
-                                <SelectField
-                                    control={form.control}
-                                    name="siteVisitNeeded"
-                                    label="Site Visit Required?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
+                                <SelectField control={form.control} name="siteVisitNeeded" label="Site Visit Required?" options={YES_NO_OPTIONS} placeholder="Select" />
                             </div>
 
                             <ConditionalSection show={watchSiteVisitNeeded === "true"}>
@@ -200,13 +175,13 @@ export function Page5Execution({
                                     </h4>
                                     <div className="grid gap-4 md:grid-cols-3">
                                         <FieldWrapper control={form.control} name="siteVisitPerson.name" label="Full Name">
-                                            {(field) => <Input {...field} placeholder="John Doe" />}
+                                            {field => <Input {...field} placeholder="John Doe" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="siteVisitPerson.phone" label="Phone Number">
-                                            {(field) => <Input {...field} placeholder="+91 XXXXX XXXXX" />}
+                                            {field => <Input {...field} placeholder="+91 XXXXX XXXXX" />}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="siteVisitPerson.email" label="Email Address">
-                                            {(field) => <Input {...field} type="email" placeholder="john@example.com" />}
+                                            {field => <Input {...field} type="email" placeholder="john@example.com" />}
                                         </FieldWrapper>
                                     </div>
                                 </div>
@@ -234,11 +209,7 @@ export function Page5Execution({
                                                 {tenderFormDocs.map((doc, idx) => (
                                                     <Badge key={`tf-${idx}`} variant="outline" className="gap-1">
                                                         <FileText className="h-3 w-3" />
-                                                        <button
-                                                            type="button"
-                                                            className="hover:underline"
-                                                            onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}
-                                                        >
+                                                        <button type="button" className="hover:underline" onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}>
                                                             {doc.split("/").pop() || doc}
                                                         </button>
                                                         <ExternalLink className="h-3 w-3 text-muted-foreground" />
@@ -254,11 +225,7 @@ export function Page5Execution({
                                                 {rfqResponseDocs.map((doc, idx) => (
                                                     <Badge key={`rfq-${idx}`} variant="outline" className="gap-1">
                                                         <FileText className="h-3 w-3" />
-                                                        <button
-                                                            type="button"
-                                                            className="hover:underline"
-                                                            onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}
-                                                        >
+                                                        <button type="button" className="hover:underline" onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}>
                                                             {doc.split("/").pop() || doc}
                                                         </button>
                                                         <ExternalLink className="h-3 w-3 text-muted-foreground" />

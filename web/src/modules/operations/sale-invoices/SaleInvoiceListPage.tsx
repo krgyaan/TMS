@@ -85,13 +85,13 @@ const SaleInvoiceListPage: React.FC = () => {
     });
 
     const filteredInvoices = useMemo(() => {
-        return saleInvoices.filter((r) => r.status === activeSubTab);
+        return saleInvoices.filter(r => r.status === activeSubTab);
     }, [saleInvoices, activeSubTab]);
 
     const subtabCounts = useMemo(() => {
         const counts: Record<string, number> = {};
         for (const tab of SUBTABS) {
-            counts[tab.key] = saleInvoices.filter((r) => r.status === tab.key).length;
+            counts[tab.key] = saleInvoices.filter(r => r.status === tab.key).length;
         }
         return counts;
     }, [saleInvoices]);
@@ -104,9 +104,12 @@ const SaleInvoiceListPage: React.FC = () => {
         gridApi?.setGridOption("quickFilterText", debouncedSearch || undefined);
     }, [debouncedSearch, gridApi]);
 
-    const handleView = useCallback((row: SaleInvoiceListRow) => {
-        navigate(paths.operations.viewSaleInvoice(row.id));
-    }, [navigate]);
+    const handleView = useCallback(
+        (row: SaleInvoiceListRow) => {
+            navigate(paths.operations.viewSaleInvoice(row.id));
+        },
+        [navigate]
+    );
 
     const closeAll = useCallback(() => {
         setUploadRow(null);
@@ -121,22 +124,25 @@ const SaleInvoiceListPage: React.FC = () => {
 
     const approveMutation = useApproveSaleInvoice();
 
-    const approveDraft = useCallback(async (row: SaleInvoiceListRow) => {
-        if (!window.confirm(`Approve draft for invoice ${row.invoiceNumber}?`)) return;
-        try {
-            await approveMutation.mutateAsync(row.id);
-            toast.success(`Draft ${row.invoiceNumber} approved`);
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to approve draft");
-        }
-    }, [approveMutation]);
+    const approveDraft = useCallback(
+        async (row: SaleInvoiceListRow) => {
+            if (!window.confirm(`Approve draft for invoice ${row.invoiceNumber}?`)) return;
+            try {
+                await approveMutation.mutateAsync(row.id);
+                toast.success(`Draft ${row.invoiceNumber} approved`);
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Failed to approve draft");
+            }
+        },
+        [approveMutation]
+    );
 
     const siActions: ActionItem<SaleInvoiceListRow>[] = useMemo(() => {
         const base: ActionItem<SaleInvoiceListRow>[] = [
             {
                 label: "View Details",
                 icon: <Eye className="h-4 w-4" />,
-                onClick: (row) => handleView(row),
+                onClick: row => handleView(row),
             },
         ];
 
@@ -145,48 +151,48 @@ const SaleInvoiceListPage: React.FC = () => {
                 {
                     label: "Create Draft",
                     icon: <Upload className="h-4 w-4" />,
-                    onClick: (row) => setUploadRow(row),
-                    visible: (row) => row.status === "oe_request",
+                    onClick: row => setUploadRow(row),
+                    visible: row => row.status === "oe_request",
                 },
                 {
                     label: "Reject Request",
                     icon: <XCircle className="h-4 w-4" />,
-                    onClick: (row) => setRejectRow(row),
-                    visible: (row) => row.status === "oe_request",
+                    onClick: row => setRejectRow(row),
+                    visible: row => row.status === "oe_request",
                 },
                 {
                     label: "Correct Draft",
                     icon: <Upload className="h-4 w-4" />,
-                    onClick: (row) => setUploadRow(row),
-                    visible: (row) => row.status === "changes_requested",
+                    onClick: row => setUploadRow(row),
+                    visible: row => row.status === "changes_requested",
                 },
                 {
                     label: "Finalize",
                     icon: <CheckCircle2 className="h-4 w-4" />,
-                    onClick: (row) => setFinalizeRow(row),
-                    visible: (row) => row.status === "approved",
+                    onClick: row => setFinalizeRow(row),
+                    visible: row => row.status === "approved",
                 },
                 {
                     label: "Credit Note",
                     icon: <LampCeiling className="h-4 w-4" />,
-                    onClick: (row) => setCreditNoteRow(row),
-                    visible: (row) => row.status === "invoiced",
+                    onClick: row => setCreditNoteRow(row),
+                    visible: row => row.status === "invoiced",
                 },
                 {
                     label: "Payment Received",
                     icon: <Banknote className="h-4 w-4" />,
-                    onClick: (row) => setPaymentReceivedRow(row),
-                    visible: (row) => row.status === "invoiced" || row.status === "credit_note",
+                    onClick: row => setPaymentReceivedRow(row),
+                    visible: row => row.status === "invoiced" || row.status === "credit_note",
                 },
                 {
                     label: "Hold Amount",
                     icon: <Lock className="h-4 w-4" />,
-                    onClick: (row) => setHoldAmountRow(row),
+                    onClick: row => setHoldAmountRow(row),
                 },
                 {
                     label: "Release Hold",
                     icon: <HandCoins className="h-4 w-4" />,
-                    onClick: (row) => setHoldReleasedRow(row),
+                    onClick: row => setHoldReleasedRow(row),
                 },
                 ...base,
             ];
@@ -196,14 +202,14 @@ const SaleInvoiceListPage: React.FC = () => {
             {
                 label: "Approve Draft",
                 icon: <CheckCircle2 className="h-4 w-4" />,
-                onClick: (row) => approveDraft(row),
-                visible: (row) => row.status === "draft",
+                onClick: row => approveDraft(row),
+                visible: row => row.status === "draft",
             },
             {
                 label: "Request Changes",
                 icon: <PencilLine className="h-4 w-4" />,
-                onClick: (row) => setRequestChangesRow(row),
-                visible: (row) => row.status === "draft",
+                onClick: row => setRequestChangesRow(row),
+                visible: row => row.status === "draft",
             },
             ...base,
         ];
@@ -214,100 +220,107 @@ const SaleInvoiceListPage: React.FC = () => {
         return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
     };
 
-    const siColumns = useMemo<ColDef<SaleInvoiceListRow>[]>(() => [
-        {
-            field: "invoiceNumber",
-            headerName: "Invoice Number",
-            sortable: true,
-            filter: true,
-            width: 300,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<SaleInvoiceListRow>) => (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span>{getShortId(p.value)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>{p.value}</TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            ),
-        },
-        {
-            field: "invoiceDate",
-            headerName: "Date",
-            sortable: true,
-            filter: true,
-            valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatDate(p.value),
-        },
-        {
-            field: "projectName",
-            headerName: "Project",
-            sortable: true,
-            filter: true,
-            flex: 1,
-        },
-        {
-            field: "billingCustomerName",
-            headerName: "Customer",
-            sortable: true,
-            filter: true,
-            flex: 1,
-            minWidth: 150,
-        },
-        {
-            field: "totalPreGst",
-            headerName: "Pre-GST",
-            sortable: true,
-            valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
-        },
-        {
-            field: "totalGst",
-            headerName: "GST",
-            sortable: true,
-            valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
-        },
-        {
-            field: "grandTotal",
-            headerName: "Total",
-            sortable: true,
-            valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
-        },
-        {
-            field: "status",
-            headerName: "Status",
-            sortable: true,
-            filter: true,
-            cellRenderer: (p: CustomCellRendererProps<SaleInvoiceListRow>) => statusBadge(p.value),
-        },
-        {
-            field: "raisedByName",
-            headerName: "Raised By",
-            sortable: true,
-            filter: true,
-        },
-        {
-            headerName: "Actions",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer<SaleInvoiceListRow>(siActions),
-            width: 80,
-            pinned: "right" as const,
-        },
-    ], [siActions]);
+    const siColumns = useMemo<ColDef<SaleInvoiceListRow>[]>(
+        () => [
+            {
+                field: "invoiceNumber",
+                headerName: "Invoice Number",
+                sortable: true,
+                filter: true,
+                width: 300,
+                flex: 1,
+                cellRenderer: (p: CustomCellRendererProps<SaleInvoiceListRow>) => (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>{getShortId(p.value)}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>{p.value}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                ),
+            },
+            {
+                field: "invoiceDate",
+                headerName: "Date",
+                sortable: true,
+                filter: true,
+                valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatDate(p.value),
+            },
+            {
+                field: "projectName",
+                headerName: "Project",
+                sortable: true,
+                filter: true,
+                flex: 1,
+            },
+            {
+                field: "billingCustomerName",
+                headerName: "Customer",
+                sortable: true,
+                filter: true,
+                flex: 1,
+                minWidth: 150,
+            },
+            {
+                field: "totalPreGst",
+                headerName: "Pre-GST",
+                sortable: true,
+                valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
+            },
+            {
+                field: "totalGst",
+                headerName: "GST",
+                sortable: true,
+                valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
+            },
+            {
+                field: "grandTotal",
+                headerName: "Total",
+                sortable: true,
+                valueFormatter: (p: ValueFormatterParams<SaleInvoiceListRow>) => formatINR(Number(p.value || 0)),
+            },
+            {
+                field: "status",
+                headerName: "Status",
+                sortable: true,
+                filter: true,
+                cellRenderer: (p: CustomCellRendererProps<SaleInvoiceListRow>) => statusBadge(p.value),
+            },
+            {
+                field: "raisedByName",
+                headerName: "Raised By",
+                sortable: true,
+                filter: true,
+            },
+            {
+                headerName: "Actions",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer<SaleInvoiceListRow>(siActions),
+                width: 80,
+                pinned: "right" as const,
+            },
+        ],
+        [siActions]
+    );
 
     return (
         <>
             <Card>
                 <CardHeader className="pb-4">
                     <CardTitle className="text-base font-semibold">Sale Invoices</CardTitle>
-                    <CardDescription>{filteredInvoices.length} invoice{filteredInvoices.length !== 1 ? "s" : ""} found</CardDescription>
-                    <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as SubTabKey)}>
+                    <CardDescription>
+                        {filteredInvoices.length} invoice{filteredInvoices.length !== 1 ? "s" : ""} found
+                    </CardDescription>
+                    <Tabs value={activeSubTab} onValueChange={v => setActiveSubTab(v as SubTabKey)}>
                         <TabsList className="m-auto mb-0">
-                            {SUBTABS.map((tab) => (
+                            {SUBTABS.map(tab => (
                                 <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                     {tab.label}
-                                    <Badge variant="secondary" className="text-xs">{subtabCounts[tab.key]}</Badge>
+                                    <Badge variant="secondary" className="text-xs">
+                                        {subtabCounts[tab.key]}
+                                    </Badge>
                                 </TabsTrigger>
                             ))}
                         </TabsList>
@@ -317,13 +330,7 @@ const SaleInvoiceListPage: React.FC = () => {
                     <div className="flex justify-end">
                         <div className="relative mb-4">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search ..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="pl-8"
-                            />
+                            <Input type="text" placeholder="Search ..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
                     </div>
                     {isLoading ? (

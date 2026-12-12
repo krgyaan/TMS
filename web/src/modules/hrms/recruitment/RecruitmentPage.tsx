@@ -13,39 +13,16 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { toast } from "sonner";
 import { DEFAULT_VACANCY_FUNCTIONS, RECRUITMENT_TABS } from "./constants";
-import {
-    filterCandidatesForRole,
-    getRecruitmentRolePermissions,
-    resolveRecruitmentRole,
-} from "./permissions";
+import { filterCandidatesForRole, getRecruitmentRolePermissions, resolveRecruitmentRole } from "./permissions";
 import { SAMPLE_LOCATIONS } from "./repository";
-import type {
-    Candidate,
-    InterviewRound,
-    RecruitmentTab,
-    Referral,
-    SearchLogReference,
-    TargetCompanyReference,
-    Vacancy,
-    WhatsAppTemplate,
-} from "./types";
-import {
-    useRecruitmentMasterOptions,
-    useRecruitmentMutations,
-    useRecruitmentSnapshot,
-} from "./useRecruitment";
+import type { Candidate, InterviewRound, RecruitmentTab, Referral, SearchLogReference, TargetCompanyReference, Vacancy, WhatsAppTemplate } from "./types";
+import { useRecruitmentMasterOptions, useRecruitmentMutations, useRecruitmentSnapshot } from "./useRecruitment";
 import {
     buildEntityByIdMap,
     buildVacancySeatSummaryMap,
@@ -59,46 +36,19 @@ import {
 } from "./utils";
 import { CandidateDetailPage } from "./components/CandidateDetailPage";
 import { CandidatesTab } from "./components/CandidatesTab";
-import {
-    CandidateStageDrawers,
-    type CandidateStageDrawerState,
-} from "./components/CandidateStageDrawers";
-import {
-    CandidateStepperDrawer,
-    type CandidateStepperDrawerState,
-} from "./components/CandidateStepperDrawer";
-import {
-    FilledArchiveTab,
-    type ArchiveSubView,
-} from "./components/FilledArchiveTab";
-import {
-    InterviewsTab,
-    type FlattenedInterviewRow,
-} from "./components/InterviewsTab";
-import {
-    ReferenceTab,
-    type ReferenceLocationRow,
-    type ReferenceSubView,
-} from "./components/ReferenceTab";
-import {
-    ReferralsTab,
-    type EnrichedReferralRow,
-} from "./components/ReferralsTab";
-import {
-    TodaysCallsTab,
-    type TodaysCallRow,
-} from "./components/TodaysCallsTab";
+import { CandidateStageDrawers, type CandidateStageDrawerState } from "./components/CandidateStageDrawers";
+import { CandidateStepperDrawer, type CandidateStepperDrawerState } from "./components/CandidateStepperDrawer";
+import { FilledArchiveTab, type ArchiveSubView } from "./components/FilledArchiveTab";
+import { InterviewsTab, type FlattenedInterviewRow } from "./components/InterviewsTab";
+import { ReferenceTab, type ReferenceLocationRow, type ReferenceSubView } from "./components/ReferenceTab";
+import { ReferralsTab, type EnrichedReferralRow } from "./components/ReferralsTab";
+import { TodaysCallsTab, type TodaysCallRow } from "./components/TodaysCallsTab";
 import { VacanciesTab } from "./components/VacanciesTab";
-import {
-    VacancyDrawerForms,
-    type VacancyDrawerState,
-} from "./components/VacancyDrawerForms";
+import { VacancyDrawerForms, type VacancyDrawerState } from "./components/VacancyDrawerForms";
 import { VacancyViewPage } from "./components/VacancyViewPage";
 import { WhatsAppTemplatesTab } from "./components/WhatsAppTemplatesTab";
 
-const VALID_TAB_KEYS = new Set<RecruitmentTab>(
-    RECRUITMENT_TABS.map(t => t.key)
-);
+const VALID_TAB_KEYS = new Set<RecruitmentTab>(RECRUITMENT_TABS.map(t => t.key));
 
 const CLOSED_VACANCY_DRAWER: VacancyDrawerState = { type: "closed" };
 const CLOSED_STEPPER_DRAWER: CandidateStepperDrawerState = { type: "closed" };
@@ -109,10 +59,7 @@ export default function RecruitmentPage() {
     const { data: currentUser } = useCurrentUser();
     const activeRole = resolveRecruitmentRole(currentUser);
     const perms = getRecruitmentRolePermissions(activeRole);
-    const currentUserName =
-        currentUser?.name && currentUser.name !== "-"
-            ? currentUser.name
-            : "Mamta (MK - HR)";
+    const currentUserName = currentUser?.name && currentUser.name !== "-" ? currentUser.name : "Mamta (MK - HR)";
 
     const {
         activeTab: persistedTab,
@@ -125,9 +72,7 @@ export default function RecruitmentPage() {
     });
 
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab: RecruitmentTab = VALID_TAB_KEYS.has(persistedTab)
-        ? persistedTab
-        : "vacancies";
+    const activeTab: RecruitmentTab = VALID_TAB_KEYS.has(persistedTab) ? persistedTab : "vacancies";
 
     const selectedVacancyId = searchParams.get("vacancy");
     const selectedCandidateId = searchParams.get("candidate");
@@ -172,20 +117,13 @@ export default function RecruitmentPage() {
     );
 
     const { data: snapshot, isLoading, error } = useRecruitmentSnapshot();
-    const { employeeOptions, hrOptions, directorOptions } =
-        useRecruitmentMasterOptions();
+    const { employeeOptions, hrOptions, directorOptions } = useRecruitmentMasterOptions();
     const mutations = useRecruitmentMutations();
 
-    const [vacancyDrawer, setVacancyDrawer] = useState<VacancyDrawerState>(
-        CLOSED_VACANCY_DRAWER
-    );
-    const [deleteTarget, setDeleteTarget] = useState<
-        { type: "vacancy"; id: string; label: string } | { type: "candidate"; id: string; label: string } | null
-    >(null);
-    const [candidateStepperDrawer, setCandidateStepperDrawer] =
-        useState<CandidateStepperDrawerState>(CLOSED_STEPPER_DRAWER);
-    const [candidateStageDrawer, setCandidateStageDrawer] =
-        useState<CandidateStageDrawerState>(CLOSED_STAGE_DRAWER);
+    const [vacancyDrawer, setVacancyDrawer] = useState<VacancyDrawerState>(CLOSED_VACANCY_DRAWER);
+    const [deleteTarget, setDeleteTarget] = useState<{ type: "vacancy"; id: string; label: string } | { type: "candidate"; id: string; label: string } | null>(null);
+    const [candidateStepperDrawer, setCandidateStepperDrawer] = useState<CandidateStepperDrawerState>(CLOSED_STEPPER_DRAWER);
+    const [candidateStageDrawer, setCandidateStageDrawer] = useState<CandidateStageDrawerState>(CLOSED_STAGE_DRAWER);
 
     const filteredVacanciesRef = useRef<Vacancy[]>([]);
     const filteredCandidatesRef = useRef<Candidate[]>([]);
@@ -233,10 +171,7 @@ export default function RecruitmentPage() {
         return { vacanciesById: byId, reportingToByVacancyId: reportingMap };
     }, [vacancies]);
 
-    const candidatesById = useMemo(
-        () => buildEntityByIdMap(candidates),
-        [candidates]
-    );
+    const candidatesById = useMemo(() => buildEntityByIdMap(candidates), [candidates]);
 
     const referralByCandidateId = useMemo(() => {
         const map = new Map<string, Referral>();
@@ -256,10 +191,7 @@ export default function RecruitmentPage() {
         return map;
     }, [whatsappTemplates]);
 
-    const seatSummaryByVacancyId = useMemo(
-        () => buildVacancySeatSummaryMap(vacancies, candidates),
-        [vacancies, candidates]
-    );
+    const seatSummaryByVacancyId = useMemo(() => buildVacancySeatSummaryMap(vacancies, candidates), [vacancies, candidates]);
 
     const candidateCountByVacancy = useMemo(() => {
         const map = new Map<string, number>();
@@ -270,13 +202,7 @@ export default function RecruitmentPage() {
     }, [candidates]);
 
     const roleFilteredCandidates = useMemo(
-        () =>
-            filterCandidatesForRole(
-                candidates,
-                activeRole,
-                currentUserName,
-                reportingToByVacancyId
-            ),
+        () => filterCandidatesForRole(candidates, activeRole, currentUserName, reportingToByVacancyId),
         [candidates, activeRole, currentUserName, reportingToByVacancyId]
     );
 
@@ -300,21 +226,13 @@ export default function RecruitmentPage() {
     }, [activeTab, presetVacancyId, perms.isHr, setSearchParams]);
 
     // O(1) Detail entity lookups
-    const selectedVacancy = selectedVacancyId
-        ? vacanciesById.get(selectedVacancyId) ?? null
-        : null;
+    const selectedVacancy = selectedVacancyId ? (vacanciesById.get(selectedVacancyId) ?? null) : null;
 
-    const selectedCandidate = selectedCandidateId
-        ? candidatesById.get(selectedCandidateId) ?? null
-        : null;
+    const selectedCandidate = selectedCandidateId ? (candidatesById.get(selectedCandidateId) ?? null) : null;
 
-    const selectedCandidateVacancy = selectedCandidate
-        ? vacanciesById.get(selectedCandidate.vacancyId) ?? null
-        : null;
+    const selectedCandidateVacancy = selectedCandidate ? (vacanciesById.get(selectedCandidate.vacancyId) ?? null) : null;
 
-    const selectedCandidateReferral = selectedCandidate
-        ? referralByCandidateId.get(selectedCandidate.id) ?? null
-        : null;
+    const selectedCandidateReferral = selectedCandidate ? (referralByCandidateId.get(selectedCandidate.id) ?? null) : null;
 
     const handleAddCandidateForVacancy = useCallback(
         (vacancyId: string) => {
@@ -348,12 +266,7 @@ export default function RecruitmentPage() {
                 { replace: true }
             );
         },
-        [
-            setSelectedVacancyId,
-            setSelectedCandidateId,
-            setPersistedTab,
-            setSearchParams,
-        ]
+        [setSelectedVacancyId, setSelectedCandidateId, setPersistedTab, setSearchParams]
     );
 
     const handleClearExternalCandidateFilters = useCallback(() => {
@@ -383,11 +296,7 @@ export default function RecruitmentPage() {
                 recipient: candidate.contactNo,
                 body: text,
             });
-            window.open(
-                buildWaMeUrl(candidate.contactNo, text),
-                "_blank",
-                "noopener,noreferrer"
-            );
+            window.open(buildWaMeUrl(candidate.contactNo, text), "_blank", "noopener,noreferrer");
         },
         [templatesByTargetStatus, mutations.logWhatsAppMessage]
     );
@@ -399,44 +308,25 @@ export default function RecruitmentPage() {
         });
     }, []);
 
-    const handleOpenInterviewRoundDrawer = useCallback(
-        (candidate: Candidate, round: InterviewRound) => {
-            if (round === "HR") {
-                setCandidateStageDrawer({ type: "step-4-hr", candidate });
-            } else if (round === "Technical") {
-                setCandidateStageDrawer({ type: "step-5-technical", candidate });
-            } else {
-                setCandidateStageDrawer({ type: "step-6-director", candidate });
-            }
-        },
-        []
-    );
+    const handleOpenInterviewRoundDrawer = useCallback((candidate: Candidate, round: InterviewRound) => {
+        if (round === "HR") {
+            setCandidateStageDrawer({ type: "step-4-hr", candidate });
+        } else if (round === "Technical") {
+            setCandidateStageDrawer({ type: "step-5-technical", candidate });
+        } else {
+            setCandidateStageDrawer({ type: "step-6-director", candidate });
+        }
+    }, []);
 
     const handleStageActionFromRowMenu = useCallback(
-        (
-            action:
-                | "schedule-interview"
-                | "upload-documents"
-                | "release-offer"
-                | "mark-joined"
-                | "close-candidate",
-            candidate: Candidate
-        ) => {
+        (action: "schedule-interview" | "upload-documents" | "release-offer" | "mark-joined" | "close-candidate", candidate: Candidate) => {
             if (action === "schedule-interview") {
                 let targetRound: InterviewRound = "HR";
                 if (activeRole === "Team Leader") targetRound = "Technical";
                 else if (activeRole === "Director") targetRound = "Director";
-                else if (
-                    candidate.currentStatus ===
-                        "Selected for Director Interview" ||
-                    candidate.stageBucket === "With Director"
-                ) {
+                else if (candidate.currentStatus === "Selected for Director Interview" || candidate.stageBucket === "With Director") {
                     targetRound = "Director";
-                } else if (
-                    candidate.currentStatus === "Shortlisted" ||
-                    candidate.stageBucket === "HR Shortlisted" ||
-                    candidate.stageBucket === "With Team Leader"
-                ) {
+                } else if (candidate.currentStatus === "Shortlisted" || candidate.stageBucket === "HR Shortlisted" || candidate.stageBucket === "With Team Leader") {
                     targetRound = "Technical";
                 }
                 handleOpenInterviewRoundDrawer(candidate, targetRound);
@@ -484,15 +374,9 @@ export default function RecruitmentPage() {
         [setSelectedVacancyId, setPersistedTab, setSelectedCandidateId]
     );
 
-    const handleClearSelectedVacancy = useCallback(
-        () => setSelectedVacancyId(null),
-        [setSelectedVacancyId]
-    );
+    const handleClearSelectedVacancy = useCallback(() => setSelectedVacancyId(null), [setSelectedVacancyId]);
 
-    const handleClearSelectedCandidate = useCallback(
-        () => setSelectedCandidateId(null),
-        [setSelectedCandidateId]
-    );
+    const handleClearSelectedCandidate = useCallback(() => setSelectedCandidateId(null), [setSelectedCandidateId]);
 
     const handleFilteredVacanciesChange = useCallback((rows: Vacancy[]) => {
         filteredVacanciesRef.current = rows;
@@ -506,49 +390,28 @@ export default function RecruitmentPage() {
         filteredCallsRef.current = rows;
     }, []);
 
-    const handleFilteredInterviewsChange = useCallback(
-        (rows: FlattenedInterviewRow[]) => {
-            filteredInterviewsRef.current = rows;
-        },
-        []
-    );
+    const handleFilteredInterviewsChange = useCallback((rows: FlattenedInterviewRow[]) => {
+        filteredInterviewsRef.current = rows;
+    }, []);
 
-    const handleFilteredReferralsChange = useCallback(
-        (rows: EnrichedReferralRow[]) => {
-            filteredReferralsRef.current = rows;
-        },
-        []
-    );
+    const handleFilteredReferralsChange = useCallback((rows: EnrichedReferralRow[]) => {
+        filteredReferralsRef.current = rows;
+    }, []);
 
-    const handleFilteredTemplatesChange = useCallback(
-        (rows: WhatsAppTemplate[]) => {
-            filteredTemplatesRef.current = rows;
-        },
-        []
-    );
+    const handleFilteredTemplatesChange = useCallback((rows: WhatsAppTemplate[]) => {
+        filteredTemplatesRef.current = rows;
+    }, []);
 
     const handleReferenceExportSnapshotChange = useCallback(
-        (payload: {
-            subView: ReferenceSubView;
-            locations: ReferenceLocationRow[];
-            companies: TargetCompanyReference[];
-            logs: SearchLogReference[];
-        }) => {
+        (payload: { subView: ReferenceSubView; locations: ReferenceLocationRow[]; companies: TargetCompanyReference[]; logs: SearchLogReference[] }) => {
             referenceExportRef.current = payload;
         },
         []
     );
 
-    const handleArchiveExportSnapshotChange = useCallback(
-        (payload: {
-            subView: ArchiveSubView;
-            vacancies: Vacancy[];
-            candidates: Candidate[];
-        }) => {
-            archiveExportRef.current = payload;
-        },
-        []
-    );
+    const handleArchiveExportSnapshotChange = useCallback((payload: { subView: ArchiveSubView; vacancies: Vacancy[]; candidates: Candidate[] }) => {
+        archiveExportRef.current = payload;
+    }, []);
 
     const handleLogCallFromQueue = useCallback((candidate: Candidate) => {
         setCandidateStepperDrawer({
@@ -558,26 +421,20 @@ export default function RecruitmentPage() {
         });
     }, []);
 
-    const handleRescheduleCallFromQueue = useCallback(
-        (candidate: Candidate) => {
-            setCandidateStageDrawer({
-                type: "reschedule-call",
-                candidate,
-            });
-        },
-        []
-    );
+    const handleRescheduleCallFromQueue = useCallback((candidate: Candidate) => {
+        setCandidateStageDrawer({
+            type: "reschedule-call",
+            candidate,
+        });
+    }, []);
 
-    const handleUpdateReferralPayout = useCallback(
-        (referral: Referral, candidate: Candidate | null) => {
-            setCandidateStageDrawer({
-                type: "step-9-referral",
-                referral,
-                candidate,
-            });
-        },
-        []
-    );
+    const handleUpdateReferralPayout = useCallback((referral: Referral, candidate: Candidate | null) => {
+        setCandidateStageDrawer({
+            type: "step-9-referral",
+            referral,
+            candidate,
+        });
+    }, []);
 
     const handleReopenCandidate = useCallback(
         (candidateId: string, reason: string) => {
@@ -608,20 +465,11 @@ export default function RecruitmentPage() {
         [selectedCandidateId, mutations.addCandidateNote]
     );
 
-    const handleCloseVacancyDrawer = useCallback(
-        () => setVacancyDrawer(CLOSED_VACANCY_DRAWER),
-        []
-    );
+    const handleCloseVacancyDrawer = useCallback(() => setVacancyDrawer(CLOSED_VACANCY_DRAWER), []);
 
-    const handleCloseCandidateStepper = useCallback(
-        () => setCandidateStepperDrawer(CLOSED_STEPPER_DRAWER),
-        []
-    );
+    const handleCloseCandidateStepper = useCallback(() => setCandidateStepperDrawer(CLOSED_STEPPER_DRAWER), []);
 
-    const handleCloseCandidateStage = useCallback(
-        () => setCandidateStageDrawer(CLOSED_STAGE_DRAWER),
-        []
-    );
+    const handleCloseCandidateStage = useCallback(() => setCandidateStageDrawer(CLOSED_STAGE_DRAWER), []);
 
     const handleScheduleHrAfterStep3 = useCallback((cand: Candidate) => {
         setCandidateStageDrawer({
@@ -641,10 +489,7 @@ export default function RecruitmentPage() {
 
     const handleExportCsv = useCallback(() => {
         if (activeTab === "vacancies") {
-            const rowsToExport =
-                filteredVacanciesRef.current.length > 0 || search
-                    ? filteredVacanciesRef.current
-                    : vacancies;
+            const rowsToExport = filteredVacanciesRef.current.length > 0 || search ? filteredVacanciesRef.current : vacancies;
             downloadRecruitmentCsv(
                 "recruitment-vacancies.csv",
                 [
@@ -678,12 +523,7 @@ export default function RecruitmentPage() {
                         seatInfo.filledSeats,
                         seatInfo.totalSeats,
                         v.reportingTo,
-                        formatSalaryRangeDisplay(
-                            v.salaryMin,
-                            v.salaryMax,
-                            v.salaryPeriod,
-                            v.isSample
-                        ),
+                        formatSalaryRangeDisplay(v.salaryMin, v.salaryMax, v.salaryPeriod, v.isSample),
                         candidateCountByVacancy.get(v.id) || 0,
                         v.status,
                         v.jdStatus,
@@ -691,14 +531,9 @@ export default function RecruitmentPage() {
                     ];
                 })
             );
-            toast.success(
-                `Exported ${rowsToExport.length} vacancy rows to CSV`
-            );
+            toast.success(`Exported ${rowsToExport.length} vacancy rows to CSV`);
         } else if (activeTab === "candidates") {
-            const rowsToExport =
-                filteredCandidatesRef.current.length > 0 || search
-                    ? filteredCandidatesRef.current
-                    : roleFilteredCandidates;
+            const rowsToExport = filteredCandidatesRef.current.length > 0 || search ? filteredCandidatesRef.current : roleFilteredCandidates;
             downloadRecruitmentCsv(
                 "recruitment-candidates.csv",
                 [
@@ -734,24 +569,12 @@ export default function RecruitmentPage() {
                     c.email,
                 ])
             );
-            toast.success(
-                `Exported ${rowsToExport.length} candidate rows to CSV`
-            );
+            toast.success(`Exported ${rowsToExport.length} candidate rows to CSV`);
         } else if (activeTab === "todays-calls") {
             const rows = filteredCallsRef.current;
             downloadRecruitmentCsv(
                 "recruitment-todays-calls.csv",
-                [
-                    "Candidate Code",
-                    "Candidate Name",
-                    "Contact No.",
-                    "Applied Role",
-                    "Queue Type",
-                    "Scheduled Date",
-                    "Scheduled Time",
-                    "Current Status",
-                    "Remarks",
-                ],
+                ["Candidate Code", "Candidate Name", "Contact No.", "Applied Role", "Queue Type", "Scheduled Date", "Scheduled Time", "Current Status", "Remarks"],
                 rows.map(r => [
                     r.candidateCode,
                     r.candidateName,
@@ -820,10 +643,7 @@ export default function RecruitmentPage() {
                     r.referrer,
                     r.joiningDateLabel,
                     r.paymentDueDateLabel,
-                    formatAmountOrPlaceholder(
-                        r.referral.referralAmount,
-                        r.isSample
-                    ),
+                    formatAmountOrPlaceholder(r.referral.referralAmount, r.isSample),
                     r.paymentStatus,
                     r.paymentDateLabel,
                     r.remarks,
@@ -831,10 +651,7 @@ export default function RecruitmentPage() {
             );
             toast.success(`Exported ${rows.length} referral rows to CSV`);
         } else if (activeTab === "whatsapp-templates") {
-            const rows =
-                filteredTemplatesRef.current.length > 0 || search
-                    ? filteredTemplatesRef.current
-                    : whatsappTemplates;
+            const rows = filteredTemplatesRef.current.length > 0 || search ? filteredTemplatesRef.current : whatsappTemplates;
             downloadRecruitmentCsv(
                 "recruitment-whatsapp-templates.csv",
                 ["Title", "Candidate Status", "Template Body"],
@@ -847,79 +664,30 @@ export default function RecruitmentPage() {
                 downloadRecruitmentCsv(
                     "recruitment-reference-locations.csv",
                     ["Location", "Linked Vacancies", "Source"],
-                    refSnap.locations.map(l => [
-                        l.location,
-                        l.vacanciesCount,
-                        l.source,
-                    ])
+                    refSnap.locations.map(l => [l.location, l.vacanciesCount, l.source])
                 );
-                toast.success(
-                    `Exported ${refSnap.locations.length} locations to CSV`
-                );
+                toast.success(`Exported ${refSnap.locations.length} locations to CSV`);
             } else if (refSnap.subView === "target-companies") {
                 downloadRecruitmentCsv(
                     "recruitment-reference-target-companies.csv",
-                    [
-                        "Company Name",
-                        "Industry",
-                        "Typical Roles",
-                        "Headquarters",
-                        "Notes",
-                    ],
-                    refSnap.companies.map(c => [
-                        c.companyName,
-                        c.industry,
-                        c.typicalRoles,
-                        c.headquarters,
-                        c.notes,
-                    ])
+                    ["Company Name", "Industry", "Typical Roles", "Headquarters", "Notes"],
+                    refSnap.companies.map(c => [c.companyName, c.industry, c.typicalRoles, c.headquarters, c.notes])
                 );
-                toast.success(
-                    `Exported ${refSnap.companies.length} target companies to CSV`
-                );
+                toast.success(`Exported ${refSnap.companies.length} target companies to CSV`);
             } else {
                 downloadRecruitmentCsv(
                     "recruitment-reference-search-log.csv",
-                    [
-                        "Date",
-                        "Vacancy Code",
-                        "Position",
-                        "Portal",
-                        "Boolean String",
-                        "Profiles Found",
-                        "Logged By",
-                    ],
-                    refSnap.logs.map(l => [
-                        formatDdMmYyyy(l.loggedDate),
-                        l.vacancyCode,
-                        l.position,
-                        l.portal,
-                        l.booleanString,
-                        l.profilesFound,
-                        l.loggedBy,
-                    ])
+                    ["Date", "Vacancy Code", "Position", "Portal", "Boolean String", "Profiles Found", "Logged By"],
+                    refSnap.logs.map(l => [formatDdMmYyyy(l.loggedDate), l.vacancyCode, l.position, l.portal, l.booleanString, l.profilesFound, l.loggedBy])
                 );
-                toast.success(
-                    `Exported ${refSnap.logs.length} search log entries to CSV`
-                );
+                toast.success(`Exported ${refSnap.logs.length} search log entries to CSV`);
             }
         } else if (activeTab === "filled-archive") {
             const archSnap = archiveExportRef.current;
             if (archSnap.subView === "filled-vacancies") {
                 downloadRecruitmentCsv(
                     "recruitment-filled-roles-archive.csv",
-                    [
-                        "Vacancy Code",
-                        "Position",
-                        "Function",
-                        "Start Date",
-                        "Filled Date",
-                        "Days Open",
-                        "Seats Filled",
-                        "Total Seats",
-                        "Reporting To",
-                        "Closure Reason",
-                    ],
+                    ["Vacancy Code", "Position", "Function", "Start Date", "Filled Date", "Days Open", "Seats Filled", "Total Seats", "Reporting To", "Closure Reason"],
                     archSnap.vacancies.map(v => {
                         const seat = seatSummaryByVacancyId.get(v.id) ?? {
                             filledSeats: v.totalVacancies,
@@ -939,51 +707,26 @@ export default function RecruitmentPage() {
                         ];
                     })
                 );
-                toast.success(
-                    `Exported ${archSnap.vacancies.length} archived roles to CSV`
-                );
+                toast.success(`Exported ${archSnap.vacancies.length} archived roles to CSV`);
             } else {
                 downloadRecruitmentCsv(
                     "recruitment-closed-candidates-archive.csv",
-                    [
-                        "Candidate Code",
-                        "Candidate Name",
-                        "Applied Role",
-                        "Source",
-                        "Final Status",
-                        "Closure Date",
-                        "Closed By",
-                        "Closing Remarks",
-                    ],
+                    ["Candidate Code", "Candidate Name", "Applied Role", "Source", "Final Status", "Closure Date", "Closed By", "Closing Remarks"],
                     archSnap.candidates.map(c => [
                         c.candidateCode,
                         c.candidateName,
                         c.appliedRole,
                         c.source,
                         c.currentStatus,
-                        formatDdMmYyyy(
-                            c.closure?.closureDate ||
-                                c.joining?.joiningDate ||
-                                c.updatedAt
-                        ),
+                        formatDdMmYyyy(c.closure?.closureDate || c.joining?.joiningDate || c.updatedAt),
                         c.closure?.closedBy || c.assignedHr,
                         c.closure?.closingRemarks || "",
                     ])
                 );
-                toast.success(
-                    `Exported ${archSnap.candidates.length} archived candidates to CSV`
-                );
+                toast.success(`Exported ${archSnap.candidates.length} archived candidates to CSV`);
             }
         }
-    }, [
-        activeTab,
-        search,
-        vacancies,
-        roleFilteredCandidates,
-        whatsappTemplates,
-        seatSummaryByVacancyId,
-        candidateCountByVacancy,
-    ]);
+    }, [activeTab, search, vacancies, roleFilteredCandidates, whatsappTemplates, seatSummaryByVacancyId, candidateCountByVacancy]);
 
     const primaryAction = useMemo(() => {
         if (!perms.isHr) return null;
@@ -1034,12 +777,7 @@ export default function RecruitmentPage() {
         for (const c of candidates) {
             if (!c.isClosed) activeCandidates += 1;
             if (c.currentStatus === "Joined") joinedCandidates += 1;
-            if (
-                !c.isClosed &&
-                (c.offer?.offerResponse === "Accepted" ||
-                    c.currentStatus === "Offer Released" ||
-                    c.currentStatus === "Selected")
-            ) {
+            if (!c.isClosed && (c.offer?.offerResponse === "Accepted" || c.currentStatus === "Offer Released" || c.currentStatus === "Selected")) {
                 pendingJoinings += 1;
             }
             for (const iv of c.interviews) {
@@ -1048,11 +786,7 @@ export default function RecruitmentPage() {
                 }
             }
             const latestCall = c.callLogs[c.callLogs.length - 1];
-            if (
-                !c.isClosed &&
-                latestCall?.outcome === "Call Back" &&
-                latestCall.callbackDate === today
-            ) {
+            if (!c.isClosed && latestCall?.outcome === "Call Back" && latestCall.callbackDate === today) {
                 todaysCalls += 1;
             }
         }
@@ -1071,9 +805,7 @@ export default function RecruitmentPage() {
         };
     }, [vacancies, candidates, referrals.length]);
 
-    const isDetailViewOpen =
-        (activeTab === "vacancies" && Boolean(selectedVacancy)) ||
-        (activeTab === "candidates" && Boolean(selectedCandidate));
+    const isDetailViewOpen = (activeTab === "vacancies" && Boolean(selectedVacancy)) || (activeTab === "candidates" && Boolean(selectedCandidate));
 
     return (
         <Card className="rec-module-card">
@@ -1081,9 +813,7 @@ export default function RecruitmentPage() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span>HRMS</span>
                     <span>&gt;</span>
-                    <span className="font-medium text-foreground">
-                        Recruitment
-                    </span>
+                    <span className="font-medium text-foreground">Recruitment</span>
                 </div>
                 <CardTitle>Recruitment Management</CardTitle>
                 <CardAction>
@@ -1106,12 +836,7 @@ export default function RecruitmentPage() {
             <CardContent className="space-y-4">
                 {error && (
                     <Alert variant="destructive">
-                        <AlertDescription>
-                            Unable to load recruitment data:{" "}
-                            {error instanceof Error
-                                ? error.message
-                                : "Request failed"}
-                        </AlertDescription>
+                        <AlertDescription>Unable to load recruitment data: {error instanceof Error ? error.message : "Request failed"}</AlertDescription>
                     </Alert>
                 )}
 
@@ -1122,86 +847,55 @@ export default function RecruitmentPage() {
                             onClick={() => handleTabChange("vacancies")}
                             className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
                         >
-                            <div className="text-xs text-muted-foreground">
-                                Active Vacancies
-                            </div>
-                            <div className="mt-0.5 text-xl font-bold tabular-nums">
-                                {summaryTotals.activeVacancies}
-                            </div>
+                            <div className="text-xs text-muted-foreground">Active Vacancies</div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">{summaryTotals.activeVacancies}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleTabChange("candidates")}
                             className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
                         >
-                            <div className="text-xs text-muted-foreground">
-                                Active Candidates
-                            </div>
-                            <div className="mt-0.5 text-xl font-bold tabular-nums">
-                                {summaryTotals.activeCandidates}
-                            </div>
+                            <div className="text-xs text-muted-foreground">Active Candidates</div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">{summaryTotals.activeCandidates}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleTabChange("todays-calls")}
                             className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
                         >
-                            <div className="text-xs text-muted-foreground">
-                                Today&apos;s Calls
-                            </div>
-                            <div className="mt-0.5 text-xl font-bold tabular-nums">
-                                {summaryTotals.todaysCalls}
-                            </div>
+                            <div className="text-xs text-muted-foreground">Today&apos;s Calls</div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">{summaryTotals.todaysCalls}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleTabChange("interviews")}
                             className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
                         >
-                            <div className="text-xs text-muted-foreground">
-                                Upcoming Interviews
-                            </div>
-                            <div className="mt-0.5 text-xl font-bold tabular-nums">
-                                {summaryTotals.upcomingInterviews}
-                            </div>
+                            <div className="text-xs text-muted-foreground">Upcoming Interviews</div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">{summaryTotals.upcomingInterviews}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => handleTabChange("candidates")}
                             className="rounded-md border bg-muted/20 p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
                         >
-                            <div className="text-xs text-muted-foreground">
-                                Pending Joinings
-                            </div>
-                            <div className="mt-0.5 text-xl font-bold tabular-nums">
-                                {summaryTotals.pendingJoinings}
-                            </div>
+                            <div className="text-xs text-muted-foreground">Pending Joinings</div>
+                            <div className="mt-0.5 text-xl font-bold tabular-nums">{summaryTotals.pendingJoinings}</div>
                         </button>
                     </div>
                 )}
 
-                <Tabs
-                    value={activeTab}
-                    onValueChange={handleTabChange}
-                    className="w-full"
-                >
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
                     <TabsList className="w-full justify-start overflow-x-auto">
                         {RECRUITMENT_TABS.map(tab => (
-                            <TabsTrigger
-                                key={tab.key}
-                                value={tab.key}
-                                className="data-[state=active]:shadow-sm"
-                            >
+                            <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-sm">
                                 {tab.label}
                             </TabsTrigger>
                         ))}
                     </TabsList>
 
                     {/* TAB 1: VACANCIES */}
-                    <TabsContent
-                        value="vacancies"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="vacancies" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "vacancies" &&
                             (selectedVacancy ? (
                                 <VacancyViewPage
@@ -1210,12 +904,8 @@ export default function RecruitmentPage() {
                                     canManage={perms.canManageVacancies}
                                     onBack={handleClearSelectedVacancy}
                                     onOpenDrawer={setVacancyDrawer}
-                                    onAddCandidateForVacancy={
-                                        handleAddCandidateForVacancy
-                                    }
-                                    onNavigateToCandidatesWithFilter={
-                                        handleNavigateToCandidatesWithFilter
-                                    }
+                                    onAddCandidateForVacancy={handleAddCandidateForVacancy}
+                                    onNavigateToCandidatesWithFilter={handleNavigateToCandidatesWithFilter}
                                     onAddNote={handleAddVacancyNote}
                                 />
                             ) : (
@@ -1228,9 +918,7 @@ export default function RecruitmentPage() {
                                     onSearchChange={setSearch}
                                     onSelectVacancy={setSelectedVacancyId}
                                     onOpenDrawer={setVacancyDrawer}
-                                    onAddCandidateForVacancy={
-                                        handleAddCandidateForVacancy
-                                    }
+                                    onAddCandidateForVacancy={handleAddCandidateForVacancy}
                                     onDeleteVacancy={v =>
                                         setDeleteTarget({
                                             type: "vacancy",
@@ -1238,18 +926,13 @@ export default function RecruitmentPage() {
                                             label: `${v.vacancyCode} (${v.position})`,
                                         })
                                     }
-                                    onFilteredRowsChange={
-                                        handleFilteredVacanciesChange
-                                    }
+                                    onFilteredRowsChange={handleFilteredVacanciesChange}
                                 />
                             ))}
                     </TabsContent>
 
                     {/* TAB 2: CANDIDATES */}
-                    <TabsContent
-                        value="candidates"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="candidates" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "candidates" &&
                             (selectedCandidate ? (
                                 <CandidateDetailPage
@@ -1275,9 +958,7 @@ export default function RecruitmentPage() {
                                     onSearchChange={setSearch}
                                     initialVacancyFilterId={filterVacancyId}
                                     initialStageFilter={filterStage}
-                                    onClearExternalFilters={
-                                        handleClearExternalCandidateFilters
-                                    }
+                                    onClearExternalFilters={handleClearExternalCandidateFilters}
                                     onSelectCandidate={setSelectedCandidateId}
                                     onOpenStepper={setCandidateStepperDrawer}
                                     onSendWhatsApp={handleSendCandidateWhatsApp}
@@ -1289,18 +970,13 @@ export default function RecruitmentPage() {
                                         })
                                     }
                                     onStageAction={handleStageActionFromRowMenu}
-                                    onFilteredRowsChange={
-                                        handleFilteredCandidatesChange
-                                    }
+                                    onFilteredRowsChange={handleFilteredCandidatesChange}
                                 />
                             ))}
                     </TabsContent>
 
                     {/* TAB 3: TODAY'S CALLS */}
-                    <TabsContent
-                        value="todays-calls"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="todays-calls" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "todays-calls" && (
                             <TodaysCallsTab
                                 candidates={roleFilteredCandidates}
@@ -1308,9 +984,7 @@ export default function RecruitmentPage() {
                                 canManage={perms.canManageCandidates}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
-                                }
+                                onSelectCandidate={handleNavigateToCandidateDetail}
                                 onLogCall={handleLogCallFromQueue}
                                 onSendWhatsApp={handleSendCandidateWhatsApp}
                                 onRescheduleCall={handleRescheduleCallFromQueue}
@@ -1320,10 +994,7 @@ export default function RecruitmentPage() {
                     </TabsContent>
 
                     {/* TAB 4: INTERVIEWS */}
-                    <TabsContent
-                        value="interviews"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="interviews" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "interviews" && (
                             <InterviewsTab
                                 candidates={roleFilteredCandidates}
@@ -1331,24 +1002,15 @@ export default function RecruitmentPage() {
                                 activeRole={activeRole}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
-                                }
-                                onOpenInterviewDrawer={
-                                    handleOpenInterviewRoundDrawer
-                                }
-                                onFilteredRowsChange={
-                                    handleFilteredInterviewsChange
-                                }
+                                onSelectCandidate={handleNavigateToCandidateDetail}
+                                onOpenInterviewDrawer={handleOpenInterviewRoundDrawer}
+                                onFilteredRowsChange={handleFilteredInterviewsChange}
                             />
                         )}
                     </TabsContent>
 
                     {/* TAB 5: REFERRALS */}
-                    <TabsContent
-                        value="referrals"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="referrals" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "referrals" && (
                             <ReferralsTab
                                 referrals={referrals}
@@ -1357,40 +1019,28 @@ export default function RecruitmentPage() {
                                 canManage={perms.canManageReferrals}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
-                                }
+                                onSelectCandidate={handleNavigateToCandidateDetail}
                                 onUpdatePayout={handleUpdateReferralPayout}
-                                onFilteredRowsChange={
-                                    handleFilteredReferralsChange
-                                }
+                                onFilteredRowsChange={handleFilteredReferralsChange}
                             />
                         )}
                     </TabsContent>
 
                     {/* TAB 6: WHATSAPP TEMPLATES */}
-                    <TabsContent
-                        value="whatsapp-templates"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="whatsapp-templates" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "whatsapp-templates" && (
                             <WhatsAppTemplatesTab
                                 templates={whatsappTemplates}
                                 loading={isLoading}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onFilteredRowsChange={
-                                    handleFilteredTemplatesChange
-                                }
+                                onFilteredRowsChange={handleFilteredTemplatesChange}
                             />
                         )}
                     </TabsContent>
 
                     {/* TAB 7: REFERENCE */}
-                    <TabsContent
-                        value="reference"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="reference" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "reference" && (
                             <ReferenceTab
                                 locations={SAMPLE_LOCATIONS}
@@ -1400,18 +1050,13 @@ export default function RecruitmentPage() {
                                 loading={isLoading}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onExportSnapshotChange={
-                                    handleReferenceExportSnapshotChange
-                                }
+                                onExportSnapshotChange={handleReferenceExportSnapshotChange}
                             />
                         )}
                     </TabsContent>
 
                     {/* TAB 8: FILLED ARCHIVE */}
-                    <TabsContent
-                        value="filled-archive"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
+                    <TabsContent value="filled-archive" className="mt-3 data-[state=inactive]:hidden">
                         {activeTab === "filled-archive" && (
                             <FilledArchiveTab
                                 vacancies={vacancies}
@@ -1421,13 +1066,9 @@ export default function RecruitmentPage() {
                                 search={search}
                                 onSearchChange={setSearch}
                                 onSelectVacancy={handleNavigateToVacancyDetail}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
-                                }
+                                onSelectCandidate={handleNavigateToCandidateDetail}
                                 onReopenCandidate={handleReopenCandidate}
-                                onExportSnapshotChange={
-                                    handleArchiveExportSnapshotChange
-                                }
+                                onExportSnapshotChange={handleArchiveExportSnapshotChange}
                             />
                         )}
                     </TabsContent>
@@ -1470,19 +1111,12 @@ export default function RecruitmentPage() {
                     onOpenNextStage={setCandidateStageDrawer}
                 />
 
-                <AlertDialog
-                    open={Boolean(deleteTarget)}
-                    onOpenChange={open => !open && setDeleteTarget(null)}
-                >
+                <AlertDialog open={Boolean(deleteTarget)} onOpenChange={open => !open && setDeleteTarget(null)}>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>
-                                Delete {deleteTarget?.type === "vacancy" ? "vacancy" : "candidate"}?
-                            </AlertDialogTitle>
+                            <AlertDialogTitle>Delete {deleteTarget?.type === "vacancy" ? "vacancy" : "candidate"}?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Are you sure you want to permanently delete{" "}
-                                <strong>{deleteTarget?.label}</strong>? This action cannot be
-                                undone.
+                                Are you sure you want to permanently delete <strong>{deleteTarget?.label}</strong>? This action cannot be undone.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

@@ -17,9 +17,9 @@ type SelectFieldProps<TFieldValues extends FieldValues, TName extends FieldPath<
     options: Array<SelectOption | { value: string; label: string }>;
     placeholder: string;
     disabled?: boolean;
-    valueType?: 'auto' | 'string' | 'number';
+    valueType?: "auto" | "string" | "number";
     /** Where an option's `description` renders. Defaults to inline on the right. */
-    descriptionPlacement?: 'inline' | 'below';
+    descriptionPlacement?: "inline" | "below";
 };
 
 export function SelectField<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>({
@@ -29,8 +29,8 @@ export function SelectField<TFieldValues extends FieldValues, TName extends Fiel
     options,
     placeholder,
     disabled,
-    valueType = 'auto',
-    descriptionPlacement = 'inline',
+    valueType = "auto",
+    descriptionPlacement = "inline",
 }: SelectFieldProps<TFieldValues, TName>) {
     const indicators = React.useContext(AiIndicatorsContext);
     const indicator = indicators?.[name as string];
@@ -44,10 +44,10 @@ export function SelectField<TFieldValues extends FieldValues, TName extends Fiel
                     onChange={v => {
                         if (v === "") {
                             field.onChange(undefined);
-                        } else if (valueType === 'number') {
+                        } else if (valueType === "number") {
                             const numValue = Number(v);
                             field.onChange(isNaN(numValue) ? v : numValue);
-                        } else if (valueType === 'string') {
+                        } else if (valueType === "string") {
                             field.onChange(v);
                         } else {
                             // Preserve string values for enum types (like '0', '1', '2', '3')
@@ -82,7 +82,7 @@ export function Combobox({
     placeholder,
     disabled,
     aiIndicator,
-    descriptionPlacement = 'inline',
+    descriptionPlacement = "inline",
 }: {
     value: string;
     onChange: (v: string) => void;
@@ -90,7 +90,7 @@ export function Combobox({
     placeholder: string;
     disabled?: boolean;
     aiIndicator?: FieldIndicator | null;
-    descriptionPlacement?: 'inline' | 'below';
+    descriptionPlacement?: "inline" | "below";
 }) {
     const [open, setOpen] = React.useState(false);
     const [query, setQuery] = React.useState("");
@@ -151,7 +151,7 @@ export function Combobox({
                             aiIndicator.suggestedValue !== undefined &&
                             aiIndicator.suggestedValue !== null &&
                             (String(o.id).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase() ||
-                             String(o.name).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase())
+                                String(o.name).trim().toLowerCase() === String(aiIndicator.suggestedValue).trim().toLowerCase())
                         );
 
                         return (
@@ -189,9 +189,7 @@ export function Combobox({
                                 </div>
 
                                 {descriptionPlacement === "inline" && o.description && (
-                                    <span className="shrink-0 max-w-[45%] truncate text-xs text-muted-foreground">
-                                        {o.description}
-                                    </span>
+                                    <span className="shrink-0 max-w-[45%] truncate text-xs text-muted-foreground">{o.description}</span>
                                 )}
 
                                 {isAiSuggested && (

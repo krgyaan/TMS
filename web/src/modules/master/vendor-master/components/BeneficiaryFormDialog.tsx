@@ -36,10 +36,12 @@ export function BeneficiaryFormDialog({
     });
 
     const { data: users = [] } = useUsers();
-    const userOptions = users.filter((user) => user.isActive).map((user) => ({
-        value: String(user.id),
-        label: `${user.name} (${user.email})`,
-    }));
+    const userOptions = users
+        .filter(user => user.isActive)
+        .map(user => ({
+            value: String(user.id),
+            label: `${user.name} (${user.email})`,
+        }));
 
     useEffect(() => {
         if (open) {
@@ -55,7 +57,7 @@ export function BeneficiaryFormDialog({
     }, [open, initialValues]);
 
     const handleChange = (field: keyof BeneficiaryFormValues, value: string) => {
-        setForm((prev) => ({ ...prev, [field]: value }));
+        setForm(prev => ({ ...prev, [field]: value }));
     };
 
     const handleSubmit = () => {
@@ -83,32 +85,22 @@ export function BeneficiaryFormDialog({
                             Beneficiary Name
                             <span className="text-destructive">*</span>
                         </Label>
-                        <Input
-                            value={form.name}
-                            onChange={(e) => handleChange("name", e.target.value)}
-                            placeholder="Enter beneficiary name"
-                        />
+                        <Input value={form.name} onChange={e => handleChange("name", e.target.value)} placeholder="Enter beneficiary name" />
                     </div>
 
                     <div className="space-y-2">
                         <Label>Select employee (for imprest credits)</Label>
                         <Combobox
                             value={form.userId != null ? String(form.userId) : ""}
-                            onChange={(value) =>
-                                setForm((prev) => ({ ...prev, userId: value === "" ? null : Number(value) }))
-                            }
-                            options={[{ id: "", name: "None" }, ...userOptions.map((o) => ({ id: o.value, name: o.label }))]}
+                            onChange={value => setForm(prev => ({ ...prev, userId: value === "" ? null : Number(value) }))}
+                            options={[{ id: "", name: "None" }, ...userOptions.map(o => ({ id: o.value, name: o.label }))]}
                             placeholder="Select employee"
                         />
                     </div>
 
                     <div className="space-y-2">
                         <Label>Account Number</Label>
-                        <Input
-                            value={form.accountNumber}
-                            onChange={(e) => handleChange("accountNumber", e.target.value)}
-                            placeholder="Enter bank account number"
-                        />
+                        <Input value={form.accountNumber} onChange={e => handleChange("accountNumber", e.target.value)} placeholder="Enter bank account number" />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -116,7 +108,7 @@ export function BeneficiaryFormDialog({
                             <Label>IFSC Code</Label>
                             <Input
                                 value={form.ifsc}
-                                onChange={(e) => handleChange("ifsc", e.target.value.toUpperCase())}
+                                onChange={e => handleChange("ifsc", e.target.value.toUpperCase())}
                                 placeholder="SBIN0000000"
                                 className="font-mono"
                                 maxLength={11}
@@ -127,11 +119,7 @@ export function BeneficiaryFormDialog({
                                 <Landmark className="h-3.5 w-3.5 text-muted-foreground" />
                                 Bank Name
                             </Label>
-                            <Input
-                                value={form.bankName}
-                                onChange={(e) => handleChange("bankName", e.target.value)}
-                                placeholder="Enter bank name"
-                            />
+                            <Input value={form.bankName} onChange={e => handleChange("bankName", e.target.value)} placeholder="Enter bank name" />
                         </div>
                     </div>
                 </div>
@@ -140,12 +128,7 @@ export function BeneficiaryFormDialog({
                     <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={handleSubmit}
-                        disabled={!isFormValid || isLoading}
-                        className="min-w-[100px]"
-                    >
+                    <Button type="button" onClick={handleSubmit} disabled={!isFormValid || isLoading} className="min-w-[100px]">
                         {isLoading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

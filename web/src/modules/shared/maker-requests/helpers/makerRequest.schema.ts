@@ -6,7 +6,10 @@ export const makerRequestFormSchema = z
         selectedHeading: z.string().default(""),
         categoryId: z.string().default(""),
 
-        amount: z.number().nullable().refine(v => v !== null && v >= 0, "Amount must be >= 0"),
+        amount: z
+            .number()
+            .nullable()
+            .refine(v => v !== null && v >= 0, "Amount must be >= 0"),
 
         paymentMode: z.enum(["BANK_TRANSFER", "PORTAL"]).default("BANK_TRANSFER"),
 

@@ -37,15 +37,8 @@ export function useSendVendorCopy() {
 export function useSendVendorPayment() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({
-            docType,
-            id,
-            body,
-        }: {
-            docType: VendorDocType;
-            id: number;
-            body: { paymentRequestId: number; emails: string[]; numbers: string[] };
-        }) => vendorDispatchApi.sendPaymentDetails(docType, id, body),
+        mutationFn: ({ docType, id, body }: { docType: VendorDocType; id: number; body: { paymentRequestId: number; emails: string[]; numbers: string[] } }) =>
+            vendorDispatchApi.sendPaymentDetails(docType, id, body),
         onSettled: (_data, _error, { docType, id }) => invalidateDocument(queryClient, docType, id),
     });
 }

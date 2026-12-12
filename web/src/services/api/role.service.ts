@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { Role, CreateRoleDto, UpdateRoleDto, Permission } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { Role, CreateRoleDto, UpdateRoleDto, Permission } from "@/types/api.types";
 
 class RolesService extends BaseApiService {
     constructor() {
-        super('/roles');
+        super("/roles");
     }
 
     async getAll(): Promise<Role[]> {
-        return this.get<Role[]>('');
+        return this.get<Role[]>("");
     }
 
     async getById(id: number): Promise<Role> {
@@ -15,7 +15,7 @@ class RolesService extends BaseApiService {
     }
 
     async create(data: CreateRoleDto): Promise<Role> {
-        return this.post<Role>('', data);
+        return this.post<Role>("", data);
     }
 
     async update(id: number, data: UpdateRoleDto): Promise<Role> {

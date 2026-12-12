@@ -36,9 +36,6 @@ export function useCreateDirectInsurance() {
 
 export function useHasWCInsurance(projectId: number, insuranceRequired: boolean = true) {
     const { data: policies, isLoading } = useProjectInsurancePolicies(projectId);
-    const hasWC = useMemo(
-        () => !insuranceRequired || (policies ?? []).some(p => p.insuranceType === "WC" && p.status !== "Expired"),
-        [policies, insuranceRequired]
-    );
+    const hasWC = useMemo(() => !insuranceRequired || (policies ?? []).some(p => p.insuranceType === "WC" && p.status !== "Expired"), [policies, insuranceRequired]);
     return { hasWC, isLoading };
 }

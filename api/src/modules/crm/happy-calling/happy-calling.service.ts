@@ -1,17 +1,17 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, desc, asc, and, or, ilike, sql, isNotNull, type SQL } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { happyCalling } from '@db/schemas/crm/happy-calling.schema';
-import { leadFollowups } from '@db/schemas/crm/lead-followups.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import type { CreateHappyCallingDto, UpdateHappyCallingDto } from './dto/happy-calling.dto';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, desc, asc, and, or, ilike, sql, isNotNull, type SQL } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { happyCalling } from "@db/schemas/crm/happy-calling.schema";
+import { leadFollowups } from "@db/schemas/crm/lead-followups.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import type { CreateHappyCallingDto, UpdateHappyCallingDto } from "./dto/happy-calling.dto";
 
 export type HappyCallingListFilters = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     priority?: string;
 };
@@ -28,44 +28,44 @@ export class HappyCallingService {
                 lastFollowupDate: leadFollowups.createdAt,
             })
             .from(leadFollowups)
-            .where(and(eq(leadFollowups.sourceType, 'happy_calling'), isNotNull(leadFollowups.happyCallingId)))
+            .where(and(eq(leadFollowups.sourceType, "happy_calling"), isNotNull(leadFollowups.happyCallingId)))
             .orderBy(leadFollowups.happyCallingId, desc(leadFollowups.createdAt), desc(leadFollowups.id))
-            .as('latest_happy_followup');
+            .as("latest_happy_followup");
     }
 
     async findAll(filters?: HappyCallingListFilters) {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
-        const sortBy = filters?.sortBy ?? 'createdAt';
+        const sortOrder = filters?.sortOrder ?? "desc";
+        const sortBy = filters?.sortBy ?? "createdAt";
         const search = filters?.search?.trim();
 
         const latestFollowupSubquery = this.getLatestFollowupSubquery();
 
         const orderColumn =
-            sortBy === 'name'
+            sortBy === "name"
                 ? happyCalling.name
-                : sortBy === 'organization'
+                : sortBy === "organization"
                   ? happyCalling.organization
-                  : sortBy === 'designation'
+                  : sortBy === "designation"
                     ? happyCalling.designation
-                    : sortBy === 'email'
+                    : sortBy === "email"
                       ? happyCalling.email
-                      : sortBy === 'phone'
-                          ? happyCalling.phone
-: sortBy === 'status'
-                  ? happyCalling.status
-                  : sortBy === 'leadPriority'
-                    ? happyCalling.leadPriority
-                    : sortBy === 'broadcast'
-                        ? happyCalling.broadcast
-                        : sortBy === 'nextFollowupDate'
-                          ? latestFollowupSubquery.nextFollowupDate
-                          : sortBy === 'lastFollowupDate'
-                            ? latestFollowupSubquery.lastFollowupDate
-                            : happyCalling.createdAt;
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+                      : sortBy === "phone"
+                        ? happyCalling.phone
+                        : sortBy === "status"
+                          ? happyCalling.status
+                          : sortBy === "leadPriority"
+                            ? happyCalling.leadPriority
+                            : sortBy === "broadcast"
+                              ? happyCalling.broadcast
+                              : sortBy === "nextFollowupDate"
+                                ? latestFollowupSubquery.nextFollowupDate
+                                : sortBy === "lastFollowupDate"
+                                  ? latestFollowupSubquery.lastFollowupDate
+                                  : happyCalling.createdAt;
+        const orderFn = sortOrder === "desc" ? desc : asc;
 
         const conditions: (SQL | undefined)[] = [];
         if (search) {
@@ -75,8 +75,8 @@ export class HappyCallingService {
                     ilike(happyCalling.name, `%${search}%`),
                     ilike(happyCalling.designation, `%${search}%`),
                     ilike(happyCalling.email, `%${search}%`),
-                    ilike(happyCalling.phone, `%${search}%`),
-                ),
+                    ilike(happyCalling.phone, `%${search}%`)
+                )
             );
         }
         if (filters?.priority) {
@@ -101,7 +101,7 @@ export class HappyCallingService {
                 .offset(offset),
         ]);
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             ...row.happy_calling,
             createdByName: row.users?.name ?? null,
             nextFollowupDate: row.latest_happy_followup?.nextFollowupDate ?? null,
@@ -152,7 +152,7 @@ export class HappyCallingService {
                 email: data.email ?? null,
                 phone: data.phone ?? null,
                 status: data.status ?? null,
-                leadPriority: data.leadPriority ?? 'Cold',
+                leadPriority: data.leadPriority ?? "Cold",
                 broadcast: data.broadcast,
                 details: data.details ?? null,
                 createdBy: userId ?? null,
@@ -163,11 +163,7 @@ export class HappyCallingService {
     }
 
     async update(id: number, data: UpdateHappyCallingDto) {
-        const [existing] = await this.db
-            .select()
-            .from(happyCalling)
-            .where(eq(happyCalling.id, id))
-            .limit(1);
+        const [existing] = await this.db.select().from(happyCalling).where(eq(happyCalling.id, id)).limit(1);
 
         if (!existing) {
             throw new NotFoundException(`Happy calling entry with ID ${id} not found`);
@@ -186,19 +182,13 @@ export class HappyCallingService {
         if (data.broadcast !== undefined) updateValues.broadcast = data.broadcast;
         if (data.details !== undefined) updateValues.details = data.details;
 
-        await this.db
-            .update(happyCalling)
-            .set(updateValues)
-            .where(eq(happyCalling.id, id));
+        await this.db.update(happyCalling).set(updateValues).where(eq(happyCalling.id, id));
 
         return this.findById(id);
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(happyCalling)
-            .where(eq(happyCalling.id, id))
-            .returning();
+        const [row] = await this.db.delete(happyCalling).where(eq(happyCalling.id, id)).returning();
 
         if (!row) {
             throw new NotFoundException(`Happy calling entry with ID ${id} not found`);

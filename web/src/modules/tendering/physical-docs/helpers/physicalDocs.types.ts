@@ -1,8 +1,8 @@
-import { z } from 'zod';
-import { PhysicalDocsFormSchema } from './physicalDocs.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
-import { useMemo } from 'react';
-import { useDocumentsSubmitted } from '@/hooks/api/useDocumentsSubmitted';
+import { z } from "zod";
+import { PhysicalDocsFormSchema } from "./physicalDocs.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
+import { useMemo } from "react";
+import { useDocumentsSubmitted } from "@/hooks/api/useDocumentsSubmitted";
 
 // Form Values Type
 export type PhysicalDocsFormValues = z.infer<typeof PhysicalDocsFormSchema>;
@@ -118,8 +118,5 @@ export interface PhysicalDocsDashboardCounts {
 export const useDocumentSubmittedOptions = () => {
     const { data: documentSubmitted = [] } = useDocumentsSubmitted();
 
-    return useMemo(
-        () => documentSubmitted.map((d) => ({ value: String(d.id), label: d.name })),
-        [documentSubmitted]
-    );
+    return useMemo(() => documentSubmitted.map(d => ({ value: String(d.id), label: d.name })), [documentSubmitted]);
 };

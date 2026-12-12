@@ -1,21 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PaginatedResult } from '@/types/api.types';
-import { toast } from 'sonner';
-import { handleQueryError } from '@/lib/react-query';
-import type { CreateRequestExtensionDto, RequestExtensionListParams, RequestExtensionListRow, RequestExtensionResponse, UpdateRequestExtensionDto } from '@/modules/tendering/request-extension/helpers/requestExtension.types';
-import { requestExtensionService } from '@/services/api/request-extension.service';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PaginatedResult } from "@/types/api.types";
+import { toast } from "sonner";
+import { handleQueryError } from "@/lib/react-query";
+import type {
+    CreateRequestExtensionDto,
+    RequestExtensionListParams,
+    RequestExtensionListRow,
+    RequestExtensionResponse,
+    UpdateRequestExtensionDto,
+} from "@/modules/tendering/request-extension/helpers/requestExtension.types";
+import { requestExtensionService } from "@/services/api/request-extension.service";
 
 export const requestExtensionKey = {
-    all: ['request-extension'] as const,
-    lists: () => [...requestExtensionKey.all, 'list'] as const,
+    all: ["request-extension"] as const,
+    lists: () => [...requestExtensionKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...requestExtensionKey.lists(), { filters }] as const,
-    detail: (id: number) => [...requestExtensionKey.all, 'detail', id] as const,
-    byTender: (tenderId: number) => [...requestExtensionKey.all, 'by-tender', tenderId] as const,
+    detail: (id: number) => [...requestExtensionKey.all, "detail", id] as const,
+    byTender: (tenderId: number) => [...requestExtensionKey.all, "by-tender", tenderId] as const,
 };
 
 export const useRequestExtensions = (
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const params: RequestExtensionListParams = {
         page: pagination.page,
@@ -34,8 +40,8 @@ export const useRequestExtensions = (
             sortOrder: sort?.sortOrder,
         }),
         queryFn: () => requestExtensionService.getAll(params),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -73,9 +79,9 @@ export const useCreateRequestExtension = () => {
         mutationFn: (data: CreateRequestExtensionDto) => requestExtensionService.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: requestExtensionKey.lists() });
-            toast.success('Request Extension created successfully');
+            toast.success("Request Extension created successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -85,14 +91,13 @@ export const useUpdateRequestExtension = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: Omit<UpdateRequestExtensionDto, 'id'> }) =>
-            requestExtensionService.update(id, data),
-        onSuccess: (data) => {
+        mutationFn: ({ id, data }: { id: number; data: Omit<UpdateRequestExtensionDto, "id"> }) => requestExtensionService.update(id, data),
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: requestExtensionKey.lists() });
             queryClient.invalidateQueries({ queryKey: requestExtensionKey.detail(data.id) });
-            toast.success('Request Extension updated successfully');
+            toast.success("Request Extension updated successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });
@@ -105,9 +110,9 @@ export const useDeleteRequestExtension = () => {
         mutationFn: (id: number) => requestExtensionService.remove(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: requestExtensionKey.lists() });
-            toast.success('Request Extension deleted successfully');
+            toast.success("Request Extension deleted successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

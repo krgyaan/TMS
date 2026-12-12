@@ -27,7 +27,7 @@ export default function PhysicalDocsShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["physical-docs"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -35,23 +35,34 @@ export default function PhysicalDocsShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map((s) => s.id))), [tenderSteps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map(s => s.id))), [tenderSteps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
     const renderSectionContent = (stepId: string) => {
         if (!tenderId) return null;
         switch (stepId) {
-            case "tender-details":   return <TenderDetailsSection tenderId={tenderId} />;
-            case "physical-docs":    return <PhysicalDocsSection tenderId={tenderId} />;
-            case "rfq":              return <RfqSection tenderId={tenderId} />;
-            case "emd-fees":         return <EmdTenderFeeSection tenderId={tenderId} />;
-            case "checklist":        return <DocumentChecklistSection tenderId={tenderId} />;
-            case "costing":          return <CostingSheetSection tenderId={tenderId} />;
-            case "bid":              return <BidSubmissionSection tenderId={tenderId} />;
-            case "tq-management":    return <TqTenderSection tenderId={tenderId} />;
-            case "ra-management":    return <RaSection tenderId={tenderId} />;
-            case "result":           return <TenderResultSection tenderId={tenderId} />;
-            default: return null;
+            case "tender-details":
+                return <TenderDetailsSection tenderId={tenderId} />;
+            case "physical-docs":
+                return <PhysicalDocsSection tenderId={tenderId} />;
+            case "rfq":
+                return <RfqSection tenderId={tenderId} />;
+            case "emd-fees":
+                return <EmdTenderFeeSection tenderId={tenderId} />;
+            case "checklist":
+                return <DocumentChecklistSection tenderId={tenderId} />;
+            case "costing":
+                return <CostingSheetSection tenderId={tenderId} />;
+            case "bid":
+                return <BidSubmissionSection tenderId={tenderId} />;
+            case "tq-management":
+                return <TqTenderSection tenderId={tenderId} />;
+            case "ra-management":
+                return <RaSection tenderId={tenderId} />;
+            case "result":
+                return <TenderResultSection tenderId={tenderId} />;
+            default:
+                return null;
         }
     };
 
@@ -77,8 +88,11 @@ export default function PhysicalDocsShowPage() {
     }
 
     return (
-        <TenderStepsPageLayout tenderId={tenderId}
-            steps={tenderSteps.filter(s => ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id))}
+        <TenderStepsPageLayout
+            tenderId={tenderId}
+            steps={tenderSteps.filter(s =>
+                ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id)
+            )}
             expandedSections={expandedSections}
             onToggleSection={toggleSection}
             onExpandAll={expandAll}

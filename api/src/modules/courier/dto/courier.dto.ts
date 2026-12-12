@@ -49,8 +49,16 @@ export type UpdateCourierInput = z.infer<typeof UpdateCourierSchema>;
  * Dispatch courier payload
  */
 export const CreateDispatchSchema = z.object({
-    courierProvider: z.string().min(1, "Courier provider is required").max(255).transform(v => v.trim()),
-    docketNo: z.string().min(1, "Docket number is required").max(255).transform(v => v.trim()),
+    courierProvider: z
+        .string()
+        .min(1, "Courier provider is required")
+        .max(255)
+        .transform(v => v.trim()),
+    docketNo: z
+        .string()
+        .min(1, "Docket number is required")
+        .max(255)
+        .transform(v => v.trim()),
     pickupDate: z.coerce.date(),
     docketSlip: z.string().optional(),
 });

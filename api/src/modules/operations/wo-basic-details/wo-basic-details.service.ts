@@ -1,25 +1,46 @@
-import { items, locations, organizations, projects, teams, tenderClients, tenderCostingDetails, tenderCostingSheets, tenderInformation, tenderInfos, tenderResults } from '@/db/schemas';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { CashFlowService } from '@/modules/operations/cash-flows/cash-flow.service';
-import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
-import { PaymentRequestService } from '@/modules/operations/payment-requests/payment-request.service';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { woBasicDetails, woContacts, woDetails, woOrderRevisions } from '@db/schemas/operations';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import type { AssignOeDto, BatchCreateWoBasicDetailDto, BulkAssignOeDto, CreateWoBasicDetailDto, RemoveOeAssignmentDto, ReviseOrderDto, UpdateWoBasicDetailDto, WoBasicDetailsQueryDto } from './dto/wo-basic-details.dto';
-import { computeGemChargesBreakdown, gemBreakdownToDbColumns } from './helpers/gem-charges.helper';
+import {
+    items,
+    locations,
+    organizations,
+    projects,
+    teams,
+    tenderClients,
+    tenderCostingDetails,
+    tenderCostingSheets,
+    tenderInformation,
+    tenderInfos,
+    tenderResults,
+} from "@/db/schemas";
+import { AppLogger } from "@/logger/app-logger.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
+import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import { PaymentRequestService } from "@/modules/operations/payment-requests/payment-request.service";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { woBasicDetails, woContacts, woDetails, woOrderRevisions } from "@db/schemas/operations";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type {
+    AssignOeDto,
+    BatchCreateWoBasicDetailDto,
+    BulkAssignOeDto,
+    CreateWoBasicDetailDto,
+    RemoveOeAssignmentDto,
+    ReviseOrderDto,
+    UpdateWoBasicDetailDto,
+    WoBasicDetailsQueryDto,
+} from "./dto/wo-basic-details.dto";
+import { computeGemChargesBreakdown, gemBreakdownToDbColumns } from "./helpers/gem-charges.helper";
 const GEM_WEBSITE_ID = 5;
 
-const oeFirstUser = alias(users, 'oeFirstUser');
-const oeSiteVisitUser = alias(users, 'oeSiteVisitUser');
-const oeDocsPrepUser = alias(users, 'oeDocsPrepUser');
+const oeFirstUser = alias(users, "oeFirstUser");
+const oeSiteVisitUser = alias(users, "oeSiteVisitUser");
+const oeDocsPrepUser = alias(users, "oeDocsPrepUser");
 
 export type WoBasicDetailRow = typeof woBasicDetails.$inferSelect;
 
@@ -33,7 +54,7 @@ export class WoBasicDetailsService {
         private readonly tenderStatusHistoryService: TenderStatusHistoryService,
         private readonly paymentRequestService: PaymentRequestService,
         private readonly cashFlowService: CashFlowService,
-        private readonly operationNotifications: OperationNotificationService,
+        private readonly operationNotifications: OperationNotificationService
     ) {
         this.logger = this.appLogger.withContext(WoBasicDetailsService.name);
     }
@@ -55,9 +76,9 @@ export class WoBasicDetailsService {
             enquiryId: data.enquiryId ?? null,
             woNumber: data.woNumber ?? null,
             woDate: data.woDate ?? null,
-            projectCode: data.projectCode ?? '',
+            projectCode: data.projectCode ?? "",
             projectName: data.projectName ?? null,
-            currentStage: data.currentStage ?? 'basic_details',
+            currentStage: data.currentStage ?? "basic_details",
             woValuePreGst: data.woValuePreGst ?? null,
             woValueGstAmt: data.woValueGstAmt ?? null,
             receiptPreGst: data.receiptPreGst ?? null,
@@ -82,7 +103,7 @@ export class WoBasicDetailsService {
             woDraft: data.woDraft ?? null,
             teChecklistConfirmed: data.teChecklistConfirmed ?? false,
             tmsDocuments: data.tmsDocuments ?? null,
-            orderType: data.orderType ?? 'single',
+            orderType: data.orderType ?? "single",
             orderSequence: data.orderSequence ?? 1,
             orderNature: data.orderNature ?? null,
             poReceivedStatus: data.poReceivedStatus ?? null,
@@ -253,12 +274,14 @@ export class WoBasicDetailsService {
             },
             tenderInfos: {
                 tenderName: tenderInfos.tenderName,
-            }
+            },
         };
     }
 
     private getBaseQueryBuilder() {
-        return this.db.select(this.getWoBaseSelect()).from(woBasicDetails)
+        return this.db
+            .select(this.getWoBaseSelect())
+            .from(woBasicDetails)
             .leftJoin(woDetails, eq(woDetails.woBasicDetailId, woBasicDetails.id))
             .leftJoin(oeFirstUser, eq(oeFirstUser.id, woBasicDetails.oeFirst))
             .leftJoin(oeSiteVisitUser, eq(oeSiteVisitUser.id, woBasicDetails.oeSiteVisit))
@@ -270,15 +293,15 @@ export class WoBasicDetailsService {
         const page = filters?.page ?? 1;
         const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 100);
         const offset = (page - 1) * limit;
-        const sortOrder = filters?.sortOrder ?? 'desc';
-        const sortBy = filters?.sortBy ?? 'createdAt';
+        const sortOrder = filters?.sortOrder ?? "desc";
+        const sortBy = filters?.sortBy ?? "createdAt";
         const search = filters?.search?.trim();
 
         // Resolve tab to backend filters
         const tab = filters?.tab;
         const currentStage = filters?.currentStage;
 
-        if (tab && !['basic_details', 'wo_details', 'completed'].includes(tab)) {
+        if (tab && !["basic_details", "wo_details", "completed"].includes(tab)) {
             throw new BadRequestException(`Invalid tab: ${tab}`);
         }
 
@@ -293,23 +316,17 @@ export class WoBasicDetailsService {
         if (currentStage) {
             conditions.push(eq(woBasicDetails.currentStage, currentStage));
         } else if (tab) {
-            if (tab === 'basic_details') {
+            if (tab === "basic_details") {
                 // Keep rows here until all seven WO Details steps are submitted.
                 conditions.push(
                     sql`${woBasicDetails.currentStage} is distinct from 'completed'`,
-                    or(
-                        isNull(woDetails.id),
-                        sql`${woDetails.status} is distinct from 'wo_details_filled'`,
-                    ),
+                    or(isNull(woDetails.id), sql`${woDetails.status} is distinct from 'wo_details_filled'`)
                 );
-            } else if (tab === 'completed') {
-                conditions.push(eq(woBasicDetails.currentStage, 'completed'));
-            } else if (tab === 'wo_details') {
+            } else if (tab === "completed") {
+                conditions.push(eq(woBasicDetails.currentStage, "completed"));
+            } else if (tab === "wo_details") {
                 // Only show rows whose 7-step WO Details form has been submitted.
-                conditions.push(
-                    sql`${woBasicDetails.currentStage} is distinct from 'completed'`,
-                    eq(woDetails.status, 'wo_details_filled'),
-                );
+                conditions.push(sql`${woBasicDetails.currentStage} is distinct from 'completed'`, eq(woDetails.status, "wo_details_filled"));
             }
         }
 
@@ -324,8 +341,8 @@ export class WoBasicDetailsService {
                     ilike(oeFirstUser.name, searchStr),
                     ilike(oeSiteVisitUser.name, searchStr),
                     ilike(oeDocsPrepUser.name, searchStr),
-                    ilike(tenderInfos.tenderName, searchStr),
-                ),
+                    ilike(tenderInfos.tenderName, searchStr)
+                )
             );
         }
 
@@ -350,38 +367,38 @@ export class WoBasicDetailsService {
         const total = Number(countResult?.count || 0);
 
         // 3. Determine sorting
-        const orderFn = sortOrder === 'desc' ? desc : asc;
+        const orderFn = sortOrder === "desc" ? desc : asc;
         let orderByClause: any;
 
         switch (sortBy) {
-            case 'woDate':
+            case "woDate":
                 orderByClause = orderFn(woBasicDetails.woDate);
                 break;
-            case 'woNumber':
+            case "woNumber":
                 orderByClause = orderFn(woBasicDetails.woNumber);
                 break;
-            case 'projectName':
+            case "projectName":
                 orderByClause = orderFn(woBasicDetails.projectName);
                 break;
-            case 'woValuePreGst':
+            case "woValuePreGst":
                 orderByClause = orderFn(woBasicDetails.woValuePreGst);
                 break;
-            case 'woValueGstAmt':
+            case "woValueGstAmt":
                 orderByClause = orderFn(woBasicDetails.woValueGstAmt);
                 break;
-            case 'grossMargin':
+            case "grossMargin":
                 orderByClause = orderFn(woBasicDetails.grossMargin);
                 break;
-            case 'oeFirstName':
+            case "oeFirstName":
                 orderByClause = orderFn(oeFirstUser.name);
                 break;
-            case 'oeSiteVisitName':
+            case "oeSiteVisitName":
                 orderByClause = orderFn(oeSiteVisitUser.name);
                 break;
-            case 'oeDocsPrepName':
+            case "oeDocsPrepName":
                 orderByClause = orderFn(oeDocsPrepUser.name);
                 break;
-            case 'currentStage':
+            case "currentStage":
                 orderByClause = orderFn(woBasicDetails.currentStage);
                 break;
             default:
@@ -389,23 +406,15 @@ export class WoBasicDetailsService {
         }
 
         // 4. Get Data
-        const rows = await this.getBaseQueryBuilder()
-            .where(whereClause)
-            .orderBy(orderByClause)
-            .limit(limit)
-            .offset(offset);
+        const rows = await this.getBaseQueryBuilder().where(whereClause).orderBy(orderByClause).limit(limit).offset(offset);
 
-        const data = rows.map((r) => this.mapJoinedRowToResponseList(r));
+        const data = rows.map(r => this.mapJoinedRowToResponseList(r));
 
         return wrapPaginatedResponse(data, total, page, limit);
     }
 
     async findById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(woBasicDetails).where(eq(woBasicDetails.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`WO Basic Detail with ID ${id} not found`);
@@ -425,11 +434,7 @@ export class WoBasicDetailsService {
      * amount as the pre-GST amount, which matches the old semantics.
      */
     private async getGemCharges(woBasicDetailId: number, row?: WoBasicDetailRow) {
-        const [project] = await this.db
-            .select({ id: projects.id })
-            .from(projects)
-            .where(eq(projects.woBasicDetailId, woBasicDetailId))
-            .limit(1);
+        const [project] = await this.db.select({ id: projects.id }).from(projects).where(eq(projects.woBasicDetailId, woBasicDetailId)).limit(1);
 
         if (!project) {
             return {
@@ -444,7 +449,7 @@ export class WoBasicDetailsService {
         }
 
         const requests = await this.paymentRequestService.getByProject(project.id);
-        const gemRequest: any = requests.find((r: any) => r.paymentAgainst === 'gem_charges') ?? null;
+        const gemRequest: any = requests.find((r: any) => r.paymentAgainst === "gem_charges") ?? null;
 
         const storedPreGst = row?.gemChargesPreGstAmount != null ? Number(row.gemChargesPreGstAmount) : null;
         const legacyPreGst = gemRequest?.amount != null ? Number(gemRequest.amount) : null;
@@ -464,28 +469,17 @@ export class WoBasicDetailsService {
     }
 
     async findByIdWithRelations(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(woBasicDetails).where(eq(woBasicDetails.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`WO Basic Detail with ID ${id} not found`);
         }
 
         // Fetch related contacts
-        const contacts = await this.db
-            .select()
-            .from(woContacts)
-            .where(eq(woContacts.woBasicDetailId, id));
+        const contacts = await this.db.select().from(woContacts).where(eq(woContacts.woBasicDetailId, id));
 
         // Fetch related WO details
-        const [woDetail] = await this.db
-            .select()
-            .from(woDetails)
-            .where(eq(woDetails.woBasicDetailId, id))
-            .limit(1);
+        const [woDetail] = await this.db.select().from(woDetails).where(eq(woDetails.woBasicDetailId, id)).limit(1);
 
         return {
             ...this.mapRowToResponse(row),
@@ -547,12 +541,12 @@ export class WoBasicDetailsService {
             }
         }
 
-        const orderType = data.orderType ?? 'single';
+        const orderType = data.orderType ?? "single";
 
         // Allocate the next sequence and insert atomically so concurrent creates
         // cannot reuse the same order number. max+1 (rather than count+1) also
         // avoids repeating a sequence after an earlier order was deleted.
-        const [row] = await this.db.transaction(async (tx) => {
+        const [row] = await this.db.transaction(async tx => {
             let existingOrders = 0;
 
             if (data.tenderId) {
@@ -571,21 +565,17 @@ export class WoBasicDetailsService {
                         .orderBy(desc(tenderResults.createdAt))
                         .limit(1);
 
-                    if ((latestResult?.status ?? '').trim().toLowerCase() !== 'won') {
-                        throw new BadRequestException(
-                            'A new order can only be added to a won tender.',
-                        );
+                    if ((latestResult?.status ?? "").trim().toLowerCase() !== "won") {
+                        throw new BadRequestException("A new order can only be added to a won tender.");
                     }
 
-                    if (orderType === 'single') {
-                        throw new BadRequestException(
-                            'This tender already has orders. Add the next order as Repeat or Multiple.',
-                        );
+                    if (orderType === "single") {
+                        throw new BadRequestException("This tender already has orders. Add the next order as Repeat or Multiple.");
                     }
                 }
             }
 
-            if (orderType !== 'single' && data.tenderId) {
+            if (orderType !== "single" && data.tenderId) {
                 const [{ maxSequence }] = await tx
                     .select({ maxSequence: sql<number | null>`max(${woBasicDetails.orderSequence})::int` })
                     .from(woBasicDetails)
@@ -597,10 +587,7 @@ export class WoBasicDetailsService {
                 insertValues.orderSequence = insertValues.orderSequence ?? 1;
             }
 
-            const [inserted] = await tx
-                .insert(woBasicDetails)
-                .values(insertValues)
-                .returning();
+            const [inserted] = await tx.insert(woBasicDetails).values(insertValues).returning();
 
             return [inserted] as const;
         });
@@ -608,24 +595,15 @@ export class WoBasicDetailsService {
         // Update tender status to 26 (Wo Basic detail filled) after successful creation
         if (data.tenderId && userId) {
             const newStatus = 26;
-            await this.db
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, data.tenderId));
+            await this.db.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
             // Track status change
-            await this.tenderStatusHistoryService.trackStatusChange(
-                data.tenderId,
-                newStatus,
-                userId,
-                prevStatus,
-                "WO Basic Details created"
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, userId, prevStatus, "WO Basic Details created");
         }
 
         // Send WhatsApp notification to the WORKORDER group (non-blocking)
         if (row) {
-            this.notifyWoBasicDetailsWhatsapp(row, 'created', { organizationId });
+            this.notifyWoBasicDetailsWhatsapp(row, "created", { organizationId });
         }
 
         // Create Project asynchronously (non-blocking)
@@ -635,8 +613,8 @@ export class WoBasicDetailsService {
     }
 
     async createBatch(data: BatchCreateWoBasicDetailDto, userId?: number) {
-        if (data.orderType === 'single' && data.orders.length !== 1) {
-            throw new BadRequestException('A single order must contain exactly one row.');
+        if (data.orderType === "single" && data.orders.length !== 1) {
+            throw new BadRequestException("A single order must contain exactly one row.");
         }
 
         let teamId: number | null = data.teamId ?? null;
@@ -667,7 +645,7 @@ export class WoBasicDetailsService {
             prevStatus = tender.status;
 
             if (!itemId) {
-                throw new BadRequestException('Cannot create projects: tender item is missing.');
+                throw new BadRequestException("Cannot create projects: tender item is missing.");
             }
 
             const [{ existingOrders }] = await this.db
@@ -683,27 +661,23 @@ export class WoBasicDetailsService {
                     .orderBy(desc(tenderResults.createdAt))
                     .limit(1);
 
-                if ((latestResult?.status ?? '').trim().toLowerCase() !== 'won') {
-                    throw new BadRequestException('A new order can only be added to a won tender.');
+                if ((latestResult?.status ?? "").trim().toLowerCase() !== "won") {
+                    throw new BadRequestException("A new order can only be added to a won tender.");
                 }
 
-                if (data.orderType === 'single') {
-                    throw new BadRequestException(
-                        'This tender already has orders. Add the next order as Repeat or Multiple.',
-                    );
+                if (data.orderType === "single") {
+                    throw new BadRequestException("This tender already has orders. Add the next order as Repeat or Multiple.");
                 }
             }
         }
 
         const teamName = await this.getTeamName(teamId);
 
-        const created = await this.db.transaction(async (tx) => {
+        const created = await this.db.transaction(async tx => {
             const [{ maxSequence }] = await tx
                 .select({ maxSequence: sql<number | null>`max(${woBasicDetails.orderSequence})::int` })
                 .from(woBasicDetails)
-                .where(data.tenderId
-                    ? eq(woBasicDetails.tenderId, data.tenderId)
-                    : sql`1 = 0`);
+                .where(data.tenderId ? eq(woBasicDetails.tenderId, data.tenderId) : sql`1 = 0`);
 
             const startSequence = (maxSequence ?? 0) + 1;
             const results: Array<{ basic: WoBasicDetailRow; projectId: number }> = [];
@@ -737,12 +711,8 @@ export class WoBasicDetailsService {
                     budgetFreight: order.budgetFreight,
                     budgetAdmin: order.budgetAdmin,
                     budgetBuybackSale: order.budgetBuybackSale,
-                    budgetGemCharges: order.requestGemCharges !== false && order.gemChargesAmount
-                        ? String(order.gemChargesAmount)
-                        : undefined,
-                    gemChargesAmount: order.requestGemCharges !== false
-                        ? order.gemChargesAmount
-                        : undefined,
+                    budgetGemCharges: order.requestGemCharges !== false && order.gemChargesAmount ? String(order.gemChargesAmount) : undefined,
+                    gemChargesAmount: order.requestGemCharges !== false ? order.gemChargesAmount : undefined,
                     gemChargesPortalLink: order.gemChargesPortalLink,
                     gemChargesInvoice: order.gemChargesInvoice,
                     tmsDocuments: data.tmsDocuments,
@@ -756,36 +726,41 @@ export class WoBasicDetailsService {
 
                 const [basic] = await tx.insert(woBasicDetails).values(insertValues).returning();
 
-                const [project] = await tx.insert(projects).values({
-                    teamName,
-                    organisationId: organizationId ?? null,
-                    itemId: itemId!,
-                    locationId: locationId ?? null,
-                    poNo: order.woNumber ?? null,
-                    projectCode: order.projectCode ?? null,
-                    projectName: order.projectName ?? null,
-                    poUpload: order.woDraft ?? null,
-                    poDate: this.parseDate(order.woDate),
-                    orderNature: order.orderNature ?? null,
-                    poReceivedStatus: order.poReceivedStatus ?? null,
-                    sapPoUpload: this.parseUploadArray(order.sapPoUpload),
-                    tenderId: data.tenderId ?? null,
-                    woBasicDetailId: basic.id,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                } as typeof projects.$inferInsert).returning();
+                const [project] = await tx
+                    .insert(projects)
+                    .values({
+                        teamName,
+                        organisationId: organizationId ?? null,
+                        itemId: itemId!,
+                        locationId: locationId ?? null,
+                        poNo: order.woNumber ?? null,
+                        projectCode: order.projectCode ?? null,
+                        projectName: order.projectName ?? null,
+                        poUpload: order.woDraft ?? null,
+                        poDate: this.parseDate(order.woDate),
+                        orderNature: order.orderNature ?? null,
+                        poReceivedStatus: order.poReceivedStatus ?? null,
+                        sapPoUpload: this.parseUploadArray(order.sapPoUpload),
+                        tenderId: data.tenderId ?? null,
+                        woBasicDetailId: basic.id,
+                        createdAt: new Date(),
+                        updatedAt: new Date(),
+                    } as typeof projects.$inferInsert)
+                    .returning();
 
                 if (order.contacts?.length) {
-                    await tx.insert(woContacts).values(order.contacts.map(contact => ({
-                        woBasicDetailId: basic.id,
-                        name: contact.name ?? null,
-                        designation: contact.designation ?? null,
-                        phone: (contact.phones?.[0] ?? contact.phone) ?? null,
-                        phones: (contact.phones ?? (contact.phone ? [contact.phone] : [])).filter(Boolean),
-                        email: contact.email ?? null,
-                        organization: contact.organization ?? null,
-                        departments: contact.departments ?? null,
-                    })));
+                    await tx.insert(woContacts).values(
+                        order.contacts.map(contact => ({
+                            woBasicDetailId: basic.id,
+                            name: contact.name ?? null,
+                            designation: contact.designation ?? null,
+                            phone: contact.phones?.[0] ?? contact.phone ?? null,
+                            phones: (contact.phones ?? (contact.phone ? [contact.phone] : [])).filter(Boolean),
+                            email: contact.email ?? null,
+                            organization: contact.organization ?? null,
+                            departments: contact.departments ?? null,
+                        }))
+                    );
                 }
 
                 results.push({ basic, projectId: project.id });
@@ -796,18 +771,9 @@ export class WoBasicDetailsService {
 
         if (data.tenderId && userId) {
             const newStatus = 26;
-            await this.db
-                .update(tenderInfos)
-                .set({ status: newStatus, updatedAt: new Date() })
-                .where(eq(tenderInfos.id, data.tenderId));
+            await this.db.update(tenderInfos).set({ status: newStatus, updatedAt: new Date() }).where(eq(tenderInfos.id, data.tenderId));
 
-            await this.tenderStatusHistoryService.trackStatusChange(
-                data.tenderId,
-                newStatus,
-                userId,
-                prevStatus,
-                'WO Basic Details batch created',
-            );
+            await this.tenderStatusHistoryService.trackStatusChange(data.tenderId, newStatus, userId, prevStatus, "WO Basic Details batch created");
         }
 
         // Side effects after the atomic DB commit.
@@ -823,14 +789,14 @@ export class WoBasicDetailsService {
                         gemChargesInvoice: order.gemChargesInvoice,
                     },
                     item.basic.id,
-                    userId,
+                    userId
                 );
             }
         }
 
         // Notify one WhatsApp message per created order.
         for (const item of created) {
-            this.notifyWoBasicDetailsWhatsapp(item.basic, 'created', { organizationId });
+            this.notifyWoBasicDetailsWhatsapp(item.basic, "created", { organizationId });
         }
 
         return created.map(({ basic, projectId }) => ({
@@ -841,8 +807,8 @@ export class WoBasicDetailsService {
 
     private notifyWoBasicDetailsWhatsapp(
         row: WoBasicDetailRow,
-        kind: 'created' | 'updated' | 'revised',
-        options?: { organizationId?: number | null; revisionNumber?: number; revisionNotes?: string | null },
+        kind: "created" | "updated" | "revised",
+        options?: { organizationId?: number | null; revisionNumber?: number; revisionNotes?: string | null }
     ): void {
         void (async () => {
             let organizationId = options?.organizationId ?? null;
@@ -870,18 +836,15 @@ export class WoBasicDetailsService {
                 organizationName = org?.name?.trim() || org?.acronym?.trim() || null;
             }
 
-            const actorId = kind === 'created' ? row.createdBy : row.updatedBy;
+            const actorId = kind === "created" ? row.createdBy : row.updatedBy;
             let actorName: string | null = null;
             let teamMemberName: string | null = null;
             const userIds = [actorId, teamMemberId].filter((v): v is number => v != null);
             if (userIds.length > 0) {
-                const userRows = await this.db
-                    .select({ id: users.id, name: users.name })
-                    .from(users)
-                    .where(inArray(users.id, userIds));
-                const nameById = new Map(userRows.map((u) => [u.id, u.name]));
-                actorName = actorId != null ? nameById.get(actorId) ?? null : null;
-                teamMemberName = teamMemberId != null ? nameById.get(teamMemberId) ?? null : null;
+                const userRows = await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds));
+                const nameById = new Map(userRows.map(u => [u.id, u.name]));
+                actorName = actorId != null ? (nameById.get(actorId) ?? null) : null;
+                teamMemberName = teamMemberId != null ? (nameById.get(teamMemberId) ?? null) : null;
             }
 
             const payload = {
@@ -895,13 +858,13 @@ export class WoBasicDetailsService {
             };
 
             switch (kind) {
-                case 'created':
+                case "created":
                     await this.operationNotifications.notifyWoBasicDetailsCreated(payload);
                     break;
-                case 'updated':
+                case "updated":
                     await this.operationNotifications.notifyWoBasicDetailsUpdated(payload);
                     break;
-                case 'revised':
+                case "revised":
                     await this.operationNotifications.notifyWoBasicDetailsRevised({
                         ...payload,
                         revisionNumber: options?.revisionNumber ?? 1,
@@ -910,9 +873,7 @@ export class WoBasicDetailsService {
                     break;
             }
         })().catch((error: unknown) => {
-            this.logger.error(
-                `Failed to send WO basic details WhatsApp notification for WO basic detail ${row.id}: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            this.logger.error(`Failed to send WO basic details WhatsApp notification for WO basic detail ${row.id}: ${error instanceof Error ? error.message : String(error)}`);
         });
     }
 
@@ -976,31 +937,34 @@ export class WoBasicDetailsService {
 
                 const now = new Date();
 
-                const [project] = await this.db.insert(projects).values({
-                    teamName,
-                    organisationId: organisationId ?? null,
-                    itemId: itemId,
-                    locationId: locationId ?? null,
-                    poNo: data.woNumber ?? null,
-                    projectCode: data.projectCode ?? null,
-                    projectName: actualProjectName ?? data.projectName ?? null,
-                    poUpload: data.woDraft ?? null,
-                    poDate: this.parseDate(data.woDate),
-                    orderNature: data.orderNature ?? null,
-                    poReceivedStatus: data.poReceivedStatus ?? null,
-                    sapPoUpload: this.parseUploadArray(data.sapPoUpload),
-                    performanceProof: null,
-                    performanceDate: null,
-                    completionProof: null,
-                    completionDate: null,
-                    sapPoDate: null,
-                    sapPoNo: null,
-                    tenderId: data.tenderId ?? null,
-                    enquiryId: data.enquiryId ?? null,
-                    woBasicDetailId: woBasicDetailId ?? null,
-                    createdAt: now,
-                    updatedAt: now,
-                } as typeof projects.$inferInsert).returning();
+                const [project] = await this.db
+                    .insert(projects)
+                    .values({
+                        teamName,
+                        organisationId: organisationId ?? null,
+                        itemId: itemId,
+                        locationId: locationId ?? null,
+                        poNo: data.woNumber ?? null,
+                        projectCode: data.projectCode ?? null,
+                        projectName: actualProjectName ?? data.projectName ?? null,
+                        poUpload: data.woDraft ?? null,
+                        poDate: this.parseDate(data.woDate),
+                        orderNature: data.orderNature ?? null,
+                        poReceivedStatus: data.poReceivedStatus ?? null,
+                        sapPoUpload: this.parseUploadArray(data.sapPoUpload),
+                        performanceProof: null,
+                        performanceDate: null,
+                        completionProof: null,
+                        completionDate: null,
+                        sapPoDate: null,
+                        sapPoNo: null,
+                        tenderId: data.tenderId ?? null,
+                        enquiryId: data.enquiryId ?? null,
+                        woBasicDetailId: woBasicDetailId ?? null,
+                        createdAt: now,
+                        updatedAt: now,
+                    } as typeof projects.$inferInsert)
+                    .returning();
 
                 this.logger.log(`Project created for WO Basic Detail: ${woBasicDetailId}`);
 
@@ -1025,15 +989,9 @@ export class WoBasicDetailsService {
                                 .where(eq(tenderInformation.tenderId, data.tenderId))
                                 .limit(1);
 
-                            const isExempt = ti?.emdRequired === 'EXEMPT';
+                            const isExempt = ti?.emdRequired === "EXEMPT";
                             if (!isExempt && tender.teamMember) {
-                                await this.cashFlowService.createEmdCashFlow(
-                                    project.id,
-                                    data.tenderId,
-                                    Number(tender.emd),
-                                    tender.teamMember,
-                                    tender.tenderNo
-                                );
+                                await this.cashFlowService.createEmdCashFlow(project.id, data.tenderId, Number(tender.emd), tender.teamMember, tender.tenderNo);
                                 this.logger.log(`EMD cash flow created for project ${project.id}, tender ${data.tenderId}`);
                             }
                         }
@@ -1045,10 +1003,7 @@ export class WoBasicDetailsService {
                 // Create project payment request payload and call existing service
                 await this.createProjectPaymentRequest(project.id, data, woBasicDetailId, currentUserId);
             } catch (error) {
-                this.logger.error(
-                    `Failed to create project for WO Basic Detail: ${woBasicDetailId}`,
-                    error instanceof Error ? error.stack : String(error),
-                );
+                this.logger.error(`Failed to create project for WO Basic Detail: ${woBasicDetailId}`, error instanceof Error ? error.stack : String(error));
             }
         });
     }
@@ -1058,7 +1013,7 @@ export class WoBasicDetailsService {
         if (dateValue instanceof Date) {
             return isNaN(dateValue.getTime()) ? null : dateValue;
         }
-        if (typeof dateValue === 'string') {
+        if (typeof dateValue === "string") {
             const parsed = new Date(dateValue);
             return isNaN(parsed.getTime()) ? null : parsed;
         }
@@ -1066,23 +1021,15 @@ export class WoBasicDetailsService {
     }
 
     private async getTeamName(teamId?: number | null): Promise<string> {
-        if (!teamId) return 'UNKNOWN';
+        if (!teamId) return "UNKNOWN";
 
-        const [teamRow] = await this.db
-            .select({ name: teams.name })
-            .from(teams)
-            .where(eq(teams.id, teamId))
-            .limit(1);
+        const [teamRow] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
 
-        return teamRow?.name || 'UNKNOWN';
+        return teamRow?.name || "UNKNOWN";
     }
 
     private async projectCodeExists(projectCode: string): Promise<boolean> {
-        const [existing] = await this.db
-            .select({ id: projects.id })
-            .from(projects)
-            .where(eq(projects.projectCode, projectCode))
-            .limit(1);
+        const [existing] = await this.db.select({ id: projects.id }).from(projects).where(eq(projects.projectCode, projectCode)).limit(1);
 
         return !!existing;
     }
@@ -1092,7 +1039,7 @@ export class WoBasicDetailsService {
      */
     private async createProjectPaymentRequest(
         projectId: number,
-        data: Pick<CreateWoBasicDetailDto, 'projectName' | 'gemChargesAmount' | 'gemChargesPortalLink' | 'gemChargesInvoice'>,
+        data: Pick<CreateWoBasicDetailDto, "projectName" | "gemChargesAmount" | "gemChargesPortalLink" | "gemChargesInvoice">,
         woBasicDetailId?: number,
         currentUserId?: number
     ): Promise<void> {
@@ -1104,14 +1051,14 @@ export class WoBasicDetailsService {
                 return;
             }
 
-            const gemInvoiceFiles = data.gemChargesInvoice ? JSON.parse(data.gemChargesInvoice) as string[] : [];
+            const gemInvoiceFiles = data.gemChargesInvoice ? (JSON.parse(data.gemChargesInvoice) as string[]) : [];
 
             const makerRequestBody: any = {
                 projectId,
                 projectName: data.projectName ?? null,
                 amount,
-                paymentAgainst: 'gem_charges',
-                paymentMode: 'PORTAL',
+                paymentAgainst: "gem_charges",
+                paymentMode: "PORTAL",
                 portalLink: data.gemChargesPortalLink || null,
                 uploadedInvoiceFile: gemInvoiceFiles[0] ?? null,
                 billFiles: gemInvoiceFiles,
@@ -1122,10 +1069,7 @@ export class WoBasicDetailsService {
             await this.paymentRequestService.create(makerRequestBody, currentUserId || 0);
             this.logger.log(`Created project payment request for WO Basic Detail: ${woBasicDetailId}`);
         } catch (error) {
-            this.logger.warn(
-                `Failed to create project payment request for WO Basic Detail: ${woBasicDetailId}`,
-                error instanceof Error ? error.stack : String(error),
-            );
+            this.logger.warn(`Failed to create project payment request for WO Basic Detail: ${woBasicDetailId}`, error instanceof Error ? error.stack : String(error));
         }
     }
 
@@ -1136,9 +1080,7 @@ export class WoBasicDetailsService {
         // Order type is immutable after creation; further orders are added as
         // Repeat or Multiple instead of reclassifying an existing order/project.
         if (data.orderType !== undefined && data.orderType !== existing.orderType) {
-            throw new BadRequestException(
-                'Order type cannot be changed after creation. Add the next order as Repeat or Multiple instead.',
-            );
+            throw new BadRequestException("Order type cannot be changed after creation. Add the next order as Repeat or Multiple instead.");
         }
 
         // Check project code uniqueness if being updated
@@ -1146,12 +1088,7 @@ export class WoBasicDetailsService {
             const existing = await this.db
                 .select({ id: woBasicDetails.id })
                 .from(woBasicDetails)
-                .where(
-                    and(
-                        eq(woBasicDetails.projectCode, data.projectCode),
-                        sql`${woBasicDetails.id} != ${id}`,
-                    ),
-                )
+                .where(and(eq(woBasicDetails.projectCode, data.projectCode), sql`${woBasicDetails.id} != ${id}`))
                 .limit(1);
 
             if (existing.length > 0) {
@@ -1164,11 +1101,7 @@ export class WoBasicDetailsService {
             updateValues.updatedBy = userId;
         }
 
-        const [row] = await this.db
-            .update(woBasicDetails)
-            .set(updateValues)
-            .where(eq(woBasicDetails.id, id))
-            .returning();
+        const [row] = await this.db.update(woBasicDetails).set(updateValues).where(eq(woBasicDetails.id, id)).returning();
 
         if (!row) {
             throw new NotFoundException(`WO Basic Detail with ID ${id} not found`);
@@ -1179,14 +1112,11 @@ export class WoBasicDetailsService {
         if (data.poReceivedStatus !== undefined) projectSync.poReceivedStatus = data.poReceivedStatus;
         if (data.sapPoUpload !== undefined) projectSync.sapPoUpload = this.parseUploadArray(data.sapPoUpload);
         if (Object.keys(projectSync).length > 1) {
-            await this.db
-                .update(projects)
-                .set(projectSync)
-                .where(eq(projects.woBasicDetailId, id));
+            await this.db.update(projects).set(projectSync).where(eq(projects.woBasicDetailId, id));
         }
 
         // Send WhatsApp notification to the WORKORDER group (non-blocking)
-        this.notifyWoBasicDetailsWhatsapp(row, 'updated');
+        this.notifyWoBasicDetailsWhatsapp(row, "updated");
 
         // Reconcile the auto-created GeM charges project payment request (create / update / reject)
         await this.reconcileGemChargesPaymentRequest(id, data, userId);
@@ -1204,14 +1134,10 @@ export class WoBasicDetailsService {
      * - amount = 0 and a processed request -> leave it untouched (warn)
      * - amount undefined                   -> no-op
      */
-    private async reconcileGemChargesPaymentRequest(
-        woBasicDetailId: number,
-        data: UpdateWoBasicDetailDto,
-        currentUserId?: number,
-    ): Promise<void> {
+    private async reconcileGemChargesPaymentRequest(woBasicDetailId: number, data: UpdateWoBasicDetailDto, currentUserId?: number): Promise<void> {
         if (data.gemChargesAmount === undefined) return;
 
-        const PENDING_STATUSES = ['pending', 'po_approval_pending'];
+        const PENDING_STATUSES = ["pending", "po_approval_pending"];
 
         try {
             const [project] = await this.db
@@ -1226,7 +1152,7 @@ export class WoBasicDetailsService {
             }
 
             const requests = await this.paymentRequestService.getByProject(project.id);
-            const existing: any = requests.find((r: any) => r.paymentAgainst === 'gem_charges') ?? null;
+            const existing: any = requests.find((r: any) => r.paymentAgainst === "gem_charges") ?? null;
 
             const breakdown = computeGemChargesBreakdown(data.gemChargesAmount);
             const amount = breakdown.netPayable;
@@ -1242,15 +1168,15 @@ export class WoBasicDetailsService {
                     return;
                 }
 
-                const gemInvoiceFiles = data.gemChargesInvoice ? JSON.parse(data.gemChargesInvoice) as string[] : [];
+                const gemInvoiceFiles = data.gemChargesInvoice ? (JSON.parse(data.gemChargesInvoice) as string[]) : [];
                 await this.paymentRequestService.update(existing.id, {
                     amount,
-                    paymentAgainst: 'gem_charges',
-                    paymentMode: 'PORTAL',
+                    paymentAgainst: "gem_charges",
+                    paymentMode: "PORTAL",
                     portalLink: data.gemChargesPortalLink || null,
                     uploadedInvoiceFile: gemInvoiceFiles[0] ?? null,
                     billFiles: gemInvoiceFiles,
-                    remark: `Auto-created from Basic Detail: ${woBasicDetailId}, for ${data.projectName ?? project.projectName ?? ''}. Pre-GST ${breakdown.preGst}, GST ${breakdown.gstAmount}, Total ${breakdown.totalPayable}, TDS ${breakdown.tdsAmount}, Net payable ${breakdown.netPayable}`,
+                    remark: `Auto-created from Basic Detail: ${woBasicDetailId}, for ${data.projectName ?? project.projectName ?? ""}. Pre-GST ${breakdown.preGst}, GST ${breakdown.gstAmount}, Total ${breakdown.totalPayable}, TDS ${breakdown.tdsAmount}, Net payable ${breakdown.netPayable}`,
                 });
                 this.logger.log(`Updated project payment request ${existing.id} for WO Basic Detail ${woBasicDetailId}`);
                 return;
@@ -1265,23 +1191,17 @@ export class WoBasicDetailsService {
             }
 
             await this.paymentRequestService.updateStatus(existing.id, {
-                status: 'rejected',
-                rejectionReason: 'GeM charges removed from WO Basic Details',
+                status: "rejected",
+                rejectionReason: "GeM charges removed from WO Basic Details",
             });
             this.logger.log(`Rejected project payment request ${existing.id} for WO Basic Detail ${woBasicDetailId}`);
         } catch (error) {
-            this.logger.warn(
-                `Failed to reconcile GeM charges payment request for WO Basic Detail: ${woBasicDetailId}`,
-                error instanceof Error ? error.stack : String(error),
-            );
+            this.logger.warn(`Failed to reconcile GeM charges payment request for WO Basic Detail: ${woBasicDetailId}`, error instanceof Error ? error.stack : String(error));
         }
     }
 
     async delete(id: number): Promise<void> {
-        const [row] = await this.db
-            .delete(woBasicDetails)
-            .where(eq(woBasicDetails.id, id))
-            .returning();
+        const [row] = await this.db.delete(woBasicDetails).where(eq(woBasicDetails.id, id)).returning();
 
         if (!row) {
             throw new NotFoundException(`WO Basic Detail with ID ${id} not found`);
@@ -1298,10 +1218,7 @@ export class WoBasicDetailsService {
      * project (po_no, po_date, po_upload) in sync. No new project is created.
      */
     async reviseOrder(id: number, data: ReviseOrderDto, userId?: number) {
-        const [row] = await this.db
-            .select()
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.id, id));
+        const [row] = await this.db.select().from(woBasicDetails).where(eq(woBasicDetails.id, id));
 
         if (!row) {
             throw new NotFoundException(`WO Basic Detail with ID ${id} not found`);
@@ -1341,25 +1258,18 @@ export class WoBasicDetailsService {
         if (data.woDraft !== undefined) updateValues.woDraft = data.woDraft;
         if (userId) updateValues.updatedBy = userId;
 
-        const [updated] = await this.db
-            .update(woBasicDetails)
-            .set(updateValues)
-            .where(eq(woBasicDetails.id, id))
-            .returning();
+        const [updated] = await this.db.update(woBasicDetails).set(updateValues).where(eq(woBasicDetails.id, id)).returning();
 
         // Keep the linked project's PO fields in sync (if a project exists via woBasicDetailId)
         const projectSync: Record<string, unknown> = { updatedAt: now };
         if (data.woNumber !== undefined) projectSync.poNo = data.woNumber;
         if (data.woDate !== undefined) projectSync.poDate = this.parseDate(data.woDate);
         if (data.woDraft !== undefined) projectSync.poUpload = data.woDraft;
-        await this.db
-            .update(projects)
-            .set(projectSync)
-            .where(eq(projects.woBasicDetailId, id));
+        await this.db.update(projects).set(projectSync).where(eq(projects.woBasicDetailId, id));
 
         // Send WhatsApp notification to the WORKORDER group (non-blocking)
         if (updated) {
-            this.notifyWoBasicDetailsWhatsapp(updated, 'revised', {
+            this.notifyWoBasicDetailsWhatsapp(updated, "revised", {
                 revisionNumber,
                 revisionNotes: data.revisionNotes ?? null,
             });
@@ -1448,17 +1358,17 @@ export class WoBasicDetailsService {
 
         for (const assignment of data.assignments) {
             switch (assignment.assignmentType) {
-                case 'first':
+                case "first":
                     updateValues.oeFirst = assignment.oeUserId;
                     updateValues.oeFirstAssignedAt = now;
                     updateValues.oeFirstAssignedBy = data.assignedBy ?? null;
                     break;
-                case 'siteVisit':
+                case "siteVisit":
                     updateValues.oeSiteVisit = assignment.oeUserId;
                     updateValues.oeSiteVisitAssignedAt = now;
                     updateValues.oeSiteVisitAssignedBy = data.assignedBy ?? null;
                     break;
-                case 'docsPrep':
+                case "docsPrep":
                     updateValues.oeDocsPrep = assignment.oeUserId;
                     updateValues.oeDocsPrepVisitAssignedAt = now;
                     updateValues.oeDocsPrepVisitAssignedBy = data.assignedBy ?? null;
@@ -1482,17 +1392,17 @@ export class WoBasicDetailsService {
         const updateValues: Record<string, unknown> = { updatedAt: new Date() };
 
         switch (data.assignmentType) {
-            case 'first':
+            case "first":
                 updateValues.oeFirst = null;
                 updateValues.oeFirstAssignedAt = null;
                 updateValues.oeFirstAssignedBy = null;
                 break;
-            case 'siteVisit':
+            case "siteVisit":
                 updateValues.oeSiteVisit = null;
                 updateValues.oeSiteVisitAssignedAt = null;
                 updateValues.oeSiteVisitAssignedBy = null;
                 break;
-            case 'docsPrep':
+            case "docsPrep":
                 updateValues.oeDocsPrep = null;
                 updateValues.oeDocsPrepVisitAssignedAt = null;
                 updateValues.oeDocsPrepVisitAssignedBy = null;
@@ -1541,11 +1451,7 @@ export class WoBasicDetailsService {
 
     // UTILITY OPERATIONS
     async checkProjectCodeExists(projectCode: string) {
-        const [existing] = await this.db
-            .select({ id: woBasicDetails.id })
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.projectCode, projectCode))
-            .limit(1);
+        const [existing] = await this.db.select({ id: woBasicDetails.id }).from(woBasicDetails).where(eq(woBasicDetails.projectCode, projectCode)).limit(1);
 
         return {
             exists: !!existing,
@@ -1555,19 +1461,14 @@ export class WoBasicDetailsService {
 
     async checkProjectNameExists(projectName: string, teamId?: number) {
         if (!projectName || !projectName.trim()) {
-            return { exists: false, count: 0, projectName: '', existingProjectNames: [], suggestion: null };
+            return { exists: false, count: 0, projectName: "", existingProjectNames: [], suggestion: null };
         }
 
         const trimmed = projectName.trim();
 
         // Search for exact match AND suffixed variants like "Name (2)", "Name (3)" etc.
         const suffixPattern = `${trimmed} (%)`;
-        const conditions: any[] = [
-            or(
-                eq(woBasicDetails.projectName, trimmed),
-                ilike(woBasicDetails.projectName, suffixPattern),
-            ),
-        ];
+        const conditions: any[] = [or(eq(woBasicDetails.projectName, trimmed), ilike(woBasicDetails.projectName, suffixPattern))];
 
         if (teamId) {
             conditions.push(eq(woBasicDetails.team, teamId));
@@ -1596,23 +1497,15 @@ export class WoBasicDetailsService {
     }
 
     async findByTenderId(tenderId: number) {
-        const rows = await this.db
-            .select()
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.tenderId, tenderId))
-            .orderBy(asc(woBasicDetails.orderSequence), asc(woBasicDetails.id));
+        const rows = await this.db.select().from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).orderBy(asc(woBasicDetails.orderSequence), asc(woBasicDetails.id));
 
-        return rows.map((r) => this.mapRowToResponse(r));
+        return rows.map(r => this.mapRowToResponse(r));
     }
 
     async findByEnquiryId(enquiryId: number) {
-        const rows = await this.db
-            .select()
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.enquiryId, enquiryId))
-            .orderBy(asc(woBasicDetails.orderSequence), asc(woBasicDetails.id));
+        const rows = await this.db.select().from(woBasicDetails).where(eq(woBasicDetails.enquiryId, enquiryId)).orderBy(asc(woBasicDetails.orderSequence), asc(woBasicDetails.id));
 
-        return rows.map((r) => this.mapRowToResponse(r));
+        return rows.map(r => this.mapRowToResponse(r));
     }
 
     async getPrefillData(tenderId: number) {
@@ -1640,10 +1533,7 @@ export class WoBasicDetailsService {
             })
             .from(tenderCostingDetails)
             .innerJoin(tenderCostingSheets, eq(tenderCostingSheets.id, tenderCostingDetails.tenderCostingSheetId))
-            .where(and(
-                eq(tenderCostingSheets.tenderId, tenderId),
-                eq(tenderCostingDetails.status, 'Approved'),
-            ))
+            .where(and(eq(tenderCostingSheets.tenderId, tenderId), eq(tenderCostingDetails.status, "Approved")))
             .limit(1);
 
         const clients = await this.db
@@ -1684,7 +1574,7 @@ export class WoBasicDetailsService {
 
         if (!user) return conditions;
 
-        if (user.dataScope === 'all') {
+        if (user.dataScope === "all") {
             // Super User / Admin: Show all, respect teamId filter if provided
             if (teamId !== undefined && teamId !== null) {
                 conditions.push(eq(woBasicDetails.team, teamId));
@@ -1692,7 +1582,7 @@ export class WoBasicDetailsService {
         } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
             // Coordinator with team switcher: filter by selected team
             conditions.push(eq(woBasicDetails.team, teamId));
-        } else if (user.dataScope === 'team') {
+        } else if (user.dataScope === "team") {
             // Team-scoped: filter by user's own team
             if (user.teamId) {
                 conditions.push(eq(woBasicDetails.team, user.teamId));
@@ -1707,8 +1597,8 @@ export class WoBasicDetailsService {
                         eq(woBasicDetails.createdBy, user.sub),
                         eq(woBasicDetails.oeFirst, user.sub),
                         eq(woBasicDetails.oeSiteVisit, user.sub),
-                        eq(woBasicDetails.oeDocsPrep, user.sub),
-                    ),
+                        eq(woBasicDetails.oeDocsPrep, user.sub)
+                    )
                 );
             } else {
                 conditions.push(sql`1 = 0`);
@@ -1744,10 +1634,7 @@ export class WoBasicDetailsService {
     }
 
     async getPendingOeAssignments(user?: ValidatedUser, teamId?: number) {
-        const conditions: any[] = [
-            isNull(woBasicDetails.oeFirst),
-            eq(woBasicDetails.currentStage, 'basic_details'),
-        ];
+        const conditions: any[] = [isNull(woBasicDetails.oeFirst), eq(woBasicDetails.currentStage, "basic_details")];
         if (user) {
             conditions.push(...this.buildRoleFilterConditions(user, teamId));
         }
@@ -1760,7 +1647,7 @@ export class WoBasicDetailsService {
 
         return {
             count: rows.length,
-            data: rows.map((r) => this.mapRowToResponse(r)),
+            data: rows.map(r => this.mapRowToResponse(r)),
         };
     }
 

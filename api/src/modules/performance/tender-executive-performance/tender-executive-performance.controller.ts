@@ -11,7 +11,6 @@ import { TenderListQuerySchema } from "./zod/tender.dto";
 import { StageBacklogQuerySchema } from "./zod/stage-backlog-query.dto";
 import { EmdBalanceQuerySchema } from "./zod/emd-balance-query.dto";
 
-
 const UNRESTRICTED_ROLES = new Set<string>(["Coordinator"]);
 
 /** Sentinel that matches no tender; used to return an empty set rather than a wider one. */
@@ -28,7 +27,6 @@ function isUnrestrictedScope(user: ValidatedUser): boolean {
     return user.dataScope === DataScope.ALL || UNRESTRICTED_ROLES.has(user.role ?? "");
 }
 
-
 @Controller("performance/tender-executive")
 @UseGuards(JwtAuthGuard, PermissionGuard)
 export class TenderExecutiveController {
@@ -36,7 +34,6 @@ export class TenderExecutiveController {
 
     private resolveTeamId = (userId: number) => this.tenderExecutiveService.resolveEffectiveTeamId(userId);
 
-   
     private async clampToScope<T extends ScopedQuery>(user: ValidatedUser, query: T): Promise<T> {
         if (isUnrestrictedScope(user)) {
             return query;

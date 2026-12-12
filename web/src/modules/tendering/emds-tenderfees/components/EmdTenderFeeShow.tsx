@@ -54,22 +54,13 @@ export const EmdTenderFeeShow = ({ paymentRequests, text }: EmdTenderFeeShowProp
     const processingFeeRequests = paymentRequests.filter(r => r.purpose === "Processing Fee");
 
     const renderInstruments = (requests: PaymentRequest[]) =>
-        requests.flatMap(r => (r.instruments ?? []).map(inst => ({ requestId: r.id, instrument: inst })))
+        requests
+            .flatMap(r => (r.instruments ?? []).map(inst => ({ requestId: r.id, instrument: inst })))
             .map(({ requestId, instrument: inst }) => (
                 <div key={inst.id} className="space-y-2">
-                    <InstrumentBiView
-                        instrumentId={inst.id}
-                        instrumentType={inst.instrumentType}
-                        requestId={requestId}
-                        details={inst.details}
-                    />
+                    <InstrumentBiView instrumentId={inst.id} instrumentType={inst.instrumentType} requestId={requestId} details={inst.details} />
                     <div className="flex justify-end">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigate(paths.tendering.emdsTenderFeesFollowUp(requestId))}
-                        >
+                        <Button type="button" variant="outline" size="sm" onClick={() => navigate(paths.tendering.emdsTenderFeesFollowUp(requestId))}>
                             Initiate Followup
                         </Button>
                     </div>
@@ -81,7 +72,9 @@ export const EmdTenderFeeShow = ({ paymentRequests, text }: EmdTenderFeeShowProp
             {text && (
                 <Alert variant="default" className="border-amber-500/30 text-amber-950 dark:border-amber-500/30 dark:text-amber-50 bg-amber-50 dark:bg-amber-950/20">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{text} {text.split(",").length > 1 ? "are" : "is"} not applicable for this tender.</AlertDescription>
+                    <AlertDescription>
+                        {text} {text.split(",").length > 1 ? "are" : "is"} not applicable for this tender.
+                    </AlertDescription>
                 </Alert>
             )}
 
@@ -92,7 +85,7 @@ export const EmdTenderFeeShow = ({ paymentRequests, text }: EmdTenderFeeShowProp
     );
 };
 
-import { usePaymentRequestsByTender } from '@/hooks/api/usePaymentRequests';
+import { usePaymentRequestsByTender } from "@/hooks/api/usePaymentRequests";
 import { useInfoSheet } from "@/hooks/api/useInfoSheets";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
@@ -118,25 +111,27 @@ export function EmdTenderFeeSection({ tenderId }: { tenderId: number | null }) {
     }
 
     let text = "";
-    if (infoSheet?.emdRequired == 'NO' || infoSheet?.emdRequired == 'EXEMPT' || infoSheet?.emdRequired == null) text += "EMD, ";
-    if (infoSheet?.tenderFeeRequired == 'NO' || infoSheet?.tenderFeeRequired == null) text += "Tender Fee, ";
-    if (infoSheet?.processingFeeRequired == 'NO' || infoSheet?.processingFeeRequired == null) text += "Processing Fee";
+    if (infoSheet?.emdRequired == "NO" || infoSheet?.emdRequired == "EXEMPT" || infoSheet?.emdRequired == null) text += "EMD, ";
+    if (infoSheet?.tenderFeeRequired == "NO" || infoSheet?.tenderFeeRequired == null) text += "Tender Fee, ";
+    if (infoSheet?.processingFeeRequired == "NO" || infoSheet?.processingFeeRequired == null) text += "Processing Fee";
 
     if (!paymentRequests || !Array.isArray(paymentRequests) || paymentRequests.length === 0) {
         return (
             <Card>
                 <CardContent className="pt-0">
-                    {
-                        text && (
-                            <Alert variant="default" className="border-amber-500/30 text-amber-950 dark:border-amber-500/30 dark:text-amber-50 bg-amber-50 dark:bg-amber-950/20">
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>{text} {text.split(",").length > 1 ? "are" : "is"} not applicable for this tender.</AlertDescription>
-                            </Alert>
-                        )
-                    }
+                    {text && (
+                        <Alert variant="default" className="border-amber-500/30 text-amber-950 dark:border-amber-500/30 dark:text-amber-50 bg-amber-50 dark:bg-amber-950/20">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>
+                                {text} {text.split(",").length > 1 ? "are" : "is"} not applicable for this tender.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <div className="flex flex-col items-center justify-center py-6 ">
                         <FileText className="h-8 w-8 mb-2 opacity-50" />
-                        <p className="text-sm text-muted-foreground">No {['EMD', 'Tender Fee', 'Processing Fee'].filter((t) => !text.includes(t)).join(", ")} requests available for this tender.</p>
+                        <p className="text-sm text-muted-foreground">
+                            No {["EMD", "Tender Fee", "Processing Fee"].filter(t => !text.includes(t)).join(", ")} requests available for this tender.
+                        </p>
                     </div>
                 </CardContent>
             </Card>

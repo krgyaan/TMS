@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
-import { DatabaseModule } from '@db/database.module';
-import { FinanceDocumentsController } from './finance-documents.controller';
-import { FinanceDocumentsService } from './finance-documents.service';
+import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@db/database.module";
+import { FinanceDocumentsController } from "./finance-documents.controller";
+import { FinanceDocumentsService } from "./finance-documents.service";
 
 @Module({
     imports: [DatabaseModule],
@@ -9,4 +9,4 @@ import { FinanceDocumentsService } from './finance-documents.service';
     providers: [FinanceDocumentsService],
     exports: [FinanceDocumentsService],
 })
-export class FinanceDocumentsModule { }
+export class FinanceDocumentsModule {}

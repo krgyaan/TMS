@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import type { DataScope } from '@/types/auth.types';
+import { useMemo } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import type { DataScope } from "@/types/auth.types";
 
 export interface TeamFilterParams {
     teamId: number | null;
@@ -22,13 +22,7 @@ export interface UseTeamFilterResult extends TeamFilterParams {
 }
 
 export function useTeamFilter(): UseTeamFilterResult {
-    const {
-        user,
-        dataScope,
-        teamId: userTeamId,
-        activeTeamId,
-        canSwitchTeams,
-    } = useAuth();
+    const { user, dataScope, teamId: userTeamId, activeTeamId, canSwitchTeams } = useAuth();
 
     return useMemo(() => {
         const userId = user?.id ?? null;
@@ -40,10 +34,10 @@ export function useTeamFilter(): UseTeamFilterResult {
             // Roles that can switch teams (Admin, Super User, Coordinator):
             // use the selected team from the switcher (null = all / own team)
             effectiveTeamId = activeTeamId;
-        } else if (dataScope === 'all') {
+        } else if (dataScope === "all") {
             // Admin/Super User (without canSwitchTeams): use selected team
             effectiveTeamId = activeTeamId;
-        } else if (dataScope === 'team') {
+        } else if (dataScope === "team") {
             // Team-scoped roles without team switching: always their team
             effectiveTeamId = userTeamId;
         } else {
@@ -56,7 +50,7 @@ export function useTeamFilter(): UseTeamFilterResult {
 
         if (effectiveTeamId !== null) {
             queryParams.teamId = effectiveTeamId;
-        } else if (dataScope === 'self' && userId !== null) {
+        } else if (dataScope === "self" && userId !== null) {
             // Executive/Engineer/Field viewing only their data
             queryParams.userId = userId;
         }
@@ -69,42 +63,33 @@ export function useTeamFilter(): UseTeamFilterResult {
             userId,
             dataScope,
             queryParams,
-            canViewAllTeams: dataScope === 'all',
-            canViewTeam: dataScope === 'team' || dataScope === 'all',
-            isFiltered: dataScope !== 'all' || activeTeamId !== null,
+            canViewAllTeams: dataScope === "all",
+            canViewTeam: dataScope === "team" || dataScope === "all",
+            isFiltered: dataScope !== "all" || activeTeamId !== null,
         };
     }, [user?.id, dataScope, userTeamId, activeTeamId, canSwitchTeams]);
 }
 
-export function useTeamQueryKey(
-    baseKey: readonly string[]
-): readonly (string | number | null)[] {
+export function useTeamQueryKey(baseKey: readonly string[]): readonly (string | number | null)[] {
     const { teamId, userId, dataScope } = useTeamFilter();
 
-    return useMemo(
-        () => [...baseKey, teamId, userId, dataScope] as const,
-        [baseKey, teamId, userId, dataScope]
-    );
+    return useMemo(() => [...baseKey, teamId, userId, dataScope] as const, [baseKey, teamId, userId, dataScope]);
 }
 
 export function useResourceAccess() {
     const { user, dataScope, teamId: userTeamId } = useAuth();
 
     const canAccess = useMemo(() => {
-        return (resource: {
-            ownerId?: number | null;
-            teamId?: number | null;
-            createdById?: number | null;
-        }): boolean => {
+        return (resource: { ownerId?: number | null; teamId?: number | null; createdById?: number | null }): boolean => {
             if (!user) return false;
 
             // ALL scope can access everything
-            if (dataScope === 'all') {
+            if (dataScope === "all") {
                 return true;
             }
 
             // TEAM scope can access team resources
-            if (dataScope === 'team') {
+            if (dataScope === "team") {
                 if (userTeamId && resource.teamId === userTeamId) {
                     return true;
                 }
@@ -116,10 +101,8 @@ export function useResourceAccess() {
             }
 
             // SELF scope can only access own resources
-            if (dataScope === 'self') {
-                return (
-                    resource.ownerId === user.id || resource.createdById === user.id
-                );
+            if (dataScope === "self") {
+                return resource.ownerId === user.id || resource.createdById === user.id;
             }
 
             return false;

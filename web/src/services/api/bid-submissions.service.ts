@@ -1,4 +1,4 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 import type {
     BidSubmission,
     BidSubmissionDashboardCounts,
@@ -8,13 +8,12 @@ import type {
     MarkAsMissedDto,
     UpdateBidSubmissionDto,
     MarkAsMissedGlobalDto,
-} from '@/modules/tendering/bid-submissions/helpers/bidSubmission.types';
-import type { PaginatedResult } from '@/types/api.types';
-
+} from "@/modules/tendering/bid-submissions/helpers/bidSubmission.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 class BidSubmissionsService extends BaseApiService {
     constructor() {
-        super('/bid-submissions');
+        super("/bid-submissions");
     }
 
     async getAll(params?: BidSubmissionListParams): Promise<PaginatedResult<BidSubmissionDashboardRow>> {
@@ -22,30 +21,30 @@ class BidSubmissionsService extends BaseApiService {
 
         if (params) {
             if (params.tab) {
-                search.set('tab', params.tab);
+                search.set("tab", params.tab);
             }
             if (params.page) {
-                search.set('page', String(params.page));
+                search.set("page", String(params.page));
             }
             if (params.limit) {
-                search.set('limit', String(params.limit));
+                search.set("limit", String(params.limit));
             }
             if (params.sortBy) {
-                search.set('sortBy', params.sortBy);
+                search.set("sortBy", params.sortBy);
             }
             if (params.sortOrder) {
-                search.set('sortOrder', params.sortOrder);
+                search.set("sortOrder", params.sortOrder);
             }
             if (params.search) {
-                search.set('search', params.search);
+                search.set("search", params.search);
             }
             if (params.teamId !== undefined && params.teamId !== null) {
-                search.set('teamId', params.teamId.toString());
+                search.set("teamId", params.teamId.toString());
             }
         }
 
         const queryString = search.toString();
-        return this.get<PaginatedResult<BidSubmissionDashboardRow>>(`/dashboard${queryString ? `?${queryString}` : ''}`);
+        return this.get<PaginatedResult<BidSubmissionDashboardRow>>(`/dashboard${queryString ? `?${queryString}` : ""}`);
     }
 
     async getById(id: number): Promise<BidSubmission> {
@@ -57,15 +56,15 @@ class BidSubmissionsService extends BaseApiService {
     }
 
     async submitBid(data: SubmitBidDto): Promise<BidSubmission> {
-        return this.post<BidSubmission>('/submit', data);
+        return this.post<BidSubmission>("/submit", data);
     }
 
     async markAsMissed(data: MarkAsMissedDto): Promise<BidSubmission> {
-        return this.post<BidSubmission>('/missed', data);
+        return this.post<BidSubmission>("/missed", data);
     }
 
     async markAsMissedGlobal(data: MarkAsMissedGlobalDto): Promise<BidSubmission> {
-        return this.post<BidSubmission>('/missed-global', data);
+        return this.post<BidSubmission>("/missed-global", data);
     }
 
     async getValidMissedStatuses(stage: string): Promise<any> {
@@ -79,10 +78,10 @@ class BidSubmissionsService extends BaseApiService {
     async getDashboardCounts(teamId?: number): Promise<BidSubmissionDashboardCounts> {
         const params = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            params.append('teamId', teamId.toString());
+            params.append("teamId", teamId.toString());
         }
         const query = params.toString();
-        return this.get<BidSubmissionDashboardCounts>(query ? `/dashboard/counts?${query}` : '/dashboard/counts');
+        return this.get<BidSubmissionDashboardCounts>(query ? `/dashboard/counts?${query}` : "/dashboard/counts");
     }
 }
 

@@ -28,36 +28,38 @@ const ImprestCategoryPage = () => {
     const [selectedCategory, setSelectedCategory] = useState<ImprestCategory | null>(null);
 
     // Category actions
-    const categoryActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedCategory(row);
-                setViewModalOpen(true);
+    const categoryActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedCategory(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedCategory(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedCategory(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        // await deleteCategory.mutateAsync(row.id);
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            // await deleteCategory.mutateAsync(row.id);
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<ImprestCategory>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<ImprestCategory>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<ImprestCategory>[]>([
         {

@@ -21,18 +21,8 @@ import { useUsers } from "@/hooks/api/useUsers";
 import { useFollowupCategories } from "@/hooks/api/useFollowupCategories";
 import { useCreateFollowUp, useUpdateFollowUp } from "@/hooks/api/useFollowUps";
 import { AREA_OPTIONS, FREQUENCY_OPTIONS, STOP_REASON_OPTIONS } from "../helpers/followUp.constants";
-import {
-    followUpCreateFormSchema,
-    followUpEditFormSchema,
-    type FollowUpCreateFormValues,
-    type FollowUpEditFormValues,
-} from "../helpers/followUp.schema";
-import {
-    buildCreateDefaults,
-    mapCreateFormToPayload,
-    mapDetailsToEditForm,
-    mapEditFormToPayload,
-} from "../helpers/followUp.mappers";
+import { followUpCreateFormSchema, followUpEditFormSchema, type FollowUpCreateFormValues, type FollowUpEditFormValues } from "../helpers/followUp.schema";
+import { buildCreateDefaults, mapCreateFormToPayload, mapDetailsToEditForm, mapEditFormToPayload } from "../helpers/followUp.mappers";
 import type { FollowUpDetails } from "../helpers/followUp.types";
 import { buildFileUrl, getFileName } from "../helpers/followUp.utils";
 
@@ -75,9 +65,7 @@ function FollowUpCreateForm() {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Assign Follow-up</CardTitle>
-                        <CardDescription className="mt-2">
-                            Create a new follow-up and assign it to a team member.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Create a new follow-up and assign it to a team member.</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -92,45 +80,19 @@ function FollowUpCreateForm() {
                 <Form {...form}>
                     <form onSubmit={onSubmit} className="space-y-8">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            <SelectField
-                                control={form.control}
-                                name="area"
-                                label="Area"
-                                options={AREA_OPTIONS}
-                                placeholder="Choose area"
-                                valueType="string"
-                            />
-                            <SelectField
-                                control={form.control}
-                                name="followupFor"
-                                label="Followup For"
-                                options={categoryOptions}
-                                placeholder="Choose reason"
-                                valueType="string"
-                            />
-                            <FieldWrapper
-                                control={form.control}
-                                name="partyName"
-                                label="Organisation"
-                            >
+                            <SelectField control={form.control} name="area" label="Area" options={AREA_OPTIONS} placeholder="Choose area" valueType="string" />
+                            <SelectField control={form.control} name="followupFor" label="Followup For" options={categoryOptions} placeholder="Choose reason" valueType="string" />
+                            <FieldWrapper control={form.control} name="partyName" label="Organisation">
                                 {field => <Input {...field} placeholder="Enter organisation name" />}
                             </FieldWrapper>
-                            
+
                             <FieldWrapper control={form.control} name="amount" label="Amount">
                                 {field => <Input {...field} type="number" placeholder="0" />}
                             </FieldWrapper>
-                            <SelectField
-                                control={form.control}
-                                name="assignedToId"
-                                label="Assign To"
-                                options={userOptions}
-                                placeholder="Choose assignee"
-                                valueType="number"
-                            />
+                            <SelectField control={form.control} name="assignedToId" label="Assign To" options={userOptions} placeholder="Choose assignee" valueType="number" />
                         </div>
 
                         <ContactPersonFields control={form.control} name="contacts" label="Contact Details" />
-
 
                         <FieldWrapper control={form.control} name="comment" label="Comment">
                             {field => <Textarea {...field} placeholder="Add a comment" rows={3} className="resize-none" />}
@@ -191,9 +153,7 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
     };
 
     const onSubmit = form.handleSubmit(async values => {
-        const removedAttachments = (existingData.attachments ?? []).filter(
-            attachment => !existingAttachments.includes(attachment)
-        );
+        const removedAttachments = (existingData.attachments ?? []).filter(attachment => !existingAttachments.includes(attachment));
 
         try {
             await updateMutation.mutateAsync({
@@ -212,9 +172,7 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Edit Follow-up</CardTitle>
-                        <CardDescription className="mt-2">
-                            Update follow-up details, scheduling and contact information.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Update follow-up details, scheduling and contact information.</CardDescription>
                     </div>
                     <CardAction>
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -248,14 +206,7 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            <SelectField
-                                control={form.control}
-                                name="assignedToId"
-                                label="Assigned To"
-                                options={userOptions}
-                                placeholder="Select employee"
-                                valueType="number"
-                            />
+                            <SelectField control={form.control} name="assignedToId" label="Assigned To" options={userOptions} placeholder="Select employee" valueType="number" />
                             <FieldWrapper control={form.control} name="startFrom" label="Next Follow-up Date">
                                 {field => <DateInput value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
@@ -284,21 +235,12 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
                                     <>
                                         <FieldWrapper control={form.control} name="proofText" label="Proof Details">
                                             {field => (
-                                                <Textarea
-                                                    {...field}
-                                                    value={field.value ?? ""}
-                                                    placeholder="Provide proof of objective achievement..."
-                                                    className="min-h-[80px]"
-                                                />
+                                                <Textarea {...field} value={field.value ?? ""} placeholder="Provide proof of objective achievement..." className="min-h-[80px]" />
                                             )}
                                         </FieldWrapper>
                                         <FieldWrapper control={form.control} name="proofImage" label="Proof Image">
                                             {field => (
-                                                <FileUploader
-                                                    context="follow-ups"
-                                                    value={field.value ? [field.value] : []}
-                                                    onChange={files => field.onChange(files[0] ?? "")}
-                                                />
+                                                <FileUploader context="follow-ups" value={field.value ? [field.value] : []} onChange={files => field.onChange(files[0] ?? "")} />
                                             )}
                                         </FieldWrapper>
                                     </>
@@ -306,14 +248,7 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
 
                                 {[1, 3, 4].includes(stopReason ?? 0) && (
                                     <FieldWrapper control={form.control} name="stopRemarks" label="Remarks">
-                                        {field => (
-                                            <Textarea
-                                                {...field}
-                                                value={field.value ?? ""}
-                                                placeholder="Enter remarks..."
-                                                className="min-h-[80px]"
-                                            />
-                                        )}
+                                        {field => <Textarea {...field} value={field.value ?? ""} placeholder="Enter remarks..." className="min-h-[80px]" />}
                                     </FieldWrapper>
                                 )}
                             </div>
@@ -342,21 +277,10 @@ function FollowUpEditForm({ existingData }: { existingData: FollowUpDetails }) {
                                     <p className="text-sm font-medium">Existing Attachments</p>
                                     {existingAttachments.map(file => (
                                         <div key={file} className="flex items-center justify-between rounded-md border p-2">
-                                            <a
-                                                href={buildFileUrl(file)}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="flex-1 truncate text-sm text-primary hover:underline"
-                                            >
+                                            <a href={buildFileUrl(file)} target="_blank" rel="noreferrer" className="flex-1 truncate text-sm text-primary hover:underline">
                                                 {getFileName(file)}
                                             </a>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="ghost"
-                                                className="text-destructive"
-                                                onClick={() => removeExistingAttachment(file)}
-                                            >
+                                            <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => removeExistingAttachment(file)}>
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>

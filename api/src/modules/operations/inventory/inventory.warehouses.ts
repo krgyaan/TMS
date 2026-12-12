@@ -7,13 +7,7 @@ export const HO_PROJECT_ID = 151;
 
 export type WarehouseType = "ho_main" | "ho_sub" | "project_location";
 
-export const OWN_ADDRESS_PATTERNS: RegExp[] = [
-    /volks\s*energi/i,
-    /\bvepl\b/i,
-    /mohan\s*co-?op(?:erative)?/i,
-    /\bb1\/d8\b/i,
-    /mohan\s*estate/i,
-];
+export const OWN_ADDRESS_PATTERNS: RegExp[] = [/volks\s*energi/i, /\bvepl\b/i, /mohan\s*co-?op(?:erative)?/i, /\bb1\/d8\b/i, /mohan\s*estate/i];
 
 export function isOwnAddress(source: { shippingAddress?: string | null; shipToName?: string | null }): boolean {
     const text = `${source.shipToName ?? ""}\n${source.shippingAddress ?? ""}`;
@@ -29,7 +23,11 @@ export async function getProjectCode(tx: DbInstance, projectId: number): Promise
     return project?.projectCode ?? `PROJECT_${projectId}`;
 }
 
-export async function ensureProjectWarehouses(tx: DbInstance, projectId: number, name?: string): Promise<{
+export async function ensureProjectWarehouses(
+    tx: DbInstance,
+    projectId: number,
+    name?: string
+): Promise<{
     projectLocation: { id: number };
     hoSub: { id: number };
 }> {
@@ -57,21 +55,14 @@ export async function ensureProjectWarehouses(tx: DbInstance, projectId: number,
         hoSub = inserted[0];
     }
     if (!projectLocation) {
-        const inserted = await tx
-            .insert(warehouses)
-            .values({ name: warehouseName, type: "project_location", projectId })
-            .returning({ id: warehouses.id, type: warehouses.type });
+        const inserted = await tx.insert(warehouses).values({ name: warehouseName, type: "project_location", projectId }).returning({ id: warehouses.id, type: warehouses.type });
         projectLocation = inserted[0];
     }
 
     return { projectLocation: { id: projectLocation.id }, hoSub: { id: hoSub.id } };
 }
 
-export async function resolveEntryWarehouseId(
-    tx: DbInstance,
-    projectId: number,
-    shipping: { shippingAddress?: string | null; shipToName?: string | null }
-): Promise<number> {
+export async function resolveEntryWarehouseId(tx: DbInstance, projectId: number, shipping: { shippingAddress?: string | null; shipToName?: string | null }): Promise<number> {
     if (projectId === HO_PROJECT_ID) {
         const hoMain = await tx
             .select({ id: warehouses.id })

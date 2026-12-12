@@ -14,7 +14,7 @@ export class HealthController {
         private readonly healthService: HealthService,
         private readonly claudeUsageService: ClaudeUsageService,
         private readonly adminUsageService: AdminUsageService,
-        private readonly tallyStatusService: TallyStatusService,
+        private readonly tallyStatusService: TallyStatusService
     ) {}
 
     @Get()
@@ -54,10 +54,7 @@ export class HealthController {
     @UseGuards(RolesGuard)
     @Roles(RoleName.ADMIN, RoleName.SUPER_USER)
     async getClaudeHealth() {
-        const [telemetry, reconciliation] = await Promise.all([
-            this.claudeUsageService.getClaudeTelemetry(),
-            this.adminUsageService.getReconciliationReport(),
-        ]);
+        const [telemetry, reconciliation] = await Promise.all([this.claudeUsageService.getClaudeTelemetry(), this.adminUsageService.getReconciliationReport()]);
 
         return {
             ...telemetry,
@@ -77,4 +74,3 @@ export class HealthController {
         return this.claudeUsageService.getTendersBreakdown(sortBy);
     }
 }
-

@@ -13,15 +13,37 @@ import { useAssignTrainingVideo, useTrainingEmployees, useUploadTrainingVideo } 
 import { cn } from "@/lib/utils";
 import { trainingApiService } from "@/services/api/training.service";
 import {
-    AlertCircle, ArrowLeft, BarChart3, CheckCircle2, Clock, CloudUpload, Eye, FileText, FileVideo, Film,
-    HardDrive, Info, Layers, Loader2, Monitor, Play, Settings2, Shield, Sparkles, Tag, Upload, Users, X, Zap
+    AlertCircle,
+    ArrowLeft,
+    BarChart3,
+    CheckCircle2,
+    Clock,
+    CloudUpload,
+    Eye,
+    FileText,
+    FileVideo,
+    Film,
+    HardDrive,
+    Info,
+    Layers,
+    Loader2,
+    Monitor,
+    Play,
+    Settings2,
+    Shield,
+    Sparkles,
+    Tag,
+    Upload,
+    Users,
+    X,
+    Zap,
 } from "lucide-react";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
-const CHUNK_SIZE = parseInt(import.meta.env.VITE_UPLOAD_CHUNK_SIZE || '10485760', 10); // 10 MB default
+const CHUNK_SIZE = parseInt(import.meta.env.VITE_UPLOAD_CHUNK_SIZE || "10485760", 10); // 10 MB default
 
 const CATEGORIES = [
     { value: "Tendering", label: "Tendering", icon: "📋", color: "bg-orange-500/10 text-orange-600 border-orange-500/20" },
@@ -29,13 +51,12 @@ const CATEGORIES = [
     { value: "Accounts", label: "Accounts", icon: "💼", color: "bg-green-500/10 text-green-600 border-green-500/20" },
     { value: "Onboarding", label: "Onboarding", icon: "🎯", color: "bg-blue-500/10 text-blue-600 border-blue-500/20" },
     { value: "Compliance", label: "Compliance", icon: "🛡️", color: "bg-purple-500/10 text-purple-600 border-purple-500/20" },
-    { value: "Technical", label: "Technical", icon: "💻", color: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20" }
+    { value: "Technical", label: "Technical", icon: "💻", color: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20" },
 ];
 
 type UploadPhase = "idle" | "uploading" | "processing" | "complete" | "error";
 
 const UploadVideo = () => {
-
     const navigate = useNavigate();
     // File State
     const [isDragging, setIsDragging] = useState(false);
@@ -68,7 +89,12 @@ const UploadVideo = () => {
             name: e.name,
             dept: e.dept || "General",
             designation: e.designation || "Staff",
-            avatar: e.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+            avatar: e.name
+                .split(" ")
+                .map(n => n[0])
+                .join("")
+                .toUpperCase()
+                .slice(0, 2),
         }));
     }, [dbEmployees]);
 
@@ -82,12 +108,8 @@ const UploadVideo = () => {
     } | null>(null);
 
     const filteredEmployees = useMemo(() => {
-        return employeesList.filter(emp =>
-            emp.name.toLowerCase().includes(employeeSearch.toLowerCase()) ||
-            emp.dept.toLowerCase().includes(employeeSearch.toLowerCase())
-        );
+        return employeesList.filter(emp => emp.name.toLowerCase().includes(employeeSearch.toLowerCase()) || emp.dept.toLowerCase().includes(employeeSearch.toLowerCase()));
     }, [employeesList, employeeSearch]);
-
 
     const handleFileDrop = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -107,7 +129,7 @@ const UploadVideo = () => {
                 resolution: "Processing...",
                 codec: "MP4 / H.264",
                 fps: "30 fps",
-                bitrate: "Auto"
+                bitrate: "Auto",
             });
         } else {
             toast.error("Please drop a valid video file.");
@@ -131,7 +153,7 @@ const UploadVideo = () => {
                 resolution: "Processing...",
                 codec: "MP4 / H.264",
                 fps: "30 fps",
-                bitrate: "Auto"
+                bitrate: "Auto",
             });
         }
     };
@@ -158,9 +180,7 @@ const UploadVideo = () => {
     };
 
     const handleToggleEmployee = (id: number) => {
-        setSelectedEmployeeIds(prev =>
-            prev.includes(id) ? prev.filter(empId => empId !== id) : [...prev, id]
-        );
+        setSelectedEmployeeIds(prev => (prev.includes(id) ? prev.filter(empId => empId !== id) : [...prev, id]));
     };
 
     const uploadMutation = useUploadTrainingVideo();
@@ -216,16 +236,11 @@ const UploadVideo = () => {
                 const end = Math.min(start + CHUNK_SIZE, file.size);
                 const chunk = file.slice(start, end);
 
-                await trainingApiService.uploadChunk(
-                    uploadId,
-                    chunk,
-                    i,
-                    (loaded, total) => {
-                        const chunkBytes = total ? Math.min(loaded, total) : chunk.size;
-                        const pct = Math.round(((completedBytes + chunkBytes) / file.size) * 100);
-                        setUploadProgress(pct);
-                    },
-                );
+                await trainingApiService.uploadChunk(uploadId, chunk, i, (loaded, total) => {
+                    const chunkBytes = total ? Math.min(loaded, total) : chunk.size;
+                    const pct = Math.round(((completedBytes + chunkBytes) / file.size) * 100);
+                    setUploadProgress(pct);
+                });
                 completedBytes = Math.min(completedBytes + chunk.size, file.size);
             }
 
@@ -242,14 +257,14 @@ const UploadVideo = () => {
                     description,
                     category,
                     completionThreshold,
-                }),
+                })
             );
 
             if (assignOnUpload && selectedEmployeeIds.length > 0) {
                 setProcessingStep("Assigning course to team members...");
                 await assignMutation.mutateAsync({
                     videoId: newVideo.id,
-                    userIds: selectedEmployeeIds
+                    userIds: selectedEmployeeIds,
                 });
             }
 
@@ -260,19 +275,21 @@ const UploadVideo = () => {
             setTimeout(() => {
                 navigate(paths.hrms.trainingDashboard);
             }, 1200);
-
         } catch (error: any) {
             // Clean up the server-side upload session if one was started
             if (sessionUploadId) {
                 try {
                     await trainingApiService.abortUpload(sessionUploadId);
-                } catch { /* ignore cleanup errors */ }
+                } catch {
+                    /* ignore cleanup errors */
+                }
             }
             setUploadPhase("idle");
             console.error("Upload failed:", error);
-            const msg = error?.response?.status === 413
-                ? "Upload rejected — the file or server limit was exceeded. Try a smaller file."
-                : (error?.response?.data?.message || "Failed to upload video course");
+            const msg =
+                error?.response?.status === 413
+                    ? "Upload rejected — the file or server limit was exceeded. Try a smaller file."
+                    : error?.response?.data?.message || "Failed to upload video course";
             toast.error(msg);
         }
     };
@@ -362,88 +379,80 @@ const UploadVideo = () => {
                 {/* Upload Progress Overlay */}
                 {(uploadPhase === "uploading" || uploadPhase === "processing" || uploadPhase === "complete") && (
                     <div className="mb-6 overflow-hidden">
-                            <Card className={cn(
+                        <Card
+                            className={cn(
                                 "border rounded-2xl backdrop-blur-xl shadow-lg overflow-hidden",
-                                uploadPhase === "complete"
-                                    ? "border-emerald-500/20 bg-emerald-500/3"
-                                    : "border-primary/20 bg-primary/2"
-                            )}>
-                                <CardContent className="p-5">
-                                    <div className="flex items-center gap-4">
-                                        <div className={cn(
+                                uploadPhase === "complete" ? "border-emerald-500/20 bg-emerald-500/3" : "border-primary/20 bg-primary/2"
+                            )}
+                        >
+                            <CardContent className="p-5">
+                                <div className="flex items-center gap-4">
+                                    <div
+                                        className={cn(
                                             "h-12 w-12 rounded-xl flex items-center justify-center shrink-0 transition-colors",
                                             uploadPhase === "complete" ? "bg-emerald-500/10" : "bg-primary/10"
-                                        )}>
-                                            {uploadPhase === "complete" ? (
-                                                <div>
-                                                    <CheckCircle2 className="h-6 w-6 text-emerald-500" />
-                                                </div>
-                                            ) : uploadPhase === "processing" ? (
-                                                <Settings2 className="h-6 w-6 text-primary animate-spin" style={{ animationDuration: "3s" }} />
-                                            ) : (
-                                                <CloudUpload className="h-6 w-6 text-primary" />
-                                            )}
-                                        </div>
-
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between mb-1">
-                                                <h3 className="text-sm font-bold">
-                                                    {uploadPhase === "complete"
-                                                        ? "Upload Complete!"
-                                                        : uploadPhase === "processing"
-                                                            ? "Processing Video..."
-                                                            : "Uploading Video..."
-                                                    }
-                                                </h3>
-                                                <span className={cn(
-                                                    "text-xs font-bold",
-                                                    uploadPhase === "complete" ? "text-emerald-500" : "text-primary"
-                                                )}>
-                                                    {uploadPhase === "complete" ? "Done" : uploadPhase === "processing" ? "Processing" : `${Math.min(100, Math.round(uploadProgress))}%`}
-                                                </span>
+                                        )}
+                                    >
+                                        {uploadPhase === "complete" ? (
+                                            <div>
+                                                <CheckCircle2 className="h-6 w-6 text-emerald-500" />
                                             </div>
-
-                                            {uploadPhase === "uploading" && (
-                                                <Progress
-                                                    value={Math.min(100, uploadProgress)}
-                                                    className="h-2 rounded-full [&>div]:bg-linear-to-r [&>div]:from-primary [&>div]:to-primary/80 [&>div]:transition-all"
-                                                />
-                                            )}
-
-                                            {uploadPhase === "processing" && (
-                                                <div className="flex items-center gap-2">
-                                                    <div className="flex-1 h-2 rounded-full bg-primary/10 overflow-hidden">
-                                                        <div
-                                                            className="h-full bg-linear-to-r from-primary to-primary/60 rounded-full animate-pulse"
-                                                            style={{ width: "40%" }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {uploadPhase === "complete" && (
-                                                <Progress value={100} className="h-2 rounded-full [&>div]:bg-linear-to-r [&>div]:from-emerald-500 [&>div]:to-emerald-400" />
-                                            )}
-
-                                            <p className="text-[10px] text-muted-foreground mt-1.5">
-                                                {uploadPhase === "complete"
-                                                    ? `"${title}" is ready and ${publishImmediately ? "published" : "saved as draft"}.`
-                                                    : uploadPhase === "processing"
-                                                        ? processingStep
-                                                        : `Uploading ${selectedFile?.name} (${selectedFile?.size})`
-                                                }
-                                            </p>
-                                        </div>
+                                        ) : uploadPhase === "processing" ? (
+                                            <Settings2 className="h-6 w-6 text-primary animate-spin" style={{ animationDuration: "3s" }} />
+                                        ) : (
+                                            <CloudUpload className="h-6 w-6 text-primary" />
+                                        )}
                                     </div>
-                                </CardContent>
-                            </Card>
-                        </div>
-                    )}
+
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between mb-1">
+                                            <h3 className="text-sm font-bold">
+                                                {uploadPhase === "complete" ? "Upload Complete!" : uploadPhase === "processing" ? "Processing Video..." : "Uploading Video..."}
+                                            </h3>
+                                            <span className={cn("text-xs font-bold", uploadPhase === "complete" ? "text-emerald-500" : "text-primary")}>
+                                                {uploadPhase === "complete"
+                                                    ? "Done"
+                                                    : uploadPhase === "processing"
+                                                      ? "Processing"
+                                                      : `${Math.min(100, Math.round(uploadProgress))}%`}
+                                            </span>
+                                        </div>
+
+                                        {uploadPhase === "uploading" && (
+                                            <Progress
+                                                value={Math.min(100, uploadProgress)}
+                                                className="h-2 rounded-full [&>div]:bg-linear-to-r [&>div]:from-primary [&>div]:to-primary/80 [&>div]:transition-all"
+                                            />
+                                        )}
+
+                                        {uploadPhase === "processing" && (
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex-1 h-2 rounded-full bg-primary/10 overflow-hidden">
+                                                    <div className="h-full bg-linear-to-r from-primary to-primary/60 rounded-full animate-pulse" style={{ width: "40%" }} />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {uploadPhase === "complete" && (
+                                            <Progress value={100} className="h-2 rounded-full [&>div]:bg-linear-to-r [&>div]:from-emerald-500 [&>div]:to-emerald-400" />
+                                        )}
+
+                                        <p className="text-[10px] text-muted-foreground mt-1.5">
+                                            {uploadPhase === "complete"
+                                                ? `"${title}" is ready and ${publishImmediately ? "published" : "saved as draft"}.`
+                                                : uploadPhase === "processing"
+                                                  ? processingStep
+                                                  : `Uploading ${selectedFile?.name} (${selectedFile?.size})`}
+                                        </p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                )}
 
                 {/* Main Content Grid */}
-                <div
-                    className="grid grid-cols-1 lg:grid-cols-5 gap-6"
-                >
+                <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
                     {/* Left Column — File Upload + Metadata */}
                     <div className="lg:col-span-2 space-y-5">
                         {/* File Upload Zone */}
@@ -458,23 +467,18 @@ const UploadVideo = () => {
                                 {!selectedFile ? (
                                     <div
                                         onClick={() => fileInputRef.current?.click()}
-                                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                                        onDragOver={e => {
+                                            e.preventDefault();
+                                            setIsDragging(true);
+                                        }}
                                         onDragLeave={() => setIsDragging(false)}
                                         onDrop={handleFileDrop}
                                         className={cn(
                                             "relative border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 group",
-                                            isDragging
-                                                ? "border-primary bg-primary/5 scale-[1.01]"
-                                                : "border-border/50 bg-background/30 hover:border-primary/30 hover:bg-primary/2"
+                                            isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-border/50 bg-background/30 hover:border-primary/30 hover:bg-primary/2"
                                         )}
                                     >
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept="video/*"
-                                            className="hidden"
-                                            onChange={handleFileInputChange}
-                                        />
+                                        <input ref={fileInputRef} type="file" accept="video/*" className="hidden" onChange={handleFileInputChange} />
                                         <div
                                             className={cn(
                                                 "h-16 w-16 rounded-2xl bg-muted/15 border border-border/25 flex items-center justify-center mb-4 group-hover:bg-primary/10 group-hover:border-primary/15 transition-all",
@@ -548,36 +552,36 @@ const UploadVideo = () => {
                         {metadata && (
                             <div>
                                 <Card className="border border-border/25 bg-card/40 backdrop-blur-xl rounded-2xl shadow-sm overflow-hidden">
-                                        <div className="px-5 py-3.5 border-b border-border/15 flex items-center gap-2.5">
-                                            <div className="h-7 w-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                                                <Monitor className="h-3.5 w-3.5 text-violet-500" />
-                                            </div>
-                                            <h2 className="text-sm font-bold">Detected Metadata</h2>
-                                            <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 text-[8px] font-bold rounded-md ml-auto">
-                                                Auto-extracted
-                                            </Badge>
+                                    <div className="px-5 py-3.5 border-b border-border/15 flex items-center gap-2.5">
+                                        <div className="h-7 w-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                                            <Monitor className="h-3.5 w-3.5 text-violet-500" />
                                         </div>
-                                        <CardContent className="p-4">
-                                            <div className="grid grid-cols-2 gap-3">
-                                                {[
-                                                    { label: "Duration", value: metadata.duration, icon: Clock },
-                                                    { label: "Resolution", value: metadata.resolution, icon: Monitor },
-                                                    { label: "Codec", value: metadata.codec, icon: Layers },
-                                                    { label: "Frame Rate", value: metadata.fps, icon: Zap },
-                                                    { label: "Bitrate", value: metadata.bitrate, icon: BarChart3 },
-                                                    { label: "Format", value: "MP4 (MPEG-4)", icon: FileVideo },
-                                                ].map((item) => (
-                                                    <div key={item.label} className="bg-background/40 border border-border/15 rounded-xl p-3 hover:border-border/30 transition-colors">
-                                                        <div className="flex items-center gap-1.5 mb-1">
-                                                            <item.icon className="h-2.5 w-2.5 text-muted-foreground/60" />
-                                                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.15em]">{item.label}</span>
-                                                        </div>
-                                                        <p className="text-xs font-bold">{item.value}</p>
+                                        <h2 className="text-sm font-bold">Detected Metadata</h2>
+                                        <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 text-[8px] font-bold rounded-md ml-auto">
+                                            Auto-extracted
+                                        </Badge>
+                                    </div>
+                                    <CardContent className="p-4">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            {[
+                                                { label: "Duration", value: metadata.duration, icon: Clock },
+                                                { label: "Resolution", value: metadata.resolution, icon: Monitor },
+                                                { label: "Codec", value: metadata.codec, icon: Layers },
+                                                { label: "Frame Rate", value: metadata.fps, icon: Zap },
+                                                { label: "Bitrate", value: metadata.bitrate, icon: BarChart3 },
+                                                { label: "Format", value: "MP4 (MPEG-4)", icon: FileVideo },
+                                            ].map(item => (
+                                                <div key={item.label} className="bg-background/40 border border-border/15 rounded-xl p-3 hover:border-border/30 transition-colors">
+                                                    <div className="flex items-center gap-1.5 mb-1">
+                                                        <item.icon className="h-2.5 w-2.5 text-muted-foreground/60" />
+                                                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.15em]">{item.label}</span>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </CardContent>
-                                    </Card>
+                                                    <p className="text-xs font-bold">{item.value}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             </div>
                         )}
                     </div>
@@ -601,20 +605,18 @@ const UploadVideo = () => {
                                     <Input
                                         placeholder="e.g. The correct method to fill a tender"
                                         value={title}
-                                        onChange={(e) => setTitle(e.target.value)}
+                                        onChange={e => setTitle(e.target.value)}
                                         disabled={isUploading || uploadPhase === "complete"}
                                         className="bg-background/50 border-border/30 rounded-xl h-11 focus-visible:ring-primary/40 text-sm font-medium"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
-                                        Description
-                                    </Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Description</Label>
                                     <Textarea
                                         placeholder="Describe what employees will learn from this course. Include key topics, learning objectives, and any prerequisites..."
                                         value={description}
-                                        onChange={(e) => setDescription(e.target.value)}
+                                        onChange={e => setDescription(e.target.value)}
                                         disabled={isUploading || uploadPhase === "complete"}
                                         className="bg-background/50 border-border/30 rounded-xl min-h-25 text-sm resize-none"
                                     />
@@ -655,7 +657,7 @@ const UploadVideo = () => {
                                                 min="10"
                                                 max="100"
                                                 value={completionThreshold}
-                                                onChange={(e) => setCompletionThreshold(e.target.value)}
+                                                onChange={e => setCompletionThreshold(e.target.value)}
                                                 disabled={isUploading || uploadPhase === "complete"}
                                                 className="bg-background/50 border-border/30 rounded-xl h-11 text-sm pr-8"
                                             />
@@ -692,7 +694,7 @@ const UploadVideo = () => {
                                         <Input
                                             placeholder={tags.length === 0 ? "Type a tag and press Enter..." : "Add more..."}
                                             value={tagInput}
-                                            onChange={(e) => setTagInput(e.target.value)}
+                                            onChange={e => setTagInput(e.target.value)}
                                             onKeyDown={handleAddTag}
                                             disabled={isUploading || uploadPhase === "complete"}
                                             className="border-0 bg-transparent h-7 text-xs shadow-none focus-visible:ring-0 flex-1 min-w-30 p-0 px-1"
@@ -720,7 +722,7 @@ const UploadVideo = () => {
                                         iconColor: "text-emerald-500",
                                         iconBg: "bg-emerald-500/10",
                                         checked: publishImmediately,
-                                        onChange: setPublishImmediately
+                                        onChange: setPublishImmediately,
                                     },
                                     {
                                         id: "rewatch",
@@ -730,7 +732,7 @@ const UploadVideo = () => {
                                         iconColor: "text-blue-500",
                                         iconBg: "bg-blue-500/10",
                                         checked: allowRewatch,
-                                        onChange: setAllowRewatch
+                                        onChange: setAllowRewatch,
                                     },
                                     {
                                         id: "fullwatch",
@@ -740,9 +742,9 @@ const UploadVideo = () => {
                                         iconColor: "text-orange-500",
                                         iconBg: "bg-orange-500/10",
                                         checked: requireFullWatch,
-                                        onChange: setRequireFullWatch
-                                    }
-                                ].map((setting) => (
+                                        onChange: setRequireFullWatch,
+                                    },
+                                ].map(setting => (
                                     <div
                                         key={setting.id}
                                         className="flex items-center justify-between p-3.5 rounded-xl border border-border/15 bg-background/30 hover:border-border/30 transition-colors"
@@ -756,11 +758,7 @@ const UploadVideo = () => {
                                                 <p className="text-[10px] text-muted-foreground mt-0.5">{setting.description}</p>
                                             </div>
                                         </div>
-                                        <Switch
-                                            checked={setting.checked}
-                                            onCheckedChange={setting.onChange}
-                                            disabled={isUploading || uploadPhase === "complete"}
-                                        />
+                                        <Switch checked={setting.checked} onCheckedChange={setting.onChange} disabled={isUploading || uploadPhase === "complete"} />
                                     </div>
                                 ))}
                             </CardContent>
@@ -778,93 +776,88 @@ const UploadVideo = () => {
                                         Optional
                                     </Badge>
                                 </div>
-                                <Switch
-                                    checked={assignOnUpload}
-                                    onCheckedChange={setAssignOnUpload}
-                                    disabled={isUploading || uploadPhase === "complete"}
-                                />
+                                <Switch checked={assignOnUpload} onCheckedChange={setAssignOnUpload} disabled={isUploading || uploadPhase === "complete"} />
                             </div>
 
                             {assignOnUpload && (
                                 <div className="overflow-hidden">
                                     <CardContent className="p-5 pt-3 space-y-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="relative flex-1">
-                                                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                                                    <Input
-                                                        placeholder="Search employees..."
-                                                        value={employeeSearch}
-                                                        onChange={(e) => setEmployeeSearch(e.target.value)}
-                                                        className="pl-8 bg-background/50 border-border/30 rounded-xl h-9 text-xs"
-                                                    />
-                                                </div>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={selectAllEmployees}
-                                                    className="rounded-xl h-9 text-[10px] font-bold border-border/30 px-3"
-                                                >
-                                                    {selectedEmployeeIds.length === employeesList.length ? "Deselect All" : "Select All"}
-                                                </Button>
+                                        <div className="flex items-center gap-2">
+                                            <div className="relative flex-1">
+                                                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                                <Input
+                                                    placeholder="Search employees..."
+                                                    value={employeeSearch}
+                                                    onChange={e => setEmployeeSearch(e.target.value)}
+                                                    className="pl-8 bg-background/50 border-border/30 rounded-xl h-9 text-xs"
+                                                />
                                             </div>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={selectAllEmployees}
+                                                className="rounded-xl h-9 text-[10px] font-bold border-border/30 px-3"
+                                            >
+                                                {selectedEmployeeIds.length === employeesList.length ? "Deselect All" : "Select All"}
+                                            </Button>
+                                        </div>
 
-                                            {selectedEmployeeIds.length > 0 && (
-                                                <div className="flex items-center gap-2">
-                                                    <Badge className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-bold rounded-md px-2">
-                                                        {selectedEmployeeIds.length} employee{selectedEmployeeIds.length > 1 ? "s" : ""} selected
-                                                    </Badge>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setSelectedEmployeeIds([])}
-                                                        className="text-[9px] text-muted-foreground hover:text-foreground font-medium underline underline-offset-2"
+                                        {selectedEmployeeIds.length > 0 && (
+                                            <div className="flex items-center gap-2">
+                                                <Badge className="bg-primary/10 text-primary border border-primary/15 text-[9px] font-bold rounded-md px-2">
+                                                    {selectedEmployeeIds.length} employee{selectedEmployeeIds.length > 1 ? "s" : ""} selected
+                                                </Badge>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedEmployeeIds([])}
+                                                    className="text-[9px] text-muted-foreground hover:text-foreground font-medium underline underline-offset-2"
+                                                >
+                                                    Clear
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        <div className="border border-border/20 rounded-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5 bg-background/20">
+                                            {filteredEmployees.map(employee => {
+                                                const isSelected = selectedEmployeeIds.includes(employee.id);
+                                                return (
+                                                    <div
+                                                        key={employee.id}
+                                                        className={cn(
+                                                            "flex items-center gap-3 p-2.5 rounded-xl transition-all cursor-pointer border active:scale-[0.98]",
+                                                            isSelected ? "bg-primary/5 border-primary/12" : "border-transparent hover:bg-muted/8"
+                                                        )}
+                                                        onClick={() => handleToggleEmployee(employee.id)}
                                                     >
-                                                        Clear
-                                                    </button>
-                                                </div>
-                                            )}
-
-                                            <div className="border border-border/20 rounded-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5 bg-background/20">
-                                                {filteredEmployees.map((employee) => {
-                                                    const isSelected = selectedEmployeeIds.includes(employee.id);
-                                                    return (
+                                                        <Checkbox checked={isSelected} className="pointer-events-none" />
                                                         <div
-                                                            key={employee.id}
                                                             className={cn(
-                                                                "flex items-center gap-3 p-2.5 rounded-xl transition-all cursor-pointer border active:scale-[0.98]",
-                                                                isSelected ? "bg-primary/5 border-primary/12" : "border-transparent hover:bg-muted/8"
-                                                            )}
-                                                            onClick={() => handleToggleEmployee(employee.id)}
-                                                        >
-                                                            <Checkbox
-                                                                checked={isSelected}
-                                                                className="pointer-events-none"
-                                                            />
-                                                            <div className={cn(
                                                                 "h-7 w-7 rounded-lg flex items-center justify-center text-[9px] font-bold shrink-0",
                                                                 isSelected ? "bg-primary/15 text-primary" : "bg-muted/25 text-muted-foreground"
-                                                            )}>
-                                                                {employee.avatar}
-                                                            </div>
-                                                            <div className="flex-1 min-w-0">
-                                                                <p className="text-[11px] font-bold leading-tight truncate">{employee.name}</p>
-                                                                <p className="text-[9px] text-muted-foreground mt-0.5">{employee.dept} • {employee.designation}</p>
-                                                            </div>
-                                                            {isSelected && (
-                                                                <div>
-                                                                    <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                                                                </div>
                                                             )}
+                                                        >
+                                                            {employee.avatar}
                                                         </div>
-                                                    );
-                                                })}
-                                                {filteredEmployees.length === 0 && (
-                                                    <p className="text-center text-[10px] text-muted-foreground py-6">No employees match your search</p>
-                                                )}
-                                            </div>
-                                        </CardContent>
-                                    </div>
-                                )}
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-[11px] font-bold leading-tight truncate">{employee.name}</p>
+                                                            <p className="text-[9px] text-muted-foreground mt-0.5">
+                                                                {employee.dept} • {employee.designation}
+                                                            </p>
+                                                        </div>
+                                                        {isSelected && (
+                                                            <div>
+                                                                <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                            {filteredEmployees.length === 0 && <p className="text-center text-[10px] text-muted-foreground py-6">No employees match your search</p>}
+                                        </div>
+                                    </CardContent>
+                                </div>
+                            )}
                         </Card>
 
                         {/* Validation Hints */}
@@ -891,7 +884,18 @@ const UploadVideo = () => {
 
 // Need Search icon import
 const Search = ({ className }: { className?: string }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+    >
         <circle cx="11" cy="11" r="8" />
         <path d="m21 21-4.3-4.3" />
     </svg>

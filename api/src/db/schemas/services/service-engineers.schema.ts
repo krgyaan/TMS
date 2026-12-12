@@ -12,9 +12,7 @@ export const serviceEngineers = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("fk_customer_service_engineers_complaint").on(table.complaintId),
-    ],
+    table => [index("fk_customer_service_engineers_complaint").on(table.complaintId)]
 );
 
 export type ServiceEngineer = typeof serviceEngineers.$inferSelect;

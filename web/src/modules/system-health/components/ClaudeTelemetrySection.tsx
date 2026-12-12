@@ -1,48 +1,22 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Progress } from '@/components/ui/progress';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import {
-    AreaChart,
-    Area,
-    XAxis,
-    YAxis,
-    Tooltip as RechartsTooltip,
-    ResponsiveContainer,
-    CartesianGrid,
-} from 'recharts';
-import {
-    Bot,
-    Sparkles,
-    Coins,
-    Users,
-    Activity,
-    Search,
-    CheckCircle2,
-    AlertTriangle,
-    ShieldCheck,
-    RefreshCw,
-} from 'lucide-react';
-import { useClaudeTelemetry } from '@/hooks/api/useHealth';
-import { paths } from '@/app/routes/paths';
-import { Link } from 'react-router-dom';
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { Bot, Sparkles, Coins, Users, Activity, Search, CheckCircle2, AlertTriangle, ShieldCheck, RefreshCw } from "lucide-react";
+import { useClaudeTelemetry } from "@/hooks/api/useHealth";
+import { paths } from "@/app/routes/paths";
+import { Link } from "react-router-dom";
 
 function relativeTime(value?: string | null): string {
-    if (!value) return '—';
+    if (!value) return "—";
     const ms = Date.now() - Date.parse(value);
-    if (Number.isNaN(ms)) return '—';
+    if (Number.isNaN(ms)) return "—";
     const s = Math.floor(ms / 1000);
-    if (s < 10) return 'just now';
+    if (s < 10) return "just now";
     if (s < 60) return `${s}s ago`;
     const m = Math.floor(s / 60);
     if (m < 60) return `${m}m ago`;
@@ -52,9 +26,9 @@ function relativeTime(value?: string | null): string {
     return `${d}d ago`;
 }
 
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
 });
@@ -64,7 +38,7 @@ function formatInr(value?: number | null): string {
 }
 
 function getInitials(name: string): string {
-    if (!name) return 'U';
+    if (!name) return "U";
     const parts = name.trim().split(/\s+/);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -72,7 +46,7 @@ function getInitials(name: string): string {
 
 export function ClaudeTelemetrySection() {
     const { data: telemetry, error, refetch, isFetching } = useClaudeTelemetry();
-    const [userFilter, setUserFilter] = useState('');
+    const [userFilter, setUserFilter] = useState("");
 
     if (error) {
         const isAuthError = (error as any)?.response?.status === 403 || (error as any)?.response?.status === 401;
@@ -113,13 +87,9 @@ export function ClaudeTelemetrySection() {
     const timeline = telemetry?.timeline || [];
     const rawUsers = telemetry?.userBreakdown || [];
 
-    const filteredUsers = rawUsers.filter(
-        (u) =>
-            u.name.toLowerCase().includes(userFilter.toLowerCase()) ||
-            u.email.toLowerCase().includes(userFilter.toLowerCase()),
-    );
+    const filteredUsers = rawUsers.filter(u => u.name.toLowerCase().includes(userFilter.toLowerCase()) || u.email.toLowerCase().includes(userFilter.toLowerCase()));
 
-    const maxUserTokens = Math.max(...rawUsers.map((u) => u.totalTokens), 1);
+    const maxUserTokens = Math.max(...rawUsers.map(u => u.totalTokens), 1);
 
     return (
         <div className="space-y-6">
@@ -136,15 +106,13 @@ export function ClaudeTelemetrySection() {
                                 Claude Haiku 4.5 & Sonnet 5
                             </Badge>
                         </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            Real-time sliding-window TPM rate, per-user token allocation, and per-tender cost breakdown
-                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Real-time sliding-window TPM rate, per-user token allocation, and per-tender cost breakdown</p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <span className={`inline-flex h-2 w-2 rounded-full bg-emerald-500 ${isFetching ? 'animate-ping' : ''}`} />
+                        <span className={`inline-flex h-2 w-2 rounded-full bg-emerald-500 ${isFetching ? "animate-ping" : ""}`} />
                         Auto-refresh 15s
                     </div>
                     <Button
@@ -155,7 +123,7 @@ export function ClaudeTelemetrySection() {
                         }}
                         disabled={isFetching}
                     >
-                        <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
                         Refresh
                     </Button>
                 </div>
@@ -173,24 +141,24 @@ export function ClaudeTelemetrySection() {
                                 <div className="flex items-center gap-2 text-sm font-medium">
                                     <span>Anthropic Admin API Cross-Check</span>
                                     <Badge variant="secondary" className="text-[10px]">
-                                        {reconciliation.windowLabel || 'Today (UTC)'}
+                                        {reconciliation.windowLabel || "Today (UTC)"}
                                     </Badge>
-                                    {reconciliation.status === 'matched' && (
+                                    {reconciliation.status === "matched" && (
                                         <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-[10px]">
                                             <CheckCircle2 className="mr-1 h-3 w-3" /> Matched
                                         </Badge>
                                     )}
-                                    {reconciliation.status === 'drift_detected' && (
+                                    {reconciliation.status === "drift_detected" && (
                                         <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 text-[10px]">
                                             <AlertTriangle className="mr-1 h-3 w-3" /> Drift Detected
                                         </Badge>
                                     )}
-                                    {reconciliation.status === 'unconfigured' && (
+                                    {reconciliation.status === "unconfigured" && (
                                         <Badge variant="outline" className="text-muted-foreground text-[10px]">
                                             Unverified (Admin Key Not Set)
                                         </Badge>
                                     )}
-                                    {reconciliation.status === 'error' && (
+                                    {reconciliation.status === "error" && (
                                         <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive text-[10px]">
                                             <AlertTriangle className="mr-1 h-3 w-3" /> Error / API Unavailable
                                         </Badge>
@@ -204,25 +172,15 @@ export function ClaudeTelemetrySection() {
                             <div className="flex items-center gap-6 text-xs">
                                 <div>
                                     <span className="text-muted-foreground">Today's App-Tracked: </span>
-                                    <span className="font-semibold text-foreground">
-                                        {reconciliation.appTrackedTokens.toLocaleString()} tok
-                                    </span>
+                                    <span className="font-semibold text-foreground">{reconciliation.appTrackedTokens.toLocaleString()} tok</span>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground">Today's Anthropic-Verified: </span>
-                                    <span className="font-semibold text-foreground">
-                                        {reconciliation.anthropicVerifiedTokens.toLocaleString()} tok
-                                    </span>
+                                    <span className="font-semibold text-foreground">{reconciliation.anthropicVerifiedTokens.toLocaleString()} tok</span>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground">Variance: </span>
-                                    <span
-                                        className={`font-semibold ${
-                                            reconciliation.driftPercent && reconciliation.driftPercent > 5
-                                                ? 'text-amber-600'
-                                                : 'text-emerald-600'
-                                        }`}
-                                    >
+                                    <span className={`font-semibold ${reconciliation.driftPercent && reconciliation.driftPercent > 5 ? "text-amber-600" : "text-emerald-600"}`}>
                                         {reconciliation.driftPercent}% ({reconciliation.deltaTokens?.toLocaleString()} tok)
                                     </span>
                                 </div>
@@ -247,8 +205,7 @@ export function ClaudeTelemetrySection() {
                     </div>
                     <div>
                         <div className="text-2xl font-bold tracking-tight">
-                            {summary ? summary.currentTpm.toLocaleString() : '0'}{' '}
-                            <span className="text-xs font-normal text-muted-foreground">TPM</span>
+                            {summary ? summary.currentTpm.toLocaleString() : "0"} <span className="text-xs font-normal text-muted-foreground">TPM</span>
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
                             <span>{summary?.tpmUtilizationPct ?? 0}% of tier limit</span>
@@ -270,9 +227,7 @@ export function ClaudeTelemetrySection() {
                         </Badge>
                     </div>
                     <div>
-                        <div className="text-2xl font-bold tracking-tight">
-                            {summary ? summary.totalTokens.toLocaleString() : '0'}
-                        </div>
+                        <div className="text-2xl font-bold tracking-tight">{summary ? summary.totalTokens.toLocaleString() : "0"}</div>
                         <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
                             <span>In: {(summary?.inputTokens ?? 0).toLocaleString()}</span>
                             <span>•</span>
@@ -296,12 +251,9 @@ export function ClaudeTelemetrySection() {
                     </div>
                     <div>
                         <div className="text-2xl font-bold tracking-tight">
-                            {summary?.activeUsersCount ?? 0}{' '}
-                            <span className="text-xs font-normal text-muted-foreground">users</span>
+                            {summary?.activeUsersCount ?? 0} <span className="text-xs font-normal text-muted-foreground">users</span>
                         </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                            {summary?.totalRequests ?? 0} extraction passes completed
-                        </div>
+                        <div className="mt-1 text-[11px] text-muted-foreground">{summary?.totalRequests ?? 0} extraction passes completed</div>
                     </div>
                 </Card>
 
@@ -317,17 +269,11 @@ export function ClaudeTelemetrySection() {
                         </Badge>
                     </div>
                     <div>
-                        <div className="text-2xl font-bold tracking-tight text-emerald-600">
-                            {formatInr(summary?.estimatedCostInr)}
-                        </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                            ${summary ? summary.estimatedCostUsd.toFixed(4) : '0.0000'} USD
-                        </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                            Haiku 4.5 ($1.00/M) · Sonnet 5 ($2.00/M)
-                        </div>
+                        <div className="text-2xl font-bold tracking-tight text-emerald-600">{formatInr(summary?.estimatedCostInr)}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">${summary ? summary.estimatedCostUsd.toFixed(4) : "0.0000"} USD</div>
+                        <div className="mt-1 text-[11px] text-muted-foreground">Haiku 4.5 ($1.00/M) · Sonnet 5 ($2.00/M)</div>
                         <div className="mt-0.5 text-[10px] text-muted-foreground/80">
-                            @ ₹{summary?.currency?.usdToInrRate ?? '—'}/USD (rate as of {summary?.currency?.usdToInrRateAsOf ?? 'unknown'} — update periodically)
+                            @ ₹{summary?.currency?.usdToInrRate ?? "—"}/USD (rate as of {summary?.currency?.usdToInrRateAsOf ?? "unknown"} — update periodically)
                         </div>
                     </div>
                 </Card>
@@ -355,13 +301,7 @@ export function ClaudeTelemetrySection() {
                                     </linearGradient>
                                 </defs>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                                <XAxis
-                                    dataKey="minute"
-                                    stroke="hsl(var(--muted-foreground))"
-                                    fontSize={11}
-                                    tickLine={false}
-                                    interval={5}
-                                />
+                                <XAxis dataKey="minute" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} interval={5} />
                                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} />
                                 <RechartsTooltip
                                     content={({ active, payload, label }) => {
@@ -372,10 +312,7 @@ export function ClaudeTelemetrySection() {
                                                     <div className="font-semibold text-foreground">{label}</div>
                                                     <div className="mt-1 space-y-0.5 text-muted-foreground">
                                                         <div>
-                                                            Total Tokens:{' '}
-                                                            <span className="font-semibold text-foreground">
-                                                                {d.tokens.toLocaleString()}
-                                                            </span>
+                                                            Total Tokens: <span className="font-semibold text-foreground">{d.tokens.toLocaleString()}</span>
                                                         </div>
                                                         <div>Input: {d.inputTokens?.toLocaleString()}</div>
                                                         <div>Output: {d.outputTokens?.toLocaleString()}</div>
@@ -387,14 +324,7 @@ export function ClaudeTelemetrySection() {
                                         return null;
                                     }}
                                 />
-                                <Area
-                                    type="monotone"
-                                    dataKey="tokens"
-                                    stroke="#10b981"
-                                    strokeWidth={2}
-                                    fillOpacity={1}
-                                    fill="url(#tpmGradient)"
-                                />
+                                <Area type="monotone" dataKey="tokens" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#tpmGradient)" />
                             </AreaChart>
                         </ResponsiveContainer>
                     </div>
@@ -414,12 +344,7 @@ export function ClaudeTelemetrySection() {
                         </div>
                         <div className="relative w-64">
                             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                            <Input
-                                placeholder="Search user name or email..."
-                                value={userFilter}
-                                onChange={(e) => setUserFilter(e.target.value)}
-                                className="h-8 pl-8 text-xs"
-                            />
+                            <Input placeholder="Search user name or email..." value={userFilter} onChange={e => setUserFilter(e.target.value)} className="h-8 pl-8 text-xs" />
                         </div>
                     </div>
                 </CardHeader>
@@ -445,7 +370,7 @@ export function ClaudeTelemetrySection() {
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredUsers.map((u) => {
+                                    filteredUsers.map(u => {
                                         const sharePct = Math.round((u.totalTokens / maxUserTokens) * 100);
                                         return (
                                             <TableRow key={u.userId}>
@@ -460,9 +385,7 @@ export function ClaudeTelemetrySection() {
                                                         </div>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="font-semibold text-xs">
-                                                    {u.totalTokens.toLocaleString()}
-                                                </TableCell>
+                                                <TableCell className="font-semibold text-xs">{u.totalTokens.toLocaleString()}</TableCell>
                                                 <TableCell className="w-32">
                                                     <div className="flex items-center gap-2">
                                                         <Progress value={sharePct} className="h-1.5 w-16" />
@@ -477,9 +400,7 @@ export function ClaudeTelemetrySection() {
                                                     <div className="font-medium text-emerald-600">{formatInr(u.estimatedCostInr)}</div>
                                                     <div className="text-[10px] text-muted-foreground">${u.estimatedCostUsd.toFixed(4)}</div>
                                                 </TableCell>
-                                                <TableCell className="text-right text-xs text-muted-foreground">
-                                                    {relativeTime(u.lastActiveAt)}
-                                                </TableCell>
+                                                <TableCell className="text-right text-xs text-muted-foreground">{relativeTime(u.lastActiveAt)}</TableCell>
                                             </TableRow>
                                         );
                                     })
@@ -499,14 +420,10 @@ export function ClaudeTelemetrySection() {
                                 <Bot className="h-4 w-4 text-muted-foreground" />
                                 <CardTitle className="text-sm font-semibold">Tender Token & Cost Breakdown</CardTitle>
                             </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                Detailed token usage and dollar cost grouped by tender, expandable by pipeline stage
-                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">Detailed token usage and dollar cost grouped by tender, expandable by pipeline stage</p>
                         </div>
                         <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs self-start sm:self-auto">
-                            <Link to={paths.system.tenderCosts}>
-                                View full tender cost breakdown →
-                            </Link>
+                            <Link to={paths.system.tenderCosts}>View full tender cost breakdown →</Link>
                         </Button>
                     </div>
                 </CardHeader>

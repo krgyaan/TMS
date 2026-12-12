@@ -44,7 +44,7 @@ export default function CustomerViewPage() {
                     return null;
             }
         },
-        [complaint, conference, visitReport, feedback],
+        [complaint, conference, visitReport, feedback]
     );
 
     return (

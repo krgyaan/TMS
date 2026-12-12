@@ -1,11 +1,11 @@
-import React, { Suspense } from 'react';
-import { Navigate } from 'react-router-dom';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { ErrorBoundary } from 'react-error-boundary';
-import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
+import React, { Suspense } from "react";
+import { Navigate } from "react-router-dom";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { ErrorBoundary } from "react-error-boundary";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 
 // Loading component
 function RouteLoader() {
@@ -26,13 +26,8 @@ function RouteErrorFallback({ error, resetErrorBoundary }: any) {
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Something went wrong</AlertTitle>
                 <AlertDescription className="mt-2">
-                    <p className="text-sm">{error?.message || 'An unexpected error occurred'}</p>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={resetErrorBoundary}
-                        className="mt-4"
-                    >
+                    <p className="text-sm">{error?.message || "An unexpected error occurred"}</p>
+                    <Button variant="outline" size="sm" onClick={resetErrorBoundary} className="mt-4">
                         Try again
                     </Button>
                 </AlertDescription>
@@ -65,9 +60,7 @@ export function RouteWrapper({
 
     return (
         <ErrorBoundary FallbackComponent={RouteErrorFallback}>
-            <Suspense fallback={<RouteLoader />}>
-                {children}
-            </Suspense>
+            <Suspense fallback={<RouteLoader />}>{children}</Suspense>
         </ErrorBoundary>
     );
 }

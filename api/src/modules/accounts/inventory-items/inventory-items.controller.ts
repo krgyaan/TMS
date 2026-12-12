@@ -12,13 +12,31 @@ export { itemSchema, updateItemSchema, parseItemBody } from "./dto/inventory-ite
 export class AccountsInventoryItemsController {
     constructor(
         private readonly service: InventoryItemsService,
-        private readonly catalogService: ItemCatalogService,
+        private readonly catalogService: ItemCatalogService
     ) {}
 
     @Get()
     @CanRead("accounts.item-master")
-    list(@Query("search") search?: string, @Query("page") page?: string, @Query("limit") limit?: string, @Query("teamId") teamId?: string, @Query("itemGroup") itemGroup?: string, @Query("itemName") itemName?: string, @Query("unit") unit?: string, @Query("isActive") isActive?: string) {
-        return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
+    list(
+        @Query("search") search?: string,
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("teamId") teamId?: string,
+        @Query("itemGroup") itemGroup?: string,
+        @Query("itemName") itemName?: string,
+        @Query("unit") unit?: string,
+        @Query("isActive") isActive?: string
+    ) {
+        return this.service.findAll({
+            teamId: teamId ? Number(teamId) : undefined,
+            itemGroup,
+            search,
+            page: page ? Number(page) : undefined,
+            limit: limit ? Number(limit) : undefined,
+            itemName,
+            unit,
+            isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true",
+        });
     }
 
     @Get("catalog")
@@ -29,6 +47,7 @@ export class AccountsInventoryItemsController {
 
     @Get(":id")
     @CanRead("accounts.item-master")
-    get(@Param("id", ParseIntPipe) id: number) { return this.service.findById(id); }
-
+    get(@Param("id", ParseIntPipe) id: number) {
+        return this.service.findById(id);
+    }
 }

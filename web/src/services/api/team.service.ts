@@ -1,14 +1,14 @@
-import type { CreateTeamDto, UpdateTeamDto } from '@/types/api.types';
-import { BaseApiService } from './base.service';
-import type { Team } from '@/types/auth.types';
+import type { CreateTeamDto, UpdateTeamDto } from "@/types/api.types";
+import { BaseApiService } from "./base.service";
+import type { Team } from "@/types/auth.types";
 
 class TeamService extends BaseApiService {
     constructor() {
-        super('/teams');
+        super("/teams");
     }
 
     async getAll(category?: string): Promise<Team[]> {
-        const endpoint = category ? `?category=${category}` : '';
+        const endpoint = category ? `?category=${category}` : "";
         return this.get<Team[]>(endpoint);
     }
 
@@ -17,7 +17,7 @@ class TeamService extends BaseApiService {
     }
 
     async create(data: CreateTeamDto): Promise<Team> {
-        return this.post<Team>('', data);
+        return this.post<Team>("", data);
     }
 
     async update(id: number, data: UpdateTeamDto): Promise<Team> {

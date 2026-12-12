@@ -13,17 +13,7 @@ interface WizardNavigationProps {
     onSaveDraft: () => void;
 }
 
-export function WizardNavigation({
-    currentPage,
-    totalPages,
-    canSkip,
-    isSubmitting,
-    isSaving = false,
-    onBack,
-    onSubmit,
-    onSkip,
-    onSaveDraft,
-}: WizardNavigationProps) {
+export function WizardNavigation({ currentPage, totalPages, canSkip, isSubmitting, isSaving = false, onBack, onSubmit, onSkip, onSaveDraft }: WizardNavigationProps) {
     const isFirstPage = currentPage === 1;
     const isLastPage = currentPage === totalPages;
     const isSkippable = canSkip && !isLastPage;
@@ -41,11 +31,7 @@ export function WizardNavigation({
 
             <div className="flex items-center gap-3">
                 <Button type="button" variant="ghost" onClick={onSaveDraft} disabled={isSubmitting || isSaving}>
-                    {isSaving ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <Save className="mr-2 h-4 w-4" />
-                    )}
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     {isSaving ? "Saving..." : "Save Draft"}
                 </Button>
 
@@ -57,13 +43,7 @@ export function WizardNavigation({
                 )}
 
                 <Button type="button" onClick={onSubmit} disabled={isSubmitting}>
-                    {isSubmitting ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : isLastPage ? (
-                        <Check className="mr-2 h-4 w-4" />
-                    ) : (
-                        <ArrowRight className="mr-2 h-4 w-4" />
-                    )}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isLastPage ? <Check className="mr-2 h-4 w-4" /> : <ArrowRight className="mr-2 h-4 w-4" />}
                     {isSubmitting ? "Saving..." : isLastPage ? "Submit for Review" : "Save & Continue"}
                 </Button>
             </div>

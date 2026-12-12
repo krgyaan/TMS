@@ -1,17 +1,13 @@
-import { BaseApiService } from './base.service';
-import type {
-    FollowupCategory,
-    CreateFollowupCategoryDto,
-    UpdateFollowupCategoryDto,
-} from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { FollowupCategory, CreateFollowupCategoryDto, UpdateFollowupCategoryDto } from "@/types/api.types";
 
 class FollowupCategoriesService extends BaseApiService {
     constructor() {
-        super('/followup-categories');
+        super("/followup-categories");
     }
 
     async getAll(): Promise<FollowupCategory[]> {
-        return this.get<FollowupCategory[]>('');
+        return this.get<FollowupCategory[]>("");
     }
 
     async getById(id: number): Promise<FollowupCategory> {
@@ -19,13 +15,10 @@ class FollowupCategoriesService extends BaseApiService {
     }
 
     async create(data: CreateFollowupCategoryDto): Promise<FollowupCategory> {
-        return this.post<FollowupCategory>('', data);
+        return this.post<FollowupCategory>("", data);
     }
 
-    async update(
-        id: number,
-        data: UpdateFollowupCategoryDto,
-    ): Promise<FollowupCategory> {
+    async update(id: number, data: UpdateFollowupCategoryDto): Promise<FollowupCategory> {
         return this.patch<FollowupCategory>(`/${id}`, data);
     }
 

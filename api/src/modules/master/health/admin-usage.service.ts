@@ -1,10 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
-import type { DbInstance } from '@/db';
-import { DRIZZLE } from '@/db/database.module';
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { sql } from "drizzle-orm";
+import type { DbInstance } from "@/db";
+import { DRIZZLE } from "@/db/database.module";
 
 export interface AdminReconciliationReport {
-    status: 'matched' | 'drift_detected' | 'unconfigured' | 'error';
+    status: "matched" | "drift_detected" | "unconfigured" | "error";
     message: string;
     windowLabel?: string;
     appTrackedTokens: number;
@@ -25,8 +25,8 @@ interface CachedReport {
 }
 
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes cache
-const ANTHROPIC_USAGE_REPORT_URL = 'https://api.anthropic.com/v1/organizations/usage_report/messages';
-const ANTHROPIC_VERSION = '2023-06-01';
+const ANTHROPIC_USAGE_REPORT_URL = "https://api.anthropic.com/v1/organizations/usage_report/messages";
+const ANTHROPIC_VERSION = "2023-06-01";
 
 @Injectable()
 export class AdminUsageService {
@@ -46,7 +46,7 @@ export class AdminUsageService {
             };
         }
 
-        const adminKey = (process.env.ANTHROPIC_ADMIN_API_KEY || process.env.ANTHROPIC_ADMIN_KEY || '').trim();
+        const adminKey = (process.env.ANTHROPIC_ADMIN_API_KEY || process.env.ANTHROPIC_ADMIN_KEY || "").trim();
 
         // Window: Today from 00:00 UTC to now
         const startDt = new Date();
@@ -57,11 +57,11 @@ export class AdminUsageService {
         const appTracked = await this.getAppTrackedUsage(startDt, endDt);
 
         // If admin key is not set, cleanly report unconfigured without falsifying results
-        if (!adminKey || adminKey.toLowerCase().includes('placeholder') || adminKey.toLowerCase().includes('your_')) {
+        if (!adminKey || adminKey.toLowerCase().includes("placeholder") || adminKey.toLowerCase().includes("your_")) {
             const unconfiguredReport: AdminReconciliationReport = {
-                status: 'unconfigured',
-                message: 'ANTHROPIC_ADMIN_API_KEY not configured. Set organization admin key to enable daily verified reconciliation.',
-                windowLabel: 'Today (UTC)',
+                status: "unconfigured",
+                message: "ANTHROPIC_ADMIN_API_KEY not configured. Set organization admin key to enable daily verified reconciliation.",
+                windowLabel: "Today (UTC)",
                 appTrackedTokens: appTracked.tokens,
                 appTrackedCostUsd: appTracked.costUsd,
                 anthropicVerifiedTokens: null,
@@ -81,15 +81,15 @@ export class AdminUsageService {
         // Call Anthropic Organization Usage Report API
         try {
             const url = new URL(ANTHROPIC_USAGE_REPORT_URL);
-            url.searchParams.set('starting_at', startDt.toISOString());
-            url.searchParams.set('ending_at', endDt.toISOString());
-            url.searchParams.set('bucket_width', '1h');
+            url.searchParams.set("starting_at", startDt.toISOString());
+            url.searchParams.set("ending_at", endDt.toISOString());
+            url.searchParams.set("bucket_width", "1h");
 
             const response = await fetch(url.toString(), {
-                method: 'GET',
+                method: "GET",
                 headers: {
-                    'x-api-key': adminKey,
-                    'anthropic-version': ANTHROPIC_VERSION,
+                    "x-api-key": adminKey,
+                    "anthropic-version": ANTHROPIC_VERSION,
                 },
                 signal: AbortSignal.timeout(10000), // 10s timeout guard
             });
@@ -111,24 +111,21 @@ export class AdminUsageService {
             let anthropicTokens = 0;
             for (const bucket of reportJson.data || []) {
                 anthropicTokens +=
-                    (bucket.uncached_input_tokens ?? 0) +
-                    (bucket.cached_input_tokens ?? 0) +
-                    (bucket.cache_creation_input_tokens ?? 0) +
-                    (bucket.output_tokens ?? 0);
+                    (bucket.uncached_input_tokens ?? 0) + (bucket.cached_input_tokens ?? 0) + (bucket.cache_creation_input_tokens ?? 0) + (bucket.output_tokens ?? 0);
             }
 
             const deltaTokens = appTracked.tokens - anthropicTokens;
             const denom = Math.max(anthropicTokens, appTracked.tokens, 1);
             const driftPercent = Number(((Math.abs(deltaTokens) / denom) * 100).toFixed(2));
-            const status: 'matched' | 'drift_detected' = driftPercent <= 5.0 ? 'matched' : 'drift_detected';
+            const status: "matched" | "drift_detected" = driftPercent <= 5.0 ? "matched" : "drift_detected";
 
             const report: AdminReconciliationReport = {
                 status,
                 message:
-                    status === 'matched'
+                    status === "matched"
                         ? `Today's usage reconciled with Anthropic Organization API (drift: ${driftPercent}%)`
                         : `Drift detected between internal telemetry and Anthropic API for today's window (${driftPercent}% variance)`,
-                windowLabel: 'Today (UTC)',
+                windowLabel: "Today (UTC)",
                 appTrackedTokens: appTracked.tokens,
                 appTrackedCostUsd: appTracked.costUsd,
                 anthropicVerifiedTokens: anthropicTokens,
@@ -147,9 +144,9 @@ export class AdminUsageService {
             this.logger.error(`Failed to reconcile with Anthropic Admin API: ${(err as Error).message}`);
 
             const errorReport: AdminReconciliationReport = {
-                status: 'error',
+                status: "error",
                 message: `Failed to contact Anthropic Usage API for today's window: ${(err as Error).message}`,
-                windowLabel: 'Today (UTC)',
+                windowLabel: "Today (UTC)",
                 appTrackedTokens: appTracked.tokens,
                 appTrackedCostUsd: appTracked.costUsd,
                 anthropicVerifiedTokens: null,
@@ -183,10 +180,7 @@ export class AdminUsageService {
                 costUsd: Number(parseFloat(String(row.cost_usd || 0)).toFixed(4)),
             };
         } catch (err: unknown) {
-            this.logger.error(
-                `Failed to query app-tracked usage: ${(err as Error).message}`,
-                (err as Error).stack,
-            );
+            this.logger.error(`Failed to query app-tracked usage: ${(err as Error).message}`, (err as Error).stack);
             return { tokens: 0, costUsd: 0 };
         }
     }

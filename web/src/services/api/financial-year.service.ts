@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { FinancialYear, CreateFinancialYearDto, UpdateFinancialYearDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { FinancialYear, CreateFinancialYearDto, UpdateFinancialYearDto } from "@/types/api.types";
 
 class FinancialYearService extends BaseApiService {
     constructor() {
-        super('/financial-year');
+        super("/financial-year");
     }
 
     async getAll(): Promise<FinancialYear[]> {
-        return this.get<FinancialYear[]>('');
+        return this.get<FinancialYear[]>("");
     }
 
     async getById(id: number): Promise<FinancialYear> {
@@ -15,7 +15,7 @@ class FinancialYearService extends BaseApiService {
     }
 
     async create(data: CreateFinancialYearDto): Promise<FinancialYear> {
-        return this.post<FinancialYear>('', data);
+        return this.post<FinancialYear>("", data);
     }
 
     async update(id: number, data: UpdateFinancialYearDto): Promise<FinancialYear> {

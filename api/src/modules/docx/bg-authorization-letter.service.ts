@@ -1,17 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import {
-    AlignmentType,
-    Document,
-    Footer,
-    Header,
-    Paragraph,
-    Table,
-    TableCell,
-    TableRow,
-    TextRun,
-    WidthType,
-} from 'docx';
-import { BgDocxBase } from './bg-letters.base';
+import { Injectable } from "@nestjs/common";
+import { AlignmentType, Document, Footer, Header, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { BgDocxBase } from "./bg-letters.base";
 
 export type BgAuthorizationLetterData = {
     date: string;
@@ -21,11 +10,11 @@ export type BgAuthorizationLetterData = {
     bgAmount: string;
 };
 
-const AUTHORIZATION_BASE_DIR = 'bi-dashboard/bank-guarantee/bgauthletter';
+const AUTHORIZATION_BASE_DIR = "bi-dashboard/bank-guarantee/bgauthletter";
 
 /** Current/CC account the BG charges are debited from. */
-const ACCOUNT_NO = '2502245699295242';
-const COMPANY_NAME = 'Volks Energie Private Limited';
+const ACCOUNT_NO = "2502245699295242";
+const COMPANY_NAME = "Volks Energie Private Limited";
 
 /**
  * Generates the "Authorization Letter for receiving of Bank Guarantee" that is
@@ -37,7 +26,7 @@ export class BgAuthorizationLetterService extends BgDocxBase {
     async buildAuthorizationLetter(data: BgAuthorizationLetterData, instrumentId: number): Promise<string> {
         const watermark = await this.fadedWatermark();
         const doc = new Document({
-            styles: { default: { document: { run: { font: 'Calibri Light', size: 21 } } } },
+            styles: { default: { document: { run: { font: "Calibri Light", size: 21 } } } },
             sections: [
                 {
                     properties: this.sectionProperties(),
@@ -48,7 +37,7 @@ export class BgAuthorizationLetterService extends BgDocxBase {
             ],
         });
 
-        return this.save(doc, AUTHORIZATION_BASE_DIR, 'bgauthletter', instrumentId);
+        return this.save(doc, AUTHORIZATION_BASE_DIR, "bgauthletter", instrumentId);
     }
 
     private authorizationLetterBody(data: BgAuthorizationLetterData): Array<Paragraph | Table> {
@@ -74,7 +63,7 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                             new TableCell({
                                 borders: this.noBorders(),
                                 width: { size: 60, type: WidthType.PERCENTAGE },
-                                children: [this.p('To,', { bold: true })],
+                                children: [this.p("To,", { bold: true })],
                             }),
                             new TableCell({
                                 borders: this.noBorders(),
@@ -85,24 +74,21 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                     }),
                 ],
             }),
-            this.p('The Branch Manager,', { spacingAfter: 0 }),
-            this.p('AU Small Finance Bank,', { spacingAfter: 0 }),
-            this.p('Plot No.- 24, Floor, Ring Road,', { spacingAfter: 0 }),
-            this.p('Lajpat Nagar 4, Lajpat Nagar, New Delhi – 110024.', { spacingAfter: 0 }),
-            this.p(''),
+            this.p("The Branch Manager,", { spacingAfter: 0 }),
+            this.p("AU Small Finance Bank,", { spacingAfter: 0 }),
+            this.p("Plot No.- 24, Floor, Ring Road,", { spacingAfter: 0 }),
+            this.p("Lajpat Nagar 4, Lajpat Nagar, New Delhi – 110024.", { spacingAfter: 0 }),
+            this.p(""),
             new Paragraph({
                 spacing: { before: 120 },
-                children: [
-                    this.t('Subject', { bold: true }),
-                    this.t(' – Authorization Letter for receiving of Bank Guarantee from Au Small Finance Bank Limited.'),
-                ],
+                children: [this.t("Subject", { bold: true }), this.t(" – Authorization Letter for receiving of Bank Guarantee from Au Small Finance Bank Limited.")],
             }),
-            this.p(''),
-            new Paragraph({ spacing: { before: 120 }, children: [this.t('Dear Sir,', { bold: true })] }),
+            this.p(""),
+            new Paragraph({ spacing: { before: 120 }, children: [this.t("Dear Sir,", { bold: true })] }),
             new Paragraph({
                 spacing: { before: 120 },
                 children: [
-                    this.t('We are maintaining Current/CC account no. '),
+                    this.t("We are maintaining Current/CC account no. "),
                     this.t(ACCOUNT_NO, { bold: true }),
                     this.t(` in the name of M/s ${COMPANY_NAME}. We hereby authorize the following persons to receive the following bank guarantee, from you on our behalf.`),
                 ],
@@ -112,11 +98,7 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                 rows: [
                     new TableRow({
                         tableHeader: true,
-                        children: [
-                            headerCell('SI No.', 15),
-                            headerCell('Party’s Name', 60),
-                            headerCell('BG Amount', 25),
-                        ],
+                        children: [headerCell("SI No.", 15), headerCell("Party’s Name", 60), headerCell("BG Amount", 25)],
                     }),
                     new TableRow({
                         children: [
@@ -126,14 +108,14 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                                 children: [
                                     new Paragraph({
                                         alignment: AlignmentType.CENTER,
-                                        children: [this.t('1.')],
+                                        children: [this.t("1.")],
                                     }),
                                 ],
                             }),
                             new TableCell({
                                 borders: this.cellBorders(),
                                 width: { size: 60, type: WidthType.PERCENTAGE },
-                                children: [new Paragraph({ children: [this.t(data.partyName || ' ')] })],
+                                children: [new Paragraph({ children: [this.t(data.partyName || " ")] })],
                             }),
                             new TableCell({
                                 borders: this.cellBorders(),
@@ -141,7 +123,7 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                                 children: [
                                     new Paragraph({
                                         alignment: AlignmentType.CENTER,
-                                        children: [this.t(data.bgAmount || ' ')],
+                                        children: [this.t(data.bgAmount || " ")],
                                     }),
                                 ],
                             }),
@@ -149,38 +131,33 @@ export class BgAuthorizationLetterService extends BgDocxBase {
                     }),
                 ],
             }),
-            this.p(''),
+            this.p(""),
+            new Paragraph({
+                spacing: { before: 120 },
+                children: [this.t("Name Of Authorized Person: "), this.t("                              ——", { bold: true }), this.t("     (Aadhaar No.: —— —— ——).")],
+            }),
+            this.p(""),
             new Paragraph({
                 spacing: { before: 120 },
                 children: [
-                    this.t('Name Of Authorized Person: '),
-                    this.t('                              ——', { bold: true }),
-                    this.t('     (Aadhaar No.: —— —— ——).'),
+                    this.t(
+                        "Kindly handover the above-mentioned documents pertaining to our company to the above-mentioned employees/representatives at our risk and responsibility."
+                    ),
                 ],
             }),
-            this.p(''),
+            this.p(""),
+            new Paragraph({ spacing: { before: 120 }, children: [this.t("Thanking You.", { bold: true })] }),
             new Paragraph({
                 spacing: { before: 120 },
-                children: [
-                    this.t('Kindly handover the above-mentioned documents pertaining to our company to the above-mentioned employees/representatives at our risk and responsibility.'),
-                ],
+                children: [this.t("For ", { bold: true }), this.t(COMPANY_NAME)],
             }),
-            this.p(''),
-            new Paragraph({ spacing: { before: 120 }, children: [this.t('Thanking You.', { bold: true })] }),
+            this.p(""),
+            this.p(""),
+            this.p(""),
+            this.p("Authorized Signatory"),
             new Paragraph({
                 spacing: { before: 120 },
-                children: [this.t('For ', { bold: true }), this.t(COMPANY_NAME)],
-            }),
-            this.p(''),
-            this.p(''),
-            this.p(''),
-            this.p('Authorized Signatory'),
-            new Paragraph({
-                spacing: { before: 120 },
-                children: [
-                    this.t('Encl:', { bold: true }),
-                    this.t(' Self attested copy of Valid ID cards with photo as mentioned above:'),
-                ],
+                children: [this.t("Encl:", { bold: true }), this.t(" Self attested copy of Valid ID cards with photo as mentioned above:")],
             }),
         ];
     }

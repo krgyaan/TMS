@@ -33,30 +33,32 @@ const LocationPage = () => {
         location: null,
     });
 
-    const locationActions = ([
-        {
-            label: "View",
-            onClick: row => setViewState({ open: true, location: row }),
-        },
-        {
-            label: "Edit",
-            onClick: row => setDrawerState({ open: true, location: row }),
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (!confirm(`Delete location "${row.name}"?`)) {
-                    return;
-                }
-                try {
-                    await deleteLocation.mutateAsync(row.id);
-                } catch (err) {
-                    console.error("Delete failed:", err);
-                }
+    const locationActions = (
+        [
+            {
+                label: "View",
+                onClick: row => setViewState({ open: true, location: row }),
             },
-        },
-    ] as ActionItem<Location>[]).filter(action => canWriteMasterData || action.label === "View");
+            {
+                label: "Edit",
+                onClick: row => setDrawerState({ open: true, location: row }),
+            },
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (!confirm(`Delete location "${row.name}"?`)) {
+                        return;
+                    }
+                    try {
+                        await deleteLocation.mutateAsync(row.id);
+                    } catch (err) {
+                        console.error("Delete failed:", err);
+                    }
+                },
+            },
+        ] as ActionItem<Location>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const colDefs: ColDef<Location>[] = [
         { field: "acronym", headerName: "Code", width: 90 },

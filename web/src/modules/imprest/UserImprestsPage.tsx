@@ -7,10 +7,7 @@ import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-    useAddImprestAccRemark, useApproveImprest, useDeleteImprest, useImprestList,
-    useProofImprest, useTallyImprest, useUploadImprestProofs
-} from "@/hooks/api/imprest.hooks";
+import { useAddImprestAccRemark, useApproveImprest, useDeleteImprest, useImprestList, useProofImprest, useTallyImprest, useUploadImprestProofs } from "@/hooks/api/imprest.hooks";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -18,10 +15,7 @@ import { cn } from "@/lib/utils";
 import { imprestService } from "@/services/api";
 import type { ColDef } from "ag-grid-community";
 import { saveAs } from "file-saver";
-import {
-    AlertCircle, ArrowLeft, CheckCircle, Download, FileCheck, ImagePlus,
-    ListChecks, Loader2, MessageSquarePlus, Pencil, Plus, Trash2
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle, Download, FileCheck, ImagePlus, ListChecks, Loader2, MessageSquarePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import * as XLSX from "xlsx";
@@ -149,10 +143,7 @@ const UserImprestsPage: React.FC = () => {
         defaultTab: "" as const,
         debounceDelay: 500,
     });
-    const { data, isLoading, error } = useImprestList(
-        numericUserId,
-        { page: pagination.pageIndex + 1, limit: pagination.pageSize, search: debouncedSearch || undefined }
-    );
+    const { data, isLoading, error } = useImprestList(numericUserId, { page: pagination.pageIndex + 1, limit: pagination.pageSize, search: debouncedSearch || undefined });
     const addRemarkMutation = useAddImprestAccRemark();
     const summary = data?.summary;
     const rows = data?.imprests?.data ?? [];
@@ -321,16 +312,14 @@ const UserImprestsPage: React.FC = () => {
                 headerName: "Expense Date",
                 width: 100,
                 cellRenderer: (p: { data: ImprestRow }) => (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span>{formatDate(p.data?.dateOfExpense)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            Added on {formatDate(p.data?.createdAt)}
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>{formatDate(p.data?.dateOfExpense)}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>Added on {formatDate(p.data?.createdAt)}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 ),
             },
             {
@@ -350,7 +339,7 @@ const UserImprestsPage: React.FC = () => {
                 headerName: "Category",
                 flex: 1,
                 minWidth: 140,
-                cellRenderer: (p: { data: ImprestRow }) => p.data.teamId ? `${p.data.categoryName} - ${p.data.teamName}` : p.data.categoryName,
+                cellRenderer: (p: { data: ImprestRow }) => (p.data.teamId ? `${p.data.categoryName} - ${p.data.teamName}` : p.data.categoryName),
             },
             {
                 field: "amount",
@@ -435,7 +424,7 @@ const UserImprestsPage: React.FC = () => {
                 cellRenderer: createActionColumnRenderer(imprestAction),
                 pinned: "right",
                 width: 57,
-            }
+            },
         ];
     }, [approveMutation, tallyMutation, proofMutation, canMutateStatusAdmin, canDelete, canUpdate, handleDelete, isAccountsSection, navigate]);
 
@@ -538,23 +527,32 @@ const UserImprestsPage: React.FC = () => {
                         {/* Right Side Controls (Desktop Only) */}
                         {!isMobile && (
                             <div className="flex items-center gap-2">
-                                <Input
-                                    placeholder="Search imprests..."
-                                    value={search}
-                                    onChange={e => setSearch(e.target.value)}
-                                    className="w-64"
-                                />
+                                <Input placeholder="Search imprests..." value={search} onChange={e => setSearch(e.target.value)} className="w-64" />
                                 <Button size="sm" title="Add Imprest" onClick={() => navigate(isAccountsSection ? paths.accounts.imprestsCreate : paths.shared.imprestCreate)}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Imprest
                                 </Button>
 
-                                <Button size="sm" onClick={() => navigate(isAccountsSection ? paths.accounts.imprestsVoucherByUser(numericUserId!) : paths.shared.imprestVoucherByUser(numericUserId!))}>
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        navigate(isAccountsSection ? paths.accounts.imprestsVoucherByUser(numericUserId!) : paths.shared.imprestVoucherByUser(numericUserId!))
+                                    }
+                                >
                                     <Plus className="h-4 w-4 mr-2" />
                                     View Vouchers
                                 </Button>
 
-                                <Button size="sm" onClick={() => navigate(isAccountsSection ? paths.accounts.imprestsPaymentHistoryByUser(numericUserId!) : paths.shared.imprestPaymentHistoryByUser(numericUserId!))}>
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        navigate(
+                                            isAccountsSection
+                                                ? paths.accounts.imprestsPaymentHistoryByUser(numericUserId!)
+                                                : paths.shared.imprestPaymentHistoryByUser(numericUserId!)
+                                        )
+                                    }
+                                >
                                     <Plus className="h-4 w-4 mr-2" />
                                     View Payment History
                                 </Button>
@@ -570,12 +568,7 @@ const UserImprestsPage: React.FC = () => {
                     {/* Mobile Controls */}
                     {isMobile && (
                         <div className="flex flex-col gap-2">
-                            <Input
-                                placeholder="Search imprests..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="w-full"
-                            />
+                            <Input placeholder="Search imprests..." value={search} onChange={e => setSearch(e.target.value)} className="w-full" />
 
                             <div className="flex gap-2">
                                 <Button size="sm" onClick={() => navigate(isAccountsSection ? paths.accounts.imprestsCreate : paths.shared.imprestCreate)} className="flex-1">
@@ -665,13 +658,7 @@ const UserImprestsPage: React.FC = () => {
             />
 
             {/* Add Remark Dialog */}
-            <RemarkDialog
-                open={remarkOpen}
-                onOpenChange={setRemarkOpen}
-                text={remarkText}
-                setText={setRemarkText}
-                onSubmit={submitAddRemark}
-            />
+            <RemarkDialog open={remarkOpen} onOpenChange={setRemarkOpen} text={remarkText} setText={setRemarkText} onSubmit={submitAddRemark} />
 
             <ConfirmUnapproveDialog
                 open={unapproveDialog.open}

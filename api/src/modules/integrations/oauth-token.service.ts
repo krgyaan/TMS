@@ -1,10 +1,10 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import { google } from 'googleapis';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { oauthAccounts } from '@db/schemas';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger, Inject } from "@nestjs/common";
+import { and, eq } from "drizzle-orm";
+import { google } from "googleapis";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { oauthAccounts } from "@db/schemas";
+import { ConfigService } from "@nestjs/config";
 
 type OAuth2Client = InstanceType<typeof google.auth.OAuth2>;
 
@@ -31,9 +31,9 @@ export class OAuthTokenService {
         private readonly configService: ConfigService
     ) {
         this.oauth2Client = new google.auth.OAuth2(
-            this.configService.get('GOOGLE_CLIENT_ID'),
-            this.configService.get('GOOGLE_CLIENT_SECRET'),
-            this.configService.get('GOOGLE_REDIRECT_URI')
+            this.configService.get("GOOGLE_CLIENT_ID"),
+            this.configService.get("GOOGLE_CLIENT_SECRET"),
+            this.configService.get("GOOGLE_REDIRECT_URI")
         ) as OAuth2Client;
     }
 
@@ -72,8 +72,7 @@ export class OAuthTokenService {
         const now = new Date();
         const expiresAt = account.expiresAt ? new Date(account.expiresAt) : null;
         const refreshWindowMs = 30 * 60 * 1000; // 30 minutes
-        const isExpired =
-            !expiresAt || expiresAt.getTime() - refreshWindowMs < now.getTime();
+        const isExpired = !expiresAt || expiresAt.getTime() - refreshWindowMs < now.getTime();
 
         if (isExpired && account.refreshToken) {
             this.logger.debug(`[${provider}] Token expired for user ${userId}, refreshing...`);
@@ -108,16 +107,10 @@ export class OAuthTokenService {
      * Refresh an expired OAuth token
      */
     async refreshToken(oauthAccountId: number): Promise<OAuthToken | null> {
-        const [account] = await this.db
-            .select()
-            .from(oauthAccounts)
-            .where(eq(oauthAccounts.id, oauthAccountId))
-            .limit(1);
+        const [account] = await this.db.select().from(oauthAccounts).where(eq(oauthAccounts.id, oauthAccountId)).limit(1);
 
         if (!account || !account.refreshToken) {
-            this.logger.error(
-                `Cannot refresh token for oauth account ${oauthAccountId}: no refresh token`
-            );
+            this.logger.error(`Cannot refresh token for oauth account ${oauthAccountId}: no refresh token`);
             return null;
         }
 
@@ -129,9 +122,7 @@ export class OAuthTokenService {
             const { credentials } = await this.oauth2Client.refreshAccessToken();
 
             if (!credentials.access_token) {
-                this.logger.error(
-                    `Token refresh succeeded but no access_token for oauth account ${oauthAccountId}`
-                );
+                this.logger.error(`Token refresh succeeded but no access_token for oauth account ${oauthAccountId}`);
                 await this.db
                     .update(oauthAccounts)
                     .set({
@@ -147,18 +138,14 @@ export class OAuthTokenService {
                 .update(oauthAccounts)
                 .set({
                     accessToken: credentials.access_token,
-                    expiresAt: credentials.expiry_date
-                        ? new Date(credentials.expiry_date)
-                        : null,
+                    expiresAt: credentials.expiry_date ? new Date(credentials.expiry_date) : null,
                     lastRefreshedAt: new Date(),
                     refreshFailureCount: 0, // Reset counter on success
                     updatedAt: new Date(),
                 })
                 .where(eq(oauthAccounts.id, oauthAccountId));
 
-            this.logger.log(
-                `Refreshed token for oauth account ${oauthAccountId} (user ${account.userId})`
-            );
+            this.logger.log(`Refreshed token for oauth account ${oauthAccountId} (user ${account.userId})`);
 
             // Invalidate cache for this account
             const cacheKey = `${account.userId}:${account.provider}`;
@@ -167,15 +154,10 @@ export class OAuthTokenService {
             return {
                 accessToken: credentials.access_token,
                 refreshToken: account.refreshToken,
-                expiryDate: credentials.expiry_date
-                    ? new Date(credentials.expiry_date)
-                    : null,
+                expiryDate: credentials.expiry_date ? new Date(credentials.expiry_date) : null,
             };
         } catch (error) {
-            this.logger.error(
-                `Token refresh failed for oauth account ${oauthAccountId}:`,
-                error instanceof Error ? error.message : String(error)
-            );
+            this.logger.error(`Token refresh failed for oauth account ${oauthAccountId}:`, error instanceof Error ? error.message : String(error));
 
             // Increment failure counter
             await this.db
@@ -188,9 +170,7 @@ export class OAuthTokenService {
 
             // If too many failures, disable the account
             if ((account.refreshFailureCount || 0) >= 5) {
-                this.logger.warn(
-                    `Disabling oauth account ${oauthAccountId} after 5 failed refresh attempts`
-                );
+                this.logger.warn(`Disabling oauth account ${oauthAccountId} after 5 failed refresh attempts`);
                 await this.db
                     .update(oauthAccounts)
                     .set({
@@ -217,9 +197,7 @@ export class OAuthTokenService {
         },
         profile: { id: string; email?: string; picture?: string }
     ): Promise<void> {
-        const expiresAt = tokens.expiry_date
-            ? new Date(tokens.expiry_date)
-            : null;
+        const expiresAt = tokens.expiry_date ? new Date(tokens.expiry_date) : null;
 
         // Upsert OAuth account
         const existing = await this.db
@@ -274,6 +252,6 @@ export class OAuthTokenService {
      */
     clearCache(): void {
         this.tokenCache.clear();
-        this.logger.debug('Cleared OAuth token cache');
+        this.logger.debug("Cleared OAuth token cache");
     }
 }

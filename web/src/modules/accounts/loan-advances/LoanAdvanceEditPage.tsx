@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import LoanAdvanceForm from "./components/LoanAdvanceForm"
+import LoanAdvanceForm from "./components/LoanAdvanceForm";
 import { useLoanAdvance } from "@/hooks/api/useLoanAdvance";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -26,14 +26,12 @@ const LoanAdvanceEditPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Failed to load loan advance data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load loan advance data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
 
-    return <LoanAdvanceForm mode="edit" existingData={loanAdvance} />
-}
+    return <LoanAdvanceForm mode="edit" existingData={loanAdvance} />;
+};
 
-export default LoanAdvanceEditPage
+export default LoanAdvanceEditPage;

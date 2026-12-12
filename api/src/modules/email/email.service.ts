@@ -1,23 +1,18 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import * as Handlebars from 'handlebars';
-import * as fs from 'fs';
-import * as path from 'path';
-import { eq, and, lt, or, isNull, notInArray, notLike, sql } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import { emailLogs, tenderInfos } from '@/db/schemas';
-import { GmailClient } from './gmail.client';
-import { RecipientResolver } from './recipient.resolver';
-import {
-    SendEmailOptions,
-    SendTenderEmailOptions,
-    SendPaymentEmailOptions,
-    ResolvedEmail,
-} from './dto/send-email.dto';
-import type { DbInstance } from '@/db';
-import { normalize } from 'path';
-import { basename } from 'path';
-import { FileUploadService } from '@/modules/file-upload/file-upload.service';
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import * as Handlebars from "handlebars";
+import * as fs from "fs";
+import * as path from "path";
+import { eq, and, lt, or, isNull, notInArray, notLike, sql } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import { emailLogs, tenderInfos } from "@/db/schemas";
+import { GmailClient } from "./gmail.client";
+import { RecipientResolver } from "./recipient.resolver";
+import { SendEmailOptions, SendTenderEmailOptions, SendPaymentEmailOptions, ResolvedEmail } from "./dto/send-email.dto";
+import type { DbInstance } from "@/db";
+import { normalize } from "path";
+import { basename } from "path";
+import { FileUploadService } from "@/modules/file-upload/file-upload.service";
 
 /**
  * Vendor PO/VWO dispatch is resent from the document page, which re-resolves the
@@ -25,7 +20,7 @@ import { FileUploadService } from '@/modules/file-upload/file-upload.service';
  * attachments) and ignores the per-recipient send-once check, so it must never
  * touch these events.
  */
-const VENDOR_DISPATCH_EVENT_TYPES = ['po.copy_sent', 'po.payment_sent', 'vwo.copy_sent', 'vwo.payment_sent'];
+const VENDOR_DISPATCH_EVENT_TYPES = ["po.copy_sent", "po.payment_sent", "vwo.copy_sent", "vwo.payment_sent"];
 
 @Injectable()
 export class EmailService {
@@ -41,13 +36,13 @@ export class EmailService {
         private readonly gmail: GmailClient,
         private readonly recipientResolver: RecipientResolver,
         private readonly config: ConfigService,
-        private readonly fileUploadService: FileUploadService,
+        private readonly fileUploadService: FileUploadService
     ) {
-        this.isSandbox = process.env.MAIL_MODE === 'sandbox' || this.config.get('MAIL_MODE') === 'sandbox';
-        this.isProd = this.config.get('NODE_ENV') === 'production';
-        const rootDir = this.isProd ? 'dist' : 'src';
-        this.templatesDir = path.join(process.cwd(), rootDir, 'modules', 'email', 'templates');
-        this.maxRetries = this.config.get('EMAIL_MAX_RETRIES', 2);
+        this.isSandbox = process.env.MAIL_MODE === "sandbox" || this.config.get("MAIL_MODE") === "sandbox";
+        this.isProd = this.config.get("NODE_ENV") === "production";
+        const rootDir = this.isProd ? "dist" : "src";
+        this.templatesDir = path.join(process.cwd(), rootDir, "modules", "email", "templates");
+        this.maxRetries = this.config.get("EMAIL_MAX_RETRIES", 2);
         this.registerHandlebarsHelpers();
     }
 
@@ -55,40 +50,40 @@ export class EmailService {
      * Register Handlebars helpers
      */
     private registerHandlebarsHelpers() {
-        Handlebars.registerHelper('formatDate', (date: Date | string) => {
-            if (!date) return '';
-            return new Date(date).toLocaleDateString('en-IN', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
+        Handlebars.registerHelper("formatDate", (date: Date | string) => {
+            if (!date) return "";
+            return new Date(date).toLocaleDateString("en-IN", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
             });
         });
 
-        Handlebars.registerHelper('formatCurrency', (amount: number) => {
-            if (amount == null) return '';
-            return new Intl.NumberFormat('en-IN', {
-                style: 'currency',
-                currency: 'INR',
+        Handlebars.registerHelper("formatCurrency", (amount: number) => {
+            if (amount == null) return "";
+            return new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
             }).format(amount);
         });
 
-        Handlebars.registerHelper('eq', (a, b) => a === b);
-        Handlebars.registerHelper('ne', (a, b) => a !== b);
-        Handlebars.registerHelper('or', (a, b) => a || b);
-        Handlebars.registerHelper('and', (a, b) => a && b);
+        Handlebars.registerHelper("eq", (a, b) => a === b);
+        Handlebars.registerHelper("ne", (a, b) => a !== b);
+        Handlebars.registerHelper("or", (a, b) => a || b);
+        Handlebars.registerHelper("and", (a, b) => a && b);
     }
 
     /**
      * Render template with data
      */
     private renderTemplate(templateName: string, data: Record<string, any>): string {
-        const templatePath = path.join(this.templatesDir, templateName.endsWith('.hbs') ? templateName : `${templateName}.hbs`);
+        const templatePath = path.join(this.templatesDir, templateName.endsWith(".hbs") ? templateName : `${templateName}.hbs`);
 
         if (!fs.existsSync(templatePath)) {
             throw new Error(`Template not found: ${templatePath}`);
         }
 
-        const templateContent = fs.readFileSync(templatePath, 'utf-8');
+        const templateContent = fs.readFileSync(templatePath, "utf-8");
         const template = Handlebars.compile(templateContent);
         return template(data);
     }
@@ -98,20 +93,20 @@ export class EmailService {
      */
     private resolveAttachments(input: { files: string[]; baseDir?: string }): Array<{ filename: string; path: string }> {
         const attachments: Array<{ filename: string; path: string }> = [];
-        const shouldLogDetails = process.env.EMAIL_LOG_ATTACHMENTS === '1';
+        const shouldLogDetails = process.env.EMAIL_LOG_ATTACHMENTS === "1";
 
         const requestedFiles = input.files || [];
         this.logger.debug(`resolveAttachments: requested files = ${JSON.stringify(requestedFiles)}`);
 
         for (const file of requestedFiles) {
             // Normalize and strip any attempted ../ segments
-            const safeRelative = normalize(file).replace(/^(\.\.(\/|\\|$))+/, '');
+            const safeRelative = normalize(file).replace(/^(\.\.(\/|\\|$))+/, "");
             let finalRelative = safeRelative;
             if (input.baseDir) {
                 // Ensure baseDir and safeRelative use consistent separators for comparison
-                const baseDirNorm = input.baseDir.replace(/\\/g, '/');
-                const safeRelativeNorm = safeRelative.replace(/\\/g, '/');
-                
+                const baseDirNorm = input.baseDir.replace(/\\/g, "/");
+                const safeRelativeNorm = safeRelative.replace(/\\/g, "/");
+
                 if (!safeRelativeNorm.startsWith(`${baseDirNorm}/`)) {
                     finalRelative = `${input.baseDir}/${safeRelative}`;
                 }
@@ -128,13 +123,9 @@ export class EmailService {
             if (shouldLogDetails) {
                 try {
                     const stats = fs.statSync(absolutePath);
-                    this.logger.debug(
-                        `resolveAttachments: file="${finalRelative}" absolutePath="${absolutePath}" size=${stats.size} bytes`,
-                    );
+                    this.logger.debug(`resolveAttachments: file="${finalRelative}" absolutePath="${absolutePath}" size=${stats.size} bytes`);
                 } catch {
-                    this.logger.debug(
-                        `resolveAttachments: file="${finalRelative}" absolutePath="${absolutePath}" (size unknown - stat failed)`,
-                    );
+                    this.logger.debug(`resolveAttachments: file="${finalRelative}" absolutePath="${absolutePath}" (size unknown - stat failed)`);
                 }
             }
 
@@ -144,9 +135,7 @@ export class EmailService {
             });
         }
 
-        this.logger.debug(
-            `resolveAttachments: resolved ${attachments.length} attachments out of ${requestedFiles.length} requested`,
-        );
+        this.logger.debug(`resolveAttachments: resolved ${attachments.length} attachments out of ${requestedFiles.length} requested`);
 
         return attachments;
     }
@@ -155,7 +144,7 @@ export class EmailService {
      * Generate label path for tender
      */
     private generateTenderLabelPath(teamName: string, tenderName: string): string {
-        const sanitize = (str: string) => str.replace(/[\/\\:*?"<>|]/g, '-').trim();
+        const sanitize = (str: string) => str.replace(/[\/\\:*?"<>|]/g, "-").trim();
         return `Tendering/${sanitize(teamName)}/${sanitize(tenderName)}`;
     }
 
@@ -169,7 +158,7 @@ export class EmailService {
                 const hasOAuth = await this.gmail.hasValidOAuth(options.fromUserId);
                 if (!hasOAuth) {
                     this.logger.warn(`Email send aborted: sender ${options.fromUserId} has no valid OAuth for event ${options.eventType}`);
-                    return { success: false, error: 'Sender needs to authenticate with Google.' };
+                    return { success: false, error: "Sender needs to authenticate with Google." };
                 }
             } else {
                 this.logger.warn(`[SANDBOX] Skipping OAuth check for event ${options.eventType}`);
@@ -179,7 +168,7 @@ export class EmailService {
             const sender = await this.recipientResolver.getUserById(options.fromUserId);
             if (!sender) {
                 this.logger.warn(`Email send aborted: sender ${options.fromUserId} not found for event ${options.eventType}`);
-                return { success: false, error: 'Sender not found.' };
+                return { success: false, error: "Sender not found." };
             }
 
             // 3. Resolve recipients
@@ -190,13 +179,13 @@ export class EmailService {
 
             if (toEmails.length === 0) {
                 this.logger.warn(`Email send aborted: no valid recipients resolved for event ${options.eventType}`);
-                return { success: false, error: 'No valid recipients.' };
+                return { success: false, error: "No valid recipients." };
             }
 
             // 4. Handle CC/BCC in non-production: log but don't send
             let ccEmails = ccEmailsResolved;
             if (!this.isProd && ccEmailsResolved.length > 0) {
-                this.logger.log(`[NON-PROD] CC recipients (logged, not sent): ${ccEmailsResolved.join(', ')}`);
+                this.logger.log(`[NON-PROD] CC recipients (logged, not sent): ${ccEmailsResolved.join(", ")}`);
                 ccEmails = []; // Don't send CC in non-production
             }
 
@@ -218,23 +207,16 @@ export class EmailService {
 
                 const resolvedCount = resolvedAttachments.length;
                 this.logger.log(
-                    `EmailService.send: resolved ${resolvedCount} attachment(s) out of ${totalRequested} requested for event ${options.eventType} (ref=${options.referenceType}:${options.referenceId})`,
+                    `EmailService.send: resolved ${resolvedCount} attachment(s) out of ${totalRequested} requested for event ${options.eventType} (ref=${options.referenceType}:${options.referenceId})`
                 );
 
                 if (resolvedCount === 0 && totalRequested > 0) {
-                    this.logger.warn(
-                        `EmailService.send: all requested attachments failed resolution. Requested files: ${JSON.stringify(
-                            options.attachments.files,
-                        )}`,
-                    );
+                    this.logger.warn(`EmailService.send: all requested attachments failed resolution. Requested files: ${JSON.stringify(options.attachments.files)}`);
                 }
             }
 
             // 6. Get thread info
-            const threadInfo = await this.gmail.getThreadInfo(
-                options.referenceType,
-                options.referenceId,
-            );
+            const threadInfo = await this.gmail.getThreadInfo(options.referenceType, options.referenceId);
 
             // 7. Generate message ID
             const messageId = this.gmail.generateMessageId();
@@ -256,7 +238,7 @@ export class EmailService {
                     templateData: options.data,
                     bodyHtml: htmlBody,
                     labelPath: options.labelPath || undefined,
-                    status: 'pending',
+                    status: "pending",
                 })
                 .returning({ id: emailLogs.id });
 
@@ -268,13 +250,13 @@ export class EmailService {
                     .set({
                         // Terminal test-only status so the retry cron never
                         // replays suppressed sandbox mails after go-live.
-                        status: 'test',
-                        errorMessage: 'SANDBOX: suppressed (MAIL_MODE=sandbox)',
+                        status: "test",
+                        errorMessage: "SANDBOX: suppressed (MAIL_MODE=sandbox)",
                         attempts: 0,
                         lastAttemptAt: new Date(),
                     })
                     .where(eq(emailLogs.id, emailLogId));
-                this.logger.warn(`[SANDBOX] Email suppressed: ${options.subject} → ${toEmails.join(', ')}`);
+                this.logger.warn(`[SANDBOX] Email suppressed: ${options.subject} → ${toEmails.join(", ")}`);
                 return { success: true, emailLogId };
             }
 
@@ -290,20 +272,20 @@ export class EmailService {
                     ccEmails, // Will be empty in non-prod
                     subject: options.subject,
                     htmlBody,
-                    labelPath: options.labelPath || '',
+                    labelPath: options.labelPath || "",
                     threadId: threadInfo.threadId || undefined,
                     inReplyTo: threadInfo.inReplyTo || undefined,
                     messageId,
                     attachments: resolvedAttachments,
                 },
-                referenceType: options.referenceType || '',
+                referenceType: options.referenceType || "",
                 referenceId: options.referenceId || 0,
                 isNewThread: threadInfo.isNew,
             });
 
             return { success: true, emailLogId };
         } catch (error) {
-            this.logger.error('Email send failed:', error);
+            this.logger.error("Email send failed:", error);
             return { success: false, error: error instanceof Error ? error.message : String(error) };
         }
     }
@@ -327,8 +309,8 @@ export class EmailService {
                     .set({
                         // Terminal test-only status so the retry cron never
                         // replays suppressed sandbox mails after go-live.
-                        status: 'test',
-                        errorMessage: 'SANDBOX: suppressed (async)',
+                        status: "test",
+                        errorMessage: "SANDBOX: suppressed (async)",
                         attempts: 0,
                         lastAttemptAt: new Date(),
                     })
@@ -339,14 +321,22 @@ export class EmailService {
             return;
         }
 
-        const { emailLogId, fromUserId, resolved, referenceType, referenceId, isNewThread, skipClaim } = params as { emailLogId: number; fromUserId: number; resolved: ResolvedEmail; referenceType: string; referenceId: number; isNewThread: boolean; skipClaim?: boolean };
+        const { emailLogId, fromUserId, resolved, referenceType, referenceId, isNewThread, skipClaim } = params as {
+            emailLogId: number;
+            fromUserId: number;
+            resolved: ResolvedEmail;
+            referenceType: string;
+            referenceId: number;
+            isNewThread: boolean;
+            skipClaim?: boolean;
+        };
 
         try {
             // Update status to sending unless the caller has already atomically claimed the row
             if (!skipClaim) {
                 await this.db
                     .update(emailLogs)
-                    .set({ status: 'sending', attempts: sql`${emailLogs.attempts} + 1`, lastAttemptAt: new Date() })
+                    .set({ status: "sending", attempts: sql`${emailLogs.attempts} + 1`, lastAttemptAt: new Date() })
                     .where(eq(emailLogs.id, emailLogId));
             }
 
@@ -359,7 +349,7 @@ export class EmailService {
                 await this.db
                     .update(emailLogs)
                     .set({
-                        status: 'sent',
+                        status: "sent",
                         gmailMessageId: result.messageId,
                         gmailThreadId: result.threadId,
                         sentAt: new Date(),
@@ -369,12 +359,7 @@ export class EmailService {
                 // Save thread info - this will also keep DB in sync if we had to fall back
                 // to a new Gmail thread after an invalid/stale threadId.
                 if (isNewThread && result.threadId) {
-                    await this.gmail.saveThreadInfo(
-                        referenceType,
-                        referenceId,
-                        result.threadId,
-                        resolved.messageId,
-                    );
+                    await this.gmail.saveThreadInfo(referenceType, referenceId, result.threadId, resolved.messageId);
                 }
 
                 // Apply labels to internal recipients
@@ -388,37 +373,27 @@ export class EmailService {
             const errorMessage = error?.message || String(error);
             const hadThreadId = !!resolved.threadId;
 
-            this.logger.error(
-                `Email ${emailLogId} failed for ref=${referenceType}:${referenceId} (hadThreadId=${hadThreadId}): ${errorMessage}`,
-            );
+            this.logger.error(`Email ${emailLogId} failed for ref=${referenceType}:${referenceId} (hadThreadId=${hadThreadId}): ${errorMessage}`);
 
             // Update log as failed
-            await this.db
-                .update(emailLogs)
-                .set({ status: 'failed', errorMessage })
-                .where(eq(emailLogs.id, emailLogId));
+            await this.db.update(emailLogs).set({ status: "failed", errorMessage }).where(eq(emailLogs.id, emailLogId));
         }
     }
 
     /**
      * Apply labels to internal recipients' mailboxes
      */
-    private async labelInternalRecipients(
-        resolved: ResolvedEmail,
-        senderUserId: number,
-    ): Promise<void> {
+    private async labelInternalRecipients(resolved: ResolvedEmail, senderUserId: number): Promise<void> {
         if (!resolved.labelPath) return;
 
         const allRecipients = [...resolved.toEmails, ...resolved.ccEmails];
         const internalUserIds = await this.gmail.findInternalUserIds(allRecipients);
 
         // Remove sender from list (already labeled)
-        const otherUsers = internalUserIds.filter((id) => id !== senderUserId);
+        const otherUsers = internalUserIds.filter(id => id !== senderUserId);
 
         for (const userId of otherUsers) {
-            this.gmail
-                .applyLabelToRecipient(userId, resolved.messageId, resolved.labelPath)
-                .catch((err) => this.logger.debug(`Label failed for user ${userId}:`, err.message));
+            this.gmail.applyLabelToRecipient(userId, resolved.messageId, resolved.labelPath).catch(err => this.logger.debug(`Label failed for user ${userId}:`, err.message));
         }
     }
 
@@ -434,7 +409,7 @@ export class EmailService {
             .limit(1);
 
         if (!tender.length) {
-            return { success: false, error: 'Tender not found.' };
+            return { success: false, error: "Tender not found." };
         }
 
         const teamId = tender[0].teamId;
@@ -446,7 +421,7 @@ export class EmailService {
         console.log("labelPath", labelPath);
 
         return this.send({
-            referenceType: 'tender',
+            referenceType: "tender",
             referenceId: options.tenderId,
             eventType: options.eventType,
             fromUserId: options.fromUserId,
@@ -471,8 +446,8 @@ export class EmailService {
      * - If no tenderId: skips tender lookup, no labeling, uses payment_request as reference
      */
     async sendPaymentEmail(options: SendPaymentEmailOptions): Promise<{ success: boolean; emailLogId?: number; error?: string }> {
-        let labelPath = '';
-        let referenceType = 'payment_request';
+        let labelPath = "";
+        let referenceType = "payment_request";
         let referenceId = options.requestId;
         let extraData: Record<string, any> = {};
 
@@ -490,7 +465,7 @@ export class EmailService {
                 const tenderName = tender[0].tenderName;
 
                 labelPath = this.generateTenderLabelPath(teamName, tenderName);
-                referenceType = 'tender';
+                referenceType = "tender";
                 referenceId = options.tenderId;
                 extraData = { teamName, tenderName };
             } else {
@@ -528,19 +503,13 @@ export class EmailService {
             .from(emailLogs)
             .where(
                 and(
-                    eq(emailLogs.status, 'failed'),
+                    eq(emailLogs.status, "failed"),
                     lt(sql`COALESCE(${emailLogs.attempts}, 0)`, this.maxRetries),
                     // Never replay mails that were suppressed in sandbox
                     // (legacy rows kept 'failed'; new ones use 'test').
-                    or(
-                        isNull(emailLogs.errorMessage),
-                        notLike(emailLogs.errorMessage, 'SANDBOX:%'),
-                    ),
+                    or(isNull(emailLogs.errorMessage), notLike(emailLogs.errorMessage, "SANDBOX:%")),
                     // Vendor dispatch retries go through the document page, not this cron.
-                    or(
-                        isNull(emailLogs.eventType),
-                        notInArray(emailLogs.eventType, VENDOR_DISPATCH_EVENT_TYPES),
-                    ),
+                    or(isNull(emailLogs.eventType), notInArray(emailLogs.eventType, VENDOR_DISPATCH_EVENT_TYPES))
                 )
             );
 
@@ -553,17 +522,11 @@ export class EmailService {
                 const claimed = await this.db
                     .update(emailLogs)
                     .set({
-                        status: 'sending',
+                        status: "sending",
                         attempts: sql`${emailLogs.attempts} + 1`,
                         lastAttemptAt: new Date(),
                     })
-                    .where(
-                        and(
-                            eq(emailLogs.id, log.id || 0),
-                            eq(emailLogs.status, 'failed'),
-                            lt(sql`COALESCE(${emailLogs.attempts}, 0)`, this.maxRetries),
-                        ),
-                    )
+                    .where(and(eq(emailLogs.id, log.id || 0), eq(emailLogs.status, "failed"), lt(sql`COALESCE(${emailLogs.attempts}, 0)`, this.maxRetries)))
                     .returning({ id: emailLogs.id });
 
                 if (claimed.length === 0) {
@@ -572,26 +535,26 @@ export class EmailService {
                 }
 
                 // Get thread info
-                const threadInfo = await this.gmail.getThreadInfo(log.referenceType || '', log.referenceId || 0);
-                const messageId = this.gmail.generateMessageId() || '';
+                const threadInfo = await this.gmail.getThreadInfo(log.referenceType || "", log.referenceId || 0);
+                const messageId = this.gmail.generateMessageId() || "";
 
                 // Retry send
                 await this.sendEmailAsync({
                     emailLogId: log.id || 0,
                     fromUserId: log.fromUserId || 0,
                     resolved: {
-                        fromEmail: log.fromEmail || '',
+                        fromEmail: log.fromEmail || "",
                         fromUserId: log.fromUserId || 0,
                         toEmails: log.toEmails as string[],
                         ccEmails: (log.ccEmails as string[]) || [],
-                        subject: log.subject || '',
-                        htmlBody: log.bodyHtml || '',
-                        labelPath: log.labelPath || '',
+                        subject: log.subject || "",
+                        htmlBody: log.bodyHtml || "",
+                        labelPath: log.labelPath || "",
                         threadId: threadInfo.threadId || undefined,
                         inReplyTo: threadInfo.inReplyTo || undefined,
                         messageId,
                     },
-                    referenceType: log.referenceType || '',
+                    referenceType: log.referenceType || "",
                     referenceId: log.referenceId || 0,
                     isNewThread: threadInfo.isNew,
                     skipClaim: true,

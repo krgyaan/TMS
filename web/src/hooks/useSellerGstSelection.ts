@@ -20,10 +20,7 @@ type SellerGstForm = {
     sellerAddress: string;
 };
 
-export function useSellerGstSelection<T extends SellerGstForm>(
-    form: UseFormReturn<T>,
-    options?: { autoSelectFirst?: boolean },
-) {
+export function useSellerGstSelection<T extends SellerGstForm>(form: UseFormReturn<T>, options?: { autoSelectFirst?: boolean }) {
     const sellerId = form.watch("sellerId" as never) as unknown as string | undefined;
     const sellerGstId = form.watch("sellerGstId" as never) as unknown as string | undefined;
     const sellerGstNo = form.watch("sellerGstNo" as never) as unknown as string | undefined;

@@ -13,7 +13,9 @@ export function normalizeVendorEmails(raw: unknown): string[] {
     const invalid: string[] = [];
     const emails = new Set<string>();
     for (const item of Array.isArray(raw) ? raw : []) {
-        const email = String(item ?? "").trim().toLowerCase();
+        const email = String(item ?? "")
+            .trim()
+            .toLowerCase();
         if (!email) continue;
         if (!EMAIL_PATTERN.test(email)) {
             invalid.push(email);
@@ -29,7 +31,9 @@ export function normalizeVendorEmails(raw: unknown): string[] {
 
 /** Indian 10-digit mobiles get the 91 prefix; other numbers must include a country code. */
 export function normalizeVendorNumber(raw: string): string | null {
-    const digits = String(raw ?? "").replace(/\D/g, "").replace(/^0+/, "");
+    const digits = String(raw ?? "")
+        .replace(/\D/g, "")
+        .replace(/^0+/, "");
     if (digits.length === 10 && /^[6-9]/.test(digits)) return `91${digits}`;
     if (digits.length >= 11 && digits.length <= 15) return digits;
     return null;

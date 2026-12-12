@@ -1,27 +1,27 @@
-import { useWatch, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { SelectField } from '@/components/form/SelectField';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { CompactFileUploader, FileUploader } from '@/components/file-upload';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-import { Plus, Trash2, FileDown, FileText, Loader2 } from 'lucide-react';
-import { NumberInput } from '@/components/form/NumberInput';
-import DateInput from '@/components/form/DateInput';
-import { toFileArray } from '@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types';
-import { fileUploadService } from '@/services/api/file-upload.service';
+import { useWatch, type Control, type FieldPath, type FieldValues } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { SelectField } from "@/components/form/SelectField";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { CompactFileUploader, FileUploader } from "@/components/file-upload";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Plus, Trash2, FileDown, FileText, Loader2 } from "lucide-react";
+import { NumberInput } from "@/components/form/NumberInput";
+import DateInput from "@/components/form/DateInput";
+import { toFileArray } from "@/modules/bi-dashboard/bank-guarantee/helpers/bankGuarantee.types";
+import { fileUploadService } from "@/services/api/file-upload.service";
 
 const FDR_PERCENTAGE_OPTIONS = [
-    { value: '10', label: '10%' },
-    { value: '15', label: '15%' },
-    { value: '100', label: '100%' },
+    { value: "10", label: "10%" },
+    { value: "15", label: "15%" },
+    { value: "100", label: "100%" },
 ];
 
 const APPROVE_BG_OPTIONS = [
-    { value: 'Accept the BG given by TE', label: 'Accept the BG given by TE' },
-    { value: 'Upload by Imran', label: 'Upload by Imran' },
+    { value: "Accept the BG given by TE", label: "Accept the BG given by TE" },
+    { value: "Upload by Imran", label: "Upload by Imran" },
 ];
 
 export interface MailIdsArray {
@@ -56,43 +56,22 @@ interface BankMailIdsFieldsProps<T extends FieldValues> {
     removeLabel: string;
 }
 
-function BankMailIdsFields<T extends FieldValues>({
-    control,
-    path,
-    rows,
-    heading,
-    placeholder,
-    emptyText,
-    removeLabel,
-}: BankMailIdsFieldsProps<T>) {
+function BankMailIdsFields<T extends FieldValues>({ control, path, rows, heading, placeholder, emptyText, removeLabel }: BankMailIdsFieldsProps<T>) {
     return (
         <div className="space-y-6 pt-4">
             <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-semibold text-base text-primary">{heading}</h4>
-                <Button type="button" variant="outline" size="sm" onClick={() => rows.append({ email: '' })}>
+                <Button type="button" variant="outline" size="sm" onClick={() => rows.append({ email: "" })}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add
                 </Button>
             </div>
-            {rows.fields.length === 0 && (
-                <p className="text-sm text-muted-foreground">{emptyText}</p>
-            )}
+            {rows.fields.length === 0 && <p className="text-sm text-muted-foreground">{emptyText}</p>}
             <div className="flex flex-wrap items-end gap-2">
                 {rows.fields.map((field, index) => (
                     <div key={field.id} className="flex items-center gap-1 w-full sm:w-72">
-                        <FieldWrapper
-                            control={control}
-                            name={`${path}.${index}.email` as FieldPath<T>}
-                            label=""
-                        >
-                            {(f) => (
-                                <Input
-                                    {...f}
-                                    value={(f.value as string | undefined) ?? ''}
-                                    type="email"
-                                    placeholder={placeholder}
-                                />
-                            )}
+                        <FieldWrapper control={control} name={`${path}.${index}.email` as FieldPath<T>} label="">
+                            {f => <Input {...f} value={(f.value as string | undefined) ?? ""} type="email" placeholder={placeholder} />}
                         </FieldWrapper>
                         <Button
                             type="button"
@@ -117,8 +96,8 @@ interface AccountsForm1FieldsProps<T extends FieldValues> {
     bankMailIds: MailIdsArray;
     bankMailIdsCc: MailIdsArray;
     disabled?: boolean;
-    prefilledMode?: 'array' | 'single';
-    fdrValueType?: 'auto' | 'string' | 'number';
+    prefilledMode?: "array" | "single";
+    fdrValueType?: "auto" | "string" | "number";
     onGeneratePrefilled?: () => void;
     isGeneratingPrefilled?: boolean;
     canGeneratePrefilled?: boolean;
@@ -131,8 +110,8 @@ export function AccountsForm1Fields<T extends FieldValues>({
     bankMailIds,
     bankMailIdsCc,
     disabled,
-    prefilledMode = 'array',
-    fdrValueType = 'auto',
+    prefilledMode = "array",
+    fdrValueType = "auto",
     onGeneratePrefilled,
     isGeneratingPrefilled,
     canGeneratePrefilled,
@@ -144,12 +123,8 @@ export function AccountsForm1Fields<T extends FieldValues>({
     return (
         <>
             <FieldWrapper control={control} name={names.bgReq} label="BG Request">
-                {(field) => (
-                    <RadioGroup
-                        value={field.value as string | undefined}
-                        onValueChange={field.onChange}
-                        className="flex gap-6"
-                    >
+                {field => (
+                    <RadioGroup value={field.value as string | undefined} onValueChange={field.onChange} className="flex gap-6">
                         <div className="flex items-center space-x-2">
                             <RadioGroupItem value="Accepted" id="bg_req_accepted" />
                             <Label htmlFor="bg_req_accepted">Accepted</Label>
@@ -162,7 +137,7 @@ export function AccountsForm1Fields<T extends FieldValues>({
                 )}
             </FieldWrapper>
 
-            {bgReq === 'Accepted' && (
+            {bgReq === "Accepted" && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 gap-y-4 items-start pt-3">
                     {names.bgApprovedFdrPer && (
                         <SelectField
@@ -176,43 +151,24 @@ export function AccountsForm1Fields<T extends FieldValues>({
                     )}
                     {names.fdrAmt && (
                         <FieldWrapper control={control} name={names.fdrAmt} label="FDR Value *">
-                            {(field) => (
-                                <NumberInput
-                                    {...field}
-                                    value={field.value as number | null | undefined}
-                                    placeholder="Enter FDR value"
-                                />
-                            )}
+                            {field => <NumberInput {...field} value={field.value as number | null | undefined} placeholder="Enter FDR value" />}
                         </FieldWrapper>
                     )}
                     {names.fdrNo && (
                         <FieldWrapper control={control} name={names.fdrNo} label="FDR No. *">
-                            {(field) => (
+                            {field => (
                                 <div className="space-y-1">
                                     <div className="flex gap-2">
-                                        <Input
-                                            {...field}
-                                            value={(field.value as string | undefined) ?? ''}
-                                            placeholder="Enter FDR number"
-                                            className="flex-1"
-                                        />
+                                        <Input {...field} value={(field.value as string | undefined) ?? ""} placeholder="Enter FDR number" className="flex-1" />
                                         {onGeneratePrefilled && (
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={onGeneratePrefilled}
-                                                disabled={
-                                                    disabled
-                                                    || isGeneratingPrefilled
-                                                    || !canGeneratePrefilled
-                                                }
+                                                disabled={disabled || isGeneratingPrefilled || !canGeneratePrefilled}
                                             >
-                                                {isGeneratingPrefilled ? (
-                                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                                ) : (
-                                                    <FileDown className="h-4 w-4" />
-                                                )}
+                                                {isGeneratingPrefilled ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
                                                 <span className="ml-1">Generate</span>
                                             </Button>
                                         )}
@@ -235,101 +191,48 @@ export function AccountsForm1Fields<T extends FieldValues>({
                     )}
                     {names.fdrValidity && (
                         <FieldWrapper control={control} name={names.fdrValidity} label="FDR Validity *">
-                            {(field) => (
-                                <DateInput
-                                    value={(field.value as string | undefined) ?? undefined}
-                                    onChange={field.onChange}
-                                />
-                            )}
+                            {field => <DateInput value={(field.value as string | undefined) ?? undefined} onChange={field.onChange} />}
                         </FieldWrapper>
                     )}
                     {names.fdrRoi && (
                         <FieldWrapper control={control} name={names.fdrRoi} label="FDR ROI % *">
-                            {(field) => (
-                                <NumberInput
-                                    {...field}
-                                    value={field.value as number | null | undefined}
-                                    placeholder="Enter ROI"
-                                />
-                            )}
+                            {field => <NumberInput {...field} value={field.value as number | null | undefined} placeholder="Enter ROI" />}
                         </FieldWrapper>
                     )}
-                    <SelectField
-                        label="Approved BG Format"
-                        control={control}
-                        name={names.approveBg}
-                        options={APPROVE_BG_OPTIONS}
-                        placeholder="Select an option"
-                    />
+                    <SelectField label="Approved BG Format" control={control} name={names.approveBg} options={APPROVE_BG_OPTIONS} placeholder="Select an option" />
                 </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 gap-y-4 items-start pt-3">
-                {bgReq === 'Rejected' && (
-                    <FieldWrapper
-                        control={control}
-                        name={names.reasonReq}
-                        label="Reason for Rejection *"
-                        className="md:col-span-3"
-                    >
-                        {(field) => (
-                            <Textarea
-                                {...field}
-                                value={(field.value as string | undefined) ?? ''}
-                                placeholder="Enter reason for rejection"
-                                className="min-h-[80px]"
-                            />
-                        )}
+                {bgReq === "Rejected" && (
+                    <FieldWrapper control={control} name={names.reasonReq} label="Reason for Rejection *" className="md:col-span-3">
+                        {field => <Textarea {...field} value={(field.value as string | undefined) ?? ""} placeholder="Enter reason for rejection" className="min-h-[80px]" />}
                     </FieldWrapper>
                 )}
-                {bgReq === 'Accepted' && names.fdrCopy && (
+                {bgReq === "Accepted" && names.fdrCopy && (
                     <FieldWrapper control={control} name={names.fdrCopy} label="FDR copy *">
-                        {(field) => (
-                            <FileUploader
-                                context="bg-fdr-copy"
-                                value={toFileArray(field.value)}
-                                onChange={field.onChange}
-                                disabled={disabled}
-                            />
-                        )}
+                        {field => <FileUploader context="bg-fdr-copy" value={toFileArray(field.value)} onChange={field.onChange} disabled={disabled} />}
                     </FieldWrapper>
                 )}
-                {bgReq === 'Accepted' && (
+                {bgReq === "Accepted" && (
                     <FieldWrapper control={control} name={names.prefilledSignedBg} label="Prefilled Signed Bank Formats">
-                        {(field) =>
-                            prefilledMode === 'single' ? (
-                                <CompactFileUploader
-                                    context="bg-prefilled-signed"
-                                    value={field.value as string | undefined}
-                                    onChange={field.onChange}
-                                    disabled={disabled}
-                                />
+                        {field =>
+                            prefilledMode === "single" ? (
+                                <CompactFileUploader context="bg-prefilled-signed" value={field.value as string | undefined} onChange={field.onChange} disabled={disabled} />
                             ) : (
-                                <FileUploader
-                                    context="bg-prefilled-signed"
-                                    value={(field.value as string[] | undefined) ?? []}
-                                    onChange={field.onChange}
-                                    disabled={disabled}
-                                />
+                                <FileUploader context="bg-prefilled-signed" value={(field.value as string[] | undefined) ?? []} onChange={field.onChange} disabled={disabled} />
                             )
                         }
                     </FieldWrapper>
                 )}
-                {approveBg === 'Upload by Imran' && names.bgFormatImran && (
+                {approveBg === "Upload by Imran" && names.bgFormatImran && (
                     <FieldWrapper control={control} name={names.bgFormatImran} label="Upload Documents *">
-                        {(field) => (
-                            <FileUploader
-                                context="bg-format-imran"
-                                value={(field.value as string[] | undefined) ?? []}
-                                onChange={field.onChange}
-                                disabled={disabled}
-                            />
-                        )}
+                        {field => <FileUploader context="bg-format-imran" value={(field.value as string[] | undefined) ?? []} onChange={field.onChange} disabled={disabled} />}
                     </FieldWrapper>
                 )}
             </div>
 
-            {bgReq === 'Accepted' && (
+            {bgReq === "Accepted" && (
                 <>
                     <BankMailIdsFields<T>
                         control={control}
@@ -337,7 +240,7 @@ export function AccountsForm1Fields<T extends FieldValues>({
                         rows={bankMailIds}
                         heading="Bank Mail Ids"
                         placeholder="e.g., bank.manager@bank.com"
-                        emptyText="No mail ids added. Click &quot;Add&quot; to add one."
+                        emptyText='No mail ids added. Click "Add" to add one.'
                         removeLabel="Remove mail id"
                     />
 
@@ -347,7 +250,7 @@ export function AccountsForm1Fields<T extends FieldValues>({
                         rows={bankMailIdsCc}
                         heading="Bank Mail Ids CC"
                         placeholder="e.g., branch@bank.com"
-                        emptyText="No CC mail ids added. Click &quot;Add&quot; to add one."
+                        emptyText='No CC mail ids added. Click "Add" to add one.'
                         removeLabel="Remove CC mail id"
                     />
                 </>

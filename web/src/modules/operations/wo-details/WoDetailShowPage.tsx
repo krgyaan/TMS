@@ -30,32 +30,36 @@ export default function WoDetailShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["wo-details"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
-            if (next.has(id)) next.delete(id); else next.add(id);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
             return next;
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map((s) => s.id))), [steps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(steps.map(s => s.id))), [steps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
-    const renderSectionContent = useCallback((stepId: string) => {
-        switch (stepId) {
-            case "basic-details":
-                return woBasicDetailId ? <BasicDetailsSection woBasicDetailId={woBasicDetailId} /> : null;
-            case "wo-details":
-                return woDetailId ? <WoDetailsSection woDetailId={woDetailId} /> : null;
-            case "kick-off":
-                return woDetailId ? <KickOffSection woDetailId={woDetailId} /> : null;
-            case "contract-agreement":
-                return woDetailId ? <ContractAgreementSection woDetailId={woDetailId} /> : null;
-            case "po-dashboard":
-                return woDetailId ? <PoDashboardSection woDetailId={woDetailId} /> : null;
-            default:
-                return null;
-        }
-    }, [woDetailId, woBasicDetailId]);
+    const renderSectionContent = useCallback(
+        (stepId: string) => {
+            switch (stepId) {
+                case "basic-details":
+                    return woBasicDetailId ? <BasicDetailsSection woBasicDetailId={woBasicDetailId} /> : null;
+                case "wo-details":
+                    return woDetailId ? <WoDetailsSection woDetailId={woDetailId} /> : null;
+                case "kick-off":
+                    return woDetailId ? <KickOffSection woDetailId={woDetailId} /> : null;
+                case "contract-agreement":
+                    return woDetailId ? <ContractAgreementSection woDetailId={woDetailId} /> : null;
+                case "po-dashboard":
+                    return woDetailId ? <PoDashboardSection woDetailId={woDetailId} /> : null;
+                default:
+                    return null;
+            }
+        },
+        [woDetailId, woBasicDetailId]
+    );
 
     if (!woId) {
         return (
@@ -66,7 +70,7 @@ export default function WoDetailShowPage() {
     }
 
     return (
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "operation" | "tendering")}>
+        <Tabs value={activeTab} onValueChange={v => setActiveTab(v as "operation" | "tendering")}>
             <TabsList className="mb-4">
                 <TabsTrigger value="operation">Operation Details</TabsTrigger>
                 <TabsTrigger value="tendering">Tendering Details</TabsTrigger>
@@ -81,20 +85,12 @@ export default function WoDetailShowPage() {
                     onBack={() => navigate(paths.operations.woDetailAcceptanceListPage)}
                     backLabel="Back to Acceptance List"
                     renderSectionContent={renderSectionContent}
-                    rightPanel={
-                        woDetailId ? (
-                            <WoDetailsHistorySection woDetailId={woDetailId} />
-                        ) : undefined
-                    }
+                    rightPanel={woDetailId ? <WoDetailsHistorySection woDetailId={woDetailId} /> : undefined}
                 />
             </TabsContent>
             <TabsContent value="tendering">
                 {activeTab === "tendering" && tenderId ? (
-                    <TenderViewPage
-                        tenderId={tenderId}
-                        onBack={() => navigate(paths.operations.woDetailAcceptanceListPage)}
-                        backLabel="Back to Acceptance List"
-                    />
+                    <TenderViewPage tenderId={tenderId} onBack={() => navigate(paths.operations.woDetailAcceptanceListPage)} backLabel="Back to Acceptance List" />
                 ) : (
                     <div className="p-8 text-center text-muted-foreground">
                         <p>No tendering data linked to this work order.</p>

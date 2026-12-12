@@ -2,21 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import type { ColDef } from "ag-grid-community";
-import {
-    Plus,
-    Eye,
-    Pencil,
-    Users,
-    User,
-    Wrench,
-    Mail,
-    Phone,
-    Building2,
-    ExternalLink,
-    Search,
-    Download,
-    MapPin,
-} from "lucide-react";
+import { Plus, Eye, Pencil, Users, User, Wrench, Mail, Phone, Building2, ExternalLink, Search, Download, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,12 +19,7 @@ import { createActionColumnRenderer } from "@/components/data-grid/renderers/Act
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/hooks/useFormatedDate";
-import type {
-    AmcDetail,
-    AmcSite,
-    AmcSiteContact,
-    AmcServiceEngineer,
-} from "./helpers/amc.types";
+import type { AmcDetail, AmcSite, AmcSiteContact, AmcServiceEngineer } from "./helpers/amc.types";
 import { sampleReport, amcSampleUrl } from "./helpers/amc.types";
 
 type AmcTeamTab = "AC" | "DC";
@@ -76,15 +57,11 @@ interface SiteServiceProgress {
 }
 
 function siteServiceProgress(amc: AmcDetail, siteId: number | null): SiteServiceProgress {
-    const services = siteId
-        ? (amc.services ?? []).filter(s => s.amcSiteId === siteId)
-        : [];
+    const services = siteId ? (amc.services ?? []).filter(s => s.amcSiteId === siteId) : [];
     if (!services.length) {
         return { total: 0, done: 0, earliestPendingDue: null };
     }
-    const pending = services
-        .filter(s => s.status !== "Done")
-        .sort((a, b) => (a.serviceDueDate < b.serviceDueDate ? -1 : 1));
+    const pending = services.filter(s => s.status !== "Done").sort((a, b) => (a.serviceDueDate < b.serviceDueDate ? -1 : 1));
     return {
         total: services.length,
         done: services.length - pending.length,
@@ -106,25 +83,18 @@ function siteBillProgress(amc: AmcDetail, siteId: number | null) {
 function isRowDone(row: AmcSiteRow): boolean {
     const serviceProgress = siteServiceProgress(row.amc, row.siteId);
     const billProgress = siteBillProgress(row.amc, row.siteId);
-    const servicesAllDone =
-        serviceProgress.total > 0 && serviceProgress.done === serviceProgress.total;
+    const servicesAllDone = serviceProgress.total > 0 && serviceProgress.done === serviceProgress.total;
     const billsAllDone = billProgress.total > 0 && billProgress.submitted === billProgress.total;
     return servicesAllDone && billsAllDone;
 }
 
-function NextServiceDueCell({
-    value,
-}: CustomCellRendererProps<AmcSiteRow, string | null>) {
+function NextServiceDueCell({ value }: CustomCellRendererProps<AmcSiteRow, string | null>) {
     if (!value) return <span>—</span>;
     const due = new Date(`${value}T00:00:00`);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const crossed = !isNaN(due.getTime()) && due.getTime() < today.getTime();
-    return (
-        <span className={crossed ? "font-medium text-red-600" : "font-medium text-green-600"}>
-            {formatDate(value)}
-        </span>
-    );
+    return <span className={crossed ? "font-medium text-red-600" : "font-medium text-green-600"}>{formatDate(value)}</span>;
 }
 
 export default function AmcListPage() {
@@ -157,10 +127,7 @@ export default function AmcListPage() {
     const [engineersModalOpen, setEngineersModalOpen] = useState(false);
     const [engineersList, setEngineersList] = useState<AmcServiceEngineer[]>([]);
 
-    const projectMap = useMemo(
-        () => new Map(projects.map(p => [p.id, p.projectName || `Project ${p.id}`])),
-        [projects],
-    );
+    const projectMap = useMemo(() => new Map(projects.map(p => [p.id, p.projectName || `Project ${p.id}`])), [projects]);
 
     const handleOpenContacts = (list: AmcSiteContact[]) => {
         setContactsList(list ?? []);
@@ -243,10 +210,7 @@ export default function AmcListPage() {
         return { AC: ac, DC: dc };
     }, [allRows]);
 
-    const teamRows = useMemo<AmcSiteRow[]>(
-        () => allRows.filter(row => row.amc.teamName === activeTeam),
-        [allRows, activeTeam],
-    );
+    const teamRows = useMemo<AmcSiteRow[]>(() => allRows.filter(row => row.amc.teamName === activeTeam), [allRows, activeTeam]);
 
     const statusCounts = useMemo<Record<StatusTab, number>>(() => {
         return {
@@ -263,15 +227,7 @@ export default function AmcListPage() {
 
             const contactNames = row.siteContacts.map(c => c.name).join(" ");
             const engineerNames = row.serviceEngineers.map(e => e.name).join(" ");
-            const haystack = [
-                row.projectName,
-                row.siteName,
-                row.siteAddress,
-                contactNames,
-                engineerNames,
-            ]
-                .join(" ")
-                .toLowerCase();
+            const haystack = [row.projectName, row.siteName, row.siteAddress, contactNames, engineerNames].join(" ").toLowerCase();
             return haystack.includes(query);
         });
     }, [teamRows, activeStatusTab, search]);
@@ -309,9 +265,7 @@ export default function AmcListPage() {
                     <TooltipProvider delayDuration={100}>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <span className="cursor-help truncate block">
-                                    {site.siteName}
-                                </span>
+                                <span className="cursor-help truncate block">{site.siteName}</span>
                             </TooltipTrigger>
                             <TooltipContent side="top" className="p-2 w-fit">
                                 <div className="flex flex-col gap-1 text-[10px]">
@@ -319,22 +273,15 @@ export default function AmcListPage() {
                                         <MapPin className="h-3 w-3" /> Site Info
                                     </div>
                                     <p>
-                                        <span className="text-white">Name:</span>{" "}
-                                        {site.siteName || "-"}
+                                        <span className="text-white">Name:</span> {site.siteName || "-"}
                                     </p>
                                     <p>
-                                        <span className="text-white">Addr:</span>{" "}
-                                        {site.siteAddress || "-"}
+                                        <span className="text-white">Addr:</span> {site.siteAddress || "-"}
                                     </p>
                                     <p>
                                         <span className="text-white">Location:</span>{" "}
                                         {site.siteMapLink ? (
-                                            <a
-                                                href={site.siteMapLink}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-0.5 text-blue-400 hover:underline"
-                                            >
+                                            <a href={site.siteMapLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-400 hover:underline">
                                                 <ExternalLink className="h-2.5 w-2.5" />
                                                 Open Maps
                                             </a>
@@ -365,9 +312,7 @@ export default function AmcListPage() {
                                 <button
                                     type="button"
                                     className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                                    onClick={() =>
-                                        handleOpenContacts(params.data?.siteContacts ?? [])
-                                    }
+                                    onClick={() => handleOpenContacts(params.data?.siteContacts ?? [])}
                                 >
                                     <Users className="h-3.5 w-3.5" />
                                     {count}
@@ -443,9 +388,7 @@ export default function AmcListPage() {
                                 <button
                                     type="button"
                                     className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                                    onClick={() =>
-                                        handleOpenEngineers(params.data?.serviceEngineers ?? [])
-                                    }
+                                    onClick={() => handleOpenEngineers(params.data?.serviceEngineers ?? [])}
                                 >
                                     <Wrench className="h-3.5 w-3.5" />
                                     {count}
@@ -471,17 +414,7 @@ export default function AmcListPage() {
                 const statusStyles: Record<string, string> = {
                     Pending: "bg-amber-100 text-amber-800 border-transparent",
                 };
-                return (
-                    <Badge
-                        className={cn(
-                            "capitalize",
-                            statusStyles[value] ??
-                                "bg-muted text-muted-foreground border-transparent",
-                        )}
-                    >
-                        {value}
-                    </Badge>
-                );
+                return <Badge className={cn("capitalize", statusStyles[value] ?? "bg-muted text-muted-foreground border-transparent")}>{value}</Badge>;
             },
         },
 
@@ -512,19 +445,11 @@ export default function AmcListPage() {
                                 onClick={() => setActiveTeam(tab.key)}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                    activeTeam === tab.key
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground",
+                                    activeTeam === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 {tab.label}
-                                <Badge
-                                    variant="secondary"
-                                    className={cn(
-                                        "text-xs h-4 min-w-4 px-1",
-                                        activeTeam === tab.key && "bg-primary/10 text-primary",
-                                    )}
-                                >
+                                <Badge variant="secondary" className={cn("text-xs h-4 min-w-4 px-1", activeTeam === tab.key && "bg-primary/10 text-primary")}>
                                     {teamCounts[tab.key]}
                                 </Badge>
                             </button>
@@ -546,20 +471,11 @@ export default function AmcListPage() {
                                 onClick={() => setActiveStatusTab(tab.key)}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-                                    activeStatusTab === tab.key
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground",
+                                    activeStatusTab === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 {tab.label}
-                                <Badge
-                                    variant="secondary"
-                                    className={cn(
-                                        "text-xs h-4 min-w-4 px-1",
-                                        activeStatusTab === tab.key &&
-                                            "bg-primary/10 text-primary",
-                                    )}
-                                >
+                                <Badge variant="secondary" className={cn("text-xs h-4 min-w-4 px-1", activeStatusTab === tab.key && "bg-primary/10 text-primary")}>
                                     {statusCounts[tab.key]}
                                 </Badge>
                             </button>
@@ -568,13 +484,7 @@ export default function AmcListPage() {
                     <div className="flex-1 flex justify-end">
                         <div className="relative">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search AMCs..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8 w-64"
-                            />
+                            <Input type="text" placeholder="Search AMCs..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                         </div>
                     </div>
                 </div>
@@ -597,17 +507,13 @@ export default function AmcListPage() {
                     <DialogHeader>
                         <DialogTitle>Contact Persons</DialogTitle>
                         <DialogDescription>
-                            {contactsList.length}{" "}
-                            {contactsList.length === 1 ? "contact" : "contacts"} for this site
+                            {contactsList.length} {contactsList.length === 1 ? "contact" : "contacts"} for this site
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 max-h-80 overflow-y-auto">
                         {contactsList.length ? (
                             contactsList.map((c, i) => (
-                                <div
-                                    key={i}
-                                    className="p-3 rounded-lg border bg-muted/30 space-y-2"
-                                >
+                                <div key={i} className="p-3 rounded-lg border bg-muted/30 space-y-2">
                                     <div className="flex items-center gap-2">
                                         <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                                             <User className="h-4 w-4 text-primary" />
@@ -652,17 +558,13 @@ export default function AmcListPage() {
                     <DialogHeader>
                         <DialogTitle>Service Engineers</DialogTitle>
                         <DialogDescription>
-                            {engineersList.length}{" "}
-                            {engineersList.length === 1 ? "engineer" : "engineers"} assigned
+                            {engineersList.length} {engineersList.length === 1 ? "engineer" : "engineers"} assigned
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 max-h-80 overflow-y-auto">
                         {engineersList.length ? (
                             engineersList.map((e, i) => (
-                                <div
-                                    key={i}
-                                    className="p-3 rounded-lg border bg-muted/30 space-y-2"
-                                >
+                                <div key={i} className="p-3 rounded-lg border bg-muted/30 space-y-2">
                                     <div className="flex items-center gap-2">
                                         <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                                             <Wrench className="h-4 w-4 text-primary" />
@@ -694,9 +596,7 @@ export default function AmcListPage() {
                         ) : (
                             <div className="flex flex-col items-center justify-center py-8 text-center">
                                 <Wrench className="h-8 w-8 text-muted-foreground/50 mb-2" />
-                                <p className="text-sm text-muted-foreground">
-                                    No engineers found
-                                </p>
+                                <p className="text-sm text-muted-foreground">No engineers found</p>
                             </div>
                         )}
                     </div>

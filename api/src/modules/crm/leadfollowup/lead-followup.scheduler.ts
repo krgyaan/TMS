@@ -13,7 +13,7 @@ export class LeadFollowupScheduler {
         @Inject("LEAD_FOLLOWUP_QUEUE")
         private readonly queue: Queue,
         private readonly leadFollowupsService: LeadFollowupsService,
-        private readonly notifier: LeadFollowupWhatsappNotifier,
+        private readonly notifier: LeadFollowupWhatsappNotifier
     ) {}
 
     // Daily at 9:00 AM Mon-Sat
@@ -34,7 +34,7 @@ export class LeadFollowupScheduler {
                         jobId: `lead-followup-${fu.id}-${today}`,
                         attempts: 5,
                         backoff: { type: "exponential", delay: 30000 },
-                    },
+                    }
                 );
             }
         } catch (error: any) {

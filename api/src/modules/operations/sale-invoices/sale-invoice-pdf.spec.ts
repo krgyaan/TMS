@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Handlebars from "handlebars";
 import { getPdfMargins, isLandscape } from "@/modules/pdf/config/pdf-config";
-import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
+import {
+    aggregateSaleInvoiceItemsByBoq,
+    buildSaleInvoiceHsnSummary,
+    buildSaleInvoicePdfItems,
+    computeSaleInvoicePdfHash,
+    getGstStateCode,
+    isValidGstin,
+    resolveSaleInvoiceItems,
+    SaleInvoiceService,
+} from "./sale-invoice.service";
 
 const pdfItem = (
     overrides: Partial<{
@@ -163,7 +172,7 @@ describe("sale invoice PDF data helpers", () => {
                 pdfItem({ srNo: 2, hsnSac: "1234", amount: "100", gstAmount: "18" }),
                 pdfItem({ srNo: 3, hsnSac: "5678", amount: "100", gstAmount: "5", gstRate: "5" }),
             ],
-            true,
+            true
         );
         const summary = buildSaleInvoiceHsnSummary(rows);
 
@@ -173,23 +182,14 @@ describe("sale invoice PDF data helpers", () => {
     });
 
     it("uses an em dash for items without an HSN and sorts it last", () => {
-        const rows = buildSaleInvoicePdfItems(
-            [
-                pdfItem({ hsnSac: "" }),
-                pdfItem({ srNo: 2, hsnSac: "1234" }),
-            ],
-            false,
-        );
+        const rows = buildSaleInvoicePdfItems([pdfItem({ hsnSac: "" }), pdfItem({ srNo: 2, hsnSac: "1234" })], false);
         const summary = buildSaleInvoiceHsnSummary(rows);
 
         expect(summary.map(row => row.hsn_sac)).toEqual(["1234", "—"]);
     });
 
     it("applies a pre-GST discount when computing the taxable value", () => {
-        const [item] = buildSaleInvoicePdfItems(
-            [pdfItem({ amount: "200", discountPercent: "10", discountAmount: null, gstAmount: null, totalAmount: null })],
-            true,
-        );
+        const [item] = buildSaleInvoicePdfItems([pdfItem({ amount: "200", discountPercent: "10", discountAmount: null, gstAmount: null, totalAmount: null })], true);
 
         expect(item.discount_percent).toBe(10);
         expect(item.discount_amount).toBe(20);
@@ -200,11 +200,11 @@ describe("sale invoice PDF data helpers", () => {
 
     it("collapses several PO mappings of one BOQ line into a single PDF row", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
-        const poDescriptionById = new Map<number, string | null>([[88, "PO A"], [99, "PO B"]]);
-        const items = [
-            pdfItem({ purchaseOrderProductId: 88, quantity: "1" }),
-            pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2 }),
-        ];
+        const poDescriptionById = new Map<number, string | null>([
+            [88, "PO A"],
+            [99, "PO B"],
+        ]);
+        const items = [pdfItem({ purchaseOrderProductId: 88, quantity: "1" }), pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2 })];
 
         const [row] = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
 
@@ -228,7 +228,7 @@ describe("sale invoice PDF data helpers", () => {
                 { lineItemSrNo: 7, purchaseOrderProductId: 99, qty: 6, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO B" },
             ],
             boqBySrNo,
-            poProductMap,
+            poProductMap
         );
 
         expect(rows.map(row => row.rate)).toEqual([100, 100]);
@@ -248,7 +248,7 @@ describe("sale invoice PDF data helpers", () => {
         const rows = resolveSaleInvoiceItems(
             [{ lineItemSrNo: 0, purchaseOrderProductId: 88, qty: 2, rate: 150, gstRate: 18, discountPercent: 0, itemDescription: "Free item" }],
             new Map(),
-            new Map([[88, { rate: "100", unit: "EA", hsnSac: "1111" }]]),
+            new Map([[88, { rate: "100", unit: "EA", hsnSac: "1111" }]])
         );
 
         expect(rows[0].rate).toBe(150);

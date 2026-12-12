@@ -41,22 +41,19 @@ const VendorDirectoryListPage = () => {
     const navigate = useNavigate();
     const { canRead } = useAuth();
 
-    const {
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState<"all">({
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState<"all">({
         storageKey: "vendor-directory",
         defaultTab: "all",
         defaultPageSize: 50,
     });
 
-    const { data: response, isLoading, isFetching, error, refetch } = useVendorOrganizationsPaginated({
+    const {
+        data: response,
+        isLoading,
+        isFetching,
+        error,
+        refetch,
+    } = useVendorOrganizationsPaginated({
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         search: debouncedSearch.trim() || undefined,
@@ -85,7 +82,7 @@ const VendorDirectoryListPage = () => {
                 onClick: row => navigate(paths.documentDashboard.vendorsView(row.id)),
             },
         ],
-        [navigate],
+        [navigate]
     );
 
     const columns = useMemo<ColDef<VendorDirectoryRow>[]>(
@@ -109,9 +106,7 @@ const VendorDirectoryListPage = () => {
                 filter: true,
                 minWidth: 130,
                 width: 130,
-                cellRenderer: (params: CustomCellRendererProps<VendorDirectoryRow>) => (
-                    <MsmeBadge msme={params.data?.msme} msmeType={params.data?.msmeType} />
-                ),
+                cellRenderer: (params: CustomCellRendererProps<VendorDirectoryRow>) => <MsmeBadge msme={params.data?.msme} msmeType={params.data?.msmeType} />,
             },
             {
                 colId: "actions",
@@ -123,7 +118,7 @@ const VendorDirectoryListPage = () => {
                 pinned: "right",
             },
         ],
-        [rowActions],
+        [rowActions]
     );
 
     const canView = canRead(PERMISSION_MODULE) || canRead(ADMIN_PERMISSION_MODULE);
@@ -136,9 +131,7 @@ const VendorDirectoryListPage = () => {
                 <CardContent className="py-16 flex flex-col items-center text-center gap-3">
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                     <CardTitle>Access Denied</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                        You don&apos;t have permission to view the vendor directory.
-                    </p>
+                    <p className="text-sm text-muted-foreground">You don&apos;t have permission to view the vendor directory.</p>
                 </CardContent>
             </Card>
         );
@@ -194,9 +187,7 @@ const VendorDirectoryListPage = () => {
                                 {totalRows} vendor{totalRows !== 1 ? "s" : ""}
                             </Badge>
                         </CardTitle>
-                        <CardDescription className="mt-2">
-                            Read-only directory of vendor organizations, GST numbers, bank accounts, contacts and files.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Read-only directory of vendor organizations, GST numbers, bank accounts, contacts and files.</CardDescription>
                     </div>
 
                     <div className="relative w-64">
@@ -217,9 +208,7 @@ const VendorDirectoryListPage = () => {
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileText className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No vendors found</p>
-                        <p className="text-sm mt-2">
-                            {debouncedSearch ? "Try adjusting your search." : "No vendor organizations have been added yet."}
-                        </p>
+                        <p className="text-sm mt-2">{debouncedSearch ? "Try adjusting your search." : "No vendor organizations have been added yet."}</p>
                     </div>
                 ) : (
                     <DataTable

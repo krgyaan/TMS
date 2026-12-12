@@ -35,12 +35,12 @@ export const paymentRequests = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => ([
+    table => [
         index("idx_pr_request_no").on(table.requestNo),
         index("idx_pr_project_id").on(table.projectId),
         index("idx_pr_status").on(table.status),
         index("idx_pr_actual_tds").on(table.actualTdsDeducted),
-    ])
+    ]
 );
 
 export type PaymentRequest = typeof paymentRequests.$inferSelect;

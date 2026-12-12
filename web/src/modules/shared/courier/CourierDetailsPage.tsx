@@ -43,9 +43,7 @@ const CourierDetailsPage = () => {
                 </Button>
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                        {error ? "Failed to load courier details. Please try again later." : "Courier not found."}
-                    </AlertDescription>
+                    <AlertDescription>{error ? "Failed to load courier details. Please try again later." : "Courier not found."}</AlertDescription>
                 </Alert>
             </div>
         );

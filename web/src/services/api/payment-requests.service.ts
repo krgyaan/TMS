@@ -1,5 +1,5 @@
-import axiosInstance from '@/lib/axios';
-import { BaseApiService } from './base.service';
+import axiosInstance from "@/lib/axios";
+import { BaseApiService } from "./base.service";
 import type {
     EmdDashboardResponse,
     EmdDashboardCounts,
@@ -10,37 +10,37 @@ import type {
     EmdDashboardFilters,
     SuretyBondDocumentsData,
     UpdateSuretyBondDocumentsDto,
-} from '@/modules/tendering/emds-tenderfees/helpers/payment-request.types';
+} from "@/modules/tendering/emds-tenderfees/helpers/payment-request.types";
 
 class PaymentRequestsService extends BaseApiService {
     constructor() {
-        super('/payment-requests');
+        super("/payment-requests");
     }
 
     // Dashboard endpoints
     async getDashboard(filters?: EmdDashboardFilters): Promise<EmdDashboardResponse> {
         const params = new URLSearchParams();
-        if (filters?.tab) params.append('tab', filters.tab);
-        if (filters?.userId) params.append('userId', filters.userId.toString());
-        if (filters?.page) params.append('page', filters.page.toString());
-        if (filters?.limit) params.append('limit', filters.limit.toString());
-        if (filters?.sortBy) params.append('sortBy', filters.sortBy);
-        if (filters?.sortOrder) params.append('sortOrder', filters.sortOrder);
+        if (filters?.tab) params.append("tab", filters.tab);
+        if (filters?.userId) params.append("userId", filters.userId.toString());
+        if (filters?.page) params.append("page", filters.page.toString());
+        if (filters?.limit) params.append("limit", filters.limit.toString());
+        if (filters?.sortBy) params.append("sortBy", filters.sortBy);
+        if (filters?.sortOrder) params.append("sortOrder", filters.sortOrder);
         if (filters?.teamId !== undefined && filters?.teamId !== null) {
-            params.append('teamId', filters.teamId.toString());
+            params.append("teamId", filters.teamId.toString());
         }
-        if (filters?.search) params.append('search', filters.search);
+        if (filters?.search) params.append("search", filters.search);
         const query = params.toString();
-        return this.get<EmdDashboardResponse>(`${query ? `?${query}` : ''}`);
+        return this.get<EmdDashboardResponse>(`${query ? `?${query}` : ""}`);
     }
 
     async getDashboardCounts(teamId?: number): Promise<EmdDashboardCounts> {
         const params = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            params.append('teamId', teamId.toString());
+            params.append("teamId", teamId.toString());
         }
         const query = params.toString();
-        return this.get<EmdDashboardCounts>(query ? `/dashboard/counts?${query}` : '/dashboard/counts');
+        return this.get<EmdDashboardCounts>(query ? `/dashboard/counts?${query}` : "/dashboard/counts");
     }
 
     // Existing endpoints
@@ -81,23 +81,15 @@ class PaymentRequestsService extends BaseApiService {
     }
 
     async updateConsentForPay(instrumentId: number, consentRemark: string) {
-        return this.patch<{ consentForPay: string }, { consentRemark: string }>(
-            `/instruments/${instrumentId}/consent`, { consentRemark }
-        );
+        return this.patch<{ consentForPay: string }, { consentRemark: string }>(`/instruments/${instrumentId}/consent`, { consentRemark });
     }
 
     async getSuretyBondDocuments(instrumentId: number): Promise<SuretyBondDocumentsData> {
         return this.get<SuretyBondDocumentsData>(`/surety-bonds/${instrumentId}/documents`);
     }
 
-    async updateSuretyBondDocuments(
-        instrumentId: number,
-        data: UpdateSuretyBondDocumentsDto,
-    ): Promise<SuretyBondDocumentsData> {
-        return this.patch<SuretyBondDocumentsData, UpdateSuretyBondDocumentsDto>(
-            `/surety-bonds/${instrumentId}/documents`,
-            data,
-        );
+    async updateSuretyBondDocuments(instrumentId: number, data: UpdateSuretyBondDocumentsDto): Promise<SuretyBondDocumentsData> {
+        return this.patch<SuretyBondDocumentsData, UpdateSuretyBondDocumentsDto>(`/surety-bonds/${instrumentId}/documents`, data);
     }
 
     // MOM Remarks
@@ -110,7 +102,7 @@ class PaymentRequestsService extends BaseApiService {
     }
 
     async getTodayMomRemarks() {
-        return this.get<any[]>('/mom/today');
+        return this.get<any[]>("/mom/today");
     }
 
     async getInstrumentMomRemarks(requestId: number, instrumentId: number) {
@@ -119,7 +111,7 @@ class PaymentRequestsService extends BaseApiService {
 
     // Generated instrument PDF (e.g. cheque receiving PDF) — served directly by the API
     getInstrumentPdfUrl(instrumentId: number): string {
-        const baseUrl = axiosInstance.defaults.baseURL || '';
+        const baseUrl = axiosInstance.defaults.baseURL || "";
         return `${baseUrl}/payment-requests/instruments/${instrumentId}/pdf`;
     }
 }

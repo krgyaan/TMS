@@ -1,5 +1,5 @@
-import type { DocumentChecklistFormValues } from './documentChecklist.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { DocumentChecklistFormValues } from "./documentChecklist.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 export interface ExtraDocument {
     name: string;
@@ -72,7 +72,7 @@ export interface TenderDetails {
 export interface DocumentChecklistFormProps {
     tenderId: number;
     tenderDetails: TenderDetails;
-    mode: 'create' | 'edit';
+    mode: "create" | "edit";
     existingData?: TenderDocumentChecklist;
 }
 
@@ -83,15 +83,15 @@ export interface DocumentChecklistFormProps {
  */
 export interface SuggestedBiddingRequirement {
     documentName: string;
-    category: 'oem' | 'standard' | 'company' | 'other';
+    category: "oem" | "standard" | "company" | "other";
     required: boolean;
     source: {
-        document: 'main' | 'atc';
+        document: "main" | "atc";
         page: number;
         snippet: string;
     };
     matchedLibraryId: string | null;
-    confidence: 'high' | 'medium' | 'low';
+    confidence: "high" | "medium" | "low";
     reasoning: string;
 }
 
@@ -102,7 +102,7 @@ export interface SuggestedBiddingRequirement {
 export interface SuggestedAnnexure {
     annexureName: string;
     source: {
-        document: 'main' | 'atc';
+        document: "main" | "atc";
         page: number;
         snippet: string;
     };
@@ -127,7 +127,7 @@ export interface CachedBiddingRequirementsResponse {
 export interface BiddingRequirementsJobStatusResponse {
     jobId: number | null;
     tenderId: number;
-    status: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+    status: "idle" | "pending" | "running" | "done" | "failed";
     documentHash: string | null;
     analysis: BiddingRequirementsAnalysisResult | null;
     error: {
@@ -140,12 +140,12 @@ export interface BiddingRequirementsJobStatusResponse {
  * Standard document options for checklist
  */
 export const standardDocumentOptions = [
-    { value: 'PAN & GST', label: 'PAN & GST' },
-    { value: 'MSME', label: 'MSME' },
-    { value: 'Cancelled Cheque', label: 'Cancelled Cheque' },
-    { value: 'Incorporation/Registration', label: 'Incorporation/Registration' },
-    { value: 'Board Resolution/POA', label: 'Board Resolution/POA' },
-    { value: 'Electrical License', label: 'Electrical License' },
+    { value: "PAN & GST", label: "PAN & GST" },
+    { value: "MSME", label: "MSME" },
+    { value: "Cancelled Cheque", label: "Cancelled Cheque" },
+    { value: "Incorporation/Registration", label: "Incorporation/Registration" },
+    { value: "Board Resolution/POA", label: "Board Resolution/POA" },
+    { value: "Electrical License", label: "Electrical License" },
 ] as const;
 
 // Re-export form value types

@@ -1,14 +1,14 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { CheckCircle2, XCircle, AlertTriangle, Clock, Pencil } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
-import type { TenderWithRelations } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
-import { usePqrOptions, useFinanceDocumentOptions } from '@/hooks/useSelectOptions';
-import { paths } from '@/app/routes/paths';
-import { useAuth } from '@/contexts/AuthContext';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { CheckCircle2, XCircle, AlertTriangle, Clock, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
+import type { TenderWithRelations } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
+import { usePqrOptions, useFinanceDocumentOptions } from "@/hooks/useSelectOptions";
+import { paths } from "@/app/routes/paths";
+import { useAuth } from "@/contexts/AuthContext";
 
 // Helper function to map document IDs to names
 const mapDocumentIdsToNames = (ids: string[] | null | undefined, documentList: Array<{ value: string; label: string }>): string[] => {
@@ -23,15 +23,15 @@ const mapDocumentIdsToNames = (ids: string[] | null | undefined, documentList: A
 
 const formatDocuments = (documents: string[] | Array<{ id?: number; documentName: string }> = []) => {
     if (!documents.length) {
-        return <span className="text-muted-foreground">No documents listed</span>
+        return <span className="text-muted-foreground">No documents listed</span>;
     }
 
     return (
         <div className="flex flex-wrap gap-2">
             {documents.map((doc, index) => {
                 // Handle both string arrays and object arrays
-                const docName = typeof doc === 'string' ? doc : doc.documentName;
-                const docKey = typeof doc === 'string' ? doc : (doc.id ?? doc.documentName ?? index);
+                const docName = typeof doc === "string" ? doc : doc.documentName;
+                const docKey = typeof doc === "string" ? doc : (doc.id ?? doc.documentName ?? index);
 
                 return (
                     <Badge key={docKey} variant="outline">
@@ -40,8 +40,8 @@ const formatDocuments = (documents: string[] | Array<{ id?: number; documentName
                 );
             })}
         </div>
-    )
-}
+    );
+};
 
 interface TenderApprovalViewProps {
     tender: TenderWithRelations;
@@ -53,45 +53,40 @@ const getTlStatusConfig = (status: number) => {
     switch (status) {
         case 1:
             return {
-                label: 'Approved - Proceed with Bidding',
+                label: "Approved - Proceed with Bidding",
                 icon: CheckCircle2,
-                variant: 'default' as const,
-                color: 'text-green-500',
+                variant: "default" as const,
+                color: "text-green-500",
             };
         case 2:
             return {
-                label: 'Rejected - Do Not Bid',
+                label: "Rejected - Do Not Bid",
                 icon: XCircle,
-                variant: 'destructive' as const,
-                color: 'text-red-500',
+                variant: "destructive" as const,
+                color: "text-red-500",
             };
         case 3:
             return {
-                label: 'Info Sheet Incomplete',
+                label: "Info Sheet Incomplete",
                 icon: AlertTriangle,
-                variant: 'secondary' as const,
-                color: 'text-yellow-500',
+                variant: "secondary" as const,
+                color: "text-yellow-500",
             };
         default:
             return {
-                label: 'Pending Review',
+                label: "Pending Review",
                 icon: Clock,
-                variant: 'outline' as const,
-                color: 'text-gray-500',
+                variant: "outline" as const,
+                color: "text-gray-500",
             };
     }
 };
 
-export function TenderApprovalView({
-    tender,
-    isLoading = false,
-    className = '',
-}: TenderApprovalViewProps) {    
+export function TenderApprovalView({ tender, isLoading = false, className = "" }: TenderApprovalViewProps) {
     const navigate = useNavigate();
     const { isAdmin, isSuperUser, canRead } = useAuth();
 
-    let canView = canRead("tender-approval");
-;    
+    const canView = canRead("tender-approval");
     const approval = tender.approval;
     const pqrOptions = usePqrOptions();
     const financeDocumentOptions = useFinanceDocumentOptions();
@@ -143,17 +138,12 @@ export function TenderApprovalView({
                     Tender Approval Details
                 </CardTitle>
 
-                {canView &&
-                <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="gap-2"
-                    onClick={() => navigate(paths.tendering.tenderApprovalCreate(tender.id))}
-                >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit Approval
-                </Button>
-            }
+                {canView && (
+                    <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate(paths.tendering.tenderApprovalCreate(tender.id))}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Approval
+                    </Button>
+                )}
             </CardHeader>
             <CardContent>
                 <Table>
@@ -165,9 +155,7 @@ export function TenderApprovalView({
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                TL Decision
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">TL Decision</TableCell>
                             <TableCell className="w-3/4" colSpan={3}>
                                 <Badge variant={statusConfig.variant} className="gap-1.5">
                                     <StatusIcon className="h-3.5 w-3.5" />
@@ -175,21 +163,17 @@ export function TenderApprovalView({
                                 </Badge>
                             </TableCell>
                         </TableRow>
-                        {(approval.tlStatus !== undefined && approval.tlStatus !== null) && (
+                        {approval.tlStatus !== undefined && approval.tlStatus !== null && (
                             <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Tender Approval Status
-                                </TableCell>
+                                <TableCell className="text-sm font-medium text-muted-foreground">Tender Approval Status</TableCell>
                                 <TableCell className="text-sm" colSpan={3}>
-                                    {approval.tlStatus == 1 ? 'Approved' : approval.tlStatus == 2 ? 'Rejected' : approval.tlStatus == 3 ? 'Incomplete' : 'Pending'}
+                                    {approval.tlStatus == 1 ? "Approved" : approval.tlStatus == 2 ? "Rejected" : approval.tlStatus == 3 ? "Incomplete" : "Pending"}
                                 </TableCell>
                             </TableRow>
                         )}
                         {approval.tlApprovalRemarks && (
                             <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    TL Remarks
-                                </TableCell>
+                                <TableCell className="text-sm font-medium text-muted-foreground">TL Remarks</TableCell>
                                 <TableCell className="text-sm break-words" colSpan={3}>
                                     {approval.tlApprovalRemarks}
                                 </TableCell>
@@ -205,53 +189,37 @@ export function TenderApprovalView({
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Is RFQ Required?
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                        {approval?.rfqRequired?.toUpperCase()}
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Is RFQ Required?</TableCell>
+                                    <TableCell className="text-sm">{approval?.rfqRequired?.toUpperCase()}</TableCell>
                                     {approval?.rfqRequired?.toLowerCase() === "yes" && (
                                         <>
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                RFQ To (Vendor Organizations)
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">RFQ To (Vendor Organizations)</TableCell>
                                             <TableCell className="text-sm" colSpan={3}>
                                                 {approval.rfqToName ? (
                                                     <div className="flex flex-wrap gap-2">
-                                                        {approval.rfqToName.split(',').map((name, i) => (
+                                                        {approval.rfqToName.split(",").map((name, i) => (
                                                             <Badge key={i} variant="outline">
                                                                 {name.trim()}
                                                             </Badge>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    '—'
+                                                    "—"
                                                 )}
                                             </TableCell>
                                         </>
                                     )}
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Processing Fee Mode
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                        {approval.processingFeeMode || '—'}
-                                    </TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Tender Fee Mode
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                        {approval.tenderFeeMode || '—'}
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Processing Fee Mode</TableCell>
+                                    <TableCell className="text-sm">{approval.processingFeeMode || "—"}</TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Tender Fee Mode</TableCell>
+                                    <TableCell className="text-sm">{approval.tenderFeeMode || "—"}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        EMD Mode
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">EMD Mode</TableCell>
                                     <TableCell className="text-sm" colSpan={3}>
-                                        {approval.emdMode || '—'}
+                                        {approval.emdMode || "—"}
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="bg-muted/50">
@@ -260,58 +228,50 @@ export function TenderApprovalView({
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        PQR Selection
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">PQR Selection</TableCell>
                                     <TableCell className="text-sm">
-                                        {approval.approvePqrSelection === '1' ? (
+                                        {approval.approvePqrSelection === "1" ? (
                                             <Badge variant="default" className="gap-1.5">
                                                 <CheckCircle2 className="h-3 w-3" />
                                                 Approved
                                             </Badge>
-                                        ) : approval.approvePqrSelection === '2' ? (
+                                        ) : approval.approvePqrSelection === "2" ? (
                                             <Badge variant="destructive" className="gap-1.5">
                                                 <XCircle className="h-3 w-3" />
                                                 Rejected
                                             </Badge>
                                         ) : (
-                                            '—'
+                                            "—"
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Finance Document Selection
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Finance Document Selection</TableCell>
                                     <TableCell className="text-sm">
-                                        {approval.approveFinanceDocSelection === '1' ? (
+                                        {approval.approveFinanceDocSelection === "1" ? (
                                             <Badge variant="default" className="gap-1.5">
                                                 <CheckCircle2 className="h-3 w-3" />
                                                 Approved
                                             </Badge>
-                                        ) : approval.approveFinanceDocSelection === '2' ? (
+                                        ) : approval.approveFinanceDocSelection === "2" ? (
                                             <Badge variant="destructive" className="gap-1.5">
                                                 <XCircle className="h-3 w-3" />
                                                 Rejected
                                             </Badge>
                                         ) : (
-                                            '—'
+                                            "—"
                                         )}
                                     </TableCell>
                                 </TableRow>
-                                {approval.approvePqrSelection === '2' && approval.alternativeTechnicalDocs && approval.alternativeTechnicalDocs.length > 0 && (
+                                {approval.approvePqrSelection === "2" && approval.alternativeTechnicalDocs && approval.alternativeTechnicalDocs.length > 0 && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Alternative Technical Documents
-                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">Alternative Technical Documents</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
                                             {formatDocuments(mapDocumentIdsToNames(approval.alternativeTechnicalDocs, pqrOptions))}
                                         </TableCell>
                                     </TableRow>
                                 )}
-                                {approval.approveFinanceDocSelection === '2' && approval.alternativeFinancialDocs && approval.alternativeFinancialDocs.length > 0 && (
+                                {approval.approveFinanceDocSelection === "2" && approval.alternativeFinancialDocs && approval.alternativeFinancialDocs.length > 0 && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Alternative Financial Documents
-                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">Alternative Financial Documents</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
                                             {formatDocuments(mapDocumentIdsToNames(approval.alternativeFinancialDocs, financeDocumentOptions))}
                                         </TableCell>
@@ -329,28 +289,22 @@ export function TenderApprovalView({
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Tender Status
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                        {approval.statusName}
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Tender Status</TableCell>
+                                    <TableCell className="text-sm">{approval.statusName}</TableCell>
                                     {approval.tenderStatus == 10 && (
                                         <>
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                OEM Not Allowed
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">OEM Not Allowed</TableCell>
                                             <TableCell className="text-sm">
                                                 {approval.oemNotAllowedName ? (
                                                     <div className="flex flex-wrap gap-2">
-                                                        {approval.oemNotAllowedName.split(',').map((name, i) => (
+                                                        {approval.oemNotAllowedName.split(",").map((name, i) => (
                                                             <Badge key={i} variant="outline">
                                                                 {name.trim()}
                                                             </Badge>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    '—'
+                                                    "—"
                                                 )}
                                             </TableCell>
                                         </>
@@ -358,13 +312,9 @@ export function TenderApprovalView({
                                 </TableRow>
                                 {approval.tlRejectionRemarks && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Rejection Remarks
-                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">Rejection Remarks</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
-                                            <div className="bg-destructive/10 p-3 rounded-md text-sm whitespace-normal [overflow-wrap:anywhere]">
-                                                {approval.tlRejectionRemarks}
-                                            </div>
+                                            <div className="bg-destructive/10 p-3 rounded-md text-sm whitespace-normal [overflow-wrap:anywhere]">{approval.tlRejectionRemarks}</div>
                                         </TableCell>
                                     </TableRow>
                                 )}
@@ -383,9 +333,7 @@ export function TenderApprovalView({
                                 )}
                                 {approval.tlIncompleteRemarks && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            Incomplete Remarks
-                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">Incomplete Remarks</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
                                             <div className="bg-yellow-50 dark:bg-yellow-950/20 p-3 rounded-md text-yellow-800 dark:text-yellow-200 break-words">
                                                 {approval.tlIncompleteRemarks}
@@ -395,9 +343,7 @@ export function TenderApprovalView({
                                 )}
                                 {approval.incompleteFields?.map((field, index) => (
                                     <TableRow key={index} className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">
-                                            {field.fieldName}
-                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">{field.fieldName}</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>
                                             <div className="bg-yellow-50 dark:bg-yellow-950/20 p-2 rounded-md text-yellow-800 dark:text-yellow-200 break-words">
                                                 {field.comment}

@@ -1,7 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { ConfigService } from '@nestjs/config';
-import { EmailService } from '../email.service';
+import { Injectable, Logger } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
+import { ConfigService } from "@nestjs/config";
+import { EmailService } from "../email.service";
 
 @Injectable()
 export class EmailRetryCron {
@@ -10,9 +10,9 @@ export class EmailRetryCron {
 
     constructor(
         private readonly emailService: EmailService,
-        private readonly config: ConfigService,
+        private readonly config: ConfigService
     ) {
-        this.intervalMinutes = this.config.get('EMAIL_RETRY_INTERVAL_MINUTES', 5);
+        this.intervalMinutes = this.config.get("EMAIL_RETRY_INTERVAL_MINUTES", 5);
     }
 
     /**
@@ -28,12 +28,12 @@ export class EmailRetryCron {
 
             if (result.retried > 0 || result.failed > 0) {
                 this.logger.log(`Email retry: ${result.retried} success, ${result.failed} failed`);
-            } 
+            }
             // else {
             //     this.logger.log('No emails to retry');
             // }
         } catch (error) {
-            this.logger.error('Email retry job failed:', error instanceof Error ? error.stack : String(error));
+            this.logger.error("Email retry job failed:", error instanceof Error ? error.stack : String(error));
         }
     }
 }

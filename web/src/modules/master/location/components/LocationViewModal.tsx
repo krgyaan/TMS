@@ -1,22 +1,16 @@
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
-import type { Location } from '@/types/api.types'
-import { MapPin, Globe, Compass } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import type { Location } from "@/types/api.types";
+import { MapPin, Globe, Compass } from "lucide-react";
 
 type LocationViewModalProps = {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    location: Location | null
-}
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    location: Location | null;
+};
 
 export const LocationViewModal = ({ open, onOpenChange, location }: LocationViewModalProps) => {
-    if (!location) return null
+    if (!location) return null;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,27 +50,21 @@ export const LocationViewModal = ({ open, onOpenChange, location }: LocationView
                     <div>
                         <label className="text-sm font-medium text-muted-foreground">Status</label>
                         <div className="mt-1">
-                            <Badge variant={location.status ? 'default' : 'secondary'}>
-                                {location.status ? 'Active' : 'Inactive'}
-                            </Badge>
+                            <Badge variant={location.status ? "default" : "secondary"}>{location.status ? "Active" : "Inactive"}</Badge>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                         <div>
                             <label className="text-sm font-medium text-muted-foreground">Created At</label>
-                            <p className="text-sm mt-1">
-                                {location.createdAt ? new Date(location.createdAt).toLocaleDateString() : '—'}
-                            </p>
+                            <p className="text-sm mt-1">{location.createdAt ? new Date(location.createdAt).toLocaleDateString() : "—"}</p>
                         </div>
                         <div>
                             <label className="text-sm font-medium text-muted-foreground">Updated At</label>
-                            <p className="text-sm mt-1">
-                                {location.updatedAt ? new Date(location.updatedAt).toLocaleDateString() : '—'}
-                            </p>
+                            <p className="text-sm mt-1">{location.updatedAt ? new Date(location.updatedAt).toLocaleDateString() : "—"}</p>
                         </div>
                     </div>
                 </div>
             </DialogContent>
         </Dialog>
-    )
-}
+    );
+};

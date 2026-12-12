@@ -54,12 +54,7 @@ export function TransporterDialog({ open, onOpenChange, onSubmit, isLoading = fa
                         <Label htmlFor="transporter-name">
                             Name <span className="text-destructive">*</span>
                         </Label>
-                        <Input
-                            id="transporter-name"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Transporter name"
-                        />
+                        <Input id="transporter-name" value={name} onChange={e => setName(e.target.value)} placeholder="Transporter name" />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -67,7 +62,7 @@ export function TransporterDialog({ open, onOpenChange, onSubmit, isLoading = fa
                             <Input
                                 id="transporter-gst"
                                 value={gstNo}
-                                onChange={(e) => setGstNo(e.target.value.toUpperCase())}
+                                onChange={e => setGstNo(e.target.value.toUpperCase())}
                                 placeholder="e.g. 27ABCDE1234F1Z5"
                                 className="font-mono"
                                 maxLength={15}
@@ -75,23 +70,12 @@ export function TransporterDialog({ open, onOpenChange, onSubmit, isLoading = fa
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="transporter-phone">Phone</Label>
-                            <Input
-                                id="transporter-phone"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                placeholder="Contact number"
-                            />
+                            <Input id="transporter-phone" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Contact number" />
                         </div>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="transporter-address">Address</Label>
-                        <Textarea
-                            id="transporter-address"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Transporter address"
-                            rows={2}
-                        />
+                        <Textarea id="transporter-address" value={address} onChange={e => setAddress(e.target.value)} placeholder="Transporter address" rows={2} />
                     </div>
                 </div>
                 <DialogFooter>

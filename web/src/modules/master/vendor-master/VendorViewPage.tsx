@@ -19,12 +19,7 @@ import { FileFormDialog } from "./components/FileFormDialog";
 import { GstFormDialog } from "./components/GstFormDialog";
 import { PersonFormDialog } from "./components/PersonFormDialog";
 import { MsmeBadge } from "./helpers/MsmeBadge";
-import {
-    accountApiToForm,
-    fileApiToForm,
-    gstApiToForm,
-    personApiToForm,
-} from "./helpers/vendorForm.mappers";
+import { accountApiToForm, fileApiToForm, gstApiToForm, personApiToForm } from "./helpers/vendorForm.mappers";
 import type { AccountFormValues, FileFormValues, GstFormValues, PersonFormValues } from "./helpers/vendorForm.schema";
 import { vendorAreaBase, vendorPermissionModule } from "./vendorAreaPath";
 import { VendorRelationTables, type VendorRelationTab } from "@/modules/shared/vendor-directory/VendorRelationTables";
@@ -70,9 +65,7 @@ const VendorViewPage = () => {
                 <CardContent className="py-16 flex flex-col items-center text-center gap-3">
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                     <CardTitle>Access Denied</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                        You don&apos;t have permission to view vendor master records.
-                    </p>
+                    <p className="text-sm text-muted-foreground">You don&apos;t have permission to view vendor master records.</p>
                 </CardContent>
             </Card>
         );
@@ -93,9 +86,7 @@ const VendorViewPage = () => {
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                    Error loading vendor organization: {error?.message || "Not found"}
-                </AlertDescription>
+                <AlertDescription>Error loading vendor organization: {error?.message || "Not found"}</AlertDescription>
             </Alert>
         );
     }
@@ -110,7 +101,7 @@ const VendorViewPage = () => {
         const confirmed = window.confirm(
             next
                 ? `Activate "${organization.name}"? It will be selectable as a seller in new PO/VWOs.`
-                : `Deactivate "${organization.name}"? It will be hidden from new PO/VWO seller selection. Existing records stay intact.`,
+                : `Deactivate "${organization.name}"? It will be hidden from new PO/VWO seller selection. Existing records stay intact.`
         );
         if (!confirmed) return;
         try {
@@ -134,10 +125,7 @@ const VendorViewPage = () => {
 
                             {canUpdate(permissionModule) && (
                                 <>
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => navigate(`${basePath}/${organization.id}/edit`)}
-                                    >
+                                    <Button variant="outline" onClick={() => navigate(`${basePath}/${organization.id}/edit`)}>
                                         <Pencil className="h-4 w-4 mr-2" />
                                         Edit
                                     </Button>
@@ -200,7 +188,9 @@ const VendorViewPage = () => {
                             </TableRow>
                             <TableRow>
                                 <TableCell className="font-medium text-muted-foreground align-top">Address</TableCell>
-                                <TableCell className="align-top break-words" colSpan={3}>{organization.address || "-"}</TableCell>
+                                <TableCell className="align-top break-words" colSpan={3}>
+                                    {organization.address || "-"}
+                                </TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
@@ -237,12 +227,7 @@ const VendorViewPage = () => {
                                         </Button>
                                     )}
                                     {canDelete(permissionModule) && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => deleteGst.mutate(gst.id, { onSuccess: invalidateOrg })}
-                                        >
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => deleteGst.mutate(gst.id, { onSuccess: invalidateOrg })}>
                                             <Trash2 className="h-4 w-4 text-destructive" />
                                         </Button>
                                     )}
@@ -266,12 +251,7 @@ const VendorViewPage = () => {
                                         </Button>
                                     )}
                                     {canDelete(permissionModule) && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => deleteAccount.mutate(account.id, { onSuccess: invalidateOrg })}
-                                        >
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => deleteAccount.mutate(account.id, { onSuccess: invalidateOrg })}>
                                             <Trash2 className="h-4 w-4 text-destructive" />
                                         </Button>
                                     )}
@@ -295,12 +275,7 @@ const VendorViewPage = () => {
                                         </Button>
                                     )}
                                     {canDelete(permissionModule) && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            onClick={() => deletePerson.mutate(person.id, { onSuccess: invalidateOrg })}
-                                        >
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => deletePerson.mutate(person.id, { onSuccess: invalidateOrg })}>
                                             <Trash2 className="h-4 w-4 text-destructive" />
                                         </Button>
                                     )}

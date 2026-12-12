@@ -1,23 +1,32 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { costingApprovalsService } from '@/services/api/costing-approvals.service';
-import type { CostingApprovalListParams, CostingApprovalDashboardRow, CostingApprovalDashboardCounts, CostingApprovalTab, ApproveCostingDto, RejectCostingDto, ApproveAllCostingDto, UpdateApprovedCostingDto } from '@/modules/tendering/costing-approvals/helpers/costingApproval.types';
-import { toast } from 'sonner';
-import type { PaginatedResult } from '@/types/api.types';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
-import { overviewInvalidationKey } from './projectDashboard.keys';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { costingApprovalsService } from "@/services/api/costing-approvals.service";
+import type {
+    CostingApprovalListParams,
+    CostingApprovalDashboardRow,
+    CostingApprovalDashboardCounts,
+    CostingApprovalTab,
+    ApproveCostingDto,
+    RejectCostingDto,
+    ApproveAllCostingDto,
+    UpdateApprovedCostingDto,
+} from "@/modules/tendering/costing-approvals/helpers/costingApproval.types";
+import { toast } from "sonner";
+import type { PaginatedResult } from "@/types/api.types";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
+import { overviewInvalidationKey } from "./projectDashboard.keys";
 
 export const costingApprovalsKey = {
-    all: ['costing-approvals'] as const,
-    lists: () => [...costingApprovalsKey.all, 'list'] as const,
-    detail: (id: number) => [...costingApprovalsKey.all, 'detail', id] as const,
+    all: ["costing-approvals"] as const,
+    lists: () => [...costingApprovalsKey.all, "list"] as const,
+    detail: (id: number) => [...costingApprovalsKey.all, "detail", id] as const,
     list: (filters?: Record<string, unknown>) => [...costingApprovalsKey.lists(), { filters }] as const,
-    dashboardCounts: () => [...costingApprovalsKey.all, 'dashboard-counts'] as const,
+    dashboardCounts: () => [...costingApprovalsKey.all, "dashboard-counts"] as const,
 };
 
 export const useCostingApprovals = (
     tab?: CostingApprovalTab,
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
@@ -43,8 +52,8 @@ export const useCostingApprovals = (
     return useQuery<PaginatedResult<CostingApprovalDashboardRow>>({
         queryKey: costingApprovalsKey.list(queryKeyFilters),
         queryFn: () => costingApprovalsService.getAll(params, teamIdParam),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -64,18 +73,17 @@ export const useApproveCosting = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: ApproveCostingDto }) =>
-            costingApprovalsService.approve(id, data),
+        mutationFn: ({ id, data }: { id: number; data: ApproveCostingDto }) => costingApprovalsService.approve(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
             // Costing approval can change the Planned GP source (tender-scoped,
             // so affected project ids are not available in the payload).
             queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
-            toast.success('Costing detail approved');
+            toast.success("Costing detail approved");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to approve costing');
+            toast.error(error?.response?.data?.message || "Failed to approve costing");
         },
     });
 };
@@ -84,16 +92,15 @@ export const useApproveAllCosting = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: ApproveAllCostingDto }) =>
-            costingApprovalsService.approveAll(id, data),
+        mutationFn: ({ id, data }: { id: number; data: ApproveAllCostingDto }) => costingApprovalsService.approveAll(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
             queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
-            toast.success('All costing details approved');
+            toast.success("All costing details approved");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to approve all costing');
+            toast.error(error?.response?.data?.message || "Failed to approve all costing");
         },
     });
 };
@@ -102,15 +109,14 @@ export const useRejectCosting = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: RejectCostingDto }) =>
-            costingApprovalsService.reject(id, data),
+        mutationFn: ({ id, data }: { id: number; data: RejectCostingDto }) => costingApprovalsService.reject(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
-            toast.success('Costing detail rejected');
+            toast.success("Costing detail rejected");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to reject costing');
+            toast.error(error?.response?.data?.message || "Failed to reject costing");
         },
     });
 };
@@ -119,16 +125,15 @@ export const useUpdateApprovedCosting = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: UpdateApprovedCostingDto }) =>
-            costingApprovalsService.updateApproved(id, data),
+        mutationFn: ({ id, data }: { id: number; data: UpdateApprovedCostingDto }) => costingApprovalsService.updateApproved(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.all });
             queryClient.invalidateQueries({ queryKey: costingApprovalsKey.dashboardCounts() });
             queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
-            toast.success('Approved costing updated successfully');
+            toast.success("Approved costing updated successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to update costing');
+            toast.error(error?.response?.data?.message || "Failed to update costing");
         },
     });
 };

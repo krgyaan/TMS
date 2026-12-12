@@ -46,15 +46,11 @@ const Dashboard = () => {
                                 action =>
                                     (action.title !== "New Tender" || isTenderingTeam) &&
                                     (action.title !== "New Work Order" || isAdmin || isSuperUser) &&
-                                    (!action.permission || canRead(action.permission)),
+                                    (!action.permission || canRead(action.permission))
                             )
-                            .map((action) => (
-                            <QuickActionCard
-                                key={action.title}
-                                {...action}
-                                onClick={() => action?.path && navigate(action.path)}
-                            />
-                        ))}
+                            .map(action => (
+                                <QuickActionCard key={action.title} {...action} onClick={() => action?.path && navigate(action.path)} />
+                            ))}
                     </div>
                 </div>
                 {/* Notice Board & Circulars Section */}
@@ -66,7 +62,7 @@ const Dashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {/* Calendar Section */}
                 <div className="col-span-1 md:col-span-2">
-                    <DashboardCalendar />                    
+                    <DashboardCalendar />
                 </div>
 
                 {/* Soon Expiring Timers */}

@@ -36,9 +36,7 @@ export const CircularsWidget = () => {
                             <Megaphone className="h-4 w-4" />
                         </div>
                         <div className="space-y-0.5">
-                            <CardTitle className="font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
-                                Notice Board & Circulars
-                            </CardTitle>
+                            <CardTitle className="font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">Notice Board & Circulars</CardTitle>
                             <p className="text-xs text-muted-foreground">Latest official updates and company policies</p>
                         </div>
                     </div>
@@ -58,7 +56,7 @@ export const CircularsWidget = () => {
                     </div>
                 ) : (
                     <div className="max-h-[350px] overflow-y-auto p-3">
-                        {notices.map((circular) => (
+                        {notices.map(circular => (
                             <div
                                 key={circular.id}
                                 onClick={() => setSelectedCircular(circular)}
@@ -80,11 +78,7 @@ export const CircularsWidget = () => {
                 )}
             </CardContent>
 
-            <CircularViewModal
-                open={!!selectedCircular}
-                onOpenChange={(open) => !open && setSelectedCircular(null)}
-                circular={selectedCircular}
-            />
+            <CircularViewModal open={!!selectedCircular} onOpenChange={open => !open && setSelectedCircular(null)} circular={selectedCircular} />
         </Card>
     );
 };

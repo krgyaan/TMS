@@ -1,8 +1,7 @@
 import type { AuthUser } from "@/types/auth.types";
 
-const AUTH_USER_KEY = 'tms_auth_user';
-const ACTIVE_TEAM_KEY = 'tms_active_team';
-
+const AUTH_USER_KEY = "tms_auth_user";
+const ACTIVE_TEAM_KEY = "tms_active_team";
 
 export function getStoredUser(): AuthUser | null {
     const raw = localStorage.getItem(AUTH_USER_KEY);
@@ -10,7 +9,7 @@ export function getStoredUser(): AuthUser | null {
     try {
         return JSON.parse(raw) as AuthUser;
     } catch (error) {
-        console.warn('Failed to parse stored auth user', error);
+        console.warn("Failed to parse stored auth user", error);
         localStorage.removeItem(AUTH_USER_KEY);
         return null;
     }
@@ -25,7 +24,7 @@ export function clearStoredUser() {
 }
 
 export function isAuthenticated(): boolean {
-    return Boolean(getStoredUser())
+    return Boolean(getStoredUser());
 }
 
 export function getStoredActiveTeamId(): number | null {

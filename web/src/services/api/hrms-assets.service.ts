@@ -50,32 +50,32 @@ export interface EmployeeAsset {
 
 export interface StatusUpdatePayload {
     assetStatus: string;
-    
+
     // Assignment fields
     userId?: number;
     assignedDate?: string;
     expectedReturnDate?: string;
     purpose?: string;
     assetLocation?: string;
-    
+
     // Return fields
     returnDate?: string;
     returnCondition?: string;
     assetCondition?: string;
-    
+
     // Damage fields
     damageDate?: string;
     damageType?: string;
     damageDescription?: string;
     isRepairable?: string;
-    
+
     // Loss fields
     lostDate?: string;
     lostLocation?: string;
     lostCircumstances?: string;
     policeReportNumber?: string;
     policeReportDate?: string;
-    
+
     // Repair fields
     repairStartDate?: string;
     repairEndDate?: string;
@@ -83,18 +83,18 @@ export interface StatusUpdatePayload {
     repairActualCost?: string;
     repairVendor?: string;
     repairDescription?: string;
-    
+
     // Financial
     deductionAmount?: string;
     deductionReason?: string;
-    
+
     // Disposal
     disposalDate?: string;
     disposalType?: string;
     disposalReason?: string;
     disposalAmount?: string;
     disposalApprovedBy?: string;
-    
+
     // General
     remarks?: string;
 }
@@ -201,10 +201,7 @@ class HrmsAssetsService extends BaseApiService {
     /**
      * Update asset (general edit)
      */
-    async update(
-        id: number,
-        data: Partial<EmployeeAsset> | FormData
-    ): Promise<EmployeeAsset> {
+    async update(id: number, data: Partial<EmployeeAsset> | FormData): Promise<EmployeeAsset> {
         return this.patch<EmployeeAsset>(`/${id}`, data);
     }
 

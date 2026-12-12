@@ -61,9 +61,7 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
                 toast.error(`Payment details: ${result.failures.join("; ")}`);
             } else {
                 const queued = result.emailQueued > 0 ? ` ${result.emailQueued} email(s) queued for delivery.` : "";
-                toast.success(
-                    `Payment details sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).${queued}`
-                );
+                toast.success(`Payment details sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).${queued}`);
             }
             onClose();
         } catch (err) {
@@ -115,9 +113,7 @@ export const VendorPaymentDetailsDialog: React.FC<VendorPaymentDetailsDialogProp
                     ) : isLoading || !status ? (
                         <p className="text-xs text-muted-foreground">Checking the vendor copy…</p>
                     ) : !copySent ? (
-                        <p className="text-xs text-muted-foreground">
-                            The vendor copy was not sent for this {docLabel}, so payment details cannot be sent to the vendor.
-                        </p>
+                        <p className="text-xs text-muted-foreground">The vendor copy was not sent for this {docLabel}, so payment details cannot be sent to the vendor.</p>
                     ) : (
                         <>
                             <div className="space-y-1.5">

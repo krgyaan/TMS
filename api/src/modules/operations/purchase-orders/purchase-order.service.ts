@@ -306,14 +306,8 @@ export class PurchaseOrderService {
      * Resolve Item Master snapshots (code + HSN) for optional inventory links.
      * Item code and HSN are never taken from the client, mirroring WO BOQ.
      */
-    private async resolveInventoryMeta(
-        products: any[],
-    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
-        const ids = [...new Set(
-            products
-                .map(product => this.normalizeInventoryItemId(product?.inventoryItemId))
-                .filter((id): id is number => id !== null),
-        )];
+    private async resolveInventoryMeta(products: any[]): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(products.map(product => this.normalizeInventoryItemId(product?.inventoryItemId)).filter((id): id is number => id !== null))];
         if (ids.length === 0) return new Map();
 
         const rows = await this.db
@@ -351,9 +345,7 @@ export class PurchaseOrderService {
         const tenderId = body.tenderId ?? null;
         // Tenderless orders are supported. Only look up the WO team when a
         // tender is actually supplied.
-        const [woBasic] = tenderId !== null
-            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
-            : [];
+        const [woBasic] = tenderId !== null ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1) : [];
         this.logger.debug(`Work Order Basic Details: ${JSON.stringify(woBasic)}`);
         this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${tenderId}, team: ${woBasic?.team}`);
 
@@ -737,16 +729,8 @@ export class PurchaseOrderService {
                 .from(users)
                 .where(eq(users.id, po.poRaisedBy));
             raisedByName = raisedByUser?.name ?? null;
-            creatorTeamId =
-                raisedByUser?.primaryTeamId != null
-                    ? Number(raisedByUser.primaryTeamId)
-                    : raisedByUser?.team != null
-                      ? Number(raisedByUser.team)
-                      : creatorTeamId;
-            raiserRoleId =
-                raisedByUser?.roleId != null
-                    ? Number(raisedByUser.roleId)
-                    : null;
+            creatorTeamId = raisedByUser?.primaryTeamId != null ? Number(raisedByUser.primaryTeamId) : raisedByUser?.team != null ? Number(raisedByUser.team) : creatorTeamId;
+            raiserRoleId = raisedByUser?.roleId != null ? Number(raisedByUser.roleId) : null;
         }
 
         const paymentRequestsData = await this.db
@@ -1025,9 +1009,10 @@ export class PurchaseOrderService {
 
         const wasRejected = existingPO.poApproved === false;
         const isUnapproved = existingPO.poApproved !== true;
-        const [woBasic] = existingPO.tenderId !== null
-            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1)
-            : [];
+        const [woBasic] =
+            existingPO.tenderId !== null
+                ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1)
+                : [];
         this.logger.info(`Updating Purchase Order: ${body.poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
 
         const updatedPO = (
@@ -1145,8 +1130,7 @@ export class PurchaseOrderService {
             this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id)),
         ]);
         const grandTotal =
-            savedItems.reduce((sum, item) => sum + Number(item.totalAmount ?? 0), 0) +
-            savedCharges.reduce((sum, charge) => sum + Number(charge.totalAmount ?? 0), 0);
+            savedItems.reduce((sum, item) => sum + Number(item.totalAmount ?? 0), 0) + savedCharges.reduce((sum, charge) => sum + Number(charge.totalAmount ?? 0), 0);
 
         this.notifications
             .notifyPoUpdated({
@@ -1276,7 +1260,10 @@ export class PurchaseOrderService {
             }
         }
 
-        await this.db.update(vendors).set({ name, email, mobile }).where(and(eq(vendors.id, personId), eq(vendors.orgId, orgId)));
+        await this.db
+            .update(vendors)
+            .set({ name, email, mobile })
+            .where(and(eq(vendors.id, personId), eq(vendors.orgId, orgId)));
     }
 
     private async resolveCertRecipientEmails(po: any): Promise<string> {

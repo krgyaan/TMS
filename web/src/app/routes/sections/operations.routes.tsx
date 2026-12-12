@@ -69,69 +69,468 @@ const Operations_ItemMaster_Detail = lazy(() => import("@/modules/accounts/inven
 export default function OperationsRoutes() {
     return (
         <Routes>
-            <Route path="item-master" element={<RouteWrapper permission={{ module: "operations.item-master", action: "read" }}><Operations_ItemMaster team="operations" /></RouteWrapper>} />
-            <Route path="item-master/:id" element={<RouteWrapper permission={{ module: "operations.item-master", action: "read" }}><Operations_ItemMaster_Detail team="operations" /></RouteWrapper>} />
+            <Route
+                path="item-master"
+                element={
+                    <RouteWrapper permission={{ module: "operations.item-master", action: "read" }}>
+                        <Operations_ItemMaster team="operations" />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="item-master/:id"
+                element={
+                    <RouteWrapper permission={{ module: "operations.item-master", action: "read" }}>
+                        <Operations_ItemMaster_Detail team="operations" />
+                    </RouteWrapper>
+                }
+            />
             <Route path="item" element={<Navigate to="/operations/item-master" replace />} />
-            <Route path="work-order/details/basic" element={<RouteWrapper><Basic_Details /></RouteWrapper>} />
-            <Route path="work-order/details/basic/create" element={<RouteWrapper><Basic_Details_Create /></RouteWrapper>} />
-            <Route path="work-order/details/basic/:id/edit" element={<RouteWrapper><Basic_Details_Edit /></RouteWrapper>} />
-            <Route path="work-order/details/basic/:id" element={<RouteWrapper><Basic_Details_Show /></RouteWrapper>} />
-            <Route path="work-order/details/full/create/:woBasicDetailId" element={<RouteWrapper><Wo_Details_Create /></RouteWrapper>} />
-            <Route path="work-order/details/full/:id/edit" element={<RouteWrapper><Wo_Details_Edit /></RouteWrapper>} />
-            <Route path="work-order/details/full/:id" element={<RouteWrapper><Wo_Details_Show /></RouteWrapper>} />
-            <Route path="work-order/details/assign-oe/:id" element={<RouteWrapper><Assign_Oe /></RouteWrapper>} />
+            <Route
+                path="work-order/details/basic"
+                element={
+                    <RouteWrapper>
+                        <Basic_Details />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/basic/create"
+                element={
+                    <RouteWrapper>
+                        <Basic_Details_Create />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/basic/:id/edit"
+                element={
+                    <RouteWrapper>
+                        <Basic_Details_Edit />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/basic/:id"
+                element={
+                    <RouteWrapper>
+                        <Basic_Details_Show />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/full/create/:woBasicDetailId"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Create />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/full/:id/edit"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Edit />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/full/:id"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Show />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/details/assign-oe/:id"
+                element={
+                    <RouteWrapper>
+                        <Assign_Oe />
+                    </RouteWrapper>
+                }
+            />
 
-            <Route path="work-order/acceptance" element={<RouteWrapper><Wo_Details_Acceptance /></RouteWrapper>} />
-            <Route path="work-order/acceptance/:id" element={<RouteWrapper><Wo_Details_Acceptance_Create /></RouteWrapper>} />
-            <Route path="work-order/acceptance/raise-query/:id" element={<RouteWrapper><Wo_Acceptance_RaiseQuery_Create /></RouteWrapper>} />
-            <Route path="work-order/acceptance/raise-query/:id/edit" element={<RouteWrapper><Wo_Acceptance_RaiseQuery_Edit /></RouteWrapper>} />
-            <Route path="work-order/acceptance/:id/edit" element={<RouteWrapper><Wo_Details_Acceptance_Edit /></RouteWrapper>} />
-            <Route path="work-order/acceptance/upload/:id" element={<RouteWrapper><Wo_Upload /></RouteWrapper>} />
+            <Route
+                path="work-order/acceptance"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Acceptance />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/acceptance/:id"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Acceptance_Create />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/acceptance/raise-query/:id"
+                element={
+                    <RouteWrapper>
+                        <Wo_Acceptance_RaiseQuery_Create />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/acceptance/raise-query/:id/edit"
+                element={
+                    <RouteWrapper>
+                        <Wo_Acceptance_RaiseQuery_Edit />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/acceptance/:id/edit"
+                element={
+                    <RouteWrapper>
+                        <Wo_Details_Acceptance_Edit />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/acceptance/upload/:id"
+                element={
+                    <RouteWrapper>
+                        <Wo_Upload />
+                    </RouteWrapper>
+                }
+            />
 
-            <Route path="work-order/kick-off" element={<RouteWrapper><Operations_KickOff /></RouteWrapper>} />
-            <Route path="work-order/kick-off/create/:id" element={<RouteWrapper><Operations_KickOffCreate /></RouteWrapper>} />
-            <Route path="work-order/kick-off/:id" element={<RouteWrapper><Operations_KickOffShow /></RouteWrapper>} />
+            <Route
+                path="work-order/kick-off"
+                element={
+                    <RouteWrapper>
+                        <Operations_KickOff />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/kick-off/create/:id"
+                element={
+                    <RouteWrapper>
+                        <Operations_KickOffCreate />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/kick-off/:id"
+                element={
+                    <RouteWrapper>
+                        <Operations_KickOffShow />
+                    </RouteWrapper>
+                }
+            />
 
-            <Route path="work-order/contract-agreement" element={<RouteWrapper><Operations_ContractAgreement /></RouteWrapper>} />
-            <Route path="work-order/contract-agreement/:id" element={<RouteWrapper><Operations_ContractAgreementShow /></RouteWrapper>} />
+            <Route
+                path="work-order/contract-agreement"
+                element={
+                    <RouteWrapper>
+                        <Operations_ContractAgreement />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="work-order/contract-agreement/:id"
+                element={
+                    <RouteWrapper>
+                        <Operations_ContractAgreementShow />
+                    </RouteWrapper>
+                }
+            />
 
-            <Route path="project-rfqs" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqList /></RouteWrapper>} />
-            <Route path="project-rfqs/response/:rfqId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqResponse /></RouteWrapper>} />
-            <Route path="project-rfqs/project/:projectId/create" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "create" }}><Operations_ProjectRfqCreate /></RouteWrapper>} />
-            <Route path="project-rfqs/project/:projectId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqView /></RouteWrapper>} />
-            <Route path="project-rfqs/:rfqId/edit" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}><Operations_ProjectRfqEdit /></RouteWrapper>} />
+            <Route
+                path="project-rfqs"
+                element={
+                    <RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}>
+                        <Operations_ProjectRfqList />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-rfqs/response/:rfqId"
+                element={
+                    <RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}>
+                        <Operations_ProjectRfqResponse />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-rfqs/project/:projectId/create"
+                element={
+                    <RouteWrapper permission={{ module: "ops.rfqs", action: "create" }}>
+                        <Operations_ProjectRfqCreate />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-rfqs/project/:projectId"
+                element={
+                    <RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}>
+                        <Operations_ProjectRfqView />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-rfqs/:rfqId/edit"
+                element={
+                    <RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}>
+                        <Operations_ProjectRfqEdit />
+                    </RouteWrapper>
+                }
+            />
 
-            <Route path="project-dashboard" element={<RouteWrapper><Operations_ProjectListPage /></RouteWrapper>} />
-            <Route path="bi-requests" element={<RouteWrapper permission={{ module: "ops.bi-requests", action: "read" }}><Operations_BiRequestList /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId" element={<RouteWrapper><Operations_ProjectDashboard /></RouteWrapper>} />
-            <Route path="project-dashboard/show/:id" element={<RouteWrapper><Operations_ProjectShowPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/purchase-order/create" element={<RouteWrapper><Operations_RaisePoFormPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/purchase-order/:poId" element={<RouteWrapper><Operations_ViewPoPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/purchase-order/:poId/edit" element={<RouteWrapper><Operations_EditPOPage /></RouteWrapper>}></Route>
-            <Route path="project-dashboard/:projectId/purchase-order/:poId/pdf-versions" element={<RouteWrapper><Operations_PoPdfVersions /></RouteWrapper>} />
-            <Route path="purchase-orders" element={<RouteWrapper><Operations_PurchaseOrderTabs /></RouteWrapper>} />
-            <Route path="purchase-orders/:poId" element={<RouteWrapper><Operations_ViewPoPage /></RouteWrapper>} />
-            <Route path="vendor-work-orders" element={<RouteWrapper><Operations_VendorWorkOrderTabs /></RouteWrapper>} />
-            <Route path="vendor-work-orders/:woId" element={<RouteWrapper><Operations_ViewVendorWoPage /></RouteWrapper>} />
-            <Route path="approvals" element={<RouteWrapper><Operations_OrderApprovalsFeedPage /></RouteWrapper>} />
-            <Route path=":type/:id/approval" element={<RouteWrapper><Operations_OrderTlApprovalPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/vendor-work-order/create" element={<RouteWrapper><Operations_RaiseVendorWoFormPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/vendor-work-order/:woId" element={<RouteWrapper><Operations_ViewVendorWoPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/vendor-work-order/:woId/edit" element={<RouteWrapper><Operations_EditVendorWoPage /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/vendor-work-order/:woId/pdf-versions" element={<RouteWrapper><Operations_VendorWoPdfVersions /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/sale-invoice/create" element={<RouteWrapper><Operations_RaiseSaleInvoiceFormPage /></RouteWrapper>} />
-            <Route path="sale-invoices" element={<RouteWrapper><Operations_SaleInvoiceTabs /></RouteWrapper>} />
-            <Route path="sale-invoices/:siId" element={<RouteWrapper><Operations_ViewSaleInvoice /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/project-payment-request/:prId/edit" element={<RouteWrapper><Operations_EditPaymentRequest /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/insurance/create" element={<RouteWrapper><Operations_CreateProjectInsurance /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/bi-request/bank-guarantee/create" element={<RouteWrapper><Operations_CreateBiBankGuarantee /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/bi-request/fdr/create" element={<RouteWrapper><Operations_CreateBiFdr /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/bi-request/demand-draft/create" element={<RouteWrapper><Operations_CreateBiDemandDraft /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/bi-request/:requestId" element={<RouteWrapper><Operations_BiRequestView /></RouteWrapper>} />
-            <Route path="payment-requests" element={<RouteWrapper><Operations_PaymentRequestTabs /></RouteWrapper>} />
+            <Route
+                path="project-dashboard"
+                element={
+                    <RouteWrapper>
+                        <Operations_ProjectListPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="bi-requests"
+                element={
+                    <RouteWrapper permission={{ module: "ops.bi-requests", action: "read" }}>
+                        <Operations_BiRequestList />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ProjectDashboard />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/show/:id"
+                element={
+                    <RouteWrapper>
+                        <Operations_ProjectShowPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/purchase-order/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_RaisePoFormPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/purchase-order/:poId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ViewPoPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/purchase-order/:poId/edit"
+                element={
+                    <RouteWrapper>
+                        <Operations_EditPOPage />
+                    </RouteWrapper>
+                }
+            ></Route>
+            <Route
+                path="project-dashboard/:projectId/purchase-order/:poId/pdf-versions"
+                element={
+                    <RouteWrapper>
+                        <Operations_PoPdfVersions />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="purchase-orders"
+                element={
+                    <RouteWrapper>
+                        <Operations_PurchaseOrderTabs />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="purchase-orders/:poId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ViewPoPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="vendor-work-orders"
+                element={
+                    <RouteWrapper>
+                        <Operations_VendorWorkOrderTabs />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="vendor-work-orders/:woId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ViewVendorWoPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="approvals"
+                element={
+                    <RouteWrapper>
+                        <Operations_OrderApprovalsFeedPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path=":type/:id/approval"
+                element={
+                    <RouteWrapper>
+                        <Operations_OrderTlApprovalPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/vendor-work-order/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_RaiseVendorWoFormPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/vendor-work-order/:woId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ViewVendorWoPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/vendor-work-order/:woId/edit"
+                element={
+                    <RouteWrapper>
+                        <Operations_EditVendorWoPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/vendor-work-order/:woId/pdf-versions"
+                element={
+                    <RouteWrapper>
+                        <Operations_VendorWoPdfVersions />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/sale-invoice/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_RaiseSaleInvoiceFormPage />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="sale-invoices"
+                element={
+                    <RouteWrapper>
+                        <Operations_SaleInvoiceTabs />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="sale-invoices/:siId"
+                element={
+                    <RouteWrapper>
+                        <Operations_ViewSaleInvoice />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/project-purchase-invoice/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreatePurchaseInvoice />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit"
+                element={
+                    <RouteWrapper>
+                        <Operations_EditPurchaseInvoice />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/project-payment-request/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreatePaymentRequest />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/project-payment-request/:prId/edit"
+                element={
+                    <RouteWrapper>
+                        <Operations_EditPaymentRequest />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/insurance/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreateProjectInsurance />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/bi-request/bank-guarantee/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreateBiBankGuarantee />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/bi-request/fdr/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreateBiFdr />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/bi-request/demand-draft/create"
+                element={
+                    <RouteWrapper>
+                        <Operations_CreateBiDemandDraft />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="project-dashboard/:projectId/bi-request/:requestId"
+                element={
+                    <RouteWrapper>
+                        <Operations_BiRequestView />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="payment-requests"
+                element={
+                    <RouteWrapper>
+                        <Operations_PaymentRequestTabs />
+                    </RouteWrapper>
+                }
+            />
         </Routes>
     );
 }

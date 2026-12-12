@@ -6,9 +6,30 @@ import { Input } from "@/components/ui/input";
 import api from "@/lib/axios";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { 
-  AlertCircle, Briefcase, CheckCircle2, CloudUpload, Download, Eye, File, FileArchive, FileCheck, FileClock, 
-  FileText, FileX, FolderOpen, GraduationCap, ImageIcon, Info, Lock, RotateCcw, Search, Shield, Trash2, Upload, UploadCloud
+import {
+    AlertCircle,
+    Briefcase,
+    CheckCircle2,
+    CloudUpload,
+    Download,
+    Eye,
+    File,
+    FileArchive,
+    FileCheck,
+    FileClock,
+    FileText,
+    FileX,
+    FolderOpen,
+    GraduationCap,
+    ImageIcon,
+    Info,
+    Lock,
+    RotateCcw,
+    Search,
+    Shield,
+    Trash2,
+    Upload,
+    UploadCloud,
 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useProfileContext } from "../contexts/ProfileContext";
@@ -17,189 +38,175 @@ import { formatDate } from "../utils";
 import { useOnboardingContext } from "./onboarding/contexts/OnboardingContext";
 
 const getStatusConfig = (status: string) => {
-  switch (status) {
-    case "approved":
-      return {
-        label: "Approved",
-        icon: FileCheck,
-        className: "text-emerald-600",
-      };
-    case "pending":
-      return {
-        label: "Pending",
-        icon: FileClock,
-        className: "text-amber-600",
-      };
-    case "rejected":
-      return {
-        label: "Rejected",
-        icon: FileX,
-        className: "text-destructive",
-      };
-    default:
-      return {
-        label: status,
-        icon: Info,
-        className: "text-muted-foreground",
-      };
-  }
+    switch (status) {
+        case "approved":
+            return {
+                label: "Approved",
+                icon: FileCheck,
+                className: "text-emerald-600",
+            };
+        case "pending":
+            return {
+                label: "Pending",
+                icon: FileClock,
+                className: "text-amber-600",
+            };
+        case "rejected":
+            return {
+                label: "Rejected",
+                icon: FileX,
+                className: "text-destructive",
+            };
+        default:
+            return {
+                label: status,
+                icon: Info,
+                className: "text-muted-foreground",
+            };
+    }
 };
 
 interface DocumentType {
-  id: string;
-  docType: string;
-  docCategory: string;
-  uploaded: boolean;
+    id: string;
+    docType: string;
+    docCategory: string;
+    uploaded: boolean;
 }
 
 interface UploadedDocument extends DocumentData {
-  fileSize?: string;
+    fileSize?: string;
 }
 
 const AVAILABLE_DOCUMENTS: DocumentType[] = [
-  // Identity Documents
-  { id: "aadhar", docType: "Aadhar Card", docCategory: "Identity Documents", uploaded: false },
-  { id: "pan", docType: "PAN Card", docCategory: "Identity Documents", uploaded: false },
-  // Educational Documents
-  { id: "10th-cert", docType: "10th Certificate", docCategory: "Educational Documents", uploaded: false },
-  { id: "12th-cert", docType: "12th Certificate", docCategory: "Educational Documents", uploaded: false },
-  { id: "graduation-cert", docType: "Graduation Certificate", docCategory: "Educational Documents", uploaded: false },
-  // Employment Documents
-  // { id: "offer-letter", docType: "Offer Letter", docCategory: "Employment Documents", uploaded: false },
-  // { id: "appointment-letter", docType: "Appointment Letter", docCategory: "Employment Documents", uploaded: false },
-  { id: "relieving-letter", docType: "Previous Employment Relieving Letter", docCategory: "Employment Documents", uploaded: false },
-  { id: "experience-cert", docType: "Experience Certificates", docCategory: "Employment Documents", uploaded: false },
-  { id: "salary-slips", docType: "Salary Slips (Last 3 months)", docCategory: "Employment Documents", uploaded: false },
-  // Other Documents
-  { id: "resume", docType: "Resume / CV", docCategory: "Other Documents", uploaded: false },
-  { id: "photo", docType: "Passport Size Photo", docCategory: "Other Documents", uploaded: false },
-  { id: "bank-proof", docType: "Bank Passbook / Cancelled Cheque", docCategory: "Other Documents", uploaded: false },
-  { id: "nda", docType: "NDA (signed)", docCategory: "Other Documents", uploaded: false },
-  { id: "code-of-conduct", docType: "Code of Conduct Agreement (signed)", docCategory: "Other Documents", uploaded: false },
+    // Identity Documents
+    { id: "aadhar", docType: "Aadhar Card", docCategory: "Identity Documents", uploaded: false },
+    { id: "pan", docType: "PAN Card", docCategory: "Identity Documents", uploaded: false },
+    // Educational Documents
+    { id: "10th-cert", docType: "10th Certificate", docCategory: "Educational Documents", uploaded: false },
+    { id: "12th-cert", docType: "12th Certificate", docCategory: "Educational Documents", uploaded: false },
+    { id: "graduation-cert", docType: "Graduation Certificate", docCategory: "Educational Documents", uploaded: false },
+    // Employment Documents
+    // { id: "offer-letter", docType: "Offer Letter", docCategory: "Employment Documents", uploaded: false },
+    // { id: "appointment-letter", docType: "Appointment Letter", docCategory: "Employment Documents", uploaded: false },
+    { id: "relieving-letter", docType: "Previous Employment Relieving Letter", docCategory: "Employment Documents", uploaded: false },
+    { id: "experience-cert", docType: "Experience Certificates", docCategory: "Employment Documents", uploaded: false },
+    { id: "salary-slips", docType: "Salary Slips (Last 3 months)", docCategory: "Employment Documents", uploaded: false },
+    // Other Documents
+    { id: "resume", docType: "Resume / CV", docCategory: "Other Documents", uploaded: false },
+    { id: "photo", docType: "Passport Size Photo", docCategory: "Other Documents", uploaded: false },
+    { id: "bank-proof", docType: "Bank Passbook / Cancelled Cheque", docCategory: "Other Documents", uploaded: false },
+    { id: "nda", docType: "NDA (signed)", docCategory: "Other Documents", uploaded: false },
+    { id: "code-of-conduct", docType: "Code of Conduct Agreement (signed)", docCategory: "Other Documents", uploaded: false },
 ];
 
 const CATEGORY_CONFIG: Record<string, { icon: React.ElementType; color: string; bg: string; borderColor: string }> = {
-  "Identity Documents": { icon: Shield, color: "text-blue-600", bg: "bg-blue-500/10", borderColor: "border-blue-500/20" },
-  "Educational Documents": { icon: GraduationCap, color: "text-violet-600", bg: "bg-violet-500/10", borderColor: "border-violet-500/20" },
-  "Employment Documents": { icon: Briefcase, color: "text-amber-600", bg: "bg-amber-500/10", borderColor: "border-amber-500/20" },
-  "Other Documents": { icon: FolderOpen, color: "text-emerald-600", bg: "bg-emerald-500/10", borderColor: "border-emerald-500/20" },
+    "Identity Documents": { icon: Shield, color: "text-blue-600", bg: "bg-blue-500/10", borderColor: "border-blue-500/20" },
+    "Educational Documents": { icon: GraduationCap, color: "text-violet-600", bg: "bg-violet-500/10", borderColor: "border-violet-500/20" },
+    "Employment Documents": { icon: Briefcase, color: "text-amber-600", bg: "bg-amber-500/10", borderColor: "border-amber-500/20" },
+    "Other Documents": { icon: FolderOpen, color: "text-emerald-600", bg: "bg-emerald-500/10", borderColor: "border-emerald-500/20" },
 };
 
 function getFileIcon(fileName?: string) {
-  if (!fileName) return File;
-  const ext = fileName.split(".").pop()?.toLowerCase();
-  if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext || "")) return ImageIcon;
-  if (["zip", "rar", "7z", "tar"].includes(ext || "")) return FileArchive;
-  return FileText;
+    if (!fileName) return File;
+    const ext = fileName.split(".").pop()?.toLowerCase();
+    if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext || "")) return ImageIcon;
+    if (["zip", "rar", "7z", "tar"].includes(ext || "")) return FileArchive;
+    return FileText;
 }
 
 interface UploadDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  documentType?: DocumentType | null;
-  isReupload?: boolean;
-  existingDoc?: UploadedDocument | null;
-  onSuccess: () => void;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    documentType?: DocumentType | null;
+    isReupload?: boolean;
+    existingDoc?: UploadedDocument | null;
+    onSuccess: () => void;
 }
 
-const UploadDialog: React.FC<UploadDialogProps> = ({
-  open,
-  onOpenChange,
-  documentType,
-  isReupload = false,
-  existingDoc,
-  onSuccess,
-}) => {
-  const [files, setFiles] = useState<string[]>([]);
-  const [issueDate, setIssueDate] = useState(existingDoc?.issueDate || "");
-  const [expiryDate, setExpiryDate] = useState(existingDoc?.expiryDate || "");
-  const [uploading, setUploading] = useState(false);
+const UploadDialog: React.FC<UploadDialogProps> = ({ open, onOpenChange, documentType, isReupload = false, existingDoc, onSuccess }) => {
+    const [files, setFiles] = useState<string[]>([]);
+    const [issueDate, setIssueDate] = useState(existingDoc?.issueDate || "");
+    const [expiryDate, setExpiryDate] = useState(existingDoc?.expiryDate || "");
+    const [uploading, setUploading] = useState(false);
 
-  const handleUpload = async () => {
-    if (!files[0]) return;
-    setUploading(true);
-    try {
-      const payload: Record<string, unknown> = {
-        filename: files[0],
-        issueDate: issueDate || undefined,
-        expiryDate: expiryDate || undefined,
-      };
+    const handleUpload = async () => {
+        if (!files[0]) return;
+        setUploading(true);
+        try {
+            const payload: Record<string, unknown> = {
+                filename: files[0],
+                issueDate: issueDate || undefined,
+                expiryDate: expiryDate || undefined,
+            };
 
-      // Documents always live on the employee-onboarding endpoints (the
-      // /profile/documents* routes do not exist)
-      const urlPrefix = "/hrms/employee-onboarding";
-      if (isReupload && existingDoc) {
-        await api.patch(`${urlPrefix}/documents/${existingDoc.id}`, payload);
-      } else if (documentType) {
-        payload.docType = documentType.docType;
-        payload.docCategory = documentType.docCategory;
-        await api.post(`${urlPrefix}/documents`, payload);
-      }
+            // Documents always live on the employee-onboarding endpoints (the
+            // /profile/documents* routes do not exist)
+            const urlPrefix = "/hrms/employee-onboarding";
+            if (isReupload && existingDoc) {
+                await api.patch(`${urlPrefix}/documents/${existingDoc.id}`, payload);
+            } else if (documentType) {
+                payload.docType = documentType.docType;
+                payload.docCategory = documentType.docCategory;
+                await api.post(`${urlPrefix}/documents`, payload);
+            }
 
-      onSuccess();
-      setFiles([]);
-      setIssueDate("");
-      setExpiryDate("");
-      onOpenChange(false);
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      const message = e?.response?.data?.message || "Upload failed. Please try again.";
-      alert(message);
-    } finally {
-      setUploading(false);
-    }
-  };
+            onSuccess();
+            setFiles([]);
+            setIssueDate("");
+            setExpiryDate("");
+            onOpenChange(false);
+        } catch (err: unknown) {
+            const e = err as { response?: { data?: { message?: string } } };
+            const message = e?.response?.data?.message || "Upload failed. Please try again.";
+            alert(message);
+        } finally {
+            setUploading(false);
+        }
+    };
 
-  const docName = documentType?.docType || existingDoc?.docType || "Document";
-  const catConfig = CATEGORY_CONFIG[documentType?.docCategory || existingDoc?.docCategory || "Other Documents"];
-  const CatIcon = catConfig?.icon || FolderOpen;
+    const docName = documentType?.docType || existingDoc?.docType || "Document";
+    const catConfig = CATEGORY_CONFIG[documentType?.docCategory || existingDoc?.docCategory || "Other Documents"];
+    const CatIcon = catConfig?.icon || FolderOpen;
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg rounded-2xl border-border/40 bg-background/95 backdrop-blur-xl p-0 overflow-hidden">
-        {/* Header */}
-        <div className="relative px-6 pt-6 pb-4">
-          <div className="absolute inset-0 bg-gradient-to-b from-primary/[0.03] to-transparent" />
-          <DialogHeader className="relative">
-            <div className="flex items-center gap-3 mb-2">
-              <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center", catConfig?.bg)}>
-                <CatIcon className={cn("h-5 w-5", catConfig?.color)} />
-              </div>
-              <div>
-                <DialogTitle className="text-lg font-bold">
-                  {isReupload ? "Re-upload" : "Upload"} {docName}
-                </DialogTitle>
-                <DialogDescription className="text-xs mt-0.5">
-                  {documentType?.docCategory || existingDoc?.docCategory}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-        </div>
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-lg rounded-2xl border-border/40 bg-background/95 backdrop-blur-xl p-0 overflow-hidden">
+                {/* Header */}
+                <div className="relative px-6 pt-6 pb-4">
+                    <div className="absolute inset-0 bg-gradient-to-b from-primary/[0.03] to-transparent" />
+                    <DialogHeader className="relative">
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center", catConfig?.bg)}>
+                                <CatIcon className={cn("h-5 w-5", catConfig?.color)} />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-lg font-bold">
+                                    {isReupload ? "Re-upload" : "Upload"} {docName}
+                                </DialogTitle>
+                                <DialogDescription className="text-xs mt-0.5">{documentType?.docCategory || existingDoc?.docCategory}</DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+                </div>
 
-        <div className="px-6 pb-6 space-y-5">
-          {/* Rejection Reason (for re-uploads) */}
-          {isReupload && existingDoc?.remarks && (
-            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-destructive/5 border border-destructive/15">
-              <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-semibold text-destructive mb-0.5">Rejection Reason</p>
-                <p className="text-xs text-destructive/80 leading-relaxed">{existingDoc.remarks}</p>
-              </div>
-            </div>
-          )}
+                <div className="px-6 pb-6 space-y-5">
+                    {/* Rejection Reason (for re-uploads) */}
+                    {isReupload && existingDoc?.remarks && (
+                        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-destructive/5 border border-destructive/15">
+                            <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+                            <div>
+                                <p className="text-xs font-semibold text-destructive mb-0.5">Rejection Reason</p>
+                                <p className="text-xs text-destructive/80 leading-relaxed">{existingDoc.remarks}</p>
+                            </div>
+                        </div>
+                    )}
 
-          {/* File Upload */}
-          <FileUploader
-            context="employee-documents"
-            value={files}
-            onChange={setFiles}
-            disabled={uploading}
-          />
+                    {/* File Upload */}
+                    <FileUploader context="employee-documents" value={files} onChange={setFiles} disabled={uploading} />
 
-          {/* Document Details */}
-          <div className="grid grid-cols-1 gap-4">
-            {/* <div className="space-y-2">
+                    {/* Document Details */}
+                    <div className="grid grid-cols-1 gap-4">
+                        {/* <div className="space-y-2">
               <Label className="text-xs font-semibold text-muted-foreground">Document Number</Label>
               <Input
                 placeholder="e.g. XXXX-XXXX-XXXX"
@@ -208,7 +215,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
                 className="h-10 rounded-xl border-border/50 bg-muted/20 focus:bg-background text-sm"
               />
             </div> */}
-            {/* <div className="grid grid-cols-2 gap-3">
+                        {/* <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-muted-foreground">Issue Date</Label>
                 <Input
@@ -228,484 +235,412 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
                 />
               </div>
             </div> */}
-          </div>
+                    </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-3 pt-2">
-            <Button
-              variant="outline"
-              className="flex-1 h-11 rounded-xl font-semibold"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="flex-1 h-11 rounded-xl font-semibold gap-2 shadow-lg shadow-primary/20"
-              onClick={handleUpload}
-              disabled={!files[0] || uploading}
-            >
-              {uploading ? (
-                <>
-                  <div className="animate-spin">
-                    <RotateCcw className="h-4 w-4" />
-                  </div>
-                  Uploading...
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4" />
-                  {isReupload ? "Re-upload" : "Upload"}
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+                    {/* Actions */}
+                    <div className="flex items-center gap-3 pt-2">
+                        <Button variant="outline" className="flex-1 h-11 rounded-xl font-semibold" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button className="flex-1 h-11 rounded-xl font-semibold gap-2 shadow-lg shadow-primary/20" onClick={handleUpload} disabled={!files[0] || uploading}>
+                            {uploading ? (
+                                <>
+                                    <div className="animate-spin">
+                                        <RotateCcw className="h-4 w-4" />
+                                    </div>
+                                    Uploading...
+                                </>
+                            ) : (
+                                <>
+                                    <Upload className="h-4 w-4" />
+                                    {isReupload ? "Re-upload" : "Upload"}
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
 };
 
 async function downloadDocument(doc: UploadedDocument) {
-  if (!doc.fileUrl) return;
-  try {
-    const res = await fetch(doc.fileUrl);
-    if (!res.ok) throw new Error("fetch failed");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = doc.fileName || doc.docType || "document";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  } catch {
-    window.open(doc.fileUrl, "_blank");
-  }
+    if (!doc.fileUrl) return;
+    try {
+        const res = await fetch(doc.fileUrl);
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = doc.fileName || doc.docType || "document";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch {
+        window.open(doc.fileUrl, "_blank");
+    }
 }
 
 // ─── PENDING UPLOAD CARD ────────────────────────────────────────────────────
 
 interface PendingUploadCardProps {
-  doc: DocumentType;
-  onUpload: (doc: DocumentType) => void;
-  canUpload?: boolean;
+    doc: DocumentType;
+    onUpload: (doc: DocumentType) => void;
+    canUpload?: boolean;
 }
 
 const PendingUploadCard: React.FC<PendingUploadCardProps> = ({ doc, onUpload, canUpload = true }) => {
-  const catConfig = CATEGORY_CONFIG[doc.docCategory] || CATEGORY_CONFIG["Other Documents"];
-  const CatIcon = catConfig.icon;
+    const catConfig = CATEGORY_CONFIG[doc.docCategory] || CATEGORY_CONFIG["Other Documents"];
+    const CatIcon = catConfig.icon;
 
-  return (
-    <div>
-      <Card
-        className={cn(
-          "border-dashed border-2 shadow-none hover:shadow-lg hover:shadow-primary/[0.04] transition-all duration-400 group bg-muted/10 backdrop-blur-sm overflow-hidden",
-          canUpload ? "hover:bg-muted/20 cursor-pointer" : "cursor-default",
-          catConfig.borderColor
-        )}
-        onClick={() => canUpload && onUpload(doc)}
-      >
-        <CardContent className="flex items-start justify-between gap-4">
-          <div className="flex items-start justify-start gap-4 mb-4">
-            <div
-              className={cn(
-                "h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300",
-                catConfig.bg,
-                "group-hover:scale-110"
-              )}
+    return (
+        <div>
+            <Card
+                className={cn(
+                    "border-dashed border-2 shadow-none hover:shadow-lg hover:shadow-primary/[0.04] transition-all duration-400 group bg-muted/10 backdrop-blur-sm overflow-hidden",
+                    canUpload ? "hover:bg-muted/20 cursor-pointer" : "cursor-default",
+                    catConfig.borderColor
+                )}
+                onClick={() => canUpload && onUpload(doc)}
             >
-              <CatIcon className={cn("h-6 w-6", catConfig.color)} />
-            </div>
-            <div>
-              <h4 className="font-bold text-sm mb-1 group-hover:text-primary transition-colors">
-                {doc.docType}
-              </h4>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
-                {doc.docCategory}
-              </p>
-            </div>
-          </div>
-          <div>
-            {canUpload && (
-              <Button size="sm" variant="outline">
-                <UploadCloud className="h-3.5 w-3.5" />
-                Upload
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+                <CardContent className="flex items-start justify-between gap-4">
+                    <div className="flex items-start justify-start gap-4 mb-4">
+                        <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300", catConfig.bg, "group-hover:scale-110")}>
+                            <CatIcon className={cn("h-6 w-6", catConfig.color)} />
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-sm mb-1 group-hover:text-primary transition-colors">{doc.docType}</h4>
+                            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">{doc.docCategory}</p>
+                        </div>
+                    </div>
+                    <div>
+                        {canUpload && (
+                            <Button size="sm" variant="outline">
+                                <UploadCloud className="h-3.5 w-3.5" />
+                                Upload
+                            </Button>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
 };
 
 // ─── UPLOADED DOCUMENT CARD ─────────────────────────────────────────────────
 
 interface UploadedDocCardProps {
-  doc: UploadedDocument;
-  onView: (doc: UploadedDocument) => void;
-  onReupload: (doc: UploadedDocument) => void;
-  onDelete: (doc: UploadedDocument) => void;
+    doc: UploadedDocument;
+    onView: (doc: UploadedDocument) => void;
+    onReupload: (doc: UploadedDocument) => void;
+    onDelete: (doc: UploadedDocument) => void;
 }
 
 const UploadedDocCard: React.FC<UploadedDocCardProps> = ({ doc, onView, onReupload, onDelete }) => {
-  const status = getStatusConfig(doc.verificationStatus);
-  const FileIcon = getFileIcon(doc.fileName ?? undefined);
-  const canModify = doc.verificationStatus !== "approved";
+    const status = getStatusConfig(doc.verificationStatus);
+    const FileIcon = getFileIcon(doc.fileName ?? undefined);
+    const canModify = doc.verificationStatus !== "approved";
 
-  return (
-    <Card className="border-border/40 hover:border-primary/15 hover:bg-muted/30 transition-all duration-400 group bg-muted/20">
-      <CardContent>
-        <div className="flex items-start justify-start gap-4">
-          <div
-            className={cn(
-              "h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300",
-              "bg-primary/5 text-primary/60",
-              "group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-lg group-hover:shadow-primary/20"
-            )}
-          >
-            <FileIcon className="h-6 w-6" />
-          </div>
-          <div>
-            <h4 className="font-bold text-sm mb-1 group-hover:text-primary transition-colors">
-              {doc.docType}
-            </h4>
-            <div className="flex items-center gap-2 text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
-              <span>{doc.docCategory}</span>
-              {doc.docNumber && (
-                <>
-                  <span className="text-primary/20">•</span>
-                  <span className="font-mono normal-case">{doc.docNumber}</span>
-                </>
-              )}
-            </div>
-            {doc.uploadedAt && (
-              <p className="text-[10px] text-muted-foreground/40 mt-1">
-                Uploaded {formatDate(doc.uploadedAt)}
-              </p>
-            )}
+    return (
+        <Card className="border-border/40 hover:border-primary/15 hover:bg-muted/30 transition-all duration-400 group bg-muted/20">
+            <CardContent>
+                <div className="flex items-start justify-start gap-4">
+                    <div
+                        className={cn(
+                            "h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300",
+                            "bg-primary/5 text-primary/60",
+                            "group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-lg group-hover:shadow-primary/20"
+                        )}
+                    >
+                        <FileIcon className="h-6 w-6" />
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-sm mb-1 group-hover:text-primary transition-colors">{doc.docType}</h4>
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
+                            <span>{doc.docCategory}</span>
+                            {doc.docNumber && (
+                                <>
+                                    <span className="text-primary/20">•</span>
+                                    <span className="font-mono normal-case">{doc.docNumber}</span>
+                                </>
+                            )}
+                        </div>
+                        {doc.uploadedAt && <p className="text-[10px] text-muted-foreground/40 mt-1">Uploaded {formatDate(doc.uploadedAt)}</p>}
 
-            <p className={cn("text-sm", status.className)}>
-              {status.label} {" "}
-              {doc.remarks && doc.verificationStatus === "rejected" && (
-                <span className="text-destructive/80 leading-relaxed">{doc.remarks}</span>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-end gap-5 mt-4">
-          <Button
-            variant="secondary"
-            className="shrink-0 rounded-xl h-9 w-9"
-            onClick={() => downloadDocument(doc)}
-            disabled={!doc.fileUrl}
-          >
-            <Download className="h-3 w-3" />
-          </Button>
-          <Button
-            variant="destructive"
-            size="icon"
-            className="shrink-0 rounded-xl h-9 w-9 hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => onDelete(doc)}
-          >
-            <Trash2 className="h-3 w-3" />
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="shrink-0 rounded-xl h-9 w-9"
-            onClick={() => onView(doc)}
-          >
-            <Eye className="h-3 w-3" />
-          </Button>
-          {canModify && (
-            <Button
-              size="sm"
-              className="rounded-xl h-9 text-xs font-bold gap-1"
-              onClick={() => onReupload(doc)}
-            >
-              <Upload className="h-3 w-3" />
-              Re-upload
-            </Button>
-          )}
-          {!canModify && (
-            <div className="h-9 w-9 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 bg-emerald-100/40 dark:bg-emerald-950/20 shrink-0" title="Approved by HR">
-              <Lock className="h-3.5 w-3.5" />
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
+                        <p className={cn("text-sm", status.className)}>
+                            {status.label} {doc.remarks && doc.verificationStatus === "rejected" && <span className="text-destructive/80 leading-relaxed">{doc.remarks}</span>}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex items-end gap-5 mt-4">
+                    <Button variant="secondary" className="shrink-0 rounded-xl h-9 w-9" onClick={() => downloadDocument(doc)} disabled={!doc.fileUrl}>
+                        <Download className="h-3 w-3" />
+                    </Button>
+                    <Button variant="destructive" size="icon" className="shrink-0 rounded-xl h-9 w-9 hover:bg-destructive/10 hover:text-destructive" onClick={() => onDelete(doc)}>
+                        <Trash2 className="h-3 w-3" />
+                    </Button>
+                    <Button variant="secondary" size="sm" className="shrink-0 rounded-xl h-9 w-9" onClick={() => onView(doc)}>
+                        <Eye className="h-3 w-3" />
+                    </Button>
+                    {canModify && (
+                        <Button size="sm" className="rounded-xl h-9 text-xs font-bold gap-1" onClick={() => onReupload(doc)}>
+                            <Upload className="h-3 w-3" />
+                            Re-upload
+                        </Button>
+                    )}
+                    {!canModify && (
+                        <div
+                            className="h-9 w-9 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 bg-emerald-100/40 dark:bg-emerald-950/20 shrink-0"
+                            title="Approved by HR"
+                        >
+                            <Lock className="h-3.5 w-3.5" />
+                        </div>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
 };
 
 // ─── MAIN DOCUMENTS SECTION ─────────────────────────────────────────────────
 
 export const DocumentsSection: React.FC = () => {
-  // Try to use Onboarding context first, fallback to Profile context
-  let contextData: ProfileResponse | undefined;
-  let contextRefetch: (() => void) | undefined;
-  let isOnboarding = false;
+    // Try to use Onboarding context first, fallback to Profile context
+    let contextData: ProfileResponse | undefined;
+    let contextRefetch: (() => void) | undefined;
+    let isOnboarding = false;
 
-  try {
-    const onboarding = useOnboardingContext();
-    if (onboarding && onboarding.data) {
-      contextData = onboarding.data;
-      contextRefetch = onboarding.refetch;
-      isOnboarding = true;
-    }
-  } catch {
-    // Not within OnboardingProvider
-  }
-
-  const profileContext = useProfileContext();
-  if (!isOnboarding) {
-    contextData = profileContext.data;
-    contextRefetch = profileContext.refetch;
-  }
-
-  const data = contextData;
-  const refetch = contextRefetch;
-  const queryClient = useQueryClient();
-
-  const [activeCategory, setActiveCategory] = useState<string>("all");
-  const [activeView, setActiveView] = useState<"uploaded" | "pending">("uploaded");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [selectedDocType, setSelectedDocType] = useState<DocumentType | null>(null);
-  const [selectedUploadedDoc, setSelectedUploadedDoc] = useState<UploadedDocument | null>(null);
-  const [isReupload, setIsReupload] = useState(false);
-
-  // One-time: if nothing has been uploaded yet, land on the "To Upload" tab
-  const initialViewApplied = useRef(false);
-  useEffect(() => {
-    if (!initialViewApplied.current && data) {
-      initialViewApplied.current = true;
-      if ((data.documents || []).length === 0) {
-        setActiveView("pending");
-      }
-    }
-  }, [data]);
-
-  const handleUploadSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: [isOnboarding ? 'my-onboarding-draft' : 'my-profile'] });
-    refetch?.();
-  };
-
-  if (!data) return null;
-
-  const DOCUMENTS: UploadedDocument[] = data?.documents || [];
-
-  // Determine pending documents
-  const pendingDocuments = AVAILABLE_DOCUMENTS.filter((d) => !DOCUMENTS.some((uploaded) => uploaded.docType === d.docType));
-
-  const categories = [...new Set([...DOCUMENTS.map((d) => d.docCategory), ...AVAILABLE_DOCUMENTS.map((d) => d.docCategory)])];
-
-  // Filters
-  const filteredUploaded = DOCUMENTS.filter((d) => {
-    const matchesCategory = activeCategory === "all" || d.docCategory === activeCategory;
-    const matchesSearch =
-      !searchQuery ||
-      d.docType.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.docNumber?.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
-
-  const filteredPending = pendingDocuments.filter((d) => {
-    const matchesCategory = activeCategory === "all" || d.docCategory === activeCategory;
-    const matchesSearch = !searchQuery || d.docType.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
-
-  // Handlers
-  const handleUploadClick = (docType: DocumentType) => {
-    setSelectedDocType(docType);
-    setSelectedUploadedDoc(null);
-    setIsReupload(false);
-    setUploadDialogOpen(true);
-  };
-
-  const handleReupload = (doc: UploadedDocument) => {
-    setSelectedDocType(null);
-    setSelectedUploadedDoc(doc);
-    setIsReupload(true);
-    setUploadDialogOpen(true);
-  };
-
-  const handleView = (doc: UploadedDocument) => {
-    if (doc.fileUrl) window.open(doc.fileUrl, "_blank");
-  };
-
-  const handleDelete = async (doc: UploadedDocument) => {
-    if (!window.confirm(`Delete "${doc.docType}"? This cannot be undone.`)) return;
     try {
-      await api.delete(`/hrms/employee-onboarding/documents/${doc.id}`);
-      queryClient.invalidateQueries({ queryKey: [isOnboarding ? 'my-onboarding-draft' : 'my-profile'] });
-      refetch?.();
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      alert(e?.response?.data?.message || "Failed to delete document.");
+        const onboarding = useOnboardingContext();
+        if (onboarding && onboarding.data) {
+            contextData = onboarding.data;
+            contextRefetch = onboarding.refetch;
+            isOnboarding = true;
+        }
+    } catch {
+        // Not within OnboardingProvider
     }
-  };
 
-  return (
-    <div>
-      <div className="space-y-6">
-        {/* ── View Toggle + Search + Filters ─────────────────────────── */}
-        <div className="space-y-4">
-          {/* View Toggle */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-2 p-1 bg-muted/20 rounded-xl border border-border/30">
-              <Button
-                variant={activeView === "uploaded" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setActiveView("uploaded")}
-                className={cn(
-                  "h-9 rounded-lg text-xs font-semibold gap-2 transition-all",
-                  activeView === "uploaded" && "shadow-md shadow-primary/20"
-                )}
-              >
-                <FileCheck className="h-3.5 w-3.5" />
-                Uploaded ({DOCUMENTS.length})
-              </Button>
-              <Button
-                variant={activeView === "pending" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setActiveView("pending")}
-                className={cn(
-                  "h-9 rounded-lg text-xs font-semibold gap-2 transition-all",
-                  activeView === "pending" && "shadow-md shadow-primary/20"
-                )}
-              >
-                <CloudUpload className="h-3.5 w-3.5" />
-                Available to upload ({pendingDocuments.length})
-              </Button>
-            </div>
+    const profileContext = useProfileContext();
+    if (!isOnboarding) {
+        contextData = profileContext.data;
+        contextRefetch = profileContext.refetch;
+    }
 
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
-              <Input
-                placeholder="Search documents..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 pl-9 rounded-xl border-border/40 bg-muted/20 focus:bg-background text-sm"
-              />
-            </div>
-          </div>
+    const data = contextData;
+    const refetch = contextRefetch;
+    const queryClient = useQueryClient();
 
-          {/* Category Filters */}
-          <div className="flex flex-wrap gap-2">
-            {[{ label: "All", value: "all" }, ...categories.map((c) => ({ label: c, value: c }))].map((cat) => {
-              const catConf = cat.value !== "all" ? CATEGORY_CONFIG[cat.value] : null;
-              const CIcon = catConf?.icon;
-              const sourceDocs = activeView === "uploaded" ? DOCUMENTS : pendingDocuments;
-              const count = cat.value === "all"
-                ? sourceDocs.length
-                : sourceDocs.filter((d) => d.docCategory === cat.value).length;
-              return (
-                <Button
-                  key={cat.value}
-                  variant={activeCategory === cat.value ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setActiveCategory(cat.value)}
-                  className={cn(
-                    "h-8 text-[11px] rounded-xl font-semibold transition-all duration-200 gap-1.5",
-                    activeCategory === cat.value && "shadow-md shadow-primary/20"
-                  )}
-                >
-                  {CIcon && <CIcon className="h-3 w-3" />}
-                  {cat.label}
-                  <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-muted-foreground/10 text-[9px] flex items-center justify-center font-bold">
-                    {count}
-                  </span>
-                </Button>
-              );
-            })}
-          </div>
-        </div>
+    const [activeCategory, setActiveCategory] = useState<string>("all");
+    const [activeView, setActiveView] = useState<"uploaded" | "pending">("uploaded");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+    const [selectedDocType, setSelectedDocType] = useState<DocumentType | null>(null);
+    const [selectedUploadedDoc, setSelectedUploadedDoc] = useState<UploadedDocument | null>(null);
+    const [isReupload, setIsReupload] = useState(false);
 
-        {/* ── Document Grid ──────────────────────────────────────────── */}
+    // One-time: if nothing has been uploaded yet, land on the "To Upload" tab
+    const initialViewApplied = useRef(false);
+    useEffect(() => {
+        if (!initialViewApplied.current && data) {
+            initialViewApplied.current = true;
+            if ((data.documents || []).length === 0) {
+                setActiveView("pending");
+            }
+        }
+    }, [data]);
+
+    const handleUploadSuccess = () => {
+        queryClient.invalidateQueries({ queryKey: [isOnboarding ? "my-onboarding-draft" : "my-profile"] });
+        refetch?.();
+    };
+
+    if (!data) return null;
+
+    const DOCUMENTS: UploadedDocument[] = data?.documents || [];
+
+    // Determine pending documents
+    const pendingDocuments = AVAILABLE_DOCUMENTS.filter(d => !DOCUMENTS.some(uploaded => uploaded.docType === d.docType));
+
+    const categories = [...new Set([...DOCUMENTS.map(d => d.docCategory), ...AVAILABLE_DOCUMENTS.map(d => d.docCategory)])];
+
+    // Filters
+    const filteredUploaded = DOCUMENTS.filter(d => {
+        const matchesCategory = activeCategory === "all" || d.docCategory === activeCategory;
+        const matchesSearch = !searchQuery || d.docType.toLowerCase().includes(searchQuery.toLowerCase()) || d.docNumber?.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+    });
+
+    const filteredPending = pendingDocuments.filter(d => {
+        const matchesCategory = activeCategory === "all" || d.docCategory === activeCategory;
+        const matchesSearch = !searchQuery || d.docType.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+    });
+
+    // Handlers
+    const handleUploadClick = (docType: DocumentType) => {
+        setSelectedDocType(docType);
+        setSelectedUploadedDoc(null);
+        setIsReupload(false);
+        setUploadDialogOpen(true);
+    };
+
+    const handleReupload = (doc: UploadedDocument) => {
+        setSelectedDocType(null);
+        setSelectedUploadedDoc(doc);
+        setIsReupload(true);
+        setUploadDialogOpen(true);
+    };
+
+    const handleView = (doc: UploadedDocument) => {
+        if (doc.fileUrl) window.open(doc.fileUrl, "_blank");
+    };
+
+    const handleDelete = async (doc: UploadedDocument) => {
+        if (!window.confirm(`Delete "${doc.docType}"? This cannot be undone.`)) return;
+        try {
+            await api.delete(`/hrms/employee-onboarding/documents/${doc.id}`);
+            queryClient.invalidateQueries({ queryKey: [isOnboarding ? "my-onboarding-draft" : "my-profile"] });
+            refetch?.();
+        } catch (err: unknown) {
+            const e = err as { response?: { data?: { message?: string } } };
+            alert(e?.response?.data?.message || "Failed to delete document.");
+        }
+    };
+
+    return (
         <div>
-          {activeView === "uploaded" ? (
-            <div>
-              {filteredUploaded.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredUploaded.map((doc) => (
-                    <UploadedDocCard
-                      key={doc.id}
-                      doc={doc}
-                      onView={handleView}
-                      onReupload={handleReupload}
-                      onDelete={handleDelete}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Card className="border-dashed border-2 border-border/30 bg-muted/10">
-                  <CardContent className="p-12 text-center">
-                    <div className="h-16 w-16 rounded-2xl bg-muted/30 flex items-center justify-center mx-auto mb-4">
-                      <FileText className="h-8 w-8 text-muted-foreground/30" />
-                    </div>
-                    <h3 className="text-sm font-bold mb-1">No documents found</h3>
-                    <p className="text-xs text-muted-foreground mb-4">
-                      {searchQuery
-                        ? "Try adjusting your search or filter"
-                        : "You haven't uploaded any documents yet"}
-                    </p>
-                    <Button
-                      size="sm"
-                      className="rounded-xl font-semibold gap-2"
-                      onClick={() => setActiveView("pending")}
-                    >
-                      <CloudUpload className="h-4 w-4" />
-                      Upload Documents
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          ) : (
-            <div>
-              {filteredPending.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredPending.map((doc) => (
-                    <PendingUploadCard
-                      key={doc.id}
-                      doc={doc}
-                      onUpload={handleUploadClick}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Card className="bg-emerald-500/5 border-emerald-500/15">
-                  <CardContent className="p-12 text-center">
-                    <div className="h-16 w-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
-                      <CheckCircle2 className="h-8 w-8 text-emerald-500" />
-                    </div>
-                    <h3 className="text-sm font-bold mb-1 text-emerald-700">No more upload options</h3>
-                    <p className="text-xs text-emerald-600/70">
-                      {searchQuery || activeCategory !== "all"
-                        ? "No upload options match your filter"
-                        : "You have uploaded all available document types"}
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            <div className="space-y-6">
+                {/* ── View Toggle + Search + Filters ─────────────────────────── */}
+                <div className="space-y-4">
+                    {/* View Toggle */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-2 p-1 bg-muted/20 rounded-xl border border-border/30">
+                            <Button
+                                variant={activeView === "uploaded" ? "default" : "ghost"}
+                                size="sm"
+                                onClick={() => setActiveView("uploaded")}
+                                className={cn("h-9 rounded-lg text-xs font-semibold gap-2 transition-all", activeView === "uploaded" && "shadow-md shadow-primary/20")}
+                            >
+                                <FileCheck className="h-3.5 w-3.5" />
+                                Uploaded ({DOCUMENTS.length})
+                            </Button>
+                            <Button
+                                variant={activeView === "pending" ? "default" : "ghost"}
+                                size="sm"
+                                onClick={() => setActiveView("pending")}
+                                className={cn("h-9 rounded-lg text-xs font-semibold gap-2 transition-all", activeView === "pending" && "shadow-md shadow-primary/20")}
+                            >
+                                <CloudUpload className="h-3.5 w-3.5" />
+                                Available to upload ({pendingDocuments.length})
+                            </Button>
+                        </div>
 
-      {/* ── Dialogs ─────────────────────────────────────────────────── */}
-      <UploadDialog
-        open={uploadDialogOpen}
-        onOpenChange={setUploadDialogOpen}
-        documentType={selectedDocType}
-        isReupload={isReupload}
-        existingDoc={selectedUploadedDoc}
-        onSuccess={handleUploadSuccess}
-      />
-    </div>
-  );
+                        <div className="relative w-full sm:w-64">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search documents..."
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                className="h-9 pl-9 rounded-xl border-border/40 bg-muted/20 focus:bg-background text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Category Filters */}
+                    <div className="flex flex-wrap gap-2">
+                        {[{ label: "All", value: "all" }, ...categories.map(c => ({ label: c, value: c }))].map(cat => {
+                            const catConf = cat.value !== "all" ? CATEGORY_CONFIG[cat.value] : null;
+                            const CIcon = catConf?.icon;
+                            const sourceDocs = activeView === "uploaded" ? DOCUMENTS : pendingDocuments;
+                            const count = cat.value === "all" ? sourceDocs.length : sourceDocs.filter(d => d.docCategory === cat.value).length;
+                            return (
+                                <Button
+                                    key={cat.value}
+                                    variant={activeCategory === cat.value ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() => setActiveCategory(cat.value)}
+                                    className={cn(
+                                        "h-8 text-[11px] rounded-xl font-semibold transition-all duration-200 gap-1.5",
+                                        activeCategory === cat.value && "shadow-md shadow-primary/20"
+                                    )}
+                                >
+                                    {CIcon && <CIcon className="h-3 w-3" />}
+                                    {cat.label}
+                                    <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-muted-foreground/10 text-[9px] flex items-center justify-center font-bold">
+                                        {count}
+                                    </span>
+                                </Button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* ── Document Grid ──────────────────────────────────────────── */}
+                <div>
+                    {activeView === "uploaded" ? (
+                        <div>
+                            {filteredUploaded.length > 0 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {filteredUploaded.map(doc => (
+                                        <UploadedDocCard key={doc.id} doc={doc} onView={handleView} onReupload={handleReupload} onDelete={handleDelete} />
+                                    ))}
+                                </div>
+                            ) : (
+                                <Card className="border-dashed border-2 border-border/30 bg-muted/10">
+                                    <CardContent className="p-12 text-center">
+                                        <div className="h-16 w-16 rounded-2xl bg-muted/30 flex items-center justify-center mx-auto mb-4">
+                                            <FileText className="h-8 w-8 text-muted-foreground/30" />
+                                        </div>
+                                        <h3 className="text-sm font-bold mb-1">No documents found</h3>
+                                        <p className="text-xs text-muted-foreground mb-4">
+                                            {searchQuery ? "Try adjusting your search or filter" : "You haven't uploaded any documents yet"}
+                                        </p>
+                                        <Button size="sm" className="rounded-xl font-semibold gap-2" onClick={() => setActiveView("pending")}>
+                                            <CloudUpload className="h-4 w-4" />
+                                            Upload Documents
+                                        </Button>
+                                    </CardContent>
+                                </Card>
+                            )}
+                        </div>
+                    ) : (
+                        <div>
+                            {filteredPending.length > 0 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {filteredPending.map(doc => (
+                                        <PendingUploadCard key={doc.id} doc={doc} onUpload={handleUploadClick} />
+                                    ))}
+                                </div>
+                            ) : (
+                                <Card className="bg-emerald-500/5 border-emerald-500/15">
+                                    <CardContent className="p-12 text-center">
+                                        <div className="h-16 w-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
+                                            <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+                                        </div>
+                                        <h3 className="text-sm font-bold mb-1 text-emerald-700">No more upload options</h3>
+                                        <p className="text-xs text-emerald-600/70">
+                                            {searchQuery || activeCategory !== "all" ? "No upload options match your filter" : "You have uploaded all available document types"}
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* ── Dialogs ─────────────────────────────────────────────────── */}
+            <UploadDialog
+                open={uploadDialogOpen}
+                onOpenChange={setUploadDialogOpen}
+                documentType={selectedDocType}
+                isReupload={isReupload}
+                existingDoc={selectedUploadedDoc}
+                onSuccess={handleUploadSuccess}
+            />
+        </div>
+    );
 };

@@ -4,8 +4,14 @@ const saleInvoiceItemSchema = z.object({
     lineItemSrNo: z.number().int(),
     purchaseOrderProductId: z.number().int().positive(),
     itemDescription: z.string().min(1, "Description is required"),
-    qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),
-    rate: z.number().nullable().refine((v) => v !== null && v >= 0, "Rate is required"),
+    qty: z
+        .number()
+        .nullable()
+        .refine(v => v !== null && v > 0, "Qty must be greater than 0"),
+    rate: z
+        .number()
+        .nullable()
+        .refine(v => v !== null && v >= 0, "Rate is required"),
     gstRate: z.coerce.number().default(18),
     discountPercent: z.coerce.number().min(0).max(100).default(0),
     unit: z.string().optional(),
@@ -20,9 +26,7 @@ export const saleInvoiceFormSchema = z
         projectManagerPhone: z.string().default(""),
         projectManagerEmail: z.string().default(""),
 
-        selectedLineSrNos: z
-            .array(z.number().int())
-            .min(1, "Select at least one WO Billing BOQ line item"),
+        selectedLineSrNos: z.array(z.number().int()).min(1, "Select at least one WO Billing BOQ line item"),
         items: z.array(saleInvoiceItemSchema).min(1, "Map at least one PO item to a line item"),
 
         selectedBillingAddressId: z.string().default(""),
@@ -90,7 +94,7 @@ export const saleInvoiceFormSchema = z
             }
         });
 
-        const unmapped = values.selectedLineSrNos.filter((srNo) => !mappedCounts.get(srNo));
+        const unmapped = values.selectedLineSrNos.filter(srNo => !mappedCounts.get(srNo));
         if (unmapped.length > 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -104,11 +108,5 @@ export type SaleInvoiceFormValues = z.infer<typeof saleInvoiceFormSchema>;
 export type SaleInvoiceItemForm = z.infer<typeof saleInvoiceItemSchema>;
 
 export const stepOneFields = ["selectedLineSrNos", "items"] as const;
-export const stepTwoFields = [
-    "invoiceDate",
-    "billingCustomerName",
-    "billingAddress",
-    "shippingCustomerName",
-    "shippingAddress",
-] as const;
+export const stepTwoFields = ["invoiceDate", "billingCustomerName", "billingAddress", "shippingCustomerName", "shippingAddress"] as const;
 export const stepThreeFields = ["freight", "otherCharges", "roundOff"] as const;

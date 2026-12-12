@@ -1,17 +1,13 @@
-import { BaseApiService } from './base.service';
-import type {
-    DocumentSubmitted,
-    CreateDocumentSubmittedDto,
-    UpdateDocumentSubmittedDto,
-} from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { DocumentSubmitted, CreateDocumentSubmittedDto, UpdateDocumentSubmittedDto } from "@/types/api.types";
 
 class DocumentsSubmittedService extends BaseApiService {
     constructor() {
-        super('/documents-submitted');
+        super("/documents-submitted");
     }
 
     async getAll(): Promise<DocumentSubmitted[]> {
-        return this.get<DocumentSubmitted[]>('');
+        return this.get<DocumentSubmitted[]>("");
     }
 
     async getById(id: number): Promise<DocumentSubmitted> {
@@ -19,13 +15,10 @@ class DocumentsSubmittedService extends BaseApiService {
     }
 
     async create(data: CreateDocumentSubmittedDto): Promise<DocumentSubmitted> {
-        return this.post<DocumentSubmitted>('', data);
+        return this.post<DocumentSubmitted>("", data);
     }
 
-    async update(
-        id: number,
-        data: UpdateDocumentSubmittedDto,
-    ): Promise<DocumentSubmitted> {
+    async update(id: number, data: UpdateDocumentSubmittedDto): Promise<DocumentSubmitted> {
         return this.patch<DocumentSubmitted>(`/${id}`, data);
     }
 

@@ -57,16 +57,24 @@ export const ServiceVisitFormSchema = z.object({
     visitDate: z.string().optional(),
     resolutionDone: z.enum(["0", "1"]).optional(),
     remarks: z.string().min(1, "Remarks are required"),
-    resolvedPhoto: z.array(z.object({
-        path: z.string(),
-        name: z.string().optional(),
-        type: z.string().optional(),
-    })).default([]),
-    signedPhoto: z.array(z.object({
-        path: z.string(),
-        name: z.string().optional(),
-        type: z.string().optional(),
-    })).default([]),
+    resolvedPhoto: z
+        .array(
+            z.object({
+                path: z.string(),
+                name: z.string().optional(),
+                type: z.string().optional(),
+            })
+        )
+        .default([]),
+    signedPhoto: z
+        .array(
+            z.object({
+                path: z.string(),
+                name: z.string().optional(),
+                type: z.string().optional(),
+            })
+        )
+        .default([]),
 });
 
 export type ServiceVisitFormValues = z.infer<typeof ServiceVisitFormSchema>;
@@ -79,5 +87,4 @@ export const serviceVisitFormDefaultValues: ServiceVisitFormValues = {
     signedPhoto: [],
 };
 
-export const serviceVisitAttachmentUrl = (value?: string | null): string =>
-    value ? fileUploadService.getFileUrl(value) : "";
+export const serviceVisitAttachmentUrl = (value?: string | null): string => (value ? fileUploadService.getFileUrl(value) : "");

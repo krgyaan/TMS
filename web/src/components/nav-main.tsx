@@ -3,15 +3,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-    SidebarGroup,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    SidebarMenuSub,
-    SidebarMenuSubButton,
-    SidebarMenuSubItem,
-} from "@/components/ui/sidebar";
+import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from "@/components/ui/sidebar";
 
 export function NavMain({
     items,
@@ -64,20 +56,10 @@ export function NavMain({
                     const parentActive = item.items.some(s => location.pathname.startsWith(s.url));
                     const isOpen = openKey === item.title;
                     return (
-                        <Collapsible
-                            key={item.title}
-                            asChild
-                            open={isOpen}
-                            onOpenChange={open => setOpenKey(open ? item.title : null)}
-                            className="group/collapsible"
-                        >
+                        <Collapsible key={item.title} asChild open={isOpen} onOpenChange={open => setOpenKey(open ? item.title : null)} className="group/collapsible">
                             <SidebarMenuItem>
                                 <CollapsibleTrigger asChild>
-                                    <SidebarMenuButton
-                                        tooltip={item.title}
-                                        data-active={parentActive || isOpen ? "true" : undefined}
-                                        className="data-[active=true]:text-primary"
-                                    >
+                                    <SidebarMenuButton tooltip={item.title} data-active={parentActive || isOpen ? "true" : undefined} className="data-[active=true]:text-primary">
                                         {item.icon && <item.icon />}
                                         <span className="text-sm font-medium">{item.title}</span>
                                         <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -86,9 +68,7 @@ export function NavMain({
                                 <CollapsibleContent className="overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
                                     <SidebarMenuSub>
                                         {item.items.map(subItem => {
-                                            const active =
-                                                location.pathname === subItem.url ||
-                                                location.pathname.startsWith(subItem.url + "/");
+                                            const active = location.pathname === subItem.url || location.pathname.startsWith(subItem.url + "/");
                                             return (
                                                 <SidebarMenuSubItem key={subItem.title}>
                                                     <SidebarMenuSubButton asChild isActive={active}>

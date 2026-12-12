@@ -14,10 +14,7 @@ const STRIPPABLE_STORAGE_DIRS = new Set(["operations", "tendering"]);
  * resolved against `defaultContext`, and legacy storage-dir prefixes are
  * normalized away.
  */
-export function resolveFileUrl(
-    filePath: string | null | undefined,
-    defaultContext?: string,
-): string {
+export function resolveFileUrl(filePath: string | null | undefined, defaultContext?: string): string {
     if (!filePath) return "";
 
     const trimmed = filePath.trim();

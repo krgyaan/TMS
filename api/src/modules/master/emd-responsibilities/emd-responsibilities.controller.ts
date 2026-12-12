@@ -55,9 +55,9 @@ export class EmdResponsibilityController {
         return this.emdResponsibilityService.update(id, parsed);
     }
 
-    @Delete(':id')
+    @Delete(":id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    async delete(@Param('id', ParseIntPipe) id: number) {
+    async delete(@Param("id", ParseIntPipe) id: number) {
         await this.emdResponsibilityService.delete(id);
     }
 }

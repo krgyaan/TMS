@@ -20,7 +20,7 @@ const ImprestPaymentHistory: React.FC = () => {
     const userId = userIdParam ? Number(userIdParam) : undefined;
     const { data = [], isLoading, error } = useImprestPaymentHistory(userId);
     const deleteMutation = useDeleteImprestPaymentHistory();
-    
+
     const handleDelete = useCallback(
         (row: ImprestPaymentHistoryRow) => {
             if (!confirm("Delete this transaction?")) return;

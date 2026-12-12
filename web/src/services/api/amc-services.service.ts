@@ -1,8 +1,5 @@
 import { BaseApiService } from "./base.service";
-import type {
-    AmcServiceDetail,
-    ServicePathField,
-} from "@/modules/services/amc/helpers/amc.types";
+import type { AmcServiceDetail, ServicePathField } from "@/modules/services/amc/helpers/amc.types";
 
 class AmcServicesService extends BaseApiService {
     constructor() {

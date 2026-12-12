@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { otherContactsService, type CreateOtherContactPayload } from '@/services/api/other-contacts.service';
-import { handleQueryError } from '@/lib/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { otherContactsService, type CreateOtherContactPayload } from "@/services/api/other-contacts.service";
+import { handleQueryError } from "@/lib/react-query";
+import { toast } from "sonner";
 
 export const otherContactsKey = {
-    all: ['other-contacts'] as const,
-    list: (purpose?: string) => [...otherContactsKey.all, purpose ?? 'all'] as const,
+    all: ["other-contacts"] as const,
+    list: (purpose?: string) => [...otherContactsKey.all, purpose ?? "all"] as const,
 };
 
 /**
@@ -26,9 +26,9 @@ export const useAddOtherContact = () => {
         mutationFn: (data: CreateOtherContactPayload) => otherContactsService.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: otherContactsKey.all });
-            toast.success('Contact person added successfully');
+            toast.success("Contact person added successfully");
         },
-        onError: (error) => {
+        onError: error => {
             toast.error(handleQueryError(error));
         },
     });

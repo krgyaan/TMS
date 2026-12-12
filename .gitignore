@@ -1,5 +1,8 @@
 node_modules/
 **/node_modules/
+.eslintcache
+**/.eslintcache
+*.tsbuildinfo
 myenv
 .env
 __pycache__/

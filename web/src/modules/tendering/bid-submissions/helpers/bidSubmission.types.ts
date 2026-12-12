@@ -1,5 +1,5 @@
-import type { SubmitBidFormValues, MarkAsMissedFormValues } from './bidSubmission.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { SubmitBidFormValues, MarkAsMissedFormValues } from "./bidSubmission.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 export type BidSubmissionStatus = "Submission Pending" | "Bid Submitted" | "Tender Missed";
 
@@ -119,7 +119,7 @@ export interface TenderDetails {
 export interface SubmitBidFormProps {
     tenderId: number;
     tenderDetails: TenderDetails;
-    mode: 'submit' | 'edit';
+    mode: "submit" | "edit";
     existingData?: BidSubmission;
     isChecklistFulfilled?: boolean;
     isEnquiry?: boolean;
@@ -131,11 +131,11 @@ export interface SubmitBidFormProps {
 export interface MarkAsMissedFormProps {
     tenderId: number;
     tenderDetails: TenderDetails;
-    mode: 'missed' | 'edit';
+    mode: "missed" | "edit";
     existingData?: BidSubmission;
 }
 
-export type TenderStage = 'phy-doc' | 'rfq' | 'emd' | 'checklist' | 'costing-sheet' | 'costing-approval' | 'bid-submission';
+export type TenderStage = "phy-doc" | "rfq" | "emd" | "checklist" | "costing-sheet" | "costing-approval" | "bid-submission";
 
 export interface GlobalMissedFormProps {
     tenderId: number;

@@ -1,20 +1,20 @@
-import type { DbInstance } from '@db';
-import { users } from '@db/schemas/auth/users.schema';
-import { teams } from '@db/schemas/master/teams.schema';
-import { organizations } from '@db/schemas/master/organizations.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { locations } from '@db/schemas/master/locations.schema';
-import { websites } from '@db/schemas/master/websites.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { tenderInformation } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { tenderClients } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { tenderTechnicalDocuments } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { tenderFinancialDocuments } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { industries } from '@db/schemas/master/industries.schema';
-import { itemHeadings } from '@db/schemas/master/item-headings.schema';
-import { sql } from 'drizzle-orm';
-import * as argon2 from 'argon2';
+import type { DbInstance } from "@db";
+import { users } from "@db/schemas/auth/users.schema";
+import { teams } from "@db/schemas/master/teams.schema";
+import { organizations } from "@db/schemas/master/organizations.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { locations } from "@db/schemas/master/locations.schema";
+import { websites } from "@db/schemas/master/websites.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { tenderInformation } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { tenderClients } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { tenderTechnicalDocuments } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { tenderFinancialDocuments } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { industries } from "@db/schemas/master/industries.schema";
+import { itemHeadings } from "@db/schemas/master/item-headings.schema";
+import { sql } from "drizzle-orm";
+import * as argon2 from "argon2";
 
 // Use timestamps to ensure unique names across test runs
 // This prevents duplicate key violations if cleanup doesn't fully complete
@@ -35,22 +35,18 @@ function getUniqueName(prefix: string, counter: number): string {
 /**
  * Retry a database operation on deadlock errors
  */
-async function retryOnDeadlock<T>(
-    operation: () => Promise<T>,
-    maxRetries: number = 3,
-    delayMs: number = 100
-): Promise<T> {
+async function retryOnDeadlock<T>(operation: () => Promise<T>, maxRetries: number = 3, delayMs: number = 100): Promise<T> {
     let lastError: any;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             return await operation();
         } catch (error: any) {
             const errorCode = error?.code || error?.cause?.code;
-            const errorMsg = error?.message || '';
-            const causeMsg = error?.cause?.message || '';
+            const errorMsg = error?.message || "";
+            const causeMsg = error?.cause?.message || "";
             const fullMessage = `${errorMsg} ${causeMsg}`.toLowerCase();
 
-            const isDeadlock = errorCode === '40P01' || fullMessage.includes('deadlock');
+            const isDeadlock = errorCode === "40P01" || fullMessage.includes("deadlock");
 
             if (isDeadlock && attempt < maxRetries) {
                 // Wait with exponential backoff before retrying
@@ -68,14 +64,11 @@ async function retryOnDeadlock<T>(
 /**
  * Create a test user
  */
-export async function createTestUser(
-    db: DbInstance,
-    overrides?: Partial<typeof users.$inferInsert>
-): Promise<typeof users.$inferSelect> {
+export async function createTestUser(db: DbInstance, overrides?: Partial<typeof users.$inferInsert>): Promise<typeof users.$inferSelect> {
     userCounter++;
-    const hashedPassword = await argon2.hash('TestPassword123!');
+    const hashedPassword = await argon2.hash("TestPassword123!");
 
-    const uniqueSuffix = getUniqueName('user', userCounter);
+    const uniqueSuffix = getUniqueName("user", userCounter);
     const [user] = await db
         .insert(users)
         .values({
@@ -94,13 +87,10 @@ export async function createTestUser(
 /**
  * Create a test team
  */
-export async function createTestTeam(
-    db: DbInstance,
-    overrides?: Partial<typeof teams.$inferInsert>
-): Promise<typeof teams.$inferSelect> {
+export async function createTestTeam(db: DbInstance, overrides?: Partial<typeof teams.$inferInsert>): Promise<typeof teams.$inferSelect> {
     teamCounter++;
 
-    const uniqueName = overrides?.name || getUniqueName('team', teamCounter);
+    const uniqueName = overrides?.name || getUniqueName("team", teamCounter);
     const [team] = await db
         .insert(teams)
         .values({
@@ -115,10 +105,7 @@ export async function createTestTeam(
 /**
  * Create a test industry (required for organizations)
  */
-export async function createTestIndustry(
-    db: DbInstance,
-    overrides?: Partial<typeof industries.$inferInsert>
-): Promise<typeof industries.$inferSelect> {
+export async function createTestIndustry(db: DbInstance, overrides?: Partial<typeof industries.$inferInsert>): Promise<typeof industries.$inferSelect> {
     const [industry] = await db
         .insert(industries)
         .values({
@@ -134,10 +121,7 @@ export async function createTestIndustry(
 /**
  * Create a test organization
  */
-export async function createTestOrganization(
-    db: DbInstance,
-    overrides?: Partial<typeof organizations.$inferInsert>
-): Promise<typeof organizations.$inferSelect> {
+export async function createTestOrganization(db: DbInstance, overrides?: Partial<typeof organizations.$inferInsert>): Promise<typeof organizations.$inferSelect> {
     orgCounter++;
 
     // Create industry if not provided
@@ -164,10 +148,7 @@ export async function createTestOrganization(
 /**
  * Create a test item heading (required for items)
  */
-export async function createTestItemHeading(
-    db: DbInstance,
-    overrides?: Partial<typeof itemHeadings.$inferInsert>
-): Promise<typeof itemHeadings.$inferSelect> {
+export async function createTestItemHeading(db: DbInstance, overrides?: Partial<typeof itemHeadings.$inferInsert>): Promise<typeof itemHeadings.$inferSelect> {
     // Create team if not provided
     let teamId = overrides?.teamId;
     if (!teamId) {
@@ -175,7 +156,7 @@ export async function createTestItemHeading(
         teamId = team.id;
     }
 
-    const uniqueName = overrides?.name || getUniqueName('heading', Date.now());
+    const uniqueName = overrides?.name || getUniqueName("heading", Date.now());
     return await retryOnDeadlock(async () => {
         const [heading] = await db
             .insert(itemHeadings)
@@ -193,10 +174,7 @@ export async function createTestItemHeading(
 /**
  * Create a test item
  */
-export async function createTestItem(
-    db: DbInstance,
-    overrides?: Partial<typeof items.$inferInsert>
-): Promise<typeof items.$inferSelect> {
+export async function createTestItem(db: DbInstance, overrides?: Partial<typeof items.$inferInsert>): Promise<typeof items.$inferSelect> {
     itemCounter++;
 
     // Create team if not provided
@@ -236,28 +214,28 @@ export async function createTestItem(
 export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
     // Map of status ID to status name
     const requiredStatuses: Array<{ id: number; name: string; tenderCategory?: string }> = [
-        { id: 0, name: 'Default Status', tenderCategory: 'prep' },
-        { id: 1, name: 'Initial Status', tenderCategory: 'prep' },
-        { id: 2, name: 'Tender Info filled', tenderCategory: 'prep' },
-        { id: 3, name: 'Tender Info approved', tenderCategory: 'prep' },
-        { id: 4, name: 'RFQ Sent', tenderCategory: 'prep' },
-        { id: 5, name: 'EMD Requested', tenderCategory: 'prep' },
-        { id: 6, name: 'Price Bid ready', tenderCategory: 'prep' },
-        { id: 7, name: 'Price Bid Approved', tenderCategory: 'prep' },
-        { id: 8, name: 'Missed', tenderCategory: 'prep' },
-        { id: 17, name: 'Bid Submitted', tenderCategory: 'prep' },
-        { id: 19, name: 'TQ Received', tenderCategory: 'prep' },
-        { id: 20, name: 'TQ replied', tenderCategory: 'prep' },
-        { id: 22, name: 'Disqualified (reason)', tenderCategory: 'prep' },
-        { id: 23, name: 'RA scheduled', tenderCategory: 'prep' },
-        { id: 24, name: 'Lost (Price Bid result to be uploaded)', tenderCategory: 'prep' },
-        { id: 25, name: 'Won (PO awaited)', tenderCategory: 'prep' },
-        { id: 41, name: 'H1 Elimination', tenderCategory: 'prep' },
-        { id: 29, name: 'Tender Info sheet Incomplete', tenderCategory: 'prep' },
-        { id: 30, name: 'Physical Docs Submitted', tenderCategory: 'prep' },
-        { id: 37, name: 'Qualified', tenderCategory: 'prep' },
-        { id: 38, name: 'Not qualified', tenderCategory: 'prep' },
-        { id: 39, name: 'Disqualified, TQ missed', tenderCategory: 'prep' },
+        { id: 0, name: "Default Status", tenderCategory: "prep" },
+        { id: 1, name: "Initial Status", tenderCategory: "prep" },
+        { id: 2, name: "Tender Info filled", tenderCategory: "prep" },
+        { id: 3, name: "Tender Info approved", tenderCategory: "prep" },
+        { id: 4, name: "RFQ Sent", tenderCategory: "prep" },
+        { id: 5, name: "EMD Requested", tenderCategory: "prep" },
+        { id: 6, name: "Price Bid ready", tenderCategory: "prep" },
+        { id: 7, name: "Price Bid Approved", tenderCategory: "prep" },
+        { id: 8, name: "Missed", tenderCategory: "prep" },
+        { id: 17, name: "Bid Submitted", tenderCategory: "prep" },
+        { id: 19, name: "TQ Received", tenderCategory: "prep" },
+        { id: 20, name: "TQ replied", tenderCategory: "prep" },
+        { id: 22, name: "Disqualified (reason)", tenderCategory: "prep" },
+        { id: 23, name: "RA scheduled", tenderCategory: "prep" },
+        { id: 24, name: "Lost (Price Bid result to be uploaded)", tenderCategory: "prep" },
+        { id: 25, name: "Won (PO awaited)", tenderCategory: "prep" },
+        { id: 41, name: "H1 Elimination", tenderCategory: "prep" },
+        { id: 29, name: "Tender Info sheet Incomplete", tenderCategory: "prep" },
+        { id: 30, name: "Physical Docs Submitted", tenderCategory: "prep" },
+        { id: 37, name: "Qualified", tenderCategory: "prep" },
+        { id: 38, name: "Not qualified", tenderCategory: "prep" },
+        { id: 39, name: "Disqualified, TQ missed", tenderCategory: "prep" },
     ];
 
     // Insert statuses with specific IDs using raw SQL
@@ -273,19 +251,19 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
         if (existing.length > 0) {
             // Update existing status if name or category differs
             try {
-                if (existing[0].name !== statusData.name || existing[0].tenderCategory !== (statusData.tenderCategory || 'prep')) {
+                if (existing[0].name !== statusData.name || existing[0].tenderCategory !== (statusData.tenderCategory || "prep")) {
                     await db
                         .update(statuses)
                         .set({
                             name: statusData.name,
-                            tenderCategory: statusData.tenderCategory || 'prep',
+                            tenderCategory: statusData.tenderCategory || "prep",
                             updatedAt: new Date(),
                         })
                         .where(sql`${statuses.id} = ${statusData.id}`);
                 }
             } catch (error: any) {
                 // If update fails due to unique constraint on name, skip
-                if (error?.code !== '23505') {
+                if (error?.code !== "23505") {
                     throw error;
                 }
             }
@@ -293,7 +271,7 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
             // Insert new status with specific ID using raw SQL
             // Escape single quotes in name for SQL
             const escapedName = statusData.name.replace(/'/g, "''");
-            const category = statusData.tenderCategory || 'prep';
+            const category = statusData.tenderCategory || "prep";
 
             try {
                 // For status ID 0, we can't use sequence manipulation (sequences start at 1)
@@ -301,10 +279,12 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
                 // For ID > 1, set sequence to id - 1
                 if (statusData.id === 0) {
                     // Insert ID 0 directly without sequence manipulation
-                    await db.execute(sql.raw(`
+                    await db.execute(
+                        sql.raw(`
                         INSERT INTO statuses (id, name, tender_category, status, created_at, updated_at)
                         VALUES (0, '${escapedName}', '${category}', true, NOW(), NOW())
-                    `));
+                    `)
+                    );
                 } else {
                     // For IDs >= 1, set sequence appropriately
                     // Set sequence to max(1, id - 1) to ensure it's valid (sequences must be >= 1)
@@ -312,14 +292,16 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
                     await db.execute(sql.raw(`SELECT setval('statuses_id_seq', ${sequenceValue}, false)`));
 
                     // Insert using raw SQL with specific ID
-                    await db.execute(sql.raw(`
+                    await db.execute(
+                        sql.raw(`
                         INSERT INTO statuses (id, name, tender_category, status, created_at, updated_at)
                         VALUES (${statusData.id}, '${escapedName}', '${category}', true, NOW(), NOW())
-                    `));
+                    `)
+                    );
                 }
             } catch (error: any) {
                 // If insert fails due to unique constraint on name, try to update existing status
-                if (error?.code === '23505') {
+                if (error?.code === "23505") {
                     // Status with this name exists but different ID - find and update it
                     const existingByName = await db
                         .select()
@@ -331,7 +313,7 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
                         await db
                             .update(statuses)
                             .set({
-                                tenderCategory: statusData.tenderCategory || 'prep',
+                                tenderCategory: statusData.tenderCategory || "prep",
                                 updatedAt: new Date(),
                             })
                             .where(sql`${statuses.id} = ${existingByName[0].id}`);
@@ -356,18 +338,15 @@ export async function seedRequiredStatuses(db: DbInstance): Promise<void> {
 /**
  * Create a test status
  */
-export async function createTestStatus(
-    db: DbInstance,
-    overrides?: Partial<typeof statuses.$inferInsert>
-): Promise<typeof statuses.$inferSelect> {
+export async function createTestStatus(db: DbInstance, overrides?: Partial<typeof statuses.$inferInsert>): Promise<typeof statuses.$inferSelect> {
     statusCounter++;
 
-    const uniqueName = overrides?.name || getUniqueName('status', statusCounter);
+    const uniqueName = overrides?.name || getUniqueName("status", statusCounter);
     const [status] = await db
         .insert(statuses)
         .values({
             name: uniqueName,
-            tenderCategory: 'prep',
+            tenderCategory: "prep",
             status: true,
             ...overrides,
         })
@@ -379,17 +358,14 @@ export async function createTestStatus(
 /**
  * Create a test location
  */
-export async function createTestLocation(
-    db: DbInstance,
-    overrides?: Partial<typeof locations.$inferInsert>
-): Promise<typeof locations.$inferSelect> {
+export async function createTestLocation(db: DbInstance, overrides?: Partial<typeof locations.$inferInsert>): Promise<typeof locations.$inferSelect> {
     locationCounter++;
 
     const [location] = await db
         .insert(locations)
         .values({
             name: `Test Location ${locationCounter}`,
-            state: 'Test State',
+            state: "Test State",
             status: true,
             ...overrides,
         })
@@ -401,10 +377,7 @@ export async function createTestLocation(
 /**
  * Create a test website
  */
-export async function createTestWebsite(
-    db: DbInstance,
-    overrides?: Partial<typeof websites.$inferInsert>
-): Promise<typeof websites.$inferSelect> {
+export async function createTestWebsite(db: DbInstance, overrides?: Partial<typeof websites.$inferInsert>): Promise<typeof websites.$inferSelect> {
     websiteCounter++;
 
     const [website] = await db
@@ -423,10 +396,7 @@ export async function createTestWebsite(
 /**
  * Create a test tender
  */
-export async function createTestTender(
-    db: DbInstance,
-    overrides?: Partial<typeof tenderInfos.$inferInsert>
-): Promise<typeof tenderInfos.$inferSelect> {
+export async function createTestTender(db: DbInstance, overrides?: Partial<typeof tenderInfos.$inferInsert>): Promise<typeof tenderInfos.$inferSelect> {
     tenderCounter++;
 
     // Create required dependencies if not provided
@@ -456,10 +426,7 @@ export async function createTestTender(
             statusId = 1;
         } else {
             // Status 1 doesn't exist, get first available status or create one
-            const firstStatus = await db
-                .select()
-                .from(statuses)
-                .limit(1);
+            const firstStatus = await db.select().from(statuses).limit(1);
 
             if (firstStatus.length > 0) {
                 statusId = firstStatus[0].id;
@@ -485,9 +452,9 @@ export async function createTestTender(
             tenderNo: `TENDER-${tenderCounter}-${Date.now()}`,
             tenderName: `Test Tender ${tenderCounter}`,
             item: itemId,
-            gstValues: '0.00',
-            tenderFees: '0.00',
-            emd: '0.00',
+            gstValues: "0.00",
+            tenderFees: "0.00",
+            emd: "0.00",
             teamMember: teamMemberId,
             dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
             status: statusId,
@@ -512,7 +479,7 @@ export async function createTestTenderInfoSheet(
         .insert(tenderInformation)
         .values({
             tenderId,
-            teRecommendation: 'YES',
+            teRecommendation: "YES",
             ...overrides,
         })
         .returning();
@@ -532,11 +499,11 @@ export async function createTestTenderClients(
         clientMobile?: string;
         clientEmail?: string;
     }>
-): Promise<typeof tenderClients.$inferSelect[]> {
+): Promise<(typeof tenderClients.$inferSelect)[]> {
     const inserted = await db
         .insert(tenderClients)
         .values(
-            clients.map((client) => ({
+            clients.map(client => ({
                 tenderId,
                 ...client,
             }))
@@ -549,15 +516,11 @@ export async function createTestTenderClients(
 /**
  * Create test technical documents
  */
-export async function createTestTechnicalDocuments(
-    db: DbInstance,
-    tenderId: number,
-    documentNames: string[]
-): Promise<typeof tenderTechnicalDocuments.$inferSelect[]> {
+export async function createTestTechnicalDocuments(db: DbInstance, tenderId: number, documentNames: string[]): Promise<(typeof tenderTechnicalDocuments.$inferSelect)[]> {
     const inserted = await db
         .insert(tenderTechnicalDocuments)
         .values(
-            documentNames.map((name) => ({
+            documentNames.map(name => ({
                 tenderId,
                 documentName: name,
             }))
@@ -570,15 +533,11 @@ export async function createTestTechnicalDocuments(
 /**
  * Create test financial documents
  */
-export async function createTestFinancialDocuments(
-    db: DbInstance,
-    tenderId: number,
-    documentNames: string[]
-): Promise<typeof tenderFinancialDocuments.$inferSelect[]> {
+export async function createTestFinancialDocuments(db: DbInstance, tenderId: number, documentNames: string[]): Promise<(typeof tenderFinancialDocuments.$inferSelect)[]> {
     const inserted = await db
         .insert(tenderFinancialDocuments)
         .values(
-            documentNames.map((name) => ({
+            documentNames.map(name => ({
                 tenderId,
                 documentName: name,
             }))
@@ -598,19 +557,19 @@ async function safeDelete(db: DbInstance, tableName: string): Promise<void> {
     } catch (error: any) {
         // Collect error information from all possible locations
         const errorCode = error?.code || error?.cause?.code;
-        const errorMsg = error?.message || '';
-        const causeMsg = error?.cause?.message || '';
-        const errorStr = error?.toString() || '';
+        const errorMsg = error?.message || "";
+        const causeMsg = error?.cause?.message || "";
+        const errorStr = error?.toString() || "";
         const fullMessage = `${errorMsg} ${causeMsg} ${errorStr}`.toLowerCase();
 
         // PostgreSQL error code 42P01 = undefined_table
         // Check for various "table does not exist" error patterns
         const isMissingTableError =
-            errorCode === '42P01' ||
-            fullMessage.includes('does not exist') ||
-            (fullMessage.includes('relation') && fullMessage.includes('does not exist')) ||
-            fullMessage.includes('no such table') ||
-            fullMessage.includes('undefined table');
+            errorCode === "42P01" ||
+            fullMessage.includes("does not exist") ||
+            (fullMessage.includes("relation") && fullMessage.includes("does not exist")) ||
+            fullMessage.includes("no such table") ||
+            fullMessage.includes("undefined table");
 
         // Only ignore missing table errors - all other errors (including foreign key violations) should be thrown
         // Foreign key violations indicate deletion order issues that need to be fixed
@@ -631,17 +590,17 @@ async function safeTruncate(db: DbInstance, tableName: string): Promise<void> {
     } catch (error: any) {
         // Collect error information from all possible locations
         const errorCode = error?.code || error?.cause?.code;
-        const errorMsg = error?.message || '';
-        const causeMsg = error?.cause?.message || '';
-        const errorStr = error?.toString() || '';
+        const errorMsg = error?.message || "";
+        const causeMsg = error?.cause?.message || "";
+        const errorStr = error?.toString() || "";
         const fullMessage = `${errorMsg} ${causeMsg} ${errorStr}`.toLowerCase();
 
         const isMissingTableError =
-            errorCode === '42P01' ||
-            fullMessage.includes('does not exist') ||
-            (fullMessage.includes('relation') && fullMessage.includes('does not exist')) ||
-            fullMessage.includes('no such table') ||
-            fullMessage.includes('undefined table');
+            errorCode === "42P01" ||
+            fullMessage.includes("does not exist") ||
+            (fullMessage.includes("relation") && fullMessage.includes("does not exist")) ||
+            fullMessage.includes("no such table") ||
+            fullMessage.includes("undefined table");
 
         if (!isMissingTableError) {
             throw error;
@@ -671,14 +630,11 @@ export async function cleanupTestData(db: DbInstance): Promise<void> {
         } catch (error: any) {
             // Check if this is a foreign key violation - if so, try again
             const errorCode = error?.code || error?.cause?.code;
-            const errorMsg = error?.message || '';
-            const causeMsg = error?.cause?.message || '';
+            const errorMsg = error?.message || "";
+            const causeMsg = error?.cause?.message || "";
             const fullMessage = `${errorMsg} ${causeMsg}`.toLowerCase();
 
-            const isForeignKeyError =
-                errorCode === '23503' ||
-                fullMessage.includes('violates foreign key') ||
-                fullMessage.includes('foreign key constraint');
+            const isForeignKeyError = errorCode === "23503" || fullMessage.includes("violates foreign key") || fullMessage.includes("foreign key constraint");
 
             // If it's a foreign key error and we have more passes, continue
             if (isForeignKeyError && pass < maxPasses) {
@@ -708,8 +664,9 @@ export async function cleanupTestData(db: DbInstance): Promise<void> {
             const errorCode = error?.code || error?.cause?.code;
             if (truncatePass === 3) {
                 // On final pass, log but don't throw - we've done our best
-                if (errorCode !== '42P01') { // Don't log missing table errors
-                    console.warn('Final cleanup with TRUNCATE failed after 3 passes:', error.message || error);
+                if (errorCode !== "42P01") {
+                    // Don't log missing table errors
+                    console.warn("Final cleanup with TRUNCATE failed after 3 passes:", error.message || error);
                 }
             } else {
                 // Wait before retrying
@@ -731,7 +688,7 @@ async function cleanupTestDataInternal(db: DbInstance): Promise<void> {
         } catch (error: any) {
             // Only ignore missing table errors - let foreign key errors propagate for retry
             const errorCode = error?.code || error?.cause?.code;
-            if (errorCode === '42P01') {
+            if (errorCode === "42P01") {
                 // Missing table - ignore
                 return;
             }
@@ -747,7 +704,7 @@ async function cleanupTestDataInternal(db: DbInstance): Promise<void> {
         } catch (error: any) {
             // Only ignore missing table errors
             const errorCode = error?.code || error?.cause?.code;
-            if (errorCode === '42P01') {
+            if (errorCode === "42P01") {
                 return;
             }
             // For other errors (like deadlocks), fall back to DELETE
@@ -755,7 +712,7 @@ async function cleanupTestDataInternal(db: DbInstance): Promise<void> {
                 await safeDelete(db, tableName);
             } catch (deleteError: any) {
                 const deleteErrorCode = deleteError?.code || deleteError?.cause?.code;
-                if (deleteErrorCode !== '42P01') {
+                if (deleteErrorCode !== "42P01") {
                     throw deleteError;
                 }
             }
@@ -764,72 +721,72 @@ async function cleanupTestDataInternal(db: DbInstance): Promise<void> {
 
     // Level 1: Tables with no dependencies (leaf nodes)
     // RFQ response items (depends on rfq_responses and rfq_items)
-    await deleteSafely('rfq_response_items');
-    await deleteSafely('rfq_response_documents');
+    await deleteSafely("rfq_response_items");
+    await deleteSafely("rfq_response_documents");
 
     // Level 2: Tables that depend on Level 1
     // RFQ responses (depends on rfqs and vendors)
-    await deleteSafely('rfq_responses');
+    await deleteSafely("rfq_responses");
 
     // Physical docs persons (depends on physical_docs)
-    await deleteSafely('physical_docs_persons');
+    await deleteSafely("physical_docs_persons");
 
     // Tender results (depends on tender_infos and reverse_auctions)
-    await deleteSafely('tender_results');
+    await deleteSafely("tender_results");
 
     // Level 3: Tables that depend on Level 2
     // RFQ items and documents (depends on rfqs)
-    await deleteSafely('rfq_items');
-    await deleteSafely('rfq_documents');
+    await deleteSafely("rfq_items");
+    await deleteSafely("rfq_documents");
 
     // Physical docs (depends on tender_infos)
-    await deleteSafely('physical_docs');
+    await deleteSafely("physical_docs");
 
     // Reverse auctions (depends on tender_infos)
-    await deleteSafely('reverse_auctions');
+    await deleteSafely("reverse_auctions");
 
     // Workflow timer events (depends on wf_step_instances)
-    await deleteSafely('wf_timer_events');
+    await deleteSafely("wf_timer_events");
 
     // Level 4: Tables that depend on Level 3
     // RFQs (depends on tender_infos)
-    await deleteSafely('rfqs');
+    await deleteSafely("rfqs");
 
     // Workflow step instances (depends on wf_instances and users)
-    await deleteSafely('wf_step_instances');
+    await deleteSafely("wf_step_instances");
 
     // Level 5: Payment instrument details (depend on payment_instruments)
-    await deleteSafely('instrument_status_history');
-    await deleteSafely('instrument_bg_details');
-    await deleteSafely('instrument_cheque_details');
-    await deleteSafely('instrument_dd_details');
-    await deleteSafely('instrument_fdr_details');
-    await deleteSafely('instrument_transfer_details');
+    await deleteSafely("instrument_status_history");
+    await deleteSafely("instrument_bg_details");
+    await deleteSafely("instrument_cheque_details");
+    await deleteSafely("instrument_dd_details");
+    await deleteSafely("instrument_fdr_details");
+    await deleteSafely("instrument_transfer_details");
 
     // Level 6: Payment instruments (depends on payment_requests)
-    await deleteSafely('payment_instruments');
+    await deleteSafely("payment_instruments");
 
     // Level 7: Payment requests (depends on tender_infos)
-    await deleteSafely('payment_requests');
+    await deleteSafely("payment_requests");
 
     // Level 8: Tender-related tables (depend on tender_infos)
     // IMPORTANT: Delete tender_status_history FIRST as it references statuses
     // This must be deleted before statuses to avoid foreign key violations
-    await deleteSafely('tender_status_history');
-    await deleteSafely('tender_financial_documents');
-    await deleteSafely('tender_technical_documents');
-    await deleteSafely('tender_clients');
-    await deleteSafely('tender_information');
-    await deleteSafely('tender_incomplete_fields');
-    await deleteSafely('tender_queries');
-    await deleteSafely('tender_document_checklists');
-    await deleteSafely('bid_submissions');
+    await deleteSafely("tender_status_history");
+    await deleteSafely("tender_financial_documents");
+    await deleteSafely("tender_technical_documents");
+    await deleteSafely("tender_clients");
+    await deleteSafely("tender_information");
+    await deleteSafely("tender_incomplete_fields");
+    await deleteSafely("tender_queries");
+    await deleteSafely("tender_document_checklists");
+    await deleteSafely("bid_submissions");
 
     // Level 9: Tender infos (depends on teams, organizations, items, users, statuses, locations, websites)
-    await deleteSafely('tender_infos');
+    await deleteSafely("tender_infos");
 
     // Level 10: Projects (depends on organizations, items, locations)
-    await deleteSafely('projects');
+    await deleteSafely("projects");
 
     // Level 11: Items (depends on item_headings and teams)
     // NOTE: Master data - items are preserved, only test-created items should be cleaned
@@ -838,56 +795,56 @@ async function cleanupTestDataInternal(db: DbInstance): Promise<void> {
     // Level 12: Item headings deletion moved to Level 23 to ensure items are deleted first
 
     // Level 13: Vendor files (depends on vendors)
-    await deleteSafely('vendor_files');
+    await deleteSafely("vendor_files");
 
     // Level 14: Vendors (depends on vendor_organizations)
-    await deleteSafely('vendors');
+    await deleteSafely("vendors");
 
     // Level 15: Vendor-related tables (depend on vendor_organizations)
-    await deleteSafely('vendor_gsts');
-    await deleteSafely('vendor_accs');
+    await deleteSafely("vendor_gsts");
+    await deleteSafely("vendor_accs");
 
     // Level 16: Company documents (depends on companies)
-    await deleteSafely('company_documents');
+    await deleteSafely("company_documents");
 
     // Level 17: Workflow instances (depends on wf_templates)
-    await deleteSafely('wf_instances');
+    await deleteSafely("wf_instances");
 
     // Level 18: Employee imprests (depends on users and teams)
-    await deleteSafely('employee_imprests');
+    await deleteSafely("employee_imprests");
 
     // Level 19: Couriers (depends on users)
-    await deleteSafely('couriers');
+    await deleteSafely("couriers");
 
     // Level 20: User-related tables (depend on users)
-    await deleteSafely('user_profiles');
-    await deleteSafely('user_permissions');
-    await deleteSafely('oauth_accounts');
-    await deleteSafely('follow_ups');
+    await deleteSafely("user_profiles");
+    await deleteSafely("user_permissions");
+    await deleteSafely("oauth_accounts");
+    await deleteSafely("follow_ups");
 
     // Level 21: Workflow templates and config (depends on users and teams)
-    await deleteSafely('wf_templates');
-    await deleteSafely('wf_working_hours_config');
+    await deleteSafely("wf_templates");
+    await deleteSafely("wf_working_hours_config");
 
     // Level 22: Master data tables
     // IMPORTANT: Master data tables are preserved and NOT deleted
     // Only delete tender_status_history again as a safeguard
-    await deleteSafely('tender_status_history');
+    await deleteSafely("tender_status_history");
     // Master data preserved: websites, locations, statuses, organizations, industries
-    await deleteSafely('vendor_organizations');
-    await deleteSafely('companies');
-    await deleteSafely('designations');
-    await deleteSafely('client_directory');
+    await deleteSafely("vendor_organizations");
+    await deleteSafely("companies");
+    await deleteSafely("designations");
+    await deleteSafely("client_directory");
 
     // Level 23: Teams and related master data
     // NOTE: Master data preserved - teams, items, item_headings are NOT deleted
     // Only clean up test-created data that references master data
-    await deleteSafely('tender_infos'); // Must be deleted (test data)
+    await deleteSafely("tender_infos"); // Must be deleted (test data)
     // Master data preserved: items, item_headings, teams
-    await deleteSafely('user_profiles'); // References teams via primary_team_id
-    await deleteSafely('employee_imprests'); // References teams
-    await deleteSafely('wf_templates'); // References teams
-    await deleteSafely('wf_working_hours_config'); // References teams
+    await deleteSafely("user_profiles"); // References teams via primary_team_id
+    await deleteSafely("employee_imprests"); // References teams
+    await deleteSafely("wf_templates"); // References teams
+    await deleteSafely("wf_working_hours_config"); // References teams
 
     // Level 24: Final safeguard deletions (don't use TRUNCATE here - that's in finalCleanupWithTruncate)
     // NOTE: Master data preserved - teams and users are NOT deleted
@@ -905,12 +862,12 @@ async function finalCleanupWithTruncate(db: DbInstance): Promise<void> {
     // Order matters - delete dependent tables first
     // NOTE: Master data tables (statuses, teams, items, item_headings, organizations, locations, websites, industries, users) are preserved
     const criticalTables = [
-        'tender_status_history',
-        'tender_infos',
-        'user_profiles',
-        'employee_imprests',
-        'wf_templates',
-        'wf_working_hours_config',
+        "tender_status_history",
+        "tender_infos",
+        "user_profiles",
+        "employee_imprests",
+        "wf_templates",
+        "wf_working_hours_config",
         // Master data preserved: items, item_headings, organizations, statuses, locations, websites, industries, teams, users
     ];
 
@@ -923,14 +880,14 @@ async function finalCleanupWithTruncate(db: DbInstance): Promise<void> {
                 await safeTruncate(db, tableName);
             } catch (error: any) {
                 const errorCode = error?.code || error?.cause?.code;
-                const errorMsg = error?.message || '';
-                const causeMsg = error?.cause?.message || '';
+                const errorMsg = error?.message || "";
+                const causeMsg = error?.cause?.message || "";
                 const fullMessage = `${errorMsg} ${causeMsg}`.toLowerCase();
 
                 // If deadlock or foreign key error, fall back to DELETE
-                const isDeadlock = errorCode === '40P01' || fullMessage.includes('deadlock');
-                const isForeignKeyError = errorCode === '23503' || fullMessage.includes('foreign key');
-                const isMissingTable = errorCode === '42P01';
+                const isDeadlock = errorCode === "40P01" || fullMessage.includes("deadlock");
+                const isForeignKeyError = errorCode === "23503" || fullMessage.includes("foreign key");
+                const isMissingTable = errorCode === "42P01";
 
                 if (isMissingTable) {
                     // Table doesn't exist - that's fine, continue
@@ -948,7 +905,7 @@ async function finalCleanupWithTruncate(db: DbInstance): Promise<void> {
                             await safeDelete(db, tableName);
                         } catch (deleteError: any) {
                             const deleteErrorCode = deleteError?.code || deleteError?.cause?.code;
-                            if (deleteErrorCode !== '42P01') {
+                            if (deleteErrorCode !== "42P01") {
                                 console.warn(`Failed to cleanup ${tableName} after deadlock on pass ${pass}:`, deleteError.message || deleteError);
                             }
                         }
@@ -960,7 +917,7 @@ async function finalCleanupWithTruncate(db: DbInstance): Promise<void> {
                     } catch (deleteError: any) {
                         // Ignore missing table errors
                         const deleteErrorCode = deleteError?.code || deleteError?.cause?.code;
-                        if (deleteErrorCode !== '42P01' && pass === 2) {
+                        if (deleteErrorCode !== "42P01" && pass === 2) {
                             // Only log on final pass
                             console.warn(`Failed to cleanup ${tableName} on pass ${pass}:`, deleteError.message || deleteError);
                         }
@@ -971,7 +928,7 @@ async function finalCleanupWithTruncate(db: DbInstance): Promise<void> {
                         await safeDelete(db, tableName);
                     } catch (deleteError: any) {
                         const deleteErrorCode = deleteError?.code || deleteError?.cause?.code;
-                        if (deleteErrorCode !== '42P01' && pass === 2) {
+                        if (deleteErrorCode !== "42P01" && pass === 2) {
                             // Only log on final pass
                             console.warn(`Failed to cleanup ${tableName} with DELETE on pass ${pass}:`, deleteError.message || deleteError);
                         }

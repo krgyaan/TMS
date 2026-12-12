@@ -1,16 +1,6 @@
-import { 
-    pgTable, 
-    bigint, 
-    varchar, 
-    text, 
-    integer, 
-    timestamp,
-    boolean,
-    jsonb,
-    pgEnum
-} from "drizzle-orm/pg-core";
+import { pgTable, bigint, varchar, text, integer, timestamp, boolean, jsonb, pgEnum } from "drizzle-orm/pg-core";
 
-export const recentFollowUpEnum = pgEnum('recent_follow_up_type', ['visit', 'whatsapp', 'letter', 'mail', 'call']);
+export const recentFollowUpEnum = pgEnum("recent_follow_up_type", ["visit", "whatsapp", "letter", "mail", "call"]);
 
 export const leads = pgTable("leads", {
     id: bigint("id", { mode: "number" }).primaryKey(),
@@ -52,9 +42,9 @@ export const leads = pgTable("leads", {
     lastWhatsappSentAt: timestamp("last_whatsapp_sent_at", { withTimezone: true }),
     leadPriority: varchar("lead_priority", { length: 50 }),
     recentFollowUp: recentFollowUpEnum("recent_follow_up"),
-    isDeleted: boolean("is_deleted").default(false).notNull(),   // ← NEW
-    deleteReason: text("delete_reason"),                          // ← NEW
-    deletedAt: timestamp("deleted_at", { withTimezone: true }),   // ← NEW
+    isDeleted: boolean("is_deleted").default(false).notNull(), // ← NEW
+    deleteReason: text("delete_reason"), // ← NEW
+    deletedAt: timestamp("deleted_at", { withTimezone: true }), // ← NEW
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

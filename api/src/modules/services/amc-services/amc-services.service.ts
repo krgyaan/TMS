@@ -3,13 +3,7 @@ import { eq, and, asc, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import {
-    amcs,
-    amcSites,
-    amcContacts,
-    amcServices,
-    projects,
-} from "@/db/schemas";
+import { amcs, amcSites, amcContacts, amcServices, projects } from "@/db/schemas";
 
 const CONTACT_SOURCE = {
     site: "site_contacts",
@@ -23,27 +17,19 @@ export class AmcServicesService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async list(amcId?: number, siteId?: number) {
-        const conditions: (SQL<unknown>)[] = [];
+        const conditions: SQL<unknown>[] = [];
         if (amcId) conditions.push(eq(amcServices.amcId, amcId));
         if (siteId) conditions.push(eq(amcServices.amcSiteId, siteId));
 
         const where = conditions.length ? and(...conditions) : undefined;
 
-        const rows = await this.db
-            .select()
-            .from(amcServices)
-            .where(where)
-            .orderBy(asc(amcServices.serviceDueDate));
+        const rows = await this.db.select().from(amcServices).where(where).orderBy(asc(amcServices.serviceDueDate));
 
         return this.enrichAll(rows);
     }
 
     async getById(id: number) {
-        const [row] = await this.db
-            .select()
-            .from(amcServices)
-            .where(eq(amcServices.id, id))
-            .limit(1);
+        const [row] = await this.db.select().from(amcServices).where(eq(amcServices.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`AMC service with ID ${id} not found`);
@@ -67,41 +53,25 @@ export class AmcServicesService {
                 .where(eq(amcServices.id, id));
             await this.advanceNextServiceDue(id);
         } else {
-            await this.db
-                .update(amcServices)
-                .set({ filledReport: path })
-                .where(eq(amcServices.id, id));
+            await this.db.update(amcServices).set({ filledReport: path }).where(eq(amcServices.id, id));
         }
 
         return this.getById(id);
     }
 
     private async advanceNextServiceDue(serviceId: number) {
-        const [service] = await this.db
-            .select({ amcId: amcServices.amcId })
-            .from(amcServices)
-            .where(eq(amcServices.id, serviceId))
-            .limit(1);
+        const [service] = await this.db.select({ amcId: amcServices.amcId }).from(amcServices).where(eq(amcServices.id, serviceId)).limit(1);
 
         if (!service) return;
 
-        const [amc] = await this.db
-            .select({ amcEndDate: amcs.amcEndDate })
-            .from(amcs)
-            .where(eq(amcs.id, service.amcId))
-            .limit(1);
+        const [amc] = await this.db.select({ amcEndDate: amcs.amcEndDate }).from(amcs).where(eq(amcs.id, service.amcId)).limit(1);
 
         if (!amc) return;
 
         const [nextPending] = await this.db
             .select({ serviceDueDate: amcServices.serviceDueDate })
             .from(amcServices)
-            .where(
-                and(
-                    eq(amcServices.amcId, service.amcId),
-                    eq(amcServices.status, "Pending"),
-                ),
-            )
+            .where(and(eq(amcServices.amcId, service.amcId), eq(amcServices.status, "Pending")))
             .orderBy(asc(amcServices.serviceDueDate))
             .limit(1);
 
@@ -119,49 +89,34 @@ export class AmcServicesService {
         const amcIds = [...new Set(rows.map(row => row.amcId))];
         const siteIds = [...new Set(rows.map(row => row.amcSiteId))];
 
-        const amcRows = amcIds.length
-            ? await this.db
-                  .select()
-                  .from(amcs)
-                  .where(inArray(amcs.id, amcIds))
-            : [];
+        const amcRows = amcIds.length ? await this.db.select().from(amcs).where(inArray(amcs.id, amcIds)) : [];
 
-        const siteRows = siteIds.length
-            ? await this.db
-                  .select()
-                  .from(amcSites)
-                  .where(inArray(amcSites.id, siteIds))
-            : [];
+        const siteRows = siteIds.length ? await this.db.select().from(amcSites).where(inArray(amcSites.id, siteIds)) : [];
 
         const engineerRows = amcIds.length
             ? await this.db
                   .select()
                   .from(amcContacts)
-                  .where(
-                      and(
-                          inArray(amcContacts.amcId, amcIds),
-                          eq(amcContacts.source, CONTACT_SOURCE.engineer),
-                      ),
-                  )
+                  .where(and(inArray(amcContacts.amcId, amcIds), eq(amcContacts.source, CONTACT_SOURCE.engineer)))
             : [];
 
         const contactRows = siteIds.length
             ? await this.db
                   .select()
                   .from(amcContacts)
-                  .where(
-                      and(
-                          inArray(amcContacts.amcSiteId, siteIds),
-                          eq(amcContacts.source, CONTACT_SOURCE.site),
-                      ),
-                  )
+                  .where(and(inArray(amcContacts.amcSiteId, siteIds), eq(amcContacts.source, CONTACT_SOURCE.site)))
             : [];
 
         const projectRows = amcRows.length
             ? await this.db
                   .select({ id: projects.id, name: projects.projectName })
                   .from(projects)
-                  .where(inArray(projects.id, amcRows.map(amc => amc.projectId)))
+                  .where(
+                      inArray(
+                          projects.id,
+                          amcRows.map(amc => amc.projectId)
+                      )
+                  )
             : [];
 
         const amcById = new Map<number, (typeof amcRows)[number]>();
@@ -215,11 +170,7 @@ export class AmcServicesService {
     }
 
     private async ensureExists(id: number) {
-        const [row] = await this.db
-            .select({ id: amcServices.id })
-            .from(amcServices)
-            .where(eq(amcServices.id, id))
-            .limit(1);
+        const [row] = await this.db.select({ id: amcServices.id }).from(amcServices).where(eq(amcServices.id, id)).limit(1);
 
         if (!row) {
             throw new NotFoundException(`AMC service with ID ${id} not found`);

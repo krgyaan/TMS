@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
     RaDashboardResponse,
     RaDashboardCounts,
@@ -6,18 +6,18 @@ import type {
     ReverseAuction,
     ScheduleRaDto,
     UploadRaResultDto,
-} from '@/modules/tendering/ras/helpers/reverseAuction.types';
-import { reverseAuctionService } from '@/services/api/reverse-auction.service';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
-import { toast } from 'sonner';
-import { showErrorToast } from '@/utils/errorToast';
+} from "@/modules/tendering/ras/helpers/reverseAuction.types";
+import { reverseAuctionService } from "@/services/api/reverse-auction.service";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
+import { toast } from "sonner";
+import { showErrorToast } from "@/utils/errorToast";
 
 export const reverseAuctionsKey = {
-    all: ['reverse-auctions'] as const,
-    dashboards: () => [...reverseAuctionsKey.all, 'dashboard'] as const,
+    all: ["reverse-auctions"] as const,
+    dashboards: () => [...reverseAuctionsKey.all, "dashboard"] as const,
     dashboard: (filters?: Record<string, unknown>) => [...reverseAuctionsKey.dashboards(), { filters }] as const,
-    counts: () => [...reverseAuctionsKey.all, 'counts'] as const,
-    details: () => [...reverseAuctionsKey.all, 'detail'] as const,
+    counts: () => [...reverseAuctionsKey.all, "counts"] as const,
+    details: () => [...reverseAuctionsKey.all, "detail"] as const,
     detail: (id: number) => [...reverseAuctionsKey.details(), id] as const,
 };
 
@@ -25,7 +25,7 @@ export const reverseAuctionsKey = {
 export const useReverseAuctionDashboard = (
     filters?: RaDashboardListParams,
     pagination?: { page: number; limit: number },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
@@ -51,8 +51,8 @@ export const useReverseAuctionDashboard = (
     return useQuery<RaDashboardResponse>({
         queryKey: reverseAuctionsKey.dashboard(queryKeyFilters as Record<string, unknown>),
         queryFn: () => reverseAuctionService.getDashboard(params),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'counts' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "counts" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -86,7 +86,7 @@ export const useReverseAuction = (id: number) => {
 // Fetch RA by tenderId
 export const useReverseAuctionByTender = (tenderId: number) => {
     return useQuery<ReverseAuction>({
-        queryKey: [...reverseAuctionsKey.details(), 'byTender', tenderId],
+        queryKey: [...reverseAuctionsKey.details(), "byTender", tenderId],
         queryFn: () => reverseAuctionService.getByTenderId(tenderId),
         enabled: !!tenderId,
     });

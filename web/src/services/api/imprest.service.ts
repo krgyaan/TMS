@@ -1,5 +1,5 @@
-import { BaseApiService } from './base.service';
-import type { CreateImprestCreditPayload, EmployeeImprestSummary } from '@/modules/imprest/helpers/imprest-admin.types';
+import { BaseApiService } from "./base.service";
+import type { CreateImprestCreditPayload, EmployeeImprestSummary } from "@/modules/imprest/helpers/imprest-admin.types";
 import type {
     EmployeeImprestDashboard,
     EmployeeImprestTransactionRow,
@@ -12,11 +12,11 @@ import type {
     TallyVoucherPostResult,
     VoucherLedgerReview,
     VoucherLedgerSaveEntry,
-} from '@/modules/imprest/helpers/imprest.types';
+} from "@/modules/imprest/helpers/imprest.types";
 
 class ImprestService extends BaseApiService {
     constructor() {
-        super('/imprest');
+        super("/imprest");
     }
 
     async getMyDashboard(params?: { page?: number; limit?: number; search?: string }): Promise<EmployeeImprestDashboard> {
@@ -38,7 +38,7 @@ class ImprestService extends BaseApiService {
     }
 
     async getMyTransactions(): Promise<EmployeeImprestTransactionRow[]> {
-        return this.get<EmployeeImprestTransactionRow[]>('/employee/transactions');
+        return this.get<EmployeeImprestTransactionRow[]>("/employee/transactions");
     }
 
     async getUserTransactions(userId: number): Promise<EmployeeImprestTransactionRow[]> {
@@ -46,7 +46,7 @@ class ImprestService extends BaseApiService {
     }
 
     async create({ data, filenames }: { data: Record<string, unknown>; filenames?: string[] }): Promise<ImprestRow> {
-        return this.post<ImprestRow>('/employee', { ...data, files: filenames ?? [] });
+        return this.post<ImprestRow>("/employee", { ...data, files: filenames ?? [] });
     }
 
     async update(id: number, data: Partial<ImprestRow>): Promise<ImprestRow> {
@@ -86,35 +86,35 @@ class ImprestService extends BaseApiService {
     }
 
     async getSummary(): Promise<EmployeeImprestSummary[]> {
-        return this.get<EmployeeImprestSummary[]>('');
+        return this.get<EmployeeImprestSummary[]>("");
     }
 
     async getVouchers(params?: { userId?: number; page?: number; limit?: number; search?: string; fy?: number }): Promise<ImprestVoucherListResponse> {
         const search = new URLSearchParams();
         if (params?.userId !== undefined && params?.userId !== null) {
-            search.set('userId', String(params.userId));
+            search.set("userId", String(params.userId));
         }
         if (params?.page !== undefined) {
-            search.set('page', String(params.page));
+            search.set("page", String(params.page));
         }
         if (params?.limit !== undefined) {
-            search.set('limit', String(params.limit));
+            search.set("limit", String(params.limit));
         }
         if (params?.search) {
-            search.set('search', params.search);
+            search.set("search", params.search);
         }
         if (params?.fy !== undefined) {
-            search.set('fy', String(params.fy));
+            search.set("fy", String(params.fy));
         }
         const queryString = search.toString();
-        return this.get<ImprestVoucherListResponse>(queryString ? `/voucher?${queryString}` : '/voucher');
+        return this.get<ImprestVoucherListResponse>(queryString ? `/voucher?${queryString}` : "/voucher");
     }
 
     async getVoucherView(params: { userId: number; from: string; to: string }): Promise<ImprestVoucherView> {
         const search = new URLSearchParams();
-        search.set('userId', String(params.userId));
-        search.set('from', params.from);
-        search.set('to', params.to);
+        search.set("userId", String(params.userId));
+        search.set("from", params.from);
+        search.set("to", params.to);
         return this.get<ImprestVoucherView>(`/voucher/view?${search.toString()}`);
     }
 
@@ -123,7 +123,7 @@ class ImprestService extends BaseApiService {
     }
 
     async downloadVoucherPdf(voucherId: number): Promise<Blob> {
-        return this.get<Blob>(`/voucher/${voucherId}/pdf`, { responseType: 'blob' });
+        return this.get<Blob>(`/voucher/${voucherId}/pdf`, { responseType: "blob" });
     }
 
     async getVoucherJournalPreview(voucherId: number): Promise<TallyJournalPreview> {
@@ -166,13 +166,11 @@ class ImprestService extends BaseApiService {
     async getPaymentHistory(userId?: number): Promise<ImprestPaymentHistoryRow[]> {
         const search = new URLSearchParams();
         if (userId !== undefined && userId !== null) {
-            search.set('userId', String(userId));
+            search.set("userId", String(userId));
         }
         const queryString = search.toString();
-        const data = await this.get<unknown>(queryString ? `/payment-history?${queryString}` : '/payment-history');
-        return Array.isArray((data as { data?: ImprestPaymentHistoryRow[] })?.data)
-            ? (data as { data: ImprestPaymentHistoryRow[] }).data
-            : [];
+        const data = await this.get<unknown>(queryString ? `/payment-history?${queryString}` : "/payment-history");
+        return Array.isArray((data as { data?: ImprestPaymentHistoryRow[] })?.data) ? (data as { data: ImprestPaymentHistoryRow[] }).data : [];
     }
 
     async deletePaymentHistory(id: number): Promise<{ success: boolean }> {
@@ -180,7 +178,7 @@ class ImprestService extends BaseApiService {
     }
 
     async credit(data: CreateImprestCreditPayload): Promise<{ success: boolean }> {
-        return this.post<{ success: boolean }>('/credit', data);
+        return this.post<{ success: boolean }>("/credit", data);
     }
 }
 

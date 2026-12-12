@@ -193,7 +193,7 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                         <td className="py-2 px-2 text-right text-sm font-bold">{formatINR(grandTotal)}</td>
                                     </tr>
                                 </tfoot>
-                        </table>
+                            </table>
                         </div>
                     </div>
 

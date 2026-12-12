@@ -1,26 +1,16 @@
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
-import { ExternalLink } from 'lucide-react'
-import type { Website } from '@/types/api.types'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { ExternalLink } from "lucide-react";
+import type { Website } from "@/types/api.types";
 
 type WebsiteViewModalProps = {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    website: Website | null
-}
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    website: Website | null;
+};
 
-export const WebsiteViewModal = ({
-    open,
-    onOpenChange,
-    website
-}: WebsiteViewModalProps) => {
-    if (!website) return null
+export const WebsiteViewModal = ({ open, onOpenChange, website }: WebsiteViewModalProps) => {
+    if (!website) return null;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,27 +43,21 @@ export const WebsiteViewModal = ({
                     <div>
                         <label className="text-sm font-medium text-muted-foreground">Status</label>
                         <div className="mt-1">
-                            <Badge variant={website.status ? 'default' : 'secondary'}>
-                                {website.status ? 'Active' : 'Inactive'}
-                            </Badge>
+                            <Badge variant={website.status ? "default" : "secondary"}>{website.status ? "Active" : "Inactive"}</Badge>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                         <div>
                             <label className="text-sm font-medium text-muted-foreground">Created At</label>
-                            <p className="text-sm mt-1">
-                                {new Date(website.createdAt).toLocaleDateString()}
-                            </p>
+                            <p className="text-sm mt-1">{new Date(website.createdAt).toLocaleDateString()}</p>
                         </div>
                         <div>
                             <label className="text-sm font-medium text-muted-foreground">Updated At</label>
-                            <p className="text-sm mt-1">
-                                {new Date(website.updatedAt).toLocaleDateString()}
-                            </p>
+                            <p className="text-sm mt-1">{new Date(website.updatedAt).toLocaleDateString()}</p>
                         </div>
                     </div>
                 </div>
             </DialogContent>
         </Dialog>
-    )
-}
+    );
+};

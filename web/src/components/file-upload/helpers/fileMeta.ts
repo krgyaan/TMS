@@ -22,13 +22,7 @@ export function parseFileMeta(path: string): FileMeta {
         const hour = Number(amcMatch[3].slice(0, 2));
         const minute = Number(amcMatch[3].slice(2, 4));
         const second = Number(amcMatch[3].slice(4, 6));
-        if (
-            month >= 1 && month <= 12 &&
-            day >= 1 && day <= 31 &&
-            hour >= 0 && hour <= 23 &&
-            minute >= 0 && minute <= 59 &&
-            second >= 0 && second <= 59
-        ) {
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59) {
             const date = new Date(2000 + year, month - 1, day, hour, minute, second);
             return {
                 userId: Number(amcMatch[1]),

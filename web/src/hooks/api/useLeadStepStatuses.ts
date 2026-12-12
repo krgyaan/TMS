@@ -23,14 +23,12 @@ export interface LeadStepStatus {
 
 export function useLeadStepStatuses(leadId: number | null) {
     const { data: lead, isLoading: l1 } = useLead(leadId);
-    const { data: followups, isLoading: l2 } = useLeadFollowups({ sourceType: 'lead', sourceId: leadId ?? 0 });
+    const { data: followups, isLoading: l2 } = useLeadFollowups({ sourceType: "lead", sourceId: leadId ?? 0 });
 
-    const { data: enquiriesResponse, isLoading: l3 } = useLeadEnquiries(
-        { page: 1, limit: 1, leadId: leadId ?? undefined },
-    );
+    const { data: enquiriesResponse, isLoading: l3 } = useLeadEnquiries({ page: 1, limit: 1, leadId: leadId ?? undefined });
 
     const { data: siteVisits, isLoading: l4 } = useQuery({
-        queryKey: ['site-visits', 'by-lead', leadId],
+        queryKey: ["site-visits", "by-lead", leadId],
         queryFn: () => leadEnquiryService.getSiteVisitsByLead(leadId!),
         enabled: !!leadId,
     });

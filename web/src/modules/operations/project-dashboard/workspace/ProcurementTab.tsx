@@ -16,29 +16,14 @@ interface ProcurementTabProps {
  * mounted. If RFQ is requested without permission, Purchase Orders remains the
  * safe fallback (navigation resolution already normalizes the URL to `po`).
  */
-export function ProcurementTab({
-    projectId,
-    section,
-    insuranceRequired,
-    canReadRfq,
-}: ProcurementTabProps) {
+export function ProcurementTab({ projectId, section, insuranceRequired, canReadRfq }: ProcurementTabProps) {
     if (section === "rfq" && canReadRfq) {
         return <ProjectRfqSection projectId={projectId} />;
     }
 
     if (section === "vwo") {
-        return (
-            <VendorWorkOrdersSection
-                projectId={projectId}
-                insuranceRequired={insuranceRequired}
-            />
-        );
+        return <VendorWorkOrdersSection projectId={projectId} insuranceRequired={insuranceRequired} />;
     }
 
-    return (
-        <PurchaseOrdersSection
-            projectId={projectId}
-            insuranceRequired={insuranceRequired}
-        />
-    );
+    return <PurchaseOrdersSection projectId={projectId} insuranceRequired={insuranceRequired} />;
 }

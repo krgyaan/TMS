@@ -11,11 +11,7 @@ import { isRealMsmeNumber } from "@/modules/master/vendor-master/msme";
 // Settings > Vendors (`master.vendors`) and Accounts > Vendor Master
 // (`accounts.vendor-master`). Writes accept either module; the shared read-only
 // directory (`document-dashboard.vendors`) stays read/upload-only.
-const CanManageVendor = (action: "create" | "update" | "delete") =>
-    RequireAnyPermission(
-        { module: "master.vendors", action },
-        { module: "accounts.vendor-master", action }
-    );
+const CanManageVendor = (action: "create" | "update" | "delete") => RequireAnyPermission({ module: "master.vendors", action }, { module: "accounts.vendor-master", action });
 
 const VendorOrganizationFields = z.object({
     name: z.string().min(1).max(255),
@@ -108,11 +104,7 @@ const MergeVendorsSchema = z
 // class-wide floor so every read route is covered without repeating itself; the
 // mutating handlers below override it, because PermissionGuard resolves handler
 // metadata before class metadata.
-@RequireAnyPermission(
-    { module: "master.vendors", action: "read" },
-    { module: "accounts.vendor-master", action: "read" },
-    { module: "document-dashboard.vendors", action: "read" }
-)
+@RequireAnyPermission({ module: "master.vendors", action: "read" }, { module: "accounts.vendor-master", action: "read" }, { module: "document-dashboard.vendors", action: "read" })
 export class VendorMasterController {
     constructor(private readonly vendorMasterService: VendorMasterService) {}
 

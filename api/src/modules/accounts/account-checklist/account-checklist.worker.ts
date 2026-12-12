@@ -16,14 +16,14 @@ export class AccountChecklistWorker implements OnModuleInit {
     ) {}
 
     onModuleInit() {
-        const host = this.configService.get<string>('redis.host');
-        const port = this.configService.get<number>('redis.port');
+        const host = this.configService.get<string>("redis.host");
+        const port = this.configService.get<number>("redis.port");
 
         startHeartbeat({ key: "worker:account-checklist", host, port, queue: "checklist-mail-queue" });
 
         const worker = new Worker(
             "checklist-mail-queue",
-            async (job) => {
+            async job => {
                 this.logger.info("Processing checklist mail job", {
                     jobId: job.id,
                 });

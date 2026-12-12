@@ -1,12 +1,12 @@
-export type DashboardTab = 'pending' | 'created' | 'rejected' | 'returned' | 'cancelled';
-export type ExportTab = DashboardTab | 'all';
+export type DashboardTab = "pending" | "created" | "rejected" | "returned" | "cancelled";
+export type ExportTab = DashboardTab | "all";
 
 export interface DashboardFilters {
     tab?: DashboardTab;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 }
@@ -28,7 +28,7 @@ export interface DemandDraftDashboardRow {
     ddStatus: string | null;
     timer: {
         remainingSeconds: number;
-        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        status: "RUNNING" | "OVERDUE" | "COMPLETED" | "STOPPED";
         deadline: string | null;
     } | null;
 }
@@ -130,7 +130,7 @@ export interface DDFollowupData {
 }
 
 export interface AccountsFormHistory {
-    ddReq?: 'Accepted' | 'Rejected';
+    ddReq?: "Accepted" | "Rejected";
     reasonReq?: string;
     ddNo?: string;
     ddDate?: string;
@@ -192,13 +192,13 @@ export interface DDFormHistory {
 }
 
 export const ALL_DD_ACTION_OPTIONS = [
-    { value: 'accounts-form', label: 'Accounts Form' },
-    { value: 'initiate-followup', label: 'Initiate Followup' },
-    { value: 'returned-courier', label: 'Returned via Courier' },
-    { value: 'returned-bank-transfer', label: 'Returned via Bank Transfer' },
-    { value: 'settled', label: 'Settled with Project Account' },
-    { value: 'request-cancellation', label: 'Send DD Cancellation Request' },
-    { value: 'cancellation-confirmation', label: 'DD cancelled at Branch' },
+    { value: "accounts-form", label: "Accounts Form" },
+    { value: "initiate-followup", label: "Initiate Followup" },
+    { value: "returned-courier", label: "Returned via Courier" },
+    { value: "returned-bank-transfer", label: "Returned via Bank Transfer" },
+    { value: "settled", label: "Settled with Project Account" },
+    { value: "request-cancellation", label: "Send DD Cancellation Request" },
+    { value: "cancellation-confirmation", label: "DD cancelled at Branch" },
 ];
 
 export interface DDActionFormProps {

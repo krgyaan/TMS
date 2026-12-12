@@ -1,20 +1,15 @@
-import type { FixedExpenseFormValues } from './fixedExpense.schema';
-import type {
-    CreateFixedExpenseDto,
-    FixedExpenseListRow,
-    FixedExpenseResponse,
-    UpdateFixedExpenseDto,
-} from './fixedExpense.types';
+import type { FixedExpenseFormValues } from "./fixedExpense.schema";
+import type { CreateFixedExpenseDto, FixedExpenseListRow, FixedExpenseResponse, UpdateFixedExpenseDto } from "./fixedExpense.types";
 
 // ===================== UTILITIES =====================
 
 const formatDateString = (value: string | null | undefined): string => {
-    if (!value) return '';
+    if (!value) return "";
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
 
     const date = new Date(value);
-    if (isNaN(date.getTime())) return '';
-    return date.toISOString().split('T')[0];
+    if (isNaN(date.getTime())) return "";
+    return date.toISOString().split("T")[0];
 };
 
 const emptyToNull = (value: string | null | undefined): string | null => {
@@ -25,43 +20,39 @@ const emptyToNull = (value: string | null | undefined): string | null => {
 // ===================== FORM MAPPERS =====================
 
 export const buildFixedExpenseDefaultValues = (): FixedExpenseFormValues => ({
-    partyName: '',
-    amountType: 'fixed',
-    amount: '',
-    paymentMode: 'auto_debit',
-    selectedBeneficiaryId: '',
-    accountName: '',
-    accountNumber: '',
-    ifscCode: '',
-    categoryId: '',
-    subCategoryId: '',
-    dueDate: '',
-    paymentFrequency: 'monthly',
+    partyName: "",
+    amountType: "fixed",
+    amount: "",
+    paymentMode: "auto_debit",
+    selectedBeneficiaryId: "",
+    accountName: "",
+    accountNumber: "",
+    ifscCode: "",
+    categoryId: "",
+    subCategoryId: "",
+    dueDate: "",
+    paymentFrequency: "monthly",
 });
 
-export const mapFixedExpenseResponseToForm = (
-    response: FixedExpenseResponse | FixedExpenseListRow
-): FixedExpenseFormValues => ({
-    partyName: response.partyName ?? '',
-    amountType: response.amountType ?? 'fixed',
-    amount: response.amount ?? '',
-    paymentMode: response.paymentMode ?? 'auto_debit',
-    selectedBeneficiaryId: '',
-    accountName: response.accountName ?? '',
-    accountNumber: response.accountNumber ?? '',
-    ifscCode: response.ifscCode ?? '',
-    categoryId: response.categoryId ? String(response.categoryId) : '',
-    subCategoryId: '',
+export const mapFixedExpenseResponseToForm = (response: FixedExpenseResponse | FixedExpenseListRow): FixedExpenseFormValues => ({
+    partyName: response.partyName ?? "",
+    amountType: response.amountType ?? "fixed",
+    amount: response.amount ?? "",
+    paymentMode: response.paymentMode ?? "auto_debit",
+    selectedBeneficiaryId: "",
+    accountName: response.accountName ?? "",
+    accountNumber: response.accountNumber ?? "",
+    ifscCode: response.ifscCode ?? "",
+    categoryId: response.categoryId ? String(response.categoryId) : "",
+    subCategoryId: "",
     dueDate: formatDateString(response.dueDate),
-    paymentFrequency: response.paymentFrequency ?? 'monthly',
+    paymentFrequency: response.paymentFrequency ?? "monthly",
 });
 
-export const mapFixedExpenseFormToCreateDto = (
-    values: FixedExpenseFormValues
-): CreateFixedExpenseDto => ({
+export const mapFixedExpenseFormToCreateDto = (values: FixedExpenseFormValues): CreateFixedExpenseDto => ({
     partyName: values.partyName.trim(),
     amountType: values.amountType,
-    amount: values.amountType === 'variable' ? '0' : values.amount,
+    amount: values.amountType === "variable" ? "0" : values.amount,
     paymentMode: values.paymentMode,
     accountName: emptyToNull(values.accountName),
     accountNumber: emptyToNull(values.accountNumber),
@@ -73,8 +64,6 @@ export const mapFixedExpenseFormToCreateDto = (
     paymentFrequency: values.paymentFrequency,
 });
 
-export const mapFixedExpenseFormToUpdateDto = (
-    values: FixedExpenseFormValues
-): UpdateFixedExpenseDto => ({
+export const mapFixedExpenseFormToUpdateDto = (values: FixedExpenseFormValues): UpdateFixedExpenseDto => ({
     ...mapFixedExpenseFormToCreateDto(values),
 });

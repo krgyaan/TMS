@@ -1,11 +1,5 @@
 import { AC_ITEM_CATALOG, DC_ITEM_CATALOG, ITEM_CATALOG } from "./item-catalog";
-import {
-    buildCatalogFromRows,
-    formatConversionPairs,
-    formatFieldOptions,
-    formatUnitOptions,
-    formatVisibilityRules,
-} from "./item-catalog-mapper";
+import { buildCatalogFromRows, formatConversionPairs, formatFieldOptions, formatUnitOptions, formatVisibilityRules } from "./item-catalog-mapper";
 import type { ItemTemplate, ItemTemplateField } from "@db/schemas/accounts/inventory-items.schema";
 
 describe("item-catalog-mapper round-trip", () => {
@@ -16,10 +10,7 @@ describe("item-catalog-mapper round-trip", () => {
         let templateId = 0;
         let fieldId = 0;
 
-        for (const [group, categories] of [
-            ["DC", DC_ITEM_CATALOG] as const,
-            ["AC", AC_ITEM_CATALOG] as const,
-        ]) {
+        for (const [group, categories] of [["DC", DC_ITEM_CATALOG] as const, ["AC", AC_ITEM_CATALOG] as const]) {
             for (const category of categories) {
                 for (const item of category.items) {
                     templateId += 1;
@@ -35,11 +26,8 @@ describe("item-catalog-mapper round-trip", () => {
                         unitOptions: formatUnitOptions(item.unitOptions),
                         unitOptionsByField: item.unitOptionsByField
                             ? Object.fromEntries(
-                                Object.entries(item.unitOptionsByField).map(([k, v]) => [
-                                    k,
-                                    Object.fromEntries(Object.entries(v).map(([vk, units]) => [vk, [...units]])),
-                                ]),
-                            )
+                                  Object.entries(item.unitOptionsByField).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([vk, units]) => [vk, [...units]]))])
+                              )
                             : null,
                         defaultUnitByField: item.defaultUnitByField ?? null,
                         conversionPairs: formatConversionPairs(item.conversionPairs),

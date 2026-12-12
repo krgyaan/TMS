@@ -1,16 +1,16 @@
-import type { DbInstance } from '@/db';
-import { DRIZZLE } from '@db/database.module';
-import type { TimerTracker } from '@db/schemas/workflow/timer.schema';
-import { timerEvents, timerTrackers } from '@db/schemas/workflow/timer.schema';
-import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { ExtendTimerInput, StartTimerInput, TimerActionInput, TimerWithComputed, hoursToMs } from './timer.types';
+import type { DbInstance } from "@/db";
+import { DRIZZLE } from "@db/database.module";
+import type { TimerTracker } from "@db/schemas/workflow/timer.schema";
+import { timerEvents, timerTrackers } from "@db/schemas/workflow/timer.schema";
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { ExtendTimerInput, StartTimerInput, TimerActionInput, TimerWithComputed, hoursToMs } from "./timer.types";
 
 @Injectable()
 export class TimersService {
     private readonly logger = new Logger(TimersService.name);
 
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async startTimer(input: StartTimerInput): Promise<TimerWithComputed> {
         const { entityId, entityType, stage } = input;
@@ -18,11 +18,11 @@ export class TimersService {
         // Check existing
         const existing = await this.findTimer(entityType, entityId, stage);
 
-        if (existing?.status === 'running') {
-            throw new ConflictException('Timer already running');
+        if (existing?.status === "running") {
+            throw new ConflictException("Timer already running");
         }
-        if (existing?.status === 'paused') {
-            throw new ConflictException('Timer is paused. Use resumeTimer instead');
+        if (existing?.status === "paused") {
+            throw new ConflictException("Timer is paused. Use resumeTimer instead");
         }
 
         // Calculate allocated time
@@ -34,7 +34,7 @@ export class TimersService {
         // Prepare metadata with optional fields
         const metadata: Record<string, any> = {
             ...(input.metadata ?? {}),
-            timerType: input.timerConfig?.type || 'FIXED_DURATION',
+            timerType: input.timerConfig?.type || "FIXED_DURATION",
             assignedRole: input.assignedRole,
             workflowCode: input.workflowCode,
             stepOrder: input.stepOrder,
@@ -46,15 +46,15 @@ export class TimersService {
         const existingMetadata = (existing?.metadata ?? {}) as Record<string, any>;
         const mergedMetadata: Record<string, any> = existing
             ? {
-                ...existingMetadata,
-                ...metadata,
-                timerType: input.timerConfig?.type || existingMetadata.timerType || 'FIXED_DURATION',
-                assignedRole: input.assignedRole ?? existingMetadata.assignedRole,
-                workflowCode: input.workflowCode ?? existingMetadata.workflowCode,
-                stepOrder: input.stepOrder ?? existingMetadata.stepOrder,
-                warningThreshold: input.timerConfig?.warningThreshold ?? existingMetadata.warningThreshold ?? 80,
-                criticalThreshold: input.timerConfig?.criticalThreshold ?? existingMetadata.criticalThreshold ?? 100,
-            }
+                  ...existingMetadata,
+                  ...metadata,
+                  timerType: input.timerConfig?.type || existingMetadata.timerType || "FIXED_DURATION",
+                  assignedRole: input.assignedRole ?? existingMetadata.assignedRole,
+                  workflowCode: input.workflowCode ?? existingMetadata.workflowCode,
+                  stepOrder: input.stepOrder ?? existingMetadata.stepOrder,
+                  warningThreshold: input.timerConfig?.warningThreshold ?? existingMetadata.warningThreshold ?? 80,
+                  criticalThreshold: input.timerConfig?.criticalThreshold ?? existingMetadata.criticalThreshold ?? 100,
+              }
             : metadata;
 
         // Upsert timer
@@ -64,7 +64,7 @@ export class TimersService {
                 entityType,
                 entityId,
                 stage,
-                status: 'running',
+                status: "running",
                 allocatedTimeMs,
                 startedAt: now,
                 deadlineAt: deadline,
@@ -77,7 +77,7 @@ export class TimersService {
             .onConflictDoUpdate({
                 target: [timerTrackers.entityType, timerTrackers.entityId, timerTrackers.stage],
                 set: {
-                    status: 'running',
+                    status: "running",
                     allocatedTimeMs,
                     startedAt: now,
                     deadlineAt: deadline,
@@ -93,7 +93,7 @@ export class TimersService {
             .returning();
 
         // Log event
-        await this.logEvent(timer.id, 'started', existing?.status, 'running', input.userId);
+        await this.logEvent(timer.id, "started", existing?.status, "running", input.userId);
 
         return this.computeTimer(timer);
     }
@@ -101,25 +101,25 @@ export class TimersService {
     async stopTimer(input: TimerActionInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 
-        if (timer.status === 'completed') {
-            throw new ConflictException('Timer already completed');
+        if (timer.status === "completed") {
+            throw new ConflictException("Timer already completed");
         }
-        if (timer.status === 'cancelled') {
-            throw new ConflictException('Timer was cancelled');
+        if (timer.status === "cancelled") {
+            throw new ConflictException("Timer was cancelled");
         }
 
         const now = new Date();
         let totalPaused = timer.totalPausedDurationMs;
 
         // Add final pause duration if paused
-        if (timer.status === 'paused' && timer.pausedAt) {
+        if (timer.status === "paused" && timer.pausedAt) {
             totalPaused += now.getTime() - new Date(timer.pausedAt).getTime();
         }
 
         const [updated] = await this.db
             .update(timerTrackers)
             .set({
-                status: 'completed',
+                status: "completed",
                 endedAt: now,
                 pausedAt: null,
                 totalPausedDurationMs: totalPaused,
@@ -128,53 +128,40 @@ export class TimersService {
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(timer.id, 'stopped', timer.status, 'completed', input.userId, input.reason);
+        await this.logEvent(timer.id, "stopped", timer.status, "completed", input.userId, input.reason);
 
         return this.computeTimer(updated);
     }
 
-    async stopAllTimers(data: {
-        entityId    : number,
-        entityType  : string,
-        userId      : number
-    }){
+    async stopAllTimers(data: { entityId: number; entityType: string; userId: number }) {
         //looking at the logic to stop all the timers for multiple stages
-        const conditions = [
-            eq(timerTrackers.entityType, data.entityType),
-            eq(timerTrackers.entityId, data.entityId),
-            eq(timerTrackers.status, 'running' )
-        ];
+        const conditions = [eq(timerTrackers.entityType, data.entityType), eq(timerTrackers.entityId, data.entityId), eq(timerTrackers.status, "running")];
 
         const timersAll = await this.db
             .select()
             .from(timerTrackers)
-            .where(
-                and(
-                    ...conditions
-                )
-            );
+            .where(and(...conditions));
 
-        if(timersAll.length == 0){
-            this.logger.debug(`No running timer found for timer for  tender Id ->${data.entityId}`)
+        if (timersAll.length == 0) {
+            this.logger.debug(`No running timer found for timer for  tender Id ->${data.entityId}`);
             return;
         }
-
 
         //stopping each timer
         this.logger.debug("Stopping Bulk timers for all the BID MISSED STAGES");
 
-        for(const timer of timersAll){
-            try{
+        for (const timer of timersAll) {
+            try {
                 this.logger.debug(`begin to stop timer for timer id -> ${timer.id}`);
 
                 await this.stopTimerFromRecord(timer, {
-                    reason      : "Bid Missed",
-                    userId      : data.userId
+                    reason: "Bid Missed",
+                    userId: data.userId,
                 });
 
                 this.logger.debug(`end to stop timer for timer id -> ${timer.id}`);
-            } catch{
-                this.logger.error(`Failed to stop timer for stage -> ${timer.stage} tender Id ->${timer.entityId}`)
+            } catch {
+                this.logger.error(`Failed to stop timer for stage -> ${timer.stage} tender Id ->${timer.entityId}`);
             }
         }
     }
@@ -186,57 +173,47 @@ export class TimersService {
             reason?: string;
         }
     ): Promise<TimerWithComputed> {
-
-
-        if (timer.status === 'completed') {
-            throw new ConflictException('Timer already completed');
+        if (timer.status === "completed") {
+            throw new ConflictException("Timer already completed");
         }
-        if (timer.status === 'cancelled') {
-            throw new ConflictException('Timer was cancelled');
+        if (timer.status === "cancelled") {
+            throw new ConflictException("Timer was cancelled");
         }
 
         const now = new Date();
         let totalPaused = timer.totalPausedDurationMs;
 
         // ✅ Handle paused case (minimal)
-        if (timer.status === 'paused' && timer.pausedAt) {
+        if (timer.status === "paused" && timer.pausedAt) {
             totalPaused += now.getTime() - new Date(timer.pausedAt).getTime();
         }
 
         const [updated] = await this.db
             .update(timerTrackers)
             .set({
-                status: 'stopped',
+                status: "stopped",
                 endedAt: now,
-                pausedAt: null,                 // ✅ reset pause
+                pausedAt: null, // ✅ reset pause
                 totalPausedDurationMs: totalPaused, // ✅ update duration
-                metadata : {
+                metadata: {
                     ...(timer.metadata ?? {}),
-                    userId : data.userId,
-                    reason : data.reason,
+                    userId: data.userId,
+                    reason: data.reason,
                 },
                 updatedAt: now,
             })
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(
-            timer.id,
-            'stopped',
-            timer.status,
-            'completed',
-            data.userId,
-            data.reason
-        );
-        
+        await this.logEvent(timer.id, "stopped", timer.status, "completed", data.userId, data.reason);
+
         return this.computeTimer(updated);
     }
-
 
     async pauseTimer(input: TimerActionInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 
-        if (timer.status !== 'running') {
+        if (timer.status !== "running") {
             throw new ConflictException(`Cannot pause timer with status: ${timer.status}`);
         }
 
@@ -245,14 +222,14 @@ export class TimersService {
         const [updated] = await this.db
             .update(timerTrackers)
             .set({
-                status: 'paused',
+                status: "paused",
                 pausedAt: now,
                 updatedAt: now,
             })
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(timer.id, 'paused', 'running', 'paused', input.userId, input.reason);
+        await this.logEvent(timer.id, "paused", "running", "paused", input.userId, input.reason);
 
         return this.computeTimer(updated);
     }
@@ -260,12 +237,12 @@ export class TimersService {
     async resumeTimer(input: TimerActionInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 
-        if (timer.status !== 'paused') {
+        if (timer.status !== "paused") {
             throw new ConflictException(`Cannot resume timer with status: ${timer.status}`);
         }
 
         if (!timer.pausedAt) {
-            throw new BadRequestException('Timer pausedAt is not set');
+            throw new BadRequestException("Timer pausedAt is not set");
         }
 
         const now = new Date();
@@ -273,14 +250,12 @@ export class TimersService {
         const newTotalPaused = timer.totalPausedDurationMs + pauseDuration;
 
         // Extend deadline by pause duration
-        const newDeadline = timer.deadlineAt
-            ? new Date(new Date(timer.deadlineAt).getTime() + pauseDuration)
-            : null;
+        const newDeadline = timer.deadlineAt ? new Date(new Date(timer.deadlineAt).getTime() + pauseDuration) : null;
 
         const [updated] = await this.db
             .update(timerTrackers)
             .set({
-                status: 'running',
+                status: "running",
                 pausedAt: null,
                 totalPausedDurationMs: newTotalPaused,
                 deadlineAt: newDeadline,
@@ -289,7 +264,7 @@ export class TimersService {
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(timer.id, 'resumed', 'paused', 'running', input.userId, input.reason, pauseDuration);
+        await this.logEvent(timer.id, "resumed", "paused", "running", input.userId, input.reason, pauseDuration);
 
         return this.computeTimer(updated);
     }
@@ -297,7 +272,7 @@ export class TimersService {
     async cancelTimer(input: TimerActionInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 
-        if (['completed', 'cancelled'].includes(timer.status)) {
+        if (["completed", "cancelled"].includes(timer.status)) {
             throw new ConflictException(`Cannot cancel timer with status: ${timer.status}`);
         }
 
@@ -306,7 +281,7 @@ export class TimersService {
         const [updated] = await this.db
             .update(timerTrackers)
             .set({
-                status: 'cancelled',
+                status: "cancelled",
                 endedAt: now,
                 pausedAt: null,
                 updatedAt: now,
@@ -314,7 +289,7 @@ export class TimersService {
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(timer.id, 'cancelled', timer.status, 'cancelled', input.userId, input.reason || 'Cancelled');
+        await this.logEvent(timer.id, "cancelled", timer.status, "cancelled", input.userId, input.reason || "Cancelled");
 
         return this.computeTimer(updated);
     }
@@ -322,18 +297,16 @@ export class TimersService {
     async extendTimer(input: ExtendTimerInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 
-        if (['completed', 'cancelled'].includes(timer.status)) {
+        if (["completed", "cancelled"].includes(timer.status)) {
             throw new ConflictException(`Cannot extend timer with status: ${timer.status}`);
         }
 
         if (input.extensionMs <= 0) {
-            throw new BadRequestException('Extension time must be greater than 0');
+            throw new BadRequestException("Extension time must be greater than 0");
         }
 
         const newTotalExtension = timer.totalExtensionMs + input.extensionMs;
-        const newDeadline = timer.deadlineAt
-            ? new Date(new Date(timer.deadlineAt).getTime() + input.extensionMs)
-            : null;
+        const newDeadline = timer.deadlineAt ? new Date(new Date(timer.deadlineAt).getTime() + input.extensionMs) : null;
 
         const [updated] = await this.db
             .update(timerTrackers)
@@ -345,7 +318,7 @@ export class TimersService {
             .where(eq(timerTrackers.id, timer.id))
             .returning();
 
-        await this.logEvent(timer.id, 'extended', timer.status, timer.status, input.userId, input.reason, input.extensionMs);
+        await this.logEvent(timer.id, "extended", timer.status, timer.status, input.userId, input.reason, input.extensionMs);
 
         return this.computeTimer(updated);
     }
@@ -359,10 +332,7 @@ export class TimersService {
         const timers = await this.db
             .select()
             .from(timerTrackers)
-            .where(and(
-                eq(timerTrackers.entityType, entityType),
-                eq(timerTrackers.entityId, entityId),
-            ))
+            .where(and(eq(timerTrackers.entityType, entityType), eq(timerTrackers.entityId, entityId)))
             .orderBy(timerTrackers.createdAt);
 
         return timers.map(t => this.computeTimer(t));
@@ -373,10 +343,7 @@ export class TimersService {
             return new Map();
         }
 
-        const conditions = [
-            eq(timerTrackers.entityType, entityType),
-            inArray(timerTrackers.entityId, entityIds),
-        ];
+        const conditions = [eq(timerTrackers.entityType, entityType), inArray(timerTrackers.entityId, entityIds)];
         if (stage) {
             conditions.push(eq(timerTrackers.stage, stage));
         }
@@ -397,11 +364,7 @@ export class TimersService {
         const timers = await this.db
             .select()
             .from(timerTrackers)
-            .where(and(
-                eq(timerTrackers.entityType, entityType),
-                eq(timerTrackers.entityId, entityId),
-                sql`${timerTrackers.status} IN ('running', 'paused')`,
-            ))
+            .where(and(eq(timerTrackers.entityType, entityType), eq(timerTrackers.entityId, entityId), sql`${timerTrackers.status} IN ('running', 'paused')`))
             .orderBy(timerTrackers.createdAt);
 
         return timers.map(t => this.computeTimer(t));
@@ -410,21 +373,14 @@ export class TimersService {
     async getTimerEvents(entityType: string, entityId: number, stage: string) {
         const timer = await this.findTimer(entityType, entityId, stage);
         if (!timer) {
-            throw new NotFoundException('Timer not found');
+            throw new NotFoundException("Timer not found");
         }
 
-        return this.db
-            .select()
-            .from(timerEvents)
-            .where(eq(timerEvents.trackerId, timer.id))
-            .orderBy(timerEvents.createdAt);
+        return this.db.select().from(timerEvents).where(eq(timerEvents.trackerId, timer.id)).orderBy(timerEvents.createdAt);
     }
 
     private async findTimer(entityType: string, entityId: number, stage?: string): Promise<TimerTracker | null> {
-        const conditions = [
-            eq(timerTrackers.entityType, entityType),
-            eq(timerTrackers.entityId, entityId),
-        ];
+        const conditions = [eq(timerTrackers.entityType, entityType), eq(timerTrackers.entityId, entityId)];
 
         if (stage) {
             conditions.push(eq(timerTrackers.stage, stage));
@@ -442,7 +398,7 @@ export class TimersService {
     private async getTimerOrThrow(entityType: string, entityId: number, stage?: string): Promise<TimerTracker> {
         const timer = await this.findTimer(entityType, entityId, stage);
         if (!timer) {
-            throw new NotFoundException(`Timer not found for ${entityType}:${entityId}${stage ? `:${stage}` : ''}`);
+            throw new NotFoundException(`Timer not found for ${entityType}:${entityId}${stage ? `:${stage}` : ""}`);
         }
         return timer;
     }
@@ -458,17 +414,17 @@ export class TimersService {
             const { type, durationHours } = input.timerConfig;
 
             switch (type) {
-                case 'FIXED_DURATION':
+                case "FIXED_DURATION":
                     return hoursToMs(durationHours ?? 24);
 
-                case 'DEADLINE_BASED':
-                case 'NEGATIVE_COUNTDOWN':
+                case "DEADLINE_BASED":
+                case "NEGATIVE_COUNTDOWN":
                     if (input.deadlineAt) {
                         return new Date(input.deadlineAt).getTime() - Date.now();
                     }
-                break;
+                    break;
 
-                case 'NO_TIMER':
+                case "NO_TIMER":
                     return 0;
             }
         }
@@ -484,7 +440,7 @@ export class TimersService {
         newStatus: string,
         userId?: number,
         reason?: string,
-        durationChangeMs?: number,
+        durationChangeMs?: number
     ) {
         await this.db.insert(timerEvents).values({
             trackerId,
@@ -506,22 +462,18 @@ export class TimersService {
         let remainingTimeMs = effectiveAllocatedTimeMs;
         let currentPauseDurationMs = 0;
 
-        if (timer.status === 'paused' && timer.pausedAt) {
+        if (timer.status === "paused" && timer.pausedAt) {
             currentPauseDurationMs = now - new Date(timer.pausedAt).getTime();
         }
 
         if (timer.startedAt) {
-            elapsedTimeMs = now - new Date(timer.startedAt).getTime()
-                - timer.totalPausedDurationMs
-                - currentPauseDurationMs;
+            elapsedTimeMs = now - new Date(timer.startedAt).getTime() - timer.totalPausedDurationMs - currentPauseDurationMs;
         }
 
         // Calculate remaining time
-        if (timer.status === 'completed' || timer.status === 'cancelled') {
+        if (timer.status === "completed" || timer.status === "cancelled") {
             if (timer.endedAt && timer.startedAt) {
-                elapsedTimeMs = new Date(timer.endedAt).getTime()
-                    - new Date(timer.startedAt).getTime()
-                    - timer.totalPausedDurationMs;
+                elapsedTimeMs = new Date(timer.endedAt).getTime() - new Date(timer.startedAt).getTime() - timer.totalPausedDurationMs;
             }
             // Calculate actual remaining time at completion (can be positive or negative)
             if (timer.deadlineAt && timer.endedAt) {
@@ -556,7 +508,7 @@ export class TimersService {
                 remainingTimeMs = 0;
                 // this.logger.debug(`Completed timer ${timer.id}: Missing deadlineAt or endedAt, setting remainingTimeMs=0`);
             }
-        } else if (timer.deadlineAt && (timer.status === 'running' || timer.status === 'paused')) {
+        } else if (timer.deadlineAt && (timer.status === "running" || timer.status === "paused")) {
             // Use deadlineAt if available for running/paused timers
             // The deadlineAt already accounts for pauses (extended when paused)
             // If currently paused, add the current pause duration back
@@ -567,9 +519,7 @@ export class TimersService {
             remainingTimeMs = Math.max(0, effectiveAllocatedTimeMs - elapsedTimeMs);
         }
 
-        const progressPercent = effectiveAllocatedTimeMs > 0
-            ? Math.min(100, Math.round((elapsedTimeMs / effectiveAllocatedTimeMs) * 100))
-            : 0;
+        const progressPercent = effectiveAllocatedTimeMs > 0 ? Math.min(100, Math.round((elapsedTimeMs / effectiveAllocatedTimeMs) * 100)) : 0;
 
         // Extract fields from metadata with defaults
         const metadata = (timer.metadata ?? {}) as Record<string, any>;
@@ -582,7 +532,7 @@ export class TimersService {
             entityId: timer.entityId,
             stage: timer.stage,
             status: timer.status,
-            timerType: metadata.timerType || 'FIXED_DURATION',
+            timerType: metadata.timerType || "FIXED_DURATION",
             allocatedTimeMs: timer.allocatedTimeMs,
             totalExtensionMs: timer.totalExtensionMs,
             totalPausedDurationMs: timer.totalPausedDurationMs,
@@ -594,7 +544,7 @@ export class TimersService {
             criticalThreshold,
             isWarning: progressPercent >= warningThreshold && progressPercent < criticalThreshold,
             isCritical: progressPercent >= criticalThreshold,
-            isOverdue: timer.status === 'running' && remainingTimeMs <= 0,
+            isOverdue: timer.status === "running" && remainingTimeMs <= 0,
             startedAt: timer.startedAt,
             endedAt: timer.endedAt,
             pausedAt: timer.pausedAt,

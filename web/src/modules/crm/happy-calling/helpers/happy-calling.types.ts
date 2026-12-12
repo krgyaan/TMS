@@ -24,7 +24,7 @@ export type HappyCallingListParams = {
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     priority?: string;
 };

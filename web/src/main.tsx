@@ -11,7 +11,7 @@ async function resetServiceWorkerAndReload() {
         const registration = await navigator.serviceWorker?.getRegistration();
         await registration?.unregister();
         const cacheKeys = await caches.keys();
-        await Promise.all(cacheKeys.map((key) => caches.delete(key)));
+        await Promise.all(cacheKeys.map(key => caches.delete(key)));
     } catch {
         // Best effort — proceed to reload regardless.
     }
@@ -39,7 +39,7 @@ function showChunkLoadError() {
     });
 }
 
-window.addEventListener("vite:preloadError", (event) => {
+window.addEventListener("vite:preloadError", event => {
     event.preventDefault();
 
     const lastReloadAt = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) ?? "0");

@@ -36,7 +36,7 @@ const IconAction: React.FC<{
                         "inline-flex items-center justify-center h-7 w-7 rounded transition-colors",
                         "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                         "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        disabled && "opacity-50 cursor-not-allowed",
+                        disabled && "opacity-50 cursor-not-allowed"
                     )}
                 >
                     <Icon className="h-4 w-4" />
@@ -69,18 +69,8 @@ function getPageNumbers(currentPage: number, totalPages: number): (number | "...
     if (totalPages <= 7) {
         return Array.from({ length: totalPages }, (_, i) => i + 1);
     }
-    const pages = new Set<number>([
-        1,
-        2,
-        currentPage - 1,
-        currentPage,
-        currentPage + 1,
-        totalPages - 1,
-        totalPages,
-    ]);
-    const sorted = [...pages]
-        .filter(p => p >= 1 && p <= totalPages)
-        .sort((a, b) => a - b);
+    const pages = new Set<number>([1, 2, currentPage - 1, currentPage, currentPage + 1, totalPages - 1, totalPages]);
+    const sorted = [...pages].filter(p => p >= 1 && p <= totalPages).sort((a, b) => a - b);
     const out: (number | "...")[] = [];
     let prev = 0;
     for (const p of sorted) {
@@ -93,20 +83,17 @@ function getPageNumbers(currentPage: number, totalPages: number): (number | "...
 
 function ProjectSummariesView() {
     const navigate = useNavigate();
-    const {
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        handlePageSizeChange,
-    } = usePersistentTableState({
+    const { search, setSearch, debouncedSearch, pagination, setPagination, handlePageSizeChange } = usePersistentTableState({
         storageKey: "inventory-projects",
         defaultTab: "default",
         defaultPageSize: 50,
     });
 
-    const { data: apiResponse, isLoading, error } = useInventoryProjectSummaries({
+    const {
+        data: apiResponse,
+        isLoading,
+        error,
+    } = useInventoryProjectSummaries({
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         search: debouncedSearch || undefined,
@@ -125,9 +112,7 @@ function ProjectSummariesView() {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load inventory. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load inventory. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -146,19 +131,11 @@ function ProjectSummariesView() {
                                     {totalRows} project{totalRows !== 1 ? "s" : ""}
                                 </Badge>
                             </CardTitle>
-                            <CardDescription className="mt-2">
-                                Project-wise inventory across all projects.
-                            </CardDescription>
+                            <CardDescription className="mt-2">Project-wise inventory across all projects.</CardDescription>
                         </div>
                         <div className="relative w-64">
                             <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search projects..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8"
-                            />
+                            <Input type="text" placeholder="Search projects..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
                     </div>
                 </CardHeader>
@@ -176,9 +153,7 @@ function ProjectSummariesView() {
                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                             <FileText className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No inventory</p>
-                            <p className="text-sm mt-2">
-                                {search ? "Try adjusting your search." : "No projects with inventory are available."}
-                            </p>
+                            <p className="text-sm mt-2">{search ? "Try adjusting your search." : "No projects with inventory are available."}</p>
                         </div>
                     </CardContent>
                 ) : (
@@ -194,9 +169,7 @@ function ProjectSummariesView() {
                                         <CardHeader className="pb-3">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0 flex-1 overflow-hidden">
-                                                    <CardTitle className="text-sm font-semibold leading-snug line-clamp-2 break-words">
-                                                        {row.projectName ?? "—"}
-                                                    </CardTitle>
+                                                    <CardTitle className="text-sm font-semibold leading-snug line-clamp-2 break-words">{row.projectName ?? "—"}</CardTitle>
                                                     <CardDescription className="mt-1 font-mono text-xs truncate">
                                                         <TooltipProvider>
                                                             <Tooltip>
@@ -214,11 +187,7 @@ function ProjectSummariesView() {
                                                         label="Open Inventory"
                                                         onClick={() => navigate(paths.accounts.inventoryProject(row.projectId))}
                                                     />
-                                                    <IconAction
-                                                        icon={Eye}
-                                                        label="View Project Details"
-                                                        onClick={() => navigate(paths.operations.projectShowPage(row.projectId))}
-                                                    />
+                                                    <IconAction icon={Eye} label="View Project Details" onClick={() => navigate(paths.operations.projectShowPage(row.projectId))} />
                                                 </div>
                                             </div>
                                         </CardHeader>
@@ -265,7 +234,7 @@ function ProjectSummariesView() {
                                         >
                                             {page}
                                         </Button>
-                                    ),
+                                    )
                                 )}
                                 <Button
                                     variant="outline"
@@ -280,10 +249,7 @@ function ProjectSummariesView() {
 
                             <div className="flex items-center gap-2">
                                 <span className="text-sm text-muted-foreground">Show per Page:</span>
-                                <Select
-                                    value={pagination.pageSize.toString()}
-                                    onValueChange={v => handlePageSizeChange(Number(v))}
-                                >
+                                <Select value={pagination.pageSize.toString()} onValueChange={v => handlePageSizeChange(Number(v))}>
                                     <SelectTrigger className="w-20 h-8">
                                         <SelectValue />
                                     </SelectTrigger>

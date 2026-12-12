@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -21,13 +14,7 @@ interface LeadEnquiryRejectModalProps {
     onConfirm: (enquiryId: number, reason?: string) => Promise<void>;
 }
 
-export function LeadEnquiryRejectModal({
-    open,
-    onOpenChange,
-    enquiryId,
-    enquiryName,
-    onConfirm,
-}: LeadEnquiryRejectModalProps) {
+export function LeadEnquiryRejectModal({ open, onOpenChange, enquiryId, enquiryName, onConfirm }: LeadEnquiryRejectModalProps) {
     const [reason, setReason] = useState("");
     const [isRejecting, setIsRejecting] = useState(false);
 
@@ -57,30 +44,26 @@ export function LeadEnquiryRejectModal({
                         <XCircle className="h-5 w-5" />
                         Reject Enquiry
                     </DialogTitle>
-                    <DialogDescription>
-                        This enquiry will be marked as Rejected.
-                    </DialogDescription>
+                    <DialogDescription>This enquiry will be marked as Rejected.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 py-4">
                     <Alert variant="destructive">
                         <XCircle className="h-4 w-4" />
                         <AlertDescription>
-                            You are about to reject:{" "}
-                            <strong>{enquiryName || "this enquiry"}</strong>
+                            You are about to reject: <strong>{enquiryName || "this enquiry"}</strong>
                         </AlertDescription>
                     </Alert>
 
                     <div className="space-y-2">
                         <Label htmlFor="reason">
-                            Reason for rejection{" "}
-                            <span className="text-muted-foreground">(Optional)</span>
+                            Reason for rejection <span className="text-muted-foreground">(Optional)</span>
                         </Label>
                         <Textarea
                             id="reason"
                             placeholder="Enter the reason for rejecting this enquiry..."
                             value={reason}
-                            onChange={(e) => setReason(e.target.value)}
+                            onChange={e => setReason(e.target.value)}
                             className="min-h-[100px]"
                             disabled={isRejecting}
                         />
@@ -88,20 +71,10 @@ export function LeadEnquiryRejectModal({
                 </div>
 
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleClose}
-                        disabled={isRejecting}
-                    >
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={isRejecting}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={handleConfirm}
-                        disabled={isRejecting}
-                    >
+                    <Button type="button" variant="destructive" onClick={handleConfirm} disabled={isRejecting}>
                         {isRejecting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

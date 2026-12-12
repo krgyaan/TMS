@@ -1,7 +1,5 @@
 const AccountTeam = () => {
-    return (
-        <div>AccountTeam</div>
-    )
-}
+    return <div>AccountTeam</div>;
+};
 
-export default AccountTeam
+export default AccountTeam;

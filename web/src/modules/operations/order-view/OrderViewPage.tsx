@@ -157,18 +157,7 @@ interface OrderViewPageProps {
     pdfUrl: (id: number, label: string) => string;
 }
 
-export const OrderViewPage: React.FC<OrderViewPageProps> = ({
-    type,
-    data,
-    isLoading,
-    isError,
-    error,
-    title,
-    amountLabel,
-    notFoundMessage,
-    loadErrorMessage,
-    pdfUrl,
-}) => {
+export const OrderViewPage: React.FC<OrderViewPageProps> = ({ type, data, isLoading, isError, error, title, amountLabel, notFoundMessage, loadErrorMessage, pdfUrl }) => {
     const navigate = useNavigate();
     const [viewingPrId, setViewingPrId] = useState<number | null>(null);
 
@@ -258,12 +247,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                             {data.category && <p className="text-sm text-muted-foreground">{data.category}</p>}
                         </div>
                     </div>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => navigate(`/operations/${type === "vwo" ? "wo" : "po"}/${data.id}/approval`)}
-                    >
+                    <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate(`/operations/${type === "vwo" ? "wo" : "po"}/${data.id}/approval`)}>
                         <ShieldCheck className="h-4 w-4 text-primary" />
                         Go to Approval
                     </Button>
@@ -305,9 +289,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">
-                                        Accounts Approval (Stage 2)
-                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Accounts Approval (Stage 2)</TableCell>
                                     <TableCell className="text-sm" colSpan={3}>
                                         <ApprovalBadge
                                             approved={data.approved}
@@ -454,13 +436,9 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     <thead>
                                         <TableRow className="bg-muted/50">
                                             <TableCell className="font-semibold text-xs uppercase">#</TableCell>
-                                            {showInventoryColumns && (
-                                                <TableCell className="font-semibold text-xs uppercase">Item Code</TableCell>
-                                            )}
+                                            {showInventoryColumns && <TableCell className="font-semibold text-xs uppercase">Item Code</TableCell>}
                                             <TableCell className="font-semibold text-xs uppercase">Description</TableCell>
-                                            {showInventoryColumns && (
-                                                <TableCell className="font-semibold text-xs uppercase">HSN/SAC</TableCell>
-                                            )}
+                                            {showInventoryColumns && <TableCell className="font-semibold text-xs uppercase">HSN/SAC</TableCell>}
                                             <TableCell className="font-semibold text-xs uppercase text-right">Qty</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase text-right">Rate</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase text-right">Pre-GST</TableCell>
@@ -473,13 +451,9 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                         {data.products.map((product, idx) => (
                                             <TableRow key={product.id} className="hover:bg-muted/30">
                                                 <TableCell className="text-sm">{idx + 1}</TableCell>
-                                                {showInventoryColumns && (
-                                                    <TableCell className="text-xs font-mono text-muted-foreground">{product.itemCode || "—"}</TableCell>
-                                                )}
+                                                {showInventoryColumns && <TableCell className="text-xs font-mono text-muted-foreground">{product.itemCode || "—"}</TableCell>}
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{product.description}</TableCell>
-                                                {showInventoryColumns && (
-                                                    <TableCell className="text-xs text-muted-foreground">{product.hsnSac || "—"}</TableCell>
-                                                )}
+                                                {showInventoryColumns && <TableCell className="text-xs text-muted-foreground">{product.hsnSac || "—"}</TableCell>}
                                                 <TableCell className="text-sm text-right">
                                                     {product.qty} {product.unit}
                                                 </TableCell>

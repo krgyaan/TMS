@@ -38,7 +38,7 @@ export const useClaudeTelemetry = () => {
     });
 };
 
-export const useClaudeTenders = (sortBy: 'cost' | 'tokens' | 'recent' = 'cost') => {
+export const useClaudeTenders = (sortBy: "cost" | "tokens" | "recent" = "cost") => {
     return useQuery({
         queryKey: healthKey.claudeTenders(sortBy),
         queryFn: () => healthService.getClaudeTenders(sortBy),
@@ -47,4 +47,3 @@ export const useClaudeTenders = (sortBy: 'cost' | 'tokens' | 'recent' = 'cost') 
         staleTime: 10_000,
     });
 };
-

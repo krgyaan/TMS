@@ -45,12 +45,7 @@ const ChecklistCreate: React.FC = () => {
         <div className="container mx-auto py-6 space-y-6">
             {/* Header */}
             <div className="flex items-center space-x-4">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(paths.accounts.taskChecklists)}
-                    className="flex items-center space-x-2"
-                >
+                <Button variant="outline" size="sm" onClick={() => navigate(paths.accounts.taskChecklists)} className="flex items-center space-x-2">
                     <ArrowLeft className="h-4 w-4" />
                     <span>Back</span>
                 </Button>

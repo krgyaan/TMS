@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, IMAGES, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, IMAGES, type FileConfig } from "./common";
 
 /**
  * HRMS module contexts (assets, employee documents).

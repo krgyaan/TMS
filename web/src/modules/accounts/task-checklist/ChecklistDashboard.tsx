@@ -14,35 +14,30 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/ui/data-table";
-import { 
-    Plus, 
-    FileEdit, 
-    Eye, 
-    Trash, 
-    Loader2, 
-    X, 
-    CheckCircle2, 
-    Search, 
-    ChevronLeft, 
+import {
+    Plus,
+    FileEdit,
+    Eye,
+    Trash,
+    Loader2,
+    X,
+    CheckCircle2,
+    Search,
+    ChevronLeft,
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
     ListTodo,
     Users,
     Clock,
-    AlertCircle
+    AlertCircle,
 } from "lucide-react";
 import type { ColDef } from "ag-grid-community";
 import { format, differenceInSeconds } from "date-fns";
 import { useParams } from "react-router-dom";
 
 import { useAuth } from "@/contexts/AuthContext";
-import {
-    useChecklistIndex,
-    useDeleteChecklist,
-    useStoreResponsibilityRemark,
-    useStoreAccountabilityRemark,
-} from "@/modules/accounts/task-checklist/task-checklist.hooks";
+import { useChecklistIndex, useDeleteChecklist, useStoreResponsibilityRemark, useStoreAccountabilityRemark } from "@/modules/accounts/task-checklist/task-checklist.hooks";
 import type { Checklist, ChecklistReport } from "@/modules/accounts/task-checklist/task-checklist.types";
 import { FileUploader } from "@/components/file-upload";
 import { paths } from "@/app/routes/paths";
@@ -59,14 +54,7 @@ export interface PaginationProps {
     onItemsPerPageChange: (items: number) => void;
 }
 
-export const Pagination: React.FC<PaginationProps> = ({
-    currentPage,
-    totalPages,
-    totalItems,
-    itemsPerPage,
-    onPageChange,
-    onItemsPerPageChange,
-}) => {
+export const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageChange, onItemsPerPageChange }) => {
     const startItem = (currentPage - 1) * itemsPerPage + 1;
     const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
@@ -74,15 +62,12 @@ export const Pagination: React.FC<PaginationProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-2 py-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <span>Showing</span>
-                <Select
-                    value={itemsPerPage.toString()}
-                    onValueChange={(value) => onItemsPerPageChange(Number(value))}
-                >
+                <Select value={itemsPerPage.toString()} onValueChange={value => onItemsPerPageChange(Number(value))}>
                     <SelectTrigger className="h-8 w-[70px]">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {[5, 10, 20, 50, 100].map((size) => (
+                        {[5, 10, 20, 50, 100].map(size => (
                             <SelectItem key={size} value={size.toString()}>
                                 {size}
                             </SelectItem>
@@ -93,22 +78,10 @@ export const Pagination: React.FC<PaginationProps> = ({
             </div>
 
             <div className="flex items-center gap-1">
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(1)}
-                    disabled={currentPage === 1}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(1)} disabled={currentPage === 1}>
                     <ChevronsLeft className="h-4 w-4" />
                 </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}>
                     <ChevronLeft className="h-4 w-4" />
                 </Button>
 
@@ -125,35 +98,17 @@ export const Pagination: React.FC<PaginationProps> = ({
                             pageNum = currentPage - 2 + i;
                         }
                         return (
-                            <Button
-                                key={pageNum}
-                                variant={currentPage === pageNum ? "default" : "outline"}
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => onPageChange(pageNum)}
-                            >
+                            <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="icon" className="h-8 w-8" onClick={() => onPageChange(pageNum)}>
                                 {pageNum}
                             </Button>
                         );
                     })}
                 </div>
 
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages}>
                     <ChevronRight className="h-4 w-4" />
                 </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => onPageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                >
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(totalPages)} disabled={currentPage === totalPages}>
                     <ChevronsRight className="h-4 w-4" />
                 </Button>
             </div>
@@ -176,27 +131,15 @@ export const SearchInput: React.FC<SearchInputProps> = ({ value, onChange, place
     return (
         <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="text"
-                placeholder={placeholder}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="pl-10 h-10"
-            />
+            <Input type="text" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} className="pl-10 h-10" />
             {value && (
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
-                    onClick={() => onChange("")}
-                >
+                <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => onChange("")}>
                     <X className="h-4 w-4" />
                 </Button>
             )}
         </div>
     );
 };
-
 
 // ==================== Remark Modal Component ====================
 export interface RemarkModalProps {
@@ -250,9 +193,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({ open, onOpenChange, ty
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>
-                        {type === "responsibility" ? "Responsibility" : "Accountability"} Remark
-                    </DialogTitle>
+                    <DialogTitle>{type === "responsibility" ? "Responsibility" : "Accountability"} Remark</DialogTitle>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -269,7 +210,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({ open, onOpenChange, ty
                             id="remark"
                             placeholder="Enter your remark..."
                             value={remark}
-                            onChange={(e) => setRemark(e.target.value)}
+                            onChange={e => setRemark(e.target.value)}
                             required
                             rows={4}
                             maxLength={1000}
@@ -280,12 +221,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({ open, onOpenChange, ty
 
                     <div className="space-y-2">
                         <Label>Result File (Optional)</Label>
-                        <FileUploader
-                            context="checklist"
-                            value={files}
-                            onChange={setFiles}
-                            disabled={isSubmitting}
-                        />
+                        <FileUploader context="checklist" value={files} onChange={setFiles} disabled={isSubmitting} />
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
@@ -378,13 +314,11 @@ export const TaskDetailsSheet: React.FC<TaskDetailsSheetProps> = ({ open, onOpen
     );
 };
 
-
-
 // ==================== Main Dashboard Component ====================
 const ChecklistDashboard: React.FC = () => {
     const navigate = useNavigate();
-    const { user, isAdmin, isSuperUser, canRead, canDelete} = useAuth();
-    const {id } = useParams();
+    const { user, isAdmin, isSuperUser, canRead, canDelete } = useAuth();
+    const { id } = useParams();
 
     // State
     const [selectedTask, setSelectedTask] = useState<Checklist | null>(null);
@@ -412,13 +346,12 @@ const ChecklistDashboard: React.FC = () => {
     const deleteMutation = useDeleteChecklist();
 
     const isAdminUser = isAdmin || isSuperUser;
-    const isAccountCoordinator = canRead('accounts.checklist-admin');
+    const isAccountCoordinator = canRead("accounts.checklist-admin");
 
-    console.log({isAccountCoordinator : isAccountCoordinator});
-    const canDeleteChecklist = canDelete('accounts.checklist-admin') 
+    console.log({ isAccountCoordinator: isAccountCoordinator });
+    const canDeleteChecklist = canDelete("accounts.checklist-admin");
     const canCreateChecklist = isAdmin || isSuperUser || isAccountCoordinator;
     const userId = user?.id?.toString() || "";
-
 
     // Callbacks
     const openDetails = useCallback((checklist: Checklist) => {
@@ -426,15 +359,12 @@ const ChecklistDashboard: React.FC = () => {
         setDetailsSheetOpen(true);
     }, []);
 
-    const openRemarkModal = useCallback(
-        (reportId: number, type: "responsibility" | "accountability", checklist: Checklist) => {
-            setSelectedReportId(reportId);
-            setRemarkType(type);
-            setSelectedTask(checklist);
-            setRemarkModalOpen(true);
-        },
-        []
-    );
+    const openRemarkModal = useCallback((reportId: number, type: "responsibility" | "accountability", checklist: Checklist) => {
+        setSelectedReportId(reportId);
+        setRemarkType(type);
+        setSelectedTask(checklist);
+        setRemarkModalOpen(true);
+    }, []);
 
     const handleDelete = useCallback(
         (checklist: Checklist) => {
@@ -448,16 +378,17 @@ const ChecklistDashboard: React.FC = () => {
     // Filtered and Paginated Data - Admin
     const filteredAdminData = useMemo(() => {
         if (!indexData?.groupedChecklists) return {};
-        
+
         const filtered: Record<string, Checklist[]> = {};
         const searchLower = adminSearch.toLowerCase();
 
         Object.entries(indexData.groupedChecklists).forEach(([key, checklists]) => {
-            const filteredChecklists = checklists.filter((c) =>
-                c.taskName.toLowerCase().includes(searchLower) ||
-                c.responsibleUserName?.toLowerCase().includes(searchLower) ||
-                c.accountableUserName?.toLowerCase().includes(searchLower) ||
-                c.frequency?.toLowerCase().includes(searchLower)
+            const filteredChecklists = checklists.filter(
+                c =>
+                    c.taskName.toLowerCase().includes(searchLower) ||
+                    c.responsibleUserName?.toLowerCase().includes(searchLower) ||
+                    c.accountableUserName?.toLowerCase().includes(searchLower) ||
+                    c.frequency?.toLowerCase().includes(searchLower)
             );
             if (filteredChecklists.length > 0) {
                 filtered[key] = filteredChecklists;
@@ -479,9 +410,7 @@ const ChecklistDashboard: React.FC = () => {
     const filteredRespTasks = useMemo(() => {
         if (!indexData?.userTasksResponsibility) return [];
         const searchLower = respSearch.toLowerCase();
-        return indexData.userTasksResponsibility.filter((t) =>
-            t.taskName?.toLowerCase().includes(searchLower)
-        );
+        return indexData.userTasksResponsibility.filter(t => t.taskName?.toLowerCase().includes(searchLower));
     }, [indexData?.userTasksResponsibility, respSearch]);
 
     const paginatedRespTasks = useMemo(() => {
@@ -495,10 +424,7 @@ const ChecklistDashboard: React.FC = () => {
     const filteredAccTasks = useMemo(() => {
         if (!indexData?.userTasksAccountability) return [];
         const searchLower = accSearch.toLowerCase();
-        return indexData.userTasksAccountability.filter((t) =>
-            t.taskName?.toLowerCase().includes(searchLower) ||
-            t.responsibleUserName?.toLowerCase().includes(searchLower)
-        );
+        return indexData.userTasksAccountability.filter(t => t.taskName?.toLowerCase().includes(searchLower) || t.responsibleUserName?.toLowerCase().includes(searchLower));
     }, [indexData?.userTasksAccountability, accSearch]);
 
     const paginatedAccTasks = useMemo(() => {
@@ -588,138 +514,108 @@ const ChecklistDashboard: React.FC = () => {
     const totalTasks = Object.values(groupedChecklists).flat().length;
     const totalUsers = Object.keys(groupedChecklists).length;
 
-        const adminProps = {
-            totalTasks,
-            totalUsers,
-            groupedChecklists,
-            filteredAdminData,
-            paginatedAdminEntries,
-            adminSearch,
-            setAdminSearch,
-            adminCurrentPage,
-            adminTotalPages,
-            adminItemsPerPage,
-            setAdminCurrentPage,
-            setAdminItemsPerPage,
-            canCreateChecklist,
-            adminColumns,
-        };
+    const adminProps = {
+        totalTasks,
+        totalUsers,
+        groupedChecklists,
+        filteredAdminData,
+        paginatedAdminEntries,
+        adminSearch,
+        setAdminSearch,
+        adminCurrentPage,
+        adminTotalPages,
+        adminItemsPerPage,
+        setAdminCurrentPage,
+        setAdminItemsPerPage,
+        canCreateChecklist,
+        adminColumns,
+    };
 
-        // User Props
-        const userProps = {
-            userId,
-            userTasksResponsibility,
-            userTasksAccountability,
+    // User Props
+    const userProps = {
+        userId,
+        userTasksResponsibility,
+        userTasksAccountability,
 
-            respSearch,
-            setRespSearch,
-            respCurrentPage,
-            respTotalPages,
-            respItemsPerPage,
-            setRespCurrentPage,
-            setRespItemsPerPage,
-            filteredRespTasks,
-            paginatedRespTasks,
+        respSearch,
+        setRespSearch,
+        respCurrentPage,
+        respTotalPages,
+        respItemsPerPage,
+        setRespCurrentPage,
+        setRespItemsPerPage,
+        filteredRespTasks,
+        paginatedRespTasks,
 
-            accSearch,
-            setAccSearch,
-            accCurrentPage,
-            accTotalPages,
-            accItemsPerPage,
-            setAccCurrentPage,
-            setAccItemsPerPage,
-            filteredAccTasks,
-            paginatedAccTasks,
+        accSearch,
+        setAccSearch,
+        accCurrentPage,
+        accTotalPages,
+        accItemsPerPage,
+        setAccCurrentPage,
+        setAccItemsPerPage,
+        filteredAccTasks,
+        paginatedAccTasks,
 
-            onViewDetails: openDetails,
-            onOpenRemark: openRemarkModal,
-        };
+        onViewDetails: openDetails,
+        onOpenRemark: openRemarkModal,
+    };
 
-        if (isAdminUser) {
-            return (
-                <>
-                    <AdminChecklistView {...adminProps} />
-
-                    {/* Shared Components */}
-                    <TaskDetailsSheet
-                        open={detailsSheetOpen}
-                        onOpenChange={setDetailsSheetOpen}
-                        checklist={selectedTask}
-                    />
-
-                    {selectedReportId && selectedTask && (
-                        <RemarkModal
-                            open={remarkModalOpen}
-                            onOpenChange={setRemarkModalOpen}
-                            type={remarkType}
-                            reportId={selectedReportId}
-                            taskName={selectedTask.taskName}
-                        />
-                    )}
-                </>
-            );
-        }
-
-        if (isAccountCoordinator) {
-            return (
-                <>
-                    <Tabs defaultValue="user" className="w-full">
-                        <TabsList className="mb-4">
-                            <TabsTrigger value="user">User View</TabsTrigger>
-                            <TabsTrigger value="admin">Admin View</TabsTrigger>
-                        </TabsList>
-
-                        <TabsContent value="user">
-                            <UserChecklistView {...userProps} />
-                        </TabsContent>
-
-                        <TabsContent value="admin">
-                            <AdminChecklistView {...adminProps} />
-                        </TabsContent>
-                    </Tabs>
-
-                    {/* Shared Components */}
-                    <TaskDetailsSheet
-                        open={detailsSheetOpen}
-                        onOpenChange={setDetailsSheetOpen}
-                        checklist={selectedTask}
-                    />
-
-                    {selectedReportId && selectedTask && (
-                        <RemarkModal
-                            open={remarkModalOpen}
-                            onOpenChange={setRemarkModalOpen}
-                            type={remarkType}
-                            reportId={selectedReportId}
-                            taskName={selectedTask.taskName}
-                        />
-                    )}
-                </>
-            );
-        }
-
-        // ==================== Normal User ====================
+    if (isAdminUser) {
         return (
             <>
-                <UserChecklistView {...userProps} />
+                <AdminChecklistView {...adminProps} />
 
-                <TaskDetailsSheet
-                    open={detailsSheetOpen}
-                    onOpenChange={setDetailsSheetOpen}
-                    checklist={selectedTask}
-                />
+                {/* Shared Components */}
+                <TaskDetailsSheet open={detailsSheetOpen} onOpenChange={setDetailsSheetOpen} checklist={selectedTask} />
 
                 {selectedReportId && selectedTask && (
-                    <RemarkModal
-                        open={remarkModalOpen}
-                        onOpenChange={setRemarkModalOpen}
-                        type={remarkType}
-                        reportId={selectedReportId}
-                        taskName={selectedTask.taskName}
-                    />
+                    <RemarkModal open={remarkModalOpen} onOpenChange={setRemarkModalOpen} type={remarkType} reportId={selectedReportId} taskName={selectedTask.taskName} />
                 )}
             </>
         );
+    }
+
+    if (isAccountCoordinator) {
+        return (
+            <>
+                <Tabs defaultValue="user" className="w-full">
+                    <TabsList className="mb-4">
+                        <TabsTrigger value="user">User View</TabsTrigger>
+                        <TabsTrigger value="admin">Admin View</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="user">
+                        <UserChecklistView {...userProps} />
+                    </TabsContent>
+
+                    <TabsContent value="admin">
+                        <AdminChecklistView {...adminProps} />
+                    </TabsContent>
+                </Tabs>
+
+                {/* Shared Components */}
+                <TaskDetailsSheet open={detailsSheetOpen} onOpenChange={setDetailsSheetOpen} checklist={selectedTask} />
+
+                {selectedReportId && selectedTask && (
+                    <RemarkModal open={remarkModalOpen} onOpenChange={setRemarkModalOpen} type={remarkType} reportId={selectedReportId} taskName={selectedTask.taskName} />
+                )}
+            </>
+        );
+    }
+
+    // ==================== Normal User ====================
+    return (
+        <>
+            <UserChecklistView {...userProps} />
+
+            <TaskDetailsSheet open={detailsSheetOpen} onOpenChange={setDetailsSheetOpen} checklist={selectedTask} />
+
+            {selectedReportId && selectedTask && (
+                <RemarkModal open={remarkModalOpen} onOpenChange={setRemarkModalOpen} type={remarkType} reportId={selectedReportId} taskName={selectedTask.taskName} />
+            )}
+        </>
+    );
 };
 
 export default ChecklistDashboard;

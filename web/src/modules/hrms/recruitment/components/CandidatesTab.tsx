@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { PhoneCall, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -15,26 +8,12 @@ import { Input } from "@/components/ui/input";
 import { QuickFilter } from "@/components/ui/quick-filter";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
-import type {
-    Candidate,
-    CandidateListItemDto,
-    CandidateStageBucket,
-    Vacancy,
-} from "../types";
+import type { Candidate, CandidateListItemDto, CandidateStageBucket, Vacancy } from "../types";
 import { buildEntityByIdMap, mapToCandidateListDtos, todayIsoDate } from "../utils";
 import { StatusPill } from "./StatusPill";
 import type { CandidateStepperDrawerState } from "./CandidateStepperDrawer";
 
-export type CandidateChipFilter =
-    | "All"
-    | "Pruning"
-    | "Called"
-    | "Interested"
-    | "HR Shortlisted"
-    | "With Team Leader"
-    | "With Director"
-    | "Selected"
-    | "Rejected";
+export type CandidateChipFilter = "All" | "Pruning" | "Called" | "Interested" | "HR Shortlisted" | "With Team Leader" | "With Director" | "Selected" | "Rejected";
 
 interface CandidatesTabProps {
     candidates: Candidate[];
@@ -50,15 +29,7 @@ interface CandidatesTabProps {
     onOpenStepper: (state: CandidateStepperDrawerState) => void;
     onSendWhatsApp: (candidate: Candidate) => void;
     onDeleteCandidate?: (candidate: Candidate) => void;
-    onStageAction: (
-        action:
-            | "schedule-interview"
-            | "upload-documents"
-            | "release-offer"
-            | "mark-joined"
-            | "close-candidate",
-        candidate: Candidate
-    ) => void;
+    onStageAction: (action: "schedule-interview" | "upload-documents" | "release-offer" | "mark-joined" | "close-candidate", candidate: Candidate) => void;
     onFilteredRowsChange?: (rows: Candidate[]) => void;
 }
 
@@ -74,16 +45,9 @@ const VALID_CANDIDATE_CHIPS = new Set<CandidateChipFilter>([
     "Rejected",
 ]);
 
-const SELECTED_STAGE_BUCKETS = new Set<CandidateStageBucket>([
-    "Selected",
-    "Offered",
-    "Joined",
-]);
+const SELECTED_STAGE_BUCKETS = new Set<CandidateStageBucket>(["Selected", "Offered", "Joined"]);
 
-const REJECTED_STAGE_BUCKETS = new Set<CandidateStageBucket>([
-    "Rejected",
-    "Closed",
-]);
+const REJECTED_STAGE_BUCKETS = new Set<CandidateStageBucket>(["Rejected", "Closed"]);
 
 const GRID_STYLE: CSSProperties = { "--ag-cell-horizontal-padding": "8px" } as CSSProperties;
 const ROW_STYLE = { cursor: "pointer" } as const;
@@ -94,10 +58,7 @@ const DEFAULT_COL_DEF: ColDef<CandidateListItemDto> = {
     cellStyle: { display: "flex", alignItems: "center" },
 };
 
-function matchesCandidateChip(
-    c: Candidate,
-    targetChip: CandidateChipFilter
-): boolean {
+function matchesCandidateChip(c: Candidate, targetChip: CandidateChipFilter): boolean {
     if (targetChip === "All") return true;
     if (targetChip === "Selected") return SELECTED_STAGE_BUCKETS.has(c.stageBucket);
     if (targetChip === "Rejected") return REJECTED_STAGE_BUCKETS.has(c.stageBucket);
@@ -130,33 +91,19 @@ export const CandidatesTab = memo(function CandidatesTab({
         if (!initialStageFilter) return;
         if (VALID_CANDIDATE_CHIPS.has(initialStageFilter as CandidateChipFilter)) {
             setChip(initialStageFilter as CandidateChipFilter);
-        } else if (
-            initialStageFilter === "Offered" ||
-            initialStageFilter === "Joined"
-        ) {
+        } else if (initialStageFilter === "Offered" || initialStageFilter === "Joined") {
             setChip("Selected");
         } else if (initialStageFilter === "Closed") {
             setChip("Rejected");
         }
     }, [initialStageFilter]);
 
-    const vacanciesById = useMemo(
-        () => buildEntityByIdMap(vacancies),
-        [vacancies]
-    );
+    const vacanciesById = useMemo(() => buildEntityByIdMap(vacancies), [vacancies]);
 
-    const linkedVacancy = useMemo(
-        () =>
-            initialVacancyFilterId
-                ? vacanciesById.get(initialVacancyFilterId) ?? null
-                : null,
-        [vacanciesById, initialVacancyFilterId]
-    );
+    const linkedVacancy = useMemo(() => (initialVacancyFilterId ? (vacanciesById.get(initialVacancyFilterId) ?? null) : null), [vacanciesById, initialVacancyFilterId]);
 
     const candidateDtos = useMemo(() => {
-        const scoped = initialVacancyFilterId
-            ? candidates.filter(c => c.vacancyId === initialVacancyFilterId)
-            : candidates;
+        const scoped = initialVacancyFilterId ? candidates.filter(c => c.vacancyId === initialVacancyFilterId) : candidates;
         return mapToCandidateListDtos(scoped, vacanciesById);
     }, [candidates, initialVacancyFilterId, vacanciesById]);
 
@@ -205,11 +152,7 @@ export const CandidatesTab = memo(function CandidatesTab({
             if (!matchesCandidateChip(c, chip)) return false;
             if (todaysCallsOnly) {
                 const latestCall = c.callLogs[c.callLogs.length - 1];
-                if (
-                    c.isClosed ||
-                    latestCall?.outcome !== "Call Back" ||
-                    latestCall.callbackDate !== today
-                ) {
+                if (c.isClosed || latestCall?.outcome !== "Call Back" || latestCall.callbackDate !== today) {
                     return false;
                 }
             }
@@ -307,14 +250,7 @@ export const CandidatesTab = memo(function CandidatesTab({
                 onClick: row => onDeleteCandidate?.(row),
             },
         ],
-        [
-            canManage,
-            onSelectCandidate,
-            onOpenStepper,
-            onSendWhatsApp,
-            onDeleteCandidate,
-            onStageAction,
-        ]
+        [canManage, onSelectCandidate, onOpenStepper, onSendWhatsApp, onDeleteCandidate, onStageAction]
     );
 
     const columns = useMemo<ColDef<CandidateListItemDto>[]>(
@@ -331,14 +267,7 @@ export const CandidatesTab = memo(function CandidatesTab({
                 headerName: "Candidate Name",
                 flex: 1.3,
                 minWidth: 165,
-                cellRenderer: (p: { data?: CandidateListItemDto }) =>
-                    p.data ? (
-                        <span className="truncate font-medium">
-                            {p.data.candidateName}
-                        </span>
-                    ) : (
-                        "—"
-                    ),
+                cellRenderer: (p: { data?: CandidateListItemDto }) => (p.data ? <span className="truncate font-medium">{p.data.candidateName}</span> : "—"),
             },
             {
                 field: "appliedRole",
@@ -351,18 +280,14 @@ export const CandidatesTab = memo(function CandidatesTab({
                 headerName: "Source",
                 width: 135,
                 minWidth: 120,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
+                cellRenderer: (p: { value?: string }) => (p.value ? <Badge variant="outline">{p.value}</Badge> : "—"),
             },
             {
                 field: "experience",
                 headerName: "Experience",
                 width: 105,
                 minWidth: 95,
-                valueFormatter: p =>
-                    p.value !== null && p.value !== undefined
-                        ? `${p.value} yrs`
-                        : "—",
+                valueFormatter: p => (p.value !== null && p.value !== undefined ? `${p.value} yrs` : "—"),
             },
             {
                 field: "currentLocation",
@@ -389,9 +314,7 @@ export const CandidatesTab = memo(function CandidatesTab({
                 headerName: "Current Status",
                 width: 155,
                 minWidth: 140,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "nextAction",
@@ -448,29 +371,19 @@ export const CandidatesTab = memo(function CandidatesTab({
         [chipCounts]
     );
 
-    const handleChipChange = useCallback(
-        (val: string) => setChip(val as CandidateChipFilter),
-        []
-    );
+    const handleChipChange = useCallback((val: string) => setChip(val as CandidateChipFilter), []);
 
     const handleClearRoleFilter = useCallback(() => {
         setChip("All");
         onClearExternalFilters?.();
     }, [onClearExternalFilters]);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleRowClicked = useCallback(
         (event: RowClickedEvent<CandidateListItemDto>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -498,19 +411,9 @@ export const CandidatesTab = memo(function CandidatesTab({
             {linkedVacancy && (
                 <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-xs">
                     <span>
-                        Filtered by Vacancy:{" "}
-                        <strong className="font-mono text-primary">
-                            {linkedVacancy.vacancyCode}
-                        </strong>{" "}
-                        — <strong>{linkedVacancy.position}</strong>
+                        Filtered by Vacancy: <strong className="font-mono text-primary">{linkedVacancy.vacancyCode}</strong> — <strong>{linkedVacancy.position}</strong>
                     </span>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-xs"
-                        onClick={handleClearRoleFilter}
-                    >
+                    <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={handleClearRoleFilter}>
                         <X className="mr-1 h-3.5 w-3.5" />
                         Clear Role Filter
                     </Button>
@@ -519,44 +422,23 @@ export const CandidatesTab = memo(function CandidatesTab({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="overflow-x-auto max-w-full">
-                    <QuickFilter
-                        options={quickFilterOptions}
-                        value={chip}
-                        onChange={handleChipChange}
-                    />
+                    <QuickFilter options={quickFilterOptions} value={chip} onChange={handleChipChange} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        type="button"
-                        variant={todaysCallsOnly ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setTodaysCallsOnly(prev => !prev)}
-                    >
+                    <Button type="button" variant={todaysCallsOnly ? "default" : "outline"} size="sm" onClick={() => setTodaysCallsOnly(prev => !prev)}>
                         <PhoneCall className="mr-1.5 h-3.5 w-3.5" />
                         Today&apos;s Calls
                     </Button>
                     <div className="relative w-full sm:w-64">
                         <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            className="pl-9"
-                            placeholder="Search Candidate..."
-                            aria-label="Search Candidate"
-                            value={search}
-                            onChange={handleSearchInputChange}
-                        />
+                        <Input className="pl-9" placeholder="Search Candidate..." aria-label="Search Candidate" value={search} onChange={handleSearchInputChange} />
                     </div>
                 </div>
             </div>
 
             <div style={GRID_STYLE}>
-                <DataTable
-                    data={filteredCandidates}
-                    columnDefs={columns}
-                    loading={loading}
-                    pageSize={25}
-                    gridOptions={gridOptions}
-                />
+                <DataTable data={filteredCandidates} columnDefs={columns} loading={loading} pageSize={25} gridOptions={gridOptions} />
             </div>
         </div>
     );

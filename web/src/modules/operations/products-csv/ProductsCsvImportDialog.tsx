@@ -32,9 +32,7 @@ export function ProductsCsvImportDialog({ open, onOpenChange, config, onImport }
     const [state, setState] = useState<ImportState | null>(null);
     const columns = describeProductsCsvColumns(config);
     const validRows = state && !state.fileError && state.issues.length === 0 ? state.rows : [];
-    const defaultsNote = config.fields.includes("unit")
-        ? "Blank gst_rate means 18. Blank unit means NOS."
-        : "Blank gst_rate means 18.";
+    const defaultsNote = config.fields.includes("unit") ? "Blank gst_rate means 18. Blank unit means NOS." : "Blank gst_rate means 18.";
 
     const handleOpenChange = (next: boolean) => {
         if (!next) setState(null);
@@ -98,8 +96,12 @@ export function ProductsCsvImportDialog({ open, onOpenChange, config, onImport }
 
                 <div className="space-y-4">
                     <div className="space-y-1 text-sm text-muted-foreground">
-                        <p><span className="font-medium text-foreground">Required:</span> {columns.required.join(", ")}</p>
-                        <p><span className="font-medium text-foreground">Optional:</span> {columns.optional.join(", ")}. {defaultsNote}</p>
+                        <p>
+                            <span className="font-medium text-foreground">Required:</span> {columns.required.join(", ")}
+                        </p>
+                        <p>
+                            <span className="font-medium text-foreground">Optional:</span> {columns.optional.join(", ")}. {defaultsNote}
+                        </p>
                         <p>Up to {PRODUCTS_CSV_MAX_ROWS} items and 1 MB per file. Item code is selected in the form after import.</p>
                     </div>
 
@@ -112,7 +114,7 @@ export function ProductsCsvImportDialog({ open, onOpenChange, config, onImport }
                         {...getRootProps()}
                         className={cn(
                             "cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors hover:border-primary/50 hover:bg-primary/5",
-                            isDragActive && "border-primary bg-primary/10",
+                            isDragActive && "border-primary bg-primary/10"
                         )}
                     >
                         <input {...getInputProps()} />
@@ -122,7 +124,9 @@ export function ProductsCsvImportDialog({ open, onOpenChange, config, onImport }
                     </div>
 
                     {state?.fileError && (
-                        <p role="alert" className="text-sm text-destructive">{state.fileError}</p>
+                        <p role="alert" className="text-sm text-destructive">
+                            {state.fileError}
+                        </p>
                     )}
 
                     {state && state.issues.length > 0 && (
@@ -155,7 +159,9 @@ export function ProductsCsvImportDialog({ open, onOpenChange, config, onImport }
 
                     {validRows.length > 0 && (
                         <div className="space-y-2">
-                            <p className="text-sm">{validRows.length} item(s) ready to add from {state?.fileName}.</p>
+                            <p className="text-sm">
+                                {validRows.length} item(s) ready to add from {state?.fileName}.
+                            </p>
                             <div className="max-h-64 overflow-y-auto rounded-md border">
                                 <Table>
                                     <TableHeader>

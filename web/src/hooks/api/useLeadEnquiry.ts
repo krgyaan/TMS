@@ -1,24 +1,33 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { leadEnquiryService } from '@/services/api/lead-enquiry.service';
-import { toast } from 'sonner';
-import { showErrorToast } from '@/utils/errorToast';
-import type { CreateLeadEnquiryRequest, UpdateLeadEnquiryRequest, LeadEnquiryListParams, LeadEnquiryWithNames, CreateSiteVisitRequest, UpdateSiteVisitRequest, SiteVisit, SiteVisitContact, CreateSiteVisitContactRequest, UpdateSiteVisitDetailsRequest, CreateEnquiryWithLeadRequest } from '@/modules/crm/lead-enquiry/helpers/lead-enquiry.type';
-import type { PaginatedResult } from '@/types/api.types';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { leadEnquiryService } from "@/services/api/lead-enquiry.service";
+import { toast } from "sonner";
+import { showErrorToast } from "@/utils/errorToast";
+import type {
+    CreateLeadEnquiryRequest,
+    UpdateLeadEnquiryRequest,
+    LeadEnquiryListParams,
+    LeadEnquiryWithNames,
+    CreateSiteVisitRequest,
+    UpdateSiteVisitRequest,
+    SiteVisit,
+    SiteVisitContact,
+    CreateSiteVisitContactRequest,
+    UpdateSiteVisitDetailsRequest,
+    CreateEnquiryWithLeadRequest,
+} from "@/modules/crm/lead-enquiry/helpers/lead-enquiry.type";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const leadEnquiryKey = {
-    all: ['lead-enquiries'] as const,
-    lists: () => [...leadEnquiryKey.all, 'list'] as const,
+    all: ["lead-enquiries"] as const,
+    lists: () => [...leadEnquiryKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...leadEnquiryKey.lists(), { filters }] as const,
-    details: () => [...leadEnquiryKey.all, 'detail'] as const,
+    details: () => [...leadEnquiryKey.all, "detail"] as const,
     detail: (id: number) => [...leadEnquiryKey.details(), id] as const,
 };
 
-type EnquiryPaginationParams = { page: number; limit: number; search?: string; status?: string; team?: string; leadId?: number; happyCallingId?: number; enquiryType?: string; };
+type EnquiryPaginationParams = { page: number; limit: number; search?: string; status?: string; team?: string; leadId?: number; happyCallingId?: number; enquiryType?: string };
 
-export const useLeadEnquiries = (
-    pagination: EnquiryPaginationParams = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
-) => {
+export const useLeadEnquiries = (pagination: EnquiryPaginationParams = { page: 1, limit: 50 }, sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }) => {
     const filters: LeadEnquiryListParams = {
         page: pagination.page,
         limit: pagination.limit,
@@ -35,8 +44,8 @@ export const useLeadEnquiries = (
     return useQuery<PaginatedResult<LeadEnquiryWithNames>>({
         queryKey: leadEnquiryKey.list({ ...pagination, ...sort }),
         queryFn: () => leadEnquiryService.getAll(filters),
-        placeholderData: (prev) => {
-            if (prev && typeof prev === 'object' && 'data' in prev && 'meta' in prev) return prev;
+        placeholderData: prev => {
+            if (prev && typeof prev === "object" && "data" in prev && "meta" in prev) return prev;
             return undefined;
         },
     });
@@ -56,7 +65,7 @@ export const useCreateLeadEnquiry = () => {
         mutationFn: (data: CreateLeadEnquiryRequest) => leadEnquiryService.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Enquiry created successfully');
+            toast.success("Enquiry created successfully");
         },
         onError: showErrorToast,
     });
@@ -68,8 +77,8 @@ export const useCreateEnquiryWithLead = () => {
         mutationFn: (data: CreateEnquiryWithLeadRequest) => leadEnquiryService.createWithLead(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            queryClient.invalidateQueries({ queryKey: ['leads'] });
-            toast.success('Enquiry and lead created successfully');
+            queryClient.invalidateQueries({ queryKey: ["leads"] });
+            toast.success("Enquiry and lead created successfully");
         },
         onError: showErrorToast,
     });
@@ -82,7 +91,7 @@ export const useUpdateLeadEnquiry = () => {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.detail(variables.id) });
-            toast.success('Enquiry updated successfully');
+            toast.success("Enquiry updated successfully");
         },
         onError: showErrorToast,
     });
@@ -94,7 +103,7 @@ export const useDeleteLeadEnquiry = () => {
         mutationFn: (id: number) => leadEnquiryService.remove(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Enquiry deleted successfully');
+            toast.success("Enquiry deleted successfully");
         },
         onError: showErrorToast,
     });
@@ -106,7 +115,7 @@ export const useCreateSiteVisit = () => {
         mutationFn: (data: CreateSiteVisitRequest) => leadEnquiryService.createSiteVisit(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Site visit allocated successfully');
+            toast.success("Site visit allocated successfully");
         },
         onError: showErrorToast,
     });
@@ -114,7 +123,7 @@ export const useCreateSiteVisit = () => {
 
 export const useSiteVisits = (enquiryId: number | null) => {
     return useQuery<SiteVisit[]>({
-        queryKey: [...leadEnquiryKey.all, 'site-visits', enquiryId],
+        queryKey: [...leadEnquiryKey.all, "site-visits", enquiryId],
         queryFn: () => leadEnquiryService.getSiteVisitsByEnquiry(enquiryId!),
         enabled: !!enquiryId,
     });
@@ -122,7 +131,7 @@ export const useSiteVisits = (enquiryId: number | null) => {
 
 export const useSiteVisitsByHappyCalling = (happyCallingId: number | null) => {
     return useQuery<SiteVisit[]>({
-        queryKey: [...leadEnquiryKey.all, 'site-visits', 'by-happy-calling', happyCallingId],
+        queryKey: [...leadEnquiryKey.all, "site-visits", "by-happy-calling", happyCallingId],
         queryFn: () => leadEnquiryService.getSiteVisitsByHappyCalling(happyCallingId!),
         enabled: !!happyCallingId,
     });
@@ -134,7 +143,7 @@ export const useUpdateSiteVisit = () => {
         mutationFn: ({ id, data }: { id: number; data: UpdateSiteVisitRequest }) => leadEnquiryService.updateSiteVisit(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Site visit updated successfully');
+            toast.success("Site visit updated successfully");
         },
         onError: showErrorToast,
     });
@@ -146,7 +155,7 @@ export const useUpdateSiteVisitDetails = () => {
         mutationFn: ({ id, data }: { id: number; data: UpdateSiteVisitDetailsRequest }) => leadEnquiryService.updateSiteVisitDetails(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Site visit details saved successfully');
+            toast.success("Site visit details saved successfully");
         },
         onError: showErrorToast,
     });
@@ -155,10 +164,11 @@ export const useUpdateSiteVisitDetails = () => {
 export const useCreateSiteVisitContacts = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ siteVisitId, contacts }: { siteVisitId: number; contacts: CreateSiteVisitContactRequest[] }) => leadEnquiryService.createSiteVisitContacts(siteVisitId, contacts),
+        mutationFn: ({ siteVisitId, contacts }: { siteVisitId: number; contacts: CreateSiteVisitContactRequest[] }) =>
+            leadEnquiryService.createSiteVisitContacts(siteVisitId, contacts),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: leadEnquiryKey.lists() });
-            toast.success('Contacts saved successfully');
+            toast.success("Contacts saved successfully");
         },
         onError: showErrorToast,
     });
@@ -166,7 +176,7 @@ export const useCreateSiteVisitContacts = () => {
 
 export const useSiteVisitContacts = (siteVisitId: number | null) => {
     return useQuery<SiteVisitContact[]>({
-        queryKey: [...leadEnquiryKey.all, 'site-visit-contacts', siteVisitId],
+        queryKey: [...leadEnquiryKey.all, "site-visit-contacts", siteVisitId],
         queryFn: () => leadEnquiryService.getSiteVisitContacts(siteVisitId!),
         enabled: !!siteVisitId,
     });
@@ -174,7 +184,7 @@ export const useSiteVisitContacts = (siteVisitId: number | null) => {
 
 export const useFirstSiteVisit = (enquiryId: number | null) => {
     return useQuery<SiteVisit | null>({
-        queryKey: [...leadEnquiryKey.all, 'first-site-visit', enquiryId],
+        queryKey: [...leadEnquiryKey.all, "first-site-visit", enquiryId],
         queryFn: () => leadEnquiryService.getFirstSiteVisitByEnquiry(enquiryId!),
         enabled: !!enquiryId,
     });

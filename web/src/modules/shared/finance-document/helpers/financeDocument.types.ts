@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { FinanceDocumentFormSchema } from './financeDocument.schema';
+import { z } from "zod";
+import { FinanceDocumentFormSchema } from "./financeDocument.schema";
 
 // Form Values Type
 export type FinanceDocumentFormValues = z.infer<typeof FinanceDocumentFormSchema>;

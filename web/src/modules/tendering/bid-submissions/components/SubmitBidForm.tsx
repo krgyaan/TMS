@@ -1,31 +1,24 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type SubmitHandler, useForm, useWatch, type Resolver } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { Input } from '@/components/ui/input';
-import { ArrowLeft, Save, IndianRupee } from 'lucide-react';
-import { paths } from '@/app/routes/paths';
-import { useEffect } from 'react';
-import { useSubmitBid, useUpdateBidSubmission } from '@/hooks/api/useBidSubmissions';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { FileUploader } from '@/components/file-upload';
-import { SubmitBidFormSchema, EnquirySubmitBidFormSchema, type SubmitBidFormValues } from '../helpers/bidSubmission.schema';
-import type { SubmitBidFormProps } from '../helpers/bidSubmission.types';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type SubmitHandler, useForm, useWatch, type Resolver } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, Save, IndianRupee } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { useEffect } from "react";
+import { useSubmitBid, useUpdateBidSubmission } from "@/hooks/api/useBidSubmissions";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { FileUploader } from "@/components/file-upload";
+import { SubmitBidFormSchema, EnquirySubmitBidFormSchema, type SubmitBidFormValues } from "../helpers/bidSubmission.schema";
+import type { SubmitBidFormProps } from "../helpers/bidSubmission.types";
 
 type FormValues = SubmitBidFormValues;
 
-export default function SubmitBidForm({
-    tenderId,
-    tenderDetails,
-    mode,
-    existingData,
-    isChecklistFulfilled = true,
-    isEnquiry = false
-}: SubmitBidFormProps) {
+export default function SubmitBidForm({ tenderId, tenderDetails, mode, existingData, isChecklistFulfilled = true, isEnquiry = false }: SubmitBidFormProps) {
     const navigate = useNavigate();
     const submitMutation = useSubmitBid();
     const updateMutation = useUpdateBidSubmission();
@@ -34,49 +27,43 @@ export default function SubmitBidForm({
         resolver: zodResolver(isEnquiry ? EnquirySubmitBidFormSchema : SubmitBidFormSchema) as Resolver<FormValues>,
         defaultValues: {
             tenderId: tenderId,
-            submissionDatetime: '',
+            submissionDatetime: "",
             submittedDocs: [],
             proofOfSubmission: [],
             finalPriceSs: [],
-            finalBiddingPrice: '',
+            finalBiddingPrice: "",
         },
     });
 
     // Watch file values for display
-    const submittedDocs = useWatch({ control: form.control, name: 'submittedDocs' });
-    const proofOfSubmission = useWatch({ control: form.control, name: 'proofOfSubmission' });
-    const finalPriceSs = useWatch({ control: form.control, name: 'finalPriceSs' });
+    const submittedDocs = useWatch({ control: form.control, name: "submittedDocs" });
+    const proofOfSubmission = useWatch({ control: form.control, name: "proofOfSubmission" });
+    const finalPriceSs = useWatch({ control: form.control, name: "finalPriceSs" });
 
     useEffect(() => {
-        if (existingData && mode === 'edit') {
+        if (existingData && mode === "edit") {
             form.reset({
                 tenderId: tenderId,
-                submissionDatetime: existingData.submissionDatetime
-                    ? new Date(existingData.submissionDatetime).toISOString().slice(0, 16)
-                    : '',
+                submissionDatetime: existingData.submissionDatetime ? new Date(existingData.submissionDatetime).toISOString().slice(0, 16) : "",
                 submittedDocs: existingData.documents?.submittedDocs || [],
-                proofOfSubmission: existingData.documents?.submissionProof
-                    ? [existingData.documents.submissionProof]
-                    : [],
-                finalPriceSs: existingData.documents?.finalPriceSs
-                    ? [existingData.documents.finalPriceSs]
-                    : [],
-                finalBiddingPrice: existingData.finalBiddingPrice || '',
+                proofOfSubmission: existingData.documents?.submissionProof ? [existingData.documents.submissionProof] : [],
+                finalPriceSs: existingData.documents?.finalPriceSs ? [existingData.documents.finalPriceSs] : [],
+                finalBiddingPrice: existingData.finalBiddingPrice || "",
             });
         }
     }, [existingData, form, tenderId, mode]);
 
     const isSubmitting = form.formState.isSubmitting;
 
-    const onSubmit: SubmitHandler<FormValues> = async (data) => {
+    const onSubmit: SubmitHandler<FormValues> = async data => {
         try {
             // File paths are already arrays of strings from FileUploader
             // proofOfSubmission and finalPriceSs are arrays, but backend expects single string
             // Take the first file path if array has items
-            const proofOfSubmissionPath = isEnquiry ? '' : (data.proofOfSubmission.length > 0 ? data.proofOfSubmission[0] : '');
-            const finalPriceSsPath = isEnquiry ? '' : (data.finalPriceSs.length > 0 ? data.finalPriceSs[0] : '');
+            const proofOfSubmissionPath = isEnquiry ? "" : data.proofOfSubmission.length > 0 ? data.proofOfSubmission[0] : "";
+            const finalPriceSsPath = isEnquiry ? "" : data.finalPriceSs.length > 0 ? data.finalPriceSs[0] : "";
 
-            if (mode === 'submit') {
+            if (mode === "submit") {
                 await submitMutation.mutateAsync({
                     tenderId: data.tenderId,
                     submissionDatetime: data.submissionDatetime,
@@ -99,7 +86,7 @@ export default function SubmitBidForm({
             }
             navigate(paths.tendering.bidSubmissions);
         } catch (error) {
-            console.error('Error submitting bid:', error);
+            console.error("Error submitting bid:", error);
         }
     };
 
@@ -108,13 +95,17 @@ export default function SubmitBidForm({
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>{mode === 'submit'
-                            ? (isEnquiry ? 'Submit Quotation' : 'Submit Bid')
-                            : (isEnquiry ? 'Edit Quotation Submission' : 'Edit Bid Submission')}</CardTitle>
+                        <CardTitle>
+                            {mode === "submit" ? (isEnquiry ? "Submit Quotation" : "Submit Bid") : isEnquiry ? "Edit Quotation Submission" : "Edit Bid Submission"}
+                        </CardTitle>
                         <CardDescription className="mt-2">
-                            {mode === 'submit'
-                                ? (isEnquiry ? 'Submit quotation details for this enquiry' : 'Submit bid details for this tender')
-                                : (isEnquiry ? 'Update quotation submission information' : 'Update bid submission information')}
+                            {mode === "submit"
+                                ? isEnquiry
+                                    ? "Submit quotation details for this enquiry"
+                                    : "Submit bid details for this tender"
+                                : isEnquiry
+                                  ? "Update quotation submission information"
+                                  : "Update bid submission information"}
                         </CardDescription>
                     </div>
                     <CardAction>
@@ -129,9 +120,7 @@ export default function SubmitBidForm({
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
                         {/* Tender Information */}
                         <div className="space-y-4">
-                            <h4 className="font-semibold text-base text-primary border-b pb-2">
-                                Tender Information
-                            </h4>
+                            <h4 className="font-semibold text-base text-primary border-b pb-2">Tender Information</h4>
                             <div className="grid gap-4 md:grid-cols-5 bg-muted/30 p-4 rounded-lg">
                                 <div>
                                     <p className="font-medium text-muted-foreground">Tender No</p>
@@ -139,7 +128,7 @@ export default function SubmitBidForm({
                                 </div>
                                 <div>
                                     <p className="font-medium text-muted-foreground">Team Member</p>
-                                    <p className="font-semibold">{tenderDetails.teamMemberName || '—'}</p>
+                                    <p className="font-semibold">{tenderDetails.teamMemberName || "—"}</p>
                                 </div>
                                 <div className="md:col-span-2">
                                     <p className="font-medium text-muted-foreground">Tender Name</p>
@@ -147,71 +136,45 @@ export default function SubmitBidForm({
                                 </div>
                                 <div>
                                     <p className="font-medium text-muted-foreground">Due Date</p>
-                                    <p className="font-semibold">
-                                        {tenderDetails.dueDate ? formatDateTime(tenderDetails.dueDate) : '—'}
-                                    </p>
+                                    <p className="font-semibold">{tenderDetails.dueDate ? formatDateTime(tenderDetails.dueDate) : "—"}</p>
                                 </div>
                                 <div>
                                     <p className="font-medium text-muted-foreground">EMD</p>
-                                    <p className="font-semibold">
-                                        {tenderDetails.emdAmount
-                                            ? formatINR(parseFloat(tenderDetails.emdAmount))
-                                            : '—'}
-                                    </p>
+                                    <p className="font-semibold">{tenderDetails.emdAmount ? formatINR(parseFloat(tenderDetails.emdAmount)) : "—"}</p>
                                 </div>
                                 <div>
                                     <p className="font-medium text-muted-foreground">Tender Value</p>
-                                    <p className="font-semibold">
-                                        {formatINR(tenderDetails.gstValues)}
-                                    </p>
+                                    <p className="font-semibold">{formatINR(tenderDetails.gstValues)}</p>
                                 </div>
                                 <div>
                                     <p className="font-medium text-muted-foreground">Final Costing (Approved)</p>
-                                    <p className="font-semibold text-green-600">
-                                        {tenderDetails.finalCosting
-                                            ? formatINR(parseFloat(tenderDetails.finalCosting))
-                                            : '—'}
-                                    </p>
+                                    <p className="font-semibold text-green-600">{tenderDetails.finalCosting ? formatINR(parseFloat(tenderDetails.finalCosting)) : "—"}</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Bid/Quotation Submission Details */}
                         <div className="space-y-4">
-                            <h4 className="font-semibold text-base text-primary border-b pb-2">
-                                {isEnquiry ? 'Quotation Submission Details' : 'Bid Submission Details'}
-                            </h4>
+                            <h4 className="font-semibold text-base text-primary border-b pb-2">{isEnquiry ? "Quotation Submission Details" : "Bid Submission Details"}</h4>
 
                             <div className="grid gap-4 md:grid-cols-3 items-start">
                                 <FieldWrapper
                                     control={form.control}
                                     name="submissionDatetime"
-                                    label={isEnquiry ? 'Quotation Submission Date & Time' : 'Bid Submission Date & Time'}
+                                    label={isEnquiry ? "Quotation Submission Date & Time" : "Bid Submission Date & Time"}
                                 >
-                                    {(field) => (
-                                        <Input
-                                            {...field}
-                                            type="datetime-local"
-                                            placeholder="Select date and time"
-                                        />
-                                    )}
+                                    {field => <Input {...field} type="datetime-local" placeholder="Select date and time" />}
                                 </FieldWrapper>
                                 <FieldWrapper
                                     control={form.control}
                                     name="finalBiddingPrice"
-                                    label={isEnquiry ? 'Final Quotation Price' : 'Final Bidding Price (Optional)'}
-                                    description={isEnquiry ? undefined : 'Enter the actual price you bid (may differ from approved costing)'}
+                                    label={isEnquiry ? "Final Quotation Price" : "Final Bidding Price (Optional)"}
+                                    description={isEnquiry ? undefined : "Enter the actual price you bid (may differ from approved costing)"}
                                 >
-                                    {(field) => (
+                                    {field => (
                                         <div className="relative">
                                             <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                            <Input
-                                                {...field}
-                                                type="number"
-                                                step="0.01"
-                                                className="pl-10"
-                                                placeholder="Enter final bidding price"
-                                            />
+                                            <Input {...field} type="number" step="0.01" className="pl-10" placeholder="Enter final bidding price" />
                                         </div>
                                     )}
                                 </FieldWrapper>
@@ -220,8 +183,8 @@ export default function SubmitBidForm({
                                 <FileUploader
                                     context={isEnquiry ? "enquiry-quotation-docs" : "bid-submitted-docs"}
                                     value={submittedDocs}
-                                    onChange={(paths) => form.setValue('submittedDocs', paths)}
-                                    label={isEnquiry ? 'Quotation Documents' : 'Submitted Bid Documents (Optional)'}
+                                    onChange={paths => form.setValue("submittedDocs", paths)}
+                                    label={isEnquiry ? "Quotation Documents" : "Submitted Bid Documents (Optional)"}
                                     disabled={isSubmitting}
                                 />
                                 {!isEnquiry && (
@@ -229,14 +192,14 @@ export default function SubmitBidForm({
                                         <FileUploader
                                             context="bid-submission-proof"
                                             value={proofOfSubmission}
-                                            onChange={(paths) => form.setValue('proofOfSubmission', paths)}
+                                            onChange={paths => form.setValue("proofOfSubmission", paths)}
                                             label="Proof of Submission"
                                             disabled={isSubmitting}
                                         />
                                         <FileUploader
                                             context="bid-final-price-ss"
                                             value={finalPriceSs}
-                                            onChange={(paths) => form.setValue('finalPriceSs', paths)}
+                                            onChange={paths => form.setValue("finalPriceSs", paths)}
                                             label="Final Bidding Price Screenshot"
                                             disabled={isSubmitting}
                                         />
@@ -246,26 +209,12 @@ export default function SubmitBidForm({
                         </div>
 
                         {/* Form Actions */}
-                        {!isChecklistFulfilled && (
-                            <p className="text-[10px] text-red-500 font-medium mt-1 text-right italic">
-                                * Complete all checkpoints to enable submission
-                            </p>
-                        )}
+                        {!isChecklistFulfilled && <p className="text-[10px] text-red-500 font-medium mt-1 text-right italic">* Complete all checkpoints to enable submission</p>}
                         <div className="flex justify-end gap-2 pt-6 border-t">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(-1)}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(-1)} disabled={isSubmitting}>
                                 Cancel
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => form.reset()}
-                                disabled={isSubmitting}
-                            >
+                            <Button type="button" variant="ghost" onClick={() => form.reset()} disabled={isSubmitting}>
                                 Reset
                             </Button>
                             <Button
@@ -276,9 +225,7 @@ export default function SubmitBidForm({
                             >
                                 {isSubmitting && <span className="animate-spin mr-2">⏳</span>}
                                 <Save className="mr-2 h-4 w-4" />
-                                {mode === 'submit'
-                                    ? (isEnquiry ? 'Submit Quotation' : 'Submit Bid')
-                                    : (isEnquiry ? 'Update Quotation' : 'Update Bid')}
+                                {mode === "submit" ? (isEnquiry ? "Submit Quotation" : "Submit Bid") : isEnquiry ? "Update Quotation" : "Update Bid"}
                             </Button>
                         </div>
                     </form>

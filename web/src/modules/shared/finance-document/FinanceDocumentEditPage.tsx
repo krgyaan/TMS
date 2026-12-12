@@ -45,6 +45,6 @@ const FinanceDocumentEditPage = () => {
             <FinanceDocumentForm mode="edit" existingData={existingData ?? undefined} />
         </div>
     );
-}
+};
 
 export default FinanceDocumentEditPage;

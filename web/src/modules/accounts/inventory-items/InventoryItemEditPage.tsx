@@ -20,22 +20,52 @@ export default function InventoryItemEditPage() {
                 <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                     <ShieldAlert className="h-10 w-10 text-destructive" />
                     <CardTitle>Access Denied</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                        You don&apos;t have permission to edit item master records.
-                    </p>
+                    <p className="text-sm text-muted-foreground">You don&apos;t have permission to edit item master records.</p>
                 </CardContent>
             </Card>
         );
     }
 
     if (!Number.isInteger(itemId) || itemId <= 0) {
-        return <Card><CardHeader><CardTitle>Item not found</CardTitle><CardDescription>Invalid item identifier.</CardDescription></CardHeader></Card>;
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Item not found</CardTitle>
+                    <CardDescription>Invalid item identifier.</CardDescription>
+                </CardHeader>
+            </Card>
+        );
     }
     if (isLoading) {
-        return <Card><CardHeader><Skeleton className="h-8 w-56" /><Skeleton className="h-4 w-72" /></CardHeader><CardContent><Skeleton className="h-96 w-full" /></CardContent></Card>;
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-56" />
+                    <Skeleton className="h-4 w-72" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-96 w-full" />
+                </CardContent>
+            </Card>
+        );
     }
     if (error || !item) {
-        return <Card><CardHeader><CardTitle>Edit Item</CardTitle><CardDescription>Unable to load this item.</CardDescription></CardHeader><CardContent><Alert variant="destructive" className="mb-4"><AlertDescription>{error instanceof Error ? error.message : "Item not found."}</AlertDescription></Alert><Button variant="outline" onClick={() => void refetch()}>Retry</Button></CardContent></Card>;
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Edit Item</CardTitle>
+                    <CardDescription>Unable to load this item.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Alert variant="destructive" className="mb-4">
+                        <AlertDescription>{error instanceof Error ? error.message : "Item not found."}</AlertDescription>
+                    </Alert>
+                    <Button variant="outline" onClick={() => void refetch()}>
+                        Retry
+                    </Button>
+                </CardContent>
+            </Card>
+        );
     }
 
     return <InventoryItemForm mode="edit" existingData={item} />;

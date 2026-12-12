@@ -27,29 +27,14 @@ describe("isAlternateDayDue", () => {
     });
 
     it("blocks the day after a send", () => {
-        expect(
-            isAlternateDayDue(
-                { startFrom: "2026-01-05", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") },
-                new Date("2026-01-06T04:45:00.000Z")
-            )
-        ).toBe(false);
+        expect(isAlternateDayDue({ startFrom: "2026-01-05", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") }, new Date("2026-01-06T04:45:00.000Z"))).toBe(false);
     });
 
     it("allows a send two IST days later", () => {
-        expect(
-            isAlternateDayDue(
-                { startFrom: "2026-01-05", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") },
-                new Date("2026-01-07T04:45:00.000Z")
-            )
-        ).toBe(true);
+        expect(isAlternateDayDue({ startFrom: "2026-01-05", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") }, new Date("2026-01-07T04:45:00.000Z"))).toBe(true);
     });
 
     it("honours an explicitly advanced next follow-up date", () => {
-        expect(
-            isAlternateDayDue(
-                { startFrom: "2026-01-08", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") },
-                new Date("2026-01-06T04:45:00.000Z")
-            )
-        ).toBe(true);
+        expect(isAlternateDayDue({ startFrom: "2026-01-08", lastReminderSentAt: new Date("2026-01-05T04:45:00.000Z") }, new Date("2026-01-06T04:45:00.000Z"))).toBe(true);
     });
 });

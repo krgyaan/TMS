@@ -49,22 +49,19 @@ const VendorsPage = () => {
     const { data: currentUser } = useCurrentUser();
     const canMerge = !!currentUser && MERGE_ALLOWED_USER_IDS.includes(currentUser.id);
 
-    const {
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState<"all">({
+    const { search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState<"all">({
         storageKey: "vendor-master",
         defaultTab: "all",
         defaultPageSize: 50,
     });
 
-    const { data: response, isLoading, isFetching, error, refetch } = useVendorOrganizationsPaginated({
+    const {
+        data: response,
+        isLoading,
+        isFetching,
+        error,
+        refetch,
+    } = useVendorOrganizationsPaginated({
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         search: debouncedSearch.trim() || undefined,
@@ -78,7 +75,7 @@ const VendorsPage = () => {
             const confirmed = window.confirm(
                 next
                     ? `Activate "${org.name}"? It will be selectable as a seller in new PO/VWOs.`
-                    : `Deactivate "${org.name}"? It will be hidden from new PO/VWO seller selection. Existing records stay intact.`,
+                    : `Deactivate "${org.name}"? It will be hidden from new PO/VWO seller selection. Existing records stay intact.`
             );
             if (!confirmed) return;
             try {
@@ -87,7 +84,7 @@ const VendorsPage = () => {
                 // Error toast handled in the hook
             }
         },
-        [setVendorStatus],
+        [setVendorStatus]
     );
 
     const pageRows = useMemo(() => (response?.data ?? []).map(toRow), [response]);
@@ -131,7 +128,7 @@ const VendorsPage = () => {
                 visible: row => canUpdate(permissionModule) && !row.status,
             },
         ],
-        [basePath, navigate, canUpdate, handleToggleStatus, permissionModule],
+        [basePath, navigate, canUpdate, handleToggleStatus, permissionModule]
     );
 
     const columns = useMemo<ColDef<VendorRow>[]>(
@@ -162,9 +159,7 @@ const VendorsPage = () => {
                 filter: true,
                 minWidth: 130,
                 width: 130,
-                cellRenderer: (params: CustomCellRendererProps<VendorRow>) => (
-                    <MsmeBadge msme={params.data?.msme} msmeType={params.data?.msmeType} />
-                ),
+                cellRenderer: (params: CustomCellRendererProps<VendorRow>) => <MsmeBadge msme={params.data?.msme} msmeType={params.data?.msmeType} />,
             },
             {
                 colId: "actions",
@@ -176,7 +171,7 @@ const VendorsPage = () => {
                 pinned: "right",
             },
         ],
-        [rowActions],
+        [rowActions]
     );
 
     if (isLoading) {
@@ -229,21 +224,13 @@ const VendorsPage = () => {
                                 {totalRows} vendor{totalRows !== 1 ? "s" : ""}
                             </Badge>
                         </CardTitle>
-                        <CardDescription className="mt-2">
-                            Manage vendor organizations, GST numbers, bank accounts, contacts and files.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Manage vendor organizations, GST numbers, bank accounts, contacts and files.</CardDescription>
                     </div>
 
                     <div className="flex items-center gap-2">
                         <div className="relative w-64">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search name, PAN, GST, contact, account..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="pl-8"
-                            />
+                            <Input type="text" placeholder="Search name, PAN, GST, contact, account..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8" />
                         </div>
 
                         {canMerge && (
@@ -272,9 +259,7 @@ const VendorsPage = () => {
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileText className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No vendors found</p>
-                        <p className="text-sm mt-2">
-                            {debouncedSearch ? "Try adjusting your search." : "Add your first vendor organization to get started."}
-                        </p>
+                        <p className="text-sm mt-2">{debouncedSearch ? "Try adjusting your search." : "Add your first vendor organization to get started."}</p>
                     </div>
                 ) : (
                     <DataTable

@@ -8,22 +8,16 @@ export const insuranceFieldsSchema = z.object({
     startDate: z.string().optional().nullable(),
     endDate: z.string().optional().nullable(),
     policyDocument: z.array(z.string()).default([]),
-    sumAssured: z.preprocess(
-        v => {
-            if (v === "" || v === undefined || v === null) return undefined;
-            const num = Number(v);
-            return isNaN(num) ? undefined : num;
-        },
-        z.number().optional().nullable()
-    ),
-    noOfManpower: z.preprocess(
-        v => {
-            if (v === "" || v === undefined || v === null) return undefined;
-            const num = Number(v);
-            return isNaN(num) ? undefined : num;
-        },
-        z.number().int().optional().nullable()
-    ),
+    sumAssured: z.preprocess(v => {
+        if (v === "" || v === undefined || v === null) return undefined;
+        const num = Number(v);
+        return isNaN(num) ? undefined : num;
+    }, z.number().optional().nullable()),
+    noOfManpower: z.preprocess(v => {
+        if (v === "" || v === undefined || v === null) return undefined;
+        const num = Number(v);
+        return isNaN(num) ? undefined : num;
+    }, z.number().int().optional().nullable()),
     manpowerNames: z.string().optional().nullable(),
     location: z.string().optional().nullable(),
     itemsCovered: z.string().optional().nullable(),
@@ -32,11 +26,7 @@ export const insuranceFieldsSchema = z.object({
 
 export type InsuranceFieldsValues = z.infer<typeof insuranceFieldsSchema>;
 
-export function validateInsuranceFields(
-    data: InsuranceFieldsValues,
-    ctx: z.RefinementCtx,
-    isInsurance: boolean
-) {
+export function validateInsuranceFields(data: InsuranceFieldsValues, ctx: z.RefinementCtx, isInsurance: boolean) {
     if (!isInsurance) return;
 
     if (!data.insuranceType) {

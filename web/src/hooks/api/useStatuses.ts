@@ -23,10 +23,7 @@ export const useStatuses = () => {
 export const useFilteredStatuses = () => {
     const { data: statuses = [] } = useStatuses();
 
-    return useMemo(
-        () => statuses.filter((s) => s.status === true),
-        [statuses]
-    );
+    return useMemo(() => statuses.filter(s => s.status === true), [statuses]);
 };
 
 export const useStatus = (id: number) => {

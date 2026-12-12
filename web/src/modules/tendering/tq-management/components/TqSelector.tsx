@@ -1,11 +1,11 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import type { TenderQuery } from '../helpers/tqManagement.types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import type { TenderQuery } from "../helpers/tqManagement.types";
 
 interface TqSelectorProps {
     tqs: TenderQuery[];
@@ -17,18 +17,8 @@ interface TqSelectorProps {
     emptyMessage?: string;
 }
 
-export default function TqSelector({
-    tqs,
-    selectedTqId,
-    onSelect,
-    label = 'Select TQ',
-    filterStatus,
-    isLoading = false,
-    emptyMessage = 'No TQs available',
-}: TqSelectorProps) {
-    const filteredTqs = filterStatus
-        ? tqs.filter(tq => tq.status === filterStatus)
-        : tqs;
+export default function TqSelector({ tqs, selectedTqId, onSelect, label = "Select TQ", filterStatus, isLoading = false, emptyMessage = "No TQs available" }: TqSelectorProps) {
+    const filteredTqs = filterStatus ? tqs.filter(tq => tq.status === filterStatus) : tqs;
 
     const selectedTq = tqs.find(tq => tq.id === selectedTqId) ?? null;
 
@@ -60,10 +50,7 @@ export default function TqSelector({
     return (
         <div className="space-y-2">
             <Label>{label}</Label>
-            <Select
-                value={selectedTq?.id?.toString() ?? ''}
-                onValueChange={handleValueChange}
-            >
+            <Select value={selectedTq?.id?.toString() ?? ""} onValueChange={handleValueChange}>
                 <SelectTrigger>
                     <SelectValue placeholder="Select a TQ to work with..." />
                 </SelectTrigger>
@@ -74,9 +61,7 @@ export default function TqSelector({
                                 <Badge variant="outline" className="text-[10px] shrink-0">
                                     TQ #{index + 1}
                                 </Badge>
-                                <span className="text-xs text-muted-foreground">
-                                    {tq.receivedAt ? formatDateTime(tq.receivedAt) : '—'}
-                                </span>
+                                <span className="text-xs text-muted-foreground">{tq.receivedAt ? formatDateTime(tq.receivedAt) : "—"}</span>
                                 <Badge variant="secondary" className="text-[10px] shrink-0">
                                     {tq.status}
                                 </Badge>

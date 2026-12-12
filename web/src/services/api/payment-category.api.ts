@@ -1,6 +1,6 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 
-export type PaymentCategoryStatus = 'active' | 'inactive';
+export type PaymentCategoryStatus = "active" | "inactive";
 
 export interface PaymentCategory {
     id: number;
@@ -28,17 +28,17 @@ export interface CreatePaymentCategoryDto {
 
 class PaymentCategoryApiService extends BaseApiService {
     constructor() {
-        super('/payment-categories');
+        super("/payment-categories");
     }
 
     async getAll(params?: PaymentCategoryListParams): Promise<PaymentCategory[]> {
         const search = new URLSearchParams();
-        if (params?.purpose) search.set('purpose', params.purpose);
-        if (params?.status) search.set('status', params.status);
-        if (params?.q) search.set('q', params.q);
+        if (params?.purpose) search.set("purpose", params.purpose);
+        if (params?.status) search.set("status", params.status);
+        if (params?.q) search.set("q", params.q);
 
         const queryString = search.toString();
-        return this.get<PaymentCategory[]>(queryString ? `?${queryString}` : '');
+        return this.get<PaymentCategory[]>(queryString ? `?${queryString}` : "");
     }
 
     async getById(id: number): Promise<PaymentCategory> {
@@ -46,7 +46,7 @@ class PaymentCategoryApiService extends BaseApiService {
     }
 
     async create(data: CreatePaymentCategoryDto): Promise<PaymentCategory> {
-        return this.post<PaymentCategory>('', data);
+        return this.post<PaymentCategory>("", data);
     }
 }
 

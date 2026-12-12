@@ -1,15 +1,15 @@
-import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { Package } from 'lucide-react';
-import type { PhysicalDocs } from '../helpers/physicalDocs.types';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import { usePhysicalDocByTenderId } from '@/hooks/api/usePhysicalDocs';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { CourierCard } from '@/modules/shared/courier/components/CourierCard';
-import { PaymentRequestCourierInfo } from './PaymentRequestCourierInfo';
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { Package } from "lucide-react";
+import type { PhysicalDocs } from "../helpers/physicalDocs.types";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import { usePhysicalDocByTenderId } from "@/hooks/api/usePhysicalDocs";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { CourierCard } from "@/modules/shared/courier/components/CourierCard";
+import { PaymentRequestCourierInfo } from "./PaymentRequestCourierInfo";
 
 interface PhysicalDocsViewProps {
     physicalDoc?: PhysicalDocs | null;
@@ -21,7 +21,7 @@ export function PhysicalDocsView({ physicalDoc }: PhysicalDocsViewProps) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"> 
+                <CardTitle className="flex items-center gap-2">
                     <Package className="h-5 w-5 text-blue-500" />
                     Physical Documents Details
                 </CardTitle>
@@ -36,33 +36,19 @@ export function PhysicalDocsView({ physicalDoc }: PhysicalDocsViewProps) {
                             </TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Courier Number
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Courier Number</TableCell>
                             <TableCell className="text-sm">
                                 <Badge variant="secondary">{physicalDoc.courierNo}</Badge>
                             </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Submitted Documents
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {physicalDoc.submittedDocs && physicalDoc.submittedDocs?.map((doc) => doc.name).join(", ")}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Submitted Documents</TableCell>
+                            <TableCell className="text-sm">{physicalDoc.submittedDocs && physicalDoc.submittedDocs?.map(doc => doc.name).join(", ")}</TableCell>
                         </TableRow>
                         {physicalDoc.createdAt && (
                             <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Created At
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {formatDateTime(physicalDoc.createdAt)}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Last Updated
-                                </TableCell>
-                                <TableCell className="text-sm">
-                                    {physicalDoc.updatedAt ? formatDateTime(physicalDoc.updatedAt) : '—'}
-                                </TableCell>
+                                <TableCell className="text-sm font-medium text-muted-foreground">Created At</TableCell>
+                                <TableCell className="text-sm">{formatDateTime(physicalDoc.createdAt)}</TableCell>
+                                <TableCell className="text-sm font-medium text-muted-foreground">Last Updated</TableCell>
+                                <TableCell className="text-sm">{physicalDoc.updatedAt ? formatDateTime(physicalDoc.updatedAt) : "—"}</TableCell>
                             </TableRow>
                         )}
 
@@ -77,25 +63,15 @@ export function PhysicalDocsView({ physicalDoc }: PhysicalDocsViewProps) {
                                 {physicalDoc.persons.map((person, index) => (
                                     <React.Fragment key={person.id}>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Person {index + 1} Name
-                                            </TableCell>
-                                            <TableCell className="text-sm font-semibold">
-                                                {person.name}
-                                            </TableCell>
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Email
-                                            </TableCell>
-                                            <TableCell className="text-sm">
-                                                {person.email || '—'}
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Person {index + 1} Name</TableCell>
+                                            <TableCell className="text-sm font-semibold">{person.name}</TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Email</TableCell>
+                                            <TableCell className="text-sm">{person.email || "—"}</TableCell>
                                         </TableRow>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Phone
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Phone</TableCell>
                                             <TableCell className="text-sm" colSpan={3}>
-                                                {person.phone || '—'}
+                                                {person.phone || "—"}
                                             </TableCell>
                                         </TableRow>
                                     </React.Fragment>
@@ -121,7 +97,7 @@ export function PhysicalDocsSection({ tenderId }: { tenderId: number | null }) {
     const { data: physicalDoc, isLoading } = usePhysicalDocByTenderId(tenderId);
     const { data: infoSheet } = useInfoSheet(tenderId);
 
-        if (isLoading) {
+    if (isLoading) {
         return (
             <Card>
                 <CardHeader className="pb-3">
@@ -147,7 +123,7 @@ export function PhysicalDocsSection({ tenderId }: { tenderId: number | null }) {
                 </div>
             </Card>
         );
-    } else if (infoSheet.physicalDocsRequired == 'NO') {
+    } else if (infoSheet.physicalDocsRequired == "NO") {
         return (
             <Card>
                 <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
@@ -167,7 +143,7 @@ export function PhysicalDocsSection({ tenderId }: { tenderId: number | null }) {
         );
     }
 
-    if (infoSheet.physicalDocType === 'ONLY_EMD') {
+    if (infoSheet.physicalDocType === "ONLY_EMD") {
         return (
             <>
                 {physicalDoc ? (
@@ -183,9 +159,7 @@ export function PhysicalDocsSection({ tenderId }: { tenderId: number | null }) {
                 {tenderId && <PaymentRequestCourierInfo tenderId={tenderId} />}
             </>
         );
-    }
-
-    else if (infoSheet && infoSheet.physicalDocsRequired == 'YES' && !physicalDoc) {
+    } else if (infoSheet && infoSheet.physicalDocsRequired == "YES" && !physicalDoc) {
         return (
             <Card>
                 <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">

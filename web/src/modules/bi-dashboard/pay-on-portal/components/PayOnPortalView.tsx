@@ -1,10 +1,10 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { Globe, Users, Banknote, CheckCircle2, FileText } from 'lucide-react';
-import { formatINR } from '@/hooks/useINRFormatter';
-import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
-import { type PayOnPortalViewProps } from '../helpers/payOnPortal.types';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+import { Globe, Users, Banknote, CheckCircle2, FileText } from "lucide-react";
+import { formatINR } from "@/hooks/useINRFormatter";
+import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
+import { type PayOnPortalViewProps } from "../helpers/payOnPortal.types";
 
 function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.ComponentType<{ className?: string }> }) {
     return (
@@ -22,11 +22,9 @@ function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.Comp
 function FieldRow({ label, value, fullWidth = false }: { label: string; value: React.ReactNode; fullWidth?: boolean }) {
     return (
         <TableRow className="hover:bg-muted/30 transition-colors">
-            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                {label}
-            </TableCell>
-            <TableCell className={`text-sm ${fullWidth ? 'col-span-3' : 'w-3/4'} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
-                {value || '—'}
+            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">{label}</TableCell>
+            <TableCell className={`text-sm ${fullWidth ? "col-span-3" : "w-3/4"} whitespace-normal [overflow-wrap:anywhere]`} colSpan={fullWidth ? undefined : 3}>
+                {value || "—"}
             </TableCell>
         </TableRow>
     );
@@ -43,15 +41,10 @@ function EmptyState({ message }: { message: string }) {
 }
 
 function PaymentProofLink({ path }: { path: string }) {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
     const fileUrl = `${apiUrl}/files/serve/${path}`;
     return (
-        <a
-            href={fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 hover:underline"
-        >
+        <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
             view proof
         </a>
     );
@@ -62,7 +55,7 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
         return null;
     }
 
-    const isAccountsFormRejected = data.popStatus === 'Rejected';
+    const isAccountsFormRejected = data.popStatus === "Rejected";
 
     return (
         <Card>
@@ -78,46 +71,24 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                         {/* Basic Information - Always shown */}
                         <SectionHeader title="Basic Information" />
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
-                                Amount
-                            </TableCell>
-                            <TableCell className="text-sm font-semibold w-1/4">
-                                {data.amount ? formatINR(Number(data.amount)) : '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Portal Name
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.portalName || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Amount</TableCell>
+                            <TableCell className="text-sm font-semibold w-1/4">{data.amount ? formatINR(Number(data.amount)) : "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Portal Name</TableCell>
+                            <TableCell className="text-sm">{data.portalName || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Status
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                             <TableCell className="text-sm">
-                                <Badge variant="outline">{data.popStatus || '—'}</Badge>
+                                <Badge variant="outline">{data.popStatus || "—"}</Badge>
                             </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Purpose
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.purpose || '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Purpose</TableCell>
+                            <TableCell className="text-sm">{data.purpose || "—"}</TableCell>
                         </TableRow>
                         <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Tender Name
-                            </TableCell>
-                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
-                                {data.tenderName || '—'}
-                            </TableCell>
-                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                Requested Date
-                            </TableCell>
-                            <TableCell className="text-sm">
-                                {data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : '—'}
-                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Tender Name</TableCell>
+                            <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{data.tenderName || "—"}</TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">Requested Date</TableCell>
+                            <TableCell className="text-sm">{data.requestCreatedAt ? formatDateTime(data.requestCreatedAt) : "—"}</TableCell>
                         </TableRow>
 
                         {/* Accounts Form Section */}
@@ -127,9 +98,7 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                                 {isAccountsFormRejected ? (
                                     <>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Status
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 <Badge variant="destructive">Rejected</Badge>
                                             </TableCell>
@@ -139,21 +108,17 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                                 ) : (
                                     <>
                                         <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Status
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Status</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 <Badge variant="default">Accepted</Badge>
                                             </TableCell>
                                         </TableRow>
-                                        <FieldRow label="Payment Date/Time" value={data.paymentDateTime ? formatDateTime(data.paymentDateTime) : '—'} />
+                                        <FieldRow label="Payment Date/Time" value={data.paymentDateTime ? formatDateTime(data.paymentDateTime) : "—"} />
                                         <FieldRow label="UTR No" value={data.utrNo} />
                                         <FieldRow label="UTR Message" value={data.utrMsg} fullWidth />
                                         {data.paymentProofPath && (
                                             <TableRow className="hover:bg-muted/30 transition-colors">
-                                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                                    Payment Proof
-                                                </TableCell>
+                                                <TableCell className="text-sm font-medium text-muted-foreground">Payment Proof</TableCell>
                                                 <TableCell className="text-sm col-span-3">
                                                     <PaymentProofLink path={data.paymentProofPath} />
                                                 </TableCell>
@@ -173,13 +138,11 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                         {followupData ? (
                             <>
                                 <SectionHeader title="Initiate Followup" icon={Users} />
-                                <FieldRow label="Organisation Name" value={followupData.organisationName || '—'} />
+                                <FieldRow label="Organisation Name" value={followupData.organisationName || "—"} />
                                 {followupData.contacts && followupData.contacts.length > 0 ? (
                                     followupData.contacts.map((contact, index) => (
                                         <TableRow key={index} className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">
-                                                Contact {index + 1}
-                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-muted-foreground">Contact {index + 1}</TableCell>
                                             <TableCell className="text-sm col-span-3">
                                                 {contact.name}
                                                 {contact.phone && ` - ${contact.phone}`}
@@ -190,7 +153,7 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                                 ) : (
                                     <EmptyState message="No contacts added" />
                                 )}
-                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : '—'} />
+                                <FieldRow label="Follow-up Start Date" value={followupData.followupStartDate ? formatDate(followupData.followupStartDate) : "—"} />
                                 <FieldRow label="Frequency" value={followupData.frequency} />
                             </>
                         ) : (
@@ -204,7 +167,7 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                         {data.hasReturnedData ? (
                             <>
                                 <SectionHeader title="Returned via Bank Transfer" icon={Banknote} />
-                                <FieldRow label="Transfer Date" value={data.returnTransferDate ? formatDate(data.returnTransferDate) : '—'} />
+                                <FieldRow label="Transfer Date" value={data.returnTransferDate ? formatDate(data.returnTransferDate) : "—"} />
                                 <FieldRow label="Return UTR" value={data.returnUtr} fullWidth />
                             </>
                         ) : (
@@ -218,7 +181,7 @@ export function PayOnPortalView({ data, followupData }: PayOnPortalViewProps) {
                         {data.hasSettledData ? (
                             <>
                                 <SectionHeader title="Settled with Project Account" icon={CheckCircle2} />
-                                <FieldRow label="Remarks" value={data.settledRemarks || data.remarks || '—'} fullWidth />
+                                <FieldRow label="Remarks" value={data.settledRemarks || data.remarks || "—"} fullWidth />
                             </>
                         ) : (
                             <>

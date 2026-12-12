@@ -1,71 +1,22 @@
 export type ItemCategory = "Housekeeping" | "Pantry" | "Stationery";
 export type EquipmentCategory = "Housekeeping" | "Pantry";
 export type EquipmentCondition = "Good" | "Needs Repair" | "Needs Replacement";
-export type EquipmentMovementType =
-    | "New Purchase"
-    | "Discard - End of Life"
-    | "Discard - Damaged/Lost";
-export type ApplianceServiceFrequency =
-    | "Monthly"
-    | "Quarterly"
-    | "Half-Yearly"
-    | "Yearly"
-    | "As Needed";
-export type ApplianceCleaningFrequency =
-    | "Daily"
-    | "Weekly"
-    | "Fortnightly"
-    | "Monthly"
-    | "Quarterly"
-    | "As Needed";
+export type EquipmentMovementType = "New Purchase" | "Discard - End of Life" | "Discard - Damaged/Lost";
+export type ApplianceServiceFrequency = "Monthly" | "Quarterly" | "Half-Yearly" | "Yearly" | "As Needed";
+export type ApplianceCleaningFrequency = "Daily" | "Weekly" | "Fortnightly" | "Monthly" | "Quarterly" | "As Needed";
 export type ApplianceStatus = "In Service" | "Under Repair" | "Discarded";
 export type ApplianceVisitType = "Routine Service" | "AMC" | "Repair" | "Filter Change";
-export type ApplianceCleaningType =
-    | "Routine Cleaning"
-    | "Deep Cleaning"
-    | "Descaling"
-    | "Sanitization";
+export type ApplianceCleaningType = "Routine Cleaning" | "Deep Cleaning" | "Descaling" | "Sanitization";
 
 export const ITEM_CATEGORIES: ItemCategory[] = ["Housekeeping", "Pantry", "Stationery"];
 export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = ["Housekeeping", "Pantry"];
-export const EQUIPMENT_CONDITIONS: EquipmentCondition[] = [
-    "Good",
-    "Needs Repair",
-    "Needs Replacement",
-];
-export const EQUIPMENT_MOVEMENT_TYPES: EquipmentMovementType[] = [
-    "New Purchase",
-    "Discard - End of Life",
-    "Discard - Damaged/Lost",
-];
-export const APPLIANCE_SERVICE_FREQUENCIES: ApplianceServiceFrequency[] = [
-    "Monthly",
-    "Quarterly",
-    "Half-Yearly",
-    "Yearly",
-    "As Needed",
-];
-export const APPLIANCE_CLEANING_FREQUENCIES: ApplianceCleaningFrequency[] = [
-    "Daily",
-    "Weekly",
-    "Fortnightly",
-    "Monthly",
-    "Quarterly",
-    "As Needed",
-];
+export const EQUIPMENT_CONDITIONS: EquipmentCondition[] = ["Good", "Needs Repair", "Needs Replacement"];
+export const EQUIPMENT_MOVEMENT_TYPES: EquipmentMovementType[] = ["New Purchase", "Discard - End of Life", "Discard - Damaged/Lost"];
+export const APPLIANCE_SERVICE_FREQUENCIES: ApplianceServiceFrequency[] = ["Monthly", "Quarterly", "Half-Yearly", "Yearly", "As Needed"];
+export const APPLIANCE_CLEANING_FREQUENCIES: ApplianceCleaningFrequency[] = ["Daily", "Weekly", "Fortnightly", "Monthly", "Quarterly", "As Needed"];
 export const APPLIANCE_STATUSES: ApplianceStatus[] = ["In Service", "Under Repair", "Discarded"];
-export const APPLIANCE_VISIT_TYPES: ApplianceVisitType[] = [
-    "Routine Service",
-    "AMC",
-    "Repair",
-    "Filter Change",
-];
-export const APPLIANCE_CLEANING_TYPES: ApplianceCleaningType[] = [
-    "Routine Cleaning",
-    "Deep Cleaning",
-    "Descaling",
-    "Sanitization",
-];
+export const APPLIANCE_VISIT_TYPES: ApplianceVisitType[] = ["Routine Service", "AMC", "Repair", "Filter Change"];
+export const APPLIANCE_CLEANING_TYPES: ApplianceCleaningType[] = ["Routine Cleaning", "Deep Cleaning", "Descaling", "Sanitization"];
 
 export interface OfficeInventoryItem {
     id: number;

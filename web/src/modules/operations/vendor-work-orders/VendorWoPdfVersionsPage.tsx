@@ -70,17 +70,14 @@ const VendorWoPdfVersionsPage: React.FC = () => {
             .sort((a, b) => parseDateFromLabel(b.label).getTime() - parseDateFromLabel(a.label).getTime());
     }, [versionsData]);
 
-    const versionPdfUrl = useCallback(
-        (label: string) => vendorWorkOrderApi.getPdfDownloadUrl(vwoNum, label),
-        [vwoNum],
-    );
+    const versionPdfUrl = useCallback((label: string) => vendorWorkOrderApi.getPdfDownloadUrl(vwoNum, label), [vwoNum]);
 
     const handleSelectVersion = useCallback(
         (label: string) => {
             setPreviewUrl(versionPdfUrl(label));
             setPreviewLabel(label);
         },
-        [versionPdfUrl],
+        [versionPdfUrl]
     );
 
     const handleDelete = useCallback(
@@ -92,17 +89,13 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                 setPreviewLabel(null);
             }
         },
-        [vwoNum, queryClient, previewLabel],
+        [vwoNum, queryClient, previewLabel]
     );
 
     const handleRetryPdf = async () => {
         try {
             const result = await retryPdfMutation.mutateAsync(vwoNum);
-            toast.success(
-                result.status === "generated"
-                    ? "Vendor Work Order PDF generated."
-                    : "The latest Vendor Work Order PDF is already current.",
-            );
+            toast.success(result.status === "generated" ? "Vendor Work Order PDF generated." : "The latest Vendor Work Order PDF is already current.");
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to generate Vendor Work Order PDF");
         }
@@ -122,30 +115,17 @@ const VendorWoPdfVersionsPage: React.FC = () => {
         <Card>
             <CardHeader className="flex items-center justify-between">
                 <div>
-                    <CardTitle>
-                            PDF Versions — {woNumber}
-                    </CardTitle>
-                    <CardDescription className="text-sm text-muted-foreground">
-                        Select a version to preview, or download directly.
-                    </CardDescription>
+                    <CardTitle>PDF Versions — {woNumber}</CardTitle>
+                    <CardDescription className="text-sm text-muted-foreground">Select a version to preview, or download directly.</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                     {canRetryPdf && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleRetryPdf}
-                            disabled={retryPdfMutation.isPending}
-                        >
+                        <Button variant="outline" size="sm" onClick={handleRetryPdf} disabled={retryPdfMutation.isPending}>
                             <RefreshCw className={`mr-1 h-4 w-4 ${retryPdfMutation.isPending ? "animate-spin" : ""}`} />
                             {retryPdfMutation.isPending ? "Generating..." : "Generate / Retry PDF"}
                         </Button>
                     )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleBack}
-                    >
+                    <Button variant="ghost" size="sm" onClick={handleBack}>
                         <ArrowLeft className="mr-1 h-4 w-4" />
                         Back
                     </Button>
@@ -155,9 +135,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
             <CardContent className="grid h-[calc(100vh-220px)] grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
                 <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
                     <div className="border-b border-border px-5 py-4">
-                        <h3 className="text-sm font-semibold text-foreground">
-                            Versions
-                        </h3>
+                        <h3 className="text-sm font-semibold text-foreground">Versions</h3>
                         <p className="text-xs text-muted-foreground">
                             {sortedEntries.length} version{sortedEntries.length !== 1 ? "s" : ""}
                         </p>
@@ -173,15 +151,11 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                                     type="button"
                                     onClick={() => handleSelectVersion(entry.label)}
                                     className={`w-full rounded-xl border p-3 text-left transition-all ${
-                                        active
-                                            ? "border-primary bg-primary/5 shadow-sm"
-                                            : "border-border bg-background hover:border-primary/40 hover:bg-accent/40"
+                                        active ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-background hover:border-primary/40 hover:bg-accent/40"
                                     }`}
                                 >
                                     <div className="mb-2 flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-foreground">
-                                            {entry.label}
-                                        </span>
+                                        <span className="text-sm font-medium text-foreground">{entry.label}</span>
                                         <div className="flex items-center gap-1">
                                             {isLatest && (
                                                 <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
@@ -190,7 +164,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                                             )}
                                             <button
                                                 type="button"
-                                                onClick={(e) => {
+                                                onClick={e => {
                                                     e.stopPropagation();
                                                     window.open(versionPdfUrl(entry.label), "_blank");
                                                 }}
@@ -201,7 +175,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                                             {!isLatest && (
                                                 <button
                                                     type="button"
-                                                    onClick={(e) => {
+                                                    onClick={e => {
                                                         e.stopPropagation();
                                                         handleDelete(entry.label);
                                                     }}
@@ -212,9 +186,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                                             )}
                                         </div>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        {formatVersionDate(entry.label)}
-                                    </p>
+                                    <p className="text-xs text-muted-foreground">{formatVersionDate(entry.label)}</p>
                                 </button>
                             );
                         })}
@@ -226,9 +198,7 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                         <>
                             <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="min-w-0">
-                                    <span className="text-sm font-medium text-foreground">
-                                        {previewLabel}
-                                    </span>
+                                    <span className="text-sm font-medium text-foreground">{previewLabel}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Button asChild variant="outline" size="sm">
@@ -255,12 +225,8 @@ const VendorWoPdfVersionsPage: React.FC = () => {
                     ) : (
                         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
                             <FileText className="mb-3 h-10 w-10 text-muted-foreground/40" />
-                            <h4 className="text-sm font-medium text-foreground">
-                                Select a version to preview
-                            </h4>
-                            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                                Click a version from the sidebar to preview the PDF here.
-                            </p>
+                            <h4 className="text-sm font-medium text-foreground">Select a version to preview</h4>
+                            <p className="mt-1 max-w-md text-sm text-muted-foreground">Click a version from the sidebar to preview the PDF here.</p>
                         </div>
                     )}
                 </div>

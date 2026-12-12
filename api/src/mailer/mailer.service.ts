@@ -50,9 +50,7 @@ export class MailerService {
 
         const attachments = files.map(file => {
             const safeName = normalize(file).replace(/^(\.\.(\/|\\|$))+/, "");
-            const relativePath = safeName.includes('/') || safeName.includes('\\')
-                ? safeName
-                : input.baseDir ? join(input.baseDir, safeName) : safeName;
+            const relativePath = safeName.includes("/") || safeName.includes("\\") ? safeName : input.baseDir ? join(input.baseDir, safeName) : safeName;
             const absolutePath = join(uploadsRoot, relativePath);
 
             if (!existsSync(absolutePath)) {
@@ -89,9 +87,7 @@ export class MailerService {
     async sendAsUser(payload: SendMailInput, connection: GoogleConnection) {
         const isSandbox = process.env.MAIL_MODE === "sandbox";
 
-        const sandboxToEmails = process.env.MAIL_SANDBOX_TO 
-            ? process.env.MAIL_SANDBOX_TO.split(",").map(e => e.trim()) 
-            : payload.to;
+        const sandboxToEmails = process.env.MAIL_SANDBOX_TO ? process.env.MAIL_SANDBOX_TO.split(",").map(e => e.trim()) : payload.to;
 
         const finalTo = isSandbox ? sandboxToEmails : payload.to;
         const finalCc = isSandbox ? [] : payload.cc;
@@ -255,9 +251,7 @@ export class MailerService {
                     finalConnection = sandboxConnection;
                 }
 
-                const sandboxToEmails = process.env.MAIL_SANDBOX_TO 
-                    ? process.env.MAIL_SANDBOX_TO.split(",").map(e => e.trim()) 
-                    : meta.to;
+                const sandboxToEmails = process.env.MAIL_SANDBOX_TO ? process.env.MAIL_SANDBOX_TO.split(",").map(e => e.trim()) : meta.to;
 
                 finalMeta = {
                     ...meta,

@@ -49,7 +49,7 @@ export default function ConferenceViewPage() {
                     return null;
             }
         },
-        [conference, complaint, visitReport, feedback],
+        [conference, complaint, visitReport, feedback]
     );
 
     if (isConferenceLoading) {

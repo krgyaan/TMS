@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from "fs";
+import * as path from "path";
 
 export interface DashboardTabConfig {
     name: string;
@@ -8,14 +8,14 @@ export interface DashboardTabConfig {
     fieldConditions?: Record<string, string>;
     excludeStatusIds?: number[];
     sortBy: string;
-    sortOrder: 'asc' | 'desc';
+    sortOrder: "asc" | "desc";
 }
 
 export interface DashboardEntryCondition {
     statusIds: number[];
     requiresField?: string;
     fieldValue?: string;
-    fieldCheck?: 'notEmpty' | 'equals';
+    fieldCheck?: "notEmpty" | "equals";
     table?: string;
 }
 
@@ -43,13 +43,13 @@ export function loadDashboardConfig(): DashboardConfigFile {
     // Try multiple locations in order of likelihood
     const possiblePaths = [
         // 1. Relative to __dirname (works if file is copied to dist)
-        path.join(__dirname, 'dashboard-config.json'),
+        path.join(__dirname, "dashboard-config.json"),
         // 2. From project root src/config (works in dev with ts-node-dev)
-        path.join(process.cwd(), 'src', 'config', 'dashboard-config.json'),
+        path.join(process.cwd(), "src", "config", "dashboard-config.json"),
         // 3. From dist/src/config (if running from dist)
-        path.join(process.cwd(), 'dist', 'src', 'config', 'dashboard-config.json'),
+        path.join(process.cwd(), "dist", "src", "config", "dashboard-config.json"),
         // 4. Go up from dist/src/config to src/config
-        path.resolve(__dirname, '..', '..', 'src', 'config', 'dashboard-config.json'),
+        path.resolve(__dirname, "..", "..", "src", "config", "dashboard-config.json"),
     ];
 
     let configPath: string | null = null;
@@ -61,12 +61,10 @@ export function loadDashboardConfig(): DashboardConfigFile {
     }
 
     if (!configPath) {
-        throw new Error(
-            `dashboard-config.json not found. Tried:\n${possiblePaths.map(p => `  - ${p}`).join('\n')}`
-        );
+        throw new Error(`dashboard-config.json not found. Tried:\n${possiblePaths.map(p => `  - ${p}`).join("\n")}`);
     }
 
-    const configContent = fs.readFileSync(configPath, 'utf-8');
+    const configContent = fs.readFileSync(configPath, "utf-8");
     cachedConfig = JSON.parse(configContent) as DashboardConfigFile;
 
     return cachedConfig;
@@ -83,10 +81,7 @@ export function getDashboardConfig(dashboardName: string): DashboardConfig | nul
 /**
  * Get tab configuration for a dashboard
  */
-export function getTabConfig(
-    dashboardName: string,
-    tabKey: string
-): DashboardTabConfig | null {
+export function getTabConfig(dashboardName: string, tabKey: string): DashboardTabConfig | null {
     const dashboardConfig = getDashboardConfig(dashboardName);
     if (!dashboardConfig) {
         return null;

@@ -32,12 +32,7 @@ export const useProjectList = (filters?: ProjectListFilters) => {
         queryKey: projectsDashboardKeys.listFilters(filters),
         queryFn: () => projectDashboardApi.getList(filters),
         placeholderData: previousData => {
-            if (
-                previousData &&
-                typeof previousData === "object" &&
-                "data" in previousData &&
-                "meta" in previousData
-            ) {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;

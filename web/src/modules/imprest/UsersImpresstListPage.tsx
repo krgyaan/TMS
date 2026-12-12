@@ -91,17 +91,20 @@ const ImprestAdminIndex: React.FC = () => {
             adminApproved: 0,
         };
 
-        const previousMap: Record<number, {
-            financialYear: string;
-            fyStartYear: number;
-            received: number;
-            spent: number;
-            approved: number;
-            left: number;
-            totalVouchers: number;
-            accountsApproved: number;
-            adminApproved: number;
-        }> = {};
+        const previousMap: Record<
+            number,
+            {
+                financialYear: string;
+                fyStartYear: number;
+                received: number;
+                spent: number;
+                approved: number;
+                left: number;
+                totalVouchers: number;
+                accountsApproved: number;
+                adminApproved: number;
+            }
+        > = {};
 
         data.forEach(e => {
             current.received += e.current.amountReceived;
@@ -152,7 +155,7 @@ const ImprestAdminIndex: React.FC = () => {
                 headerName: "Employee Name",
                 width: 250,
                 maxWidth: 250,
-                cellRenderer: (p: {data: EmployeeImprestSummary}) => {
+                cellRenderer: (p: { data: EmployeeImprestSummary }) => {
                     const userId = p.data.userId;
 
                     return (
@@ -163,7 +166,7 @@ const ImprestAdminIndex: React.FC = () => {
                     );
                 },
             },
-            currencyCol('amountReceived', {
+            currencyCol("amountReceived", {
                 colId: "amountReceived",
                 headerName: "Amount Received",
                 cellClass: "text-xs",
@@ -172,17 +175,13 @@ const ImprestAdminIndex: React.FC = () => {
                 cellRenderer: ({ data }: { data: EmployeeImprestSummary }) => {
                     const amount = data.amountReceived;
                     return (
-                        <span
-                            className={`text-xs ${
-                                amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""
-                            }`}
-                        >
+                        <span className={`text-xs ${amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""}`}>
                             {formatINR(amount)}
                         </span>
                     );
                 },
             }),
-            currencyCol('amountSpent', {
+            currencyCol("amountSpent", {
                 colId: "amountSpent",
                 headerName: "Amount Spent",
                 cellClass: "text-xs",
@@ -191,17 +190,13 @@ const ImprestAdminIndex: React.FC = () => {
                 cellRenderer: ({ data }: { data: EmployeeImprestSummary }) => {
                     const amount = data.amountSpent;
                     return (
-                        <span
-                            className={`text-xs ${
-                                amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""
-                            }`}
-                        >
+                        <span className={`text-xs ${amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""}`}>
                             {formatINR(amount)}
                         </span>
                     );
                 },
             }),
-            currencyCol('amountApproved', {
+            currencyCol("amountApproved", {
                 colId: "amountApproved",
                 headerName: "Amount Approved",
                 cellClass: "text-xs",
@@ -210,17 +205,13 @@ const ImprestAdminIndex: React.FC = () => {
                 cellRenderer: ({ data }: { data: EmployeeImprestSummary }) => {
                     const amount = data.amountApproved;
                     return (
-                        <span
-                            className={`text-xs ${
-                                amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""
-                            }`}
-                        >
+                        <span className={`text-xs ${amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""}`}>
                             {formatINR(amount)}
                         </span>
                     );
                 },
             }),
-            currencyCol('amountLeft', {
+            currencyCol("amountLeft", {
                 colId: "amountLeft",
                 headerName: "Amount Left",
                 cellClass: "text-xs",
@@ -229,11 +220,7 @@ const ImprestAdminIndex: React.FC = () => {
                 cellRenderer: ({ data }: { data: EmployeeImprestSummary }) => {
                     const amount = data.amountLeft;
                     return (
-                        <span
-                            className={`text-xs ${
-                                amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""
-                            }`}
-                        >
+                        <span className={`text-xs ${amount > 0 ? "text-emerald-500" : amount < 0 ? "text-red-500" : amount === 0 ? "text-gray-500" : ""}`}>
                             {formatINR(amount)}
                         </span>
                     );
@@ -309,7 +296,9 @@ const ImprestAdminIndex: React.FC = () => {
                                 <div className="p-2 bg-chart-3/10 rounded-lg text-chart-3 ring-1 ring-inset ring-chart-3/20">
                                     <IndianRupee className="h-4 w-4" />
                                 </div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">{currentFinancialYear}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">
+                                    {currentFinancialYear}
+                                </span>
                             </div>
                             <div>
                                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Amount Received</p>
@@ -332,7 +321,9 @@ const ImprestAdminIndex: React.FC = () => {
                                 <div className="p-2 bg-primary/10 rounded-lg text-primary ring-1 ring-inset ring-primary/20">
                                     <Receipt className="h-4 w-4" />
                                 </div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">{currentFinancialYear}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">
+                                    {currentFinancialYear}
+                                </span>
                             </div>
                             <div>
                                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Amount Spent</p>
@@ -355,7 +346,9 @@ const ImprestAdminIndex: React.FC = () => {
                                 <div className="p-2 bg-chart-2/10 rounded-lg text-chart-2 ring-1 ring-inset ring-chart-2/20">
                                     <FileText className="h-4 w-4" />
                                 </div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">{currentFinancialYear}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">
+                                    {currentFinancialYear}
+                                </span>
                             </div>
                             <div>
                                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Amount Approved</p>
@@ -378,7 +371,9 @@ const ImprestAdminIndex: React.FC = () => {
                                 <div className="p-2 bg-chart-5/10 rounded-lg text-chart-5 ring-1 ring-inset ring-chart-5/20">
                                     <LayoutDashboard className="h-4 w-4" />
                                 </div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">{currentFinancialYear}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border/50">
+                                    {currentFinancialYear}
+                                </span>
                             </div>
                             <div>
                                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Amount Left</p>
@@ -409,7 +404,9 @@ const ImprestAdminIndex: React.FC = () => {
                                     <p className="text-2xl font-bold text-foreground tracking-tight leading-none mt-1">{totals.current.totalVouchers}</p>
                                 </div>
                             </div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">{currentFinancialYear}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">
+                                {currentFinancialYear}
+                            </span>
                         </div>
                         {totals.previous.map(prev => (
                             <div key={prev.fyStartYear} className="bg-muted/30 border-t px-3 py-1.5 flex justify-between items-center">
@@ -432,7 +429,9 @@ const ImprestAdminIndex: React.FC = () => {
                                     <p className="text-2xl font-bold text-foreground tracking-tight leading-none mt-1">{totals.current.accountsApproved}</p>
                                 </div>
                             </div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">{currentFinancialYear}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">
+                                {currentFinancialYear}
+                            </span>
                         </div>
                         {totals.previous.map(prev => (
                             <div key={prev.fyStartYear} className="bg-muted/30 border-t px-3 py-1.5 flex justify-between items-center">
@@ -455,7 +454,9 @@ const ImprestAdminIndex: React.FC = () => {
                                     <p className="text-2xl font-bold text-foreground tracking-tight leading-none mt-1">{totals.current.adminApproved}</p>
                                 </div>
                             </div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">{currentFinancialYear}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">
+                                {currentFinancialYear}
+                            </span>
                         </div>
                         {totals.previous.map(prev => (
                             <div key={prev.fyStartYear} className="bg-muted/30 border-t px-3 py-1.5 flex justify-between items-center">
@@ -475,13 +476,7 @@ const ImprestAdminIndex: React.FC = () => {
                         <CardDescription>{data.length} employees found</CardDescription>
                     </div>
                     <div className="flex items-center space-x-2">
-                        <Input
-                            type="text"
-                            placeholder="Search employee..."
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            className="w-64"
-                        />
+                        <Input type="text" placeholder="Search employee..." value={search} onChange={e => setSearch(e.target.value)} className="w-64" />
 
                         <Button size="sm" onClick={() => navigate(paths.accounts.imprestsPaymentHistory)}>
                             <Plus className="h-4 w-4 mr-2" />

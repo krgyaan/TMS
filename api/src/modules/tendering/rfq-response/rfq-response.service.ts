@@ -2,27 +2,18 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq, sql, desc, inArray, isNotNull } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
-import {
-    rfqs,
-    rfqResponses,
-    rfqResponseItems,
-    rfqResponseDocuments,
-    NewRfqResponse,
-    NewRfqResponseItem,
-    NewRfqResponseDocument,
-} from "@db/schemas/tendering/rfqs.schema";
+import { rfqs, rfqResponses, rfqResponseItems, rfqResponseDocuments, NewRfqResponse, NewRfqResponseItem, NewRfqResponseDocument } from "@db/schemas/tendering/rfqs.schema";
 import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
 import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
 import { vendors } from "@db/schemas/vendors/vendors.schema";
 import { RfqsService } from "@/modules/tendering/rfqs/rfq.service";
 import type { CreateRfqResponseBodyDto } from "./dto/rfq-response.dto";
 
-
 @Injectable()
 export class RfqResponseService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly rfqsService: RfqsService,
+        private readonly rfqsService: RfqsService
     ) {}
 
     async create(rfqId: number, data: CreateRfqResponseBodyDto) {
@@ -101,19 +92,13 @@ export class RfqResponseService {
             throw new NotFoundException(`RFQ with ID ${rfqId} not found`);
         }
 
-        const allTenderResponses = rfq.tenderId
-            ? await this.getAllRfqResponses(rfq.tenderId)
-            : rfq.projectId
-              ? await this.getAllProjectRfqResponses(rfq.projectId)
-              : [];
+        const allTenderResponses = rfq.tenderId ? await this.getAllRfqResponses(rfq.tenderId) : rfq.projectId ? await this.getAllProjectRfqResponses(rfq.projectId) : [];
 
         // Find organizations that have already responded
         const respondedOrgIds = new Set(allTenderResponses.map(r => r.organizationId));
 
         // Pending organizations are those requested in the current RFQ but haven't responded yet
-        const pendingTenderResponses = (rfq.vendorOrganizations || []).filter(
-            org => !respondedOrgIds.has(org.organizationId)
-        );
+        const pendingTenderResponses = (rfq.vendorOrganizations || []).filter(org => !respondedOrgIds.has(org.organizationId));
 
         const rows = await this.db
             .select({
@@ -147,15 +132,9 @@ export class RfqResponseService {
         let allDocs: any[] = [];
 
         if (responseIds.length > 0) {
-            allItems = await this.db
-                .select()
-                .from(rfqResponseItems)
-                .where(inArray(rfqResponseItems.rfqResponseId, responseIds));
+            allItems = await this.db.select().from(rfqResponseItems).where(inArray(rfqResponseItems.rfqResponseId, responseIds));
 
-            allDocs = await this.db
-                .select()
-                .from(rfqResponseDocuments)
-                .where(inArray(rfqResponseDocuments.rfqResponseId, responseIds));
+            allDocs = await this.db.select().from(rfqResponseDocuments).where(inArray(rfqResponseDocuments.rfqResponseId, responseIds));
         }
 
         const rowsWithChildren = rows.map(row => ({
@@ -163,15 +142,15 @@ export class RfqResponseService {
             items: allItems.filter(i => i.rfqResponseId === row.id),
             documents: allDocs.filter(d => d.rfqResponseId === row.id),
         }));
-            
+
         return {
             currentRfqResponses: rowsWithChildren,
             allTenderResponses,
             pendingTenderResponses,
         };
     }
- 
-    async getAllRfqResponses(tenderId : number){
+
+    async getAllRfqResponses(tenderId: number) {
         const rfqsData = await this.db
             .select({
                 id: rfqResponses.id,
@@ -195,7 +174,7 @@ export class RfqResponseService {
             .leftJoin(tenderInfos, eq(rfqs.tenderId, tenderInfos.id))
             .where(eq(rfqs.tenderId, tenderId))
             .orderBy(desc(rfqResponses.createdAt));
- 
+
         return rfqsData;
     }
 

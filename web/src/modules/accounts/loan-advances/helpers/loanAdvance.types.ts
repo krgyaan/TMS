@@ -1,12 +1,5 @@
-import { z } from 'zod';
-import {
-  LoanAdvanceFormSchema,
-  LoanClosureFormSchema,
-  BankContactFormSchema,
-  EmiDueFormSchema,
-  TdsRecoveredFormSchema,
-  LoanAdvanceQuerySchema,
-} from './loanAdvance.schema';
+import { z } from "zod";
+import { LoanAdvanceFormSchema, LoanClosureFormSchema, BankContactFormSchema, EmiDueFormSchema, TdsRecoveredFormSchema, LoanAdvanceQuerySchema } from "./loanAdvance.schema";
 
 // ===================== FORM VALUE TYPES =====================
 
@@ -20,261 +13,261 @@ export type LoanAdvanceQueryValues = z.infer<typeof LoanAdvanceQuerySchema>;
 // ===================== API RESPONSE TYPES =====================
 
 export interface LoanAdvanceResponse {
-  id: number;
-  loanPartyName: string;
-  bankName: string;
-  loanAccNo: string;
-  typeOfLoan: string;
-  loanAmount: string;
-  sanctionLetterDate: string;
-  emiPaymentDate: string;
-  lastEmiDate: string | null;
-  sanctionLetter: string[] | null;
-  bankLoanSchedule: string[] | null;
-  loanSchedule: string | null;
-  chargeMcaWebsite: string;
-  tdsToBeDeductedOnInterest: string;
-  loanCloseStatus: string;
-  closureCreatedMca: string[] | null;
-  bankNocDocument: string[] | null;
-  principleOutstanding: string | null;
-  totalInterestPaid: string | null;
-  totalPenalChargesPaid: string | null;
-  totalTdsToRecover: string | null;
-  noOfEmisPaid: number | null;
-  isDue: boolean;
-  showNocUpload: boolean;
-  createdAt: string;
-  updatedAt: string;
-  bankContacts: BankContactResponse[];
+    id: number;
+    loanPartyName: string;
+    bankName: string;
+    loanAccNo: string;
+    typeOfLoan: string;
+    loanAmount: string;
+    sanctionLetterDate: string;
+    emiPaymentDate: string;
+    lastEmiDate: string | null;
+    sanctionLetter: string[] | null;
+    bankLoanSchedule: string[] | null;
+    loanSchedule: string | null;
+    chargeMcaWebsite: string;
+    tdsToBeDeductedOnInterest: string;
+    loanCloseStatus: string;
+    closureCreatedMca: string[] | null;
+    bankNocDocument: string[] | null;
+    principleOutstanding: string | null;
+    totalInterestPaid: string | null;
+    totalPenalChargesPaid: string | null;
+    totalTdsToRecover: string | null;
+    noOfEmisPaid: number | null;
+    isDue: boolean;
+    showNocUpload: boolean;
+    createdAt: string;
+    updatedAt: string;
+    bankContacts: BankContactResponse[];
 }
 
 export interface LoanAdvanceListRow {
-  id: number;
-  loanPartyName: string | null;
-  bankName: string | null;
-  loanAccNo: string | null;
-  typeOfLoan: string | null;
-  loanAmount: string | null;
-  sanctionLetterDate: string | null;
-  emiPaymentDate: string | null;
-  lastEmiDate: string | null;
-  sanctionLetter: string[] | null;
-  bankLoanSchedule: string[] | null;
-  loanSchedule: string | null;
-  chargeMcaWebsite: string | null;
-  tdsToBeDeductedOnInterest: string | null;
-  loanCloseStatus: string | null;
-  principleOutstanding: string | null;
-  totalInterestPaid: string | null;
-  totalPenalChargesPaid: string | null;
-  totalTdsToRecover: string | null;
-  noOfEmisPaid: number | null;
-  isDue: boolean;
-  showNocUpload: boolean;
-  createdAt: string | null;
-  updatedAt: string | null;
+    id: number;
+    loanPartyName: string | null;
+    bankName: string | null;
+    loanAccNo: string | null;
+    typeOfLoan: string | null;
+    loanAmount: string | null;
+    sanctionLetterDate: string | null;
+    emiPaymentDate: string | null;
+    lastEmiDate: string | null;
+    sanctionLetter: string[] | null;
+    bankLoanSchedule: string[] | null;
+    loanSchedule: string | null;
+    chargeMcaWebsite: string | null;
+    tdsToBeDeductedOnInterest: string | null;
+    loanCloseStatus: string | null;
+    principleOutstanding: string | null;
+    totalInterestPaid: string | null;
+    totalPenalChargesPaid: string | null;
+    totalTdsToRecover: string | null;
+    noOfEmisPaid: number | null;
+    isDue: boolean;
+    showNocUpload: boolean;
+    createdAt: string | null;
+    updatedAt: string | null;
 }
 
 export interface BankContactResponse {
-  id: number;
-  loanId: number;
-  orgName: string;
-  personName: string;
-  designation: string | null;
-  phone: string;
-  email: string | null;
-  createdAt: string;
-  updatedAt: string;
+    id: number;
+    loanId: number;
+    orgName: string;
+    personName: string;
+    designation: string | null;
+    phone: string;
+    email: string | null;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface BankContactListRow {
-  id: number;
-  loanId: number;
-  orgName: string | null;
-  personName: string | null;
-  designation: string | null;
-  phone: string | null;
-  email: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
+    id: number;
+    loanId: number;
+    orgName: string | null;
+    personName: string | null;
+    designation: string | null;
+    phone: string | null;
+    email: string | null;
+    createdAt: string | null;
+    updatedAt: string | null;
 }
 
 export interface DueEmiResponse {
-  id: number;
-  loanId: number;
-  emiDate: string;
-  principlePaid: string;
-  interestPaid: string;
-  tdsToBeRecovered: string;
-  penalChargesPaid: string;
-  createdAt: string;
-  updatedAt: string;
+    id: number;
+    loanId: number;
+    emiDate: string;
+    principlePaid: string;
+    interestPaid: string;
+    tdsToBeRecovered: string;
+    penalChargesPaid: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface DueEmiListRow {
-  id: number;
-  loanId: number;
-  emiDate: string | null;
-  principlePaid: string | null;
-  interestPaid: string | null;
-  tdsToBeRecovered: string | null;
-  penalChargesPaid: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
+    id: number;
+    loanId: number;
+    emiDate: string | null;
+    principlePaid: string | null;
+    interestPaid: string | null;
+    tdsToBeRecovered: string | null;
+    penalChargesPaid: string | null;
+    createdAt: string | null;
+    updatedAt: string | null;
 }
 
 export interface TdsRecoveryResponse {
-  id: number;
-  loanId: number;
-  tdsAmount: string;
-  tdsDocument: string[] | null;
-  tdsDate: string;
-  tdsRecoveryBankDetails: string | null;
-  createdAt: string;
-  updatedAt: string;
+    id: number;
+    loanId: number;
+    tdsAmount: string;
+    tdsDocument: string[] | null;
+    tdsDate: string;
+    tdsRecoveryBankDetails: string | null;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface TdsRecoveryListRow {
-  id: number;
-  loanId: number;
-  tdsAmount: string | null;
-  tdsDocument: string[] | null;
-  tdsDate: string | null;
-  tdsRecoveryBankDetails: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
+    id: number;
+    loanId: number;
+    tdsAmount: string | null;
+    tdsDocument: string[] | null;
+    tdsDate: string | null;
+    tdsRecoveryBankDetails: string | null;
+    createdAt: string | null;
+    updatedAt: string | null;
 }
 
 // ===================== FULL DETAILS RESPONSE =====================
 
 export interface LoanAdvanceFullDetails extends LoanAdvanceResponse {
-  loanDueEmis: DueEmiResponse[];
-  loanTdsRecoveries: TdsRecoveryResponse[];
+    loanDueEmis: DueEmiResponse[];
+    loanTdsRecoveries: TdsRecoveryResponse[];
 }
 
 // ===================== CREATE DTOs =====================
 
 export interface CreateLoanAdvanceDto {
-  loanPartyName: string;
-  bankName: string;
-  loanAccNo: string;
-  typeOfLoan: string;
-  loanAmount: string;
-  sanctionLetterDate: string;
-  emiPaymentDate: string;
-  lastEmiDate?: string | null;
-  sanctionLetter?: string[] | null;
-  bankLoanSchedule?: string[] | null;
-  loanSchedule?: string | null;
-  chargeMcaWebsite?: string;
-  tdsToBeDeductedOnInterest?: string;
-  principleOutstanding?: string;
+    loanPartyName: string;
+    bankName: string;
+    loanAccNo: string;
+    typeOfLoan: string;
+    loanAmount: string;
+    sanctionLetterDate: string;
+    emiPaymentDate: string;
+    lastEmiDate?: string | null;
+    sanctionLetter?: string[] | null;
+    bankLoanSchedule?: string[] | null;
+    loanSchedule?: string | null;
+    chargeMcaWebsite?: string;
+    tdsToBeDeductedOnInterest?: string;
+    principleOutstanding?: string;
 }
 
 export interface CreateBankContactDto {
-  loanId: number;
-  orgName: string;
-  personName: string;
-  designation?: string | null;
-  phone: string;
-  email?: string | null;
+    loanId: number;
+    orgName: string;
+    personName: string;
+    designation?: string | null;
+    phone: string;
+    email?: string | null;
 }
 
 export interface CreateDueEmiDto {
-  loanId: number;
-  emiDate: string;
-  principlePaid: string;
-  interestPaid: string;
-  tdsToBeRecovered?: string;
-  penalChargesPaid?: string;
+    loanId: number;
+    emiDate: string;
+    principlePaid: string;
+    interestPaid: string;
+    tdsToBeRecovered?: string;
+    penalChargesPaid?: string;
 }
 
 export interface CreateTdsRecoveryDto {
-  loanId: number;
-  tdsAmount: string;
-  tdsDocument?: string[] | null;
-  tdsDate: string;
-  tdsRecoveryBankDetails?: string | null;
+    loanId: number;
+    tdsAmount: string;
+    tdsDocument?: string[] | null;
+    tdsDate: string;
+    tdsRecoveryBankDetails?: string | null;
 }
 
 export interface LoanClosureDto {
-  bankNocDocument: string[] | null;
-  closureCreatedMca?: string[] | null;
+    bankNocDocument: string[] | null;
+    closureCreatedMca?: string[] | null;
 }
 
 // ===================== UPDATE DTOs =====================
 
 export interface UpdateLoanAdvanceDto {
-  id: number;
-  loanPartyName?: string;
-  bankName?: string;
-  loanAccNo?: string;
-  typeOfLoan?: string;
-  loanAmount?: string;
-  sanctionLetterDate?: string;
-  emiPaymentDate?: string;
-  lastEmiDate?: string | null;
-  sanctionLetter?: string[] | null;
-  bankLoanSchedule?: string[] | null;
-  loanSchedule?: string | null;
-  chargeMcaWebsite?: string;
-  tdsToBeDeductedOnInterest?: string;
+    id: number;
+    loanPartyName?: string;
+    bankName?: string;
+    loanAccNo?: string;
+    typeOfLoan?: string;
+    loanAmount?: string;
+    sanctionLetterDate?: string;
+    emiPaymentDate?: string;
+    lastEmiDate?: string | null;
+    sanctionLetter?: string[] | null;
+    bankLoanSchedule?: string[] | null;
+    loanSchedule?: string | null;
+    chargeMcaWebsite?: string;
+    tdsToBeDeductedOnInterest?: string;
 }
 
 export interface UpdateBankContactDto {
-  id: number;
-  orgName?: string;
-  personName?: string;
-  designation?: string | null;
-  phone?: string;
-  email?: string | null;
+    id: number;
+    orgName?: string;
+    personName?: string;
+    designation?: string | null;
+    phone?: string;
+    email?: string | null;
 }
 
 export interface UpdateDueEmiDto {
-  id: number;
-  emiDate?: string;
-  principlePaid?: string;
-  interestPaid?: string;
-  tdsToBeRecovered?: string;
-  penalChargesPaid?: string;
+    id: number;
+    emiDate?: string;
+    principlePaid?: string;
+    interestPaid?: string;
+    tdsToBeRecovered?: string;
+    penalChargesPaid?: string;
 }
 
 export interface UpdateTdsRecoveryDto {
-  id: number;
-  tdsAmount?: string;
-  tdsDocument?: string[] | null;
-  tdsDate?: string;
-  tdsRecoveryBankDetails?: string | null;
+    id: number;
+    tdsAmount?: string;
+    tdsDocument?: string[] | null;
+    tdsDate?: string;
+    tdsRecoveryBankDetails?: string | null;
 }
 
 // ===================== LIST PARAMS =====================
 
 export interface LoanAdvanceListParams {
-  page?: number;
-  limit?: number;
-  sortBy?: 'loanPartyName' | 'bankName' | 'loanAmount' | 'emiPaymentDate' | 'createdAt';
-  sortOrder?: 'asc' | 'desc';
-  search?: string;
-  loanPartyName?: string;
-  typeOfLoan?: string;
-  loanCloseStatus?: string;
+    page?: number;
+    limit?: number;
+    sortBy?: "loanPartyName" | "bankName" | "loanAmount" | "emiPaymentDate" | "createdAt";
+    sortOrder?: "asc" | "desc";
+    search?: string;
+    loanPartyName?: string;
+    typeOfLoan?: string;
+    loanCloseStatus?: string;
 }
 
 // ===================== PAGINATED RESPONSE =====================
 
 export interface PaginatedMeta {
-  total: number;
-  page: number;
-  stringmit: number;
-  totalPages:string;
-  hasNext: boolean;
-  hasPrev: boolean;
+    total: number;
+    page: number;
+    stringmit: number;
+    totalPages: string;
+    hasNext: boolean;
+    hasPrev: boolean;
 }
 
 export interface PaginatedResponse<T> {
-  data: T[];
-  meta: PaginatedMeta;
+    data: T[];
+    meta: PaginatedMeta;
 }
 
 export type LoanAdvanceListResponse = PaginatedResponse<LoanAdvanceListRow>;
@@ -282,22 +275,22 @@ export type LoanAdvanceListResponse = PaginatedResponse<LoanAdvanceListRow>;
 // ===================== DROPDOWN OPTIONS =====================
 
 export interface SelectOption {
-  label: string;
-  value: string;
+    label: string;
+    value: string;
 }
 
 export const LOAN_TYPE_OPTIONS: SelectOption[] = [
-    { label: 'Business Loan', value: 'Business Loan' },
-    { label: 'Term Loan', value: 'Term Loan' },
-    { label: 'CC/Limit', value: 'CC/Limit' },
+    { label: "Business Loan", value: "Business Loan" },
+    { label: "Term Loan", value: "Term Loan" },
+    { label: "CC/Limit", value: "CC/Limit" },
 ];
 
 export const YES_NO_SELECT_OPTIONS: SelectOption[] = [
-    { label: 'Yes', value: 'Yes' },
-    { label: 'No', value: 'No' },
+    { label: "Yes", value: "Yes" },
+    { label: "No", value: "No" },
 ];
 
 export const LOAN_STATUS_SELECT_OPTIONS: SelectOption[] = [
-  { label: 'Active', value: 'Active' },
-  { label: 'Closed', value: 'Closed' },
+    { label: "Active", value: "Active" },
+    { label: "Closed", value: "Closed" },
 ];

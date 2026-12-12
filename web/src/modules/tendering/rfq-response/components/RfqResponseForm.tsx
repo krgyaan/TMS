@@ -1,31 +1,30 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Save, Trash2 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
-import { type Resolver, type SubmitHandler, useFieldArray, useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Save, Trash2 } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { type Resolver, type SubmitHandler, useFieldArray, useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 
-import { FileUploader } from '@/components/file-upload';
-import { DateTimeInput } from '@/components/form/DateTimeInput';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { NumberInput } from '@/components/form/NumberInput';
-import { SelectField } from '@/components/form/SelectField';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
+import { FileUploader } from "@/components/file-upload";
+import { DateTimeInput } from "@/components/form/DateTimeInput";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { NumberInput } from "@/components/form/NumberInput";
+import { SelectField } from "@/components/form/SelectField";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
-
-import { useCreateRfqResponse } from '@/hooks/api/useRfqResponses';
-import { useItemOptions } from '@/hooks/useSelectOptions';
-import type { Rfq } from '@/modules/tendering/rfqs/helpers/rfq.types';
-import { RfqResponseFormSchema, type RfqResponseFormValues } from '../helpers/rfq-response.schema';
+import { useCreateRfqResponse } from "@/hooks/api/useRfqResponses";
+import { useItemOptions } from "@/hooks/useSelectOptions";
+import type { Rfq } from "@/modules/tendering/rfqs/helpers/rfq.types";
+import { RfqResponseFormSchema, type RfqResponseFormValues } from "../helpers/rfq-response.schema";
 
 const GST_TYPE_FREIGHT_OPTIONS = [
-    { value: 'inclusive', label: 'Inclusive' },
-    { value: 'exclusive', label: 'Exclusive' },
+    { value: "inclusive", label: "Inclusive" },
+    { value: "exclusive", label: "Exclusive" },
 ];
 
 interface StatusItem {
@@ -42,19 +41,17 @@ interface RfqResponseFormProps {
     rfqId: number;
     rfqData: Rfq;
     orgs: any;
-    responseStatus : StatusResponse
+    responseStatus: StatusResponse;
 }
 
 function buildInitialItems(rfqData: Rfq, masterItemOptions: Array<{ id: string; name: string }>) {
-    return (rfqData.items || []).map((rfqItem) => {
-        const masterMatch = masterItemOptions.find(
-            (m) => m.name && rfqItem.requirement && m.name.trim().toLowerCase() === rfqItem.requirement.trim().toLowerCase()
-        );
+    return (rfqData.items || []).map(rfqItem => {
+        const masterMatch = masterItemOptions.find(m => m.name && rfqItem.requirement && m.name.trim().toLowerCase() === rfqItem.requirement.trim().toLowerCase());
         return {
             itemId: rfqItem.id,
-            masterItemId: masterMatch ? masterMatch.id : ('' as unknown as number),
-            requirement: rfqItem.requirement ?? '',
-            unit: rfqItem.unit ?? 'Nos',
+            masterItemId: masterMatch ? masterMatch.id : ("" as unknown as number),
+            requirement: rfqItem.requirement ?? "",
+            unit: rfqItem.unit ?? "Nos",
             qty: rfqItem.qty ? Number(rfqItem.qty) : 1,
             unitPrice: 0,
         };
@@ -66,35 +63,28 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
     const createResponse = useCreateRfqResponse();
     const isSubmitting = createResponse.isPending;
 
-
     const masterItemOptions = useItemOptions();
-    const itemOptionsFromUseItems = useMemo(
-        () => masterItemOptions.map((o) => ({ value: o.id, label: o.name })),
-        [masterItemOptions],
-    );
+    const itemOptionsFromUseItems = useMemo(() => masterItemOptions.map(o => ({ value: o.id, label: o.name })), [masterItemOptions]);
 
-    const initialItems = useMemo(
-        () => buildInitialItems(rfqData, masterItemOptions),
-        [rfqData.items, masterItemOptions],
-    );
+    const initialItems = useMemo(() => buildInitialItems(rfqData, masterItemOptions), [rfqData.items, masterItemOptions]);
 
     const form = useForm<RfqResponseFormValues>({
         resolver: zodResolver(RfqResponseFormSchema) as Resolver<RfqResponseFormValues>,
         defaultValues: {
-            orgId: '',
-            vendorId: '',
-            responseStatus: '',
+            orgId: "",
+            vendorId: "",
+            responseStatus: "",
             receiptDatetime: undefined,
             items: initialItems,
             gstPercentage: 0,
-            gstType: '',
+            gstType: "",
             deliveryTime: 0,
-            freightType: '',
+            freightType: "",
             quotationPaths: [],
             technicalPaths: [],
             mafPaths: [],
             miiPaths: [],
-            generalRemarks: '',
+            generalRemarks: "",
         },
     });
 
@@ -107,20 +97,20 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
         }
     }, [rfqData.id, initialItems.length, masterItemOptions.length]);
 
-    const quotationPaths = form.watch('quotationPaths');
-    const technicalPaths = form.watch('technicalPaths');
-    const mafPaths = form.watch('mafPaths');
-    const miiPaths = form.watch('miiPaths');
+    const quotationPaths = form.watch("quotationPaths");
+    const technicalPaths = form.watch("technicalPaths");
+    const mafPaths = form.watch("mafPaths");
+    const miiPaths = form.watch("miiPaths");
 
-    const selectedResponseStatus = form.watch('responseStatus');
-    const isQuotationReceived = selectedResponseStatus === '1';
+    const selectedResponseStatus = form.watch("responseStatus");
+    const isQuotationReceived = selectedResponseStatus === "1";
 
-    const selectedOrgId = form.watch('orgId');
+    const selectedOrgId = form.watch("orgId");
 
     const orgOptions = useMemo(() => {
         return (orgs || []).map((o: any) => ({
             value: String(o.organizationId),
-            label: o.organizationName
+            label: o.organizationName,
         }));
     }, [orgs]);
 
@@ -128,12 +118,12 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
         const org = (orgs || []).find((o: any) => String(o.organizationId) === selectedOrgId);
         return (org?.vendors || []).map((v: any) => ({
             value: String(v.id),
-            label: v.name
+            label: v.name,
         }));
     }, [orgs, selectedOrgId]);
 
     const responseStatusOptions = useMemo(() => {
-        return (responseStatus?.status || []).map((s) => ({
+        return (responseStatus?.status || []).map(s => ({
             value: String(s.id),
             label: s.name,
         }));
@@ -141,18 +131,18 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
 
     const { fields: itemFields, remove: removeItem } = useFieldArray({
         control: form.control,
-        name: 'items',
+        name: "items",
     });
 
-    const handleSubmit: SubmitHandler<RfqResponseFormValues> = async (values) => {
-        const isQuotation = values.responseStatus === '1';
+    const handleSubmit: SubmitHandler<RfqResponseFormValues> = async values => {
+        const isQuotation = values.responseStatus === "1";
 
-        const items = values.items.map((row) => {
+        const items = values.items.map(row => {
             const qty = Number(row.qty) || 0;
             const unitPrice = Number(row.unitPrice) || 0;
             const totalPrice = qty * unitPrice;
             return {
-                itemId: typeof row.itemId === 'string' ? parseInt(row.itemId, 10) : row.itemId,
+                itemId: typeof row.itemId === "string" ? parseInt(row.itemId, 10) : row.itemId,
                 requirement: row.requirement,
                 unit: row.unit,
                 qty,
@@ -163,15 +153,15 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
 
         const documents: Array<{ docType: string; path: string }> = isQuotation
             ? [
-                  ...quotationPaths.map((path) => ({ docType: 'QUOTATION', path })),
-                  ...technicalPaths.map((path) => ({ docType: 'TECHNICAL', path })),
-                  ...mafPaths.map((path) => ({ docType: 'MAF_FORMAT', path })),
-                  ...miiPaths.map((path) => ({ docType: 'MII_FORMAT', path })),
-            ].filter((d) => d.path) : [];
+                  ...quotationPaths.map(path => ({ docType: "QUOTATION", path })),
+                  ...technicalPaths.map(path => ({ docType: "TECHNICAL", path })),
+                  ...mafPaths.map(path => ({ docType: "MAF_FORMAT", path })),
+                  ...miiPaths.map(path => ({ docType: "MII_FORMAT", path })),
+              ].filter(d => d.path)
+            : [];
 
         const receiptDate = values.receiptDatetime ? new Date(values.receiptDatetime) : new Date();
-            
-        
+
         await createResponse.mutateAsync({
             rfqId,
             data: {
@@ -183,7 +173,7 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                 gstType: isQuotation ? values.gstType : undefined,
                 deliveryTime: isQuotation ? values.deliveryTime : undefined,
                 freightType: isQuotation ? values.freightType : undefined,
-                generalRemarks: !isQuotation ? (values.generalRemarks || undefined) : undefined,
+                generalRemarks: !isQuotation ? values.generalRemarks || undefined : undefined,
                 items,
                 documents: documents.length ? documents : undefined,
             },
@@ -205,18 +195,16 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                                     <span className="font-medium">#{rfqData.id}</span>
                                 </div>
                                 <div>
-                                    <span className="text-muted-foreground block text-xs uppercase font-bold">
-                                        {rfqData.project ? 'Project' : 'Tender'}
-                                    </span>
+                                    <span className="text-muted-foreground block text-xs uppercase font-bold">{rfqData.project ? "Project" : "Tender"}</span>
                                     <span className="font-medium">
                                         {rfqData.project
-                                            ? `${rfqData.project.projectName || '—'}${rfqData.project.projectCode ? ` (${rfqData.project.projectCode})` : ''}`
-                                            : `${rfqData?.tender?.tenderNo || '—'} – ${rfqData?.tender?.tenderName || '—'}`}
+                                            ? `${rfqData.project.projectName || "—"}${rfqData.project.projectCode ? ` (${rfqData.project.projectCode})` : ""}`
+                                            : `${rfqData?.tender?.tenderNo || "—"} – ${rfqData?.tender?.tenderName || "—"}`}
                                     </span>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground block text-xs uppercase font-bold">Sent By</span>
-                                    <span className="font-medium">{rfqData.createdBy ? `User #${rfqData.createdBy}` : '—'}</span>
+                                    <span className="font-medium">{rfqData.createdBy ? `User #${rfqData.createdBy}` : "—"}</span>
                                 </div>
                             </div>
                         </CardDescription>
@@ -228,13 +216,7 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <SelectField
-                                control={form.control}
-                                name="orgId"
-                                label="Organization*"
-                                placeholder="Select Organization"
-                                options={orgOptions}
-                            />
+                            <SelectField control={form.control} name="orgId" label="Organization*" placeholder="Select Organization" options={orgOptions} />
                             <SelectField
                                 control={form.control}
                                 name="vendorId"
@@ -248,32 +230,22 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                                 name="responseStatus"
                                 label="Response Status*"
                                 placeholder="Select Response Status"
-                                options={responseStatusOptions} 
+                                options={responseStatusOptions}
                             />
                         </div>
 
                         {isQuotationReceived && (
                             <>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="receiptDatetime"
-                                        label="Quotation Receipt Date and Time*"
-                                    >
-                                            {(field) => (
-                                                <DateTimeInput
-                                                    value={
-                                                        field.value
-                                                            ? field.value instanceof Date
-                                                                ? field.value.toISOString().slice(0, 16)
-                                                                : String(field.value)
-                                                            : ''
-                                                    }
-                                                    onChange={(value) => field.onChange(value ? new Date(value) : undefined)}
-                                                    placeholder="yyyy-mm-ddT--:--"
-                                                />
-                                            )}
-                                        </FieldWrapper>
+                                    <FieldWrapper control={form.control} name="receiptDatetime" label="Quotation Receipt Date and Time*">
+                                        {field => (
+                                            <DateTimeInput
+                                                value={field.value ? (field.value instanceof Date ? field.value.toISOString().slice(0, 16) : String(field.value)) : ""}
+                                                onChange={value => field.onChange(value ? new Date(value) : undefined)}
+                                                placeholder="yyyy-mm-ddT--:--"
+                                            />
+                                        )}
+                                    </FieldWrapper>
                                 </div>
 
                                 <div className="space-y-4">
@@ -301,8 +273,7 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                                                     const qty = form.watch(`items.${index}.qty`);
                                                     const unitPrice = form.watch(`items.${index}.unitPrice`);
                                                     const amount =
-                                                        (typeof qty === 'number' ? qty : Number(qty) || 0) *
-                                                        (typeof unitPrice === 'number' ? unitPrice : Number(unitPrice) || 0);
+                                                        (typeof qty === "number" ? qty : Number(qty) || 0) * (typeof unitPrice === "number" ? unitPrice : Number(unitPrice) || 0);
                                                     return (
                                                         <tr key={field.id} className="border-b">
                                                             <td className="p-2">{index + 1}</td>
@@ -310,53 +281,33 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                                                                 <SelectField
                                                                     control={form.control}
                                                                     name={`items.${index}.masterItemId`}
-                                                                    label={index === 0 ? undefined : ''}
+                                                                    label={index === 0 ? undefined : ""}
                                                                     placeholder="Select item"
                                                                     options={itemOptionsFromUseItems}
                                                                 />
                                                             </td>
                                                             <td className="p-2">
-                                                                <FieldWrapper
-                                                                    control={form.control}
-                                                                    name={`items.${index}.requirement`}
-                                                                    label={index === 0 ? undefined : ''}
-                                                                >
-                                                                    {(f) => <Input {...f} placeholder="Description" className="min-w-[120px]" />}
+                                                                <FieldWrapper control={form.control} name={`items.${index}.requirement`} label={index === 0 ? undefined : ""}>
+                                                                    {f => <Input {...f} placeholder="Description" className="min-w-[120px]" />}
                                                                 </FieldWrapper>
                                                             </td>
                                                             <td className="p-2">
-                                                                <FieldWrapper
-                                                                    control={form.control}
-                                                                    name={`items.${index}.qty`}
-                                                                    label={index === 0 ? undefined : ''}
-                                                                >
-                                                                    {(f) => <NumberInput {...f} placeholder="0" />}
+                                                                <FieldWrapper control={form.control} name={`items.${index}.qty`} label={index === 0 ? undefined : ""}>
+                                                                    {f => <NumberInput {...f} placeholder="0" />}
                                                                 </FieldWrapper>
                                                             </td>
                                                             <td className="p-2">
-                                                                <FieldWrapper
-                                                                    control={form.control}
-                                                                    name={`items.${index}.unit`}
-                                                                    label={index === 0 ? undefined : ''}
-                                                                >
-                                                                    {(f) => <Input {...f} placeholder="Nos" />}
+                                                                <FieldWrapper control={form.control} name={`items.${index}.unit`} label={index === 0 ? undefined : ""}>
+                                                                    {f => <Input {...f} placeholder="Nos" />}
                                                                 </FieldWrapper>
                                                             </td>
                                                             <td className="p-2">
-                                                                <FieldWrapper
-                                                                    control={form.control}
-                                                                    name={`items.${index}.unitPrice`}
-                                                                    label={index === 0 ? undefined : ''}
-                                                                >
-                                                                    {(f) => <NumberInput {...f} placeholder="0" />}
+                                                                <FieldWrapper control={form.control} name={`items.${index}.unitPrice`} label={index === 0 ? undefined : ""}>
+                                                                    {f => <NumberInput {...f} placeholder="0" />}
                                                                 </FieldWrapper>
                                                             </td>
                                                             <td className="p-2">
-                                                                <Input
-                                                                    readOnly
-                                                                    value={amount.toFixed(2)}
-                                                                    className="bg-muted w-full"
-                                                                />
+                                                                <Input readOnly value={amount.toFixed(2)} className="bg-muted w-full" />
                                                             </td>
                                                             <td className="p-2">
                                                                 <Button
@@ -379,26 +330,12 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
 
                                 <div className="space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="gstPercentage"
-                                            label="GST Percentage*"
-                                        >
-                                            {(f) => <NumberInput {...f} placeholder="0" />}
+                                        <FieldWrapper control={form.control} name="gstPercentage" label="GST Percentage*">
+                                            {f => <NumberInput {...f} placeholder="0" />}
                                         </FieldWrapper>
-                                        <SelectField
-                                            control={form.control}
-                                            name="gstType"
-                                            label="GST Type*"
-                                            placeholder="Select GST Type"
-                                            options={GST_TYPE_FREIGHT_OPTIONS}
-                                        />
-                                        <FieldWrapper
-                                            control={form.control}
-                                            name="deliveryTime"
-                                            label="Delivery Time (in days)*"
-                                        >
-                                            {(f) => <NumberInput {...f} placeholder="0" />}
+                                        <SelectField control={form.control} name="gstType" label="GST Type*" placeholder="Select GST Type" options={GST_TYPE_FREIGHT_OPTIONS} />
+                                        <FieldWrapper control={form.control} name="deliveryTime" label="Delivery Time (in days)*">
+                                            {f => <NumberInput {...f} placeholder="0" />}
                                         </FieldWrapper>
                                         <SelectField
                                             control={form.control}
@@ -412,36 +349,34 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
 
                                 <div className="space-y-4">
                                     <Alert>
-                                        <AlertDescription className="text-sm">
-                                            Maximum 3 files per field. Total combined size should not exceed 25MB.
-                                        </AlertDescription>
+                                        <AlertDescription className="text-sm">Maximum 3 files per field. Total combined size should not exceed 25MB.</AlertDescription>
                                     </Alert>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                                         <FileUploader
                                             context="rfq-response-quotation"
                                             value={quotationPaths}
-                                            onChange={(paths) => form.setValue('quotationPaths', paths)}
+                                            onChange={paths => form.setValue("quotationPaths", paths)}
                                             label="Quotation Document"
                                             disabled={isSubmitting}
                                         />
                                         <FileUploader
                                             context="rfq-response-technical"
                                             value={technicalPaths}
-                                            onChange={(paths) => form.setValue('technicalPaths', paths)}
+                                            onChange={paths => form.setValue("technicalPaths", paths)}
                                             label="Technical Documents"
                                             disabled={isSubmitting}
                                         />
                                         <FileUploader
                                             context="rfq-response-maf"
                                             value={mafPaths}
-                                            onChange={(paths) => form.setValue('mafPaths', paths)}
+                                            onChange={paths => form.setValue("mafPaths", paths)}
                                             label="MAF Document"
                                             disabled={isSubmitting}
                                         />
                                         <FileUploader
                                             context="rfq-response-mii"
                                             value={miiPaths}
-                                            onChange={(paths) => form.setValue('miiPaths', paths)}
+                                            onChange={paths => form.setValue("miiPaths", paths)}
                                             label="MII Document"
                                             disabled={isSubmitting}
                                         />
@@ -450,26 +385,13 @@ export function RfqResponseForm({ rfqId, rfqData, orgs, responseStatus }: RfqRes
                             </>
                         )}
 
-
                         {selectedResponseStatus && !isQuotationReceived && (
                             <div>
                                 <h3>Remarks</h3>
                                 <Separator />
                                 <div>
-                                    <FieldWrapper
-                                        control = {form.control}
-                                        name = "generalRemarks"
-                                        label = {null}
-                                    >
-                                        {
-                                            (f) => (
-                                                <Textarea
-                                                    {...f}
-                                                    placeholder="Please enter the remarks or the reason for no quotations"
-                                                    disabled = {isSubmitting}
-                                                />
-                                            )
-                                        }
+                                    <FieldWrapper control={form.control} name="generalRemarks" label={null}>
+                                        {f => <Textarea {...f} placeholder="Please enter the remarks or the reason for no quotations" disabled={isSubmitting} />}
                                     </FieldWrapper>
                                 </div>
                             </div>

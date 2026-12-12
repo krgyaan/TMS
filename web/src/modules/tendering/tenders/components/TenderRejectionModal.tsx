@@ -16,8 +16,8 @@ import { AlertCircle, Loader2, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TenderRejectionFormSchema = z.object({
-    status: z.coerce.number().int().positive('Rejection reason must be selected'),
-    comment: z.string().min(10, 'Remarks must be at least 10 characters'),
+    status: z.coerce.number().int().positive("Rejection reason must be selected"),
+    comment: z.string().min(10, "Remarks must be at least 10 characters"),
 });
 
 type TenderRejectionFormValues = z.infer<typeof TenderRejectionFormSchema>;
@@ -34,10 +34,7 @@ export const TenderRejectionModal = ({ open, onOpenChange, tenderId, tenderName,
     const { data: statuses, isLoading: isStatusesLoading } = useTenderRejectionStatuses();
     const updateStatus = useUpdateTenderStatus();
 
-    const statusOptions = useMemo<SelectOption[]>(
-        () => statuses?.map((s: any) => ({ id: String(s.id), name: s.name })) ?? [],
-        [statuses]
-    );
+    const statusOptions = useMemo<SelectOption[]>(() => statuses?.map((s: any) => ({ id: String(s.id), name: s.name })) ?? [], [statuses]);
 
     const form = useForm<TenderRejectionFormValues>({
         resolver: zodResolver(TenderRejectionFormSchema) as any,
@@ -120,7 +117,11 @@ export const TenderRejectionModal = ({ open, onOpenChange, tenderId, tenderName,
                                 <SelectField
                                     control={form.control}
                                     name="status"
-                                    label={<span className="text-sm font-semibold">Rejection Reason <span className="text-destructive">*</span></span>}
+                                    label={
+                                        <span className="text-sm font-semibold">
+                                            Rejection Reason <span className="text-destructive">*</span>
+                                        </span>
+                                    }
                                     options={statusOptions}
                                     placeholder={isStatusesLoading ? "Loading reasons..." : "Select a rejection reason"}
                                     disabled={isStatusesLoading}
@@ -149,10 +150,12 @@ export const TenderRejectionModal = ({ open, onOpenChange, tenderId, tenderName,
                                         </FormControl>
                                         <div className="flex justify-between items-center mt-1">
                                             <FormMessage className="text-xs" />
-                                            <p className={cn(
-                                                "text-[10px] font-medium uppercase tracking-wider",
-                                                (field.value?.length || 0) < 10 ? "text-muted-foreground" : "text-green-600"
-                                            )}>
+                                            <p
+                                                className={cn(
+                                                    "text-[10px] font-medium uppercase tracking-wider",
+                                                    (field.value?.length || 0) < 10 ? "text-muted-foreground" : "text-green-600"
+                                                )}
+                                            >
                                                 {field.value?.length || 0} / 10 min characters
                                             </p>
                                         </div>
@@ -172,10 +175,10 @@ export const TenderRejectionModal = ({ open, onOpenChange, tenderId, tenderName,
                             Cancel
                         </Button>
                         <div className="flex gap-3">
-                            <Button 
-                                type="submit" 
-                                form="tender-rejection-form" 
-                                disabled={saving || !tenderId} 
+                            <Button
+                                type="submit"
+                                form="tender-rejection-form"
+                                disabled={saving || !tenderId}
                                 variant="destructive"
                                 className="min-w-[140px] shadow-lg shadow-red-500/20"
                             >

@@ -1,4 +1,4 @@
-import { BaseApiService } from './base.service';
+import { BaseApiService } from "./base.service";
 import type { ProjectMasterListRow } from "@/modules/shared/master-project/helpers/projectMaster.types";
 import type { ProjectOverviewFinancials } from "@/modules/operations/project-dashboard/helpers/overviewFinancials";
 import type { PaginatedResult } from "@/types/api.types";
@@ -13,10 +13,13 @@ export interface ProjectListFilters {
 
 class ProjectDashboardApiService extends BaseApiService {
     constructor() {
-        super('/projects');
+        super("/projects");
     }
 
-    async getOverview(id: number, teamId?: number): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any; financials?: ProjectOverviewFinancials }> {
+    async getOverview(
+        id: number,
+        teamId?: number
+    ): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any; financials?: ProjectOverviewFinancials }> {
         const queryString = teamId ? `?teamId=${teamId}` : "";
         return this.get(`/${id}/overview${queryString}`);
     }

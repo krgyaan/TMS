@@ -1,24 +1,13 @@
-import { registerAs } from '@nestjs/config';
-import { z } from 'zod';
+import { registerAs } from "@nestjs/config";
+import { z } from "zod";
 
 const appEnvSchema = z.object({
-    PORT: z
-        .preprocess(
-            (v) => (v === undefined ? 3000 : Number(v)),
-            z.number().int().positive(),
-        )
-        .default(3000),
-    API_PREFIX: z.string().optional().default('api/v1'),
-    PUBLIC_APP_URL: z.string().optional().default('http://localhost:5173'),
-    API_URL: z.string().optional().default('http://localhost:3000/api/v1'),
-    LOG_LEVEL: z
-        .enum(["error", "warn", "info", "debug", "silly"])
-        .optional()
-        .default("info"),
-    NODE_ENV: z
-        .enum(["development", "production", "test"])
-        .optional()
-        .default("development"),
+    PORT: z.preprocess(v => (v === undefined ? 3000 : Number(v)), z.number().int().positive()).default(3000),
+    API_PREFIX: z.string().optional().default("api/v1"),
+    PUBLIC_APP_URL: z.string().optional().default("http://localhost:5173"),
+    API_URL: z.string().optional().default("http://localhost:3000/api/v1"),
+    LOG_LEVEL: z.enum(["error", "warn", "info", "debug", "silly"]).optional().default("info"),
+    NODE_ENV: z.enum(["development", "production", "test"]).optional().default("development"),
     LOG_DIR: z.string().optional().default("logs"),
     PUBLIC_LINK_EXPIRES_IN: z.string().optional().default("30d"),
 });
@@ -30,7 +19,7 @@ export const validateAppEnv = (config: Record<string, unknown>) => {
     return appEnvSchema.parse(config);
 };
 
-export default registerAs('app', () => {
+export default registerAs("app", () => {
     const parsed = appEnvSchema.parse(process.env);
     return {
         port: parsed.PORT,

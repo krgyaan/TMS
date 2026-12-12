@@ -1,12 +1,12 @@
-export type DashboardTab = 'pending' | 'rejected' | 'returned' | 'cancelled' | 'bg-linked' | 'bg' | 'other-security' | 'emd' | 'security-deposit';
-export type ExportTab = DashboardTab | 'all';
+export type DashboardTab = "pending" | "rejected" | "returned" | "cancelled" | "bg-linked" | "bg" | "other-security" | "emd" | "security-deposit";
+export type ExportTab = DashboardTab | "all";
 
 export interface DashboardFilters {
     tab?: DashboardTab;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     team?: number;
 }
@@ -32,11 +32,11 @@ export interface FdrDashboardCounts {
     rejected: number;
     returned: number;
     cancelled: number;
-    'bg-linked': number;
+    "bg-linked": number;
     bg: number;
-    'other-security': number;
+    "other-security": number;
     emd: number;
-    'security-deposit': number;
+    "security-deposit": number;
 }
 
 export interface FDRActionFormData {
@@ -131,7 +131,7 @@ export interface FDRFollowupData {
 }
 
 export interface AccountsFormHistory {
-    fdrReq?: 'Accepted' | 'Rejected';
+    fdrReq?: "Accepted" | "Rejected";
     reasonReq?: string;
     fdrNo?: string;
     fdrDate?: string;
@@ -200,14 +200,14 @@ export interface FDRFormHistory {
 }
 
 export const ALL_FDR_ACTION_OPTIONS = [
-    { value: 'accounts-form', label: 'Accounts Form' },
-    { value: 'accounts-form-2', label: 'Accounts Form 2 - After FDR Creation' },
-    { value: 'initiate-followup', label: 'Initiate Followup' },
-    { value: 'returned-courier', label: 'Returned via Courier' },
-    { value: 'returned-bank-transfer', label: 'Returned via Bank Transfer' },
-    { value: 'settled', label: 'Settled with Project Account' },
-    { value: 'request-cancellation', label: 'Send FDR Cancellation Request' },
-    { value: 'cancellation-confirmation', label: 'FDR cancelled at Branch' },
+    { value: "accounts-form", label: "Accounts Form" },
+    { value: "accounts-form-2", label: "Accounts Form 2 - After FDR Creation" },
+    { value: "initiate-followup", label: "Initiate Followup" },
+    { value: "returned-courier", label: "Returned via Courier" },
+    { value: "returned-bank-transfer", label: "Returned via Bank Transfer" },
+    { value: "settled", label: "Settled with Project Account" },
+    { value: "request-cancellation", label: "Send FDR Cancellation Request" },
+    { value: "cancellation-confirmation", label: "FDR cancelled at Branch" },
 ];
 
 export interface FDRActionFormProps {

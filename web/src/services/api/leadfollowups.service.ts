@@ -1,20 +1,14 @@
-import { BaseApiService } from './base.service';
-import type {
-    BaseFollowup,
-    CreateFollowupRequest,
-    FollowupSource,
-} from '@/modules/crm/leadfollowup/helpers/leadfollowup.types';
+import { BaseApiService } from "./base.service";
+import type { BaseFollowup, CreateFollowupRequest, FollowupSource } from "@/modules/crm/leadfollowup/helpers/leadfollowup.types";
 
 class LeadFollowupsService extends BaseApiService {
     constructor() {
-        super('');
+        super("");
     }
 
     private sourceBase(source: FollowupSource): string {
-        if (source.sourceType === 'enquiry') return `/enquiry/followups`;
-        return source.sourceType === 'lead'
-            ? `/leads/followups`
-            : `/happy-calling/followups`;
+        if (source.sourceType === "enquiry") return `/enquiry/followups`;
+        return source.sourceType === "lead" ? `/leads/followups` : `/happy-calling/followups`;
     }
 
     async getAll(source: FollowupSource): Promise<BaseFollowup[]> {

@@ -39,7 +39,7 @@ export interface Lead {
     lastLetterSentAt: string | null;
     lastWhatsappSentAt: string | null;
     leadPriority: string | null;
-    recentFollowUp: 'visit' | 'whatsapp' | 'letter' | 'mail' | 'call' | null;
+    recentFollowUp: "visit" | "whatsapp" | "letter" | "mail" | "call" | null;
     isDeleted: boolean;
     deleteReason: string | null;
     deletedAt: string | null;
@@ -58,7 +58,7 @@ export interface LeadWithNames extends Lead {
     nextFollowupDate?: string | null;
 
     // Set when the list merges happy calling entries alongside leads
-    source?: 'lead' | 'happy_calling';
+    source?: "lead" | "happy_calling";
     happyCallingStatus?: string | null;
     cDId?: number | null;
 }
@@ -83,7 +83,7 @@ export interface CreateLeadRequest {
     pointsDiscussed?: string | null;
     veResponsibility?: string | null;
     leadPriority?: string | null;
-    recentFollowUp?: 'visit' | 'whatsapp' | 'letter' | 'mail' | 'call' | null;
+    recentFollowUp?: "visit" | "whatsapp" | "letter" | "mail" | "call" | null;
 }
 
 export interface UpdateLeadRequest extends Partial<CreateLeadRequest> {}
@@ -101,6 +101,6 @@ export interface LeadListParams {
     status?: string;
     team?: string;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     includeHappyCalling?: boolean;
 }

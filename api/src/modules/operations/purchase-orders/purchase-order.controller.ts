@@ -247,7 +247,11 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+    setTdsPercentage(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
         return this.poApprovalService.setTdsPercentage(id, body, user?.id);
     }
 
@@ -261,37 +265,29 @@ export class PurchaseOrderController {
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
         return this.woApprovalService.setVwoApproval(id, body, user?.id);
     }
 
     @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
-    submitTlApproval(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: SubmitTlApprovalDto,
-        @CurrentUser() user: ValidatedUser
-    ) {
+    submitTlApproval(@Param("id", ParseIntPipe) id: number, @Body() body: SubmitTlApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.poApprovalService.submitTlApproval(id, body, user);
     }
 
     @Patch("wo/:id/tl-approval")
     @HttpCode(HttpStatus.OK)
-    submitWoTlApproval(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: SubmitTlApprovalDto,
-        @CurrentUser() user: ValidatedUser
-    ) {
+    submitWoTlApproval(@Param("id", ParseIntPipe) id: number, @Body() body: SubmitTlApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.submitTlApproval(id, body, user);
     }
 
     @Patch("vwo/:id/tl-approval")
     @HttpCode(HttpStatus.OK)
-    submitVwoTlApproval(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: SubmitTlApprovalDto,
-        @CurrentUser() user: ValidatedUser
-    ) {
+    submitVwoTlApproval(@Param("id", ParseIntPipe) id: number, @Body() body: SubmitTlApprovalDto, @CurrentUser() user: ValidatedUser) {
         return this.woApprovalService.submitTlApproval(id, body, user);
     }
 
@@ -308,4 +304,3 @@ export class PurchaseOrderController {
         return this.service.updatePurchaseOrder(id, body, user.id);
     }
 }
-

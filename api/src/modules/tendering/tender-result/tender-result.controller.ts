@@ -1,26 +1,26 @@
-import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import type { UploadChangeStatusResultDto, UploadResultDto } from '@/modules/tendering/tender-result/dto/tender-result.dto';
-import { UploadResultSchema } from '@/modules/tendering/tender-result/dto/tender-result.dto';
-import { TenderResultService } from '@/modules/tendering/tender-result/tender-result.service';
-import type { ResultDashboardType } from '@/modules/tendering/types/shared.types';
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
-import { ZodValidationPipe } from 'nestjs-zod';
+import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { UploadChangeStatusResultDto, UploadResultDto } from "@/modules/tendering/tender-result/dto/tender-result.dto";
+import { UploadResultSchema } from "@/modules/tendering/tender-result/dto/tender-result.dto";
+import { TenderResultService } from "@/modules/tendering/tender-result/tender-result.service";
+import type { ResultDashboardType } from "@/modules/tendering/types/shared.types";
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from "@nestjs/common";
+import { ZodValidationPipe } from "nestjs-zod";
 
-@Controller('tender-results')
+@Controller("tender-results")
 export class TenderResultController {
-    constructor(private readonly tenderResultService: TenderResultService) { }
+    constructor(private readonly tenderResultService: TenderResultService) {}
 
-    @Get('dashboard')
+    @Get("dashboard")
     getDashboard(
         @CurrentUser() user: ValidatedUser,
-        @Query('tab') tab?: ResultDashboardType,
-        @Query('teamId') teamId?: string,
-        @Query('page') page?: string,
-        @Query('limit') limit?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortOrder') sortOrder?: 'asc' | 'desc',
-        @Query('search') search?: string,
+        @Query("tab") tab?: ResultDashboardType,
+        @Query("teamId") teamId?: string,
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("sortBy") sortBy?: string,
+        @Query("sortOrder") sortOrder?: "asc" | "desc",
+        @Query("search") search?: string
     ) {
         const parseNumber = (v?: string): number | undefined => {
             if (!v) return undefined;
@@ -36,11 +36,8 @@ export class TenderResultController {
         });
     }
 
-    @Get('dashboard/counts')
-    getDashboardCounts(
-        @CurrentUser() user: ValidatedUser,
-        @Query('teamId') teamId?: string,
-    ) {
+    @Get("dashboard/counts")
+    getDashboardCounts(@CurrentUser() user: ValidatedUser, @Query("teamId") teamId?: string) {
         const parseNumber = (v?: string): number | undefined => {
             if (!v) return undefined;
             const num = parseInt(v, 10);
@@ -49,62 +46,54 @@ export class TenderResultController {
         return this.tenderResultService.getCounts(user, parseNumber(teamId));
     }
 
-    @Get('tender/:tenderId')
-    findByTenderId(@Param('tenderId', ParseIntPipe) tenderId: number) {
+    @Get("tender/:tenderId")
+    findByTenderId(@Param("tenderId", ParseIntPipe) tenderId: number) {
         return this.tenderResultService.findByTenderId(tenderId);
     }
 
-    @Get(':id/ra-details')
-    getLinkedRaDetails(@Param('id', ParseIntPipe) id: number) {
+    @Get(":id/ra-details")
+    getLinkedRaDetails(@Param("id", ParseIntPipe) id: number) {
         return this.tenderResultService.getLinkedRaDetails(id);
     }
 
-    @Get(':id')
-    findById(@Param('id', ParseIntPipe) id: number) {
+    @Get(":id")
+    findById(@Param("id", ParseIntPipe) id: number) {
         return this.tenderResultService.findById(id);
     }
 
-    @Post('create/:tenderId')
-    createForTender(@Param('tenderId', ParseIntPipe) tenderId: number) {
+    @Post("create/:tenderId")
+    createForTender(@Param("tenderId", ParseIntPipe) tenderId: number) {
         return this.tenderResultService.createForTender(tenderId);
     }
 
-    @Post('change-status/:tenderId')
-    changeTenderResult(
-        @Param('tenderId', ParseIntPipe) tenderId: number,
-        @CurrentUser() user: any,
-        @Body() dto: UploadChangeStatusResultDto
-    ){
+    @Post("change-status/:tenderId")
+    changeTenderResult(@Param("tenderId", ParseIntPipe) tenderId: number, @CurrentUser() user: any, @Body() dto: UploadChangeStatusResultDto) {
         //calling the service function to cancel the tender
-        const result = this.tenderResultService.changeTenderResult(tenderId , user, dto);
-        return  result;
+        const result = this.tenderResultService.changeTenderResult(tenderId, user, dto);
+        return result;
     }
 
-    @Post('upload/:tenderId')
+    @Post("upload/:tenderId")
     async uploadResultByTenderId(
-        @Param('tenderId', ParseIntPipe) tenderId: number,
+        @Param("tenderId", ParseIntPipe) tenderId: number,
         @Body(new ZodValidationPipe(UploadResultSchema)) dto: UploadResultDto,
         @CurrentUser() user: ValidatedUser
     ) {
         const existingResult = await this.tenderResultService.findByTenderId(tenderId);
         let resultId: number | null = null;
-        
+
         if (existingResult) {
             resultId = existingResult.id;
         } else {
             const { id } = await this.tenderResultService.getOrCreateForTender(tenderId);
             resultId = id;
         }
-        
+
         return this.tenderResultService.uploadResult(resultId, tenderId, dto, user.sub);
     }
 
-    @Post(':id/upload-result')
-    async uploadResult(
-        @Param('id', ParseIntPipe) id: number,
-        @Body(new ZodValidationPipe(UploadResultSchema)) dto: UploadResultDto,
-        @CurrentUser() user: ValidatedUser
-    ) {
+    @Post(":id/upload-result")
+    async uploadResult(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(UploadResultSchema)) dto: UploadResultDto, @CurrentUser() user: ValidatedUser) {
         const result = await this.tenderResultService.findById(id);
         return this.tenderResultService.uploadResult(id, result.tenderId, dto, user.sub);
     }

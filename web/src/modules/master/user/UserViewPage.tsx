@@ -70,9 +70,7 @@ const FieldValue = ({ children, span }: { children: ReactNode; span?: number }) 
 const formatDate = (value?: string | null) => {
     if (!value) return "—";
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-        ? "—"
-        : parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
 const formatDateTime = (value?: string | null) => {
@@ -326,16 +324,11 @@ export default function UserViewPage() {
                             <FieldLabel icon={<MapPin className="h-4 w-4" />}>Permanent Address</FieldLabel>
                             <FieldValue span={3}>{formatJson(user.profile?.permanentAddress)}</FieldValue>
                         </TableRow>
-                        
 
                         {/* Permissions */}
                         <GroupHeader
                             action={
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => navigate(paths.master.users_permissions(userId))}
-                                >
+                                <Button variant="outline" size="sm" onClick={() => navigate(paths.master.users_permissions(userId))}>
                                     <ShieldCheck className="mr-2 h-4 w-4" />
                                     Update Permissions
                                 </Button>

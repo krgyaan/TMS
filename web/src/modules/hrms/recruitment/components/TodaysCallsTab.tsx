@@ -1,11 +1,4 @@
-import {
-    memo,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type CSSProperties,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ColDef, GridOptions, RowClickedEvent } from "ag-grid-community";
 import { CalendarClock, MessageSquare, PhoneCall, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -19,11 +12,7 @@ import type { Candidate } from "../types";
 import { formatDdMmYyyy, todayIsoDate } from "../utils";
 import { StatusPill } from "./StatusPill";
 
-export type TodaysCallsFilter =
-    | "All"
-    | "Due Today"
-    | "Overdue"
-    | "New Uncalled";
+export type TodaysCallsFilter = "All" | "Due Today" | "Overdue" | "New Uncalled";
 
 export interface TodaysCallRow {
     id: string;
@@ -83,9 +72,7 @@ function buildTodaysCallRow(
         callCategory,
         scheduledDate,
         scheduledTime,
-        scheduledSlotLabel: `${formatDdMmYyyy(scheduledDate)}${
-            scheduledTime ? ` · ${scheduledTime}` : ""
-        }`,
+        scheduledSlotLabel: `${formatDdMmYyyy(scheduledDate)}${scheduledTime ? ` · ${scheduledTime}` : ""}`,
         lastRemarks,
         candidate: c,
     };
@@ -121,54 +108,19 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
 
             if (!latestCall) {
                 newUncalled += 1;
-                list.push(
-                    buildTodaysCallRow(
-                        c,
-                        "New Uncalled",
-                        c.startDate,
-                        null,
-                        c.initialNote || "New profile awaiting initial call"
-                    )
-                );
-            } else if (
-                latestCall.outcome === "Call Back" &&
-                latestCall.callbackDate
-            ) {
+                list.push(buildTodaysCallRow(c, "New Uncalled", c.startDate, null, c.initialNote || "New profile awaiting initial call"));
+            } else if (latestCall.outcome === "Call Back" && latestCall.callbackDate) {
                 const cbDate = latestCall.callbackDate.slice(0, 10);
                 if (cbDate === today) {
                     dueToday += 1;
-                    list.push(
-                        buildTodaysCallRow(
-                            c,
-                            "Due Today",
-                            cbDate,
-                            latestCall.callbackTime || "11:00",
-                            latestCall.remarks
-                        )
-                    );
+                    list.push(buildTodaysCallRow(c, "Due Today", cbDate, latestCall.callbackTime || "11:00", latestCall.remarks));
                 } else if (cbDate < today) {
                     overdue += 1;
-                    list.push(
-                        buildTodaysCallRow(
-                            c,
-                            "Overdue",
-                            cbDate,
-                            latestCall.callbackTime || "11:00",
-                            latestCall.remarks
-                        )
-                    );
+                    list.push(buildTodaysCallRow(c, "Overdue", cbDate, latestCall.callbackTime || "11:00", latestCall.remarks));
                 }
             } else if (latestCall.outcome === "Not Reachable") {
                 dueToday += 1;
-                list.push(
-                    buildTodaysCallRow(
-                        c,
-                        "Due Today",
-                        latestCall.callDate,
-                        "",
-                        latestCall.remarks || "Retry call (Not Reachable)"
-                    )
-                );
+                list.push(buildTodaysCallRow(c, "Due Today", latestCall.callDate, "", latestCall.remarks || "Retry call (Not Reachable)"));
             }
         }
 
@@ -225,13 +177,7 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
                 onClick: row => onSelectCandidate(row.candidateId),
             },
         ],
-        [
-            canManage,
-            onLogCall,
-            onSendWhatsApp,
-            onRescheduleCall,
-            onSelectCandidate,
-        ]
+        [canManage, onLogCall, onSendWhatsApp, onRescheduleCall, onSelectCandidate]
     );
 
     const columns = useMemo<ColDef<TodaysCallRow>[]>(
@@ -251,14 +197,9 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
                 cellRenderer: (p: { data?: TodaysCallRow }) =>
                     p.data ? (
                         <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
-                            </span>
+                            <span className="truncate font-medium">{p.data.candidateName}</span>
                             {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
                                     SAMPLE
                                 </Badge>
                             )}
@@ -287,12 +228,7 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
                 minWidth: 125,
                 cellRenderer: (p: { value?: TodaysCallRow["callCategory"] }) => {
                     if (!p.value) return "—";
-                    const variant =
-                        p.value === "Overdue"
-                            ? "destructive"
-                            : p.value === "Due Today"
-                              ? "default"
-                              : "secondary";
+                    const variant = p.value === "Overdue" ? "destructive" : p.value === "Due Today" ? "default" : "secondary";
                     return <Badge variant={variant}>{p.value}</Badge>;
                 },
             },
@@ -307,9 +243,7 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
                 headerName: "Current Status",
                 width: 145,
                 minWidth: 130,
-                cellRenderer: (p: { value?: string }) => (
-                    <StatusPill status={p.value} />
-                ),
+                cellRenderer: (p: { value?: string }) => <StatusPill status={p.value} />,
             },
             {
                 field: "lastRemarks",
@@ -403,24 +337,14 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
         [chipCounts]
     );
 
-    const handleChipChange = useCallback(
-        (v: string) => setChip(v as TodaysCallsFilter),
-        []
-    );
+    const handleChipChange = useCallback((v: string) => setChip(v as TodaysCallsFilter), []);
 
-    const handleSearchInputChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) =>
-            onSearchChange(e.target.value),
-        [onSearchChange]
-    );
+    const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value), [onSearchChange]);
 
     const handleRowClicked = useCallback(
         (event: RowClickedEvent<TodaysCallRow>) => {
             const target = event.event?.target as HTMLElement | null;
-            if (
-                target?.closest("button") ||
-                target?.closest("[role='menuitem']")
-            ) {
+            if (target?.closest("button") || target?.closest("[role='menuitem']")) {
                 return;
             }
             if (event.data) {
@@ -446,32 +370,16 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
     return (
         <div className="rec-todays-calls-tab space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <QuickFilter
-                    options={quickFilterOptions}
-                    value={chip}
-                    onChange={handleChipChange}
-                />
+                <QuickFilter options={quickFilterOptions} value={chip} onChange={handleChipChange} />
 
                 <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search Today's Calls..."
-                        aria-label="Search Today's Calls"
-                        value={search}
-                        onChange={handleSearchInputChange}
-                    />
+                    <Input className="pl-9" placeholder="Search Today's Calls..." aria-label="Search Today's Calls" value={search} onChange={handleSearchInputChange} />
                 </div>
             </div>
 
             <div style={GRID_STYLE}>
-                <DataTable
-                    data={filteredRows}
-                    columnDefs={columns}
-                    loading={loading}
-                    pageSize={25}
-                    gridOptions={gridOptions}
-                />
+                <DataTable data={filteredRows} columnDefs={columns} loading={loading} pageSize={25} gridOptions={gridOptions} />
             </div>
         </div>
     );

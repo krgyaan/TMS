@@ -12,17 +12,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { StarRatingInput } from "@/components/StarRatingInput";
 import { paths } from "@/app/routes/paths";
-import {
-    useServiceFeedback,
-    useCreateServiceFeedback,
-    useUpdateServiceFeedback,
-} from "@/hooks/api/useServiceFeedback";
-import {
-    ServiceFeedbackFormSchema,
-    serviceFeedbackFormDefaultValues,
-    type ServiceFeedbackFormValues,
-    type CreateServiceFeedbackDto,
-} from "../helpers/service-feedback.types";
+import { useServiceFeedback, useCreateServiceFeedback, useUpdateServiceFeedback } from "@/hooks/api/useServiceFeedback";
+import { ServiceFeedbackFormSchema, serviceFeedbackFormDefaultValues, type ServiceFeedbackFormValues, type CreateServiceFeedbackDto } from "../helpers/service-feedback.types";
 
 const sectionCls = "py-6 px-6 border-b last:border-b-0";
 
@@ -35,12 +26,7 @@ interface ServiceFeedbackFormProps {
     onSuccess?: () => void;
 }
 
-export function ServiceFeedbackForm({
-    complaintId,
-    feedbackId,
-    standalone,
-    onSuccess,
-}: ServiceFeedbackFormProps) {
+export function ServiceFeedbackForm({ complaintId, feedbackId, standalone, onSuccess }: ServiceFeedbackFormProps) {
     const navigate = useNavigate();
     const isEdit = !!feedbackId;
 
@@ -95,17 +81,9 @@ export function ServiceFeedbackForm({
                 <Card className="overflow-hidden">
                     {/* ── 1. Problem Resolved ──────────────────────────────── */}
                     <div className={sectionCls}>
-                        <FieldWrapper<ServiceFeedbackFormValues, "problemResolved">
-                            control={form.control}
-                            name="problemResolved"
-                            label="Is your problem resolved? *"
-                        >
+                        <FieldWrapper<ServiceFeedbackFormValues, "problemResolved"> control={form.control} name="problemResolved" label="Is your problem resolved? *">
                             {field => (
-                                <RadioGroup
-                                    onValueChange={field.onChange}
-                                    value={field.value ?? "0"}  
-                                    className="flex gap-6 pt-2"
-                                >
+                                <RadioGroup onValueChange={field.onChange} value={field.value ?? "0"} className="flex gap-6 pt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="1" id="prob-yes" />
                                         <Label htmlFor="prob-yes" className="cursor-pointer">
@@ -125,26 +103,12 @@ export function ServiceFeedbackForm({
 
                     {/* ── 2. Satisfaction Rating ───────────────────────────── */}
                     <div className={sectionCls}>
-                        <FieldWrapper<ServiceFeedbackFormValues, "satisfaction">
-                            control={form.control}
-                            name="satisfaction"
-                            label="How will you rate our services? (1-5) *"
-                        >
+                        <FieldWrapper<ServiceFeedbackFormValues, "satisfaction"> control={form.control} name="satisfaction" label="How will you rate our services? (1-5) *">
                             {field => (
                                 <div className="pt-2 flex flex-col items-start gap-2">
-                                    <StarRatingInput
-                                        value={field.value ?? null}
-                                        onChange={field.onChange}
-                                        max={5}
-                                    />
-                                    <input
-                                        type="hidden"
-                                        name="satisfaction"
-                                        value={field.value ?? ""}
-                                    />
-                                    <span className="text-xs text-muted-foreground">
-                                        Tap a star to rate (1 = lowest, 5 = highest)
-                                    </span>
+                                    <StarRatingInput value={field.value ?? null} onChange={field.onChange} max={5} />
+                                    <input type="hidden" name="satisfaction" value={field.value ?? ""} />
+                                    <span className="text-xs text-muted-foreground">Tap a star to rate (1 = lowest, 5 = highest)</span>
                                 </div>
                             )}
                         </FieldWrapper>
@@ -152,32 +116,15 @@ export function ServiceFeedbackForm({
 
                     {/* ── 3. Suggestions ────────────────────────────────────── */}
                     <div className={sectionCls}>
-                        <FieldWrapper<ServiceFeedbackFormValues, "suggestions">
-                            control={form.control}
-                            name="suggestions"
-                            label="Suggestions (if any) / सुझाव"
-                        >
-                            {field => (
-                                <Textarea
-                                    className="min-h-[120px]"
-                                    placeholder="Write your suggestions..."
-                                    disabled={saving}
-                                    {...field}
-                                    value={field.value ?? ""}
-                                />
-                            )}
+                        <FieldWrapper<ServiceFeedbackFormValues, "suggestions"> control={form.control} name="suggestions" label="Suggestions (if any) / सुझाव">
+                            {field => <Textarea className="min-h-[120px]" placeholder="Write your suggestions..." disabled={saving} {...field} value={field.value ?? ""} />}
                         </FieldWrapper>
                     </div>
 
                     {/* ── Form Actions ──────────────────────────────────────── */}
                     <div className="px-6 py-4 border-t bg-muted/30 flex justify-end gap-3">
                         {!standalone && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => navigate(paths.services.feedback)}
-                                disabled={saving}
-                            >
+                            <Button type="button" variant="outline" onClick={() => navigate(paths.services.feedback)} disabled={saving}>
                                 Cancel
                             </Button>
                         )}

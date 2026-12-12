@@ -1,0 +1,30 @@
+{
+    "name": "tms",
+    "version": "0.0.0",
+    "private": true,
+    "description": "TMS monorepo tooling (formatting, linting, git hooks).",
+    "scripts": {
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "lint": "pnpm --dir api lint && pnpm --dir web lint",
+        "lint:fix": "pnpm --dir api lint:fix && pnpm --dir web lint:fix",
+        "verify": "pnpm format:check && pnpm lint && pnpm --dir web type-check",
+        "prepare": "husky"
+    },
+    "lint-staged": {
+        "api/**/*.ts": [
+            "pnpm --dir api exec eslint --fix --cache",
+            "prettier --write"
+        ],
+        "web/**/*.{ts,tsx}": [
+            "pnpm --dir web exec eslint --fix --cache",
+            "prettier --write"
+        ],
+        "*.{json,yml,yaml,css,scss}": "prettier --write"
+    },
+    "devDependencies": {
+        "husky": "^9.1.7",
+        "lint-staged": "^16.1.6",
+        "prettier": "^3.9.0"
+    }
+}

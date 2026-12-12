@@ -1,23 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq, ilike, like } from 'drizzle-orm';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import { states, type State, type NewState } from '@db/schemas/master/states.schema';
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { eq, ilike, like } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { states, type State, type NewState } from "@db/schemas/master/states.schema";
 
 @Injectable()
 export class StatesService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) { }
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
     async findAll(): Promise<State[]> {
         return this.db.select().from(states);
     }
 
     async findById(id: number): Promise<State | null> {
-        const result = await this.db
-            .select()
-            .from(states)
-            .where(eq(states.id, id))
-            .limit(1);
+        const result = await this.db.select().from(states).where(eq(states.id, id)).limit(1);
         return result[0] ?? null;
     }
 
@@ -40,10 +36,7 @@ export class StatesService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(states)
-            .where(eq(states.id, id))
-            .returning();
+        const result = await this.db.delete(states).where(eq(states.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException(`State with ID ${id} not found`);
@@ -52,9 +45,6 @@ export class StatesService {
 
     async search(query: string): Promise<State[]> {
         const searchPattern = `%${query}%`;
-        return this.db
-            .select()
-            .from(states)
-            .where(ilike(states.name, searchPattern));
+        return this.db.select().from(states).where(ilike(states.name, searchPattern));
     }
 }

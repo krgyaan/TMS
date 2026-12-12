@@ -24,20 +24,9 @@ import { useTenderingPermissions } from "../hooks/useTenderingPermissions";
 const Checklists = () => {
     const navigate = useNavigate();
 
-    const {
-        activeTab,
-        setActiveTab,
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'document-checklist',
-        defaultTab: 'pending' as "pending" | "submitted" | "tender-dnb",
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "document-checklist",
+        defaultTab: "pending" as "pending" | "submitted" | "tender-dnb",
     });
 
     const [changeStatusModal, setChangeStatusModal] = useState<{ open: boolean; tenderId: number | null; currentStatus?: number | null }>({

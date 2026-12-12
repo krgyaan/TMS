@@ -1,5 +1,5 @@
-import type { RfqFormValues } from './rfq.schema';
-import type { TimerStatus } from '@/modules/tendering/tenders/helpers/tenderInfo.types';
+import type { RfqFormValues } from "./rfq.schema";
+import type { TimerStatus } from "@/modules/tendering/tenders/helpers/tenderInfo.types";
 
 /**
  * Props for RfqForm component.
@@ -55,11 +55,11 @@ export interface RfqDashboardRowWithTimer extends RfqDashboardRow {
 }
 
 export type RfqDashboardFilters = {
-    tab?: 'pending' | 'sent' | 'rfq-rejected' | 'tender-dnb' | 'responses';
+    tab?: "pending" | "sent" | "rfq-rejected" | "tender-dnb" | "responses";
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     teamId?: number;
 };
@@ -164,7 +164,7 @@ export interface UpdateRfqDto {
 }
 
 /** Create payload for an Operations (project-scoped) RFQ. */
-export interface CreateProjectRfqDto extends Omit<CreateRfqDto, 'tenderId'> {
+export interface CreateProjectRfqDto extends Omit<CreateRfqDto, "tenderId"> {
     projectId: number;
 }
 
@@ -189,7 +189,7 @@ export interface ProjectRfqDashboardRow {
     vendorOrganizationNames: string[];
 }
 
-export type ProjectRfqTab = 'all' | 'awaiting' | 'responded' | 'overdue';
+export type ProjectRfqTab = "all" | "awaiting" | "responded" | "overdue";
 
 export interface ProjectRfqFilters {
     tab?: ProjectRfqTab;
@@ -198,7 +198,7 @@ export interface ProjectRfqFilters {
     search?: string;
     teamId?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
 }
 
 export interface ProjectRfqDashboardCounts {

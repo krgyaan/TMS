@@ -27,21 +27,21 @@ const RequestExtensionEditPage = () => {
     }
 
     if (isLoading) {
-        return <div className="p-4">
-            <Skeleton className="h-10 w-full mb-4" />
-            <Skeleton className="h-6 w-full mb-2" />
-            <Skeleton className="h-6 w-full mb-2" />
-            <Skeleton className="h-6 w-full mb-2" />
-        </div>;
+        return (
+            <div className="p-4">
+                <Skeleton className="h-10 w-full mb-4" />
+                <Skeleton className="h-6 w-full mb-2" />
+                <Skeleton className="h-6 w-full mb-2" />
+                <Skeleton className="h-6 w-full mb-2" />
+            </div>
+        );
     }
 
     if (error) {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    Failed to load Request Extension data. Please try again later.
-                </AlertDescription>
+                <AlertDescription>Failed to load Request Extension data. Please try again later.</AlertDescription>
             </Alert>
         );
     }
@@ -51,6 +51,6 @@ const RequestExtensionEditPage = () => {
             <RequestExtensionForm mode="edit" existingData={existingData ?? undefined} />
         </div>
     );
-}
+};
 
 export default RequestExtensionEditPage;

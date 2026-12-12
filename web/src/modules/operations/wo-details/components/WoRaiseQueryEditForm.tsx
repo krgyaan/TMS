@@ -1,31 +1,31 @@
-import { useFieldArray, useForm, useWatch, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Form } from '@/components/ui/form';
-import { Textarea } from '@/components/ui/textarea';
-import { FieldWrapper } from '@/components/form/FieldWrapper';
-import { SelectField } from '@/components/form/SelectField';
-import { MultiSelectField } from '@/components/form/MultiSelectField';
-import { Plus, Trash2, Save, AlertCircle, ArrowLeft, CheckCircle2, History, Edit2, X } from 'lucide-react';
-import { usePotentialRecipients, useCreateBulkWoQueries, useRespondToQuery, useUpdateWoQuery, useDeleteWoQuery } from '@/hooks/api/useWoQueries';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from '@/components/ui/card';
-import { useCurrentUser } from '@/hooks/api/useAuth';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
-import type { WoQuery } from '@/modules/operations/types/wo.types';
-import { formatDateTime } from '@/hooks/useFormatedDate';
-import DateTimeInput from '@/components/form/DateTimeInput';
-import { Label } from '@/components/ui/label';
+import { useFieldArray, useForm, useWatch, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
+import { SelectField } from "@/components/form/SelectField";
+import { MultiSelectField } from "@/components/form/MultiSelectField";
+import { Plus, Trash2, Save, AlertCircle, ArrowLeft, CheckCircle2, History, Edit2, X } from "lucide-react";
+import { usePotentialRecipients, useCreateBulkWoQueries, useRespondToQuery, useUpdateWoQuery, useDeleteWoQuery } from "@/hooks/api/useWoQueries";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
+import { useCurrentUser } from "@/hooks/api/useAuth";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import type { WoQuery } from "@/modules/operations/types/wo.types";
+import { formatDateTime } from "@/hooks/useFormatedDate";
+import DateTimeInput from "@/components/form/DateTimeInput";
+import { Label } from "@/components/ui/label";
 
 const QueryItemSchema = z.object({
-    queryTo: z.enum(['TE', 'OE', 'BOTH']),
-    queryToUserIds: z.array(z.string()).min(1, 'Please select at least one recipient'),
-    queryText: z.string().min(1, 'Query text is required'),
+    queryTo: z.enum(["TE", "OE", "BOTH"]),
+    queryToUserIds: z.array(z.string()).min(1, "Please select at least one recipient"),
+    queryText: z.string().min(1, "Query text is required"),
 });
 
 const RaiseQuerySchema = z.object({
@@ -35,9 +35,9 @@ const RaiseQuerySchema = z.object({
 type RaiseQueryValues = z.infer<typeof RaiseQuerySchema>;
 
 const ResolveQuerySchema = z.object({
-    responseText: z.string().min(1, 'Response text is required'),
-    respondedBy: z.string().min(1, 'Responder is required'),
-    respondedAt: z.string().min(1, 'Response date is required'),
+    responseText: z.string().min(1, "Response text is required"),
+    respondedBy: z.string().min(1, "Responder is required"),
+    respondedAt: z.string().min(1, "Response date is required"),
 });
 
 type ResolveQueryValues = z.infer<typeof ResolveQuerySchema>;
@@ -49,13 +49,13 @@ interface WoRaiseQueryEditFormProps {
 
 const StatusBadge = ({ status }: { status: string }) => {
     const variants: Record<string, string> = {
-        pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-        responded: 'bg-blue-100 text-blue-800 border-blue-200',
-        closed: 'bg-green-100 text-green-800 border-green-200',
-        escalated: 'bg-red-100 text-red-800 border-red-200',
+        pending: "bg-yellow-100 text-yellow-800 border-yellow-200",
+        responded: "bg-blue-100 text-blue-800 border-blue-200",
+        closed: "bg-green-100 text-green-800 border-green-200",
+        escalated: "bg-red-100 text-red-800 border-red-200",
     };
     return (
-        <Badge variant="outline" className={cn("px-2 py-0.5 capitalize font-medium", variants[status] || 'bg-gray-100 text-gray-800')}>
+        <Badge variant="outline" className={cn("px-2 py-0.5 capitalize font-medium", variants[status] || "bg-gray-100 text-gray-800")}>
             {status}
         </Badge>
     );
@@ -69,37 +69,37 @@ const ExistingQueryItem = ({
     isResponding,
     isUpdating,
     isDeleting,
-    recipients
+    recipients,
 }: {
-    query: WoQuery,
-    onResolve: (id: number, values: ResolveQueryValues) => void,
-    onUpdate: (id: number, text: string) => void,
-    onDelete: (id: number) => void,
-    isResponding: boolean,
-    isUpdating: boolean,
-    isDeleting: boolean,
-    recipients: any
+    query: WoQuery;
+    onResolve: (id: number, values: ResolveQueryValues) => void;
+    onUpdate: (id: number, text: string) => void;
+    onDelete: (id: number) => void;
+    isResponding: boolean;
+    isUpdating: boolean;
+    isDeleting: boolean;
+    recipients: any;
 }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editText, setEditText] = useState(query.queryText);
-    const isPending = query.status === 'pending';
+    const isPending = query.status === "pending";
 
     const resolveForm = useForm<ResolveQueryValues>({
         resolver: zodResolver(ResolveQuerySchema),
         defaultValues: {
-            responseText: query.responseText || '',
-            respondedBy: query.respondedBy ? String(query.respondedBy) : '',
+            responseText: query.responseText || "",
+            respondedBy: query.respondedBy ? String(query.respondedBy) : "",
             respondedAt: query.respondedAt || new Date().toISOString(),
-        }
+        },
     });
 
     const getResponderOptions = () => {
         if (!recipients) return [];
         let options: { value: string; label: string }[] = [];
-        if (query.queryTo === 'OE' || query.queryTo === 'BOTH') {
+        if (query.queryTo === "OE" || query.queryTo === "BOTH") {
             options = [...options, ...recipients.oeRecipients.map((r: any) => ({ value: String(r.id), label: `${r.name} (${r.email}) - OE` }))];
         }
-        if (query.queryTo === 'TE' || query.queryTo === 'BOTH') {
+        if (query.queryTo === "TE" || query.queryTo === "BOTH") {
             options = [...options, ...recipients.teRecipients.map((r: any) => ({ value: String(r.id), label: `${r.name} (${r.email}) - TE` }))];
             options = [...options, ...recipients.tlRecipients.map((r: any) => ({ value: String(r.id), label: `${r.name} (${r.email}) - TL` }))];
         }
@@ -107,7 +107,7 @@ const ExistingQueryItem = ({
     };
 
     return (
-        <Card className='pt-0'>
+        <Card className="pt-0">
             <CardHeader className="bg-muted/30 py-4">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -148,74 +148,59 @@ const ExistingQueryItem = ({
                     <h4 className="text-sm font-bold uppercase tracking-tight text-muted-foreground/80">Query</h4>
                     {isEditing ? (
                         <div className="space-y-3">
-                            <Textarea
-                                value={editText}
-                                onChange={(e) => setEditText(e.target.value)}
-                                className="min-h-[100px] italic"
-                            />
+                            <Textarea value={editText} onChange={e => setEditText(e.target.value)} className="min-h-[100px] italic" />
                             <div className="flex justify-end gap-2">
-                                <Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
-                                <Button size="sm" onClick={() => {
-                                    onUpdate(query.id, editText);
-                                    setIsEditing(false);
-                                }}>Save Changes</Button>
+                                <Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>
+                                    Cancel
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        onUpdate(query.id, editText);
+                                        setIsEditing(false);
+                                    }}
+                                >
+                                    Save Changes
+                                </Button>
                             </div>
                         </div>
                     ) : (
-                        <p className="text-base text-foreground bg-muted/10 p-4 rounded-lg border border-border/40 leading-relaxed italic">
-                            "{query.queryText}"
-                        </p>
+                        <p className="text-base text-foreground bg-muted/10 p-4 rounded-lg border border-border/40 leading-relaxed italic">"{query.queryText}"</p>
                     )}
                 </div>
 
                 <div className="space-y-2">
                     <h4 className="text-sm font-bold uppercase tracking-tight text-muted-foreground/80 flex items-center gap-2">
-                        {isPending ? "Response Details" : <><CheckCircle2 className="h-4 w-4 text-blue-500" /> Resolution Details</>}
+                        {isPending ? (
+                            "Response Details"
+                        ) : (
+                            <>
+                                <CheckCircle2 className="h-4 w-4 text-blue-500" /> Resolution Details
+                            </>
+                        )}
                     </h4>
 
                     {isPending ? (
                         <Form {...resolveForm}>
-                            <form onSubmit={resolveForm.handleSubmit((values) => onResolve(query.id, values))} className="space-y-4">
+                            <form onSubmit={resolveForm.handleSubmit(values => onResolve(query.id, values))} className="space-y-4">
                                 <FieldWrapper control={resolveForm.control} name="responseText" label="Response Text">
-                                    {(field) => (
-                                        <Textarea
-                                            placeholder="Type the resolution or response here..."
-                                            className="min-h-[100px] bg-card"
-                                            {...field}
-                                        />
-                                    )}
+                                    {field => <Textarea placeholder="Type the resolution or response here..." className="min-h-[100px] bg-card" {...field} />}
                                 </FieldWrapper>
 
-                                <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                                    <SelectField
-                                        name="respondedBy"
-                                        control={resolveForm.control}
-                                        label="Response From"
-                                        options={getResponderOptions()}
-                                    />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <SelectField name="respondedBy" control={resolveForm.control} label="Response From" options={getResponderOptions()} />
 
                                     <div className="space-y-2">
                                         <Label className="text-sm font-medium">Response At</Label>
                                         <Controller
                                             name="respondedAt"
                                             control={resolveForm.control}
-                                            render={({ field }) => (
-                                                <DateTimeInput
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    className="w-full"
-                                                />
-                                            )}
+                                            render={({ field }) => <DateTimeInput value={field.value} onChange={field.onChange} className="w-full" />}
                                         />
                                     </div>
                                 </div>
                                 <div className="flex justify-end">
-                                    <Button
-                                        type="submit"
-                                        size="sm"
-                                        className="bg-primary hover:bg-primary/90 min-w-[120px]"
-                                        disabled={isResponding}
-                                    >
+                                    <Button type="submit" size="sm" className="bg-primary hover:bg-primary/90 min-w-[120px]" disabled={isResponding}>
                                         {isResponding ? "Saving..." : "Resolve Query"}
                                     </Button>
                                 </div>
@@ -223,9 +208,7 @@ const ExistingQueryItem = ({
                         </Form>
                     ) : (
                         <div className="bg-blue-50/30 p-4 rounded-lg border border-blue-100/50 space-y-3">
-                            <p className="text-base text-foreground font-medium">
-                                {query.responseText}
-                            </p>
+                            <p className="text-base text-foreground font-medium">{query.responseText}</p>
                             <div className="pt-3 border-t border-blue-100/30 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground italic">
                                 <span>Responded By: {query.respondedByName || `ID ${query.respondedBy}`}</span>
                                 {query.respondedAt && <span>Timestamp: {formatDateTime(query.respondedAt)}</span>}
@@ -258,12 +241,12 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
 
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: 'queries',
+        name: "queries",
     });
 
     const queriesWatch = useWatch({
         control: form.control,
-        name: 'queries',
+        name: "queries",
     });
 
     const prevQueriesToRef = useRef<string[]>([]);
@@ -283,30 +266,36 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
     }, [queriesWatch, form]);
 
     const handleResolve = (queryId: number, values: ResolveQueryValues) => {
-        respondToQuery({
-            id: queryId,
-            data: {
-                responseText: values.responseText,
-                respondedBy: Number(values.respondedBy),
-                respondedAt: values.respondedAt
+        respondToQuery(
+            {
+                id: queryId,
+                data: {
+                    responseText: values.responseText,
+                    respondedBy: Number(values.respondedBy),
+                    respondedAt: values.respondedAt,
+                },
+            },
+            {
+                onSuccess: (updatedQuery: WoQuery) => {
+                    toast.success("Query resolved successfully");
+                    setExistingQueries(prev => prev.map(q => (q.id === queryId ? { ...q, ...updatedQuery } : q)));
+                },
             }
-        }, {
-            onSuccess: (updatedQuery: WoQuery) => {
-                toast.success("Query resolved successfully");
-                setExistingQueries(prev => prev.map(q => q.id === queryId ? { ...q, ...updatedQuery } : q));
-            }
-        });
+        );
     };
 
     const handleUpdate = (queryId: number, queryText: string) => {
-        updateQuery({
-            id: queryId,
-            data: { queryText }
-        }, {
-            onSuccess: (updatedQuery: WoQuery) => {
-                setExistingQueries(prev => prev.map(q => q.id === queryId ? { ...q, ...updatedQuery } : q));
+        updateQuery(
+            {
+                id: queryId,
+                data: { queryText },
+            },
+            {
+                onSuccess: (updatedQuery: WoQuery) => {
+                    setExistingQueries(prev => prev.map(q => (q.id === queryId ? { ...q, ...updatedQuery } : q)));
+                },
             }
-        });
+        );
     };
 
     const handleDelete = (queryId: number) => {
@@ -315,41 +304,44 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
         deleteQuery(queryId, {
             onSuccess: () => {
                 setExistingQueries(prev => prev.filter(q => q.id !== queryId));
-            }
+            },
         });
     };
 
     const onSubmitNew = (values: RaiseQueryValues) => {
         if (!user?.id || values.queries.length === 0) return;
 
-        createBulkQueries({
-            woDetailsId,
-            queryBy: user.id,
-            queries: values.queries.map(q => ({
-                queryTo: q.queryTo,
-                queryToUserIds: q.queryToUserIds.map(Number),
-                queryText: q.queryText,
-            })),
-        }, {
-            onSuccess: (result) => {
-                toast.success(`${result.count} new queries raised successfully`);
-                setExistingQueries(prev => [...result.queries, ...prev]);
-                form.reset({ queries: [] });
-                prevQueriesToRef.current = [];
+        createBulkQueries(
+            {
+                woDetailsId,
+                queryBy: user.id,
+                queries: values.queries.map(q => ({
+                    queryTo: q.queryTo,
+                    queryToUserIds: q.queryToUserIds.map(Number),
+                    queryText: q.queryText,
+                })),
             },
-            onError: (err: any) => {
-                toast.error(err?.message || "Failed to raise new queries");
+            {
+                onSuccess: result => {
+                    toast.success(`${result.count} new queries raised successfully`);
+                    setExistingQueries(prev => [...result.queries, ...prev]);
+                    form.reset({ queries: [] });
+                    prevQueriesToRef.current = [];
+                },
+                onError: (err: any) => {
+                    toast.error(err?.message || "Failed to raise new queries");
+                },
             }
-        });
+        );
     };
 
     const getRecipientOptions = (queryTo: string) => {
         if (!recipients) return [];
         let options: { value: string; label: string }[] = [];
-        if (queryTo === 'OE' || queryTo === 'BOTH') {
+        if (queryTo === "OE" || queryTo === "BOTH") {
             options = [...options, ...recipients.oeRecipients.map(r => ({ value: String(r.id), label: `${r.name} (${r.email}) - OE` }))];
         }
-        if (queryTo === 'TE' || queryTo === 'BOTH') {
+        if (queryTo === "TE" || queryTo === "BOTH") {
             options = [...options, ...recipients.teRecipients.map(r => ({ value: String(r.id), label: `${r.name} (${r.email}) - TE` }))];
             options = [...options, ...recipients.tlRecipients.map(r => ({ value: String(r.id), label: `${r.name} (${r.email}) - TL` }))];
         }
@@ -385,7 +377,7 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
                             <p className="text-muted-foreground">No queries raised yet.</p>
                         </div>
                     ) : (
-                        existingQueries.map((query) => (
+                        existingQueries.map(query => (
                             <ExistingQueryItem
                                 key={query.id}
                                 query={query}
@@ -435,9 +427,9 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
                                                 label="Raise Query To"
                                                 placeholder="Select target team"
                                                 options={[
-                                                    { value: 'OE', label: 'OE (Operations Executive)' },
-                                                    { value: 'TE', label: 'TE (Tendering Executive)' },
-                                                    { value: 'BOTH', label: 'Both' },
+                                                    { value: "OE", label: "OE (Operations Executive)" },
+                                                    { value: "TE", label: "TE (Tendering Executive)" },
+                                                    { value: "BOTH", label: "Both" },
                                                 ]}
                                             />
 
@@ -452,7 +444,7 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
 
                                         <div className="mt-6">
                                             <FieldWrapper control={form.control} name={`queries.${index}.queryText` as any} label="What is your Query?">
-                                                {(field) => (
+                                                {field => (
                                                     <Textarea
                                                         placeholder="Type your query details here..."
                                                         className="min-h-[120px] resize-none border-input focus:ring-primary/20 bg-muted/5"
@@ -475,7 +467,7 @@ export const WoRaiseQueryEditForm = ({ woDetailsId, initialQueries }: WoRaiseQue
                                     variant="outline"
                                     size="sm"
                                     className="w-full sm:w-auto flex items-center gap-2 border-primary/20 hover:bg-primary/5 text-primary font-medium shadow-sm"
-                                    onClick={() => append({ queryTo: 'OE', queryToUserIds: [], queryText: '' })}
+                                    onClick={() => append({ queryTo: "OE", queryToUserIds: [], queryText: "" })}
                                 >
                                     <Plus className="h-4 w-4" />
                                     Add Another Query

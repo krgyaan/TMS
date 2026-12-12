@@ -26,21 +26,11 @@ const FollowUpListPage = () => {
     const navigate = useNavigate();
     const { canDelete } = useAuth();
 
-    const {
-        activeTab,
-        setActiveTab,
-        search,
-        setSearch,
-        debouncedSearch,
-        pagination,
-        setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState<FollowUpTab>({
-        storageKey: "shared-follow-ups",
-        defaultTab: "ongoing",
-    });
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } =
+        usePersistentTableState<FollowUpTab>({
+            storageKey: "shared-follow-ups",
+            defaultTab: "ongoing",
+        });
 
     const queryParams = useMemo<FollowUpQueryParams>(
         () => ({
@@ -175,13 +165,7 @@ const FollowUpListPage = () => {
 
                     <div className="relative max-w-sm flex-1">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search follow ups..."
-                            value={search}
-                            onChange={event => setSearch(event.target.value)}
-                            className="pl-10"
-                        />
+                        <Input type="text" placeholder="Search follow ups..." value={search} onChange={event => setSearch(event.target.value)} className="pl-10" />
                     </div>
                 </div>
 
@@ -190,9 +174,7 @@ const FollowUpListPage = () => {
                         <div className="flex flex-col items-center justify-center py-12 text-center">
                             <FileX2 className="mb-3 h-10 w-10 text-muted-foreground/50" />
                             <p className="text-sm font-medium">No follow-ups found</p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                {search ? "Try adjusting your search query" : "Create a new follow-up to get started"}
-                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">{search ? "Try adjusting your search query" : "Create a new follow-up to get started"}</p>
                         </div>
                     ) : (
                         <DataTable
@@ -214,8 +196,7 @@ const FollowUpListPage = () => {
                                     resizable: true,
                                 },
                                 onSortChanged: handleSortChanged,
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No follow-ups found</span>',
+                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No follow-ups found</span>',
                             }}
                         />
                     )}

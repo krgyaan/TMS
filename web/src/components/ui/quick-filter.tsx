@@ -14,13 +14,8 @@ export interface QuickFilterProps {
 
 export function QuickFilter({ options, value, onChange, className }: QuickFilterProps) {
     return (
-        <div
-            className={cn(
-                "bg-muted text-muted-foreground inline-flex h-9 items-center justify-center rounded-lg p-[3px]",
-                className
-            )}
-        >
-            {options.map((option) => (
+        <div className={cn("bg-muted text-muted-foreground inline-flex h-9 items-center justify-center rounded-lg p-[3px]", className)}>
+            {options.map(option => (
                 <button
                     key={option.value}
                     type="button"

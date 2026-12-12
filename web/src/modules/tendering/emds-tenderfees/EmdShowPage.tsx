@@ -23,7 +23,7 @@ export default function EmdShowPage() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const tenderId = id ? Number(id) : null;
-    const prParam = searchParams.get('pr');
+    const prParam = searchParams.get("pr");
     const paymentRequestId = prParam ? Number(prParam) : null;
 
     const isPaymentRequestView = tenderId === 0 && !!paymentRequestId;
@@ -33,7 +33,7 @@ export default function EmdShowPage() {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["emd-fees"]));
 
     const toggleSection = useCallback((id: string) => {
-        setExpandedSections((prev) => {
+        setExpandedSections(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
             else next.add(id);
@@ -41,7 +41,7 @@ export default function EmdShowPage() {
         });
     }, []);
 
-    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map((s) => s.id))), [tenderSteps]);
+    const expandAll = useCallback(() => setExpandedSections(new Set(tenderSteps.map(s => s.id))), [tenderSteps]);
     const collapseAll = useCallback(() => setExpandedSections(new Set()), []);
 
     const renderSectionContent = (stepId: string) => {
@@ -51,17 +51,28 @@ export default function EmdShowPage() {
 
         if (!tenderId) return null;
         switch (stepId) {
-            case "tender-details":   return <TenderDetailsSection tenderId={tenderId} />;
-            case "physical-docs":    return <PhysicalDocsSection tenderId={tenderId} />;
-            case "rfq":              return <RfqSection tenderId={tenderId} />;
-            case "emd-fees":         return <EmdTenderFeeSection tenderId={tenderId} />;
-            case "checklist":        return <DocumentChecklistSection tenderId={tenderId} />;
-            case "costing":          return <CostingSheetSection tenderId={tenderId} />;
-            case "bid":              return <BidSubmissionSection tenderId={tenderId} />;
-            case "tq-management":    return <TqTenderSection tenderId={tenderId} />;
-            case "ra-management":    return <RaSection tenderId={tenderId} />;
-            case "result":           return <TenderResultSection tenderId={tenderId} />;
-            default: return null;
+            case "tender-details":
+                return <TenderDetailsSection tenderId={tenderId} />;
+            case "physical-docs":
+                return <PhysicalDocsSection tenderId={tenderId} />;
+            case "rfq":
+                return <RfqSection tenderId={tenderId} />;
+            case "emd-fees":
+                return <EmdTenderFeeSection tenderId={tenderId} />;
+            case "checklist":
+                return <DocumentChecklistSection tenderId={tenderId} />;
+            case "costing":
+                return <CostingSheetSection tenderId={tenderId} />;
+            case "bid":
+                return <BidSubmissionSection tenderId={tenderId} />;
+            case "tq-management":
+                return <TqTenderSection tenderId={tenderId} />;
+            case "ra-management":
+                return <RaSection tenderId={tenderId} />;
+            case "result":
+                return <TenderResultSection tenderId={tenderId} />;
+            default:
+                return null;
         }
     };
 
@@ -79,17 +90,20 @@ export default function EmdShowPage() {
             <TenderStepsPageLayout
                 tenderId={tenderId}
                 showStatusHistory={false}
-                steps={[{
-                    id: 'emd-fees', label: 'Payment Request',
-                    shortLabel: "",
-                    stepNumber: 0,
-                    status: "completed" as const,
-                    hasData: false,
-                    isLoading: false
-                }]}
+                steps={[
+                    {
+                        id: "emd-fees",
+                        label: "Payment Request",
+                        shortLabel: "",
+                        stepNumber: 0,
+                        status: "completed" as const,
+                        hasData: false,
+                        isLoading: false,
+                    },
+                ]}
                 expandedSections={expandedSections}
                 onToggleSection={toggleSection}
-                onExpandAll={() => setExpandedSections(new Set(['emd-fees']))}
+                onExpandAll={() => setExpandedSections(new Set(["emd-fees"]))}
                 onCollapseAll={() => setExpandedSections(new Set())}
                 onBack={() => navigate(paths.tendering.emdsTenderFees)}
                 backLabel="Back to EMD / Tender Fees"
@@ -113,7 +127,9 @@ export default function EmdShowPage() {
     return (
         <TenderStepsPageLayout
             tenderId={tenderId}
-            steps={tenderSteps.filter(s => ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id))}
+            steps={tenderSteps.filter(s =>
+                ["tender-details", "physical-docs", "rfq", "emd-fees", "checklist", "costing", "bid", "tq-management", "ra-management", "result"].includes(s.id)
+            )}
             expandedSections={expandedSections}
             onToggleSection={toggleSection}
             onExpandAll={expandAll}

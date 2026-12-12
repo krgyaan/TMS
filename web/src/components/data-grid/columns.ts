@@ -11,7 +11,7 @@ function getFieldValue<T>(data: T | undefined, field: string): unknown {
     if (!data) return null;
 
     // Handle nested fields like "user.name"
-    const keys = field.split('.');
+    const keys = field.split(".");
     let value: unknown = data;
 
     for (const key of keys) {
@@ -22,10 +22,7 @@ function getFieldValue<T>(data: T | undefined, field: string): unknown {
     return value;
 }
 
-export function booleanIconCol<T = any>(
-    field: Field<T>,
-    overrides: ColDef<T> = {}
-): ColDef<T> {
+export function booleanIconCol<T = any>(field: Field<T>, overrides: ColDef<T> = {}): ColDef<T> {
     return {
         field: field as string,
         cellRenderer: BooleanIconCell as any,
@@ -33,13 +30,10 @@ export function booleanIconCol<T = any>(
     } as ColDef<T>;
 }
 
-export function tenderNameCol<T extends { tenderNo?: string | null; tenderName?: string | null }>(
-    field: Field<T> = 'tenderName',
-    overrides: Partial<ColDef<T>> = {}
-): ColDef<T> {
+export function tenderNameCol<T extends { tenderNo?: string | null; tenderName?: string | null }>(field: Field<T> = "tenderName", overrides: Partial<ColDef<T>> = {}): ColDef<T> {
     return {
         field: field as string,
-        headerName: 'Tender',
+        headerName: "Tender",
         sortable: true,
         filter: true,
         cellRenderer: TenderNameCell,
@@ -52,20 +46,16 @@ export function tenderNameCol<T extends { tenderNo?: string | null; tenderName?:
  * Date column with proper sorting on actual date values
  * Displays formatted date/datetime but sorts on raw Date
  */
-export function dateCol<T = unknown>(
-    field: Field<T>,
-    options: { includeTime?: boolean } = {},
-    overrides: ColDef<T> = {}
-): ColDef<T> {
+export function dateCol<T = unknown>(field: Field<T>, options: { includeTime?: boolean } = {}, overrides: ColDef<T> = {}): ColDef<T> {
     const { includeTime = true } = options;
     const fieldStr = field as string;
 
     return {
         field: fieldStr,
         sortable: true,
-        filter: 'agDateColumnFilter',
+        filter: "agDateColumnFilter",
         valueFormatter: (params: ValueFormatterParams<T>) => {
-            if (!params.value) return '—';
+            if (!params.value) return "—";
             return includeTime ? formatDateTime(params.value) : formatDate(params.value);
         },
         valueGetter: (params: ValueGetterParams<T>): Date | null => {
@@ -97,10 +87,7 @@ export function dateCol<T = unknown>(
 /**
  * Date-only column (without time)
  */
-export function dateOnlyCol<T = unknown>(
-    field: Field<T>,
-    overrides: ColDef<T> = {}
-): ColDef<T> {
+export function dateOnlyCol<T = unknown>(field: Field<T>, overrides: ColDef<T> = {}): ColDef<T> {
     return dateCol<T>(field, { includeTime: false }, overrides);
 }
 
@@ -108,25 +95,22 @@ export function dateOnlyCol<T = unknown>(
  * Currency column with proper sorting on numeric values
  * Displays formatted INR but sorts on raw number
  */
-export function currencyCol<T = unknown>(
-    field: Field<T>,
-    overrides: ColDef<T> = {}
-): ColDef<T> {
+export function currencyCol<T = unknown>(field: Field<T>, overrides: ColDef<T> = {}): ColDef<T> {
     const fieldStr = field as string;
 
     return {
         field: fieldStr,
         sortable: true,
-        filter: 'agNumberColumnFilter',
-        type: 'numericColumn',
+        filter: "agNumberColumnFilter",
+        type: "numericColumn",
         valueFormatter: (params: ValueFormatterParams<T>): string => {
-            if (params.value === null || params.value === undefined) return '—';
+            if (params.value === null || params.value === undefined) return "—";
             return formatINR(params.value);
         },
         valueGetter: (params: ValueGetterParams<T>): number | null => {
             const value = getFieldValue(params.data, fieldStr);
             if (value === null || value === undefined) return null;
-            const num = typeof value === 'number' ? value : parseFloat(String(value));
+            const num = typeof value === "number" ? value : parseFloat(String(value));
             return isNaN(num) ? null : num;
         },
         comparator: (valueA: number | null, valueB: number | null): number => {
@@ -150,25 +134,23 @@ export function numericCol<T = unknown>(
     } = {},
     overrides: ColDef<T> = {}
 ): ColDef<T> {
-    const { decimals = 0, suffix = '', prefix = '' } = options;
+    const { decimals = 0, suffix = "", prefix = "" } = options;
     const fieldStr = field as string;
 
     return {
         field: fieldStr,
         sortable: true,
-        filter: 'agNumberColumnFilter',
-        type: 'numericColumn',
+        filter: "agNumberColumnFilter",
+        type: "numericColumn",
         valueFormatter: (params: ValueFormatterParams<T>): string => {
-            if (params.value === null || params.value === undefined) return '—';
-            const formatted = typeof params.value === 'number'
-                ? params.value.toLocaleString('en-IN', { maximumFractionDigits: decimals })
-                : String(params.value);
+            if (params.value === null || params.value === undefined) return "—";
+            const formatted = typeof params.value === "number" ? params.value.toLocaleString("en-IN", { maximumFractionDigits: decimals }) : String(params.value);
             return `${prefix}${formatted}${suffix}`;
         },
         valueGetter: (params: ValueGetterParams<T>): number | null => {
             const value = getFieldValue(params.data, fieldStr);
             if (value === null || value === undefined) return null;
-            const num = typeof value === 'number' ? value : parseFloat(String(value));
+            const num = typeof value === "number" ? value : parseFloat(String(value));
             return isNaN(num) ? null : num;
         },
         comparator: (valueA: number | null, valueB: number | null): number => {
@@ -183,9 +165,6 @@ export function numericCol<T = unknown>(
 /**
  * Percentage column
  */
-export function percentCol<T = any>(
-    field: Field<T>,
-    overrides: ColDef<T> = {}
-): ColDef<T> {
-    return numericCol<T>(field, { decimals: 2, suffix: '%' }, overrides);
+export function percentCol<T = any>(field: Field<T>, overrides: ColDef<T> = {}): ColDef<T> {
+    return numericCol<T>(field, { decimals: 2, suffix: "%" }, overrides);
 }

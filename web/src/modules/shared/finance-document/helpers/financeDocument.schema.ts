@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const FinanceDocumentFormSchema = z.object({
     documentName: z.string().min(1, { message: "Document Name is required" }),

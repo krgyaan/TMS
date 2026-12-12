@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
-import { DatabaseModule } from '@db/database.module';
-import { OtherContactsController } from './other-contacts.controller';
-import { OtherContactsService } from './other-contacts.service';
+import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@db/database.module";
+import { OtherContactsController } from "./other-contacts.controller";
+import { OtherContactsService } from "./other-contacts.service";
 
 @Module({
     imports: [DatabaseModule],
@@ -9,4 +9,4 @@ import { OtherContactsService } from './other-contacts.service';
     providers: [OtherContactsService],
     exports: [OtherContactsService],
 })
-export class OtherContactsModule { }
+export class OtherContactsModule {}

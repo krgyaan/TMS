@@ -1,10 +1,10 @@
-import { BaseApiService } from './base.service';
-import type { RfqDashboardFilters, RfqDashboardRow, Rfq, CreateRfqDto, UpdateRfqDto } from '@/modules/tendering/rfqs/helpers/rfq.types';
-import type { PaginatedResult } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { RfqDashboardFilters, RfqDashboardRow, Rfq, CreateRfqDto, UpdateRfqDto } from "@/modules/tendering/rfqs/helpers/rfq.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 class RfqsService extends BaseApiService {
     constructor() {
-        super('/rfqs');
+        super("/rfqs");
     }
 
     async getDashboard(filters?: RfqDashboardFilters): Promise<PaginatedResult<RfqDashboardRow>> {
@@ -12,30 +12,30 @@ class RfqsService extends BaseApiService {
 
         if (filters) {
             if (filters.tab) {
-                search.set('tab', filters.tab);
+                search.set("tab", filters.tab);
             }
             if (filters.page) {
-                search.set('page', String(filters.page));
+                search.set("page", String(filters.page));
             }
             if (filters.limit) {
-                search.set('limit', String(filters.limit));
+                search.set("limit", String(filters.limit));
             }
             if (filters.sortBy) {
-                search.set('sortBy', filters.sortBy);
+                search.set("sortBy", filters.sortBy);
             }
             if (filters.sortOrder) {
-                search.set('sortOrder', filters.sortOrder);
+                search.set("sortOrder", filters.sortOrder);
             }
             if (filters.search) {
-                search.set('search', filters.search);
+                search.set("search", filters.search);
             }
             if (filters.teamId !== undefined && filters.teamId !== null) {
-                search.set('teamId', String(filters.teamId));
+                search.set("teamId", String(filters.teamId));
             }
         }
 
         const queryString = search.toString();
-        return this.get<PaginatedResult<RfqDashboardRow>>(queryString ? `/dashboard?${queryString}` : '/dashboard');
+        return this.get<PaginatedResult<RfqDashboardRow>>(queryString ? `/dashboard?${queryString}` : "/dashboard");
     }
 
     async getById(id: number): Promise<Rfq> {
@@ -47,7 +47,7 @@ class RfqsService extends BaseApiService {
     }
 
     async create(data: CreateRfqDto): Promise<Rfq> {
-        return this.post<Rfq>('', data);
+        return this.post<Rfq>("", data);
     }
 
     async update(id: number, data: UpdateRfqDto): Promise<Rfq> {
@@ -61,16 +61,15 @@ class RfqsService extends BaseApiService {
     async getDashboardCounts(teamId?: number): Promise<any> {
         const params = new URLSearchParams();
         if (teamId !== undefined && teamId !== null) {
-            params.append('teamId', teamId.toString());
+            params.append("teamId", teamId.toString());
         }
         const query = params.toString();
-        return this.get<any>(query ? `/dashboard/counts?${query}` : '/dashboard/counts');
+        return this.get<any>(query ? `/dashboard/counts?${query}` : "/dashboard/counts");
     }
 
-    async getResponseStatus(): Promise<any>{
-        return this.get<any>('/response-statuses');
+    async getResponseStatus(): Promise<any> {
+        return this.get<any>("/response-statuses");
     }
-
 }
 
 export const rfqsService = new RfqsService();

@@ -99,14 +99,7 @@ export const PersonSection = ({ orgId, permissionModule }: VendorSectionProps) =
                 ))}
             </CardContent>
 
-            <PersonFormDialog
-                orgId={orgId}
-                open={open}
-                onOpenChange={setOpen}
-                initial={initial}
-                siblings={getValues("persons")}
-                onSaved={handleSaved}
-            />
+            <PersonFormDialog orgId={orgId} open={open} onOpenChange={setOpen} initial={initial} siblings={getValues("persons")} onSaved={handleSaved} />
         </Card>
     );
 };

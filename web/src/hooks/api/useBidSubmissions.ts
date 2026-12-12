@@ -1,23 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { bidSubmissionsService } from '@/services/api/bid-submissions.service';
-import { toast } from 'sonner';
-import type { PaginatedResult, BidSubmissionDashboardCounts, BidSubmissionDashboardRow, BidSubmissionListParams, SubmitBidDto, MarkAsMissedDto, MarkAsMissedGlobalDto } from '@/types/api.types';
-import { useTeamFilter } from '@/hooks/useTeamFilter';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { bidSubmissionsService } from "@/services/api/bid-submissions.service";
+import { toast } from "sonner";
+import type {
+    PaginatedResult,
+    BidSubmissionDashboardCounts,
+    BidSubmissionDashboardRow,
+    BidSubmissionListParams,
+    SubmitBidDto,
+    MarkAsMissedDto,
+    MarkAsMissedGlobalDto,
+} from "@/types/api.types";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 
 export const bidSubmissionsKey = {
-    all: ['bid-submissions'] as const,
-    lists: () => [...bidSubmissionsKey.all, 'list'] as const,
-    detail: (id: number) => [...bidSubmissionsKey.all, 'detail', id] as const,
-    byTender: (tenderId: number) => [...bidSubmissionsKey.all, 'byTender', tenderId] as const,
+    all: ["bid-submissions"] as const,
+    lists: () => [...bidSubmissionsKey.all, "list"] as const,
+    detail: (id: number) => [...bidSubmissionsKey.all, "detail", id] as const,
+    byTender: (tenderId: number) => [...bidSubmissionsKey.all, "byTender", tenderId] as const,
     list: (filters?: Record<string, unknown>) => [...bidSubmissionsKey.lists(), { filters }] as const,
-    dashboardCounts: () => [...bidSubmissionsKey.all, 'dashboard-counts'] as const,
-    missedStatuses: (stage: string) => [...bidSubmissionsKey.all, 'missed-statuses', stage] as const,
+    dashboardCounts: () => [...bidSubmissionsKey.all, "dashboard-counts"] as const,
+    missedStatuses: (stage: string) => [...bidSubmissionsKey.all, "missed-statuses", stage] as const,
 };
 
 export const useBidSubmissions = (
-    tab?: 'pending' | 'submitted' | 'disqualified' | 'tender-dnb',
+    tab?: "pending" | "submitted" | "disqualified" | "tender-dnb",
     pagination: { page: number; limit: number; search?: string } = { page: 1, limit: 50 },
-    sort?: { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    sort?: { sortBy?: string; sortOrder?: "asc" | "desc" }
 ) => {
     const { teamId, userId, dataScope } = useTeamFilter();
     const teamIdParam = teamId !== null ? teamId : undefined;
@@ -44,8 +52,8 @@ export const useBidSubmissions = (
     return useQuery<PaginatedResult<BidSubmissionDashboardRow>>({
         queryKey: bidSubmissionsKey.list(queryKeyFilters),
         queryFn: () => bidSubmissionsService.getAll(params),
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -78,10 +86,10 @@ export const useSubmitBid = () => {
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.dashboardCounts() });
-            toast.success('Bid submitted successfully');
+            toast.success("Bid submitted successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to submit bid');
+            toast.error(error?.response?.data?.message || "Failed to submit bid");
         },
     });
 };
@@ -95,10 +103,10 @@ export const useMarkAsMissed = () => {
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.dashboardCounts() });
-            toast.success('Tender marked as missed');
+            toast.success("Tender marked as missed");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to mark as missed');
+            toast.error(error?.response?.data?.message || "Failed to mark as missed");
         },
     });
 };
@@ -111,17 +119,17 @@ export const useMarkAsMissedGlobal = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.all });
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.dashboardCounts() });
-            toast.success('Tender marked as missed');
+            toast.success("Tender marked as missed");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to mark as missed');
+            toast.error(error?.response?.data?.message || "Failed to mark as missed");
         },
     });
 };
 
 export const useGetValidMissedStatuses = (stage?: string) => {
     return useQuery({
-        queryKey: bidSubmissionsKey.missedStatuses(stage || ''),
+        queryKey: bidSubmissionsKey.missedStatuses(stage || ""),
         queryFn: () => bidSubmissionsService.getValidMissedStatuses(stage!),
         enabled: !!stage,
     });
@@ -131,16 +139,15 @@ export const useUpdateBidSubmission = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            bidSubmissionsService.update(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => bidSubmissionsService.update(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.all });
             // Explicitly invalidate dashboard counts to ensure they refresh
             queryClient.invalidateQueries({ queryKey: bidSubmissionsKey.dashboardCounts() });
-            toast.success('Bid submission updated successfully');
+            toast.success("Bid submission updated successfully");
         },
         onError: (error: any) => {
-            toast.error(error?.response?.data?.message || 'Failed to update bid submission');
+            toast.error(error?.response?.data?.message || "Failed to update bid submission");
         },
     });
 };

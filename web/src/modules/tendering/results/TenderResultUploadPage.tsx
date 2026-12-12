@@ -1,15 +1,15 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import UploadResultFormPage from './components/UploadResultFormPage';
-import { useTender } from '@/hooks/api/useTenders';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { paths } from '@/app/routes/paths';
-import { useTenderResult, useTenderResultByTenderId } from '@/hooks/api/useTenderResults';
-import { useInfoSheet } from '@/hooks/api/useInfoSheets';
-import { Skeleton } from '@/components/ui/skeleton';
-import { SubmissionChecklist, type Checkpoint } from '@/components/tendering/SubmissionChecklist';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { useParams, useNavigate } from "react-router-dom";
+import UploadResultFormPage from "./components/UploadResultFormPage";
+import { useTender } from "@/hooks/api/useTenders";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { paths } from "@/app/routes/paths";
+import { useTenderResult, useTenderResultByTenderId } from "@/hooks/api/useTenderResults";
+import { useInfoSheet } from "@/hooks/api/useInfoSheets";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SubmissionChecklist, type Checkpoint } from "@/components/tendering/SubmissionChecklist";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function TenderResultUploadPage() {
     const { tenderId, id } = useParams<{ tenderId?: string; id?: string }>();
@@ -33,8 +33,8 @@ export default function TenderResultUploadPage() {
 
     const { data: tenderDetails, isLoading: tenderLoading } = useTender(effectiveTenderId ?? null);
     const { data: infoSheet } = useInfoSheet(effectiveTenderId ?? null);
-    const ITEM_WISE_TYPES = ['ITEM_WISE_PRE_GST', 'ITEM_WISE_GST_INCLUSIVE'];
-    const isItemWise = infoSheet && ITEM_WISE_TYPES.includes(infoSheet.commercialEvaluation ?? '');
+    const ITEM_WISE_TYPES = ["ITEM_WISE_PRE_GST", "ITEM_WISE_GST_INCLUSIVE"];
+    const isItemWise = infoSheet && ITEM_WISE_TYPES.includes(infoSheet.commercialEvaluation ?? "");
 
     if (resultLoading || tenderLoading || (isEditMode && !result)) {
         return (
@@ -84,21 +84,21 @@ export default function TenderResultUploadPage() {
         );
     }
 
-    const raStatus = result ? result?.raStatus : 'pending';
-    const tqStatus = result ? result?.tqStatus : 'pending';
+    const raStatus = result ? result?.raStatus : "pending";
+    const tqStatus = result ? result?.tqStatus : "pending";
 
     const checkpoints: Checkpoint[] = [
         {
-            id: 'tq',
-            label : 'TQ Status',
-            status: tqStatus === 'pending' ? 'pending' : 'fulfilled',
-            description: tqStatus === 'pending' ? 'TQ not completed' : (tqStatus ?? undefined),
+            id: "tq",
+            label: "TQ Status",
+            status: tqStatus === "pending" ? "pending" : "fulfilled",
+            description: tqStatus === "pending" ? "TQ not completed" : (tqStatus ?? undefined),
         },
         {
-            id: 'ra',
-            label : 'RA Status',
-            status: raStatus === 'pending' ? 'pending' : 'fulfilled',
-            description: raStatus === 'pending' ? 'RA not completed' : (raStatus ?? undefined),
+            id: "ra",
+            label: "RA Status",
+            status: raStatus === "pending" ? "pending" : "fulfilled",
+            description: raStatus === "pending" ? "RA not completed" : (raStatus ?? undefined),
         },
     ];
 
@@ -111,7 +111,7 @@ export default function TenderResultUploadPage() {
                 tenderDetails={{
                     tenderNo: tenderDetails.tenderNo,
                     tenderName: tenderDetails.tenderName,
-                    partiesCount: result?.qualifiedPartiesCount || '',
+                    partiesCount: result?.qualifiedPartiesCount || "",
                     partiesNames: result?.qualifiedPartiesNames || [],
                 }}
                 isEditMode={isEditMode}

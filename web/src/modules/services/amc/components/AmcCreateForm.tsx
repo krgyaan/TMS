@@ -2,18 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type Resolver } from "react-hook-form";
-import {
-    Plus, Save, Upload, Loader2,
-    MapPin, Package, Wrench, FileText, BadgeDollarSign, Trash2,
-} from "lucide-react";
+import { Plus, Save, Upload, Loader2, MapPin, Package, Wrench, FileText, BadgeDollarSign, Trash2 } from "lucide-react";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import {
-    Table, TableBody, TableCell,
-    TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField, Combobox } from "@/components/form/SelectField";
 import { paths } from "@/app/routes/paths";
@@ -60,54 +54,25 @@ function SiteRow({ value, onChange, onRemove, removable = true }: RowProps<AmcSi
     return (
         <div className="rounded-lg border bg-muted/20 p-4 space-y-4">
             <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Site
-                </span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Site</span>
                 {removable && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs text-destructive hover:text-destructive"
-                        onClick={onRemove}
-                    >
+                    <Button type="button" variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive" onClick={onRemove}>
                         Remove
                     </Button>
                 )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">
-                        Name
-                    </label>
-                    <Input
-                        className={inputCls}
-                        placeholder="Site Name"
-                        value={value.name}
-                        onChange={e => set({ name: e.target.value })}
-                    />
+                    <label className="text-xs font-medium text-muted-foreground">Name</label>
+                    <Input className={inputCls} placeholder="Site Name" value={value.name} onChange={e => set({ name: e.target.value })} />
                 </div>
                 <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">
-                        Address
-                    </label>
-                    <Input
-                        className={inputCls}
-                        placeholder="Site Address"
-                        value={value.address}
-                        onChange={e => set({ address: e.target.value })}
-                    />
+                    <label className="text-xs font-medium text-muted-foreground">Address</label>
+                    <Input className={inputCls} placeholder="Site Address" value={value.address} onChange={e => set({ address: e.target.value })} />
                 </div>
                 <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">
-                        Location (Google Map) Link
-                    </label>
-                    <Input
-                        className={inputCls}
-                        placeholder="Google Map Link"
-                        value={value.mapLink ?? ""}
-                        onChange={e => set({ mapLink: e.target.value })}
-                    />
+                    <label className="text-xs font-medium text-muted-foreground">Location (Google Map) Link</label>
+                    <Input className={inputCls} placeholder="Google Map Link" value={value.mapLink ?? ""} onChange={e => set({ mapLink: e.target.value })} />
                 </div>
             </div>
             <ContactList contacts={value.contacts} onChange={c => set({ contacts: c })} />
@@ -121,48 +86,22 @@ function SiteContactRow({ value, onChange, onRemove }: RowProps<AmcSiteContact>)
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end py-2 border-b last:border-b-0">
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Name</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Name"
-                    value={value.name}
-                    onChange={e => set({ name: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Name" value={value.name} onChange={e => set({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Organization</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Organization"
-                    value={value.organization ?? ""}
-                    onChange={e => set({ organization: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Organization" value={value.organization ?? ""} onChange={e => set({ organization: e.target.value })} />
             </div>
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Mobile</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Mobile"
-                    value={value.mobile}
-                    onChange={e => set({ mobile: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Mobile" value={value.mobile} onChange={e => set({ mobile: e.target.value })} />
             </div>
             <div className="flex gap-2 items-end">
                 <div className="space-y-1 flex-1">
                     <label className="text-xs text-muted-foreground">Email</label>
-                    <Input
-                        className={inputCls}
-                        placeholder="Email"
-                        value={value.email ?? ""}
-                        onChange={e => set({ email: e.target.value })}
-                    />
+                    <Input className={inputCls} placeholder="Email" value={value.email ?? ""} onChange={e => set({ email: e.target.value })} />
                 </div>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 text-xs text-destructive hover:text-destructive shrink-0"
-                    onClick={onRemove}
-                >
+                <Button type="button" variant="ghost" size="sm" className="h-9 text-xs text-destructive hover:text-destructive shrink-0" onClick={onRemove}>
                     Remove
                 </Button>
             </div>
@@ -170,46 +109,21 @@ function SiteContactRow({ value, onChange, onRemove }: RowProps<AmcSiteContact>)
     );
 }
 
-function ContactList({
-    contacts,
-    onChange,
-}: {
-    contacts: AmcSiteContact[];
-    onChange: (c: AmcSiteContact[]) => void;
-}) {
-    const update = (idx: number, c: AmcSiteContact) =>
-        onChange(contacts.map((item, i) => (i === idx ? c : item)));
-    const remove = (idx: number) =>
-        onChange(contacts.filter((_, i) => i !== idx));
+function ContactList({ contacts, onChange }: { contacts: AmcSiteContact[]; onChange: (c: AmcSiteContact[]) => void }) {
+    const update = (idx: number, c: AmcSiteContact) => onChange(contacts.map((item, i) => (i === idx ? c : item)));
+    const remove = (idx: number) => onChange(contacts.filter((_, i) => i !== idx));
 
     return (
         <div className="space-y-1">
             <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Site Contact Details
-                </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => onChange([...contacts, { name: "", mobile: "" }])}
-                >
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Site Contact Details</p>
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onChange([...contacts, { name: "", mobile: "" }])}>
                     <Plus className="h-3 w-3 mr-1" /> Add Contact
                 </Button>
             </div>
-            {contacts.length === 0 && (
-                <p className="text-xs text-muted-foreground py-1">
-                    No contacts yet. Click "Add Contact".
-                </p>
-            )}
+            {contacts.length === 0 && <p className="text-xs text-muted-foreground py-1">No contacts yet. Click "Add Contact".</p>}
             {contacts.map((c, idx) => (
-                <SiteContactRow
-                    key={idx}
-                    value={c}
-                    onChange={v => update(idx, v)}
-                    onRemove={() => remove(idx)}
-                />
+                <SiteContactRow key={idx} value={c} onChange={v => update(idx, v)} onRemove={() => remove(idx)} />
             ))}
         </div>
     );
@@ -223,54 +137,22 @@ function ProductRow({ value, onChange, onRemove }: RowProps<AmcProduct>) {
                 <ItemSelect value={value.itemId} onChange={v => set({ itemId: v })} />
             </TableCell>
             <TableCell>
-                <Input
-                    className={inputCls}
-                    placeholder="Description"
-                    value={value.description ?? ""}
-                    onChange={e => set({ description: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Description" value={value.description ?? ""} onChange={e => set({ description: e.target.value })} />
             </TableCell>
             <TableCell>
-                <Input
-                    className={inputCls}
-                    placeholder="Make"
-                    value={value.make ?? ""}
-                    onChange={e => set({ make: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Make" value={value.make ?? ""} onChange={e => set({ make: e.target.value })} />
             </TableCell>
             <TableCell>
-                <Input
-                    className={inputCls}
-                    placeholder="Model"
-                    value={value.model ?? ""}
-                    onChange={e => set({ model: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Model" value={value.model ?? ""} onChange={e => set({ model: e.target.value })} />
             </TableCell>
             <TableCell>
-                <Input
-                    className={inputCls}
-                    placeholder="Serial Nos."
-                    value={value.serialNo ?? ""}
-                    onChange={e => set({ serialNo: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Serial Nos." value={value.serialNo ?? ""} onChange={e => set({ serialNo: e.target.value })} />
             </TableCell>
             <TableCell>
-                <Input
-                    className={inputCls}
-                    type="number"
-                    min={1}
-                    value={value.quantity}
-                    onChange={e => set({ quantity: Number(e.target.value) || 1 })}
-                />
+                <Input className={inputCls} type="number" min={1} value={value.quantity} onChange={e => set({ quantity: Number(e.target.value) || 1 })} />
             </TableCell>
             <TableCell>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs text-destructive hover:text-destructive"
-                    onClick={onRemove}
-                >
+                <Button type="button" variant="ghost" size="sm" className="text-xs text-destructive hover:text-destructive" onClick={onRemove}>
                     Remove
                 </Button>
             </TableCell>
@@ -278,13 +160,7 @@ function ProductRow({ value, onChange, onRemove }: RowProps<AmcProduct>) {
     );
 }
 
-function ItemSelect({
-    value,
-    onChange,
-}: {
-    value: number;
-    onChange: (v: number) => void;
-}) {
+function ItemSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
     const { data: items = [] } = useItems();
     return (
         <Combobox
@@ -302,48 +178,22 @@ function EngineerRow({ value, onChange, onRemove }: RowProps<AmcServiceEngineer>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end py-2 border-b last:border-b-0">
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Name</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Name"
-                    value={value.name}
-                    onChange={e => set({ name: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Name" value={value.name} onChange={e => set({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Organization</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Organization"
-                    value={value.organization ?? ""}
-                    onChange={e => set({ organization: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Organization" value={value.organization ?? ""} onChange={e => set({ organization: e.target.value })} />
             </div>
             <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">Mobile</label>
-                <Input
-                    className={inputCls}
-                    placeholder="Mobile"
-                    value={value.mobile}
-                    onChange={e => set({ mobile: e.target.value })}
-                />
+                <Input className={inputCls} placeholder="Mobile" value={value.mobile} onChange={e => set({ mobile: e.target.value })} />
             </div>
             <div className="flex gap-2 items-end">
                 <div className="space-y-1 flex-1">
                     <label className="text-xs text-muted-foreground">Email</label>
-                    <Input
-                        className={inputCls}
-                        placeholder="Email"
-                        value={value.email ?? ""}
-                        onChange={e => set({ email: e.target.value })}
-                    />
+                    <Input className={inputCls} placeholder="Email" value={value.email ?? ""} onChange={e => set({ email: e.target.value })} />
                 </div>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 text-xs text-destructive hover:text-destructive shrink-0"
-                    onClick={onRemove}
-                >
+                <Button type="button" variant="ghost" size="sm" className="h-9 text-xs text-destructive hover:text-destructive shrink-0" onClick={onRemove}>
                     Remove
                 </Button>
             </div>
@@ -351,15 +201,7 @@ function EngineerRow({ value, onChange, onRemove }: RowProps<AmcServiceEngineer>
     );
 }
 
-function SectionDivider({
-    icon,
-    title,
-    action,
-}: {
-    icon: React.ReactNode;
-    title: string;
-    action?: React.ReactNode;
-}) {
+function SectionDivider({ icon, title, action }: { icon: React.ReactNode; title: string; action?: React.ReactNode }) {
     return (
         <div className={sectionHeaderCls}>
             <h3 className={sectionTitleCls}>
@@ -398,9 +240,7 @@ const computeBillDates = (start: string, end: string, frequency: string) => {
     const endDate = new Date(`${end}T00:00:00`);
     if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return [];
 
-    const monthsBetween =
-        (endDate.getFullYear() - startDate.getFullYear()) * 12 +
-        (endDate.getMonth() - startDate.getMonth());
+    const monthsBetween = (endDate.getFullYear() - startDate.getFullYear()) * 12 + (endDate.getMonth() - startDate.getMonth());
     const count = Math.floor(monthsBetween / periodMonths);
     if (count < 1) return [];
 
@@ -414,23 +254,15 @@ const computeBillDates = (start: string, end: string, frequency: string) => {
 };
 
 const cleanSites = (sites: AmcSite[]) =>
-    sites
-        .filter(s => s.name.trim() && s.address.trim())
-        .map(s => ({ ...s, contacts: s.contacts.filter(c => c.name.trim() && c.mobile.trim()) }));
+    sites.filter(s => s.name.trim() && s.address.trim()).map(s => ({ ...s, contacts: s.contacts.filter(c => c.name.trim() && c.mobile.trim()) }));
 
 const cleanProducts = (products: AmcProduct[]) => products.filter(p => p.itemId > 0);
 
-const cleanEngineers = (engineers: AmcServiceEngineer[]) =>
-    engineers.filter(e => e.name.trim() && e.mobile.trim());
+const cleanEngineers = (engineers: AmcServiceEngineer[]) => engineers.filter(e => e.name.trim() && e.mobile.trim());
 
-const buildServiceReportPath = (
-    existing: string[] | null | undefined,
-    newSample: string | undefined,
-): string[] | null => {
+const buildServiceReportPath = (existing: string[] | null | undefined, newSample: string | undefined): string[] | null => {
     const filledEntries = (existing ?? []).filter(e => e.startsWith("filled:"));
-    const sample = newSample
-        ? `sample:${newSample}`
-        : existing?.find(e => e.startsWith("sample:"));
+    const sample = newSample ? `sample:${newSample}` : existing?.find(e => e.startsWith("sample:"));
     const next = [...(sample ? [sample] : []), ...filledEntries];
     return next.length ? next : null;
 };
@@ -469,11 +301,8 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
     const [amcPoPaths, setAmcPoPaths] = useState<string[]>([]);
 
     const constantBillDates = useMemo(
-        () =>
-            billType === "constant" && amcStartDate && amcEndDate && billFrequency
-                ? computeBillDates(amcStartDate, amcEndDate, billFrequency)
-                : [],
-        [billType, amcStartDate, amcEndDate, billFrequency],
+        () => (billType === "constant" && amcStartDate && amcEndDate && billFrequency ? computeBillDates(amcStartDate, amcEndDate, billFrequency) : []),
+        [billType, amcStartDate, amcEndDate, billFrequency]
     );
 
     useEffect(() => {
@@ -484,8 +313,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
         if (!dates.length) return;
 
         setVariableBills(prev => {
-            const matches =
-                prev.length === dates.length && prev.every((row, i) => row.date === dates[i]);
+            const matches = prev.length === dates.length && prev.every((row, i) => row.date === dates[i]);
             if (matches) return prev;
             return dates.map((date, i) => ({ date, amount: prev[i]?.amount ?? "" }));
         });
@@ -513,9 +341,9 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                       date: b.date || b.label || `Q${i + 1}`,
                       amount: b.amount != null ? String(b.amount) : "",
                   }))
-                : [defaultVariableBill],
+                : [defaultVariableBill]
         );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isEdit, amc]);
 
     const saving = createAmc.isPending || updateAmc.isPending;
@@ -530,22 +358,12 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
             amcEndDate: values.amcEndDate,
             billFrequency: values.billFrequency,
             billType: values.billType,
-            billValue:
-                values.billType === "constant" && values.billValue?.trim()
-                    ? values.billValue
-                    : undefined,
+            billValue: values.billType === "constant" && values.billValue?.trim() ? values.billValue : undefined,
             variableBills:
                 values.billType === "constant"
-                    ? constantBillDates
-                          .filter(date => date && values.billValue?.trim())
-                          .map(date => ({ date, amount: Number(values.billValue) }))
-                    : variableBills
-                          .filter(b => b.date || b.amount)
-                          .map(b => ({ date: b.date, amount: b.amount ? Number(b.amount) : undefined })),
-            serviceReportPath: buildServiceReportPath(
-                amc?.serviceReportPath,
-                reportFormatPaths[0],
-            ),
+                    ? constantBillDates.filter(date => date && values.billValue?.trim()).map(date => ({ date, amount: Number(values.billValue) }))
+                    : variableBills.filter(b => b.date || b.amount).map(b => ({ date: b.date, amount: b.amount ? Number(b.amount) : undefined })),
+            serviceReportPath: buildServiceReportPath(amc?.serviceReportPath, reportFormatPaths[0]),
             amcPoPath: amcPoPaths[0] ?? amc?.amcPoPath ?? null,
             sites: cleanSites(sites),
             products: cleanProducts(products),
@@ -568,25 +386,14 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <Card className="overflow-hidden">
-
                     <div className="px-6 py-4 border-b bg-muted/30">
-                        <h2 className="text-base font-semibold">
-                            {isEdit ? "Edit AMC / Warranty Service" : "Create New AMC / Warranty Service"}
-                        </h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Fill in all sections below and save.
-                        </p>
+                        <h2 className="text-base font-semibold">{isEdit ? "Edit AMC / Warranty Service" : "Create New AMC / Warranty Service"}</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">Fill in all sections below and save.</p>
                     </div>
 
                     <div className={sectionCls}>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <SelectField<AmcFormValues, "teamName">
-                                control={form.control}
-                                name="teamName"
-                                label="Team Name"
-                                options={TEAM_OPTIONS}
-                                placeholder="Select Team"
-                            />
+                            <SelectField<AmcFormValues, "teamName"> control={form.control} name="teamName" label="Team Name" options={TEAM_OPTIONS} placeholder="Select Team" />
                             <SelectField<AmcFormValues, "projectId">
                                 control={form.control}
                                 name="projectId"
@@ -614,15 +421,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                             icon={<MapPin className="h-4 w-4" />}
                             title="Site Details"
                             action={
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs"
-                                    onClick={() =>
-                                        setSites(s => [...s, { ...defaultSite, contacts: [] }])
-                                    }
-                                >
+                                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSites(s => [...s, { ...defaultSite, contacts: [] }])}>
                                     <Plus className="h-3 w-3 mr-1" /> Add Site
                                 </Button>
                             }
@@ -633,22 +432,15 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                     key={idx}
                                     value={site}
                                     removable={sites.length > 1}
-                                    onChange={v =>
-                                        setSites(s => s.map((it, i) => (i === idx ? v : it)))
-                                    }
-                                    onRemove={() =>
-                                        setSites(s => s.filter((_, i) => i !== idx))
-                                    }
+                                    onChange={v => setSites(s => s.map((it, i) => (i === idx ? v : it)))}
+                                    onRemove={() => setSites(s => s.filter((_, i) => i !== idx))}
                                 />
                             ))}
                         </div>
                     </div>
 
                     <div className={sectionCls}>
-                        <SectionDivider
-                            icon={<BadgeDollarSign className="h-4 w-4" />}
-                            title="Service & Billing"
-                        />
+                        <SectionDivider icon={<BadgeDollarSign className="h-4 w-4" />} title="Service & Billing" />
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <SelectField<AmcFormValues, "serviceFrequency">
                                 control={form.control}
@@ -657,35 +449,11 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                 options={SERVICE_FREQUENCY_OPTIONS}
                                 placeholder="Select Frequency"
                             />
-                            <FieldWrapper<AmcFormValues, "amcStartDate">
-                                control={form.control}
-                                name="amcStartDate"
-                                label="AMC Start Date"
-                            >
-                                {field => (
-                                    <Input
-                                        type="date"
-                                        className={inputCls}
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<AmcFormValues, "amcStartDate"> control={form.control} name="amcStartDate" label="AMC Start Date">
+                                {field => <Input type="date" className={inputCls} value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
-                            <FieldWrapper<AmcFormValues, "amcEndDate">
-                                control={form.control}
-                                name="amcEndDate"
-                                label="AMC End Date"
-                            >
-                                {field => (
-                                    <Input
-                                        type="date"
-                                        className={inputCls}
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                        disabled={saving}
-                                    />
-                                )}
+                            <FieldWrapper<AmcFormValues, "amcEndDate"> control={form.control} name="amcEndDate" label="AMC End Date">
+                                {field => <Input type="date" className={inputCls} value={field.value ?? ""} onChange={field.onChange} disabled={saving} />}
                             </FieldWrapper>
                             <SelectField<AmcFormValues, "billFrequency">
                                 control={form.control}
@@ -703,30 +471,15 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                 placeholder="Select Bill Type"
                             />
                             {billType === "constant" && (
-                                <FieldWrapper<AmcFormValues, "billValue">
-                                    control={form.control}
-                                    name="billValue"
-                                    label="Bill Value"
-                                >
-                                    {field => (
-                                        <Input
-                                            type="number"
-                                            step="0.01"
-                                            className={inputCls}
-                                            placeholder="0.00"
-                                            value={field.value ?? ""}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<AmcFormValues, "billValue"> control={form.control} name="billValue" label="Bill Value">
+                                    {field => <Input type="number" step="0.01" className={inputCls} placeholder="0.00" value={field.value ?? ""} onChange={field.onChange} />}
                                 </FieldWrapper>
                             )}
                         </div>
 
                         {billType === "constant" && constantBillDates.length > 0 && (
                             <div className="mt-5 space-y-3">
-                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                    Constant Bill Schedule (per bill due date)
-                                </p>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Constant Bill Schedule (per bill due date)</p>
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -749,17 +502,13 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                         {billType === "variable" && (
                             <div className="mt-5 space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Variable Bills
-                                    </p>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variable Bills</p>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
                                         className="h-7 text-xs"
-                                        onClick={() =>
-                                            setVariableBills(vb => [...vb, { date: "", amount: "" }])
-                                        }
+                                        onClick={() => setVariableBills(vb => [...vb, { date: "", amount: "" }])}
                                     >
                                         <Plus className="h-3 w-3 mr-1" /> Add Row
                                     </Button>
@@ -780,15 +529,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                                         className={inputCls}
                                                         type="date"
                                                         value={row.date}
-                                                        onChange={e =>
-                                                            setVariableBills(vb =>
-                                                                vb.map((r, i) =>
-                                                                    i === idx
-                                                                        ? { ...r, date: e.target.value }
-                                                                        : r,
-                                                                ),
-                                                            )
-                                                        }
+                                                        onChange={e => setVariableBills(vb => vb.map((r, i) => (i === idx ? { ...r, date: e.target.value } : r)))}
                                                     />
                                                 </TableCell>
                                                 <TableCell>
@@ -798,15 +539,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                                         step="0.01"
                                                         placeholder="0.00"
                                                         value={row.amount}
-                                                        onChange={e =>
-                                                            setVariableBills(vb =>
-                                                                vb.map((r, i) =>
-                                                                    i === idx
-                                                                        ? { ...r, amount: e.target.value }
-                                                                        : r,
-                                                                ),
-                                                            )
-                                                        }
+                                                        onChange={e => setVariableBills(vb => vb.map((r, i) => (i === idx ? { ...r, amount: e.target.value } : r)))}
                                                     />
                                                 </TableCell>
                                                 <TableCell>
@@ -817,11 +550,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                                             size="icon"
                                                             className="h-8 w-8 text-destructive hover:text-destructive"
                                                             title="Remove"
-                                                            onClick={() =>
-                                                                setVariableBills(vb =>
-                                                                    vb.filter((_, i) => i !== idx),
-                                                                )
-                                                            }
+                                                            onClick={() => setVariableBills(vb => vb.filter((_, i) => i !== idx))}
                                                         >
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
@@ -840,39 +569,21 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                             icon={<Wrench className="h-4 w-4" />}
                             title="Service Engineer Assigned"
                             action={
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs"
-                                    onClick={() =>
-                                        setEngineers(e => [...e, { ...defaultEngineer }])
-                                    }
-                                >
+                                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setEngineers(e => [...e, { ...defaultEngineer }])}>
                                     <Plus className="h-3 w-3 mr-1" /> Add Engineer
                                 </Button>
                             }
                         />
                         {engineers.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                                No engineers added yet. Click "Add Engineer".
-                            </p>
+                            <p className="text-xs text-muted-foreground">No engineers added yet. Click "Add Engineer".</p>
                         ) : (
                             <div className="rounded-lg border divide-y overflow-hidden">
                                 {engineers.map((eng, idx) => (
                                     <div key={idx} className="px-4 py-1">
                                         <EngineerRow
                                             value={eng}
-                                            onChange={v =>
-                                                setEngineers(e =>
-                                                    e.map((it, i) => (i === idx ? v : it)),
-                                                )
-                                            }
-                                            onRemove={() =>
-                                                setEngineers(e =>
-                                                    e.filter((_, i) => i !== idx),
-                                                )
-                                            }
+                                            onChange={v => setEngineers(e => e.map((it, i) => (i === idx ? v : it)))}
+                                            onRemove={() => setEngineers(e => e.filter((_, i) => i !== idx))}
                                         />
                                     </div>
                                 ))}
@@ -881,15 +592,10 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                     </div>
 
                     <div className={sectionCls}>
-                        <SectionDivider
-                            icon={<Upload className="h-4 w-4" />}
-                            title="Documents"
-                        />
+                        <SectionDivider icon={<Upload className="h-4 w-4" />} title="Documents" />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <p className="text-xs font-semibold text-muted-foreground">
-                                    Service Report Format (Sample)
-                                </p>
+                                <p className="text-xs font-semibold text-muted-foreground">Service Report Format (Sample)</p>
                                 {sampleReport(amc?.serviceReportPath) && (
                                     <a
                                         href={amcDocUrl(sampleReport(amc?.serviceReportPath))}
@@ -900,17 +606,10 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                         <FileText className="h-3.5 w-3.5" /> Current format file
                                     </a>
                                 )}
-                                <FileUploader
-                                    context="amc-service-report"
-                                    value={reportFormatPaths}
-                                    onChange={setReportFormatPaths}
-                                    label="Upload sample format"
-                                />
+                                <FileUploader context="amc-service-report" value={reportFormatPaths} onChange={setReportFormatPaths} label="Upload sample format" />
                             </div>
                             <div className="space-y-2">
-                                <p className="text-xs font-semibold text-muted-foreground">
-                                    AMC PO
-                                </p>
+                                <p className="text-xs font-semibold text-muted-foreground">AMC PO</p>
                                 {amc?.amcPoPath && (
                                     <a
                                         href={amcDocUrl(amc.amcPoPath)}
@@ -921,12 +620,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                         <FileText className="h-3.5 w-3.5" /> Current PO file
                                     </a>
                                 )}
-                                <FileUploader
-                                    context="amc-po"
-                                    value={amcPoPaths}
-                                    onChange={setAmcPoPaths}
-                                    label="Upload PO"
-                                />
+                                <FileUploader context="amc-po" value={amcPoPaths} onChange={setAmcPoPaths} label="Upload PO" />
                             </div>
                         </div>
                     </div>
@@ -936,23 +630,13 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                             icon={<Package className="h-4 w-4" />}
                             title="Products under AMC"
                             action={
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs"
-                                    onClick={() =>
-                                        setProducts(ps => [...ps, { ...defaultProduct }])
-                                    }
-                                >
+                                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setProducts(ps => [...ps, { ...defaultProduct }])}>
                                     <Plus className="h-3 w-3 mr-1" /> Add Product
                                 </Button>
                             }
                         />
                         {products.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                                No products added yet. Click "Add Product".
-                            </p>
+                            <p className="text-xs text-muted-foreground">No products added yet. Click "Add Product".</p>
                         ) : (
                             <div className="rounded-lg border overflow-hidden">
                                 <Table>
@@ -972,16 +656,8 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                                             <ProductRow
                                                 key={idx}
                                                 value={p}
-                                                onChange={v =>
-                                                    setProducts(ps =>
-                                                        ps.map((it, i) => (i === idx ? v : it)),
-                                                    )
-                                                }
-                                                onRemove={() =>
-                                                    setProducts(ps =>
-                                                        ps.filter((_, i) => i !== idx),
-                                                    )
-                                                }
+                                                onChange={v => setProducts(ps => ps.map((it, i) => (i === idx ? v : it)))}
+                                                onRemove={() => setProducts(ps => ps.filter((_, i) => i !== idx))}
                                             />
                                         ))}
                                     </TableBody>
@@ -991,23 +667,14 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
                     </div>
 
                     <div className="px-6 py-4 border-t bg-muted/20 flex justify-end gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => navigate(paths.services.amc)}
-                        >
+                        <Button type="button" variant="outline" onClick={() => navigate(paths.services.amc)}>
                             Cancel
                         </Button>
                         <Button type="submit" disabled={saving}>
-                            {saving ? (
-                                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                            ) : (
-                                <Save className="h-4 w-4 mr-1" />
-                            )}
+                            {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                             {isEdit ? "Update AMC" : "Submit"}
                         </Button>
                     </div>
-
                 </Card>
             </form>
         </Form>

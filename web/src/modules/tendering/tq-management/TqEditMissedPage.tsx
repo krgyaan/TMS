@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import TqMissedForm from './components/TqMissedForm';
-import TqSelector from './components/TqSelector';
-import { useTqByTender } from '@/hooks/api/useTqManagement';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
+import TqMissedForm from "./components/TqMissedForm";
+import TqSelector from "./components/TqSelector";
+import { useTqByTender } from "@/hooks/api/useTqManagement";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 export default function TqEditMissedPage() {
     const { tenderId } = useParams<{ tenderId: string }>();
@@ -13,7 +13,7 @@ export default function TqEditMissedPage() {
     const { data: allTqs, isLoading: tqsLoading } = useTqByTender(parsedTenderId);
     const [selectedTqId, setSelectedTqId] = useState<number | null>(null);
 
-    const filteredTqs = (allTqs || []).filter(tq => tq.status === 'Disqualified, TQ missed');
+    const filteredTqs = (allTqs || []).filter(tq => tq.status === "Disqualified, TQ missed");
 
     useEffect(() => {
         if (filteredTqs.length === 1 && !selectedTqId) {
@@ -29,9 +29,7 @@ export default function TqEditMissedPage() {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    No TQ records with "Disqualified, TQ missed" status found for this tender.
-                </AlertDescription>
+                <AlertDescription>No TQ records with "Disqualified, TQ missed" status found for this tender.</AlertDescription>
             </Alert>
         );
     }
@@ -41,16 +39,11 @@ export default function TqEditMissedPage() {
             <TqSelector
                 tqs={filteredTqs}
                 selectedTqId={selectedTqId}
-                onSelect={(tq) => setSelectedTqId(tq.id)}
+                onSelect={tq => setSelectedTqId(tq.id)}
                 label="Select Missed TQ to Edit"
                 emptyMessage="No TQ records with 'Disqualified, TQ missed' status found for this tender."
             />
-            {selectedTq && (
-                <TqMissedForm
-                    tqData={selectedTq}
-                    mode="edit"
-                />
-            )}
+            {selectedTq && <TqMissedForm tqData={selectedTq} mode="edit" />}
         </div>
     );
 }

@@ -24,13 +24,7 @@ import { OpenwaService, type WhatsappSendContext } from "@/openwa/openwa.service
 import { normalizeVendorEmails, normalizeVendorNumbers } from "./vendor-contacts.util";
 import { computePurchaseOrderContentHash, computeVendorWorkOrderContentHash } from "./vendor-document-hash.util";
 import type { VendorDocType, VendorRecipientStore, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
-import {
-    mergeAccountEmails,
-    mergeAccountNumbers,
-    readRecipientStore,
-    recipientEmails,
-    recipientNumbers,
-} from "./vendor-recipients.util";
+import { mergeAccountEmails, mergeAccountNumbers, readRecipientStore, recipientEmails, recipientNumbers } from "./vendor-recipients.util";
 
 const ACCOUNTS_MAILBOX = "accounts@volksenergie.in";
 const COMPANY_NAME = "Volks Energie Pvt. Ltd.";
@@ -109,8 +103,7 @@ interface VendorDocument {
 
 type PaymentRow = typeof paymentRequests.$inferSelect & { paymentCompletedAt: Date | null };
 
-const money = (value: string | number | null | undefined) =>
-    Number(value ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: string | number | null | undefined) => Number(value ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const sum = (values: string[]) => values.reduce((total, value) => total + Number(value ?? 0), 0);
 
@@ -140,7 +133,7 @@ export class VendorDispatchService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly notifications: NotificationsDispatcher,
         private readonly openwa: OpenwaService,
-        private readonly jidResolver: WhatsappJidResolver,
+        private readonly jidResolver: WhatsappJidResolver
     ) {}
 
     /**
@@ -198,9 +191,7 @@ export class VendorDispatchService {
                 await access(pdfAbsolutePath);
             }
         } catch {
-            throw new BadRequestException(
-                `The latest ${label} PDF is not available on the server. Regenerate the PDF and try again.`
-            );
+            throw new BadRequestException(`The latest ${label} PDF is not available on the server. Regenerate the PDF and try again.`);
         }
 
         const fromUserId = doc.raisedBy ?? sentBy ?? null;
@@ -280,8 +271,7 @@ export class VendorDispatchService {
         return this.withDocumentLock(docType, id, async () => {
             const emailList = input?.emails;
             const numberList = input?.numbers;
-            const hasRecipients =
-                (Array.isArray(emailList) && emailList.length > 0) || (Array.isArray(numberList) && numberList.length > 0);
+            const hasRecipients = (Array.isArray(emailList) && emailList.length > 0) || (Array.isArray(numberList) && numberList.length > 0);
 
             if (hasRecipients) {
                 const doc = await this.loadDocument(docType, id);
@@ -387,10 +377,8 @@ export class VendorDispatchService {
         const { prefix, referenceType } = DOC_CONFIG[docType];
         const copyEventType = `${prefix}.copy_sent`;
         const eventTypes = [copyEventType, `${prefix}.payment_sent`];
-        const paymentDocFilter =
-            docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
-        const invoiceDocFilter =
-            docType === "po" ? eq(purchaseInvoices.purchaseOrderId, id) : eq(purchaseInvoices.vendorWorkOrderId, id);
+        const paymentDocFilter = docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
+        const invoiceDocFilter = docType === "po" ? eq(purchaseInvoices.purchaseOrderId, id) : eq(purchaseInvoices.vendorWorkOrderId, id);
 
         const [emailRows, whatsappRows, paidRows, invoiceRows] = await Promise.all([
             this.db
@@ -438,18 +426,11 @@ export class VendorDispatchService {
             );
             const confirmedNumbers = new Set(
                 whatsappRows
-                    .filter(
-                        row =>
-                            row.eventType === copyEventType &&
-                            (row.status === "sent" || row.status === "delivery_unknown")
-                    )
+                    .filter(row => row.eventType === copyEventType && (row.status === "sent" || row.status === "delivery_unknown"))
                     .map(row => row.recipientPhone)
                     .filter((phone): phone is string => !!phone)
             );
-            if (
-                doc.savedEmails.every(email => confirmedEmails.has(email)) &&
-                doc.savedNumbers.every(number => confirmedNumbers.has(number))
-            ) {
+            if (doc.savedEmails.every(email => confirmedEmails.has(email)) && doc.savedNumbers.every(number => confirmedNumbers.has(number))) {
                 await this.markCopySent(docType, id);
                 doc.copySentAt = new Date();
             }
@@ -526,16 +507,8 @@ export class VendorDispatchService {
             const [po] = await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).limit(1);
             if (!po) throw new NotFoundException("Purchase Order not found");
 
-            const products = await this.db
-                .select()
-                .from(purchaseOrderProducts)
-                .where(eq(purchaseOrderProducts.purchaseOrderId, id))
-                .orderBy(asc(purchaseOrderProducts.id));
-            const charges = await this.db
-                .select()
-                .from(orderExtraCharges)
-                .where(eq(orderExtraCharges.purchaseOrderId, id))
-                .orderBy(asc(orderExtraCharges.id));
+            const products = await this.db.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, id)).orderBy(asc(purchaseOrderProducts.id));
+            const charges = await this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, id)).orderBy(asc(orderExtraCharges.id));
 
             const emailStore = readRecipientStore(po.vendorSendEmails);
             const numberStore = readRecipientStore(po.vendorSendNumbers);
@@ -594,16 +567,8 @@ export class VendorDispatchService {
         const [wo] = await this.db.select().from(vendorWorkOrders).where(eq(vendorWorkOrders.id, id)).limit(1);
         if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
-        const items = await this.db
-            .select()
-            .from(vendorWorkOrderItems)
-            .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id))
-            .orderBy(asc(vendorWorkOrderItems.id));
-        const charges = await this.db
-            .select()
-            .from(orderExtraCharges)
-            .where(eq(orderExtraCharges.vendorWorkOrderId, id))
-            .orderBy(asc(orderExtraCharges.id));
+        const items = await this.db.select().from(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id)).orderBy(asc(vendorWorkOrderItems.id));
+        const charges = await this.db.select().from(orderExtraCharges).where(eq(orderExtraCharges.vendorWorkOrderId, id)).orderBy(asc(orderExtraCharges.id));
 
         const emailStore = readRecipientStore(wo.vendorSendEmails);
         const numberStore = readRecipientStore(wo.vendorSendNumbers);
@@ -660,11 +625,7 @@ export class VendorDispatchService {
     }
 
     private async loadUser(userId: number) {
-        const [user] = await this.db
-            .select({ name: users.name, email: users.email, mobile: users.mobile })
-            .from(users)
-            .where(eq(users.id, userId))
-            .limit(1);
+        const [user] = await this.db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, userId)).limit(1);
         return user ?? null;
     }
 
@@ -681,8 +642,7 @@ export class VendorDispatchService {
         if (!Number.isInteger(paymentRequestId)) {
             throw new BadRequestException("paymentRequestId must be an integer");
         }
-        const documentFilter =
-            docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
+        const documentFilter = docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
         const [payment] = await this.db
             .select()
             .from(paymentRequests)
@@ -698,13 +658,7 @@ export class VendorDispatchService {
         const [flow] = await this.db
             .select({ createdAt: projectCashFlows.createdAt })
             .from(projectCashFlows)
-            .where(
-                and(
-                    eq(projectCashFlows.referenceType, "payment_request"),
-                    eq(projectCashFlows.referenceId, payment.id),
-                    eq(projectCashFlows.eventType, "payment_paid")
-                )
-            )
+            .where(and(eq(projectCashFlows.referenceType, "payment_request"), eq(projectCashFlows.referenceId, payment.id), eq(projectCashFlows.eventType, "payment_paid")))
             .orderBy(desc(projectCashFlows.createdAt))
             .limit(1);
 
@@ -717,12 +671,7 @@ export class VendorDispatchService {
      * remain retryable. A queued mail is claimed for a short window so a double
      * click cannot duplicate it; a crashed claim becomes retryable again.
      */
-    private async loadSentRecipients(
-        docType: VendorDocType,
-        id: number,
-        eventType: string,
-        includeClaims = true
-    ) {
+    private async loadSentRecipients(docType: VendorDocType, id: number, eventType: string, includeClaims = true) {
         const { referenceType } = DOC_CONFIG[docType];
         const claimedAfter = new Date(Date.now() - MAIL_CLAIM_WINDOW_MS);
         const emailRows = await this.db
@@ -734,11 +683,8 @@ export class VendorDispatchService {
                     eq(emailLogs.referenceId, id),
                     eq(emailLogs.eventType, eventType),
                     includeClaims
-                        ? or(
-                              eq(emailLogs.status, "sent"),
-                              and(inArray(emailLogs.status, ["pending", "sending"]), gt(emailLogs.createdAt, claimedAfter))
-                          )
-                        : eq(emailLogs.status, "sent"),
+                        ? or(eq(emailLogs.status, "sent"), and(inArray(emailLogs.status, ["pending", "sending"]), gt(emailLogs.createdAt, claimedAfter)))
+                        : eq(emailLogs.status, "sent")
                 )
             );
         const numberRows = await this.db
@@ -749,24 +695,18 @@ export class VendorDispatchService {
                     eq(whatsappLogs.referenceType, referenceType),
                     eq(whatsappLogs.referenceId, id),
                     eq(whatsappLogs.eventType, eventType),
-                    includeClaims
-                        ? inArray(whatsappLogs.status, ["sent", "delivery_unknown", "sending"])
-                        : inArray(whatsappLogs.status, ["sent", "delivery_unknown"]),
+                    includeClaims ? inArray(whatsappLogs.status, ["sent", "delivery_unknown", "sending"]) : inArray(whatsappLogs.status, ["sent", "delivery_unknown"])
                 )
             );
 
-        const emailSet = (rows: typeof emailRows) =>
-            new Set(rows.flatMap(row => row.toEmails ?? []).map(email => email.toLowerCase()));
-        const numberSet = (rows: typeof numberRows) =>
-            new Set(rows.map(row => row.phone).filter((phone): phone is string => !!phone));
+        const emailSet = (rows: typeof emailRows) => new Set(rows.flatMap(row => row.toEmails ?? []).map(email => email.toLowerCase()));
+        const numberSet = (rows: typeof numberRows) => new Set(rows.map(row => row.phone).filter((phone): phone is string => !!phone));
 
         return {
             emails: emailSet(emailRows),
             numbers: numberSet(numberRows),
             confirmedEmails: emailSet(emailRows.filter(row => row.status === "sent")),
-            confirmedNumbers: numberSet(
-                numberRows.filter(row => row.status === "sent" || row.status === "delivery_unknown")
-            ),
+            confirmedNumbers: numberSet(numberRows.filter(row => row.status === "sent" || row.status === "delivery_unknown")),
         };
     }
 
@@ -777,15 +717,9 @@ export class VendorDispatchService {
         const emails = mergeAccountEmails(doc.recipientEmails, recipients.emails);
         const numbers = mergeAccountNumbers(doc.recipientNumbers, recipients.numbers);
         if (docType === "po") {
-            await this.db
-                .update(purchaseOrders)
-                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
-                .where(eq(purchaseOrders.id, id));
+            await this.db.update(purchaseOrders).set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() }).where(eq(purchaseOrders.id, id));
         } else {
-            await this.db
-                .update(vendorWorkOrders)
-                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
-                .where(eq(vendorWorkOrders.id, id));
+            await this.db.update(vendorWorkOrders).set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() }).where(eq(vendorWorkOrders.id, id));
         }
     }
 
@@ -811,7 +745,7 @@ export class VendorDispatchService {
     private async sendWhatsappDocument(
         number: string,
         document: { base64: string; mimetype: string; filename: string; caption: string },
-        ctx: Omit<WhatsappSendContext, "recipientPhone">,
+        ctx: Omit<WhatsappSendContext, "recipientPhone">
     ) {
         const chatId = await this.resolveWhatsappChat(number);
         return this.openwa.sendDocument(chatId, document, { ...ctx, recipientPhone: number });
@@ -847,14 +781,8 @@ export class VendorDispatchService {
     private async buildCc(raisedBy: number | null, team: number | null): Promise<RecipientSource[]> {
         let teamIds: number[] = [];
         if (raisedBy != null) {
-            const [creator] = await this.db
-                .select({ primaryTeamId: users.primaryTeamId, team: users.team })
-                .from(users)
-                .where(eq(users.id, raisedBy))
-                .limit(1);
-            teamIds = [creator?.team, creator?.primaryTeamId]
-                .filter((value): value is number => value != null)
-                .map(value => Number(value));
+            const [creator] = await this.db.select({ primaryTeamId: users.primaryTeamId, team: users.team }).from(users).where(eq(users.id, raisedBy)).limit(1);
+            teamIds = [creator?.team, creator?.primaryTeamId].filter((value): value is number => value != null).map(value => Number(value));
         }
         if (teamIds.length === 0 && team != null) {
             teamIds = [Number(team)];
@@ -893,8 +821,7 @@ export class VendorDispatchService {
             docDate: formatDate(doc.docDate),
             tenderRef: [doc.tenderNo, doc.tenderName].filter(Boolean).join(" – "),
             billingAddress: doc.sellerAddress?.trim() || "-",
-            shippingAddress:
-                [doc.shipToName, doc.shippingAddress].filter(value => !!value?.trim()).join(", ") || "-",
+            shippingAddress: [doc.shipToName, doc.shippingAddress].filter(value => !!value?.trim()).join(", ") || "-",
             deliveryTime: this.termValue(doc.terms, ["Delivery Period", "Delivery Time"]),
             paymentTerms: this.termValue(doc.terms, ["Payment Terms"]),
             requesterName: doc.requesterName ?? "",
@@ -928,7 +855,9 @@ export class VendorDispatchService {
     private termValue(terms: VendorDocument["terms"], fieldNames: string[]): string {
         const wanted = fieldNames.map(name => name.toLowerCase());
         const entry = terms.find(term => {
-            const field = String(term.field ?? "").trim().toLowerCase();
+            const field = String(term.field ?? "")
+                .trim()
+                .toLowerCase();
             const value = String(term.value ?? "").trim();
             return wanted.includes(field) && value !== "";
         });

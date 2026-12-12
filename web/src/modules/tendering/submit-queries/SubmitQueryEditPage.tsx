@@ -1,8 +1,8 @@
-import { useParams } from 'react-router-dom';
-import { SubmitQueryForm } from './components/SubmitQueryForm';
-import { useSubmitQuery } from '@/hooks/api/useSubmitQuery';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useParams } from "react-router-dom";
+import { SubmitQueryForm } from "./components/SubmitQueryForm";
+import { useSubmitQuery } from "@/hooks/api/useSubmitQuery";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function SubmitQueryEditPage() {
     const { id } = useParams<{ id: string }>();
@@ -20,18 +20,12 @@ export function SubmitQueryEditPage() {
     }
 
     if (isLoading) {
-        return (
-            <Skeleton className="h-10 w-full mb-4" />
-        );
+        return <Skeleton className="h-10 w-full mb-4" />;
     }
 
     return (
         <div className="container mx-auto py-6">
-            <SubmitQueryForm
-                mode="edit"
-                tenderId={data?.tenderId}
-                existingData={data}
-            />
+            <SubmitQueryForm mode="edit" tenderId={data?.tenderId} existingData={data} />
         </div>
     );
 }

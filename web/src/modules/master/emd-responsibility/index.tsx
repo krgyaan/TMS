@@ -26,35 +26,37 @@ const EmdResponsibilityPage = () => {
     const [viewModalOpen, setViewModalOpen] = useState(false);
     const [selectedEmdResponsibility, setSelectedEmdResponsibility] = useState<EmdResponsibility | null>(null);
 
-    const emdResponsibilityActions = ([
-        {
-            label: "View",
-            onClick: row => {
-                setSelectedEmdResponsibility(row);
-                setViewModalOpen(true);
+    const emdResponsibilityActions = (
+        [
+            {
+                label: "View",
+                onClick: row => {
+                    setSelectedEmdResponsibility(row);
+                    setViewModalOpen(true);
+                },
             },
-        },
-        {
-            label: "Edit",
-            onClick: row => {
-                setSelectedEmdResponsibility(row);
-                setDrawerOpen(true);
+            {
+                label: "Edit",
+                onClick: row => {
+                    setSelectedEmdResponsibility(row);
+                    setDrawerOpen(true);
+                },
             },
-        },
-        {
-            label: "Delete",
-            className: "text-red-600",
-            onClick: async row => {
-                if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
-                    try {
-                        console.log("Delete functionality to be implemented");
-                    } catch (error) {
-                        console.error("Delete failed:", error);
+            {
+                label: "Delete",
+                className: "text-red-600",
+                onClick: async row => {
+                    if (confirm(`Are you sure you want to delete "${row.name}"?`)) {
+                        try {
+                            console.log("Delete functionality to be implemented");
+                        } catch (error) {
+                            console.error("Delete failed:", error);
+                        }
                     }
-                }
+                },
             },
-        },
-    ] as ActionItem<EmdResponsibility>[]).filter(action => canWriteMasterData || action.label === "View");
+        ] as ActionItem<EmdResponsibility>[]
+    ).filter(action => canWriteMasterData || action.label === "View");
 
     const [colDefs] = useState<ColDef<EmdResponsibility>[]>([
         {

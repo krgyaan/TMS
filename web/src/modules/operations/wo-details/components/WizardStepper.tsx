@@ -10,12 +10,7 @@ interface WizardStepperProps {
     onPageClick?: (pageNum: number) => void;
 }
 
-export function WizardStepper({
-    currentPage,
-    completedPages,
-    skippedPages,
-    onPageClick,
-}: WizardStepperProps) {
+export function WizardStepper({ currentPage, completedPages, skippedPages, onPageClick }: WizardStepperProps) {
     return (
         <div className="w-full">
             <div className="flex items-center justify-between">
@@ -51,14 +46,7 @@ export function WizardStepper({
                             </button>
 
                             {/* Connector Line */}
-                            {index < WIZARD_PAGES.length - 1 && (
-                                <div
-                                    className={cn(
-                                        "flex-1 h-1 mx-2",
-                                        isCompleted || isSkipped ? "bg-green-500" : "bg-muted"
-                                    )}
-                                />
-                            )}
+                            {index < WIZARD_PAGES.length - 1 && <div className={cn("flex-1 h-1 mx-2", isCompleted || isSkipped ? "bg-green-500" : "bg-muted")} />}
                         </div>
                     );
                 })}
@@ -69,9 +57,7 @@ export function WizardStepper({
                 <h2 className="font-semibold">
                     Step {currentPage}: {WIZARD_PAGES[currentPage - 1]?.title}
                 </h2>
-                <p className="text-sm text-muted-foreground">
-                    {WIZARD_PAGES[currentPage - 1]?.description}
-                </p>
+                <p className="text-sm text-muted-foreground">{WIZARD_PAGES[currentPage - 1]?.description}</p>
             </div>
         </div>
     );

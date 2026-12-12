@@ -28,20 +28,12 @@ export function onCandidateJoined(payload: CandidateJoinedPayload): void {
 }
 
 export type RecruitmentNotificationEvent =
-    | "VACANCY_ON_HOLD"
-    | "TECHNICAL_INTERVIEW_COMPLETED"
-    | "DIRECTOR_INTERVIEW_COMPLETED"
-    | "OFFER_LETTER_RELEASED"
-    | "CANDIDATE_JOINED"
-    | "REFERRAL_PAYOUT_UPDATED";
+    "VACANCY_ON_HOLD" | "TECHNICAL_INTERVIEW_COMPLETED" | "DIRECTOR_INTERVIEW_COMPLETED" | "OFFER_LETTER_RELEASED" | "CANDIDATE_JOINED" | "REFERRAL_PAYOUT_UPDATED";
 
 /**
  * Dispatches recruitment lifecycle notifications to backend POST /hrms/recruitment/notify.
  */
-export function notify(
-    event: RecruitmentNotificationEvent,
-    payload: Record<string, unknown>
-): void {
+export function notify(event: RecruitmentNotificationEvent, payload: Record<string, unknown>): void {
     void axiosInstance.post("/hrms/recruitment/notify", { event, payload }).catch(() => {
         // Non-blocking notification dispatch.
     });

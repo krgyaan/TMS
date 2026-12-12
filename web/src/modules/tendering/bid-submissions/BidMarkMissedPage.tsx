@@ -1,12 +1,12 @@
-import { useParams } from 'react-router-dom';
-import MarkAsMissedForm from './components/MarkAsMissedForm';
-import { useTender } from '@/hooks/api/useTenders';
-import { useCostingSheetByTender } from '@/hooks/api/useCostingSheets';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
+import { useParams } from "react-router-dom";
+import MarkAsMissedForm from "./components/MarkAsMissedForm";
+import { useTender } from "@/hooks/api/useTenders";
+import { useCostingSheetByTender } from "@/hooks/api/useCostingSheets";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 export default function BidMarkMissedPage() {
     const { tenderId } = useParams<{ tenderId: string }>();
@@ -16,17 +16,16 @@ export default function BidMarkMissedPage() {
 
     if (tenderLoading || costingLoading) return <Skeleton className="h-[600px]" />;
 
-    if (!tenderDetails) return (
-        <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-                Tender not found.
-            </AlertDescription>
-            <Button variant="outline" onClick={() => navigate(-1)}>
-                Back
-            </Button>
-        </Alert>
-    );
+    if (!tenderDetails)
+        return (
+            <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>Tender not found.</AlertDescription>
+                <Button variant="outline" onClick={() => navigate(-1)}>
+                    Back
+                </Button>
+            </Alert>
+        );
 
     return (
         <MarkAsMissedForm

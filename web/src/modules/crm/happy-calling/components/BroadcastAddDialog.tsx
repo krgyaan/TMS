@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Loader2, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { toast } from 'sonner';
-import { useCreateBroadcast } from '@/hooks/api/useHappyCalling';
+import { useState } from "react";
+import { Loader2, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { useCreateBroadcast } from "@/hooks/api/useHappyCalling";
 
 type Props = {
     open: boolean;
@@ -14,18 +14,18 @@ type Props = {
 };
 
 export function BroadcastAddDialog({ open, onOpenChange, onCreated }: Props) {
-    const [name, setName] = useState('');
+    const [name, setName] = useState("");
     const createBroadcast = useCreateBroadcast();
 
     const handleSave = async () => {
         if (!name.trim()) {
-            toast.error('Broadcast name is required');
+            toast.error("Broadcast name is required");
             return;
         }
         try {
             const created = await createBroadcast.mutateAsync({ name: name.trim() });
-            toast.success('Broadcast added');
-            setName('');
+            toast.success("Broadcast added");
+            setName("");
             onOpenChange(false);
             onCreated(created.id);
         } catch {
@@ -44,23 +44,14 @@ export function BroadcastAddDialog({ open, onOpenChange, onCreated }: Props) {
                 </DialogHeader>
                 <div className="space-y-2">
                     <Label htmlFor="broadcast-name">Broadcast Name</Label>
-                    <Input
-                        id="broadcast-name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="e.g. Marketing"
-                    />
+                    <Input id="broadcast-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing" />
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
                         Cancel
                     </Button>
                     <Button onClick={handleSave} disabled={createBroadcast.isPending}>
-                        {createBroadcast.isPending ? (
-                            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : (
-                            <Plus className="h-4 w-4 mr-1" />
-                        )}
+                        {createBroadcast.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
                         Save
                     </Button>
                 </DialogFooter>

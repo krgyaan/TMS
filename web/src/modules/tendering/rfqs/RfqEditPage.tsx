@@ -1,13 +1,13 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { paths } from "@/app/routes/paths";
-import { useTender } from '@/hooks/api/useTenders';
-import { useRfqByTenderId } from '@/hooks/api/useRfqs';
-import { RfqForm } from './components/RfqForm';
+import { useTender } from "@/hooks/api/useTenders";
+import { useRfqByTenderId } from "@/hooks/api/useRfqs";
+import { RfqForm } from "./components/RfqForm";
 
 export default function RfqEditPage() {
     const navigate = useNavigate();
@@ -51,9 +51,7 @@ export default function RfqEditPage() {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    {!tender ? 'Failed to load tender.' : 'No RFQ found to edit.'} Please try again.
-                </AlertDescription>
+                <AlertDescription>{!tender ? "Failed to load tender." : "No RFQ found to edit."} Please try again.</AlertDescription>
                 <Button variant="outline" size="sm" onClick={() => navigate(paths.tendering.rfqs)}>
                     Go Back
                 </Button>
@@ -64,12 +62,12 @@ export default function RfqEditPage() {
     // Map tender data to the format expected by RfqForm
     const tenderData = {
         tenderId: tender.id,
-        tenderNo: tender.tenderNo || '',
-        tenderName: tender.tenderName || '',
-        rfqTo: tender.rfqTo || '',
-        itemName: tender.itemName || '',
-        teamMemberName: tender.teamMemberName || '',
-        statusName: tender.statusName || '',
+        tenderNo: tender.tenderNo || "",
+        tenderName: tender.tenderName || "",
+        rfqTo: tender.rfqTo || "",
+        itemName: tender.itemName || "",
+        teamMemberName: tender.teamMemberName || "",
+        statusName: tender.statusName || "",
         dueDate: tender.dueDate,
         rfqId: rfq.id,
         vendorOrganizationNames: null,

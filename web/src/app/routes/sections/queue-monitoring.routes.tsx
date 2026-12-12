@@ -1,21 +1,21 @@
-import { lazy } from 'react';
-import { Routes, Route } from 'react-router-dom';
-import { RouteWrapper } from '../components/RouteWrapper';
+import { lazy } from "react";
+import { Routes, Route } from "react-router-dom";
+import { RouteWrapper } from "../components/RouteWrapper";
 
 const QueueDashboardPage = lazy(() =>
-    import('@/modules/queue-monitoring/pages/QueueDashboardPage').then((m) => ({
+    import("@/modules/queue-monitoring/pages/QueueDashboardPage").then(m => ({
         default: m.QueueDashboardPage,
     }))
 );
 
 const QueueDetailPage = lazy(() =>
-    import('@/modules/queue-monitoring/pages/QueueDetailPage').then((m) => ({
+    import("@/modules/queue-monitoring/pages/QueueDetailPage").then(m => ({
         default: m.QueueDetailPage,
     }))
 );
 
 const JobDetailPage = lazy(() =>
-    import('@/modules/queue-monitoring/pages/JobDetailPage').then((m) => ({
+    import("@/modules/queue-monitoring/pages/JobDetailPage").then(m => ({
         default: m.JobDetailPage,
     }))
 );

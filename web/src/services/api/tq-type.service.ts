@@ -1,13 +1,13 @@
-import { BaseApiService } from './base.service';
-import type { TqType, CreateTqTypeDto, UpdateTqTypeDto } from '@/types/api.types';
+import { BaseApiService } from "./base.service";
+import type { TqType, CreateTqTypeDto, UpdateTqTypeDto } from "@/types/api.types";
 
 class TqTypesService extends BaseApiService {
     constructor() {
-        super('/tq-types');
+        super("/tq-types");
     }
 
     async getAll(): Promise<TqType[]> {
-        return this.get<TqType[]>('');
+        return this.get<TqType[]>("");
     }
 
     async getById(id: number): Promise<TqType> {
@@ -15,7 +15,7 @@ class TqTypesService extends BaseApiService {
     }
 
     async create(data: CreateTqTypeDto): Promise<TqType> {
-        return this.post<TqType>('', data);
+        return this.post<TqType>("", data);
     }
 
     async update(id: number, data: UpdateTqTypeDto): Promise<TqType> {

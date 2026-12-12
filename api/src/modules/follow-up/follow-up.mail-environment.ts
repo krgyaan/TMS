@@ -9,8 +9,6 @@ export function assertLiveMailAllowed(): void {
     const isProduction = process.env.NODE_ENV === "production";
 
     if (!isProduction && process.env.MAIL_MODE !== "sandbox") {
-        throw new ForbiddenException(
-            "Live mail sending is disabled outside production. Set MAIL_MODE=sandbox in api/.env for development."
-        );
+        throw new ForbiddenException("Live mail sending is disabled outside production. Set MAIL_MODE=sandbox in api/.env for development.");
     }
 }

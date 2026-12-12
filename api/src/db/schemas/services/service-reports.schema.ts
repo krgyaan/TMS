@@ -16,10 +16,7 @@ export const serviceReports = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => [
-        index("fk_service_reports_complaint").on(table.complaintId),
-        index("fk_service_reports_engineer").on(table.serviceEngineerId),
-    ],
+    table => [index("fk_service_reports_complaint").on(table.complaintId), index("fk_service_reports_engineer").on(table.serviceEngineerId)]
 );
 
 export type ServiceReport = typeof serviceReports.$inferSelect;

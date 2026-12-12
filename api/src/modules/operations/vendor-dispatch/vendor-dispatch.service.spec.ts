@@ -28,8 +28,7 @@ function createMockDb(selectQueue: any[][]) {
             where: () => chain,
             orderBy: () => chain,
             limit: () => chain,
-            then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) =>
-                Promise.resolve(rows).then(resolve, reject),
+            then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) => Promise.resolve(rows).then(resolve, reject),
         };
         return chain;
     };
@@ -172,12 +171,10 @@ describe("VendorDispatchService.sendCopy", () => {
                 { type: "role", role: "Team Leader", teamId: 1 },
                 { type: "role", role: "Admin", teamId: 3 },
                 { type: "role", role: "Team Leader", teamId: 3 },
-            ]),
+            ])
         );
         // Queue acceptance is not confirmed delivery, so vendorCopySentAt stays null.
-        expect(updateCalls).not.toEqual(
-            expect.arrayContaining([expect.objectContaining({ vendorCopySentAt: expect.any(Date) })]),
-        );
+        expect(updateCalls).not.toEqual(expect.arrayContaining([expect.objectContaining({ vendorCopySentAt: expect.any(Date) })]));
     });
 
     it("fills the tender reference, billing address, terms and requester in the copy", async () => {
@@ -197,7 +194,7 @@ describe("VendorDispatchService.sendCopy", () => {
                     { field: "Delivery Period", value: "2 Weeks" },
                     { field: "Payment Terms", value: "30% Advance" },
                 ],
-            },
+            }
         );
 
         await service.sendCopy("po", 42, 10);
@@ -238,7 +235,7 @@ describe("VendorDispatchService.sendCopy", () => {
                     "v-2026-12-05_10-00-00": { path: "operations/po/newer-but-stale.pdf", hash: "stale" },
                     "v-2026-11-01_10-00-00": { path: TEST_PDF, hash: computePurchaseOrderContentHash(basePo, [], []) },
                 },
-            },
+            }
         );
 
         await service.sendCopy("po", 42, 10);
@@ -247,7 +244,7 @@ describe("VendorDispatchService.sendCopy", () => {
     });
 
     it("refuses to send when the latest PDF file is missing", async () => {
-        const { service, notifications, openwa } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
+        const { service, notifications, openwa } = build([[], [], [{ team: 1, primaryTeamId: 1 }]], {
             generatedPdfVersions: {
                 "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: computePurchaseOrderContentHash(basePo, [], []) },
             },
@@ -255,9 +252,7 @@ describe("VendorDispatchService.sendCopy", () => {
             vendorSendNumbers: ["919876543210"],
         });
 
-        await expect(service.sendCopy("po", 42, 10)).rejects.toThrow(
-            /latest Purchase Order PDF is not available/,
-        );
+        await expect(service.sendCopy("po", 42, 10)).rejects.toThrow(/latest Purchase Order PDF is not available/);
         expect(notifications.send).not.toHaveBeenCalled();
         expect(openwa.sendDocument).not.toHaveBeenCalled();
     });
@@ -269,7 +264,7 @@ describe("VendorDispatchService.sendCopy", () => {
                 [], // already-sent numbers
                 [{ team: 1, primaryTeamId: 1 }], // buildCc
             ],
-            { vendorSendNumbers: ["919876543210"] },
+            { vendorSendNumbers: ["919876543210"] }
         );
 
         const result = await service.sendCopy("po", 42, 10);
@@ -344,9 +339,7 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
     it("refuses payment details before the copy has been sent", async () => {
         const { service } = build([], { vendorCopySentAt: null });
 
-        await expect(
-            service.sendPaymentDetails("po", 42, { paymentRequestId: 7, emails: ["v@x.com"], numbers: [] }, 10),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(service.sendPaymentDetails("po", 42, { paymentRequestId: 7, emails: ["v@x.com"], numbers: [] }, 10)).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it("only allows saved vendor addresses", async () => {
@@ -354,9 +347,9 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
             vendorCopySentAt: new Date("2026-12-02T10:00:00Z"),
         });
 
-        await expect(
-            service.sendPaymentDetails("po", 42, { paymentRequestId: 7, emails: ["stranger@x.com"], numbers: [] }, 10),
-        ).rejects.toThrow(/not in the vendor's saved email list/);
+        await expect(service.sendPaymentDetails("po", 42, { paymentRequestId: 7, emails: ["stranger@x.com"], numbers: [] }, 10)).rejects.toThrow(
+            /not in the vendor's saved email list/
+        );
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
@@ -367,15 +360,10 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
                 [], // payment completion cash flow
                 [{ team: 1, primaryTeamId: 1 }], // buildCc
             ],
-            { vendorCopySentAt: new Date("2026-12-02T10:00:00Z") },
+            { vendorCopySentAt: new Date("2026-12-02T10:00:00Z") }
         );
 
-        const result = await service.sendPaymentDetails(
-            "po",
-            42,
-            { paymentRequestId: 7, emails: ["V@X.com"], numbers: [] },
-            10,
-        );
+        const result = await service.sendPaymentDetails("po", 42, { paymentRequestId: 7, emails: ["V@X.com"], numbers: [] }, 10);
 
         expect(result).toEqual({ status: "sent", emailSent: 0, emailQueued: 1, whatsappSent: 0, failures: [] });
         const request = notifications.send.mock.calls[0][0];

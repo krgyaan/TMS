@@ -129,7 +129,7 @@ export default function EditPaymentRequestPage() {
         return (
             <div className="container mx-auto py-6 max-w-4xl">
                 <div className="space-y-6">
-                    {[1, 2, 3].map((i) => (
+                    {[1, 2, 3].map(i => (
                         <Skeleton key={i} className="h-32 w-full rounded-lg" />
                     ))}
                 </div>
@@ -149,7 +149,8 @@ export default function EditPaymentRequestPage() {
                     </div>
                     <CardAction>
                         <Button variant="outline" size="sm" type="button" onClick={() => navigate(-1)}>
-                            <ArrowLeft className="h-4 w-4 mr-2" />Go Back
+                            <ArrowLeft className="h-4 w-4 mr-2" />
+                            Go Back
                         </Button>
                     </CardAction>
                 </div>
@@ -169,18 +170,18 @@ export default function EditPaymentRequestPage() {
 
                         <div className="border rounded-lg border-dashed p-4 space-y-4">
                             <h3 className="text-lg font-semibold">Payment Mode</h3>
-                            <RadioGroup
-                                value={paymentMode}
-                                onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
-                                className="flex gap-6"
-                            >
+                            <RadioGroup value={paymentMode} onValueChange={v => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")} className="flex gap-6">
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="BANK_TRANSFER" id="bank-transfer" />
-                                    <Label htmlFor="bank-transfer" className="cursor-pointer">Bank Transfer</Label>
+                                    <Label htmlFor="bank-transfer" className="cursor-pointer">
+                                        Bank Transfer
+                                    </Label>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="PORTAL" id="pay-on-portal" />
-                                    <Label htmlFor="pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                                    <Label htmlFor="pay-on-portal" className="cursor-pointer">
+                                        Pay on Portal
+                                    </Label>
                                 </div>
                             </RadioGroup>
 
@@ -191,111 +192,155 @@ export default function EditPaymentRequestPage() {
                                         Beneficiary Details
                                     </h4>
                                     <div className="flex items-end gap-4">
-                                <SelectField
-                                    control={form.control}
-                                    name="selectedBeneficiaryId"
-                                    label="Beneficiary (Master)"
-                                    options={beneficiaryOptions}
-                                    placeholder="Select beneficiary..."
-                                />
-                                <Dialog open={isAddBeneficiaryOpen} onOpenChange={setIsAddBeneficiaryOpen}>
-                                    <DialogTrigger asChild>
-                                        <Button variant="outline" size="sm" type="button" className="mb-1">
-                                            <UserPlus className="mr-2 h-4 w-4" />
-                                            Add New
-                                        </Button>
-                                    </DialogTrigger>
-                                    <DialogContent>
-                                        <DialogHeader>
-                                            <DialogTitle>Add New Beneficiary</DialogTitle>
-                                            <DialogDescription>Save beneficiary bank details for future use</DialogDescription>
-                                        </DialogHeader>
-                                        <div className="space-y-4 py-4">
-                                            <div className="space-y-1">
-                                                <Label>Beneficiary Name <span className="text-destructive">*</span></Label>
+                                        <SelectField
+                                            control={form.control}
+                                            name="selectedBeneficiaryId"
+                                            label="Beneficiary (Master)"
+                                            options={beneficiaryOptions}
+                                            placeholder="Select beneficiary..."
+                                        />
+                                        <Dialog open={isAddBeneficiaryOpen} onOpenChange={setIsAddBeneficiaryOpen}>
+                                            <DialogTrigger asChild>
+                                                <Button variant="outline" size="sm" type="button" className="mb-1">
+                                                    <UserPlus className="mr-2 h-4 w-4" />
+                                                    Add New
+                                                </Button>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                    <DialogTitle>Add New Beneficiary</DialogTitle>
+                                                    <DialogDescription>Save beneficiary bank details for future use</DialogDescription>
+                                                </DialogHeader>
+                                                <div className="space-y-4 py-4">
+                                                    <div className="space-y-1">
+                                                        <Label>
+                                                            Beneficiary Name <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.name}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, name: e.target.value }))}
+                                                            placeholder="Enter beneficiary name"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label>
+                                                            Account Number <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.accountNumber}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, accountNumber: e.target.value }))}
+                                                            placeholder="Enter account number"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label>
+                                                            IFSC Code <span className="text-destructive">*</span>
+                                                        </Label>
+                                                        <Input
+                                                            value={newBeneficiary.ifsc}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, ifsc: e.target.value.toUpperCase() }))}
+                                                            placeholder="e.g. SBIN0001234"
+                                                            className="font-mono"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label>Bank Name</Label>
+                                                        <Input
+                                                            value={newBeneficiary.bankName}
+                                                            onChange={e => setNewBeneficiary(prev => ({ ...prev, bankName: e.target.value }))}
+                                                            placeholder="e.g. State Bank of India"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <DialogFooter>
+                                                    <Button variant="outline" type="button" onClick={() => setIsAddBeneficiaryOpen(false)}>
+                                                        Cancel
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        onClick={handleAddBeneficiary}
+                                                        disabled={!newBeneficiary.name || !newBeneficiary.accountNumber || !newBeneficiary.ifsc}
+                                                    >
+                                                        <Plus className="mr-2 h-4 w-4" />
+                                                        Add
+                                                    </Button>
+                                                </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="partyName"
+                                            label={
+                                                <>
+                                                    Party Name <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => <Input {...field} placeholder="Enter party name" />}
+                                        </FieldWrapper>
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="accountNumber"
+                                            label={
+                                                <>
+                                                    Account Number <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => <Input {...field} placeholder="Enter account number" />}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name="bankName" label="Bank Name">
+                                            {field => <Input {...field} placeholder="e.g. State Bank of India" />}
+                                        </FieldWrapper>
+                                        <FieldWrapper
+                                            control={form.control}
+                                            name="ifsc"
+                                            label={
+                                                <>
+                                                    IFSC <span className="text-destructive">*</span>
+                                                </>
+                                            }
+                                        >
+                                            {field => (
                                                 <Input
-                                                    value={newBeneficiary.name}
-                                                    onChange={(e) => setNewBeneficiary(prev => ({ ...prev, name: e.target.value }))}
-                                                    placeholder="Enter beneficiary name"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label>Account Number <span className="text-destructive">*</span></Label>
-                                                <Input
-                                                    value={newBeneficiary.accountNumber}
-                                                    onChange={(e) => setNewBeneficiary(prev => ({ ...prev, accountNumber: e.target.value }))}
-                                                    placeholder="Enter account number"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label>IFSC Code <span className="text-destructive">*</span></Label>
-                                                <Input
-                                                    value={newBeneficiary.ifsc}
-                                                    onChange={(e) => setNewBeneficiary(prev => ({ ...prev, ifsc: e.target.value.toUpperCase() }))}
+                                                    {...field}
                                                     placeholder="e.g. SBIN0001234"
                                                     className="font-mono"
+                                                    onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                 />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label>Bank Name</Label>
-                                                <Input
-                                                    value={newBeneficiary.bankName}
-                                                    onChange={(e) => setNewBeneficiary(prev => ({ ...prev, bankName: e.target.value }))}
-                                                    placeholder="e.g. State Bank of India"
-                                                />
-                                            </div>
-                                        </div>
-                                        <DialogFooter>
-                                            <Button variant="outline" type="button" onClick={() => setIsAddBeneficiaryOpen(false)}>Cancel</Button>
-                                            <Button type="button" onClick={handleAddBeneficiary} disabled={!newBeneficiary.name || !newBeneficiary.accountNumber || !newBeneficiary.ifsc}>
-                                                <Plus className="mr-2 h-4 w-4" />
-                                                Add
-                                            </Button>
-                                        </DialogFooter>
-                                    </DialogContent>
-                                </Dialog>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FieldWrapper control={form.control} name="partyName" label={<>Party Name <span className="text-destructive">*</span></>}>
-                                    {(field) => <Input {...field} placeholder="Enter party name" />}
-                                </FieldWrapper>
-                                <FieldWrapper control={form.control} name="accountNumber" label={<>Account Number <span className="text-destructive">*</span></>}>
-                                    {(field) => <Input {...field} placeholder="Enter account number" />}
-                                </FieldWrapper>
-                                <FieldWrapper control={form.control} name="bankName" label="Bank Name">
-                                    {(field) => <Input {...field} placeholder="e.g. State Bank of India" />}
-                                </FieldWrapper>
-                                <FieldWrapper control={form.control} name="ifsc" label={<>IFSC <span className="text-destructive">*</span></>}>
-                                    {(field) => (
-                                        <Input
-                                            {...field}
-                                            placeholder="e.g. SBIN0001234"
-                                            className="font-mono"
-                                            onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                                        />
-                                    )}
-                                </FieldWrapper>
-                            </div>
+                                            )}
+                                        </FieldWrapper>
+                                    </div>
                                 </>
                             )}
 
                             {paymentMode === "PORTAL" && (
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <FieldWrapper control={form.control} name="portalLink" label="Portal URL">
-                                        {(field) => <Input {...field} placeholder="Enter portal payment link..." />}
+                                        {field => <Input {...field} placeholder="Enter portal payment link..." />}
                                     </FieldWrapper>
                                 </div>
                             )}
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <FieldWrapper control={form.control} name="amount" label={<>Amount <span className="text-destructive">*</span></>}>
-                                    {(field) => (
+                                <FieldWrapper
+                                    control={form.control}
+                                    name="amount"
+                                    label={
+                                        <>
+                                            Amount <span className="text-destructive">*</span>
+                                        </>
+                                    }
+                                >
+                                    {field => (
                                         <Input
                                             type="number"
                                             step="0.01"
                                             placeholder="0.00"
                                             value={field.value ?? ""}
-                                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                            onChange={e => field.onChange(e.target.value ? Number(e.target.value) : null)}
                                         />
                                     )}
                                 </FieldWrapper>
@@ -317,9 +362,18 @@ export default function EditPaymentRequestPage() {
 
                         <div className="flex items-end justify-end">
                             <div className="flex items-center gap-4">
-                                <Button type="button" variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+                                <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+                                    Cancel
+                                </Button>
                                 <Button type="submit" className="min-w-40" disabled={updateMutation.isPending}>
-                                    {updateMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Updating...</> : "Update Request"}
+                                    {updateMutation.isPending ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Updating...
+                                        </>
+                                    ) : (
+                                        "Update Request"
+                                    )}
                                 </Button>
                             </div>
                         </div>

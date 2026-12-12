@@ -61,10 +61,7 @@ async function findDeadSourceRows(db: DbInstance, candidateIds: number[], staleM
         .from(inventoryMovements)
         .where(and(inArray(inventoryMovements.inventoryId, candidateIds), eq(inventoryMovements.movementType, "po_approval")));
 
-    const rows = await db
-        .select({ id: inventory.id, qty: inventory.qty, remainingQty: inventory.remainingQty })
-        .from(inventory)
-        .where(inArray(inventory.id, candidateIds));
+    const rows = await db.select({ id: inventory.id, qty: inventory.qty, remainingQty: inventory.remainingQty }).from(inventory).where(inArray(inventory.id, candidateIds));
 
     const dead: number[] = [];
     for (const row of rows) {
@@ -123,18 +120,11 @@ async function main() {
 
         const stalePoIds = [...byPo.keys()].filter(id => id !== 0);
         const posWithStaleStock = stalePoIds.length
-            ? await db
-                  .select({ id: purchaseOrders.id, poNumber: purchaseOrders.poNumber })
-                  .from(purchaseOrders)
-                  .where(inArray(purchaseOrders.id, stalePoIds))
+            ? await db.select({ id: purchaseOrders.id, poNumber: purchaseOrders.poNumber }).from(purchaseOrders).where(inArray(purchaseOrders.id, stalePoIds))
             : [];
         const posWithStale = new Set(posWithStaleStock.map(p => p.id));
 
-        const deadSourceIds = await findDeadSourceRows(
-            db,
-            [...byInventory.keys()],
-            new Set(staleMovements.map(m => m.id))
-        );
+        const deadSourceIds = await findDeadSourceRows(db, [...byInventory.keys()], new Set(staleMovements.map(m => m.id)));
 
         const outgoing = deadSourceIds.length
             ? await db
@@ -278,7 +268,10 @@ async function main() {
                 .select({ id: inventory.id })
                 .from(inventory)
                 .where(sql`NOT EXISTS (SELECT 1 FROM ${inventoryMovements} im WHERE im.inventory_id = ${inventory.id})`);
-            for (const ids of chunk(orphanIds.map(o => o.id), 500)) {
+            for (const ids of chunk(
+                orphanIds.map(o => o.id),
+                500
+            )) {
                 await tx.delete(inventory).where(inArray(inventory.id, ids));
             }
 

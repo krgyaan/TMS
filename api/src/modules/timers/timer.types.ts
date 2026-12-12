@@ -1,5 +1,5 @@
 export interface TimerConfig {
-    type: 'FIXED_DURATION' | 'DEADLINE_BASED' | 'NEGATIVE_COUNTDOWN' | 'DYNAMIC' | 'NO_TIMER';
+    type: "FIXED_DURATION" | "DEADLINE_BASED" | "NEGATIVE_COUNTDOWN" | "DYNAMIC" | "NO_TIMER";
     durationHours?: number;
     warningThreshold?: number;
     criticalThreshold?: number;

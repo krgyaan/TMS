@@ -60,23 +60,14 @@ export const PoDetailsCard: React.FC<PoDetailsCardProps> = ({ po, requestAmount 
                     <span>Remaining:</span>
                     <span>{formatINR(remaining)}</span>
                 </div>
-                {isExhausted && (
-                    <p className="text-destructive text-xs font-medium mt-1">
-                        No remaining balance available for this PO
-                    </p>
-                )}
+                {isExhausted && <p className="text-destructive text-xs font-medium mt-1">No remaining balance available for this PO</p>}
                 {exceedsRemaining && (
                     <p className="text-destructive text-xs font-medium mt-1">
                         Requested amount ({formatINR(requestAmount!)}) exceeds remaining balance ({formatINR(remaining)})
                     </p>
                 )}
                 <div className="pt-2">
-                    <a
-                        href={purchaseOrderApi.getPurchaseOrderPdfUrl(po.id)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 underline text-xs"
-                    >
+                    <a href={purchaseOrderApi.getPurchaseOrderPdfUrl(po.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline text-xs">
                         View Latest PO PDF
                     </a>
                 </div>

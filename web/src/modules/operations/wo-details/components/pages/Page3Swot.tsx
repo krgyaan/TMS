@@ -25,15 +25,7 @@ const defaultValues: Page3FormValues = {
     swotThreats: "",
 };
 
-export function Page3Swot({
-    woDetailId,
-    initialData,
-    onSaveDraft,
-    onSaveDraftOnly,
-    onSkip,
-    onBack,
-    isSaving,
-}: Page3SwotProps) {
+export function Page3Swot({ woDetailId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page3SwotProps) {
     const form = useForm<Page3FormValues>({
         resolver: zodResolver(Page3FormSchema),
         defaultValues: { ...defaultValues, ...initialData },
@@ -42,7 +34,7 @@ export function Page3Swot({
     const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 3);
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch(values => {
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
@@ -74,7 +66,7 @@ export function Page3Swot({
 
     return (
         <Form {...form}>
-            <form onSubmit={(e) => e.preventDefault()} className="space-y-8">
+            <form onSubmit={e => e.preventDefault()} className="space-y-8">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -86,49 +78,25 @@ export function Page3Swot({
                         <div className="grid gap-6 md:grid-cols-2">
                             <div className="space-y-2">
                                 <FieldWrapper control={form.control} name="swotStrengths" label="Strengths of VE">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            placeholder="What are VE's strengths in this project?"
-                                            className="min-h-[150px]"
-                                        />
-                                    )}
+                                    {field => <Textarea {...field} placeholder="What are VE's strengths in this project?" className="min-h-[150px]" />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="space-y-2">
                                 <FieldWrapper control={form.control} name="swotWeaknesses" label="Weaknesses of VE">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            placeholder="What are VE's weaknesses in this project?"
-                                            className="min-h-[150px]"
-                                        />
-                                    )}
+                                    {field => <Textarea {...field} placeholder="What are VE's weaknesses in this project?" className="min-h-[150px]" />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="space-y-2">
                                 <FieldWrapper control={form.control} name="swotOpportunities" label="Opportunities for VE">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            placeholder="What opportunities exist in this project?"
-                                            className="min-h-[150px]"
-                                        />
-                                    )}
+                                    {field => <Textarea {...field} placeholder="What opportunities exist in this project?" className="min-h-[150px]" />}
                                 </FieldWrapper>
                             </div>
 
                             <div className="space-y-2">
                                 <FieldWrapper control={form.control} name="swotThreats" label="Threats/Risks in the Project">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            placeholder="What are the threats or risks in this project?"
-                                            className="min-h-[150px]"
-                                        />
-                                    )}
+                                    {field => <Textarea {...field} placeholder="What are the threats or risks in this project?" className="min-h-[150px]" />}
                                 </FieldWrapper>
                             </div>
                         </div>

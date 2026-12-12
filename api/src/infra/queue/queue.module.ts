@@ -10,17 +10,17 @@ import { ConfigService } from "@nestjs/config";
             provide: "REDIS_CONNECTION",
             inject: [ConfigService],
             useFactory: (configService: ConfigService) => {
-                const host = configService.get<string>('redis.host') || '127.0.0.1';
-                const port = configService.get<number>('redis.port') || 6379;
+                const host = configService.get<string>("redis.host") || "127.0.0.1";
+                const port = configService.get<number>("redis.port") || 6379;
                 const client = new IORedis({
                     host,
                     port,
                     maxRetriesPerRequest: null,
                     enableOfflineQueue: false,
                     connectTimeout: 2000,
-                    retryStrategy: (times) => Math.min(times * 1000, 5000),
+                    retryStrategy: times => Math.min(times * 1000, 5000),
                 });
-                client.on('error', () => {
+                client.on("error", () => {
                     // Suppress unhandled error crash when Redis is offline in local development
                 });
                 return client;
@@ -32,8 +32,7 @@ import { ConfigService } from "@nestjs/config";
             useFactory: (connection: IORedis | null) => {
                 if (!connection) {
                     return {
-                        add: async () => {
-                        },
+                        add: async () => {},
                     } as unknown as Queue;
                 }
                 return new Queue("followup-mail-queue", {
@@ -94,7 +93,7 @@ import { ConfigService } from "@nestjs/config";
             inject: ["REDIS_CONNECTION"],
             useFactory: (connection: IORedis | null) => {
                 if (!connection) {
-                    return { add: async () => ({} as any), getJob: async () => null } as unknown as Queue;
+                    return { add: async () => ({}) as any, getJob: async () => null } as unknown as Queue;
                 }
                 return new Queue("pdf-extraction-queue", { connection });
             },
@@ -102,4 +101,4 @@ import { ConfigService } from "@nestjs/config";
     ],
     exports: ["FOLLOWUP_QUEUE", "CHECKLIST_QUEUE", "VIDEO_PROCESSING_QUEUE", "GENERIC_QUEUE", "LEAD_FOLLOWUP_QUEUE", "PDF_EXTRACTION_QUEUE", "REDIS_CONNECTION"],
 })
-export class QueueModule { }
+export class QueueModule {}

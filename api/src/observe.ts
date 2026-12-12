@@ -11,7 +11,10 @@ const SERVICE_ID = "tms-vps";
  * into `.env`. Returns undefined for an empty value so it counts as unset.
  */
 function normalise(value?: string): string | undefined {
-    const cleaned = value?.trim().replace(/^["']|["']$/g, "").trim();
+    const cleaned = value
+        ?.trim()
+        .replace(/^["']|["']$/g, "")
+        .trim();
     return cleaned ? cleaned : undefined;
 }
 

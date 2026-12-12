@@ -28,10 +28,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             mobile: null,
         };
 
-    const filteredMenuItems = React.useMemo(
-        () => (isFieldMode ? buildFieldMenu(currentUser) : filterMenu(currentUser, navMain)),
-        [currentUser, isFieldMode]
-    );
+    const filteredMenuItems = React.useMemo(() => (isFieldMode ? buildFieldMenu(currentUser) : filterMenu(currentUser, navMain)), [currentUser, isFieldMode]);
 
     const logoutMutation = useLogout();
 

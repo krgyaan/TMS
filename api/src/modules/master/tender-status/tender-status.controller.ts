@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { z } from 'zod';
-import { MasterWriteGuard } from '@/modules/master/common/master-write.guard';
-import { TenderStatusService } from '@/modules/master/tender-status/tender-status.service';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from "@nestjs/common";
+import { z } from "zod";
+import { MasterWriteGuard } from "@/modules/master/common/master-write.guard";
+import { TenderStatusService } from "@/modules/master/tender-status/tender-status.service";
 
 const CreateTenderStatusSchema = z.object({
     name: z.string().min(1),
@@ -15,18 +15,18 @@ const UpdateTenderStatusSchema = z.object({
     status: z.boolean().optional(),
 });
 
-@Controller('tender-status')
+@Controller("tender-status")
 @UseGuards(MasterWriteGuard)
 export class TenderStatusController {
-    constructor(private readonly service: TenderStatusService) { }
+    constructor(private readonly service: TenderStatusService) {}
 
     @Get()
     async list() {
         return this.service.findAll();
     }
 
-    @Get(':id')
-    async getOne(@Param('id', ParseIntPipe) id: number) {
+    @Get(":id")
+    async getOne(@Param("id", ParseIntPipe) id: number) {
         return this.service.findById(id);
     }
 
@@ -36,8 +36,8 @@ export class TenderStatusController {
         return this.service.create(parsed);
     }
 
-    @Patch(':id')
-    async update(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
+    @Patch(":id")
+    async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateTenderStatusSchema.parse(body);
         return this.service.update(id, parsed);
     }

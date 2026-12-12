@@ -1,13 +1,13 @@
 // pages/CostingSheetEditPage.tsx
 
-import { useParams, useNavigate } from 'react-router-dom';
-import CostingSheetSubmitForm from './components/CostingSheetSubmitForm';
-import { useTender } from '@/hooks/api/useTenders';
-import { useCostingSheetByTender } from '@/hooks/api/useCostingSheets';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { useParams, useNavigate } from "react-router-dom";
+import CostingSheetSubmitForm from "./components/CostingSheetSubmitForm";
+import { useTender } from "@/hooks/api/useTenders";
+import { useCostingSheetByTender } from "@/hooks/api/useCostingSheets";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 
 export default function CostingSheetEditPage() {
     const { tenderId } = useParams<{ tenderId: string }>();
@@ -16,21 +16,23 @@ export default function CostingSheetEditPage() {
     const { data: costingSheet, isLoading: costingLoading } = useCostingSheetByTender(Number(tenderId));
 
     if (tenderLoading || costingLoading) return <Skeleton className="h-[600px]" />;
-    if (!tenderDetails) return (
-        <Alert variant="destructive">
-            <AlertTitle>Tender not found</AlertTitle>
-            <AlertDescription>The tender with the ID {tenderId} was not found.</AlertDescription>
-            <Button variant="outline" onClick={() => navigate(-1)}><ArrowLeft /> Back to Tenders</Button>
-        </Alert>);
+    if (!tenderDetails)
+        return (
+            <Alert variant="destructive">
+                <AlertTitle>Tender not found</AlertTitle>
+                <AlertDescription>The tender with the ID {tenderId} was not found.</AlertDescription>
+                <Button variant="outline" onClick={() => navigate(-1)}>
+                    <ArrowLeft /> Back to Tenders
+                </Button>
+            </Alert>
+        );
 
     // Validate costing sheet exists
     if (!costingSheet) {
         return (
             <Alert variant="destructive">
                 <AlertTitle>Costing Sheet Not Found</AlertTitle>
-                <AlertDescription>
-                    No costing sheet exists for this tender. Please submit a costing sheet first.
-                </AlertDescription>
+                <AlertDescription>No costing sheet exists for this tender. Please submit a costing sheet first.</AlertDescription>
                 <Button variant="outline" onClick={() => navigate(-1)} className="mt-4">
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
@@ -39,14 +41,11 @@ export default function CostingSheetEditPage() {
     }
 
     // Validate costing sheet is in Submitted status (only submitted sheets can be edited)
-    if (costingSheet.status !== 'Submitted') {
+    if (costingSheet.status !== "Submitted") {
         return (
             <Alert variant="destructive">
                 <AlertTitle>Cannot Edit Costing Sheet</AlertTitle>
-                <AlertDescription>
-                    Only costing sheets with "Submitted" status can be edited.
-                    Current status: {costingSheet.status || 'Not submitted'}
-                </AlertDescription>
+                <AlertDescription>Only costing sheets with "Submitted" status can be edited. Current status: {costingSheet.status || "Not submitted"}</AlertDescription>
                 <Button variant="outline" onClick={() => navigate(-1)} className="mt-4">
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>

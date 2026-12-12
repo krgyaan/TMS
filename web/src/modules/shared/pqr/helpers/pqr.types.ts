@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { PqrFormSchema } from './pqr.schema';
+import { z } from "zod";
+import { PqrFormSchema } from "./pqr.schema";
 
 // Form Values Type
 export type PqrFormValues = z.infer<typeof PqrFormSchema>;

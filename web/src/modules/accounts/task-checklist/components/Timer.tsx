@@ -9,7 +9,7 @@ const Timer: React.FC<{ dueDate: string; isSaturday?: boolean }> = ({ dueDate, i
 
     React.useEffect(() => {
         const calculateTimeLeft = () => {
-            let targetDate = new Date(dueDate);
+            const targetDate = new Date(dueDate);
             if (isSaturday) {
                 targetDate.setDate(targetDate.getDate() + 2);
             }

@@ -73,7 +73,7 @@ export function PartyFormDialog({
     }, [open, initialValues]);
 
     const handleChange = (field: keyof NewPartyForm, value: string) => {
-        setForm((prev) => ({ ...prev, [field]: value }));
+        setForm(prev => ({ ...prev, [field]: value }));
     };
 
     const handleSubmit = () => {
@@ -104,10 +104,12 @@ export function PartyFormDialog({
                 <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <Label>Party Name <span className="text-destructive">*</span></Label>
+                            <Label>
+                                Party Name <span className="text-destructive">*</span>
+                            </Label>
                             <Input
                                 value={form.name}
-                                onChange={(e) => handleChange("name", e.target.value)}
+                                onChange={e => handleChange("name", e.target.value)}
                                 onBlur={() => handleChange("name", formatVendorName(form.name))}
                                 placeholder="Enter party name"
                             />
@@ -115,21 +117,12 @@ export function PartyFormDialog({
                         {showAlias && (
                             <div className="space-y-2">
                                 <Label>Alias</Label>
-                                <Input
-                                    value={form.alias}
-                                    onChange={(e) => handleChange("alias", e.target.value)}
-                                    placeholder="e.g. Factory, HO, Branch"
-                                />
+                                <Input value={form.alias} onChange={e => handleChange("alias", e.target.value)} placeholder="e.g. Factory, HO, Branch" />
                             </div>
                         )}
                         <div className="space-y-2">
                             <Label>Email</Label>
-                            <Input
-                                type="email"
-                                value={form.email}
-                                onChange={(e) => handleChange("email", e.target.value)}
-                                placeholder="example@email.com"
-                            />
+                            <Input type="email" value={form.email} onChange={e => handleChange("email", e.target.value)} placeholder="example@email.com" />
                         </div>
                         <div className="space-y-2">
                             <Label>
@@ -139,23 +132,13 @@ export function PartyFormDialog({
                                     <span className="text-destructive">*</span>
                                 </span>
                             </Label>
-                            <Input
-                                value={form.mobile_number}
-                                onChange={(e) => handleChange("mobile_number", e.target.value)}
-                                placeholder="e.g. +91-9876543210"
-                                maxLength={20}
-                            />
+                            <Input value={form.mobile_number} onChange={e => handleChange("mobile_number", e.target.value)} placeholder="e.g. +91-9876543210" maxLength={20} />
                         </div>
                     </div>
 
                     <div className="space-y-2">
                         <Label>Address</Label>
-                        <Textarea
-                            value={form.address}
-                            onChange={(e) => handleChange("address", e.target.value)}
-                            placeholder="Enter complete address"
-                            rows={2}
-                        />
+                        <Textarea value={form.address} onChange={e => handleChange("address", e.target.value)} placeholder="Enter complete address" rows={2} />
                     </div>
 
                     <div className="grid grid-cols-3 gap-4">
@@ -164,14 +147,16 @@ export function PartyFormDialog({
                                 GST Number
                                 <TooltipProvider>
                                     <Tooltip>
-                                        <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                        <TooltipTrigger>
+                                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                        </TooltipTrigger>
                                         <TooltipContent>15-character GST identification number</TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
                             </Label>
                             <Input
                                 value={form.gstNo}
-                                onChange={(e) => handleChange("gstNo", e.target.value.toUpperCase())}
+                                onChange={e => handleChange("gstNo", e.target.value.toUpperCase())}
                                 placeholder="27ABCDE1234F1Z5"
                                 className="font-mono"
                                 maxLength={15}
@@ -182,14 +167,16 @@ export function PartyFormDialog({
                                 PAN Number
                                 <TooltipProvider>
                                     <Tooltip>
-                                        <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                        <TooltipTrigger>
+                                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                        </TooltipTrigger>
                                         <TooltipContent>10-character Permanent Account Number</TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
                             </Label>
                             <Input
                                 value={form.pan}
-                                onChange={(e) => handleChange("pan", e.target.value.toUpperCase())}
+                                onChange={e => handleChange("pan", e.target.value.toUpperCase())}
                                 placeholder="ABCDE1234F"
                                 className="font-mono"
                                 maxLength={10}
@@ -200,17 +187,14 @@ export function PartyFormDialog({
                                 MSME Number
                                 <TooltipProvider>
                                     <Tooltip>
-                                        <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                        <TooltipTrigger>
+                                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                        </TooltipTrigger>
                                         <TooltipContent>Udyam Registration Number</TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
                             </Label>
-                            <Input
-                                value={form.msme}
-                                onChange={(e) => handleChange("msme", e.target.value.toUpperCase())}
-                                placeholder="UDYAM-XX-00-0000000"
-                                className="font-mono"
-                            />
+                            <Input value={form.msme} onChange={e => handleChange("msme", e.target.value.toUpperCase())} placeholder="UDYAM-XX-00-0000000" className="font-mono" />
                         </div>
                     </div>
 
@@ -220,11 +204,7 @@ export function PartyFormDialog({
                                 <User className="h-3.5 w-3.5 text-muted-foreground" />
                                 Contact Person
                             </Label>
-                            <Input
-                                value={form.contact_person}
-                                onChange={(e) => handleChange("contact_person", e.target.value)}
-                                placeholder="Enter contact person name"
-                            />
+                            <Input value={form.contact_person} onChange={e => handleChange("contact_person", e.target.value)} placeholder="Enter contact person name" />
                         </div>
                     </div>
                 </div>
@@ -233,12 +213,7 @@ export function PartyFormDialog({
                     <Button type="button" variant="outline" onClick={handleClose}>
                         Cancel
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={handleSubmit}
-                        disabled={!isFormValid || !isMobileValid || isLoading}
-                        className="min-w-[100px]"
-                    >
+                    <Button type="button" onClick={handleSubmit} disabled={!isFormValid || !isMobileValid || isLoading} className="min-w-[100px]">
                         {isLoading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

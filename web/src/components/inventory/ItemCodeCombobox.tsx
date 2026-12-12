@@ -45,17 +45,8 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild disabled={disabled}>
-                <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="h-8 w-full justify-between px-2 text-xs font-normal"
-                    disabled={disabled}
-                >
-                    <span className={cn("truncate text-left", !value && "text-muted-foreground")}>
-                        {value || placeholder}
-                    </span>
+                <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-8 w-full justify-between px-2 text-xs font-normal" disabled={disabled}>
+                    <span className={cn("truncate text-left", !value && "text-muted-foreground")}>{value || placeholder}</span>
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                 </Button>
             </DropdownMenuTrigger>
@@ -66,8 +57,8 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                         autoFocus
                         placeholder="Search by item code, name or HSN..."
                         value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        onKeyDown={(event) => event.stopPropagation()}
+                        onChange={event => setQuery(event.target.value)}
+                        onKeyDown={event => event.stopPropagation()}
                         className="h-8 text-xs"
                     />
                 </div>
@@ -84,18 +75,10 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                             Clear selection
                         </DropdownMenuItem>
                     )}
-                    {isLoading && (
-                        <div className="px-3 py-2 text-xs text-muted-foreground">Loading items...</div>
-                    )}
-                    {isError && (
-                        <div className="px-3 py-2 text-xs text-destructive">
-                            Unable to load item master. Please retry.
-                        </div>
-                    )}
-                    {!isLoading && !isError && items.length === 0 && (
-                        <div className="px-3 py-2 text-xs text-muted-foreground">No results</div>
-                    )}
-                    {items.map((item) => (
+                    {isLoading && <div className="px-3 py-2 text-xs text-muted-foreground">Loading items...</div>}
+                    {isError && <div className="px-3 py-2 text-xs text-destructive">Unable to load item master. Please retry.</div>}
+                    {!isLoading && !isError && items.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">No results</div>}
+                    {items.map(item => (
                         <DropdownMenuItem
                             key={item.id}
                             className="items-start whitespace-normal px-3 py-2"

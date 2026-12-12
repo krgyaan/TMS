@@ -3,15 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWoDetailsHistory } from "@/hooks/api/useWoDetails";
 import type { WoDetailsHistoryEntry } from "@/modules/operations/types/wo.types";
-import {
-    CheckCircle2,
-    Clock,
-    FilePlus2,
-    RotateCcw,
-    Save,
-    Send,
-    SkipForward,
-} from "lucide-react";
+import { CheckCircle2, Clock, FilePlus2, RotateCcw, Save, Send, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
 
 const PAGE_LABELS: Record<number, string> = {
@@ -68,13 +60,7 @@ function pageLabel(entry: WoDetailsHistoryEntry) {
     return PAGE_LABELS[entry.pageNo] ?? `Step ${entry.pageNo}`;
 }
 
-export function WoDetailsHistorySection({
-    woDetailId,
-    enabled = true,
-}: {
-    woDetailId: number | null;
-    enabled?: boolean;
-}) {
+export function WoDetailsHistorySection({ woDetailId, enabled = true }: { woDetailId: number | null; enabled?: boolean }) {
     const { data, isLoading, isError } = useWoDetailsHistory(woDetailId, enabled);
 
     return (
@@ -93,27 +79,19 @@ export function WoDetailsHistorySection({
                         <Skeleton className="h-12 w-full" />
                     </div>
                 ) : isError ? (
-                    <p className="text-sm text-muted-foreground">
-                        Failed to load history.
-                    </p>
+                    <p className="text-sm text-muted-foreground">Failed to load history.</p>
                 ) : !data || data.length === 0 ? (
-                    <p className="text-sm text-muted-foreground italic">
-                        No history yet.
-                    </p>
+                    <p className="text-sm text-muted-foreground italic">No history yet.</p>
                 ) : (
                     <ol className="space-y-4">
                         {data.map((entry, index) => (
                             <li key={entry.id} className="relative flex gap-3">
-                                {index < data.length - 1 && (
-                                    <span className="absolute left-[11px] top-6 h-[calc(100%-8px)] w-px bg-border" />
-                                )}
+                                {index < data.length - 1 && <span className="absolute left-[11px] top-6 h-[calc(100%-8px)] w-px bg-border" />}
                                 <span className="relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground">
                                     {ACTION_ICONS[entry.action] ?? <Clock className="h-3.5 w-3.5" />}
                                 </span>
                                 <div className="min-w-0 flex-1 space-y-1">
-                                    <p className="text-sm font-medium leading-tight">
-                                        {actionLabel(entry)}
-                                    </p>
+                                    <p className="text-sm font-medium leading-tight">{actionLabel(entry)}</p>
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                         {pageLabel(entry) && (
                                             <>
@@ -123,11 +101,7 @@ export function WoDetailsHistorySection({
                                         )}
                                         <span>{formatTimestamp(entry.createdAt)}</span>
                                     </div>
-                                    {entry.remarks && (
-                                        <p className="text-xs text-muted-foreground italic">
-                                            {entry.remarks}
-                                        </p>
-                                    )}
+                                    {entry.remarks && <p className="text-xs text-muted-foreground italic">{entry.remarks}</p>}
                                     {entry.statusAfter && (
                                         <Badge variant="outline" className="text-[10px] font-normal">
                                             {entry.statusAfter}

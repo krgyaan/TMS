@@ -1,15 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-    Briefcase,
-    CheckCircle2,
-    Clock,
-    Edit3,
-    FileText,
-    Search,
-    ShieldCheck,
-    XCircle,
-} from "lucide-react";
+import { Briefcase, CheckCircle2, Clock, Edit3, FileText, Search, ShieldCheck, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +16,11 @@ type StatusFilter = "all" | "pending_tl" | "edit_requested" | "pending_accounts"
 
 function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
     if (finalApproved === true) {
-        return <Badge variant="default" className="gap-1"><CheckCircle2 className="h-3 w-3" /> Approved</Badge>;
+        return (
+            <Badge variant="default" className="gap-1">
+                <CheckCircle2 className="h-3 w-3" /> Approved
+            </Badge>
+        );
     }
     if (finalApproved === false) {
         return (
@@ -136,23 +131,11 @@ const OrderApprovalsFeedPage: React.FC = () => {
 
                         {/* PO vs WO Switcher */}
                         <div className="grid grid-cols-2 gap-2 sm:w-72">
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant={activeTab === "po" ? "default" : "outline"}
-                                onClick={() => setActiveTab("po")}
-                                className="gap-1.5"
-                            >
+                            <Button type="button" size="sm" variant={activeTab === "po" ? "default" : "outline"} onClick={() => setActiveTab("po")} className="gap-1.5">
                                 <FileText className="h-4 w-4" />
                                 Purchase Orders ({poRows.length})
                             </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant={activeTab === "wo" ? "default" : "outline"}
-                                onClick={() => setActiveTab("wo")}
-                                className="gap-1.5"
-                            >
+                            <Button type="button" size="sm" variant={activeTab === "wo" ? "default" : "outline"} onClick={() => setActiveTab("wo")} className="gap-1.5">
                                 <Briefcase className="h-4 w-4" />
                                 Work Orders ({vwoRows.length})
                             </Button>
@@ -223,9 +206,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                             <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-mono text-sm font-semibold text-foreground sm:text-base">
-                                            {item.number}
-                                        </span>
+                                        <span className="font-mono text-sm font-semibold text-foreground sm:text-base">{item.number}</span>
                                         {getTlBadge(item.tlStatus, item.approved)}
                                     </div>
                                     <p className="text-xs text-muted-foreground sm:text-sm">
@@ -247,9 +228,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                                 <div className="flex flex-row items-center justify-between gap-3 border-t pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                                     <div className="text-left sm:text-right">
                                         <span className="text-[11px] text-muted-foreground">Grand Total</span>
-                                        <p className="text-sm font-bold text-foreground sm:text-base">
-                                            {formatINR(item.grandTotal)}
-                                        </p>
+                                        <p className="text-sm font-bold text-foreground sm:text-base">{formatINR(item.grandTotal)}</p>
                                     </div>
                                     <Button
                                         type="button"

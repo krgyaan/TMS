@@ -1,11 +1,11 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import RAResultFormPage from './components/RAResultFormPage';
-import { useReverseAuction } from '@/hooks/api/useReverseAuctions';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { paths } from '@/app/routes/paths';
+import { useParams, useNavigate } from "react-router-dom";
+import RAResultFormPage from "./components/RAResultFormPage";
+import { useReverseAuction } from "@/hooks/api/useReverseAuctions";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { paths } from "@/app/routes/paths";
 
 export default function RaUploadResultPage() {
     const { raId } = useParams<{ raId: string }>();
@@ -21,12 +21,7 @@ export default function RaUploadResultPage() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
                     RA not found or failed to load.
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="ml-4"
-                        onClick={() => navigate(paths.tendering.ras)}
-                    >
+                    <Button variant="outline" size="sm" className="ml-4" onClick={() => navigate(paths.tendering.ras)}>
                         Back to List
                     </Button>
                 </AlertDescription>

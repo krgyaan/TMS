@@ -13,40 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { DateInput } from "@/components/form/DateInput";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { NumberInput } from "@/components/form/NumberInput";
-import {
-    SelectField,
-    type SelectOption,
-} from "@/components/form/SelectField";
-import {
-    JD_STATUSES,
-    SALARY_PERIODS,
-    VACANCY_STATUSES,
-} from "../constants";
-import type {
-    Candidate,
-    CandidateStageBucket,
-    JDStatus,
-    SalaryPeriod,
-    Vacancy,
-    VacancyStatus,
-} from "../types";
+import { SelectField, type SelectOption } from "@/components/form/SelectField";
+import { JD_STATUSES, SALARY_PERIODS, VACANCY_STATUSES } from "../constants";
+import type { Candidate, CandidateStageBucket, JDStatus, SalaryPeriod, Vacancy, VacancyStatus } from "../types";
 import type { useRecruitmentMutations } from "../useRecruitment";
-import {
-    buildOpenPositionsSet,
-    getVacancySeatSummary,
-    isPositionUniqueAmongOpenRoles,
-    todayIsoDate,
-} from "../utils";
+import { buildOpenPositionsSet, getVacancySeatSummary, isPositionUniqueAmongOpenRoles, todayIsoDate } from "../utils";
 import { SideDrawerForm } from "./SideDrawerForm";
 import { StatusPill } from "./StatusPill";
 
-const ON_HOLD_STAGE_BUCKETS = new Set<CandidateStageBucket>([
-    "HR Shortlisted",
-    "With Team Leader",
-    "With Director",
-    "Selected",
-    "Offered",
-]);
+const ON_HOLD_STAGE_BUCKETS = new Set<CandidateStageBucket>(["HR Shortlisted", "With Team Leader", "With Director", "Selected", "Offered"]);
 
 export type VacancyDrawerState =
     | { type: "closed" }
@@ -72,10 +47,7 @@ const VacancyFormSchema = z.object({
     functionName: z.string().min(1, { message: "Function is required" }),
     location: z.string().optional(),
     startDate: z.string().min(1, { message: "Start Date is required" }),
-    totalVacancies: z.coerce
-        .number()
-        .int({ message: "Must be a whole number" })
-        .min(1, { message: "Must be at least 1" }),
+    totalVacancies: z.coerce.number().int({ message: "Must be a whole number" }).min(1, { message: "Must be at least 1" }),
     reportingTo: z.string().min(1, { message: "Reporting To is required" }),
     salaryMin: z.number().nullable().optional(),
     salaryMax: z.number().nullable().optional(),
@@ -158,30 +130,12 @@ export function VacancyDrawerForms({
     const watchedNewStatus = changeStatusForm.watch("newStatus");
 
     // SelectOption arrays for SelectField / Combobox (TenderForm reference pattern)
-    const functionSelectOptions = useMemo<SelectOption[]>(
-        () => functionOptions.map(fn => ({ id: fn, name: fn })),
-        [functionOptions]
-    );
-    const employeeSelectOptions = useMemo<SelectOption[]>(
-        () => employeeOptions.map(emp => ({ id: emp, name: emp })),
-        [employeeOptions]
-    );
-    const hrSelectOptions = useMemo<SelectOption[]>(
-        () => hrOptions.map(hr => ({ id: hr, name: hr })),
-        [hrOptions]
-    );
-    const salaryPeriodOptions = useMemo<SelectOption[]>(
-        () => SALARY_PERIODS.map(p => ({ id: p, name: p })),
-        []
-    );
-    const vacancyStatusOptions = useMemo<SelectOption[]>(
-        () => VACANCY_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
-    const jdStatusOptions = useMemo<SelectOption[]>(
-        () => JD_STATUSES.map(s => ({ id: s, name: s })),
-        []
-    );
+    const functionSelectOptions = useMemo<SelectOption[]>(() => functionOptions.map(fn => ({ id: fn, name: fn })), [functionOptions]);
+    const employeeSelectOptions = useMemo<SelectOption[]>(() => employeeOptions.map(emp => ({ id: emp, name: emp })), [employeeOptions]);
+    const hrSelectOptions = useMemo<SelectOption[]>(() => hrOptions.map(hr => ({ id: hr, name: hr })), [hrOptions]);
+    const salaryPeriodOptions = useMemo<SelectOption[]>(() => SALARY_PERIODS.map(p => ({ id: p, name: p })), []);
+    const vacancyStatusOptions = useMemo<SelectOption[]>(() => VACANCY_STATUSES.map(s => ({ id: s, name: s })), []);
+    const jdStatusOptions = useMemo<SelectOption[]>(() => JD_STATUSES.map(s => ({ id: s, name: s })), []);
 
     useEffect(() => {
         setFormError(null);
@@ -227,13 +181,7 @@ export function VacancyDrawerForms({
         } else if (drawer.type === "change-status") {
             const v = drawer.vacancy;
             const seatInfo = getVacancySeatSummary(v, candidates);
-            const defaultTarget: VacancyStatus =
-                drawer.presetNewStatus ||
-                (v.status === "Active"
-                    ? seatInfo.openSeats === 0
-                        ? "Filled"
-                        : "On Hold"
-                    : "Active");
+            const defaultTarget: VacancyStatus = drawer.presetNewStatus || (v.status === "Active" ? (seatInfo.openSeats === 0 ? "Filled" : "On Hold") : "Active");
             changeStatusForm.reset({
                 newStatus: defaultTarget,
                 effectiveDate: todayIsoDate(),
@@ -245,24 +193,11 @@ export function VacancyDrawerForms({
                 assignedHr: drawer.vacancy.assignedHr || hrOptions[0] || "",
             });
         }
-    }, [
-        drawer,
-        functionOptions,
-        employeeOptions,
-        hrOptions,
-        candidates,
-        vacancyForm,
-        changeStatusForm,
-        assignHrForm,
-    ]);
+    }, [drawer, functionOptions, employeeOptions, hrOptions, candidates, vacancyForm, changeStatusForm, assignHrForm]);
 
-    const editingVacancy =
-        drawer.type === "edit-vacancy" ? drawer.vacancy : undefined;
+    const editingVacancy = drawer.type === "edit-vacancy" ? drawer.vacancy : undefined;
 
-    const openPositionsSet = useMemo(
-        () => buildOpenPositionsSet(vacancies, editingVacancy?.id),
-        [vacancies, editingVacancy?.id]
-    );
+    const openPositionsSet = useMemo(() => buildOpenPositionsSet(vacancies, editingVacancy?.id), [vacancies, editingVacancy?.id]);
 
     const changeStatusSeatInfo = useMemo(() => {
         if (drawer.type !== "change-status") {
@@ -275,12 +210,7 @@ export function VacancyDrawerForms({
     const shortlistedForOnHoldVacancy = useMemo(() => {
         if (drawer.type !== "change-status") return [];
         const vacId = drawer.vacancy.id;
-        return candidates.filter(
-            c =>
-                c.vacancyId === vacId &&
-                !c.isClosed &&
-                ON_HOLD_STAGE_BUCKETS.has(c.stageBucket)
-        );
+        return candidates.filter(c => c.vacancyId === vacId && !c.isClosed && ON_HOLD_STAGE_BUCKETS.has(c.stageBucket));
     }, [drawer, candidates]);
 
     const handleAddCustomFunction = async () => {
@@ -297,25 +227,13 @@ export function VacancyDrawerForms({
 
         const trimmedPos = values.position.trim();
         if (!isPositionUniqueAmongOpenRoles(trimmedPos, openPositionsSet)) {
-            setFormError(
-                `An open vacancy for "${trimmedPos}" already exists. Position must be unique among open roles.`
-            );
+            setFormError(`An open vacancy for "${trimmedPos}" already exists. Position must be unique among open roles.`);
             return;
         }
 
-        const minNum =
-            values.salaryMin !== null && values.salaryMin !== undefined
-                ? Number(values.salaryMin)
-                : null;
-        const maxNum =
-            values.salaryMax !== null && values.salaryMax !== undefined
-                ? Number(values.salaryMax)
-                : null;
-        if (
-            minNum !== null &&
-            maxNum !== null &&
-            (Number.isNaN(minNum) || Number.isNaN(maxNum) || maxNum < minNum)
-        ) {
+        const minNum = values.salaryMin !== null && values.salaryMin !== undefined ? Number(values.salaryMin) : null;
+        const maxNum = values.salaryMax !== null && values.salaryMax !== undefined ? Number(values.salaryMax) : null;
+        if (minNum !== null && maxNum !== null && (Number.isNaN(minNum) || Number.isNaN(maxNum) || maxNum < minNum)) {
             setFormError("Salary Range Maximum must be greater than or equal to Minimum.");
             return;
         }
@@ -334,9 +252,7 @@ export function VacancyDrawerForms({
             jdStatus: values.jdStatus as JDStatus,
             jdFileName,
             assignedHr: values.assignedHr?.trim() ? values.assignedHr.trim() : null,
-            initialRemarks: values.initialRemarks?.trim()
-                ? values.initialRemarks.trim()
-                : null,
+            initialRemarks: values.initialRemarks?.trim() ? values.initialRemarks.trim() : null,
         };
 
         try {
@@ -358,14 +274,8 @@ export function VacancyDrawerForms({
         if (drawer.type !== "change-status") return;
         setFormError(null);
 
-        if (
-            values.newStatus === "Filled" &&
-            changeStatusSeatInfo.openSeats > 0 &&
-            (!values.overrideFilledReason || !values.overrideFilledReason.trim())
-        ) {
-            setFormError(
-                `This vacancy still has ${changeStatusSeatInfo.openSeats} open seat(s). Please provide an override reason to mark it Filled.`
-            );
+        if (values.newStatus === "Filled" && changeStatusSeatInfo.openSeats > 0 && (!values.overrideFilledReason || !values.overrideFilledReason.trim())) {
+            setFormError(`This vacancy still has ${changeStatusSeatInfo.openSeats} open seat(s). Please provide an override reason to mark it Filled.`);
             return;
         }
 
@@ -398,11 +308,7 @@ export function VacancyDrawerForms({
             <SideDrawerForm
                 open={drawer.type === "add-vacancy" || drawer.type === "edit-vacancy"}
                 onOpenChange={open => !open && onClose()}
-                title={
-                    editingVacancy
-                        ? `Edit Vacancy (${editingVacancy.vacancyCode})`
-                        : "Add New Vacancy"
-                }
+                title={editingVacancy ? `Edit Vacancy (${editingVacancy.vacancyCode})` : "Add New Vacancy"}
                 description="Create or update a job requisition. Active vacancies with a Finalized JD appear in the Candidate Role dropdown."
                 size="lg"
                 footer={
@@ -410,25 +316,14 @@ export function VacancyDrawerForms({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-vacancy-form"
-                            disabled={
-                                mutations.createVacancy.isPending ||
-                                mutations.updateVacancy.isPending
-                            }
-                        >
+                        <Button type="submit" form="rec-vacancy-form" disabled={mutations.createVacancy.isPending || mutations.updateVacancy.isPending}>
                             {editingVacancy ? "Save Vacancy Changes" : "Create Vacancy"}
                         </Button>
                     </div>
                 }
             >
                 <Form {...vacancyForm}>
-                    <form
-                        id="rec-vacancy-form"
-                        onSubmit={vacancyForm.handleSubmit(handleSaveVacancy)}
-                        className="space-y-4"
-                    >
+                    <form id="rec-vacancy-form" onSubmit={vacancyForm.handleSubmit(handleSaveVacancy)} className="space-y-4">
                         {formError && (
                             <Alert variant="destructive">
                                 <AlertDescription>{formError}</AlertDescription>
@@ -441,12 +336,7 @@ export function VacancyDrawerForms({
                             label="Position *"
                             description="Exact title; must be unique among open roles."
                         >
-                            {field => (
-                                <Input
-                                    placeholder="e.g. Site Technician"
-                                    {...field}
-                                />
-                            )}
+                            {field => <Input placeholder="e.g. Site Technician" {...field} />}
                         </FieldWrapper>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
@@ -473,18 +363,11 @@ export function VacancyDrawerForms({
                                     <div className="flex items-center gap-1.5">
                                         <Input
                                             value={customFunctionInput}
-                                            onChange={e =>
-                                                setCustomFunctionInput(e.target.value)
-                                            }
+                                            onChange={e => setCustomFunctionInput(e.target.value)}
                                             placeholder="New function name..."
                                             className="h-8 text-xs"
                                         />
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="secondary"
-                                            onClick={handleAddCustomFunction}
-                                        >
+                                        <Button type="button" size="sm" variant="secondary" onClick={handleAddCustomFunction}>
                                             Add
                                         </Button>
                                     </div>
@@ -492,50 +375,19 @@ export function VacancyDrawerForms({
                             </div>
 
                             {/* Location — Manual Text Input (Requirement 3) */}
-                            <FieldWrapper<VacancyFormValues, "location">
-                                control={vacancyForm.control}
-                                name="location"
-                                label="Location (Optional)"
-                            >
-                                {field => (
-                                    <Input
-                                        placeholder="Enter location manually (e.g. Mumbai HO)"
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<VacancyFormValues, "location"> control={vacancyForm.control} name="location" label="Location (Optional)">
+                                {field => <Input placeholder="Enter location manually (e.g. Mumbai HO)" value={field.value ?? ""} onChange={field.onChange} />}
                             </FieldWrapper>
                         </div>
 
                         {/* Start Date & Total Vacancies (Requirement 2: Remaining Vacancies removed) */}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
-                            <FieldWrapper<VacancyFormValues, "startDate">
-                                control={vacancyForm.control}
-                                name="startDate"
-                                label="Start Date *"
-                            >
-                                {field => (
-                                    <DateInput
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<VacancyFormValues, "startDate"> control={vacancyForm.control} name="startDate" label="Start Date *">
+                                {field => <DateInput value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
 
-                            <FieldWrapper<VacancyFormValues, "totalVacancies">
-                                control={vacancyForm.control}
-                                name="totalVacancies"
-                                label="Total Vacancies *"
-                            >
-                                {field => (
-                                    <NumberInput
-                                        step={1}
-                                        min={1}
-                                        placeholder="1"
-                                        value={field.value}
-                                        onChange={v => field.onChange(v ?? 1)}
-                                    />
-                                )}
+                            <FieldWrapper<VacancyFormValues, "totalVacancies"> control={vacancyForm.control} name="totalVacancies" label="Total Vacancies *">
+                                {field => <NumberInput step={1} min={1} placeholder="1" value={field.value} onChange={v => field.onChange(v ?? 1)} />}
                             </FieldWrapper>
                         </div>
 
@@ -560,38 +412,14 @@ export function VacancyDrawerForms({
                         </div>
 
                         <div className="rounded-md border bg-muted/20 p-3 space-y-3">
-                            <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                Salary Range (Optional · Max &gt;= Min)
-                            </Label>
+                            <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Salary Range (Optional · Max &gt;= Min)</Label>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 items-start">
-                                <FieldWrapper<VacancyFormValues, "salaryMin">
-                                    control={vacancyForm.control}
-                                    name="salaryMin"
-                                    label="Min Salary (₹)"
-                                >
-                                    {field => (
-                                        <NumberInput
-                                            step={1000}
-                                            placeholder="[AMOUNT]"
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<VacancyFormValues, "salaryMin"> control={vacancyForm.control} name="salaryMin" label="Min Salary (₹)">
+                                    {field => <NumberInput step={1000} placeholder="[AMOUNT]" value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
-                                <FieldWrapper<VacancyFormValues, "salaryMax">
-                                    control={vacancyForm.control}
-                                    name="salaryMax"
-                                    label="Max Salary (₹)"
-                                >
-                                    {field => (
-                                        <NumberInput
-                                            step={1000}
-                                            placeholder="[AMOUNT]"
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<VacancyFormValues, "salaryMax"> control={vacancyForm.control} name="salaryMax" label="Max Salary (₹)">
+                                    {field => <NumberInput step={1000} placeholder="[AMOUNT]" value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
 
                                 <SelectField<VacancyFormValues, "salaryPeriod">
@@ -638,26 +466,14 @@ export function VacancyDrawerForms({
                             />
                             {jdFileName && (
                                 <p className="text-xs text-muted-foreground">
-                                    Current JD File:{" "}
-                                    <strong className="font-mono">{jdFileName}</strong>
+                                    Current JD File: <strong className="font-mono">{jdFileName}</strong>
                                 </p>
                             )}
                         </div>
 
                         {!editingVacancy && (
-                            <FieldWrapper<VacancyFormValues, "initialRemarks">
-                                control={vacancyForm.control}
-                                name="initialRemarks"
-                                label="Initial Remarks"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={3}
-                                        placeholder="Becomes the first activity log line..."
-                                        value={field.value ?? ""}
-                                        onChange={field.onChange}
-                                    />
-                                )}
+                            <FieldWrapper<VacancyFormValues, "initialRemarks"> control={vacancyForm.control} name="initialRemarks" label="Initial Remarks">
+                                {field => <Textarea rows={3} placeholder="Becomes the first activity log line..." value={field.value ?? ""} onChange={field.onChange} />}
                             </FieldWrapper>
                         )}
                     </form>
@@ -669,22 +485,14 @@ export function VacancyDrawerForms({
                 open={drawer.type === "change-status"}
                 onOpenChange={open => !open && onClose()}
                 title="Change Vacancy Status"
-                description={
-                    drawer.type === "change-status"
-                        ? `${drawer.vacancy.vacancyCode} — ${drawer.vacancy.position}`
-                        : ""
-                }
+                description={drawer.type === "change-status" ? `${drawer.vacancy.vacancyCode} — ${drawer.vacancy.position}` : ""}
                 size="md"
                 footer={
                     <div className="flex w-full items-center justify-end gap-2">
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-change-status-form"
-                            disabled={mutations.changeVacancyStatus.isPending}
-                        >
+                        <Button type="submit" form="rec-change-status-form" disabled={mutations.changeVacancyStatus.isPending}>
                             Update Vacancy Status
                         </Button>
                     </div>
@@ -692,11 +500,7 @@ export function VacancyDrawerForms({
             >
                 {drawer.type === "change-status" && (
                     <Form {...changeStatusForm}>
-                        <form
-                            id="rec-change-status-form"
-                            onSubmit={changeStatusForm.handleSubmit(handleSaveStatusChange)}
-                            className="space-y-4"
-                        >
+                        <form id="rec-change-status-form" onSubmit={changeStatusForm.handleSubmit(handleSaveStatusChange)} className="space-y-4">
                             {formError && (
                                 <Alert variant="destructive">
                                     <AlertDescription>{formError}</AlertDescription>
@@ -705,29 +509,21 @@ export function VacancyDrawerForms({
 
                             <div className="grid grid-cols-3 gap-3 rounded-md border bg-muted/20 p-3 text-sm">
                                 <div>
-                                    <div className="text-xs text-muted-foreground">
-                                        Vacancy (Auto)
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Vacancy (Auto)</div>
                                     <div className="font-semibold">
-                                        {drawer.vacancy.vacancyCode} ·{" "}
-                                        {drawer.vacancy.position}
+                                        {drawer.vacancy.vacancyCode} · {drawer.vacancy.position}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-muted-foreground">
-                                        Current Status (Auto)
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Current Status (Auto)</div>
                                     <div className="mt-0.5">
                                         <StatusPill status={drawer.vacancy.status} />
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-muted-foreground">
-                                        Seats (Filled / Total)
-                                    </div>
+                                    <div className="text-xs text-muted-foreground">Seats (Filled / Total)</div>
                                     <div className="font-medium tabular-nums">
-                                        {changeStatusSeatInfo.filledSeats} /{" "}
-                                        {changeStatusSeatInfo.totalSeats}
+                                        {changeStatusSeatInfo.filledSeats} / {changeStatusSeatInfo.totalSeats}
                                     </div>
                                 </div>
                             </div>
@@ -742,83 +538,41 @@ export function VacancyDrawerForms({
                                     valueType="string"
                                 />
 
-                                <FieldWrapper<ChangeStatusFormValues, "effectiveDate">
-                                    control={changeStatusForm.control}
-                                    name="effectiveDate"
-                                    label="Effective Date *"
-                                >
-                                    {field => (
-                                        <DateInput
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                        />
-                                    )}
+                                <FieldWrapper<ChangeStatusFormValues, "effectiveDate"> control={changeStatusForm.control} name="effectiveDate" label="Effective Date *">
+                                    {field => <DateInput value={field.value} onChange={field.onChange} />}
                                 </FieldWrapper>
                             </div>
 
-                            <FieldWrapper<ChangeStatusFormValues, "reason">
-                                control={changeStatusForm.control}
-                                name="reason"
-                                label="Reason *"
-                            >
-                                {field => (
-                                    <Textarea
-                                        rows={3}
-                                        placeholder="Provide reason for status change..."
-                                        {...field}
-                                    />
-                                )}
+                            <FieldWrapper<ChangeStatusFormValues, "reason"> control={changeStatusForm.control} name="reason" label="Reason *">
+                                {field => <Textarea rows={3} placeholder="Provide reason for status change..." {...field} />}
                             </FieldWrapper>
 
                             {watchedNewStatus === "On Hold" && (
                                 <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-                                    <div className="text-xs font-semibold text-foreground">
-                                        On Hold Behaviour:
-                                    </div>
+                                    <div className="text-xs font-semibold text-foreground">On Hold Behaviour:</div>
                                     <p className="text-xs text-muted-foreground">
-                                        This vacancy will be hidden from the candidate Role
-                                        dropdown and referral list while existing pipeline
-                                        candidates stay visible.
+                                        This vacancy will be hidden from the candidate Role dropdown and referral list while existing pipeline candidates stay visible.
                                     </p>
                                     <Separator />
-                                    <div className="text-xs font-medium">
-                                        Shortlisted Candidates to Be Messaged (
-                                        {shortlistedForOnHoldVacancy.length}):
-                                    </div>
+                                    <div className="text-xs font-medium">Shortlisted Candidates to Be Messaged ({shortlistedForOnHoldVacancy.length}):</div>
                                     {shortlistedForOnHoldVacancy.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground">
-                                            No shortlisted candidates currently in pipeline for
-                                            this role.
-                                        </p>
+                                        <p className="text-xs text-muted-foreground">No shortlisted candidates currently in pipeline for this role.</p>
                                     ) : (
                                         <ul className="divide-y rounded border bg-background text-xs">
                                             {shortlistedForOnHoldVacancy.map(c => (
-                                                <li
-                                                    key={c.id}
-                                                    className="flex items-center justify-between px-2.5 py-2"
-                                                >
+                                                <li key={c.id} className="flex items-center justify-between px-2.5 py-2">
                                                     <div>
-                                                        <span className="font-mono font-semibold">
-                                                            {c.candidateCode}
-                                                        </span>{" "}
-                                                        · {c.candidateName} ({c.contactNo})
+                                                        <span className="font-mono font-semibold">{c.candidateCode}</span> · {c.candidateName} ({c.contactNo})
                                                     </div>
                                                     <div className="flex items-center gap-2">
-                                                        <StatusPill
-                                                            status={c.currentStatus}
-                                                        />
+                                                        <StatusPill status={c.currentStatus} />
                                                         {onSendHoldWhatsApp && (
                                                             <Button
                                                                 type="button"
                                                                 size="sm"
                                                                 variant="outline"
                                                                 className="h-6 px-2 text-xs"
-                                                                onClick={() =>
-                                                                    onSendHoldWhatsApp(
-                                                                        c,
-                                                                        drawer.vacancy
-                                                                    )
-                                                                }
+                                                                onClick={() => onSendHoldWhatsApp(c, drawer.vacancy)}
                                                             >
                                                                 Message
                                                             </Button>
@@ -831,38 +585,32 @@ export function VacancyDrawerForms({
                                 </div>
                             )}
 
-                            {watchedNewStatus === "Filled" &&
-                                changeStatusSeatInfo.openSeats > 0 && (
-                                    <div className="rounded-md border border-destructive/50 bg-destructive/5 p-3 space-y-2">
-                                        <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
-                                            <AlertTriangle className="h-4 w-4" />
-                                            {changeStatusSeatInfo.openSeats} Unfilled Seat(s)
-                                            — Override Reason Required
-                                        </div>
-                                        <FieldWrapper<
-                                            ChangeStatusFormValues,
-                                            "overrideFilledReason"
-                                        >
-                                            control={changeStatusForm.control}
-                                            name="overrideFilledReason"
-                                            label="Override Reason *"
-                                        >
-                                            {field => (
-                                                <Textarea
-                                                    rows={2}
-                                                    placeholder="Explain why the vacancy is being marked Filled with open seats..."
-                                                    value={field.value ?? ""}
-                                                    onChange={field.onChange}
-                                                />
-                                            )}
-                                        </FieldWrapper>
+                            {watchedNewStatus === "Filled" && changeStatusSeatInfo.openSeats > 0 && (
+                                <div className="rounded-md border border-destructive/50 bg-destructive/5 p-3 space-y-2">
+                                    <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        {changeStatusSeatInfo.openSeats} Unfilled Seat(s) — Override Reason Required
                                     </div>
-                                )}
+                                    <FieldWrapper<ChangeStatusFormValues, "overrideFilledReason">
+                                        control={changeStatusForm.control}
+                                        name="overrideFilledReason"
+                                        label="Override Reason *"
+                                    >
+                                        {field => (
+                                            <Textarea
+                                                rows={2}
+                                                placeholder="Explain why the vacancy is being marked Filled with open seats..."
+                                                value={field.value ?? ""}
+                                                onChange={field.onChange}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                </div>
+                            )}
 
                             {watchedNewStatus === "Filled" && (
                                 <p className="text-xs text-muted-foreground">
-                                    Marking this vacancy <strong>Filled</strong> moves the role
-                                    and its candidates to the <strong>Filled Archive</strong>.
+                                    Marking this vacancy <strong>Filled</strong> moves the role and its candidates to the <strong>Filled Archive</strong>.
                                 </p>
                             )}
                         </form>
@@ -875,22 +623,14 @@ export function VacancyDrawerForms({
                 open={drawer.type === "assign-hr"}
                 onOpenChange={open => !open && onClose()}
                 title="Assign HR Owner"
-                description={
-                    drawer.type === "assign-hr"
-                        ? `${drawer.vacancy.vacancyCode} — ${drawer.vacancy.position}`
-                        : ""
-                }
+                description={drawer.type === "assign-hr" ? `${drawer.vacancy.vacancyCode} — ${drawer.vacancy.position}` : ""}
                 size="md"
                 footer={
                     <div className="flex w-full items-center justify-end gap-2">
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            form="rec-assign-hr-form"
-                            disabled={mutations.assignVacancyHr.isPending}
-                        >
+                        <Button type="submit" form="rec-assign-hr-form" disabled={mutations.assignVacancyHr.isPending}>
                             Save Assigned HR
                         </Button>
                     </div>
@@ -898,11 +638,7 @@ export function VacancyDrawerForms({
             >
                 {drawer.type === "assign-hr" && (
                     <Form {...assignHrForm}>
-                        <form
-                            id="rec-assign-hr-form"
-                            onSubmit={assignHrForm.handleSubmit(handleSaveAssignHr)}
-                            className="space-y-4"
-                        >
+                        <form id="rec-assign-hr-form" onSubmit={assignHrForm.handleSubmit(handleSaveAssignHr)} className="space-y-4">
                             <SelectField<AssignHrFormValues, "assignedHr">
                                 control={assignHrForm.control}
                                 name="assignedHr"
@@ -915,7 +651,6 @@ export function VacancyDrawerForms({
                     </Form>
                 )}
             </SideDrawerForm>
-
         </>
     );
 }

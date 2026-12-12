@@ -1,36 +1,29 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fdrsService } from '@/services/api/fdrs.service';
-import type {
-    FdrDashboardRow,
-    FdrDashboardCounts,
-    FdrDashboardFilters,
-} from '@/modules/bi-dashboard/fdr/helpers/fdr.types';
-import type { PaginatedResult } from '@/types/api.types';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fdrsService } from "@/services/api/fdrs.service";
+import type { FdrDashboardRow, FdrDashboardCounts, FdrDashboardFilters } from "@/modules/bi-dashboard/fdr/helpers/fdr.types";
+import type { PaginatedResult } from "@/types/api.types";
 
 export const fdrsKey = {
-    all: ['fdrs'] as const,
-    lists: () => [...fdrsKey.all, 'list'] as const,
+    all: ["fdrs"] as const,
+    lists: () => [...fdrsKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...fdrsKey.lists(), { filters }] as const,
-    details: () => [...fdrsKey.all, 'detail'] as const,
+    details: () => [...fdrsKey.all, "detail"] as const,
     detail: (id: number) => [...fdrsKey.details(), id] as const,
-    counts: () => [...fdrsKey.all, 'counts'] as const,
-    actionForm: (id: number) => [...fdrsKey.all, 'action-form', id] as const,
-    followup: (id: number) => [...fdrsKey.all, 'followup', id] as const,
-    mailPreview: (id: number, stage: number, files: Record<string, string[]>) =>
-        [...fdrsKey.all, 'mail-preview', id, stage, files] as const,
+    counts: () => [...fdrsKey.all, "counts"] as const,
+    actionForm: (id: number) => [...fdrsKey.all, "action-form", id] as const,
+    followup: (id: number) => [...fdrsKey.all, "followup", id] as const,
+    mailPreview: (id: number, stage: number, files: Record<string, string[]>) => [...fdrsKey.all, "mail-preview", id, stage, files] as const,
 };
 
-export const useFdrDashboard = (
-    filters?: FdrDashboardFilters
-) => {
+export const useFdrDashboard = (filters?: FdrDashboardFilters) => {
     const params: FdrDashboardFilters = {
         ...filters,
     };
 
-    const queryKeyFilters = { 
-        tab: filters?.tab, 
-        page: filters?.page, 
-        limit: filters?.limit, 
+    const queryKeyFilters = {
+        tab: filters?.tab,
+        page: filters?.page,
+        limit: filters?.limit,
         search: filters?.search,
         sortBy: filters?.sortBy,
         sortOrder: filters?.sortOrder,
@@ -43,8 +36,8 @@ export const useFdrDashboard = (
             const result = await fdrsService.getAll(params);
             return result;
         },
-        placeholderData: (previousData) => {
-            if (previousData && typeof previousData === 'object' && 'data' in previousData && 'meta' in previousData) {
+        placeholderData: previousData => {
+            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
                 return previousData;
             }
             return undefined;
@@ -101,11 +94,7 @@ export const useFDRFollowupData = (id: number) => {
     });
 };
 
-export const useFdrMailPreview = (
-    id: number,
-    stage: number,
-    files: Record<string, string[]>,
-) => {
+export const useFdrMailPreview = (id: number, stage: number, files: Record<string, string[]>) => {
     return useQuery({
         queryKey: fdrsKey.mailPreview(id, stage, files),
         queryFn: async () => {
@@ -124,8 +113,7 @@ export const useUpdateFdrAction = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: any }) =>
-            fdrsService.updateAction(id, data),
+        mutationFn: ({ id, data }: { id: number; data: any }) => fdrsService.updateAction(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: fdrsKey.all });
             queryClient.invalidateQueries({ queryKey: fdrsKey.counts() });

@@ -80,9 +80,7 @@ export function buildJournalEntries(snapshot: VoucherSnapshot): JournalEntry[] {
         ledger: decodeTallyText(line.ledger.trim()),
         side: "debit",
         amountPaise: line.amountPaise,
-        costCentres: line.costCentre
-            ? [{ name: decodeTallyText(line.costCentre?.trim()), amountPaise: line.amountPaise }]
-            : [],
+        costCentres: line.costCentre ? [{ name: decodeTallyText(line.costCentre?.trim()), amountPaise: line.amountPaise }] : [],
     }));
 
     if (snapshot.creditLedger === null || snapshot.creditLedger.trim() === "") {

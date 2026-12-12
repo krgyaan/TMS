@@ -1,31 +1,31 @@
-import { Inject, Injectable, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { DRIZZLE } from '@db/database.module';
-import type { DbInstance } from '@db';
-import type { TenderApprovalPayload } from '@/modules/tendering/tender-approval/dto/tender-approval.dto';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { eq, and, asc, desc, sql, or, inArray, isNull, SQL, ne, notInArray } from 'drizzle-orm';
-import { tenderInformation } from '@db/schemas/tendering/tender-info-sheet.schema';
-import { paymentRequests, paymentInstruments } from '@db/schemas/tendering/payment-requests.schema';
-import { users } from '@db/schemas/auth/users.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { items } from '@db/schemas/master/items.schema';
-import { tenderIncompleteFields } from '@db/schemas/tendering/tender-incomplete-fields.schema';
-import { TenderInfosService } from '@/modules/tendering/tenders/tenders.service';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { TenderStatusHistoryService } from '@/modules/tendering/tender-status-history/tender-status-history.service';
-import { EmailService } from '@/modules/email/email.service';
-import { RecipientResolver } from '@/modules/email/recipient.resolver';
-import type { RecipientSource } from '@/modules/email/dto/send-email.dto';
-import { AppLogger } from '@/logger/app-logger.service';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import { TimersService } from '@/modules/timers/timers.service';
-import { TenderInfoSheetsService } from '../info-sheets/info-sheets.service';
-import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { pqrDocuments } from '@db/schemas/shared/pqr.schema';
-import { financeDocuments } from '@db/schemas/shared/finance_docs.schema';
-import { vendorOrganizations } from '@db/schemas/vendors/vendor-organizations.schema';
-import { bidSubmissions } from '@/db/schemas';
+import { Inject, Injectable, BadRequestException, NotFoundException, ConflictException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import type { TenderApprovalPayload } from "@/modules/tendering/tender-approval/dto/tender-approval.dto";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { eq, and, asc, desc, sql, or, inArray, isNull, SQL, ne, notInArray } from "drizzle-orm";
+import { tenderInformation } from "@db/schemas/tendering/tender-info-sheet.schema";
+import { paymentRequests, paymentInstruments } from "@db/schemas/tendering/payment-requests.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { items } from "@db/schemas/master/items.schema";
+import { tenderIncompleteFields } from "@db/schemas/tendering/tender-incomplete-fields.schema";
+import { TenderInfosService } from "@/modules/tendering/tenders/tenders.service";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { TenderStatusHistoryService } from "@/modules/tendering/tender-status-history/tender-status-history.service";
+import { EmailService } from "@/modules/email/email.service";
+import { RecipientResolver } from "@/modules/email/recipient.resolver";
+import type { RecipientSource } from "@/modules/email/dto/send-email.dto";
+import { AppLogger } from "@/logger/app-logger.service";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import { TimersService } from "@/modules/timers/timers.service";
+import { TenderInfoSheetsService } from "../info-sheets/info-sheets.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import { pqrDocuments } from "@db/schemas/shared/pqr.schema";
+import { financeDocuments } from "@db/schemas/shared/finance_docs.schema";
+import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
+import { bidSubmissions } from "@/db/schemas";
 
 export type TenderApprovalFilters = {
     tlStatus?: "0" | "1" | "2" | "3" | number;
@@ -81,7 +81,7 @@ export class TenderApprovalService {
         const roleFilterConditions: any[] = [];
 
         if (user && user.roleId) {
-            if (user.dataScope === 'all') {
+            if (user.dataScope === "all") {
                 // Super User or Admin: Show all, respect teamId filter if provided
                 if (teamId !== undefined && teamId !== null) {
                     roleFilterConditions.push(eq(tenderInfos.team, teamId));
@@ -89,7 +89,7 @@ export class TenderApprovalService {
             } else if (user.canSwitchTeams && teamId !== undefined && teamId !== null) {
                 // Role can switch teams and selected a specific team
                 roleFilterConditions.push(eq(tenderInfos.team, teamId));
-            } else if (user.dataScope === 'team') {
+            } else if (user.dataScope === "team") {
                 // Team-scoped roles: Filter by primary team
                 if (user.teamId) {
                     roleFilterConditions.push(eq(tenderInfos.team, user.teamId));
@@ -142,7 +142,7 @@ export class TenderApprovalService {
     async getDashboardData(
         user?: ValidatedUser,
         teamId?: number,
-        tabKey?: "pending" | "accepted" | "rejected" | "rejected_later" |"tender-dnb",
+        tabKey?: "pending" | "accepted" | "rejected" | "rejected_later" | "tender-dnb",
         filters?: { page?: number; limit?: number; sortBy?: string; sortOrder?: "asc" | "desc"; search?: string }
     ): Promise<PaginatedResult<TenderRow>> {
         const page = filters?.page || 1;
@@ -152,7 +152,7 @@ export class TenderApprovalService {
         const activeTab = tabKey || "pending";
 
         // Validate tab key
-        if (!["pending", "accepted", "rejected", "rejected_later" ,"tender-dnb" ].includes(activeTab)) {
+        if (!["pending", "accepted", "rejected", "rejected_later", "tender-dnb"].includes(activeTab)) {
             throw new BadRequestException(`Invalid tab: ${activeTab}`);
         }
 
@@ -177,21 +177,11 @@ export class TenderApprovalService {
             tabConditions.push(eq(tenderInfos.tlStatus, 1), or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status)));
         } else if (activeTab === "rejected") {
             tabConditions.push(eq(tenderInfos.tlStatus, 2), or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status)));
-        } else if(activeTab === "rejected_later"){
-            tabConditions.push(and(
-                eq(bidSubmissions.status, "Tender Missed"),
-                inArray(bidSubmissions.reasonStatus, [10, 14, 35]) 
-            ))        
-        }
-        else if (activeTab === "tender-dnb") {
+        } else if (activeTab === "rejected_later") {
+            tabConditions.push(and(eq(bidSubmissions.status, "Tender Missed"), inArray(bidSubmissions.reasonStatus, [10, 14, 35])));
+        } else if (activeTab === "tender-dnb") {
             // tabConditions.push(inArray(tenderInfos.status, [8, 34]), inArray(tenderInfos.tlStatus, [1, 2, 3]));
-            tabConditions.push(and(
-                eq(bidSubmissions.status, "Tender Missed"),
-                or(
-                    notInArray(bidSubmissions.reasonStatus,[10, 14, 35]),
-                    isNull(bidSubmissions.reasonStatus)
-                )
-            ));
+            tabConditions.push(and(eq(bidSubmissions.status, "Tender Missed"), or(notInArray(bidSubmissions.reasonStatus, [10, 14, 35]), isNull(bidSubmissions.reasonStatus))));
         }
 
         // Search conditions
@@ -310,45 +300,28 @@ export class TenderApprovalService {
     async getCounts(user?: ValidatedUser, teamId?: number) {
         const roleFilterConditions = this.buildRoleFilterConditions(user, teamId);
 
-        const baseWhere = and(
-            TenderInfosService.getActiveCondition(),
-            ...roleFilterConditions,
-        );
+        const baseWhere = and(TenderInfosService.getActiveCondition(), ...roleFilterConditions);
 
         const notTenderMissed = or(ne(bidSubmissions.status, "Tender Missed"), isNull(bidSubmissions.status));
 
-        const pendingFilter = and(
-            or(eq(tenderInfos.tlStatus, 0), eq(tenderInfos.tlStatus, 3), isNull(tenderInfos.tlStatus)),
-            notTenderMissed,
-        );
+        const pendingFilter = and(or(eq(tenderInfos.tlStatus, 0), eq(tenderInfos.tlStatus, 3), isNull(tenderInfos.tlStatus)), notTenderMissed);
 
-        const acceptedFilter = and(
-            eq(tenderInfos.tlStatus, 1),
-            notTenderMissed,
-        );
+        const acceptedFilter = and(eq(tenderInfos.tlStatus, 1), notTenderMissed);
 
-        const rejectedFilter = and(
-            eq(tenderInfos.tlStatus, 2),
-            notTenderMissed,
-        );
+        const rejectedFilter = and(eq(tenderInfos.tlStatus, 2), notTenderMissed);
 
-        const rejectedLaterFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-            inArray(bidSubmissions.reasonStatus, [10, 14, 35]),
-        );
+        const rejectedLaterFilter = and(eq(bidSubmissions.status, "Tender Missed"), inArray(bidSubmissions.reasonStatus, [10, 14, 35]));
 
-        const dnbFilter = and(
-            eq(bidSubmissions.status, "Tender Missed"),
-            or(notInArray(bidSubmissions.reasonStatus, [10, 15, 35]), isNull(bidSubmissions.reasonStatus)),
-        );
+        const dnbFilter = and(eq(bidSubmissions.status, "Tender Missed"), or(notInArray(bidSubmissions.reasonStatus, [10, 15, 35]), isNull(bidSubmissions.reasonStatus)));
 
-        const [counts] = await this.db.select({
-            pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
-            accepted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${acceptedFilter})`,
-            rejected: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${rejectedFilter})`,
-            rejected_later: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${rejectedLaterFilter})`,
-            'tender-dnb': sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
-        })
+        const [counts] = await this.db
+            .select({
+                pending: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${pendingFilter})`,
+                accepted: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${acceptedFilter})`,
+                rejected: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${rejectedFilter})`,
+                rejected_later: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${rejectedLaterFilter})`,
+                "tender-dnb": sql<number>`count(distinct ${tenderInfos.id}) filter (where ${dnbFilter})`,
+            })
             .from(tenderInfos)
             .leftJoin(users, eq(tenderInfos.teamMember, users.id))
             .leftJoin(statuses, eq(tenderInfos.status, statuses.id))
@@ -361,7 +334,7 @@ export class TenderApprovalService {
         const accepted = Number(counts?.accepted ?? 0);
         const rejected = Number(counts?.rejected ?? 0);
         const rejectedLater = Number(counts?.rejected_later ?? 0);
-        const dnb = Number(counts?.['tender-dnb'] ?? 0);
+        const dnb = Number(counts?.["tender-dnb"] ?? 0);
 
         return {
             pending,
@@ -481,19 +454,19 @@ export class TenderApprovalService {
     }
 
     async updateApproval(tenderId: number, payload: TenderApprovalPayload, changedBy: number) {
-        const currentTender = await this.tenderInfosService.findById(tenderId);        
+        const currentTender = await this.tenderInfosService.findById(tenderId);
         if (!currentTender) throw new Error("Tender not found");
         const prevStatus = currentTender.status;
         const isEditMode = String(currentTender?.tlStatus) === payload.tlStatus;
-        
+
         const { newStatus, statusComment, updateData } = await this.buildApprovalUpdateData(tenderId, payload);
-        await this.db.transaction(async tx => {            
+        await this.db.transaction(async tx => {
             await tx.update(tenderInfos).set(updateData).where(eq(tenderInfos.id, tenderId)).returning();
             if (isEditMode && payload.tlStatus === "1" && currentTender) {
                 await this.handlePaymentModeChanges(tx, tenderId, currentTender, payload);
             }
 
-            if (payload.tlStatus === "1" && payload.emdMode === 'exempt') {
+            if (payload.tlStatus === "1" && payload.emdMode === "exempt") {
                 await this.handleExemptEmd(tx, tenderId);
             }
 
@@ -636,51 +609,50 @@ export class TenderApprovalService {
             throw error;
         }
 
-        return this.getByTenderId(tenderId);        
+        return this.getByTenderId(tenderId);
     }
 
     private async buildApprovalUpdateData(tenderId: number, payload: TenderApprovalPayload) {
         const updateData: any = { tlStatus: payload.tlStatus, updatedAt: new Date() };
         let newStatus: number | null = null;
-        let statusComment = '';
+        let statusComment = "";
 
         if (payload.tlStatus !== "3") {
             await this.db.delete(tenderIncompleteFields).where(eq(tenderIncompleteFields.tenderId, tenderId));
         }
 
         switch (payload.tlStatus) {
-            case "1":
-                { 
-                    Object.assign(updateData, {
-                        rfqTo: payload.rfqTo?.join(",") || "",
-                        rfqRequired: payload.rfqRequired ?? null,
-                        processingFeeMode: payload.processingFeeMode ?? null,
-                        tenderFeeMode: payload.tenderFeeMode ?? null,
-                        emdMode: payload.emdMode ?? null,
-                        approvePqrSelection: payload.approvePqrSelection ?? null,
-                        approveFinanceDocSelection: payload.approveFinanceDocSelection ?? null,
-                        tlApprovalRemarks: payload.tlApprovalRemarks ?? null,
-                        tlRejectionRemarks: null,
-                        tlIncompleteRemarks: null,
-                        oemNotAllowed: null,
-                        tlApprovalTimestamp: new Date(),
-                    });
+            case "1": {
+                Object.assign(updateData, {
+                    rfqTo: payload.rfqTo?.join(",") || "",
+                    rfqRequired: payload.rfqRequired ?? null,
+                    processingFeeMode: payload.processingFeeMode ?? null,
+                    tenderFeeMode: payload.tenderFeeMode ?? null,
+                    emdMode: payload.emdMode ?? null,
+                    approvePqrSelection: payload.approvePqrSelection ?? null,
+                    approveFinanceDocSelection: payload.approveFinanceDocSelection ?? null,
+                    tlApprovalRemarks: payload.tlApprovalRemarks ?? null,
+                    tlRejectionRemarks: null,
+                    tlIncompleteRemarks: null,
+                    oemNotAllowed: null,
+                    tlApprovalTimestamp: new Date(),
+                });
 
-                    updateData.status = 3;
-                    newStatus = 3;
-                    statusComment = "Tender info approved";
+                updateData.status = 3;
+                newStatus = 3;
+                statusComment = "Tender info approved";
 
-                    const infoSheet = await this.tenderInfoSheetsService.findByTenderId(tenderId);
-                    if (infoSheet) {
-                        updateData.gstValues = infoSheet.tenderValue != null ? String(infoSheet.tenderValue) : "0";
-                        updateData.tenderFees = infoSheet.tenderFeeAmount != null ? String(infoSheet.tenderFeeAmount) : "0";
-                        updateData.emd = infoSheet.emdAmount != null ? String(infoSheet.emdAmount) : "0";
-                    }
-                    if (payload.emdMode === "exempt") {
-                        updateData.emd = "0";
-                    }
-                    break; 
+                const infoSheet = await this.tenderInfoSheetsService.findByTenderId(tenderId);
+                if (infoSheet) {
+                    updateData.gstValues = infoSheet.tenderValue != null ? String(infoSheet.tenderValue) : "0";
+                    updateData.tenderFees = infoSheet.tenderFeeAmount != null ? String(infoSheet.tenderFeeAmount) : "0";
+                    updateData.emd = infoSheet.emdAmount != null ? String(infoSheet.emdAmount) : "0";
                 }
+                if (payload.emdMode === "exempt") {
+                    updateData.emd = "0";
+                }
+                break;
+            }
 
             case "2":
                 Object.assign(updateData, {
@@ -724,17 +696,12 @@ export class TenderApprovalService {
         return { newStatus, statusComment, updateData };
     }
 
-    private async handlePaymentModeChanges(
-        tx: any,
-        tenderId: number,
-        currentTender: typeof tenderInfos.$inferSelect,
-        payload: TenderApprovalPayload
-    ) {
-        const changedModes: ('EMD' | 'Tender Fee' | 'Processing Fee')[] = [];
+    private async handlePaymentModeChanges(tx: any, tenderId: number, currentTender: typeof tenderInfos.$inferSelect, payload: TenderApprovalPayload) {
+        const changedModes: ("EMD" | "Tender Fee" | "Processing Fee")[] = [];
 
-        if (currentTender.emdMode !== payload.emdMode) changedModes.push('EMD');
-        if (currentTender.tenderFeeMode !== payload.tenderFeeMode) changedModes.push('Tender Fee');
-        if (currentTender.processingFeeMode !== payload.processingFeeMode) changedModes.push('Processing Fee');
+        if (currentTender.emdMode !== payload.emdMode) changedModes.push("EMD");
+        if (currentTender.tenderFeeMode !== payload.tenderFeeMode) changedModes.push("Tender Fee");
+        if (currentTender.processingFeeMode !== payload.processingFeeMode) changedModes.push("Processing Fee");
 
         if (!changedModes.length) return;
 
@@ -743,55 +710,38 @@ export class TenderApprovalService {
         const requestsToReject = await tx
             .select({ id: paymentRequests.id })
             .from(paymentRequests)
-            .where(and(
-                eq(paymentRequests.tenderId, tenderId),
-                or(...changedModes.map(mode => eq(paymentRequests.purpose, mode)))
-            ));
+            .where(and(eq(paymentRequests.tenderId, tenderId), or(...changedModes.map(mode => eq(paymentRequests.purpose, mode)))));
 
         if (!requestsToReject.length) return;
 
         const requestIds = requestsToReject.map(r => r.id);
 
-        await tx.update(paymentRequests)
-            .set({ status: 'Rejected', remarks: rejectionReason })
-            .where(inArray(paymentRequests.id, requestIds));
+        await tx.update(paymentRequests).set({ status: "Rejected", remarks: rejectionReason }).where(inArray(paymentRequests.id, requestIds));
 
-        await tx.update(paymentInstruments)
-            .set({ action: 1, status: 'ACCOUNT_FORM_REJECTED', rejectionReason })
-            .where(and(
-                inArray(paymentInstruments.requestId, requestIds),
-                eq(paymentInstruments.action, 0)
-            ));
+        await tx
+            .update(paymentInstruments)
+            .set({ action: 1, status: "ACCOUNT_FORM_REJECTED", rejectionReason })
+            .where(and(inArray(paymentInstruments.requestId, requestIds), eq(paymentInstruments.action, 0)));
     }
 
     private async handleExemptEmd(tx: any, tenderId: number) {
-        const requestIds = await tx
-            .select({ id: paymentRequests.id })
-            .from(paymentRequests)
-            .where(eq(paymentRequests.tenderId, tenderId));
+        const requestIds = await tx.select({ id: paymentRequests.id }).from(paymentRequests).where(eq(paymentRequests.tenderId, tenderId));
 
         if (requestIds.length) {
             const ids = requestIds.map(r => r.id);
-            await tx.update(paymentInstruments)
-                .set({ action: 1, status: 'ACCOUNT_FORM_REJECTED', rejectionReason: `EMD Exempted By TL on ${new Date().toISOString()}` })
-                .where(and(
-                    inArray(paymentInstruments.requestId, ids),
-                    eq(paymentInstruments.action, 0)
-                ));
+            await tx
+                .update(paymentInstruments)
+                .set({ action: 1, status: "ACCOUNT_FORM_REJECTED", rejectionReason: `EMD Exempted By TL on ${new Date().toISOString()}` })
+                .where(and(inArray(paymentInstruments.requestId, ids), eq(paymentInstruments.action, 0)));
         }
 
-        await tx.update(tenderInformation)
-            .set({ emdRequired: 'EXEMPT' })
-            .where(eq(tenderInformation.tenderId, tenderId));
+        await tx.update(tenderInformation).set({ emdRequired: "EXEMPT" }).where(eq(tenderInformation.tenderId, tenderId));
     }
-    
-    async getRejectionStatuses(){
-        let result = this.db
-            .select({id : statuses.id, name : statuses.name})
-            .from(statuses)
-            .where(inArray(statuses.id, rejectedStatuses));
 
-            return result;
+    async getRejectionStatuses() {
+        let result = this.db.select({ id: statuses.id, name: statuses.name }).from(statuses).where(inArray(statuses.id, rejectedStatuses));
+
+        return result;
     }
 
     /**
@@ -850,7 +800,7 @@ export class TenderApprovalService {
         const isRejected = payload.tlStatus === "2";
         const isReview = payload.tlStatus === "3";
 
-        const publicAppUrl = this.configService.get<string>('app.publicAppUrl') || '';
+        const publicAppUrl = this.configService.get<string>("app.publicAppUrl") || "";
         const emdLink = `${publicAppUrl}/tendering/emds?tenderId=${tenderId}`;
         const tenderFeesLink = `${publicAppUrl}/tendering/tender-fees?tenderId=${tenderId}`;
         const rfqLink = `${publicAppUrl}/tendering/rfqs?tenderId=${tenderId}`;
@@ -880,8 +830,8 @@ export class TenderApprovalService {
         const pqrMap = new Map<number, string>();
         allPqrDocs.forEach(pqr => {
             const name = pqr.item ? `${pqr.projectName} - ${pqr.item}` : pqr.projectName;
-            const label = pqr.projectName ? (name) : `PQR ${pqr.id}`;
-            pqrMap.set(pqr.id, label ?? '');
+            const label = pqr.projectName ? name : `PQR ${pqr.id}`;
+            pqrMap.set(pqr.id, label ?? "");
         });
 
         const financeMap = new Map<number, string>();

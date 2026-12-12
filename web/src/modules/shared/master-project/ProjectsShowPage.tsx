@@ -27,15 +27,12 @@ const ProjectsShowPage = () => {
         );
     }
 
-
     if (isLoading) {
         return (
             <Card>
                 <CardHeader>
                     <CardTitle>Project Details</CardTitle>
-                    <CardDescription className="mt-2">
-                        Loading project information...
-                    </CardDescription>
+                    <CardDescription className="mt-2">Loading project information...</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Skeleton className="h-[300px] w-full" />
@@ -48,9 +45,7 @@ const ProjectsShowPage = () => {
         return (
             <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                    Failed to load project. Please try again.
-                </AlertDescription>
+                <AlertDescription>Failed to load project. Please try again.</AlertDescription>
                 <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
                     Go Back
                 </Button>
@@ -58,10 +53,7 @@ const ProjectsShowPage = () => {
         );
     }
 
-    const formatOrDash = (value?: string | null) =>
-        value && value.toString().trim().length > 0 ? value : "—";
-
-
+    const formatOrDash = (value?: string | null) => (value && value.toString().trim().length > 0 ? value : "—");
 
     const poUploads = parseFileArray(project.poUpload);
     const performanceProof = parseFileArray(project.performanceProof);
@@ -73,9 +65,7 @@ const ProjectsShowPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Project Details</CardTitle>
-                        <CardDescription className="mt-2">
-                            View project master information
-                        </CardDescription>
+                        <CardDescription className="mt-2">View project master information</CardDescription>
                     </div>
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={() => navigate(-1)}>
@@ -89,195 +79,125 @@ const ProjectsShowPage = () => {
                     <table className="w-full text-sm">
                         <tbody>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Team
-                                </th>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Team</th>
+                                <td className="py-3 text-foreground">{formatOrDash(project.teamName)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Project Name</th>
+                                <td className="py-3 text-foreground">{formatOrDash(project.projectName)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Project Code</th>
+                                <td className="py-3 text-foreground">{formatOrDash(project.projectCode)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">PO No</th>
+                                <td className="py-3 text-foreground">{formatOrDash(project.poNo)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">PO Document</th>
                                 <td className="py-3 text-foreground">
-                                    {formatOrDash(project.teamName)}
+                                    {poUploads.length > 0
+                                        ? poUploads.map((file, index) => {
+                                              const url = `/api/v1/files/serve/${file}`;
+                                              return (
+                                                  <div key={`${file}-${index}`}>
+                                                      <a
+                                                          href={url}
+                                                          target="_blank"
+                                                          rel="noopener noreferrer"
+                                                          className="text-primary hover:underline"
+                                                          onClick={e => e.stopPropagation()}
+                                                      >
+                                                          {poUploads.length > 1 ? `View PO Document ${index + 1}` : "View PO Document"}
+                                                      </a>
+                                                  </div>
+                                              );
+                                          })
+                                        : "—"}
                                 </td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Project Name
-                                </th>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">PO Date</th>
+                                <td className="py-3 text-foreground">{formatDate(project.poDate)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">SAP PO No</th>
+                                <td className="py-3 text-foreground">{formatOrDash(project.sapPoNo)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">SAP PO Date</th>
+                                <td className="py-3 text-foreground">{formatDate(project.sapPoDate)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Performance Certificate</th>
                                 <td className="py-3 text-foreground">
-                                    {formatOrDash(project.projectName)}
+                                    {performanceProof.length > 0
+                                        ? performanceProof.map((file, index) => {
+                                              const url = `/api/v1/files/serve/${file}`;
+                                              return (
+                                                  <div key={`${file}-${index}`}>
+                                                      <a
+                                                          href={url}
+                                                          target="_blank"
+                                                          rel="noopener noreferrer"
+                                                          className="text-primary hover:underline"
+                                                          onClick={e => e.stopPropagation()}
+                                                      >
+                                                          {performanceProof.length > 1 ? `View Performance Certificate ${index + 1}` : "View Performance Certificate"}
+                                                      </a>
+                                                  </div>
+                                              );
+                                          })
+                                        : "—"}
                                 </td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Project Code
-                                </th>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Performance Date</th>
+                                <td className="py-3 text-foreground">{formatDate(project.performanceDate)}</td>
+                            </tr>
+                            <tr className="border-b">
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Completion Document</th>
                                 <td className="py-3 text-foreground">
-                                    {formatOrDash(project.projectCode)}
+                                    {completionProof.length > 0
+                                        ? completionProof.map((file, index) => {
+                                              const url = `/api/v1/files/serve/${file}`;
+                                              return (
+                                                  <div key={`${file}-${index}`}>
+                                                      <a
+                                                          href={url}
+                                                          target="_blank"
+                                                          rel="noopener noreferrer"
+                                                          className="text-primary hover:underline"
+                                                          onClick={e => e.stopPropagation()}
+                                                      >
+                                                          {completionProof.length > 1 ? `View Completion Certificate ${index + 1}` : "View Completion Certificate"}
+                                                      </a>
+                                                  </div>
+                                              );
+                                          })
+                                        : "—"}
                                 </td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    PO No
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatOrDash(project.poNo)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Completion Date</th>
+                                <td className="py-3 text-foreground">{formatDate(project.completionDate)}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    PO Document
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {poUploads.length > 0 ? (
-                                        poUploads.map((file, index) => {
-                                            const url = `/api/v1/files/serve/${file}`;
-                                            return (
-                                                <div key={`${file}-${index}`}>
-                                                    <a
-                                                        href={url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:underline"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        {poUploads.length > 1
-                                                            ? `View PO Document ${index + 1}`
-                                                            : "View PO Document"}
-                                                    </a>
-                                                </div>
-                                            );
-                                        })
-                                    ) : (
-                                        "—"
-                                    )}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Tender ID</th>
+                                <td className="py-3 text-foreground">{project.tenderId ?? "—"}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    PO Date
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDate(project.poDate)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Enquiry ID</th>
+                                <td className="py-3 text-foreground">{project.enquiryId ?? "—"}</td>
                             </tr>
                             <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    SAP PO No
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatOrDash(project.sapPoNo)}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    SAP PO Date
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDate(project.sapPoDate)}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Performance Certificate
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {performanceProof.length > 0 ? (
-                                        performanceProof.map((file, index) => {
-                                            const url = `/api/v1/files/serve/${file}`;
-                                            return (
-                                                <div key={`${file}-${index}`}>
-                                                    <a
-                                                        href={url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:underline"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        {performanceProof.length > 1
-                                                            ? `View Performance Certificate ${index + 1}`
-                                                            : "View Performance Certificate"}
-                                                    </a>
-                                                </div>
-                                            );
-                                        })
-                                    ) : (
-                                        "—"
-                                    )}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Performance Date
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDate(project.performanceDate)}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Completion Document
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {completionProof.length > 0 ? (
-                                        completionProof.map((file, index) => {
-                                            const url = `/api/v1/files/serve/${file}`;
-                                            return (
-                                                <div key={`${file}-${index}`}>
-                                                    <a
-                                                        href={url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:underline"
-                                                        onClick={(e) => e.stopPropagation()}
-                                                    >
-                                                        {completionProof.length > 1
-                                                            ? `View Completion Certificate ${index + 1}`
-                                                            : "View Completion Certificate"}
-                                                    </a>
-                                                </div>
-                                            );
-                                        })
-                                    ) : (
-                                        "—"
-                                    )}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Completion Date
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDate(project.completionDate)}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Tender ID
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {project.tenderId ?? "—"}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Enquiry ID
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {project.enquiryId ?? "—"}
-                                </td>
-                            </tr>
-                            <tr className="border-b">
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Created At
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDateTime(project.createdAt ?? null)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Created At</th>
+                                <td className="py-3 text-foreground">{formatDateTime(project.createdAt ?? null)}</td>
                             </tr>
                             <tr>
-                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">
-                                    Updated At
-                                </th>
-                                <td className="py-3 text-foreground">
-                                    {formatDateTime(project.updatedAt ?? null)}
-                                </td>
+                                <th className="w-1/3 py-3 pr-4 text-left font-medium text-muted-foreground">Updated At</th>
+                                <td className="py-3 text-foreground">{formatDateTime(project.updatedAt ?? null)}</td>
                             </tr>
                         </tbody>
                     </table>

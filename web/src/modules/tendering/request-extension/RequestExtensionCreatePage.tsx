@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { RequestExtensionForm } from "./components/RequestExtensionForm"
+import { RequestExtensionForm } from "./components/RequestExtensionForm";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const RequestExtensionCreatePage = () => {
@@ -18,7 +18,7 @@ const RequestExtensionCreatePage = () => {
         <div>
             <RequestExtensionForm mode="create" tenderId={tenderIdNum} />
         </div>
-    )
-}
+    );
+};
 
-export default RequestExtensionCreatePage
+export default RequestExtensionCreatePage;

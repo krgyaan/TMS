@@ -9,13 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 
 import { FREQUENCY_OPTIONS, WEEKDAYS, type Checklist } from "../task-checklist.types";
@@ -33,14 +27,9 @@ const checklistFormSchema = z
         accountability: z.string().min(1, "Please select an accountable user"),
     })
     .refine(
-        (data) => {
+        data => {
             if (data.frequency === "Weekly") {
-                return (
-                    data.frequencyCondition !== undefined &&
-                    data.frequencyCondition !== null &&
-                    data.frequencyCondition >= 0 &&
-                    data.frequencyCondition <= 6
-                );
+                return data.frequencyCondition !== undefined && data.frequencyCondition !== null && data.frequencyCondition >= 0 && data.frequencyCondition <= 6;
             }
             return true;
         },
@@ -50,14 +39,9 @@ const checklistFormSchema = z
         }
     )
     .refine(
-        (data) => {
+        data => {
             if (data.frequency === "Monthly") {
-                return (
-                    data.frequencyCondition !== undefined &&
-                    data.frequencyCondition !== null &&
-                    data.frequencyCondition >= 1 &&
-                    data.frequencyCondition <= 30
-                );
+                return data.frequencyCondition !== undefined && data.frequencyCondition !== null && data.frequencyCondition >= 1 && data.frequencyCondition <= 30;
             }
             return true;
         },
@@ -85,15 +69,7 @@ interface ChecklistFormProps {
     mode: "create" | "edit";
 }
 
-const ChecklistForm: React.FC<ChecklistFormProps> = ({
-    initialData,
-    users,
-    usersLoading = false,
-    isSubmitting,
-    onSubmit,
-    onCancel,
-    mode,
-}) => {
+const ChecklistForm: React.FC<ChecklistFormProps> = ({ initialData, users, usersLoading = false, isSubmitting, onSubmit, onCancel, mode }) => {
     const {
         register,
         handleSubmit,
@@ -129,11 +105,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
         <Card>
             <CardHeader>
                 <CardTitle>{mode === "create" ? "Create New Checklist" : "Edit Checklist"}</CardTitle>
-                <CardDescription>
-                    {mode === "create"
-                        ? "Fill in the details below to create a new checklist task"
-                        : "Update the checklist task details"}
-                </CardDescription>
+                <CardDescription>{mode === "create" ? "Fill in the details below to create a new checklist task" : "Update the checklist task details"}</CardDescription>
             </CardHeader>
             <CardContent>
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -142,16 +114,8 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                         <Label htmlFor="taskName">
                             Task Name <span className="text-red-500">*</span>
                         </Label>
-                        <Input
-                            id="taskName"
-                            placeholder="Enter task name"
-                            {...register("taskName")}
-                            disabled={isSubmitting}
-                            className={errors.taskName ? "border-red-500" : ""}
-                        />
-                        {errors.taskName && (
-                            <p className="text-sm text-red-500">{errors.taskName.message}</p>
-                        )}
+                        <Input id="taskName" placeholder="Enter task name" {...register("taskName")} disabled={isSubmitting} className={errors.taskName ? "border-red-500" : ""} />
+                        {errors.taskName && <p className="text-sm text-red-500">{errors.taskName.message}</p>}
                     </div>
 
                     {/* Description */}
@@ -165,9 +129,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                             disabled={isSubmitting}
                             className={errors.description ? "border-red-500" : ""}
                         />
-                        {errors.description && (
-                            <p className="text-sm text-red-500">{errors.description.message}</p>
-                        )}
+                        {errors.description && <p className="text-sm text-red-500">{errors.description.message}</p>}
                     </div>
 
                     {/* Row: Frequency, Responsibility, Accountability */}
@@ -181,16 +143,12 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                 name="frequency"
                                 control={control}
                                 render={({ field }) => (
-                                    <Select
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        disabled={isSubmitting}
-                                    >
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
                                         <SelectTrigger className={errors.frequency ? "border-red-500" : ""}>
                                             <SelectValue placeholder="Choose Frequency" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {FREQUENCY_OPTIONS.map((freq) => (
+                                            {FREQUENCY_OPTIONS.map(freq => (
                                                 <SelectItem key={freq} value={freq}>
                                                     {freq}
                                                 </SelectItem>
@@ -199,9 +157,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                     </Select>
                                 )}
                             />
-                            {errors.frequency && (
-                                <p className="text-sm text-red-500">{errors.frequency.message}</p>
-                            )}
+                            {errors.frequency && <p className="text-sm text-red-500">{errors.frequency.message}</p>}
                         </div>
 
                         {/* Responsibility */}
@@ -213,18 +169,12 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                 name="responsibility"
                                 control={control}
                                 render={({ field }) => (
-                                    <Select
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        disabled={isSubmitting || usersLoading}
-                                    >
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || usersLoading}>
                                         <SelectTrigger className={errors.responsibility ? "border-red-500" : ""}>
-                                            <SelectValue
-                                                placeholder={usersLoading ? "Loading users..." : "Select Responsible User"}
-                                            />
+                                            <SelectValue placeholder={usersLoading ? "Loading users..." : "Select Responsible User"} />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {users.map((user) => (
+                                            {users.map(user => (
                                                 <SelectItem key={user.id} value={String(user.id)}>
                                                     {user.name}
                                                 </SelectItem>
@@ -233,9 +183,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                     </Select>
                                 )}
                             />
-                            {errors.responsibility && (
-                                <p className="text-sm text-red-500">{errors.responsibility.message}</p>
-                            )}
+                            {errors.responsibility && <p className="text-sm text-red-500">{errors.responsibility.message}</p>}
                         </div>
 
                         {/* Accountability */}
@@ -247,18 +195,12 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                 name="accountability"
                                 control={control}
                                 render={({ field }) => (
-                                    <Select
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        disabled={isSubmitting || usersLoading}
-                                    >
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting || usersLoading}>
                                         <SelectTrigger className={errors.accountability ? "border-red-500" : ""}>
-                                            <SelectValue
-                                                placeholder={usersLoading ? "Loading users..." : "Select Accountable User"}
-                                            />
+                                            <SelectValue placeholder={usersLoading ? "Loading users..." : "Select Accountable User"} />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {users.map((user) => (
+                                            {users.map(user => (
                                                 <SelectItem key={user.id} value={String(user.id)}>
                                                     {user.name}
                                                 </SelectItem>
@@ -267,9 +209,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                     </Select>
                                 )}
                             />
-                            {errors.accountability && (
-                                <p className="text-sm text-red-500">{errors.accountability.message}</p>
-                            )}
+                            {errors.accountability && <p className="text-sm text-red-500">{errors.accountability.message}</p>}
                         </div>
                     </div>
 
@@ -285,16 +225,12 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                     name="frequencyCondition"
                                     control={control}
                                     render={({ field }) => (
-                                        <Select
-                                            onValueChange={(val) => field.onChange(parseInt(val))}
-                                            value={field.value?.toString() ?? ""}
-                                            disabled={isSubmitting}
-                                        >
+                                        <Select onValueChange={val => field.onChange(parseInt(val))} value={field.value?.toString() ?? ""} disabled={isSubmitting}>
                                             <SelectTrigger className={errors.frequencyCondition ? "border-red-500" : ""}>
                                                 <SelectValue placeholder="Select Weekday" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {WEEKDAYS.map((day) => (
+                                                {WEEKDAYS.map(day => (
                                                     <SelectItem key={day.value} value={String(day.value)}>
                                                         {day.label}
                                                     </SelectItem>
@@ -303,9 +239,7 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                         </Select>
                                     )}
                                 />
-                                {errors.frequencyCondition && (
-                                    <p className="text-sm text-red-500">{errors.frequencyCondition.message}</p>
-                                )}
+                                {errors.frequencyCondition && <p className="text-sm text-red-500">{errors.frequencyCondition.message}</p>}
                             </div>
                         )}
 
@@ -319,16 +253,12 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                     name="frequencyCondition"
                                     control={control}
                                     render={({ field }) => (
-                                        <Select
-                                            onValueChange={(val) => field.onChange(parseInt(val))}
-                                            value={field.value?.toString() ?? ""}
-                                            disabled={isSubmitting}
-                                        >
+                                        <Select onValueChange={val => field.onChange(parseInt(val))} value={field.value?.toString() ?? ""} disabled={isSubmitting}>
                                             <SelectTrigger className={errors.frequencyCondition ? "border-red-500" : ""}>
                                                 <SelectValue placeholder="Select Day" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {monthlyDays.map((day) => (
+                                                {monthlyDays.map(day => (
                                                     <SelectItem key={day} value={String(day)}>
                                                         {day}
                                                     </SelectItem>
@@ -337,21 +267,14 @@ const ChecklistForm: React.FC<ChecklistFormProps> = ({
                                         </Select>
                                     )}
                                 />
-                                {errors.frequencyCondition && (
-                                    <p className="text-sm text-red-500">{errors.frequencyCondition.message}</p>
-                                )}
+                                {errors.frequencyCondition && <p className="text-sm text-red-500">{errors.frequencyCondition.message}</p>}
                             </div>
                         )}
                     </div>
 
                     {/* Form Actions */}
                     <div className="flex justify-end gap-4 pt-4 border-t">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={onCancel}
-                            disabled={isSubmitting}
-                        >
+                        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
                             Cancel
                         </Button>
                         <Button type="submit" disabled={isSubmitting} className="min-w-32">

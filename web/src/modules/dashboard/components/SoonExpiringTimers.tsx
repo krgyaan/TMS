@@ -8,33 +8,33 @@ import { useNavigate } from "react-router-dom";
 import type { ExpiringTimer } from "@/services/api/timer-dashboard.service";
 
 const stageNameMap: Record<string, string> = {
-    tender_info: 'Tender Info',
-    tender_info_sheet: 'Tender Info Sheet',
-    tender_approval: 'Tender Approval',
-    rfq_sent: 'RFQ Sent',
-    rfq_dashboard: 'RFQ Dashboard',
-    emd_requested: 'EMD Requested',
-    physical_docs: 'Physical Docs',
-    document_checklist: 'Document Checklist',
-    costing_sheets: 'Costing Sheets',
-    costing_approval: 'Costing Approval',
-    bid_submission: 'Bid Submission',
-    tq_replied: 'TQ Replied',
-    ra_approved: 'RA Approved',
-    tender_result: 'Tender Result',
-    pop_acc_form: 'Pay on Portal - Accounts Form',
-    bt_acc_form: 'Bank Transfer - Accounts Form',
-    cheque_acc_form: 'Cheque - Accounts Form',
-    cheque_ac_form: 'Cheque - Accounts Form',
-    dd_acc_form: 'Demand Draft - Accounts Form',
-    fdr_acc_form: 'FDR - Accounts Form',
-    bg_acc_form: 'Bank Guarantee - Accounts Form',
+    tender_info: "Tender Info",
+    tender_info_sheet: "Tender Info Sheet",
+    tender_approval: "Tender Approval",
+    rfq_sent: "RFQ Sent",
+    rfq_dashboard: "RFQ Dashboard",
+    emd_requested: "EMD Requested",
+    physical_docs: "Physical Docs",
+    document_checklist: "Document Checklist",
+    costing_sheets: "Costing Sheets",
+    costing_approval: "Costing Approval",
+    bid_submission: "Bid Submission",
+    tq_replied: "TQ Replied",
+    ra_approved: "RA Approved",
+    tender_result: "Tender Result",
+    pop_acc_form: "Pay on Portal - Accounts Form",
+    bt_acc_form: "Bank Transfer - Accounts Form",
+    cheque_acc_form: "Cheque - Accounts Form",
+    cheque_ac_form: "Cheque - Accounts Form",
+    dd_acc_form: "Demand Draft - Accounts Form",
+    fdr_acc_form: "FDR - Accounts Form",
+    bg_acc_form: "Bank Guarantee - Accounts Form",
 };
 
 const getStageName = (timer: ExpiringTimer) => {
     const metadataStepName = timer.metadata?.stepName;
-    if (typeof metadataStepName === 'string' && metadataStepName) return metadataStepName;
-    return stageNameMap[timer.stage] || timer.stage.replace(/_/g, ' ');
+    if (typeof metadataStepName === "string" && metadataStepName) return metadataStepName;
+    return stageNameMap[timer.stage] || timer.stage.replace(/_/g, " ");
 };
 
 const formatCountdown = (ms: number) => {
@@ -42,15 +42,15 @@ const formatCountdown = (ms: number) => {
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = totalSeconds % 60;
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 };
 
 const StatusBadge = ({ status }: { status: string }) => {
-    const isPaused = status === 'paused';
+    const isPaused = status === "paused";
     return (
         <Badge variant={isPaused ? "secondary" : "outline"} className="font-mono gap-1">
             {isPaused ? <PauseCircle className="h-3 w-3" /> : <PlayCircle className="h-3 w-3" />}
-            {isPaused ? 'Paused' : 'Running'}
+            {isPaused ? "Paused" : "Running"}
         </Badge>
     );
 };
@@ -58,18 +58,18 @@ const StatusBadge = ({ status }: { status: string }) => {
 const getEntityRoute = (timer: ExpiringTimer) => {
     const entity = timer.entity;
     if (!entity) return null;
-    if (entity.type === 'TENDER') return paths.tendering.tenderView(entity.id);
-    if (entity.type === 'EMD') return paths.tendering.emdsTenderFeesView(entity.id);
+    if (entity.type === "TENDER") return paths.tendering.tenderView(entity.id);
+    if (entity.type === "EMD") return paths.tendering.emdsTenderFeesView(entity.id);
     return null;
 };
 
 const getEntityTitle = (timer: ExpiringTimer) => {
     const entity = timer.entity;
     if (!entity) return `#${timer.entityId}`;
-    if (entity.type === 'TENDER') {
+    if (entity.type === "TENDER") {
         return entity.tenderName || entity.tenderNo || `Tender #${entity.id}`;
     }
-    if (entity.type === 'EMD') {
+    if (entity.type === "EMD") {
         return entity.projectName || `EMD #${entity.id}`;
     }
     return `#${timer.entityId}`;
@@ -77,14 +77,14 @@ const getEntityTitle = (timer: ExpiringTimer) => {
 
 const getEntitySubtitle = (timer: ExpiringTimer) => {
     const entity = timer.entity;
-    if (!entity) return '';
-    if (entity.type === 'TENDER') {
-        return `Tender No: ${entity.tenderNo || '—'}`;
+    if (!entity) return "";
+    if (entity.type === "TENDER") {
+        return `Tender No: ${entity.tenderNo || "—"}`;
     }
-    if (entity.type === 'EMD') {
-        return `Amount: ₹${entity.amountRequired || '—'} · Tender No: ${entity.tenderNo || '—'}`;
+    if (entity.type === "EMD") {
+        return `Amount: ₹${entity.amountRequired || "—"} · Tender No: ${entity.tenderNo || "—"}`;
     }
-    return '';
+    return "";
 };
 
 const getRemainingMs = (timer: ExpiringTimer, now: number) => {
@@ -105,9 +105,9 @@ export const SoonExpiringTimers = ({ withinHours = 12 }: { withinHours?: number 
     const timers = data?.timers || [];
     const countdownColor = (timer: ExpiringTimer) => {
         const remainingMs = getRemainingMs(timer, now);
-        if (remainingMs <= 0) return 'text-destructive';
-        if (remainingMs <= 2 * 60 * 60 * 1000) return 'text-amber-600 dark:text-amber-500';
-        return 'text-foreground';
+        if (remainingMs <= 0) return "text-destructive";
+        if (remainingMs <= 2 * 60 * 60 * 1000) return "text-amber-600 dark:text-amber-500";
+        return "text-foreground";
     };
 
     return (
@@ -149,7 +149,7 @@ export const SoonExpiringTimers = ({ withinHours = 12 }: { withinHours?: number 
                     </div>
                 ) : (
                     <div className="max-h-[420px] overflow-y-auto divide-y divide-border/40">
-                        {timers.map((timer) => (
+                        {timers.map(timer => (
                             <div
                                 key={timer.id}
                                 onClick={() => {
@@ -160,24 +160,22 @@ export const SoonExpiringTimers = ({ withinHours = 12 }: { withinHours?: number 
                             >
                                 <div className="flex items-center justify-between gap-2">
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
-                                            {getEntityTitle(timer)}
-                                        </p>
+                                        <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">{getEntityTitle(timer)}</p>
                                         <p className="text-xs text-muted-foreground truncate">{getEntitySubtitle(timer)}</p>
                                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                                             <Badge variant="outline" className="font-mono text-[10px]">
                                                 {getStageName(timer)}
                                             </Badge>
                                             <StatusBadge status={timer.status} />
-                                            {timer.entity?.type === 'EMD' && (
-                                                <Badge variant="secondary" className="font-mono text-[10px]">EMD</Badge>
+                                            {timer.entity?.type === "EMD" && (
+                                                <Badge variant="secondary" className="font-mono text-[10px]">
+                                                    EMD
+                                                </Badge>
                                             )}
                                         </div>
                                     </div>
                                     <div className="flex flex-col items-end gap-1 shrink-0">
-                                        <span
-                                            className={`font-mono text-sm font-bold tabular-nums ${countdownColor(timer)}`}
-                                        >
+                                        <span className={`font-mono text-sm font-bold tabular-nums ${countdownColor(timer)}`}>
                                             {getRemainingMs(timer, now) <= 0
                                                 ? `+${formatCountdown(-getRemainingMs(timer, now))} overdue`
                                                 : formatCountdown(getRemainingMs(timer, now))}

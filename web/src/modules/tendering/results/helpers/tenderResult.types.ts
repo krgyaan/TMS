@@ -1,11 +1,11 @@
-import type { UploadResultFormValues } from './tenderResult.schema';
+import type { UploadResultFormValues } from "./tenderResult.schema";
 
 export type ResultDashboardFilters = {
     tab?: ResultDashboardType;
     page?: number;
     limit?: number;
     sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+    sortOrder?: "asc" | "desc";
     search?: string;
     teamId?: number;
 };
@@ -22,7 +22,7 @@ export interface UploadResultFormPageProps {
         qualifiedPartiesScreenshot: string[] | null;
         finalResultScreenshot: string[] | null;
         resultUploadedAt: Date | null;
-    }
+    };
 }
 
 export interface TenderResultDetail {
@@ -76,15 +76,15 @@ export type TenderResult = {
     finalResultScreenshot: string[] | null;
     resultUploadedAt: Date | null;
     resultReason: string | null;
-    tqStatus: string | null,
-    raStatus: string | null,
-    tenderCancelledScreenshot: string | null,
+    tqStatus: string | null;
+    raStatus: string | null;
+    tenderCancelledScreenshot: string | null;
     details: TenderResultDetail[];
     createdAt: Date;
     updatedAt: Date;
 };
 
-export type ResultDashboardType = 'result-awaited' | 'won' | 'lost' | 'disqualified';
+export type ResultDashboardType = "result-awaited" | "won" | "lost" | "disqualified";
 
 export interface ResultDashboardRow {
     id: number;

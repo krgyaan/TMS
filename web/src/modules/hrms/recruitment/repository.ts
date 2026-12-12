@@ -1,9 +1,5 @@
 import { BaseApiService } from "@/services/api/base.service";
-import {
-     DEFAULT_VACANCY_FUNCTIONS,
-    createEmptySearchStrings,
-    createEmptyVacancyProgress,
-} from "./constants";
+import { DEFAULT_VACANCY_FUNCTIONS, createEmptySearchStrings, createEmptyVacancyProgress } from "./constants";
 import {
     SAMPLE_CANDIDATES,
     SAMPLE_EMPLOYEES,
@@ -54,12 +50,7 @@ import {
 const STORAGE_KEY = "recruitment:store:v3";
 const LEGACY_STORAGE_KEY = "recruitment:store:v2";
 
-const ON_HOLD_NOTIFY_BUCKETS = new Set<CandidateStageBucket>([
-    "HR Shortlisted",
-    "With Team Leader",
-    "With Director",
-    "Selected",
-]);
+const ON_HOLD_NOTIFY_BUCKETS = new Set<CandidateStageBucket>(["HR Shortlisted", "With Team Leader", "With Director", "Selected"]);
 
 export interface RecruitmentStoreSnapshot {
     vacancies: Vacancy[];
@@ -80,10 +71,7 @@ export interface IRecruitmentRepository {
     createVacancy(payload: CreateVacancyPayload, authorName: string): Promise<Vacancy>;
     updateVacancy(id: string, payload: UpdateVacancyPayload, authorName: string): Promise<Vacancy>;
     changeVacancyStatus(payload: ChangeVacancyStatusPayload, authorName: string): Promise<Vacancy>;
-    updateVacancyProgress(
-        payload: UpdateVacancyProgressPayload,
-        authorName: string
-    ): Promise<Vacancy>;
+    updateVacancyProgress(payload: UpdateVacancyProgressPayload, authorName: string): Promise<Vacancy>;
     assignVacancyHr(vacancyId: string, assignedHr: string, authorName: string): Promise<Vacancy>;
     addVacancyNote(vacancyId: string, note: string, authorName: string): Promise<Vacancy>;
     deleteVacancy(id: string): Promise<void>;
@@ -92,32 +80,16 @@ export interface IRecruitmentRepository {
     // Candidates
     listCandidates(): Promise<Candidate[]>;
     createCandidate(payload: CreateCandidateProfilePayload, authorName: string): Promise<Candidate>;
-    updateCandidateProfile(
-        id: string,
-        payload: Partial<CreateCandidateProfilePayload>,
-        authorName: string
-    ): Promise<Candidate>;
+    updateCandidateProfile(id: string, payload: Partial<CreateCandidateProfilePayload>, authorName: string): Promise<Candidate>;
     saveScreening(payload: SaveScreeningPayload, authorName: string): Promise<Candidate>;
     saveCallLog(payload: SaveCallLogPayload, authorName: string): Promise<Candidate>;
-    rescheduleCallBack(
-        candidateId: string,
-        callbackDate: string,
-        callbackTime: string,
-        reason: string,
-        authorName: string
-    ): Promise<Candidate>;
+    rescheduleCallBack(candidateId: string, callbackDate: string, callbackTime: string, reason: string, authorName: string): Promise<Candidate>;
     saveInterview(payload: SaveInterviewPayload, authorName: string): Promise<Candidate>;
     saveOffer(payload: SaveOfferPayload, authorName: string): Promise<Candidate>;
     saveJoining(payload: SaveJoiningPayload, authorName: string): Promise<Candidate>;
     saveClosure(payload: SaveClosurePayload, authorName: string): Promise<Candidate>;
     reopenCandidate(candidateId: string, reason: string, authorName: string): Promise<Candidate>;
-    logWhatsAppMessage(
-        candidateId: string,
-        templateTitle: string,
-        recipient: string,
-        body: string,
-        authorName: string
-    ): Promise<Candidate>;
+    logWhatsAppMessage(candidateId: string, templateTitle: string, recipient: string, body: string, authorName: string): Promise<Candidate>;
     addCandidateNote(candidateId: string, note: string, authorName: string): Promise<Candidate>;
     deleteCandidate(id: string): Promise<void>;
 
@@ -155,11 +127,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                 const raw = window.localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw) as RecruitmentStoreSnapshot;
-                    if (
-                        parsed &&
-                        Array.isArray(parsed.vacancies) &&
-                        Array.isArray(parsed.candidates)
-                    ) {
+                    if (parsed && Array.isArray(parsed.vacancies) && Array.isArray(parsed.candidates)) {
                         return parsed;
                     }
                 }
@@ -236,24 +204,16 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             throw new Error("Position title is required.");
         }
         if (!isPositionUniqueAmongOpenRoles(payload.position, this.state.vacancies)) {
-            throw new Error(
-                `An open vacancy for "${payload.position.trim()}" already exists. Position title must be unique among open roles.`
-            );
+            throw new Error(`An open vacancy for "${payload.position.trim()}" already exists. Position title must be unique among open roles.`);
         }
         if (payload.totalVacancies < 1 || !Number.isInteger(payload.totalVacancies)) {
             throw new Error("Total Vacancies must be a whole number of 1 or more.");
         }
-        if (
-            payload.salaryMin !== null &&
-            payload.salaryMax !== null &&
-            payload.salaryMax < payload.salaryMin
-        ) {
+        if (payload.salaryMin !== null && payload.salaryMax !== null && payload.salaryMax < payload.salaryMin) {
             throw new Error("Maximum salary must be greater than or equal to Minimum salary.");
         }
 
-        const vacancyCode = generateNextVacancyCode(
-            this.state.vacancies.map(v => v.vacancyCode)
-        );
+        const vacancyCode = generateNextVacancyCode(this.state.vacancies.map(v => v.vacancyCode));
         const now = new Date().toISOString();
         const id = `vac-${Date.now()}`;
 
@@ -293,10 +253,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             updatedAt: now,
         };
 
-        if (
-            payload.functionName &&
-            !this.state.customFunctions.includes(payload.functionName)
-        ) {
+        if (payload.functionName && !this.state.customFunctions.includes(payload.functionName)) {
             this.state.customFunctions.push(payload.functionName);
         }
 
@@ -305,27 +262,16 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(newVacancy);
     }
 
-    async updateVacancy(
-        id: string,
-        payload: UpdateVacancyPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async updateVacancy(id: string, payload: UpdateVacancyPayload, authorName: string): Promise<Vacancy> {
         const vacancy = this.state.vacancies.find(v => v.id === id);
         if (!vacancy) throw new Error("Vacancy not found.");
 
-        if (
-            payload.position &&
-            !isPositionUniqueAmongOpenRoles(payload.position, this.state.vacancies, id)
-        ) {
-            throw new Error(
-                `An open vacancy for "${payload.position.trim()}" already exists. Position must be unique among open roles.`
-            );
+        if (payload.position && !isPositionUniqueAmongOpenRoles(payload.position, this.state.vacancies, id)) {
+            throw new Error(`An open vacancy for "${payload.position.trim()}" already exists. Position must be unique among open roles.`);
         }
 
-        const nextMin =
-            payload.salaryMin !== undefined ? payload.salaryMin : vacancy.salaryMin;
-        const nextMax =
-            payload.salaryMax !== undefined ? payload.salaryMax : vacancy.salaryMax;
+        const nextMin = payload.salaryMin !== undefined ? payload.salaryMin : vacancy.salaryMin;
+        const nextMax = payload.salaryMax !== undefined ? payload.salaryMax : vacancy.salaryMax;
         if (nextMin !== null && nextMax !== null && nextMax < nextMin) {
             throw new Error("Maximum salary must be greater than or equal to Minimum salary.");
         }
@@ -341,8 +287,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                 this.state.customFunctions.push(payload.functionName);
             }
         }
-        if (payload.location !== undefined)
-            vacancy.location = payload.location ? payload.location.trim() : null;
+        if (payload.location !== undefined) vacancy.location = payload.location ? payload.location.trim() : null;
         if (payload.startDate !== undefined) vacancy.startDate = payload.startDate;
         if (payload.reportingTo !== undefined) vacancy.reportingTo = payload.reportingTo;
         if (payload.salaryMin !== undefined) vacancy.salaryMin = payload.salaryMin;
@@ -375,10 +320,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(vacancy);
     }
 
-    async changeVacancyStatus(
-        payload: ChangeVacancyStatusPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async changeVacancyStatus(payload: ChangeVacancyStatusPayload, authorName: string): Promise<Vacancy> {
         const vacancy = this.state.vacancies.find(v => v.id === payload.vacancyId);
         if (!vacancy) throw new Error("Vacancy not found.");
 
@@ -387,14 +329,8 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         const seatSummary = getVacancySeatSummary(vacancy, this.state.candidates);
-        if (
-            payload.newStatus === "Filled" &&
-            seatSummary.openSeats > 0 &&
-            (!payload.overrideFilledReason || !payload.overrideFilledReason.trim())
-        ) {
-            throw new Error(
-                `Vacancy still has ${seatSummary.openSeats} unfilled seat(s). An override reason is required to mark it Filled.`
-            );
+        if (payload.newStatus === "Filled" && seatSummary.openSeats > 0 && (!payload.overrideFilledReason || !payload.overrideFilledReason.trim())) {
+            throw new Error(`Vacancy still has ${seatSummary.openSeats} unfilled seat(s). An override reason is required to mark it Filled.`);
         }
 
         const prevStatus = vacancy.status;
@@ -406,10 +342,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
         vacancy.updatedAt = new Date().toISOString();
 
-        const overrideNote =
-            payload.newStatus === "Filled" && payload.overrideFilledReason?.trim()
-                ? ` (Override: ${payload.overrideFilledReason.trim()})`
-                : "";
+        const overrideNote = payload.newStatus === "Filled" && payload.overrideFilledReason?.trim() ? ` (Override: ${payload.overrideFilledReason.trim()})` : "";
 
         vacancy.activityLog.unshift(
             createActivityLogEntry(
@@ -423,11 +356,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         if (payload.newStatus === "On Hold") {
             const shortlisted: Array<{ code: string; name: string; contactNo: string }> = [];
             for (const c of this.state.candidates) {
-                if (
-                    c.vacancyId === vacancy.id &&
-                    !c.isClosed &&
-                    ON_HOLD_NOTIFY_BUCKETS.has(c.stageBucket)
-                ) {
+                if (c.vacancyId === vacancy.id && !c.isClosed && ON_HOLD_NOTIFY_BUCKETS.has(c.stageBucket)) {
                     shortlisted.push({
                         code: c.candidateCode,
                         name: c.candidateName,
@@ -457,14 +386,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                         closedBy: authorName,
                         closingRemarks: `Vacancy ${vacancy.vacancyCode} marked Filled: ${payload.reason.trim()}`,
                     };
-                    c.activityLog.unshift(
-                        createActivityLogEntry(
-                            "candidate",
-                            c.id,
-                            authorName,
-                            `Moved to Filled Archive as vacancy ${vacancy.vacancyCode} was marked Filled.`
-                        )
-                    );
+                    c.activityLog.unshift(createActivityLogEntry("candidate", c.id, authorName, `Moved to Filled Archive as vacancy ${vacancy.vacancyCode} was marked Filled.`));
                 }
             }
         }
@@ -473,10 +395,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(vacancy);
     }
 
-    async updateVacancyProgress(
-        payload: UpdateVacancyProgressPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async updateVacancyProgress(payload: UpdateVacancyProgressPayload, authorName: string): Promise<Vacancy> {
         const vacancy = this.state.vacancies.find(v => v.id === payload.vacancyId);
         if (!vacancy) throw new Error("Vacancy not found.");
 
@@ -490,11 +409,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         if (payload.searchStrings.booleanQuery.trim()) {
-            const existingIdx = this.state.searchLogs.findIndex(
-                s =>
-                    s.vacancyCode === vacancy.vacancyCode &&
-                    s.booleanString === payload.searchStrings.booleanQuery.trim()
-            );
+            const existingIdx = this.state.searchLogs.findIndex(s => s.vacancyCode === vacancy.vacancyCode && s.booleanString === payload.searchStrings.booleanQuery.trim());
             if (existingIdx === -1) {
                 this.state.searchLogs.unshift({
                     id: `slog-${Date.now()}`,
@@ -510,54 +425,30 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         vacancy.updatedAt = new Date().toISOString();
-        vacancy.activityLog.unshift(
-            createActivityLogEntry(
-                "vacancy",
-                vacancy.id,
-                authorName,
-                "Updated Role Progress checklist and Resdex search strings."
-            )
-        );
+        vacancy.activityLog.unshift(createActivityLogEntry("vacancy", vacancy.id, authorName, "Updated Role Progress checklist and Resdex search strings."));
 
         this.saveToStorage();
         return structuredClone(vacancy);
     }
 
-    async assignVacancyHr(
-        vacancyId: string,
-        assignedHr: string,
-        authorName: string
-    ): Promise<Vacancy> {
+    async assignVacancyHr(vacancyId: string, assignedHr: string, authorName: string): Promise<Vacancy> {
         const vacancy = this.state.vacancies.find(v => v.id === vacancyId);
         if (!vacancy) throw new Error("Vacancy not found.");
 
         vacancy.assignedHr = assignedHr;
         vacancy.updatedAt = new Date().toISOString();
-        vacancy.activityLog.unshift(
-            createActivityLogEntry(
-                "vacancy",
-                vacancy.id,
-                authorName,
-                `Assigned HR updated to ${assignedHr}.`
-            )
-        );
+        vacancy.activityLog.unshift(createActivityLogEntry("vacancy", vacancy.id, authorName, `Assigned HR updated to ${assignedHr}.`));
 
         this.saveToStorage();
         return structuredClone(vacancy);
     }
 
-    async addVacancyNote(
-        vacancyId: string,
-        note: string,
-        authorName: string
-    ): Promise<Vacancy> {
+    async addVacancyNote(vacancyId: string, note: string, authorName: string): Promise<Vacancy> {
         const vacancy = this.state.vacancies.find(v => v.id === vacancyId);
         if (!vacancy) throw new Error("Vacancy not found.");
         if (!note.trim()) return structuredClone(vacancy);
 
-        vacancy.activityLog.unshift(
-            createActivityLogEntry("vacancy", vacancy.id, authorName, note.trim())
-        );
+        vacancy.activityLog.unshift(createActivityLogEntry("vacancy", vacancy.id, authorName, note.trim()));
         vacancy.updatedAt = new Date().toISOString();
         this.saveToStorage();
         return structuredClone(vacancy);
@@ -587,18 +478,13 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(this.state.candidates);
     }
 
-    async createCandidate(
-        payload: CreateCandidateProfilePayload,
-        authorName: string
-    ): Promise<Candidate> {
+    async createCandidate(payload: CreateCandidateProfilePayload, authorName: string): Promise<Candidate> {
         const vacancy = this.state.vacancies.find(v => v.id === payload.vacancyId);
         if (!vacancy) {
             throw new Error("Please select a valid Role (Vacancy).");
         }
         if (vacancy.status !== "Active" || vacancy.jdStatus !== "Finalized") {
-            throw new Error(
-                "Only Active vacancies with a Finalized JD can accept new candidates."
-            );
+            throw new Error("Only Active vacancies with a Finalized JD can accept new candidates.");
         }
         if (!payload.candidateName.trim()) {
             throw new Error("Candidate Name is required.");
@@ -609,20 +495,14 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         if (!payload.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email.trim())) {
             throw new Error("A valid Email address is required.");
         }
-        if (
-            payload.source === "Employee Referral" &&
-            (!payload.referrer || !payload.referrer.trim() || payload.referrer === "N.A.")
-        ) {
+        if (payload.source === "Employee Referral" && (!payload.referrer || !payload.referrer.trim() || payload.referrer === "N.A.")) {
             throw new Error("Referrer is required when Source is Employee Referral.");
         }
 
-        const candidateCode = generateNextCandidateCode(
-            this.state.candidates.map(c => c.candidateCode)
-        );
+        const candidateCode = generateNextCandidateCode(this.state.candidates.map(c => c.candidateCode));
         const now = new Date().toISOString();
         const id = `cand-${Date.now()}`;
-        const referrerValue =
-            payload.source === "Employee Referral" ? payload.referrer.trim() : "N.A.";
+        const referrerValue = payload.source === "Employee Referral" ? payload.referrer.trim() : "N.A.";
 
         const firstNote = payload.initialNote?.trim()
             ? payload.initialNote.trim()
@@ -704,11 +584,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(newCandidate);
     }
 
-    async updateCandidateProfile(
-        id: string,
-        payload: Partial<CreateCandidateProfilePayload>,
-        authorName: string
-    ): Promise<Candidate> {
+    async updateCandidateProfile(id: string, payload: Partial<CreateCandidateProfilePayload>, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === id);
         if (!candidate) throw new Error("Candidate not found.");
         if (candidate.isClosed) {
@@ -724,26 +600,19 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
         if (payload.source !== undefined) {
             candidate.source = payload.source;
-            candidate.referrer =
-                payload.source === "Employee Referral"
-                    ? payload.referrer?.trim() || candidate.referrer
-                    : "N.A.";
+            candidate.referrer = payload.source === "Employee Referral" ? payload.referrer?.trim() || candidate.referrer : "N.A.";
         }
-        if (payload.candidateName !== undefined)
-            candidate.candidateName = payload.candidateName.trim();
+        if (payload.candidateName !== undefined) candidate.candidateName = payload.candidateName.trim();
         if (payload.contactNo !== undefined) candidate.contactNo = payload.contactNo.trim();
         if (payload.email !== undefined) candidate.email = payload.email.trim();
         if (payload.employer !== undefined) candidate.employer = payload.employer.trim();
         if (payload.designation !== undefined) candidate.designation = payload.designation.trim();
-        if (payload.companyTurnover !== undefined)
-            candidate.companyTurnover = payload.companyTurnover;
+        if (payload.companyTurnover !== undefined) candidate.companyTurnover = payload.companyTurnover;
         if (payload.annualSalary !== undefined) candidate.annualSalary = payload.annualSalary;
         if (payload.experience !== undefined) candidate.experience = Number(payload.experience) || 0;
         if (payload.education !== undefined) candidate.education = payload.education;
-        if (payload.currentLocation !== undefined)
-            candidate.currentLocation = payload.currentLocation;
-        if (payload.preferredLocation !== undefined)
-            candidate.preferredLocation = payload.preferredLocation;
+        if (payload.currentLocation !== undefined) candidate.currentLocation = payload.currentLocation;
+        if (payload.preferredLocation !== undefined) candidate.preferredLocation = payload.preferredLocation;
         if (payload.cvFileName !== undefined) candidate.cvFileName = payload.cvFileName;
         if (payload.assignedHr !== undefined) candidate.assignedHr = payload.assignedHr;
 
@@ -776,33 +645,21 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         candidate.updatedAt = new Date().toISOString();
-        candidate.activityLog.unshift(
-            createActivityLogEntry("candidate", candidate.id, authorName, "Candidate profile updated.")
-        );
+        candidate.activityLog.unshift(createActivityLogEntry("candidate", candidate.id, authorName, "Candidate profile updated."));
 
         this.saveToStorage();
         return structuredClone(candidate);
     }
 
-    async saveScreening(
-        payload: SaveScreeningPayload,
-        authorName: string
-    ): Promise<Candidate> {
+    async saveScreening(payload: SaveScreeningPayload, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === payload.candidateId);
         if (!candidate) throw new Error("Candidate not found.");
 
-        if (
-            payload.decision === "Pruning Rejected" &&
-            (!payload.rejectionReason || !payload.rejectionReason.trim()) &&
-            (!payload.remarks || !payload.remarks.trim())
-        ) {
+        if (payload.decision === "Pruning Rejected" && (!payload.rejectionReason || !payload.rejectionReason.trim()) && (!payload.remarks || !payload.remarks.trim())) {
             throw new Error("A rejection reason is mandatory when decision is Pruning Rejected.");
         }
 
-        const overallScore = calculateOverallScreeningScore(
-            payload.primaryRelevance,
-            payload.secondaryRelevance
-        );
+        const overallScore = calculateOverallScreeningScore(payload.primaryRelevance, payload.secondaryRelevance);
         const now = new Date().toISOString();
 
         candidate.screening = {
@@ -811,10 +668,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             overallScore,
             decision: payload.decision,
             remarks: payload.remarks.trim(),
-            rejectionReason:
-                payload.decision === "Pruning Rejected"
-                    ? (payload.rejectionReason || payload.remarks).trim()
-                    : null,
+            rejectionReason: payload.decision === "Pruning Rejected" ? (payload.rejectionReason || payload.remarks).trim() : null,
             updatedAt: now,
             updatedBy: authorName,
         };
@@ -886,9 +740,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                 candidate.id,
                 authorName,
                 `Step 3 Screening Call logged: ${payload.outcome}${
-                    payload.outcome === "Call Back" && payload.callbackDate
-                        ? ` (Callback: ${payload.callbackDate} ${payload.callbackTime || ""})`
-                        : ""
+                    payload.outcome === "Call Back" && payload.callbackDate ? ` (Callback: ${payload.callbackDate} ${payload.callbackTime || ""})` : ""
                 }. ${payload.remarks.trim()}`
             )
         );
@@ -897,13 +749,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         return structuredClone(candidate);
     }
 
-    async rescheduleCallBack(
-        candidateId: string,
-        callbackDate: string,
-        callbackTime: string,
-        reason: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async rescheduleCallBack(candidateId: string, callbackDate: string, callbackTime: string, reason: string, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === candidateId);
         if (!candidate) throw new Error("Candidate not found.");
 
@@ -930,30 +776,17 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
 
         this.syncCandidateDerivedStatus(candidate);
         candidate.updatedAt = new Date().toISOString();
-        candidate.activityLog.unshift(
-            createActivityLogEntry(
-                "candidate",
-                candidate.id,
-                authorName,
-                `Call rescheduled to ${callbackDate} at ${callbackTime}. Reason: ${reason}`
-            )
-        );
+        candidate.activityLog.unshift(createActivityLogEntry("candidate", candidate.id, authorName, `Call rescheduled to ${callbackDate} at ${callbackTime}. Reason: ${reason}`));
 
         this.saveToStorage();
         return structuredClone(candidate);
     }
 
-    async saveInterview(
-        payload: SaveInterviewPayload,
-        authorName: string
-    ): Promise<Candidate> {
+    async saveInterview(payload: SaveInterviewPayload, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === payload.candidateId);
         if (!candidate) throw new Error("Candidate not found.");
 
-        if (
-            payload.status === "Rescheduled" &&
-            (!payload.rescheduleReason || !payload.rescheduleReason.trim())
-        ) {
+        if (payload.status === "Rescheduled" && (!payload.rescheduleReason || !payload.rescheduleReason.trim())) {
             throw new Error("A reason is mandatory when rescheduling an interview.");
         }
 
@@ -998,10 +831,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         // Check if rejected in any round
-        const isRejected =
-            payload.hrRecommendation === "Reject" ||
-            payload.technicalRecommendation === "Reject" ||
-            payload.directorDecision === "Rejected";
+        const isRejected = payload.hrRecommendation === "Reject" || payload.technicalRecommendation === "Reject" || payload.directorDecision === "Rejected";
 
         if (isRejected) {
             candidate.closure = {
@@ -1033,11 +863,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         this.syncCandidateDerivedStatus(candidate);
         candidate.updatedAt = now;
 
-        const decisionSummary =
-            payload.hrRecommendation ||
-            payload.technicalRecommendation ||
-            payload.directorDecision ||
-            payload.status;
+        const decisionSummary = payload.hrRecommendation || payload.technicalRecommendation || payload.directorDecision || payload.status;
 
         candidate.activityLog.unshift(
             createActivityLogEntry(
@@ -1077,9 +903,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             offerExpiryDate: payload.offerExpiryDate,
             hrRemarks: payload.hrRemarks.trim(),
             offerLetterMode: payload.offerLetterMode,
-            offerLetterFileName:
-                payload.offerLetterFileName ||
-                `Offer_Letter_${candidate.candidateCode}_${candidate.candidateName.replace(/\s+/g, "_")}.pdf`,
+            offerLetterFileName: payload.offerLetterFileName || `Offer_Letter_${candidate.candidateCode}_${candidate.candidateName.replace(/\s+/g, "_")}.pdf`,
             candidateResponse: payload.candidateResponse,
             releasedAt: now,
         };
@@ -1105,12 +929,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         this.syncCandidateDerivedStatus(candidate);
         candidate.updatedAt = now;
         candidate.activityLog.unshift(
-            createActivityLogEntry(
-                "candidate",
-                candidate.id,
-                authorName,
-                `Step 7 Offer Letter released (Joining: ${payload.joiningDate}, Response: ${payload.candidateResponse}).`
-            )
+            createActivityLogEntry("candidate", candidate.id, authorName, `Step 7 Offer Letter released (Joining: ${payload.joiningDate}, Response: ${payload.candidateResponse}).`)
         );
 
         this.saveToStorage();
@@ -1135,10 +954,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         }
 
         const wasAlreadyJoined = candidate.joining?.joiningStatus === "Joined";
-        const autoEmpId =
-            payload.employeeId?.trim() ||
-            candidate.joining?.employeeId ||
-            `EMP-${String(100 + this.state.candidates.length).padStart(3, "0")}`;
+        const autoEmpId = payload.employeeId?.trim() || candidate.joining?.employeeId || `EMP-${String(100 + this.state.candidates.length).padStart(3, "0")}`;
 
         candidate.joining = {
             candidateId: candidate.id,
@@ -1172,9 +988,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                 finalStatus: "Joined",
                 closureDate: payload.joiningDate || todayIsoDate(),
                 closedBy: authorName,
-                closingRemarks:
-                    payload.remarks.trim() ||
-                    `Joined as ${autoEmpId} under ${vacancy?.reportingTo || "Manager"}.`,
+                closingRemarks: payload.remarks.trim() || `Joined as ${autoEmpId} under ${vacancy?.reportingTo || "Manager"}.`,
             };
 
             // 3. Call stub onCandidateJoined(payload) for Employee Master (Rule 7 & Step 8)
@@ -1201,11 +1015,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             // 4. Update Referral Payment Due Date (Joining Date + 90 days) if Employee Referral (Section 8)
             if (candidate.source === "Employee Referral") {
                 const ref = this.state.referrals.find(r => r.candidateId === candidate.id);
-                const dueDate = calculateReferralPaymentDueDate(
-                    payload.joiningDate,
-                    "Joined",
-                    candidate.source
-                );
+                const dueDate = calculateReferralPaymentDueDate(payload.joiningDate, "Joined", candidate.source);
                 if (ref) {
                     ref.joiningDate = payload.joiningDate;
                     ref.paymentDueDate = dueDate;
@@ -1276,23 +1086,14 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         this.syncCandidateDerivedStatus(candidate);
         candidate.updatedAt = now;
         candidate.activityLog.unshift(
-            createActivityLogEntry(
-                "candidate",
-                candidate.id,
-                authorName,
-                `Step 10 Recruitment Closure: ${payload.finalStatus}. ${payload.closingRemarks.trim()}`
-            )
+            createActivityLogEntry("candidate", candidate.id, authorName, `Step 10 Recruitment Closure: ${payload.finalStatus}. ${payload.closingRemarks.trim()}`)
         );
 
         this.saveToStorage();
         return structuredClone(candidate);
     }
 
-    async reopenCandidate(
-        candidateId: string,
-        reason: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async reopenCandidate(candidateId: string, reason: string, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === candidateId);
         if (!candidate) throw new Error("Candidate not found.");
         if (!reason.trim()) throw new Error("A reason is required to reopen a closed candidate.");
@@ -1313,26 +1114,13 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
 
         this.syncCandidateDerivedStatus(candidate);
         candidate.updatedAt = new Date().toISOString();
-        candidate.activityLog.unshift(
-            createActivityLogEntry(
-                "candidate",
-                candidate.id,
-                authorName,
-                `Candidate reopened by HR. Reason: ${reason.trim()}`
-            )
-        );
+        candidate.activityLog.unshift(createActivityLogEntry("candidate", candidate.id, authorName, `Candidate reopened by HR. Reason: ${reason.trim()}`));
 
         this.saveToStorage();
         return structuredClone(candidate);
     }
 
-    async logWhatsAppMessage(
-        candidateId: string,
-        templateTitle: string,
-        recipient: string,
-        body: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async logWhatsAppMessage(candidateId: string, templateTitle: string, recipient: string, body: string, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === candidateId);
         if (!candidate) throw new Error("Candidate not found.");
 
@@ -1350,31 +1138,18 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
 
         candidate.messagesSent.unshift(msgLog);
         candidate.updatedAt = now;
-        candidate.activityLog.unshift(
-            createActivityLogEntry(
-                "candidate",
-                candidate.id,
-                authorName,
-                `WhatsApp message sent ("${templateTitle}") to ${recipient}.`
-            )
-        );
+        candidate.activityLog.unshift(createActivityLogEntry("candidate", candidate.id, authorName, `WhatsApp message sent ("${templateTitle}") to ${recipient}.`));
 
         this.saveToStorage();
         return structuredClone(candidate);
     }
 
-    async addCandidateNote(
-        candidateId: string,
-        note: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async addCandidateNote(candidateId: string, note: string, authorName: string): Promise<Candidate> {
         const candidate = this.state.candidates.find(c => c.id === candidateId);
         if (!candidate) throw new Error("Candidate not found.");
         if (!note.trim()) return structuredClone(candidate);
 
-        candidate.activityLog.unshift(
-            createActivityLogEntry("candidate", candidate.id, authorName, note.trim())
-        );
+        candidate.activityLog.unshift(createActivityLogEntry("candidate", candidate.id, authorName, note.trim()));
         candidate.updatedAt = new Date().toISOString();
         this.saveToStorage();
         return structuredClone(candidate);
@@ -1394,13 +1169,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         ref.referralAmount = payload.referralAmount;
         // Enforce Section 8: never calculate or set paymentDueDate if candidate has not Joined
         if (candidate?.currentStatus === "Joined" && candidate.joining?.joiningDate) {
-            ref.paymentDueDate =
-                payload.paymentDueDate ||
-                calculateReferralPaymentDueDate(
-                    candidate.joining.joiningDate,
-                    "Joined",
-                    candidate.source
-                );
+            ref.paymentDueDate = payload.paymentDueDate || calculateReferralPaymentDueDate(candidate.joining.joiningDate, "Joined", candidate.source);
         } else {
             ref.paymentDueDate = null;
         }
@@ -1415,9 +1184,7 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
                     "candidate",
                     candidate.id,
                     authorName,
-                    `Step 9 Referral payout updated: Status = ${ref.paymentStatus}${
-                        ref.paymentDueDate ? `, Due = ${ref.paymentDueDate}` : ""
-                    }.`
+                    `Step 9 Referral payout updated: Status = ${ref.paymentStatus}${ref.paymentDueDate ? `, Due = ${ref.paymentDueDate}` : ""}.`
                 )
             );
         }
@@ -1459,10 +1226,7 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
         try {
             const remote = await this.get<RecruitmentStoreSnapshot>("/snapshot");
             if (remote.vacancies.length === 0 && remote.candidates.length === 0) {
-                const seeded = await this.post<RecruitmentStoreSnapshot>(
-                    "/seed",
-                    createInitialSnapshot()
-                );
+                const seeded = await this.post<RecruitmentStoreSnapshot>("/seed", createInitialSnapshot());
                 this.local.hydrate(seeded);
                 return seeded;
             }
@@ -1497,9 +1261,7 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
 
     private async persistVacancy(vacancy: Vacancy, isCreate = false): Promise<Vacancy> {
         try {
-            return isCreate
-                ? await this.post<Vacancy>("/vacancies", vacancy)
-                : await this.put<Vacancy>(`/vacancies/${vacancy.id}`, vacancy);
+            return isCreate ? await this.post<Vacancy>("/vacancies", vacancy) : await this.put<Vacancy>(`/vacancies/${vacancy.id}`, vacancy);
         } catch (err) {
             if (isClientRejectionError(err)) throw err;
             return vacancy;
@@ -1511,36 +1273,22 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
         return this.persistVacancy(created, true);
     }
 
-    async updateVacancy(
-        id: string,
-        payload: UpdateVacancyPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async updateVacancy(id: string, payload: UpdateVacancyPayload, authorName: string): Promise<Vacancy> {
         const updated = await this.local.updateVacancy(id, payload, authorName);
         return this.persistVacancy(updated);
     }
 
-    async changeVacancyStatus(
-        payload: ChangeVacancyStatusPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async changeVacancyStatus(payload: ChangeVacancyStatusPayload, authorName: string): Promise<Vacancy> {
         const updated = await this.local.changeVacancyStatus(payload, authorName);
         return this.persistVacancy(updated);
     }
 
-    async updateVacancyProgress(
-        payload: UpdateVacancyProgressPayload,
-        authorName: string
-    ): Promise<Vacancy> {
+    async updateVacancyProgress(payload: UpdateVacancyProgressPayload, authorName: string): Promise<Vacancy> {
         const updated = await this.local.updateVacancyProgress(payload, authorName);
         return this.persistVacancy(updated);
     }
 
-    async assignVacancyHr(
-        vacancyId: string,
-        assignedHr: string,
-        authorName: string
-    ): Promise<Vacancy> {
+    async assignVacancyHr(vacancyId: string, assignedHr: string, authorName: string): Promise<Vacancy> {
         const updated = await this.local.assignVacancyHr(vacancyId, assignedHr, authorName);
         return this.persistVacancy(updated);
     }
@@ -1589,19 +1337,14 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
 
     private async persistCandidate(candidate: Candidate, isCreate = false): Promise<Candidate> {
         try {
-            return isCreate
-                ? await this.post<Candidate>("/candidates", candidate)
-                : await this.put<Candidate>(`/candidates/${candidate.id}`, candidate);
+            return isCreate ? await this.post<Candidate>("/candidates", candidate) : await this.put<Candidate>(`/candidates/${candidate.id}`, candidate);
         } catch (err) {
             if (isClientRejectionError(err)) throw err;
             return candidate;
         }
     }
 
-    async createCandidate(
-        payload: CreateCandidateProfilePayload,
-        authorName: string
-    ): Promise<Candidate> {
+    async createCandidate(payload: CreateCandidateProfilePayload, authorName: string): Promise<Candidate> {
         const created = await this.local.createCandidate(payload, authorName);
         const saved = await this.persistCandidate(created, true);
         try {
@@ -1616,11 +1359,7 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
         return saved;
     }
 
-    async updateCandidateProfile(
-        id: string,
-        payload: Partial<CreateCandidateProfilePayload>,
-        authorName: string
-    ): Promise<Candidate> {
+    async updateCandidateProfile(id: string, payload: Partial<CreateCandidateProfilePayload>, authorName: string): Promise<Candidate> {
         const updated = await this.local.updateCandidateProfile(id, payload, authorName);
         return this.persistCandidate(updated);
     }
@@ -1635,20 +1374,8 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
         return this.persistCandidate(updated);
     }
 
-    async rescheduleCallBack(
-        candidateId: string,
-        callbackDate: string,
-        callbackTime: string,
-        reason: string,
-        authorName: string
-    ): Promise<Candidate> {
-        const updated = await this.local.rescheduleCallBack(
-            candidateId,
-            callbackDate,
-            callbackTime,
-            reason,
-            authorName
-        );
+    async rescheduleCallBack(candidateId: string, callbackDate: string, callbackTime: string, reason: string, authorName: string): Promise<Candidate> {
+        const updated = await this.local.rescheduleCallBack(candidateId, callbackDate, callbackTime, reason, authorName);
         return this.persistCandidate(updated);
     }
 
@@ -1682,37 +1409,17 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
         return this.persistCandidate(updated);
     }
 
-    async reopenCandidate(
-        candidateId: string,
-        reason: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async reopenCandidate(candidateId: string, reason: string, authorName: string): Promise<Candidate> {
         const updated = await this.local.reopenCandidate(candidateId, reason, authorName);
         return this.persistCandidate(updated);
     }
 
-    async logWhatsAppMessage(
-        candidateId: string,
-        templateTitle: string,
-        recipient: string,
-        body: string,
-        authorName: string
-    ): Promise<Candidate> {
-        const updated = await this.local.logWhatsAppMessage(
-            candidateId,
-            templateTitle,
-            recipient,
-            body,
-            authorName
-        );
+    async logWhatsAppMessage(candidateId: string, templateTitle: string, recipient: string, body: string, authorName: string): Promise<Candidate> {
+        const updated = await this.local.logWhatsAppMessage(candidateId, templateTitle, recipient, body, authorName);
         return this.persistCandidate(updated);
     }
 
-    async addCandidateNote(
-        candidateId: string,
-        note: string,
-        authorName: string
-    ): Promise<Candidate> {
+    async addCandidateNote(candidateId: string, note: string, authorName: string): Promise<Candidate> {
         const updated = await this.local.addCandidateNote(candidateId, note, authorName);
         return this.persistCandidate(updated);
     }

@@ -23,12 +23,5 @@ export default function AmcServiceViewPage() {
         return <p className="text-sm text-muted-foreground">Service record not found.</p>;
     }
 
-    return (
-        <AmcViewPage
-            amcId={service.amcId}
-            defaultSection="service-details"
-            onBack={() => navigate(paths.services.amcServices)}
-            backLabel="Back to List"
-        />
-    );
+    return <AmcViewPage amcId={service.amcId} defaultSection="service-details" onBack={() => navigate(paths.services.amcServices)} backLabel="Back to List" />;
 }

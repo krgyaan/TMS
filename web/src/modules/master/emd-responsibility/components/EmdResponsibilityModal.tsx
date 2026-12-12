@@ -181,10 +181,7 @@ export const EmdResponsibilityModal = ({ open, onOpenChange, emdResponsibility, 
                                             <User className="h-4 w-4 text-muted-foreground" />
                                             Assigned User
                                         </FormLabel>
-                                        <Select
-                                            onValueChange={v => field.onChange(v ? Number(v) : undefined)}
-                                            value={field.value ? String(field.value) : ""}
-                                        >
+                                        <Select onValueChange={v => field.onChange(v ? Number(v) : undefined)} value={field.value ? String(field.value) : ""}>
                                             <FormControl>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder={usersLoading ? "Loading users..." : "Select assigned user (optional)"} />

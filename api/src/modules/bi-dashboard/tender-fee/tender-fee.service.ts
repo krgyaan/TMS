@@ -1,27 +1,34 @@
-import { followUps } from '@/db/schemas/shared/follow-ups.schema';
-import { AppLogger } from '@/logger/app-logger.service';
-import type { TenderFeeDDDashboardCounts, TenderFeeDDDashboardRow, TenderFeePortalDashboardCounts, TenderFeePortalDashboardRow, TenderFeeTransferDashboardCounts, TenderFeeTransferDashboardRow } from '@/modules/bi-dashboard/tender-fee/helpers/tenderFee.types';
-import { BT_STATUSES, DD_STATUSES, PORTAL_STATUSES } from '@/modules/tendering/payment-requests/constants/payment-request-statuses';
-import type { PaginatedResult } from '@/modules/tendering/types/shared.types';
-import { wrapPaginatedResponse } from '@/utils/responseWrapper';
-import type { DbInstance } from '@db';
-import { DRIZZLE } from '@db/database.module';
-import { users } from '@db/schemas/auth/users.schema';
-import { statuses } from '@db/schemas/master/statuses.schema';
-import { instrumentDdDetails, instrumentTransferDetails, paymentInstruments, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
-import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { followUps } from "@/db/schemas/shared/follow-ups.schema";
+import { AppLogger } from "@/logger/app-logger.service";
+import type {
+    TenderFeeDDDashboardCounts,
+    TenderFeeDDDashboardRow,
+    TenderFeePortalDashboardCounts,
+    TenderFeePortalDashboardRow,
+    TenderFeeTransferDashboardCounts,
+    TenderFeeTransferDashboardRow,
+} from "@/modules/bi-dashboard/tender-fee/helpers/tenderFee.types";
+import { BT_STATUSES, DD_STATUSES, PORTAL_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
+import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
+import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import type { DbInstance } from "@db";
+import { DRIZZLE } from "@db/database.module";
+import { users } from "@db/schemas/auth/users.schema";
+import { statuses } from "@db/schemas/master/statuses.schema";
+import { instrumentDdDetails, instrumentTransferDetails, paymentInstruments, paymentRequests } from "@db/schemas/tendering/payment-requests.schema";
+import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 @Injectable()
 export class TenderFeeService {
     private readonly logger;
-    private readonly requesterUser = alias(users, 'requester');
+    private readonly requesterUser = alias(users, "requester");
 
     constructor(
         private readonly appLogger: AppLogger,
-        @Inject(DRIZZLE) private readonly db: DbInstance,
+        @Inject(DRIZZLE) private readonly db: DbInstance
     ) {
         this.logger = this.appLogger.withContext(TenderFeeService.name);
     }
@@ -30,57 +37,42 @@ export class TenderFeeService {
 
     private deriveDdStatus(status: string | null): string {
         const map: Record<string, string> = {
-            [DD_STATUSES.PENDING]: 'Pending',
-            [DD_STATUSES.ACCOUNTS_FORM_ACCEPTED]: 'DD Created',
-            [DD_STATUSES.ACCOUNTS_FORM_REJECTED]: 'DD Rejected',
-            [DD_STATUSES.FOLLOWUP_INITIATED]: 'Followup Initiated',
-            [DD_STATUSES.RETURN_VIA_COURIER]: 'Returned via courier',
-            [DD_STATUSES.RETURN_VIA_BANK_TRANSFER]: 'Returned via Bank Transfer',
-            [DD_STATUSES.SETTLED_WITH_PROJECT]: 'Settled with Project Account',
-            [DD_STATUSES.CANCELLATION_REQUESTED]: 'DD Cancellation request sent to branch',
-            [DD_STATUSES.CANCELLED]: 'DD Cancelled at Branch',
+            [DD_STATUSES.PENDING]: "Pending",
+            [DD_STATUSES.ACCOUNTS_FORM_ACCEPTED]: "DD Created",
+            [DD_STATUSES.ACCOUNTS_FORM_REJECTED]: "DD Rejected",
+            [DD_STATUSES.FOLLOWUP_INITIATED]: "Followup Initiated",
+            [DD_STATUSES.RETURN_VIA_COURIER]: "Returned via courier",
+            [DD_STATUSES.RETURN_VIA_BANK_TRANSFER]: "Returned via Bank Transfer",
+            [DD_STATUSES.SETTLED_WITH_PROJECT]: "Settled with Project Account",
+            [DD_STATUSES.CANCELLATION_REQUESTED]: "DD Cancellation request sent to branch",
+            [DD_STATUSES.CANCELLED]: "DD Cancelled at Branch",
         };
-        return map[status as string] || status || 'Pending';
+        return map[status as string] || status || "Pending";
     }
 
     private deriveDdExpiryStatus(ddCreationDate: Date | null): string {
-        if (!ddCreationDate) return 'No date';
+        if (!ddCreationDate) return "No date";
         const expiryDate = new Date(ddCreationDate.getTime() + 3 * 30 * 24 * 60 * 60 * 1000);
-        return expiryDate < new Date() ? 'Expired' : 'Valid';
+        return expiryDate < new Date() ? "Expired" : "Valid";
     }
 
     private buildDDConditions(tab?: string) {
         const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'DD'),
+            eq(paymentInstruments.instrumentType, "DD"),
             eq(paymentInstruments.isActive, true),
             sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`,
         ];
 
-        if (tab === 'pending') {
-            conditions.push(
-                or(
-                    eq(paymentInstruments.action, 0),
-                    eq(paymentInstruments.status, DD_STATUSES.PENDING)
-                )
-            );
-        } else if (tab === 'created') {
-            conditions.push(
-                inArray(paymentInstruments.action, [1, 2]),
-                inArray(paymentInstruments.status, [DD_STATUSES.ACCOUNTS_FORM_ACCEPTED, DD_STATUSES.FOLLOWUP_INITIATED])
-            );
-        } else if (tab === 'rejected') {
-            conditions.push(
-                inArray(paymentInstruments.action, [1, 2]),
-                eq(paymentInstruments.status, DD_STATUSES.ACCOUNTS_FORM_REJECTED)
-            );
-        } else if (tab === 'returned') {
-            conditions.push(
-                inArray(paymentInstruments.action, [3, 4, 5])
-            );
-        } else if (tab === 'cancelled') {
-            conditions.push(
-                inArray(paymentInstruments.action, [6, 7])
-            );
+        if (tab === "pending") {
+            conditions.push(or(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, DD_STATUSES.PENDING)));
+        } else if (tab === "created") {
+            conditions.push(inArray(paymentInstruments.action, [1, 2]), inArray(paymentInstruments.status, [DD_STATUSES.ACCOUNTS_FORM_ACCEPTED, DD_STATUSES.FOLLOWUP_INITIATED]));
+        } else if (tab === "rejected") {
+            conditions.push(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, DD_STATUSES.ACCOUNTS_FORM_REJECTED));
+        } else if (tab === "returned") {
+            conditions.push(inArray(paymentInstruments.action, [3, 4, 5]));
+        } else if (tab === "cancelled") {
+            conditions.push(inArray(paymentInstruments.action, [6, 7]));
         }
 
         return conditions;
@@ -88,7 +80,7 @@ export class TenderFeeService {
 
     async getDDDashboardData(
         tab?: string,
-        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; search?: string; teamId?: number },
+        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: "asc" | "desc"; search?: string; teamId?: number }
     ): Promise<PaginatedResult<TenderFeeDDDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
@@ -123,18 +115,18 @@ export class TenderFeeService {
 
         let orderClause: any = desc(paymentInstruments.createdAt);
         if (options?.sortBy) {
-            const direction = options.sortOrder === 'desc' ? desc : asc;
+            const direction = options.sortOrder === "desc" ? desc : asc;
             switch (options.sortBy) {
-                case 'ddCreationDate':
+                case "ddCreationDate":
                     orderClause = direction(instrumentDdDetails.ddDate);
                     break;
-                case 'ddNo':
+                case "ddNo":
                     orderClause = direction(instrumentDdDetails.ddNo);
                     break;
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'ddAmount':
+                case "ddAmount":
                     orderClause = direction(paymentInstruments.amount);
                     break;
                 default:
@@ -178,15 +170,13 @@ export class TenderFeeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentDdDetails, eq(instrumentDdDetails.instrumentId, paymentInstruments.id));
         if (searchTerm || teamId) {
-            countQueryBuilder = countQueryBuilder
-                .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
-                .leftJoin(users, eq(users.id, paymentRequests.requestedBy));
+            countQueryBuilder = countQueryBuilder.leftJoin(statuses, eq(statuses.id, tenderInfos.status)).leftJoin(users, eq(users.id, paymentRequests.requestedBy));
         }
         const [countResult] = await countQueryBuilder.where(whereClause);
 
         const total = Number(countResult?.count || 0);
 
-        const data: TenderFeeDDDashboardRow[] = rows.map((row) => ({
+        const data: TenderFeeDDDashboardRow[] = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -216,11 +206,11 @@ export class TenderFeeService {
     }
 
     async getDDDashboardCounts(): Promise<TenderFeeDDDashboardCounts> {
-        const pending = await this.countDDByConditions(this.buildDDConditions('pending'));
-        const created = await this.countDDByConditions(this.buildDDConditions('created'));
-        const rejected = await this.countDDByConditions(this.buildDDConditions('rejected'));
-        const returned = await this.countDDByConditions(this.buildDDConditions('returned'));
-        const cancelled = await this.countDDByConditions(this.buildDDConditions('cancelled'));
+        const pending = await this.countDDByConditions(this.buildDDConditions("pending"));
+        const created = await this.countDDByConditions(this.buildDDConditions("created"));
+        const rejected = await this.countDDByConditions(this.buildDDConditions("rejected"));
+        const returned = await this.countDDByConditions(this.buildDDConditions("returned"));
+        const cancelled = await this.countDDByConditions(this.buildDDConditions("cancelled"));
         return { pending, created, rejected, returned, cancelled, total: pending + created + rejected + returned + cancelled };
     }
 
@@ -228,46 +218,34 @@ export class TenderFeeService {
 
     private portalStatusMap() {
         return {
-            [PORTAL_STATUSES.PENDING]: 'Pending',
-            [PORTAL_STATUSES.ACCOUNTS_FORM_ACCEPTED]: 'Accepted',
-            [PORTAL_STATUSES.ACCOUNTS_FORM_REJECTED]: 'Rejected',
-            [PORTAL_STATUSES.RETURN_VIA_BANK_TRANSFER]: 'Returned',
-            [PORTAL_STATUSES.SETTLED_WITH_PROJECT]: 'Settled',
+            [PORTAL_STATUSES.PENDING]: "Pending",
+            [PORTAL_STATUSES.ACCOUNTS_FORM_ACCEPTED]: "Accepted",
+            [PORTAL_STATUSES.ACCOUNTS_FORM_REJECTED]: "Rejected",
+            [PORTAL_STATUSES.RETURN_VIA_BANK_TRANSFER]: "Returned",
+            [PORTAL_STATUSES.SETTLED_WITH_PROJECT]: "Settled",
         };
     }
 
     private buildPortalConditions(tab?: string) {
         const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'Portal Payment'),
+            eq(paymentInstruments.instrumentType, "Portal Payment"),
             eq(paymentInstruments.isActive, true),
             sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`,
         ];
 
-        if (tab === 'pending') {
-            conditions.push(
-                or(
-                    eq(paymentInstruments.action, 0),
-                    eq(paymentInstruments.status, PORTAL_STATUSES.PENDING)
-                )
-            );
-        } else if (tab === 'accepted') {
+        if (tab === "pending") {
+            conditions.push(or(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, PORTAL_STATUSES.PENDING)));
+        } else if (tab === "accepted") {
             conditions.push(
                 inArray(paymentInstruments.action, [1, 2]),
                 inArray(paymentInstruments.status, [PORTAL_STATUSES.ACCOUNTS_FORM_ACCEPTED, PORTAL_STATUSES.FOLLOWUP_INITIATED])
             );
-        } else if (tab === 'rejected') {
-            conditions.push(
-                inArray(paymentInstruments.action, [1, 2]),
-                eq(paymentInstruments.status, PORTAL_STATUSES.ACCOUNTS_FORM_REJECTED)
-            );
-        } else if (tab === 'returned') {
-            conditions.push(
-                inArray(paymentInstruments.action, [3])
-            );
-        } else if (tab === 'settled') {
-            conditions.push(
-                inArray(paymentInstruments.action, [4])
-            );
+        } else if (tab === "rejected") {
+            conditions.push(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, PORTAL_STATUSES.ACCOUNTS_FORM_REJECTED));
+        } else if (tab === "returned") {
+            conditions.push(inArray(paymentInstruments.action, [3]));
+        } else if (tab === "settled") {
+            conditions.push(inArray(paymentInstruments.action, [4]));
         }
 
         return conditions;
@@ -275,7 +253,7 @@ export class TenderFeeService {
 
     async getPortalDashboardData(
         tab?: string,
-        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; search?: string; teamId?: number },
+        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: "asc" | "desc"; search?: string; teamId?: number }
     ): Promise<PaginatedResult<TenderFeePortalDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
@@ -310,15 +288,15 @@ export class TenderFeeService {
 
         let orderClause: any = desc(paymentInstruments.createdAt);
         if (options?.sortBy) {
-            const direction = options.sortOrder === 'desc' ? desc : asc;
+            const direction = options.sortOrder === "desc" ? desc : asc;
             switch (options.sortBy) {
-                case 'date':
+                case "date":
                     orderClause = direction(instrumentTransferDetails.transactionDate);
                     break;
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'amount':
+                case "amount":
                     orderClause = direction(paymentInstruments.amount);
                     break;
                 default:
@@ -371,7 +349,7 @@ export class TenderFeeService {
 
         const total = Number(countResult?.count || 0);
 
-        const data: TenderFeePortalDashboardRow[] = rows.map((row) => ({
+        const data: TenderFeePortalDashboardRow[] = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -401,11 +379,11 @@ export class TenderFeeService {
     }
 
     async getPortalDashboardCounts(): Promise<TenderFeePortalDashboardCounts> {
-        const pending = await this.countPortalByConditions(this.buildPortalConditions('pending'));
-        const accepted = await this.countPortalByConditions(this.buildPortalConditions('accepted'));
-        const rejected = await this.countPortalByConditions(this.buildPortalConditions('rejected'));
-        const returned = await this.countPortalByConditions(this.buildPortalConditions('returned'));
-        const settled = await this.countPortalByConditions(this.buildPortalConditions('settled'));
+        const pending = await this.countPortalByConditions(this.buildPortalConditions("pending"));
+        const accepted = await this.countPortalByConditions(this.buildPortalConditions("accepted"));
+        const rejected = await this.countPortalByConditions(this.buildPortalConditions("rejected"));
+        const returned = await this.countPortalByConditions(this.buildPortalConditions("returned"));
+        const settled = await this.countPortalByConditions(this.buildPortalConditions("settled"));
         return { pending, accepted, rejected, returned, settled, total: pending + accepted + rejected + returned + settled };
     }
 
@@ -413,47 +391,32 @@ export class TenderFeeService {
 
     private transferStatusMap() {
         return {
-            [BT_STATUSES.PENDING]: 'Pending',
-            [BT_STATUSES.ACCOUNTS_FORM_ACCEPTED]: 'Accepted',
-            [BT_STATUSES.ACCOUNTS_FORM_REJECTED]: 'Rejected',
-            [BT_STATUSES.FOLLOWUP_INITIATED]: 'Followup Initiated',
-            [BT_STATUSES.RETURN_VIA_BANK_TRANSFER]: 'Returned',
-            [BT_STATUSES.SETTLED_WITH_PROJECT]: 'Settled',
+            [BT_STATUSES.PENDING]: "Pending",
+            [BT_STATUSES.ACCOUNTS_FORM_ACCEPTED]: "Accepted",
+            [BT_STATUSES.ACCOUNTS_FORM_REJECTED]: "Rejected",
+            [BT_STATUSES.FOLLOWUP_INITIATED]: "Followup Initiated",
+            [BT_STATUSES.RETURN_VIA_BANK_TRANSFER]: "Returned",
+            [BT_STATUSES.SETTLED_WITH_PROJECT]: "Settled",
         };
     }
 
     private buildTransferConditions(tab?: string) {
         const conditions: any[] = [
-            eq(paymentInstruments.instrumentType, 'Bank Transfer'),
+            eq(paymentInstruments.instrumentType, "Bank Transfer"),
             eq(paymentInstruments.isActive, true),
             sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`,
         ];
 
-        if (tab === 'pending') {
-            conditions.push(
-                or(
-                    eq(paymentInstruments.action, 0),
-                    eq(paymentInstruments.status, BT_STATUSES.PENDING)
-                )
-            );
-        } else if (tab === 'accepted') {
-            conditions.push(
-                inArray(paymentInstruments.action, [1, 2]),
-                inArray(paymentInstruments.status, [BT_STATUSES.ACCOUNTS_FORM_ACCEPTED, BT_STATUSES.FOLLOWUP_INITIATED])
-            );
-        } else if (tab === 'rejected') {
-            conditions.push(
-                inArray(paymentInstruments.action, [1, 2]),
-                eq(paymentInstruments.status, BT_STATUSES.ACCOUNTS_FORM_REJECTED)
-            );
-        } else if (tab === 'returned') {
-            conditions.push(
-                inArray(paymentInstruments.action, [3])
-            );
-        } else if (tab === 'settled') {
-            conditions.push(
-                inArray(paymentInstruments.action, [4])
-            );
+        if (tab === "pending") {
+            conditions.push(or(eq(paymentInstruments.action, 0), eq(paymentInstruments.status, BT_STATUSES.PENDING)));
+        } else if (tab === "accepted") {
+            conditions.push(inArray(paymentInstruments.action, [1, 2]), inArray(paymentInstruments.status, [BT_STATUSES.ACCOUNTS_FORM_ACCEPTED, BT_STATUSES.FOLLOWUP_INITIATED]));
+        } else if (tab === "rejected") {
+            conditions.push(inArray(paymentInstruments.action, [1, 2]), eq(paymentInstruments.status, BT_STATUSES.ACCOUNTS_FORM_REJECTED));
+        } else if (tab === "returned") {
+            conditions.push(inArray(paymentInstruments.action, [3]));
+        } else if (tab === "settled") {
+            conditions.push(inArray(paymentInstruments.action, [4]));
         }
 
         return conditions;
@@ -461,7 +424,7 @@ export class TenderFeeService {
 
     async getTransferDashboardData(
         tab?: string,
-        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; search?: string; teamId?: number },
+        options?: { page?: number; limit?: number; sortBy?: string; sortOrder?: "asc" | "desc"; search?: string; teamId?: number }
     ): Promise<PaginatedResult<TenderFeeTransferDashboardRow>> {
         const page = options?.page || 1;
         const limit = options?.limit || 50;
@@ -496,15 +459,15 @@ export class TenderFeeService {
 
         let orderClause: any = desc(paymentInstruments.createdAt);
         if (options?.sortBy) {
-            const direction = options.sortOrder === 'desc' ? desc : asc;
+            const direction = options.sortOrder === "desc" ? desc : asc;
             switch (options.sortBy) {
-                case 'date':
+                case "date":
                     orderClause = direction(instrumentTransferDetails.transactionDate);
                     break;
-                case 'tenderNo':
+                case "tenderNo":
                     orderClause = direction(tenderInfos.tenderNo);
                     break;
-                case 'amount':
+                case "amount":
                     orderClause = direction(paymentInstruments.amount);
                     break;
                 default:
@@ -548,15 +511,13 @@ export class TenderFeeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(instrumentTransferDetails, eq(instrumentTransferDetails.instrumentId, paymentInstruments.id));
         if (searchTerm || teamId) {
-            countQueryBuilder = countQueryBuilder
-                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-                .leftJoin(statuses, eq(statuses.id, tenderInfos.status));
+            countQueryBuilder = countQueryBuilder.leftJoin(users, eq(users.id, paymentRequests.requestedBy)).leftJoin(statuses, eq(statuses.id, tenderInfos.status));
         }
         const [countResult] = await countQueryBuilder.where(whereClause);
 
         const total = Number(countResult?.count || 0);
 
-        const data: TenderFeeTransferDashboardRow[] = rows.map((row) => ({
+        const data: TenderFeeTransferDashboardRow[] = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -586,11 +547,11 @@ export class TenderFeeService {
     }
 
     async getTransferDashboardCounts(): Promise<TenderFeeTransferDashboardCounts> {
-        const pending = await this.countTransferByConditions(this.buildTransferConditions('pending'));
-        const accepted = await this.countTransferByConditions(this.buildTransferConditions('accepted'));
-        const rejected = await this.countTransferByConditions(this.buildTransferConditions('rejected'));
-        const returned = await this.countTransferByConditions(this.buildTransferConditions('returned'));
-        const settled = await this.countTransferByConditions(this.buildTransferConditions('settled'));
+        const pending = await this.countTransferByConditions(this.buildTransferConditions("pending"));
+        const accepted = await this.countTransferByConditions(this.buildTransferConditions("accepted"));
+        const rejected = await this.countTransferByConditions(this.buildTransferConditions("rejected"));
+        const returned = await this.countTransferByConditions(this.buildTransferConditions("returned"));
+        const settled = await this.countTransferByConditions(this.buildTransferConditions("settled"));
         return { pending, accepted, rejected, returned, settled, total: pending + accepted + rejected + returned + settled };
     }
 
@@ -607,7 +568,7 @@ export class TenderFeeService {
     }
 
     private resolveInstrumentFromDbRow(row: any) {
-        if (!row) throw new NotFoundException('Instrument not found');
+        if (!row) throw new NotFoundException("Instrument not found");
         return row.instrumentType;
     }
 
@@ -666,11 +627,7 @@ export class TenderFeeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentRequests.id, id),
-                eq(paymentInstruments.isActive, true),
-                sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`,
-            ))
+            .where(and(eq(paymentRequests.id, id), eq(paymentInstruments.isActive, true), sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`))
             .limit(1);
 
         if (!result) {
@@ -680,10 +637,7 @@ export class TenderFeeService {
         return { ...result, instrumentType: result.instrumentType };
     }
 
-    async getDDExportData(
-        tab?: string,
-        options?: { teamId?: number },
-    ): Promise<{ data: any[] }> {
+    async getDDExportData(tab?: string, options?: { teamId?: number }): Promise<{ data: any[] }> {
         const conditions = this.buildDDConditions(tab);
         const teamId = options?.teamId;
         if (teamId) {
@@ -729,7 +683,7 @@ export class TenderFeeService {
             .where(whereClause)
             .orderBy(desc(paymentInstruments.createdAt));
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -762,10 +716,7 @@ export class TenderFeeService {
         return { data };
     }
 
-    async getPortalExportData(
-        tab?: string,
-        options?: { teamId?: number },
-    ): Promise<{ data: any[] }> {
+    async getPortalExportData(tab?: string, options?: { teamId?: number }): Promise<{ data: any[] }> {
         const conditions = this.buildPortalConditions(tab);
         const teamId = options?.teamId;
         if (teamId) {
@@ -809,7 +760,7 @@ export class TenderFeeService {
             .where(whereClause)
             .orderBy(desc(paymentInstruments.createdAt));
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -838,10 +789,7 @@ export class TenderFeeService {
         return { data };
     }
 
-    async getTransferExportData(
-        tab?: string,
-        options?: { teamId?: number },
-    ): Promise<{ data: any[] }> {
+    async getTransferExportData(tab?: string, options?: { teamId?: number }): Promise<{ data: any[] }> {
         const conditions = this.buildTransferConditions(tab);
         const teamId = options?.teamId;
         if (teamId) {
@@ -884,7 +832,7 @@ export class TenderFeeService {
             .where(whereClause)
             .orderBy(desc(paymentInstruments.createdAt));
 
-        const data = rows.map((row) => ({
+        const data = rows.map(row => ({
             id: row.id,
             requestId: row.requestId,
             purpose: row.purpose,
@@ -946,11 +894,7 @@ export class TenderFeeService {
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
-            .where(and(
-                eq(paymentInstruments.id, instrumentId),
-                eq(paymentInstruments.isActive, true),
-                sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`,
-            ))
+            .where(and(eq(paymentInstruments.id, instrumentId), eq(paymentInstruments.isActive, true), sql`${paymentRequests.purpose} IN ('Tender Fee', 'Processing Fee')`))
             .limit(1);
 
         if (!result) {
@@ -1009,10 +953,7 @@ export class TenderFeeService {
                 createdAt: followUps.createdAt,
             })
             .from(followUps)
-            .where(and(
-                eq(followUps.emdId, instrumentId),
-                isNull(followUps.deletedAt)
-            ))
+            .where(and(eq(followUps.emdId, instrumentId), isNull(followUps.deletedAt)))
             .orderBy(desc(followUps.createdAt))
             .limit(1);
 

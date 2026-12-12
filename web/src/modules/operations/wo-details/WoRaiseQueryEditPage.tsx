@@ -1,8 +1,8 @@
-import { useParams } from 'react-router-dom';
-import { WoRaiseQueryEditForm } from '@/modules/operations/wo-details/components/WoRaiseQueryEditForm';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useWoQueriesByWoDetail } from '@/hooks/api/useWoQueries';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useParams } from "react-router-dom";
+import { WoRaiseQueryEditForm } from "@/modules/operations/wo-details/components/WoRaiseQueryEditForm";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useWoQueriesByWoDetail } from "@/hooks/api/useWoQueries";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const WoRaiseQueryEditPage = () => {
     const { id } = useParams<{ id: string }>();

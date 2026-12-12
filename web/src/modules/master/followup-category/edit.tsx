@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
 
 const EditFollowupCategoryPage = () => {
     const navigate = useNavigate();
@@ -10,6 +10,6 @@ const EditFollowupCategoryPage = () => {
     }, [navigate]);
 
     return null;
-}
+};
 
 export default EditFollowupCategoryPage;

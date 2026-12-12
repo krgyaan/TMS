@@ -22,9 +22,7 @@ export default function ServiceFeedbackFormPage() {
     const queryComplaintId = Number(searchParams.get("complaintId"));
     const hasInvalidComplaintId = searchParams.has("complaintId") && (!Number.isInteger(queryComplaintId) || queryComplaintId <= 0);
 
-    const [selectedComplaintId, setSelectedComplaintId] = useState<number | null>(
-        queryComplaintId > 0 ? queryComplaintId : null,
-    );
+    const [selectedComplaintId, setSelectedComplaintId] = useState<number | null>(queryComplaintId > 0 ? queryComplaintId : null);
     const [submitted, setSubmitted] = useState(false);
 
     const { data: existingFeedback, isLoading: isLoadingFeedback } = useServiceFeedbackByComplaint(selectedComplaintId ?? 0);
@@ -38,18 +36,9 @@ export default function ServiceFeedbackFormPage() {
             {/* ── Brand Header ─────────────────────────────────────────── */}
             <header className="flex items-center justify-center bg-[linear-gradient(135deg,#110703,#3a322d)] px-4 py-4">
                 <div className="w-full max-w-2xl flex items-center justify-between gap-4">
-                    <img
-                        src={BRAND_LOGO}
-                        alt="Volks Energie"
-                        className="h-10 sm:h-12 w-auto max-w-[70%] object-contain"
-                    />
+                    <img src={BRAND_LOGO} alt="Volks Energie" className="h-10 sm:h-12 w-auto max-w-[70%] object-contain" />
                     {isStaff && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => navigate(paths.services.feedback)}
-                            className="text-white/80 hover:text-white hover:bg-white/10 shrink-0"
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => navigate(paths.services.feedback)} className="text-white/80 hover:text-white hover:bg-white/10 shrink-0">
                             <ArrowLeft className="h-4 w-4 mr-1" /> Back to Feedback
                         </Button>
                     )}
@@ -60,18 +49,14 @@ export default function ServiceFeedbackFormPage() {
             <main className="flex-1 w-full mx-auto max-w-xl px-4 py-6 sm:py-10">
                 <div className="mb-6 text-center">
                     <h1 className="text-xl sm:text-2xl font-bold text-foreground">Customer Feedback Form</h1>
-                    <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                        We value your feedback. Please take a moment to rate our services.
-                    </p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mt-1">We value your feedback. Please take a moment to rate our services.</p>
                 </div>
 
                 {submitted ? (
                     <Card className="p-10 flex flex-col items-center justify-center gap-3 text-center">
                         <PartyPopper className="h-10 w-10 text-emerald-500" />
                         <h2 className="text-lg font-semibold">Thank you!</h2>
-                        <p className="text-sm text-muted-foreground">
-                            Your feedback has been recorded successfully.
-                        </p>
+                        <p className="text-sm text-muted-foreground">Your feedback has been recorded successfully.</p>
                     </Card>
                 ) : (
                     <div className="space-y-6">
@@ -88,7 +73,11 @@ export default function ServiceFeedbackFormPage() {
                                             <SelectValue placeholder="Choose a complaint" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {isLoadingComplaints && <SelectItem value="loading" disabled>Loading complaints...</SelectItem>}
+                                            {isLoadingComplaints && (
+                                                <SelectItem value="loading" disabled>
+                                                    Loading complaints...
+                                                </SelectItem>
+                                            )}
                                             {complaints.map(c => (
                                                 <SelectItem key={c.id} value={String(c.id)}>
                                                     #{c.id} — {c.ticketNo ?? c.siteProjectName} — {c.name}
@@ -121,18 +110,12 @@ export default function ServiceFeedbackFormPage() {
                             <Card className="p-10 flex flex-col items-center justify-center gap-3 text-center border-amber-200 bg-amber-50/50">
                                 <AlertTriangle className="h-10 w-10 text-amber-500" />
                                 <h2 className="text-lg font-semibold">Feedback already submitted</h2>
-                                <p className="text-sm text-muted-foreground">
-                                    Feedback has already been recorded for this complaint.
-                                </p>
+                                <p className="text-sm text-muted-foreground">Feedback has already been recorded for this complaint.</p>
                             </Card>
                         )}
 
                         {selectedComplaintId && !isLoadingFeedback && !existingFeedback && (
-                            <ServiceFeedbackForm
-                                complaintId={selectedComplaintId}
-                                standalone
-                                onSuccess={() => setSubmitted(true)}
-                            />
+                            <ServiceFeedbackForm complaintId={selectedComplaintId} standalone onSuccess={() => setSubmitted(true)} />
                         )}
                     </div>
                 )}

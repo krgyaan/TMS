@@ -1,15 +1,4 @@
-import {
-    pgTable,
-    bigserial,
-    bigint,
-    varchar,
-    date,
-    numeric,
-    jsonb,
-    timestamp,
-    index,
-    pgEnum,
-} from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, date, numeric, jsonb, timestamp, index, pgEnum } from "drizzle-orm/pg-core";
 
 export const amcBillTypeEnum = pgEnum("amc_bill_type", ["constant", "variable"]);
 
@@ -36,9 +25,7 @@ export const amcs = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
         deletedAt: timestamp("deleted_at", { withTimezone: true }),
     },
-    table => [
-        index("amcs_project_id_foreign").on(table.projectId),
-    ]
+    table => [index("amcs_project_id_foreign").on(table.projectId)]
 );
 
 export type Amc = typeof amcs.$inferSelect;

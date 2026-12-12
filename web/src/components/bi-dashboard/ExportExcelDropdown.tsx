@@ -1,6 +1,6 @@
-import { Download } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
+import { Download } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 interface ExportOption {
     value: string;
@@ -24,18 +24,15 @@ export function ExportExcelDropdown({ exportTab, setExportTab, exporting, handle
                 </SelectTrigger>
                 <SelectContent>
                     {exportOptions.map(opt => (
-                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                        <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExport}
-                disabled={!exportTab || exporting}
-            >
+            <Button variant="outline" size="sm" onClick={handleExport} disabled={!exportTab || exporting}>
                 <Download className="mr-2 h-4 w-4" />
-                {exporting ? 'Exporting...' : 'Download Excel'}
+                {exporting ? "Exporting..." : "Download Excel"}
             </Button>
         </div>
     );

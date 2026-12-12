@@ -21,20 +21,12 @@ import { TenderRejectionModal } from "./components/TenderRejectionModal";
 import { LeadAllocationModal } from "@/modules/crm/leads/components/LeadAllocationModal";
 import { useAuth } from "@/contexts/AuthContext";
 
-type TenderDashboardTab = 'under-preparation' | 'did-not-bid' | 'tenders-bid' | 'tender-won' | 'tender-lost' | 'unallocated';
+type TenderDashboardTab = "under-preparation" | "did-not-bid" | "tenders-bid" | "tender-won" | "tender-lost" | "unallocated";
 
 const TenderListPage = () => {
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'tenders',
-        defaultTab: 'under-preparation' as TenderDashboardTab,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "tenders",
+        defaultTab: "under-preparation" as TenderDashboardTab,
     });
 
     const { isAdmin, isSuperUser, roleId, teamId, canDelete, canCreate, canUpdate } = useAuth();
@@ -44,32 +36,31 @@ const TenderListPage = () => {
     const hasTenderingPermission = isAdmin || isSuperUser || isTeamLead;
 
     const elligibleForRejection = (row: TenderInfoWithNames): boolean => {
-        if (row.statusName && row.statusName == 'Read Tender'){
-            return true;
-        } else {
-            return false;
-        }  
-    }
-
-    const elligibleForEditing = (row: TenderInfoWithNames) => {
-        if([0,1,2,29].includes(row.status)){
+        if (row.statusName && row.statusName == "Read Tender") {
             return true;
         } else {
             return false;
         }
+    };
 
-    }
+    const elligibleForEditing = (row: TenderInfoWithNames) => {
+        if ([0, 1, 2, 29].includes(row.status)) {
+            return true;
+        } else {
+            return false;
+        }
+    };
 
     const { data: counts } = useTendersDashboardCounts();
 
     const getCategoryForTab = (tab: TenderDashboardTab): string | undefined => {
         const categoryMap: Record<TenderDashboardTab, string | undefined> = {
-            'under-preparation': 'prep',
-            'did-not-bid': 'dnb',
-            'tenders-bid': 'bid',
-            'tender-won': 'won',
-            'tender-lost': 'lost',
-            'unallocated': undefined,
+            "under-preparation": "prep",
+            "did-not-bid": "dnb",
+            "tenders-bid": "bid",
+            "tender-won": "won",
+            "tender-lost": "lost",
+            unallocated: undefined,
         };
         return categoryMap[tab];
     };
@@ -89,53 +80,49 @@ const TenderListPage = () => {
     // });
     const [rejectionModal, setRejectionModal] = useState<{ open: boolean; tenderId: number | null; tenderName?: string }>({
         open: false,
-        tenderId: null
+        tenderId: null,
     });
 
     const [assignTeModal, setAssignTeModal] = useState<{ open: boolean; tenderId: number | null; tenderName?: string }>({
         open: false,
-        tenderId: null
+        tenderId: null,
     });
 
     // Handle both array (old format) and PaginatedResult (new format)
-    const tenders = Array.isArray(apiResponse)
-        ? apiResponse
-        : (apiResponse?.data || []);
-    const totalRows = Array.isArray(apiResponse)
-        ? apiResponse.length
-        : (apiResponse?.meta?.total || 0);
+    const tenders = Array.isArray(apiResponse) ? apiResponse : apiResponse?.data || [];
+    const totalRows = Array.isArray(apiResponse) ? apiResponse.length : apiResponse?.meta?.total || 0;
 
     const tabsConfig = useMemo(() => {
         return [
             {
-                key: 'under-preparation' as TenderDashboardTab,
-                name: 'Under Preparation',
-                count: counts?.['under-preparation'] ?? 0,
+                key: "under-preparation" as TenderDashboardTab,
+                name: "Under Preparation",
+                count: counts?.["under-preparation"] ?? 0,
             },
             {
-                key: 'did-not-bid' as TenderDashboardTab,
-                name: 'Did not Bid',
-                count: counts?.['did-not-bid'] ?? 0,
+                key: "did-not-bid" as TenderDashboardTab,
+                name: "Did not Bid",
+                count: counts?.["did-not-bid"] ?? 0,
             },
             {
-                key: 'tenders-bid' as TenderDashboardTab,
-                name: 'Tenders Bid',
-                count: counts?.['tenders-bid'] ?? 0,
+                key: "tenders-bid" as TenderDashboardTab,
+                name: "Tenders Bid",
+                count: counts?.["tenders-bid"] ?? 0,
             },
             {
-                key: 'tender-won' as TenderDashboardTab,
-                name: 'Tender Won',
-                count: counts?.['tender-won'] ?? 0,
+                key: "tender-won" as TenderDashboardTab,
+                name: "Tender Won",
+                count: counts?.["tender-won"] ?? 0,
             },
             {
-                key: 'tender-lost' as TenderDashboardTab,
-                name: 'Tender Lost',
-                count: counts?.['tender-lost'] ?? 0,
+                key: "tender-lost" as TenderDashboardTab,
+                name: "Tender Lost",
+                count: counts?.["tender-lost"] ?? 0,
             },
             {
-                key: 'unallocated' as TenderDashboardTab,
-                name: 'Unallocated',
-                count: counts?.['unallocated'] ?? 0,
+                key: "unallocated" as TenderDashboardTab,
+                name: "Unallocated",
+                count: counts?.["unallocated"] ?? 0,
             },
         ];
     }, [counts]);
@@ -145,19 +132,19 @@ const TenderListPage = () => {
             label: "Assign TE",
             onClick: (row: TenderInfoWithNames) => setAssignTeModal({ open: true, tenderId: row.id, tenderName: row.tenderName }),
             icon: <UserPlus className="h-4 w-4" />,
-            visible: (row) => row.enquiryId != null && row.status === 0,
+            visible: row => row.enquiryId != null && row.status === 0,
         },
         {
             label: "Fill Info Sheet",
             onClick: (row: TenderWithRelations) => (row.infoSheet ? navigate(paths.tendering.infoSheetEdit(row.id)) : navigate(paths.tendering.infoSheetCreate(row.id))),
             icon: <FilePlus className="h-4 w-4" />,
-            visible: (row) => !(row.enquiryId && row.status === 0) && elligibleForEditing(row), 
+            visible: row => !(row.enquiryId && row.status === 0) && elligibleForEditing(row),
         },
         {
             label: "Reject Tender",
-            onClick: (row) => setRejectionModal({ open: true, tenderId: row.id, tenderName: row.tenderName }),
+            onClick: row => setRejectionModal({ open: true, tenderId: row.id, tenderName: row.tenderName }),
             icon: <XCircle className="h-4 w-4" />,
-            visible:(row) => elligibleForRejection(row) && hasTenderingPermission,
+            visible: row => elligibleForRejection(row) && hasTenderingPermission,
         },
         // {
         //     label: "Change Status",
@@ -173,19 +160,19 @@ const TenderListPage = () => {
             label: "Request Extension",
             onClick: (row: TenderInfoWithNames) => navigate(paths.tendering.requestExtensionCreate(row.id)),
             icon: <Clock className="h-4 w-4" />,
-            visible: (row) => !row.enquiryId,
+            visible: row => !row.enquiryId,
         },
         {
             label: "Submit Queries",
             onClick: (row: TenderInfoWithNames) => navigate(paths.tendering.submitQueryCreate(row.id)),
             icon: <Clock className="h-4 w-4" />,
-            visible: (row) => !row.enquiryId,
+            visible: row => !row.enquiryId,
         },
         {
             label: "Edit",
             onClick: (row: TenderInfoWithNames) => navigate(paths.tendering.tenderEdit(row.id)),
             icon: <Pencil className="h-4 w-4" />,
-            visible: () => canUpdate('tenders'),
+            visible: () => canUpdate("tenders"),
         },
         {
             label: "Archive",
@@ -204,122 +191,125 @@ const TenderListPage = () => {
         },
     ];
 
-    const colDefs = useMemo<ColDef<TenderWithTimer>[]>(() => [
-        tenderNameCol<TenderInfoWithNames>('tenderName', {
-            field: 'tenderName',
-            colId: 'tenderName',
-            headerName: 'Tender Details',
-            filter: true,
-            width: 250,
-        }),
-        {
-            field: "teamMemberName",
-            headerName: "Member",
-            width: 110,
-            cellRenderer: (params: any) => {
-                const { value, data } = params;
-                return <span title={data?.teamMemberUsername}>{value ? value : <b className="text-gray-400">Unassigned</b>}</span>;
+    const colDefs = useMemo<ColDef<TenderWithTimer>[]>(
+        () => [
+            tenderNameCol<TenderInfoWithNames>("tenderName", {
+                field: "tenderName",
+                colId: "tenderName",
+                headerName: "Tender Details",
+                filter: true,
+                width: 250,
+            }),
+            {
+                field: "teamMemberName",
+                headerName: "Member",
+                width: 110,
+                cellRenderer: (params: any) => {
+                    const { value, data } = params;
+                    return <span title={data?.teamMemberUsername}>{value ? value : <b className="text-gray-400">Unassigned</b>}</span>;
+                },
             },
-        },
-        currencyCol<TenderInfoWithNames>('gstValues', {
-            field: "gstValues",
-            colId: "gstValues",
-            headerName: 'Tender Value',
-            filter: true,
-            sortable: true,
-            width: 130,
-        }),
-        currencyCol<TenderInfoWithNames>('tenderFees', {
-            field: "tenderFees",
-            colId: "tenderFees",
-            headerName: 'Tender Fee',
-            filter: true,
-            sortable: true,
-            width: 120,
-        }),
-        currencyCol<TenderInfoWithNames>('emd', {
-            field: "emd",
-            colId: "emd",
-            headerName: "EMD",
-            filter: true,
-            sortable: true,
-            width: 100,
-        }),
-        dateCol<TenderInfoWithNames>('dueDate', { includeTime: true }, {
-            field: "dueDate",
-            colId: "dueDate",
-            headerName: "Due Date",
-            filter: true,
-            sortable: true,
-            width: 150,
-        }),
-        dateCol<TenderInfoWithNames>('resultDate', { includeTime: true }, {
-            field: "resultDate",
-            colId: "resultDate",
-            headerName: "Result Date",
-            filter: true,
-            sortable: true,
-            width: 150,
-            hide: (activeTab !== 'tender-won' && activeTab !== 'tender-lost'),
-        }),
-        dateCol<TenderInfoWithNames>('bidSubmissionDate', { includeTime: true }, {
-            field: "bidSubmissionDate",
-            colId: "bidSubmissionDate",
-            headerName: "Bid Submission Date",
-            filter: true,
-            sortable: true,
-            width: 150,
-            hide: (activeTab == 'tender-lost' || activeTab == 'tender-won' || activeTab == 'unallocated' || activeTab == 'did-not-bid' || activeTab == 'under-preparation'),
-        }),
-        {
-            field: "statusName",
-            headerName: "Status",
-            filter: true,
-            sortable: true,
-            width: 150,
-            cellRenderer: (params: any) => {
-                let status = params.data?.statusName;
-                return <Badge variant='outline'>
-                    {status}
-                </Badge>
-            },
-        },
-        {
-            field: "timer",
-            headerName: "Timer",
-            width: 110,
-            cellRenderer: (params: any) => {
-                const { data } = params;
-                const timer = data.timer;
-
-                if (!timer) {
-                    return <TenderTimerDisplay
-                        remainingSeconds={0}
-                        status="NOT_STARTED"
-                    />;
+            currencyCol<TenderInfoWithNames>("gstValues", {
+                field: "gstValues",
+                colId: "gstValues",
+                headerName: "Tender Value",
+                filter: true,
+                sortable: true,
+                width: 130,
+            }),
+            currencyCol<TenderInfoWithNames>("tenderFees", {
+                field: "tenderFees",
+                colId: "tenderFees",
+                headerName: "Tender Fee",
+                filter: true,
+                sortable: true,
+                width: 120,
+            }),
+            currencyCol<TenderInfoWithNames>("emd", {
+                field: "emd",
+                colId: "emd",
+                headerName: "EMD",
+                filter: true,
+                sortable: true,
+                width: 100,
+            }),
+            dateCol<TenderInfoWithNames>(
+                "dueDate",
+                { includeTime: true },
+                {
+                    field: "dueDate",
+                    colId: "dueDate",
+                    headerName: "Due Date",
+                    filter: true,
+                    sortable: true,
+                    width: 150,
                 }
-                return (
-                    <TenderTimerDisplay
-                        remainingSeconds={timer.remainingSeconds}
-                        status={timer.status}
-                        deadline={timer.deadline}
-                    />
-                );
+            ),
+            dateCol<TenderInfoWithNames>(
+                "resultDate",
+                { includeTime: true },
+                {
+                    field: "resultDate",
+                    colId: "resultDate",
+                    headerName: "Result Date",
+                    filter: true,
+                    sortable: true,
+                    width: 150,
+                    hide: activeTab !== "tender-won" && activeTab !== "tender-lost",
+                }
+            ),
+            dateCol<TenderInfoWithNames>(
+                "bidSubmissionDate",
+                { includeTime: true },
+                {
+                    field: "bidSubmissionDate",
+                    colId: "bidSubmissionDate",
+                    headerName: "Bid Submission Date",
+                    filter: true,
+                    sortable: true,
+                    width: 150,
+                    hide: activeTab == "tender-lost" || activeTab == "tender-won" || activeTab == "unallocated" || activeTab == "did-not-bid" || activeTab == "under-preparation",
+                }
+            ),
+            {
+                field: "statusName",
+                headerName: "Status",
+                filter: true,
+                sortable: true,
+                width: 150,
+                cellRenderer: (params: any) => {
+                    const status = params.data?.statusName;
+                    return <Badge variant="outline">{status}</Badge>;
+                },
             },
-        },
-        {
-            headerName: "",
-            filter: false,
-            sortable: false,
-            cellRenderer: createActionColumnRenderer(tenderActions),
-            pinned: "right",
-            width: 57,
-        },
-    ], [activeTab]);
+            {
+                field: "timer",
+                headerName: "Timer",
+                width: 110,
+                cellRenderer: (params: any) => {
+                    const { data } = params;
+                    const timer = data.timer;
+
+                    if (!timer) {
+                        return <TenderTimerDisplay remainingSeconds={0} status="NOT_STARTED" />;
+                    }
+                    return <TenderTimerDisplay remainingSeconds={timer.remainingSeconds} status={timer.status} deadline={timer.deadline} />;
+                },
+            },
+            {
+                headerName: "",
+                filter: false,
+                sortable: false,
+                cellRenderer: createActionColumnRenderer(tenderActions),
+                pinned: "right",
+                width: 57,
+            },
+        ],
+        [activeTab]
+    );
 
     return (
         <Card className="min-h-[calc(100vh-2rem)] flex flex-col">
-
             {/* 2. HEADER: Fixed height */}
             <CardHeader className="flex-none pb-4">
                 <div className="flex justify-between">
@@ -328,7 +318,7 @@ const TenderListPage = () => {
                         <CardDescription>Manage all tenders</CardDescription>
                     </div>
                     <CardAction>
-                        {canCreate('tenders') && (
+                        {canCreate("tenders") && (
                             <Button variant="default" asChild>
                                 <NavLink to={paths.tendering.tenderCreate}>
                                     <Plus className="h-4 w-4 mr-2" />
@@ -342,20 +332,12 @@ const TenderListPage = () => {
 
             {/* 3. CONTENT: Flex-1 to take remaining space */}
             <CardContent className="flex-1 px-0">
-                <Tabs
-                    value={activeTab}
-                    onValueChange={(value) => setActiveTab(value as TenderDashboardTab)}
-                    className="flex flex-col w-full"
-                >
+                <Tabs value={activeTab} onValueChange={value => setActiveTab(value as TenderDashboardTab)} className="flex flex-col w-full">
                     <div className="flex-none m-auto mb-4">
                         <TabsList>
                             {tabsConfig.map(tab => {
                                 return (
-                                    <TabsTrigger
-                                        key={tab.key}
-                                        value={tab.key}
-                                        className="data-[state=active]:shadow-md flex items-center gap-1"
-                                    >
+                                    <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                         <span className="font-semibold text-sm">{tab.name}</span>
                                         <Badge variant="secondary" className="text-xs">
                                             {tab.count}
@@ -369,38 +351,28 @@ const TenderListPage = () => {
                     {/* Search Row: Quick Filters, Search Bar, Sort Filter */}
                     <div className="flex items-center gap-4 px-6 pb-4">
                         {/* Quick Filters (Left) */}
-                        <QuickFilter options={[
-                            { label: 'This Week', value: 'this-week' },
-                            { label: 'This Month', value: 'this-month' },
-                            { label: 'This Year', value: 'this-year' },
-                        ]}
+                        <QuickFilter
+                            options={[
+                                { label: "This Week", value: "this-week" },
+                                { label: "This Month", value: "this-month" },
+                                { label: "This Year", value: "this-year" },
+                            ]}
                             value={search}
-                            onChange={(value) => setSearch(value)}
+                            onChange={value => setSearch(value)}
                         />
 
                         {/* Search Bar (Center) - Flex grow */}
                         <div className="flex-1 flex justify-end">
                             <div className="relative">
                                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="pl-8 w-64"
-                                />
+                                <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                             </div>
                         </div>
-
                     </div>
 
                     <div className="flex-1 min-h-0">
                         {tabsConfig.map(tab => (
-                            <TabsContent
-                                key={tab.key}
-                                value={tab.key}
-                                className="m-0 data-[state=inactive]:hidden"
-                            >
+                            <TabsContent key={tab.key} value={tab.key} className="m-0 data-[state=inactive]:hidden">
                                 {activeTab === tab.key && (
                                     <DataTable
                                         data={tenders}
@@ -432,7 +404,7 @@ const TenderListPage = () => {
 
             <TenderRejectionModal
                 open={rejectionModal.open}
-                onOpenChange={(open) => setRejectionModal({ ...rejectionModal, open })}
+                onOpenChange={open => setRejectionModal({ ...rejectionModal, open })}
                 tenderId={rejectionModal.tenderId}
                 tenderName={rejectionModal.tenderName}
                 onSuccess={() => {
@@ -442,7 +414,7 @@ const TenderListPage = () => {
 
             <LeadAllocationModal
                 open={assignTeModal.open}
-                onOpenChange={(open) => setAssignTeModal({ ...assignTeModal, open })}
+                onOpenChange={open => setAssignTeModal({ ...assignTeModal, open })}
                 mode="tender"
                 tenderId={assignTeModal.tenderId}
                 tenderName={assignTeModal.tenderName}

@@ -1,12 +1,12 @@
-import { BaseApiService } from './base.service';
-import type { Transporter } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
+import { BaseApiService } from "./base.service";
+import type { Transporter } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 
 const buildPickerQuery = (q?: string, ids?: number[]): string => {
     const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (ids && ids.length > 0) params.set('ids', ids.join(','));
+    if (q) params.set("q", q);
+    if (ids && ids.length > 0) params.set("ids", ids.join(","));
     const str = params.toString();
-    return str ? `?${str}` : '';
+    return str ? `?${str}` : "";
 };
 
 export interface CreateTransporterPayload {
@@ -18,7 +18,7 @@ export interface CreateTransporterPayload {
 
 class TransporterApiService extends BaseApiService {
     constructor() {
-        super('/transporters');
+        super("/transporters");
     }
 
     async getTransporterOptions(q?: string, ids?: number[]): Promise<Transporter[]> {
@@ -26,7 +26,7 @@ class TransporterApiService extends BaseApiService {
     }
 
     async createTransporter(data: CreateTransporterPayload): Promise<Transporter> {
-        return this.post('/', data);
+        return this.post("/", data);
     }
 }
 

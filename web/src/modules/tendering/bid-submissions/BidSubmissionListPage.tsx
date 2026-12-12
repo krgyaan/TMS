@@ -1,49 +1,45 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import DataTable from '@/components/ui/data-table';
-import type { ColDef } from 'ag-grid-community';
-import { useMemo, useState } from 'react';
-import { createActionColumnRenderer } from '@/components/data-grid/renderers/ActionColumnRenderer';
-import type { ActionItem } from '@/components/ui/ActionMenu';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes/paths';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Send, XCircle, Eye, Edit, FileX2, Search, RefreshCw } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { useBidSubmissions, useBidSubmissionsDashboardCounts, type BidSubmissionDashboardRow } from '@/hooks/api/useBidSubmissions';
-import { currencyCol, dateCol, tenderNameCol } from '@/components/data-grid/columns';
-import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
-import type { BidSubmissionDashboardRowWithTimer } from './helpers/bidSubmission.types';
-import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { QuickFilter } from '@/components/ui/quick-filter';
-import { ChangeStatusModal } from '../tenders/components/ChangeStatusModal';
-import { useTenderingPermissions } from '../hooks/useTenderingPermissions';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import DataTable from "@/components/ui/data-table";
+import type { ColDef } from "ag-grid-community";
+import { useMemo, useState } from "react";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Send, XCircle, Eye, Edit, FileX2, Search, RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { useBidSubmissions, useBidSubmissionsDashboardCounts, type BidSubmissionDashboardRow } from "@/hooks/api/useBidSubmissions";
+import { currencyCol, dateCol, tenderNameCol } from "@/components/data-grid/columns";
+import { TenderTimerDisplay } from "@/components/TenderTimerDisplay";
+import type { BidSubmissionDashboardRowWithTimer } from "./helpers/bidSubmission.types";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
+import { QuickFilter } from "@/components/ui/quick-filter";
+import { ChangeStatusModal } from "../tenders/components/ChangeStatusModal";
+import { useTenderingPermissions } from "../hooks/useTenderingPermissions";
 
-type TabKey = 'pending' | 'submitted' | 'disqualified' | 'tender-dnb';
+type TabKey = "pending" | "submitted" | "disqualified" | "tender-dnb";
 
 const BidSubmissionListPage = () => {
-    const {
-        activeTab, setActiveTab,
-        search, setSearch,
-        debouncedSearch,
-        pagination, setPagination,
-        sortModel,
-        handleSortChanged,
-        handlePageSizeChange,
-    } = usePersistentTableState({
-        storageKey: 'bid-submissions',
-        defaultTab: 'pending' as TabKey,
+    const { activeTab, setActiveTab, search, setSearch, debouncedSearch, pagination, setPagination, sortModel, handleSortChanged, handlePageSizeChange } = usePersistentTableState({
+        storageKey: "bid-submissions",
+        defaultTab: "pending" as TabKey,
     });
     const [changeStatusModal, setChangeStatusModal] = useState<{ open: boolean; tenderId: number | null; currentStatus?: number | null }>({
         open: false,
-        tenderId: null
+        tenderId: null,
     });
     const navigate = useNavigate();
-    const {hasTenderingPermission} = useTenderingPermissions();
+    const { hasTenderingPermission } = useTenderingPermissions();
 
-    const { data: apiResponse, isLoading: loading, error } = useBidSubmissions(
+    const {
+        data: apiResponse,
+        isLoading: loading,
+        error,
+    } = useBidSubmissions(
         activeTab as TabKey,
         { page: pagination.pageIndex + 1, limit: pagination.pageSize, search: debouncedSearch || undefined },
         { sortBy: sortModel[0]?.colId, sortOrder: sortModel[0]?.sort }
@@ -56,187 +52,184 @@ const BidSubmissionListPage = () => {
 
     const getStatusVariant = (status: string) => {
         switch (status) {
-            case 'Submission Pending':
-                return 'secondary';
-            case 'Bid Submitted':
-                return 'success';
-            case 'Tender Missed':
-                return 'destructive';
+            case "Submission Pending":
+                return "secondary";
+            case "Bid Submitted":
+                return "success";
+            case "Tender Missed":
+                return "destructive";
             default:
-                return 'secondary';
+                return "secondary";
         }
     };
 
-    const bidSubmissionActions: ActionItem<BidSubmissionDashboardRowWithTimer>[] = useMemo(() => [
-        {
-            label: 'Submit Bid',
-            onClick: (row: BidSubmissionDashboardRow) => {
-                navigate(paths.tendering.bidSubmit(row.tenderId));
+    const bidSubmissionActions: ActionItem<BidSubmissionDashboardRowWithTimer>[] = useMemo(
+        () => [
+            {
+                label: "Submit Bid",
+                onClick: (row: BidSubmissionDashboardRow) => {
+                    navigate(paths.tendering.bidSubmit(row.tenderId));
+                },
+                icon: <Send className="h-4 w-4" />,
+                visible: row => row.bidStatus === "Submission Pending",
             },
-            icon: <Send className="h-4 w-4" />,
-            visible: (row) => row.bidStatus === 'Submission Pending',
-        },
-        {
-            label: 'Mark as DNB',
-            onClick: (row: BidSubmissionDashboardRow) => {
-                navigate(paths.tendering.bidMissedGlobal(row.tenderId, 'bid-submission'));
+            {
+                label: "Mark as DNB",
+                onClick: (row: BidSubmissionDashboardRow) => {
+                    navigate(paths.tendering.bidMissedGlobal(row.tenderId, "bid-submission"));
+                },
+                icon: <XCircle className="h-4 w-4" />,
+                visible: row => row.bidStatus === "Submission Pending",
             },
-            icon: <XCircle className="h-4 w-4" />,
-            visible: (row) => row.bidStatus === 'Submission Pending',
-        },
-        {
-            label: 'Edit Bid',
-            onClick: (row: BidSubmissionDashboardRow) => {
-                navigate(paths.tendering.bidEdit(row.bidSubmissionId!));
+            {
+                label: "Edit Bid",
+                onClick: (row: BidSubmissionDashboardRow) => {
+                    navigate(paths.tendering.bidEdit(row.bidSubmissionId!));
+                },
+                icon: <Edit className="h-4 w-4" />,
+                visible: row => row.bidStatus === "Bid Submitted" && row.bidSubmissionId !== null,
             },
-            icon: <Edit className="h-4 w-4" />,
-            visible: (row) => row.bidStatus === 'Bid Submitted' && row.bidSubmissionId !== null,
-        },
-        {
-            label: 'Edit Missed',
-            onClick: (row: BidSubmissionDashboardRow) => {
-                navigate(paths.tendering.bidMissedGlobal(row.tenderId!, "bid-submission"));
+            {
+                label: "Edit Missed",
+                onClick: (row: BidSubmissionDashboardRow) => {
+                    navigate(paths.tendering.bidMissedGlobal(row.tenderId!, "bid-submission"));
+                },
+                icon: <Edit className="h-4 w-4" />,
+                visible: row => row.bidStatus === "Tender Missed" && row.bidSubmissionId !== null,
             },
-            icon: <Edit className="h-4 w-4" />,
-            visible: (row) => row.bidStatus === 'Tender Missed' && row.bidSubmissionId !== null,
-        },
-        {
-            label: 'View Details',
-            onClick: (row: BidSubmissionDashboardRow) => {
-                navigate(paths.tendering.bidView(row.tenderId));
+            {
+                label: "View Details",
+                onClick: (row: BidSubmissionDashboardRow) => {
+                    navigate(paths.tendering.bidView(row.tenderId));
+                },
+                icon: <Eye className="h-4 w-4" />,
             },
-            icon: <Eye className="h-4 w-4" />,
-        },
-    ], [navigate, setChangeStatusModal]);
+        ],
+        [navigate, setChangeStatusModal]
+    );
 
     const tabsConfig = useMemo(() => {
         return [
             {
-                key: 'pending' as TabKey,
-                name: 'Bid Submission Pending',
+                key: "pending" as TabKey,
+                name: "Bid Submission Pending",
                 count: counts?.pending ?? 0,
             },
             {
-                key: 'submitted' as TabKey,
-                name: 'Bid Submitted',
+                key: "submitted" as TabKey,
+                name: "Bid Submitted",
                 count: counts?.submitted ?? 0,
             },
             {
-                key: 'disqualified' as TabKey,
-                name: 'Disqualified',
+                key: "disqualified" as TabKey,
+                name: "Disqualified",
                 count: counts?.disqualified ?? 0,
             },
             {
-                key: 'tender-dnb' as TabKey,
-                name: 'Tender DNB',
-                count: counts?.['tender-dnb'] ?? 0,
+                key: "tender-dnb" as TabKey,
+                name: "Tender DNB",
+                count: counts?.["tender-dnb"] ?? 0,
             },
         ];
     }, [counts]);
 
-    const colDefs = useMemo<ColDef<BidSubmissionDashboardRowWithTimer>[]>(() => [
-        tenderNameCol<BidSubmissionDashboardRow>('tenderName', {
-            field: 'tenderName',
-            colId: 'tenderName',
-            headerName: 'Tender',
-            filter: true,
-            width: 200,
-        }),
-        {
-            field: 'teamMemberName',
-            colId: 'teamMemberName',
-            headerName: 'Team Member',
-            width: 130,
-            valueGetter: (params: any) => params.data?.teamMemberName || '—',
-            sortable: true,
-            filter: true,
-        },
-        dateCol<BidSubmissionDashboardRow>('dueDate', { includeTime: true }, {
-            field: 'dueDate',
-            colId: 'dueDate',
-            headerName: 'Due Date & Time',
-            width: 160,
-            sortable: true,
-            filter: true,
-        }),
-        currencyCol<BidSubmissionDashboardRow>('emdAmount', {
-            field: "emdAmount",
-            colId: "emdAmount",
-            headerName: "EMD",
-            filter: true,
-            sortable: true,
-            width: 120,
-        }),
-        currencyCol<BidSubmissionDashboardRow>('finalCosting', {
-            field: "finalCosting",
-            colId: "finalCosting",
-            headerName: "Final Costing",
-            filter: true,
-            sortable: true,
-            width: 130,
-        }),
-        {
-            field: 'statusName',
-            colId: 'statusName',
-            headerName: 'Tender Status',
-            width: 140,
-            valueGetter: (params: any) => {
-                const value = params.data?.statusName;
-                if (!value) return '—';
-                return value;
+    const colDefs = useMemo<ColDef<BidSubmissionDashboardRowWithTimer>[]>(
+        () => [
+            tenderNameCol<BidSubmissionDashboardRow>("tenderName", {
+                field: "tenderName",
+                colId: "tenderName",
+                headerName: "Tender",
+                filter: true,
+                width: 200,
+            }),
+            {
+                field: "teamMemberName",
+                colId: "teamMemberName",
+                headerName: "Team Member",
+                width: 130,
+                valueGetter: (params: any) => params.data?.teamMemberName || "—",
+                sortable: true,
+                filter: true,
             },
-            sortable: true,
-            filter: true,
-        },
-        {
-            field: 'bidStatus',
-            headerName: 'Status',
-            width: 170,
-            cellRenderer: (params: any) => {
-                const status = params.value;
-                if (!status) return '—';
-                return (
-                    <Badge variant={getStatusVariant(status) as 'secondary' | 'destructive' | 'default' | 'outline'}>
-                        {status}
-                    </Badge>
-                );
-            },
-            sortable: true,
-            filter: true,
-        },
-        {
-            field: 'timer',
-            headerName: 'Timer',
-            width: 110,
-            cellRenderer: (params: any) => {
-                const { data } = params;
-                const timer = data?.timer;
-
-                if (!timer) {
-                    return <TenderTimerDisplay
-                        remainingSeconds={0}
-                        status="NOT_STARTED"
-                    />;
+            dateCol<BidSubmissionDashboardRow>(
+                "dueDate",
+                { includeTime: true },
+                {
+                    field: "dueDate",
+                    colId: "dueDate",
+                    headerName: "Due Date & Time",
+                    width: 160,
+                    sortable: true,
+                    filter: true,
                 }
-
-                return (
-                    <TenderTimerDisplay
-                        remainingSeconds={timer.remainingSeconds}
-                        status={timer.status}
-                        deadline={timer.deadline}
-                    />
-                );
+            ),
+            currencyCol<BidSubmissionDashboardRow>("emdAmount", {
+                field: "emdAmount",
+                colId: "emdAmount",
+                headerName: "EMD",
+                filter: true,
+                sortable: true,
+                width: 120,
+            }),
+            currencyCol<BidSubmissionDashboardRow>("finalCosting", {
+                field: "finalCosting",
+                colId: "finalCosting",
+                headerName: "Final Costing",
+                filter: true,
+                sortable: true,
+                width: 130,
+            }),
+            {
+                field: "statusName",
+                colId: "statusName",
+                headerName: "Tender Status",
+                width: 140,
+                valueGetter: (params: any) => {
+                    const value = params.data?.statusName;
+                    if (!value) return "—";
+                    return value;
+                },
+                sortable: true,
+                filter: true,
             },
-        },
-        {
-            headerName: '',
-            filter: false,
-            cellRenderer: createActionColumnRenderer(bidSubmissionActions),
-            sortable: false,
-            pinned: 'right',
-            width: 57,
-        },
-    ], [bidSubmissionActions]);
+            {
+                field: "bidStatus",
+                headerName: "Status",
+                width: 170,
+                cellRenderer: (params: any) => {
+                    const status = params.value;
+                    if (!status) return "—";
+                    return <Badge variant={getStatusVariant(status) as "secondary" | "destructive" | "default" | "outline"}>{status}</Badge>;
+                },
+                sortable: true,
+                filter: true,
+            },
+            {
+                field: "timer",
+                headerName: "Timer",
+                width: 110,
+                cellRenderer: (params: any) => {
+                    const { data } = params;
+                    const timer = data?.timer;
+
+                    if (!timer) {
+                        return <TenderTimerDisplay remainingSeconds={0} status="NOT_STARTED" />;
+                    }
+
+                    return <TenderTimerDisplay remainingSeconds={timer.remainingSeconds} status={timer.status} deadline={timer.deadline} />;
+                },
+            },
+            {
+                headerName: "",
+                filter: false,
+                cellRenderer: createActionColumnRenderer(bidSubmissionActions),
+                sortable: false,
+                pinned: "right",
+                width: 57,
+            },
+        ],
+        [bidSubmissionActions]
+    );
 
     if (loading) {
         return (
@@ -268,9 +261,7 @@ const BidSubmissionListPage = () => {
                 <CardContent className="p-6">
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Failed to load bid submissions. Please try again later.
-                        </AlertDescription>
+                        <AlertDescription>Failed to load bid submissions. Please try again later.</AlertDescription>
                     </Alert>
                 </CardContent>
             </Card>
@@ -283,21 +274,15 @@ const BidSubmissionListPage = () => {
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle>Bid Submissions</CardTitle>
-                        <CardDescription className="mt-2">
-                            Submit bids for tenders with approved costing sheets.
-                        </CardDescription>
+                        <CardDescription className="mt-2">Submit bids for tenders with approved costing sheets.</CardDescription>
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="px-0">
-                <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as TabKey)}>
+                <Tabs value={activeTab} onValueChange={value => setActiveTab(value as TabKey)}>
                     <TabsList className="m-auto mb-4">
-                        {tabsConfig.map((tab) => (
-                            <TabsTrigger
-                                key={tab.key}
-                                value={tab.key}
-                                className="data-[state=active]:shadow-md flex items-center gap-1"
-                            >
+                        {tabsConfig.map(tab => (
+                            <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                 <span className="font-semibold text-sm">{tab.name}</span>
                                 {tab.count > 0 && (
                                     <Badge variant="secondary" className="text-xs">
@@ -311,35 +296,27 @@ const BidSubmissionListPage = () => {
                     {/* Search Row: Quick Filters, Search Bar, Sort Filter */}
                     <div className="flex items-center gap-4 px-6 pb-4">
                         {/* Quick Filters (Left) */}
-                        <QuickFilter options={[
-                            { label: 'This Week', value: 'this-week' },
-                            { label: 'This Month', value: 'this-month' },
-                            { label: 'This Year', value: 'this-year' },
-                        ]} value={search} onChange={(value) => setSearch(value)} />
-
+                        <QuickFilter
+                            options={[
+                                { label: "This Week", value: "this-week" },
+                                { label: "This Month", value: "this-month" },
+                                { label: "This Year", value: "this-year" },
+                            ]}
+                            value={search}
+                            onChange={value => setSearch(value)}
+                        />
 
                         {/* Search Bar (Center) - Flex grow */}
                         <div className="flex-1 flex justify-end">
                             <div className="relative">
                                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="pl-8 w-64"
-                                />
+                                <Input type="text" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 w-64" />
                             </div>
                         </div>
-
                     </div>
 
-                    {tabsConfig.map((tab) => (
-                        <TabsContent
-                            key={tab.key}
-                            value={tab.key}
-                            className="px-0 m-0 data-[state=inactive]:hidden"
-                        >
+                    {tabsConfig.map(tab => (
+                        <TabsContent key={tab.key} value={tab.key} className="px-0 m-0 data-[state=inactive]:hidden">
                             {activeTab === tab.key && (
                                 <>
                                     {bidSubmissionsData.length === 0 ? (
@@ -347,10 +324,10 @@ const BidSubmissionListPage = () => {
                                             <FileX2 className="h-12 w-12 mb-4" />
                                             <p className="text-lg font-medium">No {tab.name.toLowerCase()} bids</p>
                                             <p className="text-sm mt-2">
-                                                {tab.key === 'pending' && 'Tenders with approved costings will appear here for bid submission'}
-                                                {tab.key === 'submitted' && 'Submitted bids will be shown here'}
-                                                {tab.key === 'disqualified' && 'Disqualified bids will appear here'}
-                                                {tab.key === 'tender-dnb' && 'Tender DNB bids will appear here'}
+                                                {tab.key === "pending" && "Tenders with approved costings will appear here for bid submission"}
+                                                {tab.key === "submitted" && "Submitted bids will be shown here"}
+                                                {tab.key === "disqualified" && "Disqualified bids will appear here"}
+                                                {tab.key === "tender-dnb" && "Tender DNB bids will appear here"}
                                             </p>
                                         </div>
                                     ) : (
@@ -370,7 +347,7 @@ const BidSubmissionListPage = () => {
                                                     editable: false,
                                                     filter: true,
                                                     sortable: true,
-                                                    resizable: true
+                                                    resizable: true,
                                                 },
                                                 onSortChanged: handleSortChanged,
                                                 overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No bid submissions found</span>',
@@ -385,7 +362,7 @@ const BidSubmissionListPage = () => {
             </CardContent>
             <ChangeStatusModal
                 open={changeStatusModal.open}
-                onOpenChange={(open) => setChangeStatusModal({ ...changeStatusModal, open })}
+                onOpenChange={open => setChangeStatusModal({ ...changeStatusModal, open })}
                 tenderId={changeStatusModal.tenderId}
                 currentStatus={changeStatusModal.currentStatus}
                 onSuccess={() => {

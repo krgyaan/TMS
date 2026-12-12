@@ -1,17 +1,4 @@
-import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    HttpCode,
-    HttpStatus,
-    Param,
-    ParseIntPipe,
-    Post,
-    Put,
-    Query,
-    Req,
-} from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query, Req } from "@nestjs/common";
 import { ZodValidationPipe } from "nestjs-zod";
 import { AmcService } from "./amc.service";
 import { CreateAmcSchema, UpdateAmcSchema } from "./dto/amc.dto";
@@ -38,10 +25,7 @@ export class AmcController {
 
     @Put(":id")
     @HttpCode(HttpStatus.OK)
-    update(
-        @Param("id", ParseIntPipe) id: number,
-        @Body(new ZodValidationPipe(UpdateAmcSchema)) body: any,
-    ) {
+    update(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(UpdateAmcSchema)) body: any) {
         return this.service.update(id, body);
     }
 
