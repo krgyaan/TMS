@@ -12,6 +12,7 @@ function createMockSelectChain(rows: any[]) {
     const chain: any = {
         from: jest.fn(() => chain),
         where: jest.fn(() => chain),
+        for: jest.fn(() => chain),
         limit: jest.fn(() => Promise.resolve(rows)),
         then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) =>
             Promise.resolve(rows).then(resolve, reject),
@@ -44,6 +45,7 @@ function createMockDb(selectResponses: any[][], returningRow: any = {}) {
                 };
             }),
         })),
+        transaction: jest.fn(async (cb: (tx: any) => Promise<unknown>) => cb(db)),
     };
 
     return { db, updateCalls };
