@@ -229,14 +229,17 @@ const OrderTlApprovalPage: React.FC = () => {
     const accountsModule = normalizedType === "po" ? "accounts.purchase-orders" : "accounts.vendor-work-orders";
     const canAccountsApprove = canApprove(accountsModule);
     const tlStageAvailable = canTlApprove && orderSummary?.approved !== true;
-    // Accounts keeps the panel after approval so it can still reject, until a payment or invoice locks it.
-    const accountsStageAvailable = canAccountsApprove && orderSummary?.tlStatus === 1;
+    // Accounts keeps the panel after approval so it can still reject/correct TDS,
+    // and Accounts-only users can reject a pending PO before TL approval.
+    const accountsRejectOnly = canAccountsApprove && orderSummary?.tlStatus === 0;
+    const accountsStageAvailable = canAccountsApprove && (orderSummary?.tlStatus === 1 || accountsRejectOnly);
     const [stage, setStage] = useState<"tl" | "accounts">("tl");
     const isSavingAccounts = normalizedType === "po" ? isSavingPoTds : isSavingVwo;
 
     // Saved recipients are pre-filled when the TL re-opens an already approved order.
     const vendorStatusQuery = useVendorDispatchStatus(normalizedType, canTlApprove || canAccountsApprove ? orderId : 0);
     const prefilledVendorFor = useRef<number | null>(null);
+    const tlSubmittedAt = useRef<number | null>(null);
     const tlRecipients = vendorStatusQuery.data?.recipients.tl;
     const accountsRecipients = vendorStatusQuery.data?.recipients.accounts;
 
@@ -293,14 +296,28 @@ const OrderTlApprovalPage: React.FC = () => {
         if (prefilledVendorFor.current === orderSummary.id) return;
         const saved = vendorStatusQuery.data;
         if (!saved) return;
+
+        // A cached empty status must not complete prefill while the post-save
+        // refetch is still pending; wait for a status read newer than the submit.
+        const submittedAt = tlSubmittedAt.current;
+        if (submittedAt != null && vendorStatusQuery.dataUpdatedAt < submittedAt) return;
+        if (vendorStatusQuery.isFetching) return;
+
         prefilledVendorFor.current = orderSummary.id;
+        tlSubmittedAt.current = null;
         if (saved.recipients.tl.emails.length === 0 && saved.recipients.tl.numbers.length === 0) return;
         setVendorSend({ sendCopy: true, emails: saved.recipients.tl.emails, numbers: saved.recipients.tl.numbers });
-    }, [orderSummary, vendorStatusQuery.data]);
+    }, [
+        orderSummary,
+        vendorStatusQuery.data,
+        vendorStatusQuery.dataUpdatedAt,
+        vendorStatusQuery.isFetching,
+    ]);
 
     useEffect(() => {
-        setStage(accountsStageAvailable ? "accounts" : "tl");
-    }, [orderSummary?.id, orderSummary?.tlStatus, accountsStageAvailable]);
+        const defaultToAccounts = accountsStageAvailable && (orderSummary?.tlStatus === 1 || !tlStageAvailable);
+        setStage(defaultToAccounts ? "accounts" : "tl");
+    }, [orderSummary?.id, orderSummary?.tlStatus, accountsStageAvailable, tlStageAvailable]);
 
     const submitAccountsApproval = async (payload: AccountsApprovalPayload) => {
         if (!orderSummary) return;
@@ -394,6 +411,7 @@ const OrderTlApprovalPage: React.FC = () => {
             };
         }
 
+        tlSubmittedAt.current = Date.now();
         try {
             if (normalizedType === "po") {
                 await submitPoTl({ id: orderSummary.id, data: payload });
@@ -408,6 +426,7 @@ const OrderTlApprovalPage: React.FC = () => {
                       : "rejected";
             toast.success(`${orderLabel} ${orderSummary.number} ${actionLabel}.`);
         } catch (err: any) {
+            tlSubmittedAt.current = null;
             const msg = err?.response?.data?.message || err?.message || `Failed to submit ${shortLabel} TL decision.`;
             setFormError(Array.isArray(msg) ? msg.join(", ") : String(msg));
         }
@@ -680,6 +699,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                     contactEmails={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
                                     contactNumbers={[orderSummary.vendorContactPersonPhone]}
                                     approved={orderSummary.approved === true}
+                                    tlStatus={orderSummary.tlStatus}
                                     rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
                                     isPending={isSavingAccounts}
                                     onSubmit={submitAccountsApproval}

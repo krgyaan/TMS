@@ -61,12 +61,14 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [makerDoneAmount, setMakerDoneAmount] = useState("");
     const [paymentDoneRow, setPaymentDoneRow] = useState<PaymentRequestRow | null>(null);
     const [paymentDetailsId, setPaymentDetailsId] = useState<number | null>(null);
+    const [paymentDetailsFallback, setPaymentDetailsFallback] = useState<PaymentRequestRow | null>(null);
     const paymentDetailsRow = useMemo(() => {
         if (paymentDetailsId == null) return null;
         const row = ((data as PaymentRequestRow[] | undefined) ?? []).find(r => r.id === paymentDetailsId) ?? null;
-        // Wait for the refetch so the dialog shows the final amount, TDS and UTR.
-        return row?.status === "payment_done" ? row : null;
-    }, [data, paymentDetailsId]);
+        // Prefer the refetched row, but fall back to the successful update response
+        // so a failed list refetch cannot leave the dialog closed with no explanation.
+        return row?.status === "payment_done" ? row : paymentDetailsFallback;
+    }, [data, paymentDetailsId, paymentDetailsFallback]);
     const [utrNumber, setUtrNumber] = useState("");
     const [rejectRow, setRejectRow] = useState<PaymentRequestRow | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");
@@ -221,8 +223,16 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const confirmPaymentDone = useCallback(async () => {
         if (!paymentDoneRow || !utrNumber.trim()) return;
         try {
-            await updateStatusMutation.mutateAsync({ id: paymentDoneRow.id, data: { status: "payment_done", utrNumber: utrNumber.trim() } });
+            const updated = await updateStatusMutation.mutateAsync({
+                id: paymentDoneRow.id,
+                data: { status: "payment_done", utrNumber: utrNumber.trim() },
+            });
             if (paymentDoneRow.purchaseOrderId != null || paymentDoneRow.vendorWorkOrderId != null) {
+                setPaymentDetailsFallback({
+                    ...paymentDoneRow,
+                    ...(updated as Partial<PaymentRequestRow>),
+                    status: "payment_done",
+                });
                 setPaymentDetailsId(paymentDoneRow.id);
             }
             setPaymentDoneRow(null);
@@ -285,7 +295,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         {
             label: "Send Payment Details",
             icon: <Send className="h-4 w-4" />,
-            onClick: (row) => setPaymentDetailsId(row.id),
+            onClick: (row) => {
+                setPaymentDetailsFallback(null);
+                setPaymentDetailsId(row.id);
+            },
             visible: (row) => row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
         },
         {
@@ -552,7 +565,13 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 </DialogContent>
             </Dialog>
 
-            <VendorPaymentDetailsDialog payment={paymentDetailsRow} onClose={() => setPaymentDetailsId(null)} />
+            <VendorPaymentDetailsDialog
+                payment={paymentDetailsRow}
+                onClose={() => {
+                    setPaymentDetailsId(null);
+                    setPaymentDetailsFallback(null);
+                }}
+            />
 
             {/* Reject Dialog */}
             <Dialog open={rejectRow !== null} onOpenChange={(open) => { if (!open) { setRejectRow(null); setRejectionReason(""); } }}>
