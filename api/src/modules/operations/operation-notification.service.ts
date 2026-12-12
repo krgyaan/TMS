@@ -351,7 +351,11 @@ export class OperationNotificationService {
     return null;
   }
 
-  private async sendToTargets(text: string, target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' }): Promise<void> {
+  private async sendToTargets(
+    text: string,
+    target: { type: 'group'; group: string } | { type: 'users'; userIds: number[] } | { type: 'accounts_group' },
+    mentions?: string[],
+  ): Promise<void> {
     switch (target.type) {
       case 'group': {
         if (mentions && mentions.length > 0) {

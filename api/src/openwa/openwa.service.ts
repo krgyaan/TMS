@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { eq } from 'drizzle-orm';
 import {
   OpenWAApiError,
   OpenWAClient,
@@ -26,6 +27,12 @@ interface DeliveryEntry {
   body: string;
   attachmentName?: string;
   ctx?: WhatsappSendContext;
+}
+
+export interface DeliveryResult {
+  messageId: string;
+  /** True when dry-run mode suppressed the provider call. */
+  simulated?: boolean;
 }
 
 @Injectable()
@@ -76,7 +83,7 @@ export class OpenwaService implements OnModuleInit {
     text: string,
     mentions?: string[],
     ctx?: WhatsappSendContext,
-  ): Promise<{ messageId: string }> {
+  ): Promise<DeliveryResult> {
     return this.deliver({ chatId, messageType: 'text', body: text, ctx }, () =>
       this.client.messages.sendText(this.sessionId, { chatId, text, mentions }),
     );
@@ -94,7 +101,7 @@ export class OpenwaService implements OnModuleInit {
       mentions?: string[];
     },
     ctx?: WhatsappSendContext,
-  ): Promise<{ messageId: string }> {
+  ): Promise<DeliveryResult> {
     return this.deliver(
       {
         chatId,
@@ -118,7 +125,7 @@ export class OpenwaService implements OnModuleInit {
       mentions?: string[];
     },
     ctx?: WhatsappSendContext,
-  ): Promise<{ messageId: string }> {
+  ): Promise<DeliveryResult> {
     return this.deliver(
       { chatId, messageType: 'image', body: options.caption ?? '', ctx },
       () => this.client.messages.sendImage(this.sessionId, { chatId, ...options }),
@@ -139,7 +146,7 @@ export class OpenwaService implements OnModuleInit {
   private async deliver(
     entry: DeliveryEntry,
     send: () => Promise<{ messageId: string }>,
-  ): Promise<{ messageId: string }> {
+  ): Promise<DeliveryResult> {
     const base: Omit<NewWhatsappLog, 'status' | 'attempts'> = {
       chatId: entry.chatId,
       isGroup: entry.chatId.endsWith('@g.us'),
@@ -156,8 +163,27 @@ export class OpenwaService implements OnModuleInit {
 
     if (this.config.OPENWA_DRY_RUN) {
       this.logger.log(`[DRY_RUN] WhatsApp ${entry.messageType} to ${entry.chatId}:\n${entry.body}`);
-      await this.record({ ...base, status: 'skipped_dry_run', attempts: 0 });
-      return { messageId: 'dry-run' };
+      try {
+        await this.insertLog({ ...base, status: 'skipped_dry_run', attempts: 0 });
+      } catch (error) {
+        this.logger.error(
+          `Failed to write dry-run WhatsApp log for ${entry.chatId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return { messageId: 'dry-run', simulated: true };
+    }
+
+    // Persist a claim before calling the provider. If the post-send update fails,
+    // this `sending` row remains and vendor deduplication treats it as unresolved
+    // rather than sending the same copy twice.
+    let claimId: number;
+    try {
+      claimId = await this.insertLog({ ...base, status: 'sending', attempts: 0 });
+    } catch (error) {
+      this.logger.error(
+        `Failed to persist WhatsApp delivery claim for ${entry.chatId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error;
     }
 
     let attempts = 0;
@@ -166,17 +192,15 @@ export class OpenwaService implements OnModuleInit {
         attempts += 1;
         return send();
       });
-      await this.record({
-        ...base,
+      await this.updateLog(claimId, {
         status: 'sent',
         attempts,
         providerMessageId: result.messageId,
         sentAt: new Date(),
       });
-      return result;
+      return { ...result, simulated: false };
     } catch (error) {
-      await this.record({
-        ...base,
+      await this.updateLog(claimId, {
         status: 'failed',
         attempts,
         error: error instanceof Error ? error.message : String(error),
@@ -185,13 +209,18 @@ export class OpenwaService implements OnModuleInit {
     }
   }
 
-  /** A log write must never block or fail the send itself. */
-  private async record(row: NewWhatsappLog): Promise<void> {
+  private async insertLog(row: NewWhatsappLog): Promise<number> {
+    const [inserted] = await this.db.insert(whatsappLogs).values(row).returning({ id: whatsappLogs.id });
+    return inserted.id;
+  }
+
+  /** Post-send log updates are best effort; the inserted claim is the durable state. */
+  private async updateLog(id: number, patch: Partial<NewWhatsappLog>): Promise<void> {
     try {
-      await this.db.insert(whatsappLogs).values(row);
+      await this.db.update(whatsappLogs).set(patch).where(eq(whatsappLogs.id, id));
     } catch (error) {
       this.logger.error(
-        `Failed to write WhatsApp log for ${row.chatId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Failed to update WhatsApp log ${id}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
