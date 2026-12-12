@@ -15,8 +15,8 @@ import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, getAllowedConversionPair
 import { type Unit } from "../helpers/inventoryItem.config";
 import { buildInventoryItemFormSchema, type InventoryItemFormValues } from "../helpers/inventoryItem.schema";
 
-const formControlClass = "h-11 w-full rounded-md border border-slate-400 bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600 md:h-10";
-const sectionClass = "space-y-4 rounded-lg border bg-card p-4 sm:p-5";
+const formControlClass = "h-10 w-full rounded-md border border-slate-400 bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600 md:h-9";
+const sectionClass = "space-y-3 rounded-lg border bg-card p-3.5 sm:p-4";
 const formatPreview = (value: number) => value.toLocaleString("en-IN", { maximumFractionDigits: 6 });
 const normalizeFactorText = (value: string) => value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
 
@@ -62,7 +62,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const catalogItem = findCatalogItem(categoryName, itemName, catalog);
     const codePreviewQuery = useItemCodePreview(categoryName, itemName, specifications, Boolean(catalogItem));
     const storedCategory = item ? getItemMainCategory(item.itemName, item.category, catalog) : "";
-    const storedSpecifications = item ? { ...(item.specifications || {}), ...(item.itemType && !item.specifications?.type ? { type: item.itemType } : {}) } : {};
+    const storedSpecifications: Record<string, string> = item ? { ...(item.specifications || {}), ...(item.itemType && !item.specifications?.type ? { type: item.itemType } : {}) } : {};
     const templateKeys = [...(catalogItem?.codeTemplate || "").matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
     const codeFieldsUnchanged = Boolean(isEdit && item && categoryName === storedCategory && itemName === item.itemName && templateKeys.every(key => (specifications[key] || "") === (storedSpecifications[key] || "")));
     const itemCodePreview = codeFieldsUnchanged && item ? item.itemCode : codePreviewQuery.data?.message || (catalogItem?.codeTemplate ? "Select all options to generate the code" : itemName ? "ITM sequence assigned on save" : "Select all options to generate the code");
@@ -267,10 +267,16 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const factorNumber = Number(conversionFactor);
     const showPreview = conversionEnabled && conversionUnit && Number.isFinite(factorNumber) && factorNumber > 0;
 
-    return <div className="space-y-4 pb-28">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-sm text-muted-foreground">Settings / Item Master</p><h1 className="text-2xl font-semibold">{isEdit ? "Edit Item" : "Add Item"}</h1><p className="text-sm text-muted-foreground">{isEdit && item ? item.itemCode : "Create a shared item."}</p></div>
-            <Button type="button" variant="outline" className="min-h-11" onClick={leavePage}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
+    return <div className="mx-auto max-w-5xl space-y-3 pb-16">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <p className="text-xs text-muted-foreground">Settings / Item Master</p>
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                    <h1 className="text-xl font-semibold">{isEdit ? "Edit Item" : "Add Item"}</h1>
+                    <span className="text-xs text-muted-foreground">{isEdit && item ? item.itemCode : "Create a shared item."}</span>
+                </div>
+            </div>
+            <Button type="button" variant="outline" size="sm" className="h-9" onClick={leavePage}><ArrowLeft className="mr-1.5 h-4 w-4" />Back</Button>
         </div>
         {errorMessage && <Alert variant="destructive"><AlertDescription>{errorMessage}</AlertDescription></Alert>}
         <form
@@ -279,12 +285,12 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                 const target = event.target as HTMLInputElement;
                 if (event.key === "Enter" && target.tagName === "INPUT" && target.type !== "checkbox" && target.type !== "submit") event.preventDefault();
             }}
-            className="space-y-4"
+            className="space-y-3"
         >
             <section className={sectionClass}>
-                <div><h2 className="font-semibold">Item details</h2><p className="text-sm text-muted-foreground">Choose a category, then an item name from that category.</p></div>
-                <div className="grid gap-4 md:grid-cols-2">
-                    <FormField label="Category" required helper="Select the item category." error={errors.category?.message}>
+                <div><h2 className="text-sm font-semibold">Item details</h2><p className="text-xs text-muted-foreground">Choose a category, item name, and HSN code. Item code is auto-generated.</p></div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <FormField label="Category" required error={errors.category?.message}>
                         <select className={formControlClass} aria-invalid={Boolean(errors.category)} {...form.register("category", { onChange: () => {
                             form.setValue("itemName", "", { shouldDirty: true, shouldValidate: true });
                             form.setValue("itemType", "", { shouldDirty: true });
@@ -295,7 +301,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                             {catalog.map(option => <option key={option.name} value={option.name}>{option.name}</option>)}
                         </select>
                     </FormField>
-                    <FormField label="Item Name" required helper="Select an item in this category." error={errors.itemName?.message}>
+                    <FormField label="Item Name" required error={errors.itemName?.message}>
                         <select className={formControlClass} aria-invalid={Boolean(errors.itemName)} disabled={!category} {...form.register("itemName", { onChange: event => {
                             form.setValue("itemType", "", { shouldDirty: true });
                             form.setValue("specifications", {}, { shouldDirty: true });
@@ -309,109 +315,103 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                             {category && <optgroup label={category.name}>{category.items.map(option => <option key={option.name} value={option.name} disabled={option.pending}>{option.pending ? `${option.name} (pending finalization)` : option.name}</option>)}</optgroup>}
                         </select>
                     </FormField>
-                    {catalogItem?.legacyTypes && <FormField label="Type" helper="Select the legacy item type." error={errors.itemType?.message}>
+                    <FormField label="HSN Code" required helper={getDefaultHsn(categoryName, itemName, specifications, catalog) ? "Prefilled (4–8 digits)" : "4–8 digits"} error={errors.hsnCode?.message}>
+                        <Input inputMode="numeric" maxLength={8} className={formControlClass} aria-invalid={Boolean(errors.hsnCode)} {...form.register("hsnCode")} />
+                    </FormField>
+                    <div className="min-w-0 space-y-1">
+                        <Label className="text-sm font-medium">Item Code</Label>
+                        <output className="flex min-h-10 items-center break-all rounded-md border bg-muted/40 px-3 py-1.5 text-sm font-medium md:min-h-9" aria-live="polite">{itemCodePreview}</output>
+                    </div>
+                    {catalogItem?.legacyTypes && <FormField label="Type" error={errors.itemType?.message}>
                         <select className={formControlClass} aria-invalid={Boolean(errors.itemType)} {...form.register("itemType")}><option value="">Select type</option>{catalogItem.legacyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select>
                     </FormField>}
                 </div>
             </section>
 
             <section className={sectionClass}>
-                <div><h2 className="font-semibold">Item Code (auto-generated)</h2><p className="text-sm text-muted-foreground">The server assigns the saved item code.</p></div>
-                <output className="block min-h-11 break-all rounded-md border bg-muted/40 px-3 py-3 text-sm font-medium" aria-live="polite">{itemCodePreview}</output>
+                <div><h2 className="text-sm font-semibold">Specifications</h2><p className="text-xs text-muted-foreground">Measurable or descriptive properties for this item.</p></div>
+                {catalogItem ? (
+                    catalogItem.fields.filter(field => fieldIsVisible(specifications, field)).length > 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {catalogItem.fields.filter(field => fieldIsVisible(specifications, field)).map(field => {
+                                const error = errors.specifications?.[field.key]?.message;
+                                const name = `specifications.${field.key}` as const;
+                                const selectedOption = field.options?.find(option => option.value === specifications[field.key]);
+                                const helper = selectedOption?.helper;
+                                return <FormField key={field.key} label={field.listColumn === "type" ? "Type" : field.label} required={field.required} helper={helper} error={error}>
+                                    {field.options
+                                        ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}>
+                                            <option value="">Select {field.label}</option>
+                                            {isEdit && storedSpecifications[field.key] && !field.options.some(option => option.value === storedSpecifications[field.key]) && (
+                                                <option value={storedSpecifications[field.key]}>{storedSpecifications[field.key]} (legacy)</option>
+                                            )}
+                                            {field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
+                                        </select>
+                                        : <div className="relative"><Input type={field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.integer ? "1" : field.kind === "number" ? "any" : undefined} maxLength={field.kind === "text" ? 200 : undefined} className={`${formControlClass} ${field.suffix ? "pr-14" : ""}`} aria-invalid={Boolean(error)} {...form.register(name)} />{field.suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{field.suffix}</span>}</div>}
+                                </FormField>;
+                            })}
+                        </div>
+                    ) : <p className="text-xs text-muted-foreground">No additional specifications required for this item.</p>
+                ) : <p className="text-xs text-muted-foreground">Choose an item name to see its specification fields.</p>}
             </section>
 
             <section className={sectionClass}>
-                <div className="grid gap-4 md:grid-cols-2">
-                    <FormField label="HSN Code" required helper={getDefaultHsn(categoryName, itemName, specifications, catalog) ? "Prefilled from the selected item. Edit if needed (4 to 8 digits)." : "Enter 4 to 8 digits."} error={errors.hsnCode?.message}>
-                        <Input inputMode="numeric" maxLength={8} className={formControlClass} aria-invalid={Boolean(errors.hsnCode)} {...form.register("hsnCode")} />
-                    </FormField>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h2 className="text-sm font-semibold">Unit &amp; conversion</h2><p className="text-xs text-muted-foreground">Base unit and optional secondary conversion.</p></div>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" className="h-4 w-4" disabled={!conversionApplicable && !conversionEnabled} {...form.register("conversionEnabled", { onChange: event => {
+                            if (!event.target.checked) {
+                                form.setValue("conversionUnit", "", { shouldDirty: true });
+                                form.setValue("conversionFactor", "", { shouldDirty: true });
+                                form.clearErrors(["conversionUnit", "conversionFactor"]);
+                            }
+                        } })} />
+                        Add unit conversion
+                        {!conversionApplicable && <span className="text-xs text-muted-foreground">(N/A for {unit})</span>}
+                    </label>
                 </div>
-            </section>
-
-            <section className={sectionClass}>
-                <div><h2 className="font-semibold">Specifications</h2><p className="text-sm text-muted-foreground">Add the measurable or descriptive properties for this item.</p></div>
-                {catalogItem ? <div className="grid gap-4 md:grid-cols-2">
-                    {catalogItem.fields.filter(field => fieldIsVisible(specifications, field)).map(field => {
-                        const error = errors.specifications?.[field.key]?.message;
-                        const name = `specifications.${field.key}` as const;
-                        const selectedOption = field.options?.find(option => option.value === specifications[field.key]);
-                        const helper = selectedOption?.helper || (field.required ? `${field.label} is required.` : `Optional ${field.label.toLowerCase()} value.`);
-                        return <FormField key={field.key} label={field.listColumn === "type" ? "Type" : field.label} required={field.required} helper={helper} error={error}>
-                            {field.options
-                                ? <select className={formControlClass} aria-invalid={Boolean(error)} {...form.register(name)}>
-                                    <option value="">Select {field.label}</option>
-                                    {isEdit && storedSpecifications[field.key] && !field.options.some(option => option.value === storedSpecifications[field.key]) && (
-                                        <option value={storedSpecifications[field.key]}>{storedSpecifications[field.key]} (legacy)</option>
-                                    )}
-                                    {field.options.map(option => <option key={option.value} value={option.value}>{option.value}</option>)}
-                                </select>
-                                : <div className="relative"><Input type={field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.integer ? "1" : field.kind === "number" ? "any" : undefined} maxLength={field.kind === "text" ? 200 : undefined} className={`${formControlClass} ${field.suffix ? "pr-16" : ""}`} aria-invalid={Boolean(error)} {...form.register(name)} />{field.suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{field.suffix}</span>}</div>}
-                        </FormField>;
-                    })}
-                </div> : <p className="text-sm text-muted-foreground">Choose an item name to see its specification fields.</p>}
-            </section>
-
-            <section className={sectionClass}>
-                <div><h2 className="font-semibold">Unit</h2><p className="text-sm text-muted-foreground">Choose the item’s base unit.</p></div>
-                <FormField label="Unit" required helper="This is the item’s base unit." error={errors.unit?.message}>
-                    <select className={formControlClass} aria-invalid={Boolean(errors.unit)} value={unit} onChange={event => handleUnitChange(event.target.value as Unit)}>{getAllowedUnits(categoryName, itemName, specifications, catalog).map(value => <option key={value} value={value}>{value}</option>)}</select>
-                </FormField>
-            </section>
-
-            <section className={sectionClass}>
-                <div><h2 className="font-semibold">Unit conversion (optional)</h2><p className="text-sm text-muted-foreground">Enable only when this item needs a second unit.</p></div>
-                <label className="flex min-h-11 items-center gap-3 text-sm">
-                    <input type="checkbox" className="h-5 w-5" disabled={!conversionApplicable && !conversionEnabled} {...form.register("conversionEnabled", { onChange: event => {
-                        if (!event.target.checked) {
-                            form.setValue("conversionUnit", "", { shouldDirty: true });
-                            form.setValue("conversionFactor", "", { shouldDirty: true });
-                            form.clearErrors(["conversionUnit", "conversionFactor"]);
-                        }
-                    } })} />
-                    Add unit conversion
-                    {!conversionApplicable && <span className="text-xs text-muted-foreground">Not applicable for {unit}.</span>}
-                </label>
-                {conversionEnabled && <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                        <FormField label="Convert to" required helper="Choose a valid unit pair." error={errors.conversionUnit?.message}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                    <FormField label="Unit" required error={errors.unit?.message}>
+                        <select className={formControlClass} aria-invalid={Boolean(errors.unit)} value={unit} onChange={event => handleUnitChange(event.target.value as Unit)}>{getAllowedUnits(categoryName, itemName, specifications, catalog).map(value => <option key={value} value={value}>{value}</option>)}</select>
+                    </FormField>
+                    {conversionEnabled && <>
+                        <FormField label="Convert to" required error={errors.conversionUnit?.message}>
                             <select className={formControlClass} aria-invalid={Boolean(errors.conversionUnit)} value={conversionUnit} onChange={event => handleConversionChange(event.target.value)}>
                                 <option value="">Select unit</option>
                                 {item?.conversionUnit && !conversionOptions.some(option => option.to === item.conversionUnit) && <option value={item.conversionUnit}>{item.conversionUnit} (stored pair)</option>}
                                 {conversionOptions.map(option => <option key={option.to} value={option.to}>{option.to}</option>)}
                             </select>
                         </FormField>
-                    </div>
-                    {conversionUnit && <FormField label="Factor" required helper={selectedConversion?.factorMode === "manual" && (unit === "Kg" || unit === "RMtr" || unit === "Sq. Mtr.")
-                        ? unit === "Kg" ? "Weight per metre differs by size; enter the value for this exact item." : "Enter the factor for this item; no parseable Width specification is available."
-                        : selectedConversion?.factorMode === "width" ? "Calculated from width." : selectedConversion?.factorMode === "fixed" ? "Fixed by the unit conversion rule." : "Enter a positive factor with up to 6 decimals."} error={errors.conversionFactor?.message}>
-                        <Input type="number" inputMode="decimal" min="0" step={selectedConversion?.factorMode === "manual" ? "0.000001" : "any"} className={formControlClass} aria-invalid={Boolean(errors.conversionFactor)} readOnly={selectedConversion?.factorMode !== "manual"} {...form.register("conversionFactor")} />
-                    </FormField>}
-                </div>}
-                {conversionEnabled && conversionUnit && conversionOptionsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading valid conversions…</p>}
+                        {conversionUnit && <FormField label="Factor" required helper={selectedConversion?.factorMode === "manual" && (unit === "Kg" || unit === "RMtr" || unit === "Sq. Mtr.")
+                            ? unit === "Kg" ? "Weight per metre for this exact item." : "Factor for this item."
+                            : selectedConversion?.factorMode === "width" ? "Calculated from width." : selectedConversion?.factorMode === "fixed" ? "Fixed rule." : "Positive factor (up to 6 decimals)."} error={errors.conversionFactor?.message}>
+                            <Input type="number" inputMode="decimal" min="0" step={selectedConversion?.factorMode === "manual" ? "0.000001" : "any"} className={formControlClass} aria-invalid={Boolean(errors.conversionFactor)} readOnly={selectedConversion?.factorMode !== "manual"} {...form.register("conversionFactor")} />
+                        </FormField>}
+                    </>}
+                </div>
+                {conversionEnabled && conversionUnit && conversionOptionsQuery.isLoading && <p className="text-xs text-muted-foreground">Loading valid conversions…</p>}
                 {conversionEnabled && conversionUnit && conversionOptionsQuery.error && <Alert variant="destructive"><AlertDescription>Unable to load conversion rules. Retry by changing the unit.</AlertDescription></Alert>}
                 {conversionEnabled && conversionUnit && !conversionOptionsQuery.isLoading && !selectedConversion && <Alert variant="destructive"><AlertDescription>This saved conversion pair is invalid. Choose a valid target.</AlertDescription></Alert>}
                 {conversionEnabled && storedPairInvalid && <Alert variant="destructive"><AlertDescription>The stored conversion pair is invalid. Its saved values are shown until you choose a valid pair.</AlertDescription></Alert>}
                 {conversionEnabled && storedWidthMismatch && <Alert><AlertDescription>The saved factor ({item?.conversionFactor}) differs from the factor derived from Width ({selectedConversion?.factor}). The stored value remains loaded; saving will recalculate it from Width.</AlertDescription></Alert>}
                 {conversionEnabled && storedFixedMismatch && <Alert><AlertDescription>The saved factor ({item?.conversionFactor}) differs from the fixed rule ({selectedConversion?.factor}). The stored value remains loaded; saving will recalculate it.</AlertDescription></Alert>}
-                {showPreview && conversionUnit && <p className="rounded-md bg-muted/50 p-3 text-sm" aria-live="polite">1 {unit} = {formatPreview(factorNumber)} {conversionUnit}, 1 {conversionUnit} = {formatPreview(1 / factorNumber)} {unit}</p>}
+                {showPreview && conversionUnit && <p className="rounded-md bg-muted/50 px-3 py-2 text-xs" aria-live="polite">1 {unit} = {formatPreview(factorNumber)} {conversionUnit}, 1 {conversionUnit} = {formatPreview(1 / factorNumber)} {unit}</p>}
                 {unitChangedNotice && <Alert><AlertDescription>Unit changed. The previous conversion and factor were cleared.</AlertDescription></Alert>}
             </section>
 
             <section className={sectionClass}>
-                <div><h2 className="font-semibold">Description</h2><p className="text-sm text-muted-foreground">Add details that help identify or use this item.</p></div>
-                <FormField label="Description" helper="Optional. Up to 500 characters." error={errors.description?.message}>
-                    <textarea rows={4} maxLength={500} className="min-h-28 w-full resize-y rounded-md border border-slate-400 bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600" aria-invalid={Boolean(errors.description)} {...form.register("description")} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h2 className="text-sm font-semibold">Description &amp; availability</h2></div>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 rounded border-slate-400" {...form.register("isActive")} />Active item</label>
+                </div>
+                <FormField label="Description" helper="Optional, up to 500 characters." error={errors.description?.message}>
+                    <textarea rows={2} maxLength={500} className="min-h-16 w-full resize-y rounded-md border border-slate-400 bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600" aria-invalid={Boolean(errors.description)} {...form.register("description")} />
                 </FormField>
             </section>
 
-            <section className={sectionClass}>
-                <div><h2 className="font-semibold">Availability</h2><p className="text-sm text-muted-foreground">Inactive items stay visible in history and can be filtered out.</p></div>
-                <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 rounded border-slate-400" {...form.register("isActive")} />Active item</label>
-            </section>
-
-            <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-3 border-t bg-background/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-lg backdrop-blur sm:-mx-6 sm:px-6">
-                <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={leavePage}>Cancel</Button>
-                <Button type="button" className="min-h-11 min-w-28" onClick={() => void form.handleSubmit(onValid, onInvalid)()} disabled={saving || submissionLock.current}>
+            <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2.5 rounded-lg border bg-background/95 px-4 py-2.5 shadow-sm backdrop-blur">
+                <Button type="button" variant="outline" className="h-9" disabled={saving} onClick={leavePage}>Cancel</Button>
+                <Button type="button" className="h-9 min-w-28" onClick={() => void form.handleSubmit(onValid, onInvalid)()} disabled={saving || submissionLock.current}>
                     {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{isEdit ? "Save changes" : "Save item"}
                 </Button>
             </div>
@@ -419,13 +419,13 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     </div>;
 }
 
-function FormField({ label, required, helper, error, children }: { label: string; required?: boolean; helper: string; error?: string; children: ReactNode }) {
+function FormField({ label, required, helper, error, children }: { label: string; required?: boolean; helper?: string; error?: string; children: ReactNode }) {
     const id = useId();
     const control = isValidElement(children) ? cloneElement(children, { id, "aria-describedby": error ? `${id}-error` : undefined } as Record<string, unknown>) : children;
-    return <div className="min-w-0 space-y-1.5">
+    return <div className="min-w-0 space-y-1">
         <Label htmlFor={id} className="text-sm font-medium">{label}{required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}</Label>
         {control}
-        {error ? <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p> : null}
-        <p className="text-xs text-muted-foreground">{helper}</p>
+        {error ? <p id={`${id}-error`} className="text-xs text-red-600 dark:text-red-400" role="alert">{error}</p> : null}
+        {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
     </div>;
 }
