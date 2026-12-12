@@ -763,6 +763,25 @@ export class OperationNotificationService {
     return fallbackUrl;
   }
 
+  private async buildDirectSuretyBondDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/surety-bond/details/${requestId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'sb-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Surety Bond details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
   private async loadSuretyBondWhatsAppContext(instrumentId: number) {
     const [row] = await this.db
       .select({
@@ -847,6 +866,84 @@ export class OperationNotificationService {
       await this.sendGroupWhatsApp(`Surety Bond WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
     } catch (err) {
       this.logger.warn(`Failed to send Surety Bond WhatsApp notification: ${err}`);
+    }
+  }
+
+  private buildSuretyBondDecisionLines(row: any): string[] {
+    const isProject = Number(row.projectId) > 0;
+    const projectOrTender = isProject
+      ? `Project: ${row.projectName || row.tenderNo || 'N/A'}`
+      : `Tender: ${[row.tenderNo, row.tenderName].filter(Boolean).join(' - ') || 'N/A'}`;
+
+    const rawPurpose = row.requestPurpose || row.purpose || 'EMD';
+    const purposeText = /pbg|performance/i.test(String(rawPurpose)) ? 'PBG' : 'EMD';
+
+    const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+
+    return [
+      `Purpose: ${purposeText}`,
+      projectOrTender,
+      `Amount: ₹${amount}`,
+    ];
+  }
+
+  async notifySuretyBondAccountsApproved(
+    instrumentId: number,
+    data: { actorName?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*Surety Bond Accepted* @${data.actorName}`
+        : `*Surety Bond Accepted*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondDecisionLines(ctx.row),
+      ];
+
+      const url = await this.buildDirectSuretyBondDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond accepted WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond accepted notification: ${err}`);
+    }
+  }
+
+  async notifySuretyBondAccountsRejected(
+    instrumentId: number,
+    data: { actorName?: string | null; remarks?: string | null } = {},
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadSuretyBondWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const heading = data.actorName
+        ? `*Surety Bond Rejected* @${data.actorName}`
+        : `*Surety Bond Rejected*`;
+
+      const lines: string[] = [
+        heading,
+        ...this.buildSuretyBondDecisionLines(ctx.row),
+      ];
+
+      if (data.remarks?.trim()) {
+        lines.push(`Remarks: ${data.remarks.trim()}`);
+      }
+
+      const url = await this.buildDirectSuretyBondDetailsAppUrl(ctx.row.requestId);
+      if (url) {
+        lines.push(`View in TMS: ${url}`);
+      }
+
+      await this.sendGroupWhatsApp(`Surety Bond rejected WhatsApp for instrument ${instrumentId}`, GROUPS.VESB, lines);
+    } catch (err) {
+      this.logger.warn(`Failed to send Surety Bond rejected notification: ${err}`);
     }
   }
 
