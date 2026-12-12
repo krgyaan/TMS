@@ -32,6 +32,8 @@ import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
 import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
+import { evaluateStage1Approval } from "./stage1-approval.policy";
+
 @Injectable()
 export class PurchaseOrderService {
     constructor(
@@ -678,7 +680,7 @@ export class PurchaseOrderService {
         return updated ?? po;
     }
 
-    async getPurchaseOrder(id: number) {
+    async getPurchaseOrder(id: number, actor?: ValidatedUser) {
         this.logger.debug("PO details called");
         const po = (await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)))[0];
         if (!po) throw new NotFoundException("Purchase Order not found");
@@ -723,12 +725,14 @@ export class PurchaseOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = po.team != null ? Number(po.team) : null;
+        let raiserRoleId: number | null = null;
         if (po.poRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, po.poRaisedBy));
@@ -739,6 +743,10 @@ export class PurchaseOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -775,6 +783,21 @@ export class PurchaseOrderService {
         return {
             ...po,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: po.poRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,

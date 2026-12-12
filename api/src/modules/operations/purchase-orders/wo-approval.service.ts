@@ -36,6 +36,8 @@ import {
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
+import { evaluateStage1Approval } from "./stage1-approval.policy";
+
 @Injectable()
 export class WoApprovalService {
     constructor(
@@ -368,11 +370,13 @@ export class WoApprovalService {
 
         // Resolve creatorTeamId: COALESCE(creator.primary_team_id, creator.team, wo.team)
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [creator] = await this.db
                 .select({
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy))
@@ -384,20 +388,26 @@ export class WoApprovalService {
                     : creator?.team != null
                       ? Number(creator.team)
                       : creatorTeamId;
+            raiserRoleId =
+                creator?.roleId != null ? Number(creator.roleId) : null;
         }
 
-        const roleId = Number(user.roleId);
-        const isSuperOrAdmin = roleId === 1 || roleId === 2;
-        const isSameTeamTl =
-            roleId === 3 &&
-            user.teamId != null &&
-            creatorTeamId != null &&
-            Number(user.teamId) === Number(creatorTeamId);
+        const decision = evaluateStage1Approval(
+            {
+                id: user.id,
+                roleId: user.roleId,
+                roleName: user.role,
+                teamId: user.teamId,
+            },
+            {
+                raisedById: wo.woRaisedBy,
+                raiserRoleId,
+                creatorTeamId,
+            }
+        );
 
-        if (!isSuperOrAdmin && !isSameTeamTl) {
-            throw new ForbiddenException(
-                "Only Super User, Admin, or the creator's Team Leader can perform Stage 1 TL approval on this Work Order"
-            );
+        if (!decision.allowed) {
+            throw new ForbiddenException(decision.message);
         }
 
         const items = await this.db

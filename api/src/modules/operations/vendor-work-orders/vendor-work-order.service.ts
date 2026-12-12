@@ -34,6 +34,8 @@ import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
 import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
+
 @Injectable()
 export class VendorWorkOrderService {
     constructor(
@@ -395,7 +397,7 @@ export class VendorWorkOrderService {
         return this.getById(id);
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const wo = await this.db
             .select()
             .from(vendorWorkOrders)
@@ -457,12 +459,14 @@ export class VendorWorkOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy));
@@ -473,6 +477,10 @@ export class VendorWorkOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -509,6 +517,21 @@ export class VendorWorkOrderService {
         return {
             ...wo,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: wo.woRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,

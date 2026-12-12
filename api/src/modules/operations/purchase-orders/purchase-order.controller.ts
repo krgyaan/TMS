@@ -186,8 +186,8 @@ export class PurchaseOrderController {
     }
 
     @Get(":id")
-    getPurchaseOrder(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getPurchaseOrder(id);
+    getPurchaseOrder(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getPurchaseOrder(id, user);
     }
 
     @Get(":id/closure-status")

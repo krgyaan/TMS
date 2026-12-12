@@ -104,8 +104,8 @@ export class VendorWorkOrderController {
     }
 
     @Get(":id")
-    getById(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getById(id);
+    getById(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getById(id, user);
     }
 
     @Get(":id/closure-status")

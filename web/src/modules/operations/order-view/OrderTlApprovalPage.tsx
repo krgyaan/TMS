@@ -71,7 +71,7 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { roleId, teamId, isSuperUser, isAdmin, isTeamLeader, canApprove } = useAuth();
+    const { canApprove } = useAuth();
 
     const normalizedType = rawType?.toLowerCase() === "po" ? "po" : "vwo";
     const orderLabel = normalizedType === "po" ? "Purchase Order" : "Work Order";
@@ -121,6 +121,7 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: po.tlComment ?? null,
                 tlFeedback: (po.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: po.creatorTeamId ?? null,
+                canTlApprove: po.canTlApprove ?? false,
                 generatedPdfVersions: po.generatedPdfVersions ?? null,
             };
         } else {
@@ -152,6 +153,7 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: vwo.tlComment ?? null,
                 tlFeedback: (vwo.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: vwo.creatorTeamId ?? null,
+                canTlApprove: vwo.canTlApprove ?? false,
                 generatedPdfVersions: vwo.generatedPdfVersions ?? null,
             };
         }
@@ -213,17 +215,9 @@ const OrderTlApprovalPage: React.FC = () => {
         return vendorWorkOrderApi.getPdfDownloadUrl(orderSummary.id, selectedPdfVersion);
     }, [normalizedType, orderSummary, selectedPdfVersion]);
 
-    const canTlApprove = useMemo(() => {
-        if (!orderSummary) return false;
-        const isSuperOrAdmin = isSuperUser || isAdmin || roleId === 1 || roleId === 2;
-        if (isSuperOrAdmin) return true;
-        const isSameTeamTl =
-            (isTeamLeader || roleId === 3) &&
-            teamId != null &&
-            orderSummary.creatorTeamId != null &&
-            Number(teamId) === Number(orderSummary.creatorTeamId);
-        return isSameTeamTl;
-    }, [orderSummary, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
+    // Stage 1 visibility is decided by the server (self-approval, same-team and
+    // raiser-role rules live in one place on the backend).
+    const canTlApprove = orderSummary?.canTlApprove === true;
 
     // Stage 2 is available to Accounts users once the TL has approved.
     const accountsModule = normalizedType === "po" ? "accounts.purchase-orders" : "accounts.vendor-work-orders";
@@ -1030,7 +1024,7 @@ const OrderTlApprovalPage: React.FC = () => {
                             <CardContent className="text-xs text-muted-foreground">
                                 {orderSummary.approved === true
                                     ? `This ${orderLabel} has already received final Accounts Approval.`
-                                    : `You are viewing this ${orderLabel} in read-only mode. The creator's Team Leader, an Admin or a Super User submits Stage 1, and Accounts submits Stage 2.`}
+                                    : `You are viewing this ${orderLabel} in read-only mode. You cannot approve an order you raised. Stage 1 is limited to an Admin of the raiser's team or a Super User (and, for orders not raised by a Team Leader or Admin, the raiser's Team Leader); Accounts submits Stage 2.`}
                             </CardContent>
                         </Card>
                     )}

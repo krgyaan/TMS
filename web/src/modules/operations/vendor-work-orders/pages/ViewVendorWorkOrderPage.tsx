@@ -57,6 +57,7 @@ function toOrderViewData(vwo: VendorWorkOrderView): OrderViewData {
         tlComment: vwo.tlComment ?? null,
         tlFeedback: vwo.tlFeedback ?? null,
         creatorTeamId: vwo.creatorTeamId ?? null,
+        canTlApprove: vwo.canTlApprove ?? false,
         attachments: [
             { title: "Scope of Work", paths: parseAttachments(vwo.scopeOfWork) },
             { title: "Accessories / Packaging List", paths: parseAttachments(vwo.accessoriesPackagingListAttachments) },

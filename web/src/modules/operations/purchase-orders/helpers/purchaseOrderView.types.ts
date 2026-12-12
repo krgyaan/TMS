@@ -42,6 +42,8 @@ export interface PurchaseOrderView {
     tlComment?: string | null;
     tlFeedback?: any | null;
     creatorTeamId?: number | null;
+    /** Server-computed: may the current user submit Stage 1 (TL/Admin) approval? */
+    canTlApprove?: boolean;
     category?: string;
     poType?: string;
     piAttachments?: string;

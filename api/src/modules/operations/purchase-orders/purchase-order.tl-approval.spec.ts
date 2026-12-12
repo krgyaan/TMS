@@ -137,7 +137,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         );
     });
 
-    it("allows Admin (roleId = 2) to approve a PO from any team", async () => {
+    it("allows a same-team Admin (roleId = 2) to approve a PO", async () => {
         const updatedPo = { ...basePo, tlStatus: 1, tlComment: null };
         const { service, notifications } = buildService(
             [[basePo], [{ primaryTeamId: 4, team: 4 }], products, []],
@@ -147,7 +147,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const result = await service.submitTlApproval(
             42,
             { tlStatus: 1 },
-            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 4 })
         );
 
         expect(result).toEqual(updatedPo);
@@ -159,6 +159,23 @@ describe("PoApprovalService.submitTlApproval", () => {
                 actedBy: 2,
             })
         );
+    });
+
+    it("throws ForbiddenException for an Admin from a different team", async () => {
+        const { service, notifications } = buildService([
+            [basePo],
+            [{ primaryTeamId: 4, team: 4 }],
+        ]);
+
+        await expect(
+            service.submitTlApproval(
+                42,
+                { tlStatus: 1 },
+                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+            )
+        ).rejects.toThrow(ForbiddenException);
+
+        expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a PO", async () => {
@@ -206,19 +223,90 @@ describe("PoApprovalService.submitTlApproval", () => {
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
 
-    it("throws BadRequestException when rejecting without a tlComment", async () => {
-        const { service, notifications } = buildService([[basePo], [{ primaryTeamId: 1, team: 1 }]]);
+    it("blocks self-approval for approve, reject and edit-request", async () => {
+        const ownPo = { ...basePo, poRaisedBy: 10 };
+        const payloads: Array<Record<string, unknown>> = [
+            { tlStatus: 1 },
+            { tlStatus: 2, tlComment: "Rejected by the raiser" },
+            {
+                tlStatus: 3,
+                editFields: [
+                    { field: "pricing", label: "Pricing", oldValue: "1", newValue: "2" },
+                ],
+            },
+        ];
+
+        for (const payload of payloads) {
+            const { service, notifications } = buildService([
+                [ownPo],
+                [{ primaryTeamId: 1, team: 1, roleId: 3 }],
+            ]);
+
+            await expect(
+                service.submitTlApproval(
+                    42,
+                    payload as any,
+                    makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
+                )
+            ).rejects.toThrow(
+                "You cannot approve, reject, or request edits on an order you raised yourself."
+            );
+
+            expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
+        }
+    });
+
+    it("does not let a peer Team Leader approve an order raised by another Team Leader", async () => {
+        const { service, notifications } = buildService([
+            [basePo],
+            [{ primaryTeamId: 1, team: 1, roleId: 3 }],
+        ]);
 
         await expect(
             service.submitTlApproval(
                 42,
-                { tlStatus: 2, tlComment: "   " },
-                makeUser({ id: 10, role: "Team Leader", roleId: 3, teamId: 1 })
+                { tlStatus: 1 },
+                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
             )
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(ForbiddenException);
 
         expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
     });
+
+    it("lets a same-team Admin approve an order raised by a Team Leader", async () => {
+        const updatedPo = { ...basePo, tlStatus: 1 };
+        const { service, notifications } = buildService(
+            [[basePo], [{ primaryTeamId: 1, team: 1, roleId: 3 }], products, []],
+            updatedPo
+        );
+
+        const result = await service.submitTlApproval(
+            42,
+            { tlStatus: 1 },
+            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+        );
+
+        expect(result).toEqual(updatedPo);
+        expect(notifications.notifyPoTlDecision).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not let a Team Leader approve an order raised by an Admin", async () => {
+        const { service, notifications } = buildService([
+            [basePo],
+            [{ primaryTeamId: 1, team: 1, roleId: 2 }],
+        ]);
+
+        await expect(
+            service.submitTlApproval(
+                42,
+                { tlStatus: 1 },
+                makeUser({ id: 30, role: "Team Leader", roleId: 3, teamId: 1 })
+            )
+        ).rejects.toThrow(ForbiddenException);
+
+        expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
+    });
+
 
     it("on valid rejection sets tlStatus = 2, poApproved = false, rejects pending PRs, and notifies", async () => {
         const rejectedPo = {

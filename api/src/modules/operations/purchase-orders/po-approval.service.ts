@@ -37,6 +37,8 @@ import {
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { round2 } from "@/utils/money.util";
 
+import { evaluateStage1Approval } from "./stage1-approval.policy";
+
 @Injectable()
 export class PoApprovalService {
     constructor(
@@ -329,13 +331,16 @@ export class PoApprovalService {
             );
         }
 
-        // Resolve creator's team
+        // Resolve creator's team and role (the raiser's role decides whether a
+        // Team Leader may act, so it must come from the raiser, not the actor).
         let creatorTeamId: number | null = po.team != null ? Number(po.team) : null;
+        let raiserRoleId: number | null = null;
         if (po.poRaisedBy) {
             const [creator] = await this.db
                 .select({
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, po.poRaisedBy))
@@ -347,29 +352,26 @@ export class PoApprovalService {
                     : creator?.team != null
                       ? Number(creator.team)
                       : creatorTeamId;
+            raiserRoleId =
+                creator?.roleId != null ? Number(creator.roleId) : null;
         }
 
-        const roleName = (user.role ?? "").trim().toLowerCase();
-        const isSuperOrAdmin =
-            user.roleId === 1 ||
-            user.roleId === 2 ||
-            roleName === "super user" ||
-            roleName === "admin";
-        const isTeamLeader =
-            user.roleId === 3 ||
-            roleName === "team leader" ||
-            roleName === "teamleader";
-        const userTeamId = user.teamId != null ? Number(user.teamId) : null;
-        const isSameTeamTl =
-            isTeamLeader &&
-            userTeamId != null &&
-            creatorTeamId != null &&
-            userTeamId === creatorTeamId;
+        const decision = evaluateStage1Approval(
+            {
+                id: user.id,
+                roleId: user.roleId,
+                roleName: user.role,
+                teamId: user.teamId,
+            },
+            {
+                raisedById: po.poRaisedBy,
+                raiserRoleId,
+                creatorTeamId,
+            }
+        );
 
-        if (!isSuperOrAdmin && !isSameTeamTl) {
-            throw new ForbiddenException(
-                "Only the creator's Team Leader, an Admin, or a Super User can approve or reject this Purchase Order."
-            );
+        if (!decision.allowed) {
+            throw new ForbiddenException(decision.message);
         }
 
         const tlStatus = Number(body?.tlStatus);

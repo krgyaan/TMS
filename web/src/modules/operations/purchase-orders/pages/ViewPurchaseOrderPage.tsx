@@ -57,6 +57,7 @@ function toOrderViewData(po: PurchaseOrderView): OrderViewData {
         tlComment: po.tlComment ?? null,
         tlFeedback: po.tlFeedback ?? null,
         creatorTeamId: po.creatorTeamId ?? null,
+        canTlApprove: po.canTlApprove ?? false,
         attachments: [
             ...(po.poType === "pi" ? [{ title: "Invoice Copy", paths: parseAttachments(po.piAttachments) }] : []),
             { title: "Technical Specs", paths: parseAttachments(po.technicalSpecsAttachments) },
