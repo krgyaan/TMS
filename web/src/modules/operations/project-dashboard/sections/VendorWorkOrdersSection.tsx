@@ -23,7 +23,7 @@ import {
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Edit, Eye, FileUp, History, Plus } from "lucide-react";
+import { Edit, Eye, FileText, FileUp, Plus } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -66,11 +66,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
             icon: <Edit className="h-4 w-4" />,
             visible: (row) => row.woApproved !== true,
             onClick: (row) => navigate(paths.operations.editVendorWoPage(row.id, projectId!)),
-        },
-        {
-            label: "PDF Versions",
-            icon: <History className="h-4 w-4" />,
-            onClick: (row) => navigate(paths.operations.vendorWoPdfVersions(row.id, projectId!)),
         },
     ], [navigate, projectId]);
 
@@ -115,12 +110,11 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                         </TooltipTrigger>
                         <TooltipContent side="top" align="start" className="max-w-xs">
                             <div className="space-y-1 text-xs">
-                                <p><strong>Email:</strong> {p.data?.sellerEmail || "—"}</p>
-                                <p><strong>Address:</strong> {p.data?.sellerAddress || "—"}</p>
-                                <p><strong>GST:</strong> {p.data?.sellerGstNo || "—"}</p>
-                                <p><strong>PAN:</strong> {p.data?.sellerPanNo || "—"}</p>
-                                <p><strong>MSME:</strong> {p.data?.sellerMsmeNo || "—"}</p>
-                                <p><strong>CIN:</strong> {p.data?.sellerCinNo || "—"}</p>
+                                <p><strong>GSTIN:</strong> {p.data?.sellerGstNo || "—"}</p>
+                                <div className="border-t my-1.5" />
+                                <p><strong>Contact Person:</strong> {p.data?.vendorContactPersonName || "—"}</p>
+                                <p><strong>Phone:</strong> {p.data?.vendorContactPersonPhone || "—"}</p>
+                                <p><strong>Email:</strong> {p.data?.vendorContactPersonEmail || "—"}</p>
                             </div>
                         </TooltipContent>
                     </Tooltip>
@@ -199,7 +193,7 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                     <OrderProgressCell
                         paid={Number(p.data.totalPaymentDone || 0)}
                         invoiced={Number(p.data.totalVwiAmount || 0)}
-                        paymentBase={Number(p.data.amountAfterTds || 0)}
+                        paymentBase={Number(p.data.grandTotal || 0)}
                     />
                 ) : null
             ),
@@ -282,6 +276,25 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
+                );
+            },
+        },
+        {
+            headerName: "PDF",
+            filter: false,
+            sortable: false,
+            width: 90,
+            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
+                if (!p.data) return null;
+                return (
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        onClick={() => navigate(paths.operations.vendorWoPdfVersions(p.data!.id, projectId!))}
+                    >
+                        <FileText className="h-4 w-4" />
+                        PDF
+                    </button>
                 );
             },
         },

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Download, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,6 +82,12 @@ const PoPdfVersionsPage: React.FC = () => {
         },
         [versionPdfUrl],
     );
+
+    useEffect(() => {
+        if (!previewLabel && sortedEntries.length > 0) {
+            handleSelectVersion(sortedEntries[0].label);
+        }
+    }, [sortedEntries, previewLabel, handleSelectVersion]);
 
     const handleDelete = useCallback(
         async (label: string) => {
