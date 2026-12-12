@@ -365,6 +365,10 @@ export class PaymentRequestsCommandService {
                         await this.operationNotification.notifySuretyBondCreated(instrument.id);
                     }
 
+                    if (mode === 'FDR') {
+                        await this.operationNotification.notifyFdrCreated(instrument.id);
+                    }
+
                     if (mode === 'BG') {
                         await this.operationNotification.notifyBgCreated(instrument.id);
                         continue;
