@@ -1,19 +1,17 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
-import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
+import { OrderProgressCell } from "@/components/OrderProgressCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useProjectVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
+import { useProjectVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
-import type { VendorWorkOrderRow } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
-import { OrderProgressCell } from "@/components/OrderProgressCell";
 import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
 import {
     WorkspaceSectionEmpty,
@@ -22,10 +20,11 @@ import {
     WorkspaceSectionQueryFallback,
     WorkspaceStaleAlert,
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
-import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
+import type { VendorWorkOrderRow } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
+import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { Edit, Eye, FileText, FileUp, Plus } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 interface VendorWorkOrdersSectionProps {
@@ -38,7 +37,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
     insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
-    const [vwoGridApi, setVwoGridApi] = useState<GridApi | null>(null);
     const { data, isLoading, isError, error, refetch } = useProjectVendorWorkOrders(projectId!);
     const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
@@ -347,7 +345,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                     <DataTable
                         data={vendorWorkOrders}
                         columnDefs={vwoColumns}
-                        onGridReady={params => setVwoGridApi(params.api)}
                         gridOptions={{
                             pagination: true,
                             paginationPageSize: 10,

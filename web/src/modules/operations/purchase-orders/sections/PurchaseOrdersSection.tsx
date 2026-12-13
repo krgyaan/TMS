@@ -1,24 +1,17 @@
-import React, { useMemo, useState } from "react";
-import { Edit, Eye, FileText, Plus } from "lucide-react";
+import { paths } from "@/app/routes/paths";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { OrderProgressCell } from "@/components/OrderProgressCell";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
-import { Badge } from "@/components/ui/badge";
-import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
-import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
-import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
-import type { CustomCellRendererProps } from "ag-grid-react";
-import { useNavigate } from "react-router-dom";
-import { paths } from "@/app/routes/paths";
+import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
+import { useProjectPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
-import { useProjectPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
-import { Button } from "@/components/ui/button";
-import type { PurchaseOrderRow } from "../helpers/purchaseOrder.types";
-import { OrderProgressCell } from "@/components/OrderProgressCell";
 import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
 import {
     WorkspaceSectionEmpty,
@@ -27,6 +20,12 @@ import {
     WorkspaceSectionQueryFallback,
     WorkspaceStaleAlert,
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
+import type { ColDef, ValueFormatterParams } from "ag-grid-community";
+import type { CustomCellRendererProps } from "ag-grid-react";
+import { Edit, Eye, FileText, Plus } from "lucide-react";
+import React, { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import type { PurchaseOrderRow } from "../helpers/purchaseOrder.types";
 
 interface PurchaseOrdersSectionProps {
     projectId: number | null;
@@ -38,7 +37,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
     insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
-    const [poGridApi, setPoGridApi] = useState<GridApi | null>(null);
     const { data, isLoading, isError, error, refetch } = useProjectPurchaseOrders(projectId!);
     const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
@@ -382,7 +380,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                     <DataTable
                         data={purchaseOrders}
                         columnDefs={poColumns}
-                        onGridReady={params => setPoGridApi(params.api)}
                         gridOptions={{
                             pagination: true,
                             paginationPageSize: 10,
