@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sandboxService } from "@/services/api/sandbox.service";
 
 export const sandboxKey = {
@@ -22,5 +22,28 @@ export const useEInvoiceStatus = (saleInvoiceId: number | null) => {
         queryFn: () => sandboxService.getEInvoice(saleInvoiceId!),
         enabled: Number.isInteger(saleInvoiceId) && (saleInvoiceId ?? 0) > 0,
         refetchOnWindowFocus: false,
+    });
+};
+
+export const useGenerateEInvoice = (saleInvoiceId: number) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => sandboxService.generateEInvoice(saleInvoiceId),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: sandboxKey.einvoice(saleInvoiceId) });
+        },
+    });
+};
+
+export const useCancelEInvoice = (saleInvoiceId: number) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ reasonCode, remark }: { reasonCode: "1" | "2" | "3" | "4"; remark: string }) =>
+            sandboxService.cancelEInvoice(saleInvoiceId, reasonCode, remark),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: sandboxKey.einvoice(saleInvoiceId) });
+        },
     });
 };

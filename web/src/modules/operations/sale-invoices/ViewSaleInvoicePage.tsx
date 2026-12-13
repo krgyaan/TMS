@@ -27,6 +27,7 @@ import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
 import RequestChangesDialog from "./components/RequestChangesDialog";
 import RejectDialog from "./components/RejectDialog";
+import EInvoiceCard from "./components/EInvoiceCard";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
     oe_request: { label: "OE Request", variant: "outline" },
@@ -467,6 +468,7 @@ const ViewSaleInvoicePage = () => {
                             )}
                         </CardContent>
                 </Card>
+                <EInvoiceCard saleInvoiceId={siId} invoiceStatus={si.status} canManage={canManagePdf} />
                 {/* Invoice-level GSTs (shown when invoiced+) */}
                 {Number(si.invoiceTaxableAmount) > 0 && (
                     <Card>

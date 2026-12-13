@@ -21,7 +21,6 @@ export const paths = {
     integrations: {
         google: "/integrations/google",
         googleStatus: "/integrations/google/status",
-        sandbox: "/integrations/sandbox",
     },
 
     // ==================== TENDERING ====================
