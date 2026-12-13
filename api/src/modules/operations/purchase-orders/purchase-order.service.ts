@@ -55,14 +55,13 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
-                sellerEmail: purchaseOrders.sellerEmail,
-                sellerAddress: purchaseOrders.sellerAddress,
                 sellerGstNo: purchaseOrders.sellerGstNo,
-                sellerPanNo: purchaseOrders.sellerPanNo,
-                sellerMsmeNo: purchaseOrders.sellerMsmeNo,
-                sellerCinNo: purchaseOrders.sellerCinNo,
+                vendorContactPersonName: purchaseOrders.vendorContactPersonName,
+                vendorContactPersonPhone: purchaseOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: purchaseOrders.vendorContactPersonEmail,
                 shipToName: purchaseOrders.shipToName,
                 shippingAddress: purchaseOrders.shippingAddress,
                 shipToGst: purchaseOrders.shipToGst,
@@ -96,6 +95,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(eq(purchaseOrders.projectId, projectId));
 
         return { purchaseOrders: purchaseOrdersData };
@@ -185,14 +185,13 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
-                sellerEmail: purchaseOrders.sellerEmail,
-                sellerAddress: purchaseOrders.sellerAddress,
                 sellerGstNo: purchaseOrders.sellerGstNo,
-                sellerPanNo: purchaseOrders.sellerPanNo,
-                sellerMsmeNo: purchaseOrders.sellerMsmeNo,
-                sellerCinNo: purchaseOrders.sellerCinNo,
+                vendorContactPersonName: purchaseOrders.vendorContactPersonName,
+                vendorContactPersonPhone: purchaseOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: purchaseOrders.vendorContactPersonEmail,
                 shipToName: purchaseOrders.shipToName,
                 shippingAddress: purchaseOrders.shippingAddress,
                 shipToGst: purchaseOrders.shipToGst,
@@ -226,6 +225,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(purchaseOrders.createdAt));
 

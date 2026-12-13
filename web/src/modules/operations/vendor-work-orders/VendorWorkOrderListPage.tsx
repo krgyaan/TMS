@@ -1,10 +1,11 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
-import { Eye, FileUp, History, Search, Lock, ShieldCheck } from "lucide-react";
+import { Eye, FileText, FileUp, Search, Lock, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import DataTable from "@/components/ui/data-table";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -68,11 +69,6 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row) => navigate(paths.operations.viewVendorWoPage(row.id, row.projectId)),
             },
-            {
-                label: "PDF Versions",
-                icon: <History className="h-4 w-4" />,
-                onClick: (row) => navigate(paths.operations.vendorWoPdfVersions(row.id, row.projectId)),
-            },
         ];
 
         if (canViewApproval) {
@@ -101,8 +97,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             headerName: "WO Number",
             sortable: true,
             filter: true,
-            width: 300,
-            flex: 1,
+            width: 150,
             cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -133,10 +128,10 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             sortable: true,
             filter: true,
             flex: 1,
-            minWidth: 150,
+            width: 200,
             getQuickFilterText: (params) => {
                 const d = params.data;
-                return `${d.sellerName} ${d.sellerEmail || ""} ${d.sellerAddress || ""} ${d.sellerGstNo || ""} ${d.sellerPanNo || ""} ${d.sellerMsmeNo || ""} ${d.sellerCinNo || ""}`;
+                return `${d.sellerName} ${d.sellerGstNo || ""} ${d.vendorContactPersonName || ""} ${d.vendorContactPersonPhone || ""} ${d.vendorContactPersonEmail || ""}`;
             },
             cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => (
                 <TooltipProvider>
@@ -146,12 +141,11 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                         </TooltipTrigger>
                         <TooltipContent side="top" align="start" className="max-w-xs">
                             <div className="space-y-1 text-xs">
-                                <p><strong>Email:</strong> {p.data?.sellerEmail || "—"}</p>
-                                <p><strong>Address:</strong> {p.data?.sellerAddress || "—"}</p>
-                                <p><strong>GST:</strong> {p.data?.sellerGstNo || "—"}</p>
-                                <p><strong>PAN:</strong> {p.data?.sellerPanNo || "—"}</p>
-                                <p><strong>MSME:</strong> {p.data?.sellerMsmeNo || "—"}</p>
-                                <p><strong>CIN:</strong> {p.data?.sellerCinNo || "—"}</p>
+                                <p><strong>GSTIN:</strong> {p.data?.sellerGstNo || "—"}</p>
+                                <div className="border-t my-1.5" />
+                                <p><strong>Contact Person:</strong> {p.data?.vendorContactPersonName || "—"}</p>
+                                <p><strong>Phone:</strong> {p.data?.vendorContactPersonPhone || "—"}</p>
+                                <p><strong>Email:</strong> {p.data?.vendorContactPersonEmail || "—"}</p>
                             </div>
                         </TooltipContent>
                     </Tooltip>
@@ -160,14 +154,12 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
         },
         {
             field: "projectName",
-            headerName: "Project Name",
+            headerName: "Project Details",
             sortable: true,
             filter: true,
-            minWidth: 150,
+            minWidth: 200,
             flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
+            cellRenderer: ProjectNameCell<VendorWorkOrderRow>,
         },
         {
             field: "grandTotal",
@@ -204,6 +196,35 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                                             </p>
                                         </>
                                     )}
+                                </div>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                );
+            },
+        },
+        {
+            field: "totalPaymentDone",
+            headerName: "Payment Done",
+            sortable: true,
+            valueFormatter: (p: ValueFormatterParams<VendorWorkOrderRow>) => formatINR(p.value || 0),
+            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
+                const d = p.data;
+                const payable = Number(d?.grandTotal || 0);
+                const paymentDone = Number(d?.totalPaymentDone || 0);
+                const remaining = payable - paymentDone;
+
+                return (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="truncate block">{formatINR(p.value || 0)}</span>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" align="start" className="max-w-xs dark:bg-accent">
+                                <div className="space-y-1 text-xs">
+                                    <p><strong>Payable Amount:</strong> {formatINR(payable)}</p>
+                                    <p><strong>Payment Done:</strong> {formatINR(paymentDone)}</p>
+                                    <p><strong>Remaining:</strong> {formatINR(remaining)}</p>
                                 </div>
                             </TooltipContent>
                         </Tooltip>
@@ -253,28 +274,28 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                     <OrderProgressCell
                         paid={Number(p.data.totalPaymentDone || 0)}
                         invoiced={Number(p.data.totalVwiAmount || 0)}
-                        paymentBase={Number(p.data.amountAfterTds || 0)}
+                        paymentBase={Number(p.data.grandTotal || 0)}
                     />
                 ) : null
             ),
-            width: 130,
+            width: 160,
         },
         {
-            field: "tdsPercentage",
-            headerName: "TDS %",
-            sortable: true,
-            filter: true,
-            width: 80,
-            valueFormatter: (p: ValueFormatterParams<VendorWorkOrderRow>) => {
-                const val = p.value;
-                return val ? `${Number(val)}%` : "—";
-            },
+            headerName: "PDF",
+            filter: false,
+            sortable: false,
+            maxWidth: 80,
             cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
-                const val = p.value;
+                if (!p.data) return null;
                 return (
-                    <span className={val ? "" : "text-muted-foreground"}>
-                        {val ? `${Number(val)}%` : "Not Set"}
-                    </span>
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        onClick={() => navigate(paths.operations.vendorWoPdfVersions(p.data!.id, p.data!.projectId))}
+                    >
+                        <FileText className="h-4 w-4" />
+                        PDF
+                    </button>
                 );
             },
         },

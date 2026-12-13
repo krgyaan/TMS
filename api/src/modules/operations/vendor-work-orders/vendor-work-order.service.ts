@@ -578,14 +578,13 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -618,6 +617,7 @@ export class VendorWorkOrderService {
             })
             .from(vendorWorkOrders)
             .leftJoin(users, eq(vendorWorkOrders.woRaisedBy, users.id))
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(vendorWorkOrders.id));
 
@@ -659,15 +659,14 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 woDate: vendorWorkOrders.woDate,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -687,6 +686,7 @@ export class VendorWorkOrderService {
                 generatedPdfVersions: vendorWorkOrders.generatedPdfVersions,
             })
             .from(vendorWorkOrders)
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(eq(vendorWorkOrders.projectId, projectId))
             .orderBy(desc(vendorWorkOrders.id));
 

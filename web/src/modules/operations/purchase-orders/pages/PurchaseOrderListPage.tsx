@@ -1,5 +1,6 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import { OrderProgressCell } from "@/components/OrderProgressCell";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ActionItem } from "@/components/ui/ActionMenu";
@@ -15,7 +16,7 @@ import { getShortId } from "@/lib/id-utils";
 import type { PurchaseOrderRow } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Eye, FileUp, History, Lock, Search, ShieldCheck } from "lucide-react";
+import { Eye, FileText, FileUp, Lock, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -68,11 +69,6 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row) => navigate(paths.operations.viewPoPage(row.id, row.projectId)),
             },
-            {
-                label: "PDF Versions",
-                icon: <History className="h-4 w-4" />,
-                onClick: (row) => navigate(paths.operations.poPdfVersions(row.id, row.projectId)),
-            },
         ];
 
         if (canViewApproval) {
@@ -101,8 +97,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             headerName: "PO Number",
             sortable: true,
             filter: true,
-            width: 300,
-            flex: 1,
+            width: 150,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -136,7 +131,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             minWidth: 150,
             getQuickFilterText: (params) => {
                 const d = params.data;
-                return `${d.sellerName} ${d.sellerEmail || ""} ${d.sellerAddress || ""} ${d.sellerGstNo || ""} ${d.sellerPanNo || ""} ${d.sellerMsmeNo || ""} ${d.sellerCinNo || ""}`;
+                return `${d.sellerName} ${d.sellerGstNo || ""} ${d.vendorContactPersonName || ""} ${d.vendorContactPersonPhone || ""} ${d.vendorContactPersonEmail || ""}`;
             },
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
@@ -146,12 +141,11 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                         </TooltipTrigger>
                         <TooltipContent side="top" align="start" className="max-w-xs">
                             <div className="space-y-1 text-xs">
-                                <p><strong>Email:</strong> {p.data?.sellerEmail || "—"}</p>
-                                <p><strong>Address:</strong> {p.data?.sellerAddress || "—"}</p>
-                                <p><strong>GST:</strong> {p.data?.sellerGstNo || "—"}</p>
-                                <p><strong>PAN:</strong> {p.data?.sellerPanNo || "—"}</p>
-                                <p><strong>MSME:</strong> {p.data?.sellerMsmeNo || "—"}</p>
-                                <p><strong>CIN:</strong> {p.data?.sellerCinNo || "—"}</p>
+                                <p><strong>GSTIN:</strong> {p.data?.sellerGstNo || "—"}</p>
+                                <div className="border-t my-1.5" />
+                                <p><strong>Contact Person:</strong> {p.data?.vendorContactPersonName || "—"}</p>
+                                <p><strong>Phone:</strong> {p.data?.vendorContactPersonPhone || "—"}</p>
+                                <p><strong>Email:</strong> {p.data?.vendorContactPersonEmail || "—"}</p>
                             </div>
                         </TooltipContent>
                     </Tooltip>
@@ -160,14 +154,11 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
         },
         {
             field: "projectName",
-            headerName: "Project Name",
+            headerName: "Project Details",
             sortable: true,
             filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
+            minWidth: 200,
+            cellRenderer: ProjectNameCell<PurchaseOrderRow>,
         },
         {
             field: "grandTotal",
@@ -205,8 +196,9 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             valueFormatter: (p: ValueFormatterParams<PurchaseOrderRow>) => formatINR(p.value || 0),
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
                 const d = p.data;
-                const amountAfterTds = d?.amountAfterTds ? Number(d.amountAfterTds) : Number(d?.grandTotal || 0);
-                const remaining = amountAfterTds - Number(d?.totalPaymentRequested || 0);
+                const payable = Number(d?.grandTotal || 0);
+                const paymentDone = Number(d?.totalPaymentDone || 0);
+                const remaining = payable - paymentDone;
 
                 return (
                     <TooltipProvider>
@@ -216,10 +208,8 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                             </TooltipTrigger>
                             <TooltipContent side="top" align="start" className="max-w-xs dark:bg-accent">
                                 <div className="space-y-1 text-xs">
-                                    <p><strong>Amount After TDS:</strong> {formatINR(amountAfterTds)}</p>
-                                    <p><strong>Payment Requested:</strong> {formatINR(d?.totalPaymentRequested || 0)}</p>
-                                    <p><strong>Maker Done:</strong> {formatINR(d?.totalMakerDone || 0)}</p>
-                                    <p><strong>Payment Done:</strong> {formatINR(d?.totalPaymentDone || 0)}</p>
+                                    <p><strong>Payable Amount:</strong> {formatINR(payable)}</p>
+                                    <p><strong>Payment Done:</strong> {formatINR(paymentDone)}</p>
                                     <p><strong>Remaining:</strong> {formatINR(remaining)}</p>
                                 </div>
                             </TooltipContent>
@@ -274,28 +264,28 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                     <OrderProgressCell
                         paid={Number(p.data.totalPaymentDone || 0)}
                         invoiced={Number(p.data.totalPiAmount || 0)}
-                        paymentBase={Number(p.data.amountAfterTds || 0)}
+                        paymentBase={Number(p.data.grandTotal || 0)}
                     />
                 ) : null
             ),
-            width: 130,
+            width: 160,
         },
         {
-            field: "tdsPercentage",
-            headerName: "TDS %",
-            sortable: true,
-            filter: true,
-            width: 80,
-            valueFormatter: (p: ValueFormatterParams<PurchaseOrderRow>) => {
-                const val = p.value;
-                return val ? `${Number(val)}%` : "—";
-            },
+            headerName: "PDF",
+            filter: false,
+            sortable: false,
+            maxWidth: 80,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
-                const val = p.value;
+                if (!p.data) return null;
                 return (
-                    <span className={val ? "" : "text-muted-foreground"}>
-                        {val ? `${Number(val)}%` : "Not Set"}
-                    </span>
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        onClick={() => navigate(paths.operations.poPdfVersions(p.data!.id, p.data!.projectId))}
+                    >
+                        <FileText className="h-4 w-4" />
+                        PDF
+                    </button>
                 );
             },
         },
@@ -376,7 +366,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
         },
         {
             field: "poRaisedBy",
-            headerName: "PO Raised By",
+            headerName: "Raised By",
             sortable: true,
             filter: true,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>)=> {

@@ -7,6 +7,7 @@ export interface VendorWorkOrderRow {
     id: number;
     projectId: number;
     projectName?: string;
+    projectCode?: string | null;
     woNumber: string;
     category?: string;
     sellerOrganizationId?: number;
@@ -14,12 +15,10 @@ export interface VendorWorkOrderRow {
     vendorPersonId?: number;
     shipToPartyId?: number;
     sellerName: string;
-    sellerEmail?: string;
-    sellerAddress?: string;
     sellerGstNo?: string;
-    sellerPanNo?: string;
-    sellerMsmeNo?: string;
-    sellerCinNo?: string;
+    vendorContactPersonName?: string;
+    vendorContactPersonPhone?: string;
+    vendorContactPersonEmail?: string;
     shipToName: string;
     shippingAddress: string;
     shipToGst?: string;
