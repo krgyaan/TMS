@@ -7,6 +7,7 @@ export interface VendorWorkOrderRow {
     id: number;
     projectId: number;
     projectName?: string;
+    projectCode?: string | null;
     woNumber: string;
     category?: string;
     sellerOrganizationId?: number;

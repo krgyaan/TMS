@@ -1,5 +1,6 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import { OrderProgressCell } from "@/components/OrderProgressCell";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ActionItem } from "@/components/ui/ActionMenu";
@@ -96,8 +97,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
             headerName: "PO Number",
             sortable: true,
             filter: true,
-            width: 300,
-            flex: 1,
+            width: 150,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -154,14 +154,11 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
         },
         {
             field: "projectName",
-            headerName: "Project Name",
+            headerName: "Project Details",
             sortable: true,
             filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
+            minWidth: 200,
+            cellRenderer: ProjectNameCell<PurchaseOrderRow>,
         },
         {
             field: "grandTotal",
@@ -271,13 +268,13 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                     />
                 ) : null
             ),
-            width: 130,
+            width: 160,
         },
         {
             headerName: "PDF",
             filter: false,
             sortable: false,
-            width: 90,
+            maxWidth: 80,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
                 if (!p.data) return null;
                 return (
@@ -369,7 +366,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
         },
         {
             field: "poRaisedBy",
-            headerName: "PO Raised By",
+            headerName: "Raised By",
             sortable: true,
             filter: true,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>)=> {

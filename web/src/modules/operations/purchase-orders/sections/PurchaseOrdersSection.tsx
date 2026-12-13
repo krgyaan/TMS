@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
@@ -76,7 +77,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             sortable: true,
             filter: true,
             width: 250,
-            flex: 1,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -100,8 +100,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             headerName: "Party Name",
             sortable: true,
             filter: true,
-            flex: 1,
-            minWidth: 150,
+            width: 200,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -120,19 +119,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                     </Tooltip>
                 </TooltipProvider>
             ),
-        },
-        {
-            field: "projectName",
-            headerName: "Project Name",
-            sortable: true,
-            filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
-        },
-        
+        },        
         {
             field: "grandTotal",
             headerName: "PO Amount",
@@ -320,7 +307,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             headerName: "PDF",
             filter: false,
             sortable: false,
-            width: 90,
+            width: 50,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
                 if (!p.data) return null;
                 return (

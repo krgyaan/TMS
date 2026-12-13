@@ -43,7 +43,7 @@ export const OrderProgressCell: React.FC<OrderProgressCellProps> = ({
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="w-full min-w-[100px] cursor-default py-1" role="img" aria-label={`Payment ${Math.round(paymentPct)}%, Invoiced ${Math.round(invoicePct)}%`}>
+                    <div className="w-full min-w-[50px] cursor-default py-1" role="img" aria-label={`Payment ${Math.round(paymentPct)}%, Invoiced ${Math.round(invoicePct)}%`}>
                         <div className="flex flex-col gap-1 w-full">
 
                             {/* Paid Bar Track */}

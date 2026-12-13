@@ -105,6 +105,7 @@ export interface PurchaseOrderRow {
     id: number;
     projectId: number;
     projectName?: string;
+    projectCode?: string | null;
     poNumber: string;
     sellerOrganizationId?: number;
     sellerGstId?: number;

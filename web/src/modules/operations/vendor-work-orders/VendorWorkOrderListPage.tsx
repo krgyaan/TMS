@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import DataTable from "@/components/ui/data-table";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -96,8 +97,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             headerName: "WO Number",
             sortable: true,
             filter: true,
-            width: 300,
-            flex: 1,
+            width: 150,
             cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -128,7 +128,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
             sortable: true,
             filter: true,
             flex: 1,
-            minWidth: 150,
+            width: 200,
             getQuickFilterText: (params) => {
                 const d = params.data;
                 return `${d.sellerName} ${d.sellerGstNo || ""} ${d.vendorContactPersonName || ""} ${d.vendorContactPersonPhone || ""} ${d.vendorContactPersonEmail || ""}`;
@@ -154,14 +154,12 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
         },
         {
             field: "projectName",
-            headerName: "Project Name",
+            headerName: "Project Details",
             sortable: true,
             filter: true,
-            minWidth: 150,
+            minWidth: 200,
             flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
+            cellRenderer: ProjectNameCell<VendorWorkOrderRow>,
         },
         {
             field: "grandTotal",
@@ -280,13 +278,13 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                     />
                 ) : null
             ),
-            width: 130,
+            width: 160,
         },
         {
             headerName: "PDF",
             filter: false,
             sortable: false,
-            width: 90,
+            maxWidth: 80,
             cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
                 if (!p.data) return null;
                 return (

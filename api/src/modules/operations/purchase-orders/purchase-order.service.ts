@@ -55,6 +55,7 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
                 sellerGstNo: purchaseOrders.sellerGstNo,
@@ -94,6 +95,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(eq(purchaseOrders.projectId, projectId));
 
         return { purchaseOrders: purchaseOrdersData };
@@ -183,6 +185,7 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
                 sellerGstNo: purchaseOrders.sellerGstNo,
@@ -222,6 +225,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(purchaseOrders.createdAt));
 

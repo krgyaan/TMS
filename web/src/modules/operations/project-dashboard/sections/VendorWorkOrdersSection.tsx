@@ -1,5 +1,6 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { ProjectNameCell } from "@/components/data-grid/renderers/ProjectNameCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,18 +122,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                 </TooltipProvider>
             ),
         },
-        {
-            field: "projectName",
-            headerName: "Project Name",
-            sortable: true,
-            filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
-        },
-        
         {
             field: "grandTotal",
             headerName: "Amount",
