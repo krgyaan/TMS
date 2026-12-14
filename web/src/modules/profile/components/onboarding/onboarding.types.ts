@@ -93,6 +93,10 @@ export type StageCardProps = {
   readOnly?: boolean;
   /** Whether the employee has submitted for review */
   isSubmitted?: boolean;
+  /** Labels of important fields that are still empty (shows an attention badge) */
+  pendingFields?: string[];
+  /** Whether an approved stage may still be edited by the employee */
+  allowEditAfterApproval?: boolean;
   /** Animation delay index */
   index?: number;
   /** Whether this card is currently expanded */
