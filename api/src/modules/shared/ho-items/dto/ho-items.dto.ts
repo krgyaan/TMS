@@ -78,6 +78,23 @@ export const UpdateHoItemSchema = z
 
 export type UpdateHoItemDto = z.infer<typeof UpdateHoItemSchema>;
 
+export const CreateHoInMovementSchema = z.object({
+    hoItemId: z.number({ required_error: "Item is required", invalid_type_error: "Item must be a valid ID" }).int("Item must be an integer").positive("Item must be positive"),
+    qty: z
+        .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
+        .finite("Quantity must be a valid number")
+        .positive("Quantity must be greater than 0"),
+    amount: z
+        .number({ required_error: "Amount is required", invalid_type_error: "Amount must be a number" })
+        .finite("Amount must be a valid number")
+        .min(0, "Amount cannot be negative"),
+    make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+    model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
+    proof: z.string().trim().max(1000, "Proof path must be at most 1000 characters").nullable().optional(),
+});
+
+export type CreateHoInMovementDto = z.infer<typeof CreateHoInMovementSchema>;
+
 export const HoItemSortFields = ["id", "itemCode", "itemDescription", "warehouse", "projectName", "qty", "price", "createdAt", "updatedAt"] as const;
 
 export type HoItemSortField = (typeof HoItemSortFields)[number];

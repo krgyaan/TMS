@@ -5,7 +5,7 @@ import type { DbInstance } from "@db";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
-import type { CreateHoItemDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
+import type { CreateHoInMovementDto, CreateHoItemDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
 
 export interface HoItemRow {
     id: number;
@@ -361,6 +361,37 @@ export class HoItemsService {
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
+    }
+
+    async recordInMovement(dto: CreateHoInMovementDto, userId: number | null = null): Promise<HoItemRow> {
+        await this.db.transaction(async tx => {
+            const [existing] = await tx.select({ id: hoItem.id }).from(hoItem).where(eq(hoItem.id, dto.hoItemId)).limit(1);
+
+            if (!existing) {
+                throw new NotFoundException(`Item entry with ID ${dto.hoItemId} not found`);
+            }
+
+            await tx.insert(hoInOut).values({
+                hoItemId: dto.hoItemId,
+                movementType: "IN",
+                qty: dto.qty.toFixed(2),
+                price: dto.amount.toFixed(2),
+                make: dto.make?.trim() || null,
+                model: dto.model?.trim() || null,
+                proof: dto.proof?.trim() || null,
+                createdBy: userId,
+            });
+
+            await tx
+                .update(hoItem)
+                .set({
+                    updatedBy: userId,
+                    updatedAt: new Date(),
+                })
+                .where(eq(hoItem.id, dto.hoItemId));
+        });
+
+        return this.findById(dto.hoItemId);
     }
 
     async remove(id: number): Promise<void> {

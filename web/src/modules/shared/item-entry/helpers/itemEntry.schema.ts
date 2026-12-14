@@ -71,3 +71,50 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
 
 export const hoItemFormSchema = buildHoItemFormSchema(false);
 export type HoItemFormValues = z.infer<typeof hoItemFormSchema>;
+
+export const hoInFormSchema = z
+    .object({
+        hoItemId: z.number().int().positive().nullable(),
+        qty: z.number().nullable(),
+        amount: z.number().nullable(),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").optional(),
+        proof: z.string().trim().max(1000).optional(),
+    })
+    .superRefine((values, ctx) => {
+        if (values.hoItemId === null || !Number.isInteger(values.hoItemId) || values.hoItemId <= 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["hoItemId"],
+                message: "Item is required",
+            });
+        }
+        if (values.qty === null || !Number.isFinite(values.qty)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["qty"],
+                message: "Quantity is required",
+            });
+        } else if (values.qty <= 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["qty"],
+                message: "Quantity must be greater than 0",
+            });
+        }
+        if (values.amount === null || !Number.isFinite(values.amount)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["amount"],
+                message: "Amount is required",
+            });
+        } else if (values.amount < 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["amount"],
+                message: "Amount cannot be negative",
+            });
+        }
+    });
+
+export type HoInFormValues = z.infer<typeof hoInFormSchema>;
