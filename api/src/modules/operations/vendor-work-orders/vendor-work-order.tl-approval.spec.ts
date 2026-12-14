@@ -161,21 +161,28 @@ describe("WoApprovalService.submitTlApproval", () => {
         );
     });
 
-    it("throws ForbiddenException for an Admin from a different team", async () => {
-        const { service, notifications } = buildService([
-            [baseVwo],
-            [{ primaryTeamId: 4, team: 4 }],
-        ]);
+    it("allows an Admin from a different team to approve a VWO", async () => {
+        const updatedVwo = { ...baseVwo, tlStatus: 1, tlComment: null };
+        const { service, notifications } = buildService(
+            [[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []],
+            updatedVwo
+        );
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        const result = await service.submitTlApproval(
+            77,
+            { tlStatus: 1 },
+            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+        );
 
-        expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
+        expect(result).toEqual(updatedVwo);
+        expect(notifications.notifyVwoTlDecision).toHaveBeenCalledWith(
+            expect.objectContaining({
+                vendorWorkOrderId: 77,
+                grandTotal: "80000.00",
+                tlStatus: 1,
+                actedBy: 2,
+            })
+        );
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a VWO", async () => {
