@@ -43,6 +43,11 @@ const STATUS = {
 
 const DATE_FORMAT = "dd-MM-yyyy hh:mm a";
 
+const dateRange = (fromDate: string, toDate: string): { from: Date; to: Date } => ({
+    from: new Date(`${fromDate}T00:00:00+05:30`),
+    to: new Date(`${toDate}T23:59:59.999+05:30`),
+});
+
 const STATUS_LABEL = (s: number): string =>
     (STATUS.WON as readonly number[]).includes(s)
         ? "Won"
@@ -89,9 +94,7 @@ export class BusinessPerformanceService {
     async getBusinessPerformance(query: BusinessPerformanceQuery): Promise<BusinessPerformanceResponse> {
         const { heading, fromDate, toDate } = query;
 
-        const from = new Date(fromDate);
-        const to = new Date(toDate);
-        to.setHours(23, 59, 59, 999);
+        const { from, to } = dateRange(fromDate, toDate);
 
         this.logger.info("Fetching business performance", { heading, fromDate, toDate });
 
@@ -152,7 +155,13 @@ export class BusinessPerformanceService {
             .innerJoin(tenderInfos, eq(tenderInfos.id, bidSubmissions.tenderId))
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(itemHeadings.id, heading), between(bidSubmissions.submissionDatetime, from, to))) as unknown as TenderRow[];
+            .where(
+                and(
+                    eq(tenderInfos.deleteStatus, 0),
+                    eq(itemHeadings.id, heading),
+                    between(tenderInfos.createdAt, from, to)
+                )
+            ) as unknown as TenderRow[];
     }
 
     // ─── Query 2: all tenders (assigned / approved) ───────────────────────────
@@ -168,7 +177,7 @@ export class BusinessPerformanceService {
             .from(tenderInfos)
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to))) as unknown as AssignedTenderRow[];
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to))) as unknown as AssignedTenderRow[];
     }
 
     // ─── Query 3: EMD paid / returned ────────────────────────────────────────
@@ -246,7 +255,7 @@ export class BusinessPerformanceService {
             .innerJoin(locations, eq(locations.id, tenderInfos.location))
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to))) as unknown as EmdTenderRow[];
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to))) as unknown as EmdTenderRow[];
     }
 
     // ─── Query 4: flat tender list (for category tables) ─────────────────────
@@ -277,7 +286,7 @@ export class BusinessPerformanceService {
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
             .leftJoin(bidSubmissions, eq(bidSubmissions.tenderId, tenderInfos.id))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to)))
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to)))
             .groupBy(tenderInfos.id, users.name, teams.name, items.name, bidSubmissions.status)
             .orderBy(tenderInfos.dueDate)
             .execute()) as unknown as BusinessTenderRow[];
