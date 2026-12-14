@@ -1,5 +1,5 @@
 import { BaseApiService } from "./base.service";
-import type { User, CreateUserDto, UpdateUserDto, AssignPermissionsDto, UserPermission } from "@/types/api.types";
+import type { User, CreateUserDto, UpdateUserDto, AssignPermissionsDto, UserPermission, UpcomingBirthday } from "@/types/api.types";
 
 class UsersService extends BaseApiService {
     constructor() {
@@ -60,6 +60,10 @@ class UsersService extends BaseApiService {
         // Only add ?team= if it's a valid number
         const params = (team !== undefined && !isNaN(team)) ? `?team=${team}` : "";
         return this.get<User[]>(`/of-ops${params}`);
+    }
+
+    async getUpcomingBirthdays(days = 3): Promise<UpcomingBirthday[]> {
+        return this.get<UpcomingBirthday[]>(`/birthdays?days=${days}`);
     }
 }
 

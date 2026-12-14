@@ -49,6 +49,8 @@ const PUBLIC_PATHS = [
     '/health',
     '/public-notifications',
     '/url-shortener',
+    // Public employee self-registration (backend endpoint is @Public)
+    '/hrms/employee-onboarding/signup',
 ];
 
 const isPublicPath = (path: string): boolean =>
