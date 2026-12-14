@@ -101,7 +101,11 @@ export class VendorWorkOrderController {
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
         return this.woApprovalService.setVwoApproval(id, body, user);
     }
 

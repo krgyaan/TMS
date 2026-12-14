@@ -170,38 +170,23 @@ export class WoApprovalService {
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
-                .where(
-                    and(
-                        eq(paymentRequests.vendorWorkOrderId, id),
-                        eq(paymentRequests.status, "payment_done")
-                    )
-                )
+                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
-                .limit(1);
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.vendorWorkOrderId, id)).limit(1);
             const blockedReason = paid ? "payment_done" : invoice ? "invoice_received" : null;
             let overrideAudit: { reason: string; blockedReason: string } | null = null;
             if (blockedReason && !overrideReject) {
                 throw new BadRequestException(
-                    paid
-                        ? "Cannot reject this Work Order after a payment has been marked done."
-                        : "Cannot reject this Work Order after an invoice has been received."
+                    paid ? "Cannot reject this Work Order after a payment has been marked done." : "Cannot reject this Work Order after an invoice has been received."
                 );
             }
             if (blockedReason) {
                 if (actor?.role !== RoleName.ADMIN) {
-                    throw new ForbiddenException(
-                        "Only an Admin can override the rejection block on this Work Order."
-                    );
+                    throw new ForbiddenException("Only an Admin can override the rejection block on this Work Order.");
                 }
                 const overrideReason = remark?.trim();
                 if (!overrideReason) {
-                    throw new BadRequestException(
-                        "A rejection reason is required when overriding the rejection block."
-                    );
+                    throw new BadRequestException("A rejection reason is required when overriding the rejection block.");
                 }
                 overrideAudit = { reason: overrideReason, blockedReason };
             }

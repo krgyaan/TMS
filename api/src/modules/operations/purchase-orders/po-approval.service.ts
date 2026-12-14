@@ -196,31 +196,21 @@ export class PoApprovalService {
                 .from(paymentRequests)
                 .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.purchaseOrderId, id))
-                .limit(1);
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.purchaseOrderId, id)).limit(1);
             const blockedReason = paid ? "payment_done" : invoice ? "invoice_received" : null;
             let overrideAudit: { reason: string; blockedReason: string } | null = null;
             if (blockedReason && !overrideReject) {
                 throw new BadRequestException(
-                    paid
-                        ? "Cannot reject this Purchase Order after a payment has been marked done."
-                        : "Cannot reject this Purchase Order after an invoice has been received."
+                    paid ? "Cannot reject this Purchase Order after a payment has been marked done." : "Cannot reject this Purchase Order after an invoice has been received."
                 );
             }
             if (blockedReason) {
                 if (actor?.role !== RoleName.ADMIN) {
-                    throw new ForbiddenException(
-                        "Only an Admin can override the rejection block on this Purchase Order."
-                    );
+                    throw new ForbiddenException("Only an Admin can override the rejection block on this Purchase Order.");
                 }
                 const overrideReason = remark?.trim();
                 if (!overrideReason) {
-                    throw new BadRequestException(
-                        "A rejection reason is required when overriding the rejection block."
-                    );
+                    throw new BadRequestException("A rejection reason is required when overriding the rejection block.");
                 }
                 overrideAudit = { reason: overrideReason, blockedReason };
             }
@@ -319,9 +309,7 @@ export class PoApprovalService {
         }
 
         if (outcome.overrideAudit) {
-            this.logger.warn(
-                `ADMIN OVERRIDE: PO #${id} rejected by admin #${userId ?? 0} despite ${outcome.overrideAudit.blockedReason}; reason: ${outcome.overrideAudit.reason}`
-            );
+            this.logger.warn(`ADMIN OVERRIDE: PO #${id} rejected by admin #${userId ?? 0} despite ${outcome.overrideAudit.blockedReason}; reason: ${outcome.overrideAudit.reason}`);
         }
 
         this.notifications

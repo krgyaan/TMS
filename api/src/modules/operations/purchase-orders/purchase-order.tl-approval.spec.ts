@@ -484,9 +484,9 @@ describe("PoApprovalService.submitTlApproval", () => {
     it("blocks Stage 2 Accounts approval (setTdsPercentage) when Stage 1 TL approval is not completed", async () => {
         const { service } = buildService([[{ ...basePo, tlStatus: 0 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, { id: 33, role: "Team Leader" })
-        ).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
+        await expect(service.setTdsPercentage(42, { approve: true, tdsPercentage: 2 }, { id: 33, role: "Team Leader" })).rejects.toThrow(
+            "Stage 1 TL approval is required before Accounts can approve"
+        );
     });
 
     it("captures the TL's vendor recipients without sending anything", async () => {
@@ -594,9 +594,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [{ id: 9 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, { id: 33, role: "Team Leader" })
-        ).rejects.toThrow(/payment has been marked done/);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Too late" }, { id: 33, role: "Team Leader" })).rejects.toThrow(/payment has been marked done/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
@@ -605,25 +603,16 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedPo], [], [{ id: 5 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: false, remark: "Too late" }, { id: 33, role: "Team Leader" })
-        ).rejects.toThrow(/invoice has been received/);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Too late" }, { id: 33, role: "Team Leader" })).rejects.toThrow(/invoice has been received/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
 
     it("lets an Admin override the block when a payment is already done", async () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
-        const { service, updateCalls, logger } = buildService(
-            [[approvedPo], [{ id: 9 }], products],
-            { ...approvedPo, poApproved: false }
-        );
+        const { service, updateCalls, logger } = buildService([[approvedPo], [{ id: 9 }], products], { ...approvedPo, poApproved: false });
 
-        await service.setTdsPercentage(
-            42,
-            { approve: false, remark: "Admin approved reversal", overrideReject: true },
-            { id: 1, role: "Admin" }
-        );
+        await service.setTdsPercentage(42, { approve: false, remark: "Admin approved reversal", overrideReject: true }, { id: 1, role: "Admin" });
 
         expect(updateCalls.length).toBeGreaterThan(0);
         expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/ADMIN OVERRIDE: PO #42.*payment_done/));
@@ -631,16 +620,9 @@ describe("PoApprovalService.submitTlApproval", () => {
 
     it("lets an Admin override the block when an invoice is already received", async () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
-        const { service, updateCalls, logger } = buildService(
-            [[approvedPo], [], [{ id: 5 }], products],
-            { ...approvedPo, poApproved: false }
-        );
+        const { service, updateCalls, logger } = buildService([[approvedPo], [], [{ id: 5 }], products], { ...approvedPo, poApproved: false });
 
-        await service.setTdsPercentage(
-            42,
-            { approve: false, remark: "Admin approved reversal", overrideReject: true },
-            { id: 1, role: "Admin" }
-        );
+        await service.setTdsPercentage(42, { approve: false, remark: "Admin approved reversal", overrideReject: true }, { id: 1, role: "Admin" });
 
         expect(updateCalls.length).toBeGreaterThan(0);
         expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/ADMIN OVERRIDE: PO #42.*invoice_received/));
@@ -650,13 +632,9 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls } = buildService([[approvedPo], [{ id: 9 }]]);
 
-        await expect(
-            service.setTdsPercentage(
-                42,
-                { approve: false, remark: "Force it", overrideReject: true },
-                { id: 1, role: "Super User" }
-            )
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Force it", overrideReject: true }, { id: 1, role: "Super User" })).rejects.toBeInstanceOf(
+            ForbiddenException
+        );
         expect(updateCalls).toHaveLength(0);
     });
 
@@ -664,13 +642,9 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls } = buildService([[approvedPo], [{ id: 9 }]]);
 
-        await expect(
-            service.setTdsPercentage(
-                42,
-                { approve: false, remark: "Force it", overrideReject: true },
-                { id: 33, role: "Team Leader" }
-            )
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(service.setTdsPercentage(42, { approve: false, remark: "Force it", overrideReject: true }, { id: 33, role: "Team Leader" })).rejects.toBeInstanceOf(
+            ForbiddenException
+        );
         expect(updateCalls).toHaveLength(0);
     });
 
@@ -678,9 +652,7 @@ describe("PoApprovalService.submitTlApproval", () => {
         const approvedPo = { ...basePo, tlStatus: 1, poApproved: true };
         const { service, updateCalls } = buildService([[approvedPo], [{ id: 9 }]]);
 
-        await expect(
-            service.setTdsPercentage(42, { approve: false, overrideReject: true }, { id: 1, role: "Admin" })
-        ).rejects.toThrow(/rejection reason is required/i);
+        await expect(service.setTdsPercentage(42, { approve: false, overrideReject: true }, { id: 1, role: "Admin" })).rejects.toThrow(/rejection reason is required/i);
         expect(updateCalls).toHaveLength(0);
     });
 });

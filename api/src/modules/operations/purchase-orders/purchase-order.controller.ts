@@ -247,7 +247,11 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+    setTdsPercentage(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
         return this.poApprovalService.setTdsPercentage(id, body, user);
     }
 
@@ -261,7 +265,11 @@ export class PurchaseOrderController {
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
         return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
