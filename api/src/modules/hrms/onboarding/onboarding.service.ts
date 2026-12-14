@@ -1387,17 +1387,7 @@ export class OnboardingService {
               
             newUserId = newUser.id;
 
-            // Create a default user profile
-            await tx.insert(userProfiles).values({
-              userId: newUser.id,
-              firstName: onProf.firstName,
-              middleName: onProf.middleName,
-              lastName: onProf.lastName,
-              phone: onProf.phone,
-              altEmail: onProf.email,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            });
+            await this.syncProfileToEmployee(tx, newUser.id, onProf);
 
             // Seed default induction tasks
             await this.seedInductionTasks(tx, id);
@@ -1815,6 +1805,9 @@ export class OnboardingService {
       aadharNumber: sanitize(onProf.aadharNumber),
       panNumber: sanitize(onProf.panNumber),
       pfNumber: sanitize(onProf.pfNumber),
+      dateOfJoining: sanitize(onProf.dateOfJoining),
+      emergencyContactName: sanitize(onProf.emergencyContact?.name),
+      emergencyContactPhone: sanitize(onProf.emergencyContact?.phone),
       phone: sanitize(onProf.phone),
       altEmail: sanitize(onProf.email),
       bloodGroup: sanitize(onProf.bloodGroup),
