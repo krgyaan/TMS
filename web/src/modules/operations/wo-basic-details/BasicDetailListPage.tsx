@@ -12,6 +12,7 @@ import { QuickFilter } from '@/components/ui/quick-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipContent } from '@/components/ui/tooltip';
+import { useAuth } from '@/contexts/AuthContext';
 import { useWoBasicDetails, useWoBasicDetailsDashboardSummary } from '@/hooks/api/useWoBasicDetails';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
 import type { WoBasicDetail, WoBasicDetailsFilters, WorkflowStage } from '@/modules/operations/types/wo.types';
@@ -24,6 +25,7 @@ import { useNavigate } from 'react-router-dom';
 type TabKey = 'basic_details' | 'wo_details' | 'completed';
 
 const BasicDetailListPage = () => {
+    const { isAdmin, isSuperUser } = useAuth();
     const {
         activeTab, setActiveTab,
         search, setSearch,
@@ -344,10 +346,12 @@ const BasicDetailListPage = () => {
                             Manage work order basic details and OE assignments.
                         </CardDescription>
                     </div>
-                    <Button onClick={() => navigate(paths.operations.woBasicDetailCreatePage)}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        New Work Order
-                    </Button>
+                    {(isAdmin || isSuperUser) && (
+                        <Button onClick={() => navigate(paths.operations.woBasicDetailCreatePage)}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            New Work Order
+                        </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent className="px-0">

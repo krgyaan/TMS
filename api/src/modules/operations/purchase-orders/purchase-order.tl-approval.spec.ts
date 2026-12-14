@@ -161,21 +161,21 @@ describe("PoApprovalService.submitTlApproval", () => {
         );
     });
 
-    it("throws ForbiddenException for an Admin from a different team", async () => {
-        const { service, notifications } = buildService([
-            [basePo],
-            [{ primaryTeamId: 4, team: 4 }],
-        ]);
+    it("allows an Admin from a different team to approve a PO", async () => {
+        const updatedPo = { ...basePo, tlStatus: 1, tlComment: null };
+        const { service, notifications } = buildService(
+            [[basePo], [{ primaryTeamId: 4, team: 4 }], products, []],
+            updatedPo
+        );
 
-        await expect(
-            service.submitTlApproval(
-                42,
-                { tlStatus: 1 },
-                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        const result = await service.submitTlApproval(
+            42,
+            { tlStatus: 1 },
+            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+        );
 
-        expect(notifications.notifyPoTlDecision).not.toHaveBeenCalled();
+        expect(result).toEqual(updatedPo);
+        expect(notifications.notifyPoTlDecision).toHaveBeenCalledTimes(1);
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a PO", async () => {

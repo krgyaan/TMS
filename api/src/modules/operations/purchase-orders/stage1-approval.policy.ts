@@ -7,10 +7,9 @@
  * can be unit-tested directly.
  *
  * Rules:
- * - Nobody may act on an order they raised themselves (approve, reject or
- *   request edits).
+ * - Admin acts as the Team Leader of every team: they may act on any order,
+ *   including one they raised themselves.
  * - Super User may act on any order except their own.
- * - Admin may act only on orders raised by their own team.
  * - Team Leader may act only on their own team's orders AND only when the
  *   raiser is not a Team Leader / Admin / Super User (those escalate to Admin).
  * - Every other role may never act.
@@ -90,10 +89,10 @@ function isSameTeam(
 }
 
 const TEAM_DENIED_MESSAGE =
-    "Only an Admin of the raiser's team, a Team Leader of the raiser's team (when the order was not raised by a Team Leader or Admin), or a Super User can submit Stage 1 approval.";
+    "Only an Admin, a Super User, or a Team Leader of the raiser's team (when the order was not raised by a Team Leader, Admin, or Super User) can submit Stage 1 approval.";
 
 const RAISER_ROLE_DENIED_MESSAGE =
-    "This order was raised by a Team Leader, Admin, or Super User, so only an Admin of the raiser's team or a Super User can submit Stage 1 approval.";
+    "This order was raised by a Team Leader, Admin, or Super User, so only an Admin or a Super User can submit Stage 1 approval.";
 
 export function evaluateStage1Approval(
     actor: Stage1Actor | null | undefined,
@@ -109,16 +108,22 @@ export function evaluateStage1Approval(
     const actorId = Number(actor.id);
     const raisedById = toNumber(order.raisedById);
 
-    // Never allow self approval / self rejection / self edit-request, even for
-    // a Super User or an Admin.
+    const actorRole = normalizeStage1Role(actor.roleId, actor.roleName);
+
+    // Admin is the Team Leader of every team, so they may act on any order,
+    // including one they raised themselves.
+    if (actorRole === "admin") {
+        return ALLOWED;
+    }
+
+    // Never allow self approval / self rejection / self edit-request for any
+    // other role, including a Super User.
     if (raisedById != null && actorId === raisedById) {
         return deny(
             "self",
             "You cannot approve, reject, or request edits on an order you raised yourself."
         );
     }
-
-    const actorRole = normalizeStage1Role(actor.roleId, actor.roleName);
 
     if (actorRole === "super") {
         return ALLOWED;
@@ -132,11 +137,6 @@ export function evaluateStage1Approval(
     }
 
     const sameTeam = isSameTeam(actor.teamId, order.creatorTeamId);
-
-    if (actorRole === "admin") {
-        // Admin approves only within the raiser's own team.
-        return sameTeam ? ALLOWED : deny("team", TEAM_DENIED_MESSAGE);
-    }
 
     // Team Leader
     const raiserRole = normalizeStage1Role(

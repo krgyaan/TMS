@@ -31,7 +31,7 @@ export default function DocumentDashboardRoutes() {
             <Route path="finance-document/:id/edit" element={<RouteWrapper><DocumentDashboard_FinanceDocument_Edit /></RouteWrapper>} />
             <Route path="finance-document/:id" element={<RouteWrapper><DocumentDashboard_FinanceDocument_Show /></RouteWrapper>} />
             <Route path="projects" element={<RouteWrapper><DocumentDashboard_Projects /></RouteWrapper>} />
-            <Route path="projects/create" element={<RouteWrapper><DocumentDashboard_Projects_Create /></RouteWrapper>} />
+            <Route path="projects/create" element={<RouteWrapper adminOnly><DocumentDashboard_Projects_Create /></RouteWrapper>} />
             <Route path="projects/:id/edit" element={<RouteWrapper><DocumentDashboard_Projects_Edit /></RouteWrapper>} />
             <Route path="projects/:id" element={<RouteWrapper><DocumentDashboard_Projects_Show /></RouteWrapper>} />
             <Route path="client-directory" element={<RouteWrapper><DocumentDashboard_ClientDirectory /></RouteWrapper>} />
