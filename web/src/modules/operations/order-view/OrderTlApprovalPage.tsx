@@ -71,7 +71,7 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { canApprove } = useAuth();
+    const { canApprove, isAdmin } = useAuth();
 
     const normalizedType = rawType?.toLowerCase() === "po" ? "po" : "vwo";
     const orderLabel = normalizedType === "po" ? "Purchase Order" : "Work Order";
@@ -695,6 +695,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                     approved={orderSummary.approved === true}
                                     tlStatus={orderSummary.tlStatus}
                                     rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
+                                    canOverrideReject={isAdmin}
                                     isPending={isSavingAccounts}
                                     onSubmit={submitAccountsApproval}
                                 />
@@ -1024,7 +1025,7 @@ const OrderTlApprovalPage: React.FC = () => {
                             <CardContent className="text-xs text-muted-foreground">
                                 {orderSummary.approved === true
                                     ? `This ${orderLabel} has already received final Accounts Approval.`
-                                    : `You are viewing this ${orderLabel} in read-only mode. You cannot approve an order you raised. Stage 1 is limited to an Admin of the raiser's team or a Super User (and, for orders not raised by a Team Leader or Admin, the raiser's Team Leader); Accounts submits Stage 2.`}
+                                    : `You are viewing this ${orderLabel} in read-only mode. Stage 1 is limited to an Admin (any team, including their own), a Super User (unless they raised the order), or the raiser's Team Leader (when the order was not raised by a Team Leader, Admin, or Super User); Accounts submits Stage 2.`}
                             </CardContent>
                         </Card>
                     )}

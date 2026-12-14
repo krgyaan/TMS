@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Form } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -20,6 +21,8 @@ export interface AccountsApprovalPayload {
     tdsPercentage?: number;
     remark?: string;
     vendorAdditions: { emails: string[]; numbers: string[] };
+    /** Admin-only: force rejection even when a payment is done or an invoice exists. */
+    overrideReject?: boolean;
 }
 
 interface AccountsApprovalPanelProps {
@@ -39,6 +42,8 @@ interface AccountsApprovalPanelProps {
     tlStatus: number;
     /** Rejection is blocked once a payment is done or an invoice is received. */
     rejectBlockedReason?: "payment_done" | "invoice_received" | null;
+    /** True only for the Admin role; Super Users are intentionally excluded. */
+    canOverrideReject?: boolean;
     isPending: boolean;
     onSubmit: (payload: AccountsApprovalPayload) => Promise<void>;
 }
@@ -67,6 +72,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     approved,
     tlStatus,
     rejectBlockedReason,
+    canOverrideReject = false,
     isPending,
     onSubmit,
 }) => {
@@ -75,6 +81,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     const [remark, setRemark] = useState("");
     const [additions, setAdditions] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
     const [error, setError] = useState<string | null>(null);
+    const [overrideConfirmed, setOverrideConfirmed] = useState(false);
 
     const form = useForm<{ tdsRate: string }>({ defaultValues: { tdsRate: "" } });
     const selectedRate = form.watch("tdsRate");
@@ -84,7 +91,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     const tdsAmount = (itemsTaxable * tdsPercentage) / 100;
     const amountAfterTds = grandTotal - tdsAmount;
     const selectOptions = useMemo(() => TDS_RATES.map(rate => ({ value: rate.value, label: rate.label })), []);
-    const rejectBlocked = isReject && Boolean(rejectBlockedReason);
+    const rejectBlocked = isReject && Boolean(rejectBlockedReason) && !(canOverrideReject && overrideConfirmed);
     const canSave = isReject
         ? remark.trim().length > 0 && !rejectBlocked
         : tlApproved && Boolean(selectedRate);
@@ -92,6 +99,10 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     useEffect(() => {
         setAction(tlApproved ? "approve" : "reject");
     }, [approved, tlApproved]);
+
+    useEffect(() => {
+        if (!isReject) setOverrideConfirmed(false);
+    }, [isReject]);
 
     const blockedMessage =
         rejectBlockedReason === "payment_done"
@@ -109,6 +120,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                 tdsPercentage: isReject ? undefined : tdsPercentage,
                 remark: remark.trim() || undefined,
                 vendorAdditions: { emails: additions.emails, numbers: additions.numbers },
+                ...(isReject && rejectBlockedReason && canOverrideReject ? { overrideReject: true } : {}),
             });
         } catch (err) {
             setError(errorText(err));
@@ -126,7 +138,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     {!tlApproved
                         ? `TL approval is still pending for this ${docLabel}; Accounts can only reject it at this stage.`
                         : approved
-                          ? `This ${docLabel} is already approved. You can correct the TDS rate or reject it until a payment is done or an invoice is received.`
+                          ? `This ${docLabel} is already approved. You can correct the TDS rate or reject it until a payment is done or an invoice is received. Admins can override this block with an explicit confirmation.`
                           : `Review the ${docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.`}
                 </CardDescription>
             </CardHeader>
@@ -155,8 +167,29 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                 {blockedMessage && (
                     <Alert variant="destructive" className="py-2">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription className="text-xs">{blockedMessage}</AlertDescription>
+                        <AlertDescription className="text-xs">
+                            {blockedMessage}
+                            {canOverrideReject
+                                ? " As an Admin you may override this block below; the payment or invoice already on record is not reverted."
+                                : " Only an Admin can override this block."}
+                        </AlertDescription>
                     </Alert>
+                )}
+
+                {isReject && rejectBlockedReason && canOverrideReject && (
+                    <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2">
+                        <Checkbox
+                            id="override-reject"
+                            className="mt-0.5"
+                            checked={overrideConfirmed}
+                            onCheckedChange={value => setOverrideConfirmed(value === true)}
+                            disabled={isPending}
+                        />
+                        <Label htmlFor="override-reject" className="text-xs font-normal leading-snug">
+                            I understand this is an Admin override: the payment/invoice already on record is not
+                            reverted, and this rejection will be logged against my account.
+                        </Label>
+                    </div>
                 )}
 
                 {!isReject && (

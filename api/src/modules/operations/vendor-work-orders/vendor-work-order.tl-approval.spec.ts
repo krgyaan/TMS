@@ -101,7 +101,7 @@ describe("WoApprovalService.submitTlApproval", () => {
             undefined,
             vendorDispatch as any
         );
-        return { service, db, updateCalls, notifications, vendorDispatch };
+        return { service, db, updateCalls, notifications, vendorDispatch, logger };
     }
 
     it("allows Super User (roleId = 1) to approve a VWO and triggers notifyVwoTlDecision", async () => {
@@ -161,21 +161,28 @@ describe("WoApprovalService.submitTlApproval", () => {
         );
     });
 
-    it("throws ForbiddenException for an Admin from a different team", async () => {
-        const { service, notifications } = buildService([
-            [baseVwo],
-            [{ primaryTeamId: 4, team: 4 }],
-        ]);
+    it("allows an Admin from a different team to approve a VWO", async () => {
+        const updatedVwo = { ...baseVwo, tlStatus: 1, tlComment: null };
+        const { service, notifications } = buildService(
+            [[baseVwo], [{ primaryTeamId: 4, team: 4 }], items, []],
+            updatedVwo
+        );
 
-        await expect(
-            service.submitTlApproval(
-                77,
-                { tlStatus: 1 },
-                makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
-            )
-        ).rejects.toThrow(ForbiddenException);
+        const result = await service.submitTlApproval(
+            77,
+            { tlStatus: 1 },
+            makeUser({ id: 2, role: "Admin", roleId: 2, teamId: 1 })
+        );
 
-        expect(notifications.notifyVwoTlDecision).not.toHaveBeenCalled();
+        expect(result).toEqual(updatedVwo);
+        expect(notifications.notifyVwoTlDecision).toHaveBeenCalledWith(
+            expect.objectContaining({
+                vendorWorkOrderId: 77,
+                grandTotal: "80000.00",
+                tlStatus: 1,
+                actedBy: 2,
+            })
+        );
     });
 
     it("allows same-team Team Leader (roleId = 3) to approve a VWO", async () => {
@@ -466,9 +473,9 @@ describe("WoApprovalService.submitTlApproval", () => {
     it("blocks Stage 2 Accounts approval (setVwoApproval) when Stage 1 TL approval is not completed", async () => {
         const { service } = buildService([[{ ...baseVwo, tlStatus: 0 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, 62)
-        ).rejects.toThrow("Stage 1 TL approval is required before Accounts can approve");
+        await expect(service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, { id: 62, role: "Team Leader" })).rejects.toThrow(
+            "Stage 1 TL approval is required before Accounts can approve"
+        );
     });
 
     it("captures the TL's vendor recipients without sending anything", async () => {
@@ -514,7 +521,7 @@ describe("WoApprovalService.submitTlApproval", () => {
             approvedVwo
         );
 
-        await service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, 62);
+        await service.setVwoApproval(77, { approve: true, tdsPercentage: 1 }, { id: 62, role: "Team Leader" });
 
         expect(vendorDispatch.sendCopy).toHaveBeenCalledWith("vwo", 77, 62);
     });
@@ -539,7 +546,7 @@ describe("WoApprovalService.submitTlApproval", () => {
                     numbers: ["919000000001", "919000000002"],
                 },
             },
-            62
+            { id: 62, role: "Team Leader" }
         );
 
         expect(updateCalls[0].payload).toMatchObject({
@@ -561,7 +568,7 @@ describe("WoApprovalService.submitTlApproval", () => {
             { ...vwoWithTl, woApproved: false }
         );
 
-        await service.setVwoApproval(77, { approve: false, remark: "Rates too high" }, 62);
+        await service.setVwoApproval(77, { approve: false, remark: "Rates too high" }, { id: 62, role: "Team Leader" });
 
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
         expect(updateCalls[0].payload).toMatchObject({
@@ -576,9 +583,7 @@ describe("WoApprovalService.submitTlApproval", () => {
         const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [{ id: 9 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
-        ).rejects.toThrow(/payment has been marked done/);
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Too late" }, { id: 62, role: "Team Leader" })).rejects.toThrow(/payment has been marked done/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
     });
@@ -587,10 +592,56 @@ describe("WoApprovalService.submitTlApproval", () => {
         const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
         const { service, updateCalls, vendorDispatch } = buildService([[approvedVwo], [], [{ id: 5 }]]);
 
-        await expect(
-            service.setVwoApproval(77, { approve: false, remark: "Too late" }, 62)
-        ).rejects.toThrow(/invoice has been received/);
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Too late" }, { id: 62, role: "Team Leader" })).rejects.toThrow(/invoice has been received/);
         expect(updateCalls).toHaveLength(0);
         expect(vendorDispatch.sendCopy).not.toHaveBeenCalled();
+    });
+
+    it("lets an Admin override the block when a payment is already done", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls, logger } = buildService([[approvedVwo], [{ id: 9 }], items], { ...approvedVwo, woApproved: false });
+
+        await service.setVwoApproval(77, { approve: false, remark: "Admin approved reversal", overrideReject: true }, { id: 1, role: "Admin" });
+
+        expect(updateCalls.length).toBeGreaterThan(0);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/ADMIN OVERRIDE: VWO #77.*payment_done/));
+    });
+
+    it("lets an Admin override the block when an invoice is already received", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls, logger } = buildService([[approvedVwo], [], [{ id: 5 }], items], { ...approvedVwo, woApproved: false });
+
+        await service.setVwoApproval(77, { approve: false, remark: "Admin approved reversal", overrideReject: true }, { id: 1, role: "Admin" });
+
+        expect(updateCalls.length).toBeGreaterThan(0);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/ADMIN OVERRIDE: VWO #77.*invoice_received/));
+    });
+
+    it("does not let a Super User override the rejection block", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls } = buildService([[approvedVwo], [{ id: 9 }]]);
+
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Force it", overrideReject: true }, { id: 1, role: "Super User" })).rejects.toBeInstanceOf(
+            ForbiddenException
+        );
+        expect(updateCalls).toHaveLength(0);
+    });
+
+    it("does not let a non-Admin override the rejection block", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls } = buildService([[approvedVwo], [{ id: 9 }]]);
+
+        await expect(service.setVwoApproval(77, { approve: false, remark: "Force it", overrideReject: true }, { id: 62, role: "Team Leader" })).rejects.toBeInstanceOf(
+            ForbiddenException
+        );
+        expect(updateCalls).toHaveLength(0);
+    });
+
+    it("requires a rejection reason when an Admin overrides the block", async () => {
+        const approvedVwo = { ...baseVwo, tlStatus: 1, woApproved: true };
+        const { service, updateCalls } = buildService([[approvedVwo], [{ id: 9 }]]);
+
+        await expect(service.setVwoApproval(77, { approve: false, overrideReject: true }, { id: 1, role: "Admin" })).rejects.toThrow(/rejection reason is required/i);
+        expect(updateCalls).toHaveLength(0);
     });
 });

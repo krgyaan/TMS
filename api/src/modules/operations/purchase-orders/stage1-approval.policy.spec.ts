@@ -51,7 +51,7 @@ describe("evaluateStage1Approval", () => {
         ).toMatchObject({ allowed: false, reason: "unauthenticated" });
     });
 
-    it("blocks self-approval for every role, including Super User", () => {
+    it("blocks self-approval for every role except Admin", () => {
         const ownOrder = { ...orderRaisedByRegular, raisedById: 10 };
         expect(evaluateStage1Approval(actor(), ownOrder)).toMatchObject({
             allowed: false,
@@ -63,12 +63,13 @@ describe("evaluateStage1Approval", () => {
                 ownOrder
             )
         ).toMatchObject({ allowed: false, reason: "self" });
+        // Admin is the Team Leader of every team and may approve their own order.
         expect(
             evaluateStage1Approval(
                 actor({ roleId: 2, roleName: "Admin" }),
                 ownOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "self" });
+            ).allowed
+        ).toBe(true);
     });
 
     it("lets a Super User approve any other order, even across teams", () => {
@@ -80,7 +81,7 @@ describe("evaluateStage1Approval", () => {
         ).toBe(true);
     });
 
-    it("lets an Admin approve only within the raiser's team", () => {
+    it("lets an Admin approve any team's order, since Admin is TL of every team", () => {
         expect(
             evaluateStage1Approval(
                 actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }),
@@ -92,8 +93,8 @@ describe("evaluateStage1Approval", () => {
             evaluateStage1Approval(
                 actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 4 }),
                 orderRaisedByRegular
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
+            ).allowed
+        ).toBe(true);
     });
 
     it("lets a same-team Team Leader approve an order raised by a regular employee", () => {
@@ -154,7 +155,7 @@ describe("evaluateStage1Approval", () => {
         ).toMatchObject({ allowed: false, reason: "raiser-role" });
     });
 
-    it("escalates Team Leader-raised orders to a same-team Admin", () => {
+    it("escalates Team Leader-raised orders to an Admin, including another team's Admin", () => {
         const tlRaisedOrder = {
             raisedById: 99,
             raiserRoleId: 3,
@@ -170,8 +171,8 @@ describe("evaluateStage1Approval", () => {
             evaluateStage1Approval(
                 actor({ id: 3, roleId: 2, roleName: "Admin", teamId: 4 }),
                 tlRaisedOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
+            ).allowed
+        ).toBe(true);
     });
 
     it("blocks roles other than Super User / Admin / Team Leader", () => {
@@ -183,14 +184,14 @@ describe("evaluateStage1Approval", () => {
         ).toMatchObject({ allowed: false, reason: "role" });
     });
 
-    it("fails closed when the creator team cannot be resolved", () => {
+    it("fails closed for a Team Leader when the creator team cannot be resolved, but still allows Admin/Super User", () => {
         const unknownTeamOrder = { ...orderRaisedByRegular, creatorTeamId: null };
         expect(
             evaluateStage1Approval(
                 actor({ id: 2, roleId: 2, roleName: "Admin", teamId: 1 }),
                 unknownTeamOrder
-            )
-        ).toMatchObject({ allowed: false, reason: "team" });
+            ).allowed
+        ).toBe(true);
         expect(
             evaluateStage1Approval(actor({ teamId: 1 }), unknownTeamOrder)
         ).toMatchObject({ allowed: false, reason: "team" });
