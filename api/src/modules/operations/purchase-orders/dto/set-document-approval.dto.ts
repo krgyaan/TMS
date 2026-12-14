@@ -13,6 +13,9 @@ export const SetDocumentApprovalSchema = z.object({
     tdsSection: z.string().optional(),
     remark: z.string().optional(),
     vendorAdditions: VendorAdditionsSchema.optional(),
+    // Admin-only escape hatch for the "payment done / invoice received" rejection
+    // block. Ignored by the services unless the caller is an Admin.
+    overrideReject: z.boolean().optional(),
 });
 
 export type SetDocumentApprovalDto = z.infer<typeof SetDocumentApprovalSchema>;

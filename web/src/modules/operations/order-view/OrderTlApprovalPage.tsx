@@ -71,7 +71,7 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { canApprove } = useAuth();
+    const { canApprove, isAdmin } = useAuth();
 
     const normalizedType = rawType?.toLowerCase() === "po" ? "po" : "vwo";
     const orderLabel = normalizedType === "po" ? "Purchase Order" : "Work Order";
@@ -695,6 +695,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                     approved={orderSummary.approved === true}
                                     tlStatus={orderSummary.tlStatus}
                                     rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
+                                    canOverrideReject={isAdmin}
                                     isPending={isSavingAccounts}
                                     onSubmit={submitAccountsApproval}
                                 />
