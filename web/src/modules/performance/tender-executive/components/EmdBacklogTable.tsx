@@ -28,7 +28,7 @@ export function EmdBacklogTable(props: { view: "user" | "team" | "all"; userId?:
                             </TableHead>
 
                             <TableHead className="text-center">
-                                <ColumnHeader title="Received (Prior Paid)" description="EMD received during the period for payments made before the period" />
+                                <ColumnHeader title="Received (Prior Paid)" description="EMD received up to the end of the period for payments made before the period" />
                             </TableHead>
 
                             <TableHead className="text-center">

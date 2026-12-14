@@ -2282,7 +2282,7 @@ export class TenderExecutiveService {
         FROM emd
         WHERE paid_at < '${from}'
         AND has_return
-        AND returned_at BETWEEN '${from}' AND '${to}'
+        AND returned_at <= '${to}'
         `);
 
         const receivedForDuring = await exec(`${emdCte}
