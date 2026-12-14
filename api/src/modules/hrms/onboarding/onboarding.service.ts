@@ -1766,7 +1766,7 @@ export class OnboardingService {
 
   // ─── Data Sync Helpers (Onboarding -> Employee) ──────────────────────────────
 
-  private async syncProfileToEmployee(tx: any, userId: number, onProf: any) {
+  async syncProfileToEmployee(tx: any, userId: number, onProf: any) {
     const sanitize = (val: any) => (val === '' || val === null || val === undefined ? null : val);
     const sanitizeNum = (val: any) => {
       if (val === '' || val === null || val === undefined) return null;

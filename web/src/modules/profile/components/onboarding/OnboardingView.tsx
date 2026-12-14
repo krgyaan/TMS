@@ -101,8 +101,9 @@ function buildProfileDetails(data: ProfileResponse | undefined): StageDetail[] {
         { label: "Personal Email", value: profile.personalEmail || null },
         { label: "Aadhar Number", value: profile.aadharNumber || null },
         { label: "PAN Number", value: profile.panNumber || null },
-        { label: "PF Number", value: profile.pfNumber || null },
-        { label: "Blood Group", value: profile.bloodGroup || null },
+        { label: "PF Number", value: profile.pfNumber || "NA" },
+        { label: "Blood Group", value: profile.bloodGroup || "Pending" },
+        { label: "LinkedIn", value: profile.linkedinProfile || "NA" },
         { label: "Marital Status", value: profile.maritalStatus || null },
         { label: "Nationality", value: profile.nationality || null },
         { label: "Current City", value: address.currentCity || null },
@@ -335,6 +336,25 @@ export function OnboardingView() {
     const profileDetails = useMemo(() => buildProfileDetails(data), [data]);
     const documentDetails = useMemo(() => buildDocumentDetails(data), [data]);
 
+    // Important profile fields that new hires often leave empty. Used for the
+    // always-visible attention badge on the Profile card.
+    const pendingProfileFields = useMemo(() => {
+        const profile = data?.profile as
+            | (ProfileData & { pfNumber?: string | null })
+            | undefined;
+        if (!profile) return [];
+
+        const required: Array<{ key: "bloodGroup" | "pfNumber" | "linkedinProfile"; label: string }> = [
+            { key: "bloodGroup", label: "Blood Group" },
+            { key: "pfNumber", label: "PF Number" },
+            { key: "linkedinProfile", label: "LinkedIn" },
+        ];
+
+        return required
+            .filter(({ key }) => !profile[key]?.toString().trim())
+            .map(({ label }) => label);
+    }, [data]);
+
     // ── Handlers ───────────────────────────────────────────────────────────
 
     const stagePath = (key: StageKey, viewOnly = false) =>
@@ -425,6 +445,8 @@ export function OnboardingView() {
                             rejection={rejection ? { reason: rejection } : null}
                             readOnly={stage.readOnly}
                             isSubmitted={stageStatus === "submitted" || stageStatus === "resubmitted"}
+                            pendingFields={stage.key === "profile" ? pendingProfileFields : undefined}
+                            allowEditAfterApproval={stage.key === "profile"}
                             index={index}
                             isExpanded={expandedStage === stage.key}
                             onToggleExpand={() => (stage.key === "induction" ? handleToggleExpand(stage.key) : openStage(stage.key, approvalStatus === "approved"))}
