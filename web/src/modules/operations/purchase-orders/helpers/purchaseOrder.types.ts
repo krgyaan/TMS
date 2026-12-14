@@ -161,6 +161,8 @@ export interface SetTdsDTO {
     tdsSection?: string;
     remark?: string;
     vendorAdditions?: { emails: string[]; numbers: string[] };
+    /** Admin-only: force rejection even when a payment is done or an invoice exists. */
+    overrideReject?: boolean;
 }
 
 export interface UpdatePurchaseOrderDTO {

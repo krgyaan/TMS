@@ -1,6 +1,7 @@
 import { BaseApiService } from "./base.service";
 import type { PaginatedResult } from "@/types/api.types";
 import type {
+    CreateHoInPayload,
     CreateHoItemPayload,
     HoItemListParams,
     HoItemRow,
@@ -36,6 +37,10 @@ class HoItemsApiService extends BaseApiService {
 
     async update(id: number, payload: UpdateHoItemPayload): Promise<HoItemRow> {
         return this.patch<HoItemRow, UpdateHoItemPayload>(`/${id}`, payload);
+    }
+
+    async recordIn(payload: CreateHoInPayload): Promise<HoItemRow> {
+        return this.post<HoItemRow, CreateHoInPayload>("/in", payload);
     }
 
     async remove(id: number): Promise<void> {

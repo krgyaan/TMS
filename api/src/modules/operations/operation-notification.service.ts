@@ -269,9 +269,17 @@ export interface WoBasicDetailsRevisedData extends WoBasicDetailsCreatedData {
   revisionNotes?: string | null;
 }
 
+/**
+ * Sending half of operation notifications.
+ *
+ * This is the code that actually builds and delivers the WhatsApp messages. It
+ * runs in the `tms-worker` process (see `operation-notification.worker.ts`), never
+ * on the HTTP request path: the request only enqueues a job through
+ * `OperationNotificationService`, the facade re-exported at the bottom of this file.
+ */
 @Injectable()
-export class OperationNotificationService {
-  private readonly logger = new Logger(OperationNotificationService.name);
+export class OperationNotificationSender {
+  private readonly logger = new Logger(OperationNotificationSender.name);
 
   private readonly OPEN_CATEGORIES = new Set([
     'imprest', 'communication', 'courier', 'insurance', 'software',
@@ -2188,3 +2196,8 @@ export class OperationNotificationService {
     await this.sendToTargets(text, { type: 'group', group: GROUPS.WORKORDER });
   }
 }
+
+// The class callers inject keeps its original name; it now only enqueues a job
+// for the sender above. Re-exported from here so every existing import path and
+// every notification payload type stay valid.
+export { OperationNotificationService } from './operation-notification.facade';

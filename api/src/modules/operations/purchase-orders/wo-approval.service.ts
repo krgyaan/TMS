@@ -9,6 +9,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
+import { RoleName } from "@/common/constants/roles.constant";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
@@ -56,9 +57,18 @@ export class WoApprovalService {
             tdsSection,
             remark,
             vendorAdditions,
-        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
-        userId?: number
+            overrideReject,
+        }: {
+            approve: boolean;
+            tdsPercentage?: number;
+            tdsSection?: string;
+            remark?: string;
+            vendorAdditions?: VendorRecipientAdditions;
+            overrideReject?: boolean;
+        },
+        actor?: { id: number; role: string | null }
     ) {
+        const userId = actor?.id;
         const outcome = await this.db.transaction(async tx => {
             // Serialize with payment completion, which also locks this row FOR UPDATE.
             const [wo] = await tx
@@ -154,27 +164,31 @@ export class WoApprovalService {
 
             // Rejection is allowed even after approval, but not once money has moved or a
             // vendor invoice is on record. Both checks run after the parent row lock so a
-            // concurrent payment completion cannot slip in between.
+            // concurrent payment completion cannot slip in between. Admins (only) may
+            // override the block; the override is logged and does not revert the payment
+            // or invoice already on record.
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
-                .where(
-                    and(
-                        eq(paymentRequests.vendorWorkOrderId, id),
-                        eq(paymentRequests.status, "payment_done")
-                    )
-                )
+                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
-            if (paid) {
-                throw new BadRequestException("Cannot reject this Work Order after a payment has been marked done.");
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.vendorWorkOrderId, id)).limit(1);
+            const blockedReason = paid ? "payment_done" : invoice ? "invoice_received" : null;
+            let overrideAudit: { reason: string; blockedReason: string } | null = null;
+            if (blockedReason && !overrideReject) {
+                throw new BadRequestException(
+                    paid ? "Cannot reject this Work Order after a payment has been marked done." : "Cannot reject this Work Order after an invoice has been received."
+                );
             }
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.vendorWorkOrderId, id))
-                .limit(1);
-            if (invoice) {
-                throw new BadRequestException("Cannot reject this Work Order after an invoice has been received.");
+            if (blockedReason) {
+                if (actor?.role !== RoleName.ADMIN) {
+                    throw new ForbiddenException("Only an Admin can override the rejection block on this Work Order.");
+                }
+                const overrideReason = remark?.trim();
+                if (!overrideReason) {
+                    throw new BadRequestException("A rejection reason is required when overriding the rejection block.");
+                }
+                overrideAudit = { reason: overrideReason, blockedReason };
             }
             const [updated] = await tx
                 .update(vendorWorkOrders)
@@ -201,7 +215,7 @@ export class WoApprovalService {
                 .where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
             const rejectGrandTotal = rejectItems.reduce((acc, item) => acc + Number(item.totalAmount), 0);
 
-            return { kind: "rejected" as const, wo, updated, rejectedCount, rejectGrandTotal };
+            return { kind: "rejected" as const, wo, updated, rejectedCount, rejectGrandTotal, overrideAudit };
         });
 
         if (outcome.kind === "approved") {
@@ -265,6 +279,12 @@ export class WoApprovalService {
 
         if (outcome.rejectedCount.length > 0) {
             this.logger.info(`Bulk rejected ${outcome.rejectedCount.length} payment requests for rejected VWO #${id}`);
+        }
+
+        if (outcome.overrideAudit) {
+            this.logger.warn(
+                `ADMIN OVERRIDE: VWO #${id} rejected by admin #${userId ?? 0} despite ${outcome.overrideAudit.blockedReason}; reason: ${outcome.overrideAudit.reason}`
+            );
         }
 
         this.notifications

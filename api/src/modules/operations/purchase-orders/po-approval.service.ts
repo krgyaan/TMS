@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
+import { RoleName } from "@/common/constants/roles.constant";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { users } from "@/db/schemas";
@@ -76,9 +77,18 @@ export class PoApprovalService {
             tdsSection,
             remark,
             vendorAdditions,
-        }: { approve: boolean; tdsPercentage?: number; tdsSection?: string; remark?: string; vendorAdditions?: VendorRecipientAdditions },
-        userId?: number
+            overrideReject,
+        }: {
+            approve: boolean;
+            tdsPercentage?: number;
+            tdsSection?: string;
+            remark?: string;
+            vendorAdditions?: VendorRecipientAdditions;
+            overrideReject?: boolean;
+        },
+        actor?: { id: number; role: string | null }
     ) {
+        const userId = actor?.id;
         const outcome = await this.db.transaction(async tx => {
             // Serialize with payment completion, which also locks this row FOR UPDATE.
             const [po] = await tx
@@ -178,22 +188,31 @@ export class PoApprovalService {
 
             // Rejection is allowed even after approval, but not once money has moved or a
             // vendor invoice is on record. Both checks run after the parent row lock so a
-            // concurrent payment completion cannot slip in between.
+            // concurrent payment completion cannot slip in between. Admins (only) may
+            // override the block; the override is logged and does not revert the payment
+            // or invoice already on record.
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
                 .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
-            if (paid) {
-                throw new BadRequestException("Cannot reject this Purchase Order after a payment has been marked done.");
+            const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.purchaseOrderId, id)).limit(1);
+            const blockedReason = paid ? "payment_done" : invoice ? "invoice_received" : null;
+            let overrideAudit: { reason: string; blockedReason: string } | null = null;
+            if (blockedReason && !overrideReject) {
+                throw new BadRequestException(
+                    paid ? "Cannot reject this Purchase Order after a payment has been marked done." : "Cannot reject this Purchase Order after an invoice has been received."
+                );
             }
-            const [invoice] = await tx
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(eq(purchaseInvoices.purchaseOrderId, id))
-                .limit(1);
-            if (invoice) {
-                throw new BadRequestException("Cannot reject this Purchase Order after an invoice has been received.");
+            if (blockedReason) {
+                if (actor?.role !== RoleName.ADMIN) {
+                    throw new ForbiddenException("Only an Admin can override the rejection block on this Purchase Order.");
+                }
+                const overrideReason = remark?.trim();
+                if (!overrideReason) {
+                    throw new BadRequestException("A rejection reason is required when overriding the rejection block.");
+                }
+                overrideAudit = { reason: overrideReason, blockedReason };
             }
             const [updated] = await tx
                 .update(purchaseOrders)
@@ -223,7 +242,7 @@ export class PoApprovalService {
                 .where(eq(purchaseOrderProducts.purchaseOrderId, id));
             const { totalWithGst: rejectGrandTotal } = this.getTotalProductValues(rejectProducts);
 
-            return { kind: "rejected" as const, po, updated, rejectedCount, rejectGrandTotal };
+            return { kind: "rejected" as const, po, updated, rejectedCount, rejectGrandTotal, overrideAudit };
         });
 
         if (outcome.kind === "approved") {
@@ -287,6 +306,10 @@ export class PoApprovalService {
 
         if (outcome.rejectedCount.length > 0) {
             this.logger.info(`Bulk rejected ${outcome.rejectedCount.length} payment requests for rejected PO #${id}`);
+        }
+
+        if (outcome.overrideAudit) {
+            this.logger.warn(`ADMIN OVERRIDE: PO #${id} rejected by admin #${userId ?? 0} despite ${outcome.overrideAudit.blockedReason}; reason: ${outcome.overrideAudit.reason}`);
         }
 
         this.notifications

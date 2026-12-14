@@ -247,22 +247,30 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
-        return this.poApprovalService.setTdsPercentage(id, body, user?.id);
+    setTdsPercentage(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
+        return this.poApprovalService.setTdsPercentage(id, body, user);
     }
 
     @Put("wo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
     setWoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
-        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+        return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
-        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
+        return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
     @Patch(":id/tl-approval")

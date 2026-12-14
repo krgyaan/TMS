@@ -19,6 +19,7 @@ export class QueueMonitoringService {
         { name: "generic-mail-queue", displayName: "Generic Mail", provider: "GENERIC_QUEUE" },
         { name: "lead-followup-mail-queue", displayName: "Lead Follow-up Mail", provider: "LEAD_FOLLOWUP_QUEUE" },
         { name: "pdf-extraction-queue", displayName: "PDF Extraction", provider: "PDF_EXTRACTION_QUEUE" },
+        { name: "operation-notification-queue", displayName: "Operation Notifications", provider: "OPERATION_NOTIFICATION_QUEUE" },
     ];
 
     constructor(
@@ -27,7 +28,8 @@ export class QueueMonitoringService {
         @Inject("VIDEO_PROCESSING_QUEUE") private videoProcessingQueue: Queue,
         @Inject("GENERIC_QUEUE") private genericQueue: Queue,
         @Inject("LEAD_FOLLOWUP_QUEUE") private leadFollowupQueue: Queue,
-        @Inject("PDF_EXTRACTION_QUEUE") private pdfExtractionQueue: Queue
+        @Inject("PDF_EXTRACTION_QUEUE") private pdfExtractionQueue: Queue,
+        @Inject("OPERATION_NOTIFICATION_QUEUE") private operationNotificationQueue: Queue
     ) {}
 
     /**
@@ -41,6 +43,7 @@ export class QueueMonitoringService {
         map.set("generic-mail-queue", this.genericQueue);
         map.set("lead-followup-mail-queue", this.leadFollowupQueue);
         map.set("pdf-extraction-queue", this.pdfExtractionQueue);
+        map.set("operation-notification-queue", this.operationNotificationQueue);
         return map;
     }
 

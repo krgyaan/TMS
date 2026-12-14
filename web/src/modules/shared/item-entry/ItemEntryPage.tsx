@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { AlertCircle, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
 import { ItemEntryModal } from "./components/ItemEntryModal";
+import { HoInModal } from "./components/HoInModal";
 import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 const PERMISSION_MODULE = "shared.item-entry";
@@ -79,6 +80,7 @@ const ItemEntryPage = () => {
         open: false,
         item: null,
     });
+    const [inModalOpen, setInModalOpen] = useState(false);
 
     const [deleteState, setDeleteState] = useState<{ open: boolean; item: HoItemRow | null }>({
         open: false,
@@ -301,10 +303,23 @@ const ItemEntryPage = () => {
                     </CardDescription>
                     {canCreate(PERMISSION_MODULE) && (
                         <CardAction>
-                            <Button onClick={() => setModalState({ open: true, item: null })}>
-                                <Plus className="mr-2 h-4 w-4" />
-                                Add Item
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button variant="outline" onClick={() => setInModalOpen(true)}>
+                                    <ArrowDownLeft className="mr-2 h-4 w-4" />
+                                    IN
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => toast.info("OUT module coming soon")}
+                                >
+                                    <ArrowUpRight className="mr-2 h-4 w-4" />
+                                    OUT
+                                </Button>
+                                <Button onClick={() => setModalState({ open: true, item: null })}>
+                                    <Plus className="mr-2 h-4 w-4" />
+                                    Add Item
+                                </Button>
+                            </div>
                         </CardAction>
                     )}
                 </CardHeader>
@@ -387,6 +402,11 @@ const ItemEntryPage = () => {
                 open={modalState.open}
                 onOpenChange={open => setModalState(prev => ({ ...prev, open }))}
                 item={modalState.item}
+            />
+
+            <HoInModal
+                open={inModalOpen}
+                onOpenChange={setInModalOpen}
             />
 
             <ConfirmDeleteModal

@@ -90,6 +90,15 @@ export const useDeleteUser = () => {
     });
 };
 
+export const useUpcomingBirthdays = (days = 3, enabled = true) => {
+    return useQuery({
+        queryKey: [...userKeys.all, "birthdays", days],
+        queryFn: () => usersService.getUpcomingBirthdays(days),
+        enabled,
+        staleTime: 5 * 60 * 1000, // 5 minutes
+    });
+};
+
 export const useGetTeamMembers = (teamId: number) => {
     return useQuery({
         queryKey: [...userKeys.lists(), "team", teamId, "members"],

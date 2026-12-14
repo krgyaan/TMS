@@ -6,6 +6,7 @@ import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/maste
 import { projectsMasterKeys } from "@/hooks/api/useProjects";
 import type { PaginatedResult } from "@/types/api.types";
 import type {
+    CreateHoInPayload,
     CreateHoItemPayload,
     HoItemListParams,
     HoItemRow,
@@ -94,6 +95,34 @@ export const useDeleteHoItem = () => {
         onError: error => {
             toast.error(handleQueryError(error));
         },
+    });
+};
+
+export const useRecordHoIn = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: CreateHoInPayload) => hoItemsService.recordIn(payload),
+        onSuccess: updated => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
+            toast.success("Stock IN recorded successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useHoItemDropdownOptions = (enabled: boolean) => {
+    return useQuery<HoItemRow[]>({
+        queryKey: [...hoItemsKeys.all, "dropdown-options"],
+        queryFn: async () => {
+            const res = await hoItemsService.getAll({ page: 1, limit: 200 });
+            return res.data;
+        },
+        enabled,
+        staleTime: 60_000,
     });
 };
 
