@@ -5,10 +5,10 @@ import { openwaConfig } from "../../config/openwa.config";
 import { OpenwaService } from "../../openwa/openwa.service";
 import { WhatsappJidResolver } from "../notifications/helpers/whatsapp-jid.resolver";
 import { PublicLinkService } from "../public-notifications/public-link.service";
-import { OperationNotificationService, WoBasicDetailsCreatedData, WoBasicDetailsRevisedData } from "./operation-notification.service";
+import { OperationNotificationSender, WoBasicDetailsCreatedData, WoBasicDetailsRevisedData } from "./operation-notification.service";
 
-describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsCreated", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -28,7 +28,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -44,7 +44,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the WO basic details message to the WORKORDER group with a short URL", async () => {
@@ -117,8 +117,8 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
     });
 });
 
-describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsUpdated", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -138,7 +138,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -154,7 +154,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the update message to the WORKORDER group with a short URL", async () => {
@@ -192,8 +192,8 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
     });
 });
 
-describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsRevised", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -215,7 +215,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -231,7 +231,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the revise message with revision number and notes", async () => {
@@ -266,8 +266,8 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
     });
 });
 
-describe("OperationNotificationService payment request notifications", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender payment request notifications", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let dryRun: boolean;
 
@@ -296,7 +296,7 @@ describe("OperationNotificationService payment request notifications", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: db },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -312,7 +312,7 @@ describe("OperationNotificationService payment request notifications", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends newly routed categories to the PAYMENTS group", async () => {
@@ -363,8 +363,8 @@ describe("OperationNotificationService payment request notifications", () => {
     });
 });
 
-describe("OperationNotificationService PO POVWO Group & TL Decision notifications", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender PO POVWO Group & TL Decision notifications", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let toJid: jest.Mock;
     let buildAppShortUrl: jest.Mock;
@@ -390,7 +390,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: db },
                 { provide: WhatsappJidResolver, useValue: { toJid } },
@@ -406,7 +406,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("notifyPoCreated routes only to GROUPS.POVWO with shortened PDF approval URL", async () => {

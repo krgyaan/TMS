@@ -99,7 +99,34 @@ import { ConfigService } from "@nestjs/config";
                 return new Queue("pdf-extraction-queue", { connection });
             },
         },
+        {
+            provide: "OPERATION_NOTIFICATION_QUEUE",
+            inject: ["REDIS_CONNECTION"],
+            useFactory: (connection: IORedis | null) => {
+                if (!connection) {
+                    return { add: () => Promise.resolve({}) } as unknown as Queue;
+                }
+                return new Queue("operation-notification-queue", {
+                    connection,
+                    defaultJobOptions: {
+                        attempts: 3,
+                        backoff: { type: "exponential", delay: 5000 },
+                        removeOnComplete: { count: 1000, age: 7 * 24 * 3600 },
+                        removeOnFail: { count: 5000, age: 30 * 24 * 3600 },
+                    },
+                });
+            },
+        },
     ],
-    exports: ["FOLLOWUP_QUEUE", "CHECKLIST_QUEUE", "VIDEO_PROCESSING_QUEUE", "GENERIC_QUEUE", "LEAD_FOLLOWUP_QUEUE", "PDF_EXTRACTION_QUEUE", "REDIS_CONNECTION"],
+    exports: [
+        "FOLLOWUP_QUEUE",
+        "CHECKLIST_QUEUE",
+        "VIDEO_PROCESSING_QUEUE",
+        "GENERIC_QUEUE",
+        "LEAD_FOLLOWUP_QUEUE",
+        "PDF_EXTRACTION_QUEUE",
+        "OPERATION_NOTIFICATION_QUEUE",
+        "REDIS_CONNECTION",
+    ],
 })
 export class QueueModule { }
