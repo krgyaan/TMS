@@ -3,16 +3,26 @@ import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanRead } from "@/modules/auth/decorators/permissions.decorator";
 import { InventoryItemsService } from "./inventory-items.service";
+import { ItemCatalogService } from "./item-catalog.service";
 
 @Controller("operations/item-master")
 @UseGuards(JwtAuthGuard, PermissionGuard)
 export class OperationsInventoryItemsController {
-    constructor(private readonly service: InventoryItemsService) {}
+    constructor(
+        private readonly service: InventoryItemsService,
+        private readonly catalogService: ItemCatalogService,
+    ) {}
 
     @Get()
     @CanRead("operations.item-master")
     list(@Query("search") search?: string, @Query("page") page?: string, @Query("limit") limit?: string, @Query("teamId") teamId?: string, @Query("itemGroup") itemGroup?: string, @Query("itemName") itemName?: string, @Query("unit") unit?: string, @Query("isActive") isActive?: string) {
         return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
+    }
+
+    @Get("catalog")
+    @CanRead("operations.item-master")
+    catalog() {
+        return this.catalogService.getCatalog();
     }
 
     @Get(":id")

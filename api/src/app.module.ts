@@ -111,12 +111,14 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { join } from "path";
 import { AllExceptionsFilter } from "./logger/all-exception.filter";
+import { ObserveModule, observeOptions } from "./observe";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
 import { TdsGstChecklistsModule } from "./modules/accounts/tds-gst-checklists/tds-gst-checklists.module";
 import { EmployeeOnboardingModule } from "./modules/hrms/employee-onboarding/employee-onboarding.module";
 import { OnboardingModule } from "./modules/hrms/onboarding/onboarding.module";
+import { RecruitmentModule } from "./modules/hrms/recruitment/recruitment.module";
 import { TrainingModule } from "./modules/hrms/training/training.module";
 import { CircularsModule } from "./modules/master/circulars/circulars.module";
 import { PaymentCategoriesModule } from "./modules/master/payment-categories/payment-categories.module";
@@ -126,6 +128,7 @@ import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
 import { PaymentRequestModule } from "./modules/operations/payment-requests/payment-request.module";
 import { ProjectDashboardModule } from "./modules/operations/projects/project-dashboard.module";
+import { ProjectRfqsModule } from "./modules/operations/project-rfqs/project-rfq.module";
 import { PurchaseInvoiceModule } from "./modules/operations/purchase-invoices/purchase-invoice.module";
 import { PurchaseOrderModule } from "./modules/operations/purchase-orders/purchase-order.module";
 import { InventoryModule } from "./modules/operations/inventory/inventory.module";
@@ -154,6 +157,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
 
 @Module({
     imports: [
+        ObserveModule.forRootAsync({ useFactory: observeOptions }),
         SentryModule.forRoot(),
         ServeStaticModule.forRoot({
             rootPath: join(process.cwd(), "uploads"),
@@ -264,6 +268,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         WoQueriesModule,
         KickOffMeetingModule,
         ProjectDashboardModule,
+        ProjectRfqsModule,
         FollowupSchedulerModule,
         LeadFollowupSchedulerModule,
         PqrModule,
@@ -296,6 +301,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         SchedulerModule,
         OnboardingModule,
         EmployeeOnboardingModule,
+        RecruitmentModule,
         ProfileModule,
         ClientDirectoryModule,
         OtherContactsModule,

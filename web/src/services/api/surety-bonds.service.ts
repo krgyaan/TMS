@@ -1,4 +1,5 @@
 import type {
+    SuretyBondActionFormData,
     SuretyBondDashboardCounts,
     SuretyBondDashboardFilters,
     SuretyBondDashboardRow,
@@ -17,6 +18,7 @@ class SuretyBondsService extends BaseApiService {
 
         if (params) {
             if (params.tab) search.set('tab', params.tab);
+            if (params.teamId) search.set('teamId', String(params.teamId));
             if (params.page) search.set('page', String(params.page));
             if (params.limit) search.set('limit', String(params.limit));
             if (params.sortBy) search.set('sortBy', params.sortBy);
@@ -30,17 +32,41 @@ class SuretyBondsService extends BaseApiService {
         );
     }
 
-    async getCounts(): Promise<SuretyBondDashboardCounts> {
-        return this.get<SuretyBondDashboardCounts>('/dashboard/counts');
+    async getCounts(teamId?: number): Promise<SuretyBondDashboardCounts> {
+        return this.get<SuretyBondDashboardCounts>(
+            teamId ? `/dashboard/counts?teamId=${teamId}` : '/dashboard/counts',
+        );
     }
 
     async getById(id: number): Promise<SuretyBondViewData> {
         return this.get<SuretyBondViewData>(`/requests/${id}`);
     }
 
-    async getExportData(params?: { tab?: string }): Promise<{ data: any[] }> {
+    async createOldEntry(payload: Record<string, any>): Promise<{ requestId: number; instrumentId: number }> {
+        return this.post<{ requestId: number; instrumentId: number }, Record<string, any>>('/old-entry', payload);
+    }
+
+    async getActionFormData(instrumentId: number): Promise<SuretyBondActionFormData> {
+        return this.get<SuretyBondActionFormData>(`/instruments/${instrumentId}/action-form`);
+    }
+
+    async submitAction(
+        instrumentId: number,
+        payload: {
+            decision: 'Accepted' | 'Rejected';
+            paymentDateTime?: string;
+            utr?: string;
+            remarks?: string;
+            reason?: string;
+        },
+    ): Promise<{ status: string }> {
+        return this.post<{ status: string }, typeof payload>(`/instruments/${instrumentId}/action`, payload);
+    }
+
+    async getExportData(params?: { tab?: string; teamId?: number }): Promise<{ data: any[] }> {
         const search = new URLSearchParams();
         if (params?.tab) search.set('tab', params.tab);
+        if (params?.teamId) search.set('teamId', String(params.teamId));
         const queryString = search.toString();
         return this.get(`/dashboard/export${queryString ? `?${queryString}` : ''}`);
     }

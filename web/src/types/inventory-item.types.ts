@@ -41,8 +41,8 @@ export interface InventoryItemsResponse {
     meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
-export type InventoryItemPayload = Omit<InventoryItem, "id" | "itemCode" | "deletedAt" | "createdAt" | "updatedAt" | "conversion" | "conversionUnit" | "conversionFactor" | "teamId" | "createdBy" | "updatedBy">
-    & { itemGroup?: string | null; conversionUnit?: string | null; conversionFactor?: string | null; createdBy?: never; updatedBy?: never };
+export type InventoryItemPayload = Omit<InventoryItem, "id" | "itemCode" | "deletedAt" | "createdAt" | "updatedAt" | "conversion" | "conversionUnit" | "conversionFactor" | "teamId" | "createdBy" | "updatedBy" | "makeBrand">
+    & { itemGroup?: string | null; makeBrand?: string | null; conversionUnit?: string | null; conversionFactor?: string | null; createdBy?: never; updatedBy?: never };
 
 /** Minimal item-master projection returned by the line-item picker lookup. */
 export interface InventoryItemLookup {
@@ -55,4 +55,55 @@ export interface InventoryItemLookup {
 
 export interface InventoryItemLookupResponse {
     data: InventoryItemLookup[];
+}
+
+export interface CatalogOption {
+    value: string;
+    codeToken?: string;
+    helper?: string;
+}
+
+export interface CatalogField {
+    key: string;
+    label: string;
+    kind: "select" | "number" | "text";
+    required?: boolean;
+    options?: CatalogOption[];
+    min?: number;
+    minExclusive?: boolean;
+    max?: number;
+    integer?: boolean;
+    suffix?: string;
+    showWhen?: { field: string; value: string };
+    listColumn?: "type";
+    hideWhen?: { field: string; value: string }[];
+    showWhenAll?: { field: string; value: string }[];
+    showWhenAny?: { field: string; value: string }[];
+}
+
+export interface CatalogItem {
+    name: string;
+    pending?: boolean;
+    hsnNotApplicable?: boolean;
+    fields: CatalogField[];
+    codeTemplate?: string;
+    defaultUnit?: string;
+    legacyTypes?: string[];
+    defaultHsn?: string;
+    defaultHsnByField?: Record<string, Record<string, string>>;
+    unitOptions?: readonly string[];
+    unitOptionsByField?: Record<string, Record<string, readonly string[]>>;
+    defaultUnitByField?: Record<string, Record<string, string>>;
+    conversionPairs?: { from: string; to: string }[];
+    conversionPairsByField?: Record<string, Record<string, { from: string; to: string }[]>>;
+}
+
+export interface CatalogCategory {
+    name: string;
+    items: CatalogItem[];
+}
+
+export interface ItemCatalogResponse {
+    categories: CatalogCategory[];
+    units: readonly string[];
 }

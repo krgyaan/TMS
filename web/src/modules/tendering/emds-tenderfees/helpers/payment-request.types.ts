@@ -243,3 +243,34 @@ export interface CreateMomRemarkDto {
     remark: string;
     instrumentId?: number | null;
 }
+
+export interface SuretyBondDocumentsData {
+    instrumentId: number;
+    requestId: number;
+    amount: number | null;
+    status: string;
+    action: number | null;
+    issueDate: string | null;
+    expiryDate: string | null;
+    applicationNo: string | null;
+    bondNo: string | null;
+    bondType: 'OFFLINE' | 'ONLINE' | null;
+    bondStartDate: string | null;
+    bondEndDate: string | null;
+    bondValidity: number | null;
+    indemnityAgreement: string[];
+    suretyAuthorizationLetter: string[];
+    suretyProposal: string[];
+    suretyBond: string[];
+}
+
+export interface UpdateSuretyBondDocumentsDto {
+    applicationNo: string;
+    bondNo: string;
+    bondStartDate: string;
+    bondEndDate: string;
+    indemnityAgreement?: string[];
+    suretyAuthorizationLetter?: string[];
+    suretyProposal?: string[];
+    suretyBond: string[];
+}

@@ -11,10 +11,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { AlertCircle, Calculator, Copy, Plus, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form";
-import { calculateTotals, formatCurrency, toPoUnit } from "../helpers/purchaseOrder.mapper";
+import { calculateTotals, toPoUnit } from "../helpers/purchaseOrder.mapper";
 import type { PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 import { ProductsCsvImportDialog } from "../../products-csv/ProductsCsvImportDialog";
 import { PO_PRODUCTS_CSV, isBlankProductRow, type ProductsCsvRow } from "../../products-csv/productsCsv";
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface ProductsFieldProps {
     control: Control<PurchaseOrderFormValues>;
@@ -225,13 +226,13 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                         </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                        {qty > 0 && rate > 0 ? formatCurrency(lineTotal) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums text-blue-600">
-                                        {qty > 0 && rate > 0 ? formatCurrency(gstAmount) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(gstAmount) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4">
-                                        {qty > 0 && rate > 0 ? formatCurrency(total) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(total) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -289,13 +290,13 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                 Subtotal
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums">
-                                {formatCurrency(calculations.subtotal)}
+                                {formatINR(calculations.subtotal)}
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums text-blue-600">
-                                {formatCurrency(calculations.totalGst)}
+                                {formatINR(calculations.totalGst)}
                             </TableCell>
                             <TableCell className="text-right font-bold tabular-nums">
-                                {formatCurrency(calculations.grandTotal)}
+                                {formatINR(calculations.grandTotal)}
                             </TableCell>
                             <TableCell></TableCell>
                         </TableRow>

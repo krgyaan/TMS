@@ -303,7 +303,7 @@ const suretyBondDetails = z.object({
     }),
     paymentLink: z.string().max(500, 'Payment Link is too long').nullable().optional(),
 
-    totalCharges: requiredAmount('Total Charges'),
+    totalCharges: requiredAmount('Net Premium Amount'),
     stampCharges: z.coerce.number().min(0, 'Stamp Charges cannot be negative').optional(),
     premiumCharges: z.coerce.number().min(0, 'Premium Charges cannot be negative').optional(),
     processingCharges: z.coerce.number().min(0, 'Processing Charges cannot be negative').optional(),
@@ -311,7 +311,10 @@ const suretyBondDetails = z.object({
     bondDate: nullableOptionalString,
     bondStartDate: nullableOptionalString,
     bondEndDate: nullableOptionalString,
-    bondValidity: requiredString('Bond Validity'),
+    bondValidity: z.coerce
+        .number({ message: 'Bond Validity is required' })
+        .int('Bond Validity must be a whole number of days')
+        .min(1, 'Bond Validity must be at least 1 day'),
 
     nbiDocument: z.array(z.string()).optional(),
     indemnityAgreement: z.array(z.string()).optional(),

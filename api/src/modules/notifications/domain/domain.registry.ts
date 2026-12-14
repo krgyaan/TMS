@@ -130,6 +130,8 @@ export class NotificationsDomainRegistry {
             operation: new UndecoratedDomainStrategy("operation"),
             amc: new UndecoratedDomainStrategy("amc"),
             crm: new UndecoratedDomainStrategy("crm"),
+            purchase_order: new UndecoratedDomainStrategy("purchase_order"),
+            vendor_work_order: new UndecoratedDomainStrategy("vendor_work_order"),
         };
     }
 

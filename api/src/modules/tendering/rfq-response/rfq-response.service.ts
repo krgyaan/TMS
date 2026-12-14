@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { eq, sql, desc, inArray } from "drizzle-orm";
+import { eq, sql, desc, inArray, isNotNull } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import {
@@ -89,6 +89,8 @@ export class RfqResponseService {
             .leftJoin(vendorOrganizations, eq(vendors.orgId, vendorOrganizations.id))
             .leftJoin(rfqs, eq(rfqResponses.rfqId, rfqs.id))
             .leftJoin(tenderInfos, eq(rfqs.tenderId, tenderInfos.id))
+            // Tendering responses list: project-scoped (Operations) RFQs are a separate flow.
+            .where(isNotNull(rfqs.tenderId))
             .orderBy(desc(rfqResponses.createdAt));
         return rows;
     }
@@ -99,8 +101,11 @@ export class RfqResponseService {
             throw new NotFoundException(`RFQ with ID ${rfqId} not found`);
         }
 
-        const tenderId = rfq.tenderId;
-        const allTenderResponses = await this.getAllRfqResponses(tenderId);
+        const allTenderResponses = rfq.tenderId
+            ? await this.getAllRfqResponses(rfq.tenderId)
+            : rfq.projectId
+              ? await this.getAllProjectRfqResponses(rfq.projectId)
+              : [];
 
         // Find organizations that have already responded
         const respondedOrgIds = new Set(allTenderResponses.map(r => r.organizationId));
@@ -192,6 +197,31 @@ export class RfqResponseService {
             .orderBy(desc(rfqResponses.createdAt));
  
         return rfqsData;
+    }
+
+    /**
+     * All responses across every RFQ batch sent for a project (Operations).
+     * Used to compute who still has to respond.
+     */
+    async getAllProjectRfqResponses(projectId: number) {
+        return this.db
+            .select({
+                id: rfqResponses.id,
+                rfqId: rfqResponses.rfqId,
+                vendorId: rfqResponses.vendorId,
+                organizationName: vendorOrganizations.name,
+                organizationId: vendorOrganizations.id,
+                vendorName: vendors.name,
+                receiptDatetime: rfqResponses.receiptDatetime,
+                responseStatus: rfqResponses.responseStatus,
+                remarks: rfqResponses.remarks,
+            })
+            .from(rfqResponses)
+            .leftJoin(vendors, eq(rfqResponses.vendorId, vendors.id))
+            .leftJoin(vendorOrganizations, eq(vendors.orgId, vendorOrganizations.id))
+            .leftJoin(rfqs, eq(rfqResponses.rfqId, rfqs.id))
+            .where(eq(rfqs.projectId, projectId))
+            .orderBy(desc(rfqResponses.createdAt));
     }
 
     async findById(responseId: number) {

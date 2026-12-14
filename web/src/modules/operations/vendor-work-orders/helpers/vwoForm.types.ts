@@ -55,10 +55,11 @@ export interface SetVwoApprovalDTO {
     tdsPercentage?: number;
     tdsSection?: string;
     remark?: string;
+    vendorAdditions?: { emails: string[]; numbers: string[] };
 }
 
 export interface CreateVendorWorkOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     woDate: string;

@@ -2,8 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Image as ImageIcon, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,6 +11,14 @@ import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useProjectImprests } from "@/hooks/api/useProjectDashboard";
 import { ProofViewer } from "../components/ProofViewer";
+import { isBlockingOverviewError } from "../helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "../workspace/WorkspaceSectionState";
 
 interface EmployeeImprestsSectionProps {
     projectId: number | null;
@@ -32,7 +39,7 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
         remark?: string;
     } | null>(null);
 
-    const { data, isLoading } = useProjectImprests(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectImprests(projectId!);
     const imprests = data?.imprests ?? [];
     const imprestSum = data?.imprestSum ?? 0;
 
@@ -183,82 +190,106 @@ export const EmployeeImprestsSection: React.FC<EmployeeImprestsSectionProps> = (
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={5} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-56 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Employee Imprests"
+                description="Employee imprests recorded for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <>
             <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                    <div className="flex items-center gap-4">
-                        <div>
-                            <CardTitle className="text-base font-semibold">
-                                Employee Imprests
-                            </CardTitle>
-                            <CardDescription>
-                                {imprests.length} record{imprests.length !== 1 ? 's' : ''} found
-                            </CardDescription>
-                        </div>
-                        {imprests.length > 0 && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20">
-                                <span className="text-xs text-muted-foreground">Total:</span>
-                                <span className="text-sm font-bold tabular-nums text-primary">
-                                    {formatINR(Number(imprestSum || 0))}
-                                </span>
-                            </div>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search imprests..."
-                                value={imprestSearch}
-                                onChange={(e) => {
-                                    const value = e.target.value;
-                                    setImprestSearch(value);
-                                    imprestGridApi?.setGridOption("quickFilterText", value);
-                                }}
-                                className="pl-9 w-64 h-9"
-                            />
-                            {imprestSearch && (
-                                <button
-                                    onClick={() => {
-                                        setImprestSearch("");
-                                        imprestGridApi?.setGridOption("quickFilterText", "");
-                                    }}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                    <DataTable
-                        data={imprests}
-                        columnDefs={imprestColumns}
-                        onGridReady={(params) => {
-                            setImprestGridApi(params.api);
-                            params.api.setGridOption("quickFilterText", imprestSearch);
-                        }}
-                        gridOptions={{
-                            pagination: true,
-                            paginationPageSize: 20,
-                            domLayout: 'autoHeight',
-                        }}
+                <CardHeader className="pb-4">
+                    <WorkspaceSectionHeader
+                        title="Employee Imprests"
+                        description={`${imprests.length} record${imprests.length !== 1 ? "s" : ""} found`}
+                        actions={
+                            <>
+                                {imprests.length > 0 && (
+                                    <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5">
+                                        <span className="text-xs text-muted-foreground">
+                                            Total:
+                                        </span>
+                                        <span className="text-sm font-bold tabular-nums text-primary">
+                                            {formatINR(
+                                                Number(imprestSum || 0),
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <Input
+                                        placeholder="Search imprests..."
+                                        value={imprestSearch}
+                                        onChange={e => {
+                                            const value = e.target.value;
+                                            setImprestSearch(value);
+                                            imprestGridApi?.setGridOption(
+                                                "quickFilterText",
+                                                value,
+                                            );
+                                        }}
+                                        className="h-9 w-64 pl-9"
+                                    />
+                                    {imprestSearch && (
+                                        <button
+                                            type="button"
+                                            aria-label="Clear imprest search"
+                                            onClick={() => {
+                                                setImprestSearch("");
+                                                imprestGridApi?.setGridOption(
+                                                    "quickFilterText",
+                                                    "",
+                                                );
+                                            }}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </button>
+                                    )}
+                                </div>
+                            </>
+                        }
                     />
+                </CardHeader>
+                <CardContent className="space-y-4 pt-0">
+                    {isError && (
+                        <WorkspaceStaleAlert
+                            onRetry={() => void refetch()}
+                        />
+                    )}
+                    {imprests.length > 0 ? (
+                        <DataTable
+                            data={imprests}
+                            columnDefs={imprestColumns}
+                            onGridReady={params => {
+                                setImprestGridApi(params.api);
+                                params.api.setGridOption(
+                                    "quickFilterText",
+                                    imprestSearch,
+                                );
+                            }}
+                            gridOptions={{
+                                pagination: true,
+                                paginationPageSize: 20,
+                                domLayout: "autoHeight",
+                            }}
+                        />
+                    ) : (
+                        <WorkspaceSectionEmpty
+                            title="No employee imprests"
+                            description="No employee imprests have been recorded for this project."
+                        />
+                    )}
                 </CardContent>
             </Card>
 

@@ -18,6 +18,13 @@ export const useInventoryItems = (team: ItemMasterTeam, filters: InventoryItemFi
 export const useInventoryItem = (team: ItemMasterTeam, id: number) =>
     useQuery({ queryKey: [...inventoryItemsKey, "detail", team, id], queryFn: () => serviceFor(team).getById(id), enabled: !!id });
 
+export const useItemCatalog = (team: ItemMasterTeam = "master") =>
+    useQuery({
+        queryKey: [...inventoryItemsKey, "catalog", team],
+        queryFn: () => serviceFor(team).getCatalog(),
+        staleTime: 60_000,
+    });
+
 /**
  * Line-item picker feed (WO BOQ, RFQ, PO). Read-only and limited to
  * id/itemCode/itemName/unit/hsnCode, so it does not require item-master

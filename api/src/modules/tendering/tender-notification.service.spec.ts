@@ -94,12 +94,12 @@ describe("TenderNotificationService.notifyTenderAllocated", () => {
         expect(sendText).not.toHaveBeenCalled();
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyTenderAllocated(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(2);
     });
 
     it("sends without mentions when the member has no mobile number", async () => {

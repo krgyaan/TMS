@@ -9,6 +9,19 @@ import type { SuretyBondViewData } from '../helpers/suretyBond.types';
 
 type SuretyBondViewDataLike = Partial<SuretyBondViewData>;
 
+const STATUS_LABELS: Record<string, string> = {
+    PENDING: 'Pending',
+    ACCOUNTS_FORM_ACCEPTED: 'Accepted',
+    ACCOUNTS_FORM_REJECTED: 'Rejected',
+    BOND_CREATED: 'Bond Created',
+    CANCELLED: 'Cancelled',
+};
+
+const formatStatus = (status: string | null | undefined): string => {
+    if (!status) return '—';
+    return STATUS_LABELS[status] ?? status.replaceAll('_', ' ');
+};
+
 const DOCUMENT_FIELDS: Array<[keyof SuretyBondViewData, string]> = [
     ['nbiDocument', 'NBI Document'],
     ['indemnityAgreement', 'Indemnity Agreement'],
@@ -147,7 +160,7 @@ export function SuretyBondView({ data, className = '' }: SuretyBondViewProps) {
                             label1="Amount"
                             value1={<span className="font-semibold">{formatMoney(data.amount)}</span>}
                             label2="Status"
-                            value2={<Badge variant="outline">{data.status || '—'}</Badge>}
+                            value2={<Badge variant="outline">{formatStatus(data.status)}</Badge>}
                         />
                         <DataRow
                             label1="Bond Type"
@@ -204,13 +217,31 @@ export function SuretyBondView({ data, className = '' }: SuretyBondViewProps) {
                             value2={data.bondEndDate ? formatDate(data.bondEndDate) : '—'}
                         />
                         <DataRow
-                            label1="Bond Validity"
-                            value1={data.bondValidity ? formatDate(data.bondValidity) : '—'}
+                            label1="Bond Validity (Days)"
+                            value1={data.bondValidity != null ? `${data.bondValidity} days` : '—'}
                         />
+
+                        {(data.utr || data.paymentDateTime || data.processedByName) && (
+                            <>
+                                <SectionHeader title="Accounts Action" icon={Receipt} />
+                                <DataRow
+                                    label1="Payment Date & Time"
+                                    value1={data.paymentDateTime ? formatDateTime(data.paymentDateTime) : '—'}
+                                    label2="UTR"
+                                    value2={data.utr || '—'}
+                                />
+                                <DataRow
+                                    label1="Processed By"
+                                    value1={data.processedByName || '—'}
+                                    label2="Processed At"
+                                    value2={data.processedAt ? formatDateTime(data.processedAt) : '—'}
+                                />
+                            </>
+                        )}
 
                         <SectionHeader title="Charges" icon={Receipt} />
                         <DataRow
-                            label1="Total Charges"
+                            label1="Net Premium Amount"
                             value1={formatMoney(data.totalCharges)}
                             label2="Stamp Charges"
                             value2={formatMoney(data.stampCharges)}
