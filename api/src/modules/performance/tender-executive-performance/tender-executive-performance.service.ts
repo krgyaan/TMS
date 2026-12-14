@@ -2237,7 +2237,6 @@ export class TenderExecutiveService {
             emd_state AS "emdState"
         FROM emd
         WHERE paid_at < '${from}'
-        AND (NOT has_return OR returned_at > '${to}')
         `);
 
         const paidDuring = await exec(`${emdCte}
