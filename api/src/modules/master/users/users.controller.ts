@@ -82,12 +82,7 @@ export class UsersController {
     }
 
     @Get("birthdays")
-    async getUpcomingBirthdays(@CurrentUser() currentUser: ValidatedUser, @Query("days") days?: string) {
-        // Restricted to Super Users for now.
-        if (currentUser.role !== RoleName.SUPER_USER) {
-            throw new ForbiddenException("Birthdays are restricted to Super Users");
-        }
-
+    async getUpcomingBirthdays(@Query("days") days?: string) {
         const parsedDays = days === undefined ? 3 : Number(days);
         const withinDays = Number.isFinite(parsedDays)
             ? Math.min(Math.max(Math.trunc(parsedDays), 0), 365)
