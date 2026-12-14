@@ -38,3 +38,12 @@ export interface CreateHoItemPayload {
 }
 
 export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;
+
+export interface CreateHoInPayload {
+    hoItemId: number;
+    qty: number;
+    amount: number;
+    make?: string | null;
+    model?: string | null;
+    proof?: string | null;
+}
