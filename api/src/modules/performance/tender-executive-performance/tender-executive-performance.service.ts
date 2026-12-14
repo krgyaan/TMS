@@ -1427,7 +1427,16 @@ export class TenderExecutiveService {
         ${baseSelect}
         WHERE ${baseWhere()}
         AND ti.created_at < ${fromTz}
-        AND ti.status = 1
+        AND NOT EXISTS (
+            SELECT 1
+            FROM tender_information tin
+            WHERE tin.tender_id = ti.id
+            AND tin.created_at < ${fromLocal}
+        )
+        AND (
+            ti.updated_at >= ${fromTz}
+            OR ti.status IN (0, 1)
+        )
         `);
 
         const assignedDuringTotal = await exec(`
