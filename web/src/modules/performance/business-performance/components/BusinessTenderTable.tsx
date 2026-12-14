@@ -1,38 +1,53 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 /* UI Components */
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import DataTable from "@/components/ui/data-table";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 
 /* Icons */
-import { ChevronDown, Eye } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import { paths } from "@/app/routes/paths";
-import { useBusinessPerformance } from "@/hooks/api/useBusinessPerformance";
 import { formatINR } from "@/hooks/useINRFormatter";
 import type { BusinessPerformanceParams, BusinessTenderListItem } from "../helpers/business-performance.types";
 
-import type { ColDef } from "ag-grid-community";
+import type { ColDef, GridApi, GridReadyEvent } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { TenderNameCell } from "@/components/data-grid/renderers/TenderNameCell";
 
-interface BusinessCategoryTableProps {
+interface BusinessTenderTableProps {
     params: BusinessPerformanceParams | null;
-    categoryKey: string;
+    tab: string;
     title: string;
     description: string;
+    data: { tenderList?: BusinessTenderListItem[] } | undefined;
+    isLoading: boolean;
 }
 
-export default function BusinessCategoryTable({ params, categoryKey, title, description }: BusinessCategoryTableProps) {
+export default function BusinessTenderTable({ params, tab, title, description, data, isLoading }: BusinessTenderTableProps) {
     const navigate = useNavigate();
-    const { data, isLoading } = useBusinessPerformance(params);
-    const [isOpen, setIsOpen] = useState(true);
 
-    const tenders = useMemo(() => (data?.tenderList ?? []).filter(t => t.category.includes(categoryKey)), [data, categoryKey]);
+    const [gridApi, setGridApi] = useState<GridApi<BusinessTenderListItem> | null>(null);
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebouncedSearch(search, 300);
+
+    const onGridReady = useCallback((event: GridReadyEvent<BusinessTenderListItem>) => {
+        setGridApi(event.api);
+    }, []);
+
+    useEffect(() => {
+        gridApi?.setGridOption("quickFilterText", debouncedSearch || undefined);
+    }, [gridApi, debouncedSearch]);
+
+    const rows = useMemo<BusinessTenderListItem[]>(() => {
+        if (!data?.tenderList) return [];
+        return data.tenderList.filter(t => t.category.includes(tab));
+    }, [data, tab]);
 
     const actions = useMemo<ActionItem<BusinessTenderListItem>[]>(
         () => [{ label: "View", icon: <Eye className="h-4 w-4" />, onClick: row => navigate(paths.tendering.tenderView(row.id)) }],
@@ -52,6 +67,7 @@ export default function BusinessCategoryTable({ params, categoryKey, title, desc
                 flex: 1,
                 minWidth: 220,
                 cellRenderer: TenderNameCell,
+                getQuickFilterText: p => `${p.data?.tenderNo ?? ""} ${p.data?.tenderName ?? ""}`,
             },
             {
                 field: "gstValues",
@@ -85,41 +101,47 @@ export default function BusinessCategoryTable({ params, categoryKey, title, desc
 
     if (isLoading) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-52" />
-                    <Skeleton className="h-4 w-80" />
-                </CardHeader>
-                <CardContent>
+            <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                    <div>
+                        <Skeleton className="h-6 w-52" />
+                        <Skeleton className="h-4 w-80 mt-1" />
+                    </div>
+                    <Skeleton className="h-9 w-56" />
+                </div>
+                <div className="border-t pt-6">
                     <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+                </div>
+            </div>
         );
     }
 
     return (
-        <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-            <Card>
-                <CardHeader className="pb-4">
-                    <CollapsibleTrigger asChild>
-                        <div className="flex cursor-pointer items-center justify-between gap-2 transition-opacity hover:opacity-80">
-                            <div>
-                                <CardTitle className="text-base font-semibold">{title}</CardTitle>
-                                <CardDescription>{description}</CardDescription>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Badge variant="secondary">{tenders.length}</Badge>
-                                <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
-                            </div>
-                        </div>
-                    </CollapsibleTrigger>
-                </CardHeader>
-                <CollapsibleContent>
-                    <CardContent className="pt-0">
-                        <DataTable data={tenders} columnDefs={columnDefs} gridOptions={{ domLayout: "autoHeight" }} />
-                    </CardContent>
-                </CollapsibleContent>
-            </Card>
-        </Collapsible>
+        <div className="space-y-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                    <h3 className="text-base font-semibold leading-none">{title}</h3>
+                    <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
+                </div>
+                <div className="relative">
+                    <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="text"
+                        placeholder="Search tenders..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        className="pl-8 w-56"
+                        aria-label="Search tenders"
+                    />
+                </div>
+            </div>
+            <div className="border-t pt-6">
+                {rows.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-muted-foreground">No tenders found for this category.</div>
+                ) : (
+                    <DataTable data={rows} columnDefs={columnDefs} gridOptions={{ domLayout: "autoHeight" }} onGridReady={onGridReady} />
+                )}
+            </div>
+        </div>
     );
 }
