@@ -1453,11 +1453,20 @@ export class OnboardingService {
 
       if (!latestProfile) throw new NotFoundException('Profile record not found');
 
+      // A profile may be HR-approved before the employee ever submitted it (e.g. a
+      // signup request whose data HR reviewed directly). Promote an unsubmitted
+      // profile to 'submitted' so downstream progress/completion logic treats it
+      // as submitted + approved instead of being stuck as 'pending'.
+      const nextEmployeeStatus =
+        !latestProfile.status || latestProfile.status === 'pending'
+          ? 'submitted'
+          : latestProfile.status;
+
       await tx.update(onboardingProfiles).set({
         hrStatus,
         hrRemark,
         hrCompleted: hrStatus === 'approved',
-        status: hrStatus === 'pending' ? 'submitted' : latestProfile.status,
+        status: nextEmployeeStatus,
         updatedAt: new Date(),
       }).where(eq(onboardingProfiles.id, latestProfile.id));
 

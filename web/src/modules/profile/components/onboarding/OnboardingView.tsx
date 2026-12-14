@@ -302,9 +302,16 @@ export function OnboardingView() {
 
     // ── View state ─────────────────────────────────────────────────────────
     const viewState = useMemo(() => {
-        if (data?.profileStatus === 'pending') return "welcome";
+        if (data?.profileStatus === 'pending' && onboardingStatus?.profileHrStatus !== 'approved') return "welcome";
         // Show welcome state if profile hasn't been submitted yet
-        if (onboardingStatus?.profileStatus === "pending" && !employeeCompleted) return "welcome";
+        // Even if the employee never submitted, an HR-approved profile means
+        // onboarding is underway — don't hide the remaining stages behind the
+        // welcome screen.
+        if (
+            onboardingStatus?.profileStatus === "pending" &&
+            !employeeCompleted &&
+            onboardingStatus?.profileHrStatus !== "approved"
+        ) return "welcome";
         if (employeeCompleted) return "submitted";
         return "in_progress";
     }, [onboardingStatus, employeeCompleted, data?.profileStatus]);

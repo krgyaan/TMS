@@ -501,7 +501,15 @@ export class EmployeeOnboardingService {
     const obReq = activeReqs[0];
     const obProfile = obProfileRow?.profile;
 
-    const profileStatus = obProfile?.status === 'submitted' || obProfile?.status === 'resubmitted' ? obProfile.status : 'pending';
+    // Treat an HR-approved profile as submitted even if the employee never
+    // submitted it, so the wizard unlocks the remaining stages instead of
+    // falling back to the welcome screen.
+    const profileStatus =
+      obProfile?.status === 'submitted' || obProfile?.status === 'resubmitted'
+        ? obProfile.status
+        : obProfile?.hrStatus === 'approved'
+          ? 'submitted'
+          : 'pending';
     const profileHrStatus = (obProfile?.hrStatus as any) || 'pending';
 
     const bankStatus = bankAccounts.length > 0 ? (bankAccounts.some(b => b.status === 'resubmitted') ? 'resubmitted' : 'submitted') : 'pending';
