@@ -11,15 +11,15 @@ import { createActionColumnRenderer } from "@/components/data-grid/renderers/Act
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import type { ColDef } from "ag-grid-community";
 import { useAuth } from "@/contexts/AuthContext";
-import { useDeleteInventoryItem, useInventoryItems, useUpdateInventoryItem, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
-import type { InventoryItem } from "@/types/inventory-item.types";
+import { useDeleteInventoryItem, useInventoryItems, useItemCatalog, useUpdateInventoryItem, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
+import type { CatalogCategory, InventoryItem } from "@/types/inventory-item.types";
 import { formatKeySpecification, itemMasterColumnsForViewport, keySpecificationAttributes } from "./helpers/inventoryItem.display";
-import { getItemMainCategory } from "./helpers/inventoryItem.catalog";
+import { ITEM_CATALOG, getItemMainCategory } from "./helpers/inventoryItem.catalog";
 import { toast } from "sonner";
 import { paths } from "@/app/routes/paths";
 
-function KeySpecificationChips({ item, compact = false }: { item: InventoryItem; compact?: boolean }) {
-    const attributes = keySpecificationAttributes(item.category, item.itemName, item.specifications || {}, item.itemType);
+function KeySpecificationChips({ item, catalog, compact = false }: { item: InventoryItem; catalog?: CatalogCategory[]; compact?: boolean }) {
+    const attributes = keySpecificationAttributes(item.category, item.itemName, item.specifications || {}, item.itemType, catalog);
     const tooltip = attributes.map(attribute => `${attribute.label}: ${attribute.value}`).join("\n");
     if (!attributes.length) return <span>—</span>;
     const displayed = compact ? attributes : attributes.slice(0, 6);
@@ -53,6 +53,8 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         search, page: pagination.pageIndex + 1, limit: pagination.pageSize,
     }), [search, pagination]);
     const { data, isLoading, isFetching, error, refetch } = useInventoryItems(team, queryFilters);
+    const catalogQuery = useItemCatalog(team);
+    const catalog = catalogQuery.data?.categories ?? ITEM_CATALOG;
     const deleteItem = useDeleteInventoryItem();
     const updateItem = useUpdateInventoryItem();
 
@@ -80,12 +82,12 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         { field: "itemCode", headerName: "Item Code", width: 140, minWidth: 120, maxWidth: 170, tooltipField: "itemCode", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string; data?: InventoryItem }) => <div className={`w-full whitespace-normal [overflow-wrap:anywhere] py-1.5 text-[12.5px] font-semibold leading-4 tracking-tight ${p.data?.isActive === false ? "text-muted-foreground" : "text-slate-950 dark:text-slate-50"}`}>{p.value}</div> },
         { field: "itemName", headerName: "Item Name", flex: 0.9, minWidth: 125, maxWidth: 195, tooltipField: "itemName", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 font-medium leading-4">{p.value}</div> },
         ...(visibility.category ? [{ headerName: "Category", field: "category", flex: 0.75, minWidth: 110, maxWidth: 160, valueGetter: (p: { data?: InventoryItem }) => p.data ? p.data.category || "Legacy" : "", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
-        { headerName: "Key Specification", flex: 4.8, minWidth: 340, valueGetter: (p: { data?: InventoryItem }) => formatKeySpecification(p.data?.category, p.data?.itemName || "", p.data?.specifications || {}, p.data?.itemType), tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { data?: InventoryItem }) => p.data ? <KeySpecificationChips item={p.data} /> : <span>—</span> },
+        { headerName: "Key Specification", flex: 4.8, minWidth: 340, valueGetter: (p: { data?: InventoryItem }) => formatKeySpecification(p.data?.category, p.data?.itemName || "", p.data?.specifications || {}, p.data?.itemType, catalog), tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { data?: InventoryItem }) => p.data ? <KeySpecificationChips item={p.data} catalog={catalog} /> : <span>—</span> },
         ...(visibility.unit ? [{ field: "unit", headerName: "Unit", width: 56, minWidth: 50, maxWidth: 64, tooltipField: "unit", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
         { field: "hsnCode", headerName: "HSN Code", width: 74, minWidth: 66, maxWidth: 82, valueGetter: (p: { data?: InventoryItem }) => p.data?.hsnCode || "—", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> },
         ...(visibility.createdBy ? [{ headerName: "Created By", field: "createdByName", width: 120, minWidth: 105, maxWidth: 145, valueGetter: (p: { data?: InventoryItem }) => p.data?.createdByName || "—", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
         { headerName: "Actions", filter: false, sortable: false, width: 68, minWidth: 68, maxWidth: 72, headerComponent: () => <div className="w-full text-center">Actions</div>, cellRenderer: createActionColumnRenderer(actions), cellStyle: { display: "flex", alignItems: "center", justifyContent: "center" } as ColDef<InventoryItem>["cellStyle"] },
-    ], [visibility.category, visibility.unit, visibility.createdBy, actions]);
+    ], [visibility.category, visibility.unit, visibility.createdBy, actions, catalog]);
 
     const setSearchValue = (value: string) => {
         setSearchInput(value);
@@ -133,8 +135,8 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
                         <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                             <div><span className="text-muted-foreground">Item Code</span><div className={`break-words [overflow-wrap:anywhere] text-[15px] font-semibold tracking-tight ${item.isActive ? "text-slate-950 dark:text-slate-50" : "text-muted-foreground"}`}>{item.itemCode}</div></div>
                             <div><span className="text-muted-foreground">Item Name</span><div className="break-words font-medium">{item.itemName}</div></div>
-                            <div><span className="text-muted-foreground">Category</span><div className="break-words">{getItemMainCategory(item.itemName, item.category)}</div></div>
-                            <div className="col-span-2"><span className="text-muted-foreground">Key Specification</span><KeySpecificationChips item={item} compact /></div>
+                            <div><span className="text-muted-foreground">Category</span><div className="break-words">{getItemMainCategory(item.itemName, item.category, catalog)}</div></div>
+                            <div className="col-span-2"><span className="text-muted-foreground">Key Specification</span><KeySpecificationChips item={item} catalog={catalog} compact /></div>
                             <div><span className="text-muted-foreground">HSN Code</span><div className="break-words">{item.hsnCode || "—"}</div></div>
                             <div><span className="text-muted-foreground">Created By</span><div className="break-words">{item.createdByName || "—"}</div></div>
                         </div>

@@ -12,6 +12,13 @@ import { Form } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { VendorCopyPreview } from "@/modules/operations/vendor-dispatch/components/VendorCopyPreview";
+
+function parsePercentage(rateValue: string): number {
+    if (rateValue === "NA") return 0;
+    const parts = rateValue.split("_");
+    return Number(parts.at(-1)) || 0;
+}
 import { TDS_SECTIONS, findSectionEntry } from "@/modules/operations/helpers/tds-sections";
 
 interface SetTdsDialogProps {
@@ -138,6 +145,8 @@ export const SetTdsDialog: React.FC<SetTdsDialogProps> = ({ po, open, onClose })
                                 </div>
                             </>
                         )}
+
+                        {!isReject && <VendorCopyPreview docType="po" id={po.id} />}
 
                         <div>
                             <Label htmlFor="remark">Remark (optional)</Label>

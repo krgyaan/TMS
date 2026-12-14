@@ -31,6 +31,15 @@ export class WhatsappJidResolver {
     }
 
     /**
+     * Resolve a raw phone number (e.g. a vendor contact) to a WhatsApp JID.
+     * Returns null when the number is not a usable phone number.
+     */
+    fromPhone(phone: string): string | null {
+        const normalized = this.normalizePhone(phone);
+        return /^\d{11,15}$/.test(normalized) ? `${normalized}@c.us` : null;
+    }
+
+    /**
      * Resolve a user id to a WhatsApp JID (`<phone>@c.us`).
      * Returns null when the user has no mobile number.
      */

@@ -10,14 +10,16 @@ import { tenderInfos } from "@/db/schemas/tendering/tenders.schema";
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
-import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
 import { getApprovedProcurementBreakdown } from "./helpers/approved-procurement";
+import { getInvoiceReceivedBreakdown } from "./helpers/invoice-received";
 import { getPaymentDoneBreakdown } from "./helpers/payment-done";
-import { canAccessProjectTeam, isPrivilegedProjectViewer } from "./helpers/project-access";
+import { getPlannedGp } from "./helpers/planned-gp";
+import { ProjectAccessService } from "./project-access.service";
 
 export interface ProjectListFilters {
     page?: number;
@@ -49,10 +51,12 @@ export class ProjectDashboardService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
 
         @Inject(WINSTON_MODULE_PROVIDER)
-        private readonly logger: Logger
+        private readonly logger: Logger,
+
+        private readonly projectAccess: ProjectAccessService
     ) {}
 
-    async getOverview(projectId: number, user: ValidatedUser) {
+    async getOverview(projectId: number, user: ValidatedUser, requestedTeamId?: number) {
         const [project] = await this.db
             .select({
                 id: projects.id,
@@ -71,7 +75,7 @@ export class ProjectDashboardService {
 
         // Authorization must run before any tender, budget or procurement data
         // is read for this project.
-        await this.assertProjectAccess(project.teamName, user);
+        await this.projectAccess.assertProjectAccess(project, user, requestedTeamId);
 
         const [tender] = project.tenderId
             ? await this.db.select({ id: tenderInfos.id, tenderNumber: tenderInfos.tenderNo }).from(tenderInfos).where(eq(tenderInfos.id, project.tenderId))
@@ -92,38 +96,38 @@ export class ProjectDashboardService {
                       budgetBuybackSale: woBasicDetails.budgetBuybackSale,
                       budgetGemCharges: woBasicDetails.budgetGemCharges,
                       orderNature: woBasicDetails.orderNature,
+                      tenderId: woBasicDetails.tenderId,
+                      grossMargin: woBasicDetails.grossMargin,
+                      receiptPreGst: woBasicDetails.receiptPreGst,
                   })
                   .from(woBasicDetails)
                   .where(eq(woBasicDetails.id, project.woBasicDetailId))
                   .limit(1)
             : tender
-            ? await this.db
-                  .select({
-                      id: woBasicDetails.id,
-                      woValuePreGst: woBasicDetails.woValuePreGst,
-                      woValueGstAmt: woBasicDetails.woValueGstAmt,
-                      budget: woBasicDetails.budgetPreGst,
-                      budgetSupply: woBasicDetails.budgetSupply,
-                      budgetService: woBasicDetails.budgetService,
-                      budgetFreight: woBasicDetails.budgetFreight,
-                      budgetAdmin: woBasicDetails.budgetAdmin,
-                      budgetBuybackSale: woBasicDetails.budgetBuybackSale,
-                      budgetGemCharges: woBasicDetails.budgetGemCharges,
-                      orderNature: woBasicDetails.orderNature,
-                  })
-                  .from(woBasicDetails)
-                  .where(eq(woBasicDetails.tenderId, tender.id))
-            : [];
+              ? await this.db
+                    .select({
+                        id: woBasicDetails.id,
+                        woValuePreGst: woBasicDetails.woValuePreGst,
+                        woValueGstAmt: woBasicDetails.woValueGstAmt,
+                        budget: woBasicDetails.budgetPreGst,
+                        budgetSupply: woBasicDetails.budgetSupply,
+                        budgetService: woBasicDetails.budgetService,
+                        budgetFreight: woBasicDetails.budgetFreight,
+                        budgetAdmin: woBasicDetails.budgetAdmin,
+                        budgetBuybackSale: woBasicDetails.budgetBuybackSale,
+                        budgetGemCharges: woBasicDetails.budgetGemCharges,
+                        orderNature: woBasicDetails.orderNature,
+                        tenderId: woBasicDetails.tenderId,
+                        grossMargin: woBasicDetails.grossMargin,
+                        receiptPreGst: woBasicDetails.receiptPreGst,
+                    })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, tender.id))
+              : [];
 
         // Disable WC policy (insurance required) if order_nature is 'supply' in wo_basic_details
-        const insuranceRequired =
-            basicDetail?.orderNature === 'supply'
-                ? false
-                : project.insuranceRequired;
-        const insuranceRequiredRemark =
-            basicDetail?.orderNature === 'supply'
-                ? 'Supply only selected in Basic Details'
-                : project.insuranceRequiredRemark;
+        const insuranceRequired = basicDetail?.orderNature === "supply" ? false : project.insuranceRequired;
+        const insuranceRequiredRemark = basicDetail?.orderNature === "supply" ? "Supply only selected in Basic Details" : project.insuranceRequiredRemark;
 
         const [woDetail] = basicDetail
             ? await this.db
@@ -152,7 +156,7 @@ export class ProjectDashboardService {
             SELECT
                 COALESCE((SELECT SUM(ei.amount::numeric)
                           FROM employee_imprests ei
-                          WHERE ei.approval_status = 1 AND ei.project_name = ${project.projectName}), 0) AS expenses_done,
+                          WHERE ei.approval_status = 1 AND ei.project_id = ${projectId}), 0) AS expenses_done,
                 COALESCE((SELECT SUM(pop.total_amount::numeric)
                           FROM purchase_order_products pop
                           JOIN purchase_orders po ON po.id = pop.purchase_order_id
@@ -172,7 +176,23 @@ export class ProjectDashboardService {
         `);
         const { expenses_done, po_raised, wo_raised } = rows?.[0] ?? {};
 
-        const [approvedProcurement, paymentDone] = await Promise.all([getApprovedProcurementBreakdown(this.db, projectId), getPaymentDoneBreakdown(this.db, projectId)]);
+        const [approvedProcurement, paymentDone, invoiceReceived, plannedGp] = await Promise.all([
+            getApprovedProcurementBreakdown(this.db, projectId),
+            getPaymentDoneBreakdown(this.db, projectId),
+            getInvoiceReceivedBreakdown(this.db, projectId),
+            getPlannedGp(this.db, {
+                projectTenderId: project.tenderId ?? null,
+                projectWoBasicDetailId: project.woBasicDetailId ?? null,
+                basicDetail: basicDetail
+                    ? {
+                          id: basicDetail.id,
+                          tenderId: basicDetail.tenderId ?? null,
+                          grossMargin: basicDetail.grossMargin ?? null,
+                          receiptPreGst: basicDetail.receiptPreGst ?? null,
+                      }
+                    : null,
+            }),
+        ]);
 
         return {
             project: {
@@ -193,28 +213,17 @@ export class ProjectDashboardService {
             },
             woDetail: woDetail ?? undefined,
             tenderInfoSheet: tenderInfo ?? undefined,
-            financials: { approvedProcurement, paymentDone },
+            financials: { approvedProcurement, paymentDone, invoiceReceived, plannedGp },
         };
     }
 
-    private async assertProjectAccess(projectTeamName: string | null, user: ValidatedUser): Promise<void> {
-        if (isPrivilegedProjectViewer(user)) return;
+    async getWorkOrders(projectId: number, user: ValidatedUser) {
+        // Authorization must run before any procurement data is read.
+        const [project] = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
+        if (!project) throw new NotFoundException("Project not found");
 
-        const userTeamName = await this.resolveTeamName(user.teamId);
-        if (canAccessProjectTeam(projectTeamName, userTeamName)) return;
+        await this.projectAccess.assertProjectAccess(project, user);
 
-        throw new ForbiddenException("You do not have access to this project");
-    }
-
-    private async resolveTeamName(teamId: number | null | undefined): Promise<string | null> {
-        if (!teamId) return null;
-
-        const [team] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
-
-        return team?.name ?? null;
-    }
-
-    async getWorkOrders(projectId: number) {
         const workOrders = await this.db
             .select({
                 id: purchaseOrders.id,
@@ -228,71 +237,63 @@ export class ProjectDashboardService {
         return { woBasicDetail: workOrders };
     }
 
-    async getImprests(projectId: number) {
-        const [project] = await this.db.select({ projectName: projects.projectName }).from(projects).where(eq(projects.id, projectId));
+    async getImprests(projectId: number, user: ValidatedUser) {
+        const [project] = await this.db.select({ id: projects.id, teamName: projects.teamName }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        const imprests = project.projectName
-            ? await this.db
-                  .select({
-                      userName: users.name,
-                      partyName: employeeImprests.partyName,
-                      amount: employeeImprests.amount,
-                      category: imprestCategories.name,
-                      remark: employeeImprests.remark,
-                      approvalStatus: employeeImprests.approvalStatus,
-                      approvalDate: employeeImprests.approvedDate,
-                      proof: employeeImprests.invoiceProof,
-                  })
-                  .from(employeeImprests)
-                  .innerJoin(users, eq(users.id, employeeImprests.userId))
-                  .innerJoin(imprestCategories, eq(imprestCategories.id, employeeImprests.categoryId))
-                  .where(eq(employeeImprests.projectName, project.projectName))
-            : [];
+        // Employee imprest records contain names and amounts, so authorization
+        // must run before the lookup.
+        await this.projectAccess.assertProjectAccess(project, user);
+
+        // Authoritative ownership is employee_imprests.project_id. Legacy rows
+        // with a NULL project_id are intentionally excluded rather than matched
+        // by a non-unique, mutable project name.
+        const imprests = await this.db
+            .select({
+                userName: users.name,
+                partyName: employeeImprests.partyName,
+                amount: employeeImprests.amount,
+                category: imprestCategories.name,
+                remark: employeeImprests.remark,
+                approvalStatus: employeeImprests.approvalStatus,
+                approvalDate: employeeImprests.approvedDate,
+                proof: employeeImprests.invoiceProof,
+            })
+            .from(employeeImprests)
+            .innerJoin(users, eq(users.id, employeeImprests.userId))
+            .innerJoin(imprestCategories, eq(imprestCategories.id, employeeImprests.categoryId))
+            .where(eq(employeeImprests.projectId, projectId));
         const imprestSum = imprests.reduce((sum: number, item) => {
             return sum + Number(item.amount ?? 0);
         }, 0);
         return { imprests, imprestSum };
     }
 
-    async getProjectList(filters: ProjectListFilters = {}, user?: ValidatedUser) {
+    async getProjectList(filters: ProjectListFilters = {}, user: ValidatedUser) {
         const page = filters.page && filters.page > 0 ? filters.page : 1;
         const limit = filters.limit && filters.limit > 0 ? filters.limit : 100;
         const offset = (page - 1) * limit;
-        const effectiveTeamId = filters.teamId ?? user?.teamId;
 
         const whereConditions: any[] = [];
+        const scope = await this.projectAccess.resolveScope(user, filters.teamId);
 
-        if (user?.roleId && user.roleId !== 1 && user.roleId !== 2) {
-            const teamName = effectiveTeamId
-                ? (
-                    await this.db
-                        .select({ name: teams.name })
-                        .from(teams)
-                        .where(eq(teams.id, effectiveTeamId))
-                        .limit(1)
-                )[0]?.name ?? null
-                : null;
-
-            whereConditions.push(
-                or(
-                    teamName ? eq(projects.teamName, teamName) : sql`1 = 0`,
-                    eq(projects.teamName, "IT"),
-                    eq(projects.teamName, "BD")
-                )
-            );
+        switch (scope.kind) {
+            case "ids":
+                whereConditions.push(inArray(projects.id, [...scope.ids]));
+                break;
+            case "team":
+                whereConditions.push(eq(projects.teamName, scope.teamName));
+                break;
+            case "none":
+                whereConditions.push(sql`1 = 0`);
+                break;
+            case "all":
+                break;
         }
 
         if (filters.search) {
             const pattern = `%${filters.search}%`;
-            whereConditions.push(
-                or(
-                    ilike(projects.projectName, pattern),
-                    ilike(projects.projectCode, pattern),
-                    ilike(projects.teamName, pattern),
-                    ilike(projects.poNo, pattern)
-                )
-            );
+            whereConditions.push(or(ilike(projects.projectName, pattern), ilike(projects.projectCode, pattern), ilike(projects.teamName, pattern), ilike(projects.poNo, pattern)));
         }
 
         if (filters.teamName) {
@@ -305,22 +306,22 @@ export class ProjectDashboardService {
         const paymentDoneSubquery = this.db
             .select({
                 projectId: paymentRequests.projectId,
-                paymentDoneTotal: sql<number>`COALESCE(SUM(amount::numeric), 0)`.as('paymentDoneTotal'),
+                paymentDoneTotal: sql<number>`COALESCE(SUM(amount::numeric), 0)`.as("paymentDoneTotal"),
             })
             .from(paymentRequests)
-            .where(eq(paymentRequests.status, 'payment_done'))
+            .where(eq(paymentRequests.status, "payment_done"))
             .groupBy(paymentRequests.projectId)
-            .as('paymentDone');
+            .as("paymentDone");
 
         // Subquery for invoices received per project
         const invoicesSubquery = this.db
             .select({
                 projectId: purchaseInvoices.projectId,
-                invoicesTotal: sql<number>`COALESCE(SUM((value_pre_gst + gst_amount)::numeric), 0)`.as('invoicesTotal'),
+                invoicesTotal: sql<number>`COALESCE(SUM((value_pre_gst + gst_amount)::numeric), 0)`.as("invoicesTotal"),
             })
             .from(purchaseInvoices)
             .groupBy(purchaseInvoices.projectId)
-            .as('invoicesReceived');
+            .as("invoicesReceived");
 
         const [rows, [{ total }]] = await Promise.all([
             this.db
@@ -343,14 +344,8 @@ export class ProjectDashboardService {
                 .leftJoin(tenderInfos, eq(tenderInfos.id, projects.tenderId as any))
                 .leftJoin(users, eq(users.id, tenderInfos.teamMember as any))
                 .leftJoin(teams, eq(teams.name, projects.teamName))
-                .leftJoin(
-                    paymentDoneSubquery,
-                    eq(projects.id, paymentDoneSubquery.projectId)
-                )
-                .leftJoin(
-                    invoicesSubquery,
-                    eq(projects.id, invoicesSubquery.projectId)
-                )
+                .leftJoin(paymentDoneSubquery, eq(projects.id, paymentDoneSubquery.projectId))
+                .leftJoin(invoicesSubquery, eq(projects.id, invoicesSubquery.projectId))
                 .where(where as any)
                 .orderBy(desc(projects.poDate))
                 .limit(limit)

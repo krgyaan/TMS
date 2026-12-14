@@ -40,7 +40,7 @@ export function toPoUnit(unit?: string | null): string {
 
 export function mapFormToCreateDTO(
     values: PurchaseOrderFormValues,
-    tenderId: number,
+    tenderId: number | null,
     projectId?: number,
     projectName?: string,
 ): CreatePurchaseOrderDTO {

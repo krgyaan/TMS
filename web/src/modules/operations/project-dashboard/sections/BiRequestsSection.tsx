@@ -21,106 +21,16 @@ import {
     WorkspaceSectionQueryFallback,
     WorkspaceStaleAlert,
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
-
-interface BiInstrumentRow {
-    id: number;
-    instrumentType: string;
-    purpose: string | null;
-    amount: string;
-    status: string;
-    fdrNo?: string | null;
-}
-
-interface BiRequestRow {
-    id: number;
-    tenderNo: string;
-    projectName: string | null;
-    purpose: string;
-    amountRequired: string;
-    status: string | null;
-    createdAt: string | null;
-    instruments: BiInstrumentRow[];
-}
+import {
+    formatInstrumentStatus,
+    formatStatusLabel,
+    pickInstrument,
+    type BiRequestRow,
+} from "@/modules/operations/bi-requests/helpers/biRequestStatus";
 
 interface BiRequestsSectionProps {
     projectId: number | null;
 }
-
-const BG_STATUS_LABELS: Record<string, string> = {
-    PENDING: "Pending",
-    ACCOUNTS_FORM_ACCEPTED: "Format Accepted",
-    ACCOUNTS_FORM_REJECTED: "Rejected",
-    BG_CREATED: "Created",
-    FDR_DETAILS_CAPTURED: "SFMS Submitted",
-    FOLLOWUP_INITIATED: "Followup Initiated",
-    EXTENSION_REQUESTED: "Extension Request",
-    RETURN_VIA_COURIER: "Returned via courier",
-    CANCELLATION_REQUESTED: "Cancellation Request",
-    BG_CANCELLATION_CONFIRMED: "BG Cancelled",
-    FDR_CANCELLED_CONFIRMED: "FDR released",
-    RETURNED_VIA_COURIER: "Returned via courier",
-    BG_CANCELLED: "BG Cancelled",
-    FDR_CANCELLED: "FDR released",
-};
-
-const FDR_STATUS_LABELS: Record<string, string> = {
-    PENDING: "Pending",
-    ACCOUNTS_FORM_REJECTED: "FDR Rejected",
-    FOLLOWUP_INITIATED: "Followup Initiated",
-    RETURN_VIA_COURIER: "Returned via courier",
-    RETURN_VIA_BANK_TRANSFER: "Returned via Bank Transfer",
-    SETTLED_WITH_PROJECT: "Settled with Project Account",
-    CANCELLATION_REQUESTED: "FDR Cancellation request sent to branch",
-    CANCELLED: "FDR Cancelled at Branch",
-};
-
-const DD_STATUS_LABELS: Record<string, string> = {
-    PENDING: "Pending",
-    ACCOUNTS_FORM_ACCEPTED: "DD Created",
-    ACCOUNTS_FORM_REJECTED: "DD Rejected",
-    FOLLOWUP_INITIATED: "Followup Initiated",
-    RETURN_VIA_COURIER: "Returned via courier",
-    RETURN_VIA_BANK_TRANSFER: "Returned via Bank Transfer",
-    SETTLED_WITH_PROJECT: "Settled with Project Account",
-    CANCELLATION_REQUESTED: "DD Cancellation request sent to branch",
-    CANCELLED: "DD Cancelled at Branch",
-};
-
-const titleCaseStatus = (status: string) =>
-    status
-        .toLowerCase()
-        .replaceAll("_", " ")
-        .replace(/\b\w/g, (char) => char.toUpperCase());
-
-const formatStatusLabel = (status?: string | null, instrumentType?: string | null) => {
-    if (!status) return "-";
-    const label = instrumentType === "BG" ? BG_STATUS_LABELS[status] : undefined;
-    return label ?? titleCaseStatus(status);
-};
-
-const formatFdrStatus = (status?: string | null, fdrNo?: string | null) => {
-    if (!status) return "-";
-    if (status === "ACCOUNTS_FORM_ACCEPTED") {
-        return fdrNo ? "FDR Created" : "FDR Accepted";
-    }
-    return FDR_STATUS_LABELS[status] ?? titleCaseStatus(status);
-};
-
-const formatInstrumentStatus = (instrument?: BiInstrumentRow | null) => {
-    if (!instrument) return "-";
-    if (instrument.instrumentType === "FDR") {
-        return formatFdrStatus(instrument.status, instrument.fdrNo);
-    }
-    if (instrument.instrumentType === "DD") {
-        return DD_STATUS_LABELS[instrument.status] ?? titleCaseStatus(instrument.status);
-    }
-    return formatStatusLabel(instrument.status, instrument.instrumentType);
-};
-
-const pickInstrument = (row?: BiRequestRow | null): BiInstrumentRow | null =>
-    row?.instruments?.find((instrument) => instrument.instrumentType !== "Cheque")
-    ?? row?.instruments?.[0]
-    ?? null;
 
 export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId }) => {
     const navigate = useNavigate();

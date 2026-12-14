@@ -33,18 +33,17 @@ export const ProjectSummarySheetSection = ({
 
     return (
         <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-            <Card>
+            <Card className="py-2">
                 <CollapsibleTrigger asChild>
                     <button type="button" className="w-full text-left">
-                        <CardHeader className="cursor-pointer rounded-t-lg pb-4 transition-colors hover:bg-muted/30">
+                        <CardHeader className="cursor-pointer rounded-t-lg transition-colors hover:bg-muted/30">
                             <div className="flex items-center justify-between gap-2">
                                 <div>
                                     <CardTitle className="text-base font-semibold">
                                         Project Summary Sheet
                                     </CardTitle>
                                     <CardDescription>
-                                        Billing, shipping, and GST details from
-                                        WO configuration
+                                        Purchased Inventory, Billing/Buyback BOQ and Address (shipping/billing)
                                     </CardDescription>
                                 </div>
                                 <ChevronDown

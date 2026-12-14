@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
+import { inventoryItemSpecifications, inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { InventoryItemsService } from "./inventory-items.service";
 import { itemSchema, updateItemSchema } from "./inventory-items.controller";
 import { generateTemplatedItemCode } from "./item-code-generator";
@@ -13,6 +14,14 @@ const row = (overrides: Record<string, unknown> = {}) => ({
     createdByName: "—", ...overrides,
 });
 
+const specRowsFor = (item: ReturnType<typeof row> | undefined) =>
+    Object.entries((item?.specifications as Record<string, string>) || {}).map(([specKey, specValue], index) => ({
+        id: index + 1,
+        itemId: item?.id ?? 1,
+        specKey,
+        specValue,
+    }));
+
 const serviceForTeam = (name?: string) => {
     const db = {
         select: () => ({ from: () => ({ where: () => ({ limit: async () => name ? [{ name }] : [] }) }) }),
@@ -25,21 +34,44 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
     const candidates = options.candidates || [];
     let inserted: Record<string, unknown> | undefined;
     let updated: Record<string, unknown> | undefined;
-    const selectQuery = () => ({
-        limit: async () => candidates,
-        then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(candidates).then(resolve, reject),
-    });
+    let savedSpecRows: Array<Record<string, unknown>> = existing ? specRowsFor(existing) : [];
+    const selectQuery = (table: unknown) => {
+        if (table === inventoryItemSpecifications) {
+            const allSpecs = [
+                ...savedSpecRows,
+                ...candidates.flatMap(candidate => specRowsFor(candidate)),
+            ];
+            return {
+                orderBy: async () => allSpecs,
+                then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(allSpecs).then(resolve, reject),
+            };
+        }
+        return {
+            limit: async () => candidates,
+            orderBy: async () => candidates,
+            then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(candidates).then(resolve, reject),
+        };
+    };
     const db = {
-        select: () => ({ from: () => ({
+        select: () => ({ from: (table: unknown) => ({
             leftJoin: () => ({ where: () => ({ limit: async () => {
-                const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : { ...existing, createdByName: "Creator" };
+                const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : existing ? { ...existing, createdByName: "Creator" } : undefined;
                 return current ? [current] : [];
             } }) }),
-            where: () => selectQuery(),
+            where: () => selectQuery(table),
         }) }),
-        insert: () => ({ values: (values: Record<string, unknown>) => {
-            inserted = values;
+        insert: (table: unknown) => ({ values: (values: Record<string, unknown> | Array<Record<string, unknown>>) => {
+            if (table === inventoryItemSpecifications) {
+                savedSpecRows = Array.isArray(values) ? values : [values];
+                return Promise.resolve([]);
+            }
+            if (table === inventoryItems) {
+                inserted = values as Record<string, unknown>;
+            }
             return { returning: async () => [{ id: 1 }] };
+        } }),
+        delete: (table: unknown) => ({ where: async () => {
+            if (table === inventoryItemSpecifications) savedSpecRows = [];
         } }),
         update: () => ({ set: (values: Record<string, unknown>) => {
             updated = values;
@@ -48,7 +80,12 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
         execute: async () => ({ rows: [{ nextval: "7" }] }),
     };
     Object.assign(db, { transaction: (callback: (tx: unknown) => unknown) => callback(db) });
-    return { service: new InventoryItemsService(db as never), inserted: () => inserted, updated: () => updated };
+    return {
+        service: new InventoryItemsService(db as never),
+        inserted: () => inserted,
+        updated: () => updated,
+        savedSpecs: () => savedSpecRows,
+    };
 };
 
 const payload = (overrides: Record<string, unknown> = {}) => ({
@@ -72,14 +109,14 @@ describe("InventoryItemsService.validateTeamId", () => {
 });
 
 describe("Item Master catalog codes and validation", () => {
-    it("serves the same authoritative code preview used when saving", () => {
+    it("serves the same authoritative code preview used when saving", async () => {
         const { service } = serviceForCrud();
-        expect(service.previewItemCode({
+        await expect(service.previewItemCode({
             category: "HVAC", itemName: "Split AC",
             specifications: { type: "Fixed Speed", operation: "Cooling", tonnage: "1.5", btu: "18000", starRating: "5" },
-        })).toEqual({ itemCode: "SAC/F/C/1.5T/18000/5", message: "SAC/F/C/1.5T/18000/5" });
-        expect(() => service.previewItemCode({ category: "Glands", itemName: "Gland", specifications: {} }))
-            .toThrow("Gland is pending finalization and cannot be created");
+        })).resolves.toEqual({ itemCode: "SAC/F/C/1.5T/18000/5", message: "SAC/F/C/1.5T/18000/5" });
+        await expect(service.previewItemCode({ category: "Glands", itemName: "Gland", specifications: {} }))
+            .rejects.toThrow("Gland is pending finalization and cannot be created");
     });
 
     it.each([
@@ -208,10 +245,10 @@ describe("Item Master create, update, and audit behavior", () => {
         const { service, inserted } = serviceForCrud();
         await service.create(itemSchema.parse(payload({
             category: "AC Accessories", itemName: "Copper", itemType: "Elbow",
-            specifications: { type: "Elbow", diameter: "12", thickness: "1", strength: "Hard" },
-            unit: "Nos.", hsnCode: "123456",
+            specifications: { type: "Elbow", diameter: "12", thickness: "1" },
+            unit: "Nos.", hsnCode: "74121000",
         })), 7);
-        expect(inserted()).toMatchObject({ itemCode: "CU/Elbow/H/1/12", itemType: "Elbow", conversionUnit: null });
+        expect(inserted()).toMatchObject({ itemCode: "CU/Elbow/1/12", itemType: "Elbow", conversionUnit: null });
     });
 
     it("preserves an existing ITM code when editing an AC item without changing its code attributes", async () => {
@@ -276,16 +313,18 @@ describe("Item Master create, update, and audit behavior", () => {
         const db = {
             select: () => {
                 selection += 1;
-                return { from: () => ({
+                return { from: (table: unknown) => ({
                     leftJoin: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => [legacy] }) }) }) }),
-                    where: () => ({ then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve([{ count: 1 }]).then(resolve, reject) }),
+                    where: () => table === inventoryItemSpecifications
+                        ? ({ orderBy: async () => specRowsFor(legacy) })
+                        : ({ then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve([{ count: 1 }]).then(resolve, reject) }),
                 }) };
             },
         };
         const result = await new InventoryItemsService(db as never).findAll({ page: 1 });
-        expect(result.data[0]).toMatchObject({ itemCode: "ITM-0001", category: null, createdByName: "—" });
+        expect(result.data[0]).toMatchObject({ itemCode: "ITM-0001", category: null, createdByName: "—", specifications: { diameter: "12" } });
         expect(result.meta.total).toBe(1);
-        expect(selection).toBe(2);
+        expect(selection).toBe(3);
     });
 
     it("leaves a Legacy item code and team unchanged and sets updatedBy on edit", async () => {

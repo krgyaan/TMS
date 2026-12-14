@@ -77,6 +77,7 @@ export interface SubmitTlApprovalPayload {
     tlComment?: string;
     rejectionFields?: TlRejectFieldFeedback[];
     editFields?: TlEditFieldFeedback[];
+    vendorSend?: { sendCopy: boolean; emails: string[]; numbers: string[] };
 }
 
 export interface OrderViewData {
@@ -117,6 +118,8 @@ export interface OrderViewData {
     tlComment?: string | null;
     tlFeedback?: TlFeedbackPayload | null;
     creatorTeamId?: number | null;
+    /** Server-computed: may the current user submit Stage 1 (TL/Admin) approval? */
+    canTlApprove?: boolean;
     remarks?: string;
     termsAndConditions?: Array<{ field?: string; value?: string }>;
     attachments: OrderAttachmentGroup[];

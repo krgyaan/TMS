@@ -1,20 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-    AlertCircle,
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    CheckCircle2,
-    Download,
-    Edit3,
-    ExternalLink,
-    Eye,
-    FileText,
-    Loader2,
-    ShieldCheck,
-    XCircle,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Edit3, ExternalLink, Eye, FileText, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +11,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePurchaseOrderDetails, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
-import { useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
+import { AccountsApprovalPanel, type AccountsApprovalPayload } from "@/modules/operations/vendor-dispatch/components/AccountsApprovalPanel";
+import { VendorSendPicker } from "@/modules/operations/vendor-dispatch/components/VendorSendPicker";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { useVendorDispatchStatus } from "@/hooks/api/useVendorDispatch";
+import { usePurchaseOrderDetails, useSetTdsPercentage, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
+import { useSetVwoApproval, useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
@@ -81,7 +71,7 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { roleId, teamId, isSuperUser, isAdmin, isTeamLeader } = useAuth();
+    const { canApprove } = useAuth();
 
     const normalizedType = rawType?.toLowerCase() === "po" ? "po" : "vwo";
     const orderLabel = normalizedType === "po" ? "Purchase Order" : "Work Order";
@@ -93,6 +83,8 @@ const OrderTlApprovalPage: React.FC = () => {
 
     const { mutateAsync: submitPoTl, isPending: isSubmittingPo } = useSubmitPoTlApproval();
     const { mutateAsync: submitVwoTl, isPending: isSubmittingVwo } = useSubmitVwoTlApproval();
+    const { mutateAsync: savePoTds, isPending: isSavingPoTds } = useSetTdsPercentage();
+    const { mutateAsync: saveVwoApproval, isPending: isSavingVwo } = useSetVwoApproval();
 
     const isLoading = normalizedType === "po" ? poQuery.isLoading : vwoQuery.isLoading;
     const isError = normalizedType === "po" ? poQuery.isError : vwoQuery.isError;
@@ -111,6 +103,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: po.poDate,
                 raisedByName: po.raisedByName,
                 sellerName: po.sellerName,
+                sellerEmail: po.sellerEmail,
+                vendorContactPersonEmail: po.vendorContactPersonEmail,
+                vendorContactPersonPhone: po.vendorContactPersonPhone,
                 sellerAddress: po.sellerAddress,
                 sellerGstNo: po.sellerGstNo,
                 shipToName: po.shipToName,
@@ -126,6 +121,7 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: po.tlComment ?? null,
                 tlFeedback: (po.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: po.creatorTeamId ?? null,
+                canTlApprove: po.canTlApprove ?? false,
                 generatedPdfVersions: po.generatedPdfVersions ?? null,
             };
         } else {
@@ -139,6 +135,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: vwo.woDate,
                 raisedByName: vwo.raisedByName,
                 sellerName: vwo.sellerName,
+                sellerEmail: vwo.sellerEmail,
+                vendorContactPersonEmail: vwo.vendorContactPersonEmail,
+                vendorContactPersonPhone: vwo.vendorContactPersonPhone,
                 sellerAddress: vwo.sellerAddress,
                 sellerGstNo: vwo.sellerGstNo,
                 shipToName: vwo.shipToName,
@@ -154,28 +153,29 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: vwo.tlComment ?? null,
                 tlFeedback: (vwo.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: vwo.creatorTeamId ?? null,
+                canTlApprove: vwo.canTlApprove ?? false,
                 generatedPdfVersions: vwo.generatedPdfVersions ?? null,
             };
         }
     }, [normalizedType, poQuery.data, vwoQuery.data]);
 
     // Extract current field values from the loaded PO/WO for the "Edit" (Old vs New) form
-    const currentFieldValues = useMemo<Record<string, string>>(() => {
+    const currentFieldValues = useMemo((): Record<string, string> => {
         if (!orderSummary) return {};
         const itemsSummary =
             orderSummary.products
-                .map((p: any, idx: number) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
+                .map((p, idx) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
                 .join("; ") || "No line items";
         const pricingSummary = `Taxable: ${formatINR(orderSummary.total?.total ?? 0)} | Grand Total: ${formatINR(orderSummary.total?.totalWithGst ?? 0)}`;
         const gstSummary = `Total GST: ${formatINR(orderSummary.total?.totalGst ?? 0)}`;
         const termsSummary =
             (orderSummary.termsAndConditions ?? [])
-                .map((t: any) => `${t.field || "Term"}: ${t.value || ""}`)
+                .map(t => `${t.field || "Term"}: ${t.value || ""}`)
                 .filter(Boolean)
                 .join("; ") || "Standard terms";
         const chargesSummary =
             (orderSummary.extraCharges ?? [])
-                .map((c: any) => `${c.label}: ₹${c.totalAmount}`)
+                .map(c => `${c.label}: ₹${c.totalAmount}`)
                 .join("; ") || "None";
 
         return {
@@ -215,17 +215,27 @@ const OrderTlApprovalPage: React.FC = () => {
         return vendorWorkOrderApi.getPdfDownloadUrl(orderSummary.id, selectedPdfVersion);
     }, [normalizedType, orderSummary, selectedPdfVersion]);
 
-    const canTlApprove = useMemo(() => {
-        if (!orderSummary) return false;
-        const isSuperOrAdmin = isSuperUser || isAdmin || roleId === 1 || roleId === 2;
-        if (isSuperOrAdmin) return true;
-        const isSameTeamTl =
-            (isTeamLeader || roleId === 3) &&
-            teamId != null &&
-            orderSummary.creatorTeamId != null &&
-            Number(teamId) === Number(orderSummary.creatorTeamId);
-        return isSameTeamTl;
-    }, [orderSummary, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
+    // Stage 1 visibility is decided by the server (self-approval, same-team and
+    // raiser-role rules live in one place on the backend).
+    const canTlApprove = orderSummary?.canTlApprove === true;
+
+    // Stage 2 is available to Accounts users once the TL has approved.
+    const accountsModule = normalizedType === "po" ? "accounts.purchase-orders" : "accounts.vendor-work-orders";
+    const canAccountsApprove = canApprove(accountsModule);
+    const tlStageAvailable = canTlApprove && orderSummary?.approved !== true;
+    // Accounts keeps the panel after approval so it can still reject/correct TDS,
+    // and Accounts-only users can reject a pending PO before TL approval.
+    const accountsRejectOnly = canAccountsApprove && orderSummary?.tlStatus === 0;
+    const accountsStageAvailable = canAccountsApprove && (orderSummary?.tlStatus === 1 || accountsRejectOnly);
+    const [stage, setStage] = useState<"tl" | "accounts">("tl");
+    const isSavingAccounts = normalizedType === "po" ? isSavingPoTds : isSavingVwo;
+
+    // Saved recipients are pre-filled when the TL re-opens an already approved order.
+    const vendorStatusQuery = useVendorDispatchStatus(normalizedType, canTlApprove || canAccountsApprove ? orderId : 0);
+    const prefilledVendorFor = useRef<number | null>(null);
+    const tlSubmittedAt = useRef<number | null>(null);
+    const tlRecipients = vendorStatusQuery.data?.recipients.tl;
+    const accountsRecipients = vendorStatusQuery.data?.recipients.accounts;
 
     // Form state for the 3-button decision UI
     const [activeMode, setActiveMode] = useState<ApprovalActionMode>("approve");
@@ -236,10 +246,12 @@ const OrderTlApprovalPage: React.FC = () => {
     const [editNewValueByKey, setEditNewValueByKey] = useState<Record<string, string>>({});
     const [editRemarkByKey, setEditRemarkByKey] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
+    const [vendorSend, setVendorSend] = useState<VendorSendPayload>({ sendCopy: false, emails: [], numbers: [] });
 
     useEffect(() => {
         if (!orderSummary) return;
         setFormError(null);
+        setVendorSend({ sendCopy: false, emails: [], numbers: [] });
         const fb = orderSummary.tlFeedback;
         if (fb?.action === "reject") {
             setActiveMode("reject");
@@ -270,6 +282,51 @@ const OrderTlApprovalPage: React.FC = () => {
         }
     }, [orderSummary?.id, orderSummary?.tlStatus]);
 
+    useEffect(() => {
+        if (!orderSummary || orderSummary.tlStatus !== 1) {
+            prefilledVendorFor.current = null;
+            return;
+        }
+        if (prefilledVendorFor.current === orderSummary.id) return;
+        const saved = vendorStatusQuery.data;
+        if (!saved) return;
+
+        // A cached empty status must not complete prefill while the post-save
+        // refetch is still pending; wait for a status read newer than the submit.
+        const submittedAt = tlSubmittedAt.current;
+        if (submittedAt != null && vendorStatusQuery.dataUpdatedAt < submittedAt) return;
+        if (vendorStatusQuery.isFetching) return;
+
+        prefilledVendorFor.current = orderSummary.id;
+        tlSubmittedAt.current = null;
+        if (saved.recipients.tl.emails.length === 0 && saved.recipients.tl.numbers.length === 0) return;
+        setVendorSend({ sendCopy: true, emails: saved.recipients.tl.emails, numbers: saved.recipients.tl.numbers });
+    }, [
+        orderSummary,
+        vendorStatusQuery.data,
+        vendorStatusQuery.dataUpdatedAt,
+        vendorStatusQuery.isFetching,
+    ]);
+
+    useEffect(() => {
+        const defaultToAccounts = accountsStageAvailable && (orderSummary?.tlStatus === 1 || !tlStageAvailable);
+        setStage(defaultToAccounts ? "accounts" : "tl");
+    }, [orderSummary?.id, orderSummary?.tlStatus, accountsStageAvailable, tlStageAvailable]);
+
+    const submitAccountsApproval = async (payload: AccountsApprovalPayload) => {
+        if (!orderSummary) return;
+        if (normalizedType === "po") {
+            await savePoTds({ id: orderSummary.id, data: payload });
+        } else {
+            await saveVwoApproval({ id: orderSummary.id, data: payload });
+        }
+        toast.success(
+            payload.approve
+                ? `${orderLabel} ${orderSummary.number} approved and the vendor copy is being sent.`
+                : `${orderLabel} ${orderSummary.number} rejected.`
+        );
+    };
+
     const toggleRejectField = (key: string) => {
         setFormError(null);
         setSelectedRejectKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
@@ -287,9 +344,14 @@ const OrderTlApprovalPage: React.FC = () => {
         let payload: SubmitTlApprovalPayload;
 
         if (activeMode === "approve") {
+            if (vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+                setFormError("Select or add at least one email or WhatsApp number, or choose No.");
+                return;
+            }
             payload = {
                 tlStatus: 1,
                 tlComment: generalComment.trim() || undefined,
+                vendorSend,
             };
         } else if (activeMode === "reject") {
             if (selectedRejectKeys.length === 0) {
@@ -343,6 +405,7 @@ const OrderTlApprovalPage: React.FC = () => {
             };
         }
 
+        tlSubmittedAt.current = Date.now();
         try {
             if (normalizedType === "po") {
                 await submitPoTl({ id: orderSummary.id, data: payload });
@@ -357,6 +420,7 @@ const OrderTlApprovalPage: React.FC = () => {
                       : "rejected";
             toast.success(`${orderLabel} ${orderSummary.number} ${actionLabel}.`);
         } catch (err: any) {
+            tlSubmittedAt.current = null;
             const msg = err?.response?.data?.message || err?.message || `Failed to submit ${shortLabel} TL decision.`;
             setFormError(Array.isArray(msg) ? msg.join(", ") : String(msg));
         }
@@ -570,12 +634,71 @@ const OrderTlApprovalPage: React.FC = () => {
                                         <span className="text-muted-foreground">{orderSummary.tlComment}</span>
                                     </div>
                                 )}
+
+                                {((tlRecipients?.emails.length ?? 0) + (tlRecipients?.numbers.length ?? 0) +
+                                    (accountsRecipients?.emails.length ?? 0) + (accountsRecipients?.numbers.length ?? 0)) > 0 && (
+                                    <div className="space-y-1 rounded-md bg-muted/50 p-2">
+                                        <p className="font-medium">Vendor recipients</p>
+                                        {tlRecipients && tlRecipients.emails.length + tlRecipients.numbers.length > 0 && (
+                                            <p className="text-muted-foreground">
+                                                <span className="font-medium">Team Leader:</span>{" "}
+                                                {[...tlRecipients.emails, ...tlRecipients.numbers.map(number => `WhatsApp ${number}`)].join(", ")}
+                                            </p>
+                                        )}
+                                        {accountsRecipients && accountsRecipients.emails.length + accountsRecipients.numbers.length > 0 && (
+                                            <p className="text-muted-foreground">
+                                                <span className="font-medium">Accounts added:</span>{" "}
+                                                {[...accountsRecipients.emails, ...accountsRecipients.numbers.map(number => `WhatsApp ${number}`)].join(", ")}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     )}
 
-                    {/* Interactive Three-Button Form for Authorized Approvers */}
-                    {canTlApprove && orderSummary.approved !== true ? (
+                    {/* Interactive approval forms: Stage 1 (TL) and Stage 2 (Accounts) */}
+                    {tlStageAvailable || accountsStageAvailable ? (
+                        <>
+                            {tlStageAvailable && accountsStageAvailable && (
+                                <div className="mb-3 grid grid-cols-2 gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={stage === "tl" ? "default" : "outline"}
+                                        onClick={() => setStage("tl")}
+                                    >
+                                        TL Approval
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={stage === "accounts" ? "default" : "outline"}
+                                        onClick={() => setStage("accounts")}
+                                    >
+                                        Accounts Approval
+                                    </Button>
+                                </div>
+                            )}
+                            {accountsStageAvailable && stage === "accounts" ? (
+                                <AccountsApprovalPanel
+                                    docLabel={orderLabel}
+                                    number={orderSummary.number}
+                                    itemsTaxable={Number(orderSummary.total?.itemsTaxable ?? 0)}
+                                    itemsGst={Number(orderSummary.total?.itemsGst ?? 0)}
+                                    extraChargesTaxable={Number(orderSummary.total?.extraChargesTaxable ?? 0)}
+                                    extraChargesGst={Number(orderSummary.total?.extraChargesGst ?? 0)}
+                                    grandTotal={Number(orderSummary.total?.totalWithGst ?? 0)}
+                                    status={vendorStatusQuery.data}
+                                    contactEmails={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                    contactNumbers={[orderSummary.vendorContactPersonPhone]}
+                                    approved={orderSummary.approved === true}
+                                    tlStatus={orderSummary.tlStatus}
+                                    rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
+                                    isPending={isSavingAccounts}
+                                    onSubmit={submitAccountsApproval}
+                                />
+                            ) : (
                         <Card className="border-primary/30 shadow-sm">
                             <CardHeader className="pb-3">
                                 <CardTitle className="flex items-center gap-2 text-base">
@@ -656,6 +779,17 @@ const OrderTlApprovalPage: React.FC = () => {
                                             />
                                         </div>
                                     </div>
+                                )}
+
+                                {activeMode === "approve" && (
+                                    <VendorSendPicker
+                                        value={vendorSend}
+                                        onChange={setVendorSend}
+                                        emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                        numberOptions={[orderSummary.vendorContactPersonPhone]}
+                                        docLabel={orderLabel}
+                                        disabled={isSubmitting}
+                                    />
                                 )}
 
                                 {/* 2. REJECT MODE (Multi-Select Fields + Per-Field Remarks) */}
@@ -877,6 +1011,8 @@ const OrderTlApprovalPage: React.FC = () => {
                                 </Button>
                             </CardContent>
                         </Card>
+                            )}
+                        </>
                     ) : (
                         <Card>
                             <CardHeader className="pb-2">
@@ -888,7 +1024,7 @@ const OrderTlApprovalPage: React.FC = () => {
                             <CardContent className="text-xs text-muted-foreground">
                                 {orderSummary.approved === true
                                     ? `This ${orderLabel} has already received final Accounts Approval.`
-                                    : `You are viewing this ${orderLabel} in read-only mode. Only the creator's Team Leader, an Admin, or a Super User can submit Stage 1 approval decisions.`}
+                                    : `You are viewing this ${orderLabel} in read-only mode. You cannot approve an order you raised. Stage 1 is limited to an Admin of the raiser's team or a Super User (and, for orders not raised by a Team Leader or Admin, the raiser's Team Leader); Accounts submits Stage 2.`}
                             </CardContent>
                         </Card>
                     )}

@@ -1,6 +1,8 @@
 /// <reference types="jest" />
-import { createDb, createPool, type DbInstance } from "@db";
+import type { DbInstance } from "@db";
 import type { Pool } from "pg";
+
+import { createVerifiedFinancialTestDatabase, type VerifiedFinancialTestDatabase } from "./financial-test-database";
 
 import { getPaymentDoneBreakdown } from "./payment-done";
 
@@ -19,6 +21,7 @@ const TENDER_ID = 9101;
 describeDb("payment done aggregation (database)", () => {
     let pool: Pool;
     let db: DbInstance;
+    let verifiedDatabase: VerifiedFinancialTestDatabase | null = null;
 
     const command = async (text: string, params: any[] = []) => {
         await pool.query(text, params);
@@ -98,6 +101,7 @@ describeDb("payment done aggregation (database)", () => {
                 (9115, $1, 'PR-9115', 'Invoice only to PO', 2500.00, 'upload_invoice', NULL, NULL, 9101, 'payment_done'),
                 (9116, $1, 'PR-9116', 'Conflicting associations', 2500.00, 'po', 9101, NULL, 9102, 'payment_done'),
                 (9117, $1, 'PR-9117', 'Cross project order', 1000.00, 'po', 9109, NULL, NULL, 'payment_done'),
+                (9118, $1, 'PR-9118', 'Legacy others payment', 700.00, 'others', NULL, NULL, NULL, 'payment_done'),
                 (9119, $1, 'PR-9119', 'Closed PO payment', 1000.00, 'po', 9110, NULL, NULL, 'payment_done'),
                 (9120, $1, 'PR-9120', 'Invoice only to VWO', 1200.00, 'upload_invoice', NULL, NULL, 9103, 'payment_done'),
                 (9121, $1, 'PR-9121', 'Pending GeM', 7000.00, 'gem_charges', NULL, NULL, NULL, 'pending')`,
@@ -116,18 +120,24 @@ describeDb("payment done aggregation (database)", () => {
     };
 
     beforeAll(async () => {
-        pool = createPool(TEST_DATABASE_URL as string, 5, false);
-        db = createDb(pool);
+        verifiedDatabase = await createVerifiedFinancialTestDatabase();
+        if (!verifiedDatabase) {
+            throw new Error("Financial test database configuration is required for this suite");
+        }
+        pool = verifiedDatabase.pool;
+        db = verifiedDatabase.db;
         await cleanup();
         await seed();
     });
 
     afterAll(async () => {
-        if (!pool) return;
+        // If verification failed, verifiedDatabase is null and no destructive
+        // teardown may run.
+        if (!verifiedDatabase) return;
         if (!KEEP_FIXTURES) {
             await cleanup();
         }
-        await pool.end();
+        await verifiedDatabase.close();
     });
 
     it("aggregates completed PO/VWO payments by parent order category", async () => {
@@ -184,15 +194,22 @@ describeDb("payment done aggregation (database)", () => {
         });
     });
 
-    it("includes approved employee imprests once and excludes others", async () => {
+    it("does not add approved employee imprests to the payment total", async () => {
+        const { rows } = await pool.query<{ total: string }>(
+            `SELECT COALESCE(SUM(amount::numeric), 0)::text AS total
+             FROM employee_imprests
+             WHERE project_id = $1 AND approval_status = 1`,
+            [PROJECT_ID]
+        );
         const breakdown = await getPaymentDoneBreakdown(db, PROJECT_ID);
 
-        expect(breakdown.approvedImprests).toEqual({
-            amount: "5000.00",
-            approvedImprestCount: 1,
-        });
-        // Imprest-typed completed payment is not added again.
-        expect(breakdown.alreadyRepresented.imprestSettlementPayments).toEqual({
+        // The approved imprest exists in its own source but is reported under
+        // Expenses Done, not as part of the Budget Breakdown payment total.
+        expect(Number(rows[0]?.total)).toBe(5000);
+        expect(breakdown.totals.amount).toBe("109499.00");
+        expect(Number(breakdown.totals.amount)).not.toBe(114499);
+        // Imprest-typed completed payment remains separately disclosed.
+        expect(breakdown.excluded.imprestRelatedPayments).toEqual({
             amount: "5000.00",
             paymentRequestCount: 1,
         });
@@ -201,9 +218,10 @@ describeDb("payment done aggregation (database)", () => {
     it("discloses non-order payments and unresolved associations separately", async () => {
         const breakdown = await getPaymentDoneBreakdown(db, PROJECT_ID);
 
+        // Insurance 12,500 + standalone legacy 'others' 700.
         expect(breakdown.excluded.nonOrderPayments).toEqual({
-            amount: "12500.00",
-            paymentRequestCount: 1,
+            amount: "13200.00",
+            paymentRequestCount: 2,
         });
         // Missing order (1500) + conflicting links (2500) + cross-project (1000)
         expect(breakdown.excluded.unresolvedAssociations).toEqual({
@@ -225,25 +243,21 @@ describeDb("payment done aggregation (database)", () => {
         const existing = Number(rows[0]?.total ?? 0);
         const excludedNonOrder = Number(breakdown.excluded.nonOrderPayments.amount);
         const unresolved = Number(breakdown.excluded.unresolvedAssociations.amount);
-        const represented = Number(breakdown.alreadyRepresented.imprestSettlementPayments.amount);
+        const imprestRelated = Number(breakdown.excluded.imprestRelatedPayments.amount);
         const included = Number(breakdown.totals.includedPaymentRequests);
-        const imprests = Number(breakdown.totals.approvedImprests);
-        const expected = included + imprests;
 
-        expect(existing).toBe(131999);
-        expect(included).toBe(existing - excludedNonOrder - unresolved - represented);
+        expect(existing).toBe(132699);
+        expect(included).toBe(existing - excludedNonOrder - unresolved - imprestRelated);
         expect(included).toBe(109499);
-        expect(imprests).toBe(5000);
-        expect(expected).toBe(114499);
-        expect(Number(breakdown.totals.amount)).toBe(expected);
-        expect(existing - excludedNonOrder - unresolved - represented + imprests).toBe(Number(breakdown.totals.amount));
+        // Payment-only total: no approved imprest addition.
+        expect(breakdown.totals.amount).toBe("109499.00");
+        expect(Number(breakdown.totals.amount)).toBe(included);
     });
 
     it("returns a valid zero aggregate for a project without payments", async () => {
         const breakdown = await getPaymentDoneBreakdown(db, 9103);
 
         expect(breakdown.totals.amount).toBe("0.00");
-        expect(breakdown.approvedImprests.amount).toBe("0.00");
         expect(breakdown.excluded.nonOrderPayments.paymentRequestCount).toBe(0);
     });
 });

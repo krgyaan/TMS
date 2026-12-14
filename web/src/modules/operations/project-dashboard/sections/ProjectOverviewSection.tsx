@@ -1,4 +1,5 @@
 import { AlertCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,21 +12,28 @@ import { formatDate } from "@/hooks/useFormatedDate";
 
 import {
     formatPaymentAmount,
+    formatPlannedGpPercentage,
     formatProcurementGst,
     formatProcurementPrimary,
-    getApprovedImprestAmounts,
+    getExcludedInvoiceAmounts,
     getExcludedNonOrderPayments,
-    getImprestSettlementPayments,
+    getImprestRelatedPayments,
+    getInvoiceAmounts,
+    getInvoiceTotals,
     getPaymentAmounts,
     getPaymentTotalAmount,
+    getPlannedGp,
+    getPlannedGpSourceLabel,
     getProcurementAmounts,
     getProcurementTotals,
     getUnresolvedAssociations,
-    hasApprovedImprests,
+    hasUncategorisedInvoices,
     hasUncategorisedOrders,
     hasUncategorisedPayments,
+    type InvoiceCategoryKey,
     type PaymentAmounts,
     type PaymentDoneCategoryKey,
+    type PlannedGpBreakdown,
     type ProcurementAmounts,
     type ProcurementCategoryKey,
     type ProjectOverviewFinancials,
@@ -79,43 +87,53 @@ const BUDGET_LINES: Array<{
     label: string;
     procurementKey?: ProcurementCategoryKey;
     paymentKey: PaymentDoneCategoryKey;
+    invoiceKey?: InvoiceCategoryKey;
 }> = [
     {
         key: "budgetSupply",
         label: "Supply",
         procurementKey: "supply",
         paymentKey: "supply",
+        invoiceKey: "supply",
     },
     {
         key: "budgetService",
         label: "Service",
         procurementKey: "service",
         paymentKey: "service",
+        invoiceKey: "service",
     },
     {
         key: "budgetFreight",
         label: "Freight",
         procurementKey: "freight",
         paymentKey: "freight",
+        invoiceKey: "freight",
     },
     {
         key: "budgetAdmin",
         label: "Admin/Misc.",
         procurementKey: "admin",
         paymentKey: "admin",
+        invoiceKey: "admin",
     },
     {
         key: "budgetBuybackSale",
         label: "Buyback/Sales",
         procurementKey: "buybackSale",
         paymentKey: "buybackSale",
+        invoiceKey: "buybackSale",
     },
-    { key: "budgetGemCharges", label: "GeM Charges", paymentKey: "gemCharges" },
+    {
+        key: "budgetGemCharges",
+        label: "GeM Charges",
+        paymentKey: "gemCharges",
+    },
 ];
 
 interface FinancialFieldRow {
     label: string;
-    value: string;
+    value: ReactNode;
 }
 
 function getOverviewErrorMessage(error: unknown): string {
@@ -176,7 +194,7 @@ function LdDetails({
 
             {hasTenderLd && (
                 <p className="text-sm text-muted-foreground">
-                    In Tender Info Sheet, LD is{" "}
+                    LD is{" "}
                     {infoSheet.ldRequired === "YES"
                         ? "applicable"
                         : "not applicable"}
@@ -189,22 +207,22 @@ function LdDetails({
                         {infoSheet.maxLdPercentage ?? "-"}%
                     </Badge>
                     Max LD.
+                        {hasWoWorkOrderLd && (
+                            <span className="text-sm text-muted-foreground">
+                                {" "}Start Date on{" "}
+                                <Badge variant="outline" className="mx-1">
+                                    {formatDate(woDetail.ldStartDate)}
+                                </Badge>
+                                and Max LD Date on{" "}
+                                <Badge variant="outline" className="mx-1">
+                                    {formatDate(woDetail.maxLdDate)}
+                                </Badge>
+                                .
+                            </span>
+                        )}
                 </p>
             )}
 
-            {hasWoWorkOrderLd && (
-                <p className="text-sm text-muted-foreground">
-                    Work Order has LD applicable with Start Date on{" "}
-                    <Badge variant="outline" className="mx-1">
-                        {formatDate(woDetail.ldStartDate)}
-                    </Badge>
-                    and Max LD Date on{" "}
-                    <Badge variant="outline" className="mx-1">
-                        {formatDate(woDetail.maxLdDate)}
-                    </Badge>
-                    .
-                </p>
-            )}
 
             {showLdStatus && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -216,7 +234,7 @@ function LdDetails({
                                     : "destructive"
                             }
                         >
-                            Days remaining to LD start:{" "}
+                            LD starts in:{" "}
                             {ldStartRemaining > 0
                                 ? `${ldStartRemaining} days`
                                 : `Overdue ${Math.abs(ldStartRemaining)} days`}
@@ -228,7 +246,7 @@ function LdDetails({
                                 maxLdRemaining > 0 ? "success" : "destructive"
                             }
                         >
-                            Days remaining to Max LD:{" "}
+                            Max LD:{" "}
                             {maxLdRemaining > 0
                                 ? `${maxLdRemaining} days`
                                 : `Overdue ${Math.abs(maxLdRemaining)} days`}
@@ -240,18 +258,45 @@ function LdDetails({
     );
 }
 
+function PlannedGpValue({
+    plannedGp,
+}: {
+    plannedGp: PlannedGpBreakdown | null;
+}) {
+    const sourceLabel = getPlannedGpSourceLabel(plannedGp);
+    const percentage = formatPlannedGpPercentage(
+        plannedGp?.marginPercentage ?? null,
+    );
+
+    return (
+        <div
+            className="flex flex-col items-end gap-0.5"
+            title={sourceLabel}
+        >
+            <span className="font-mono tabular-nums text-foreground">
+                {percentage}
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+                {formatProjectAmount(plannedGp?.amount ?? null)} ({sourceLabel})
+            </span>
+        </div>
+    );
+}
+
 function ProjectInformationCard({
     tender,
     woBasicDetail,
     woDetail,
     infoSheet,
     hasWoBasicDetails,
+    financials,
 }: {
     tender: OverviewTender | null;
     woBasicDetail: OverviewWoBasicDetail;
     woDetail: OverviewWoDetail;
     infoSheet: OverviewTenderInfo;
     hasWoBasicDetails: boolean;
+    financials: ProjectOverviewFinancials | null;
 }) {
     const rows: FinancialFieldRow[] = [
         {
@@ -280,7 +325,11 @@ function ProjectInformationCard({
         },
         {
             label: "Planned GP",
-            value: UNAVAILABLE_AMOUNT
+            value: (
+                <PlannedGpValue
+                    plannedGp={financials ? getPlannedGp(financials) : null}
+                />
+            )
         },
         {
             label: "Actual GP",
@@ -297,18 +346,18 @@ function ProjectInformationCard({
                     </CardTitle>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
                         {tender ? (
-                            <Badge variant="secondary">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
+                            <Badge variant="success">Tender Linked ({tender.tenderNumber || (tender.id ? `#${tender.id}` : "—")})</Badge>
                         ) : (
-                            <Badge variant="outline">Tender Not Linked</Badge>
+                            <Badge variant="destructive">Tender Not Linked</Badge>
                         )}
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
                 <div className="overflow-x-auto">
-                    <Table className="min-w-[560px]">
+                    <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow className="bg-muted">
                                 <TableHead>Field</TableHead>
                                 <TableHead className="text-right">
                                     Amount
@@ -404,14 +453,11 @@ function BudgetBreakdownCard({
     financials: ProjectOverviewFinancials | null;
 }) {
     const procurementTotals = getProcurementTotals(financials);
-    const imprests = getApprovedImprestAmounts(financials);
     const nonOrder = getExcludedNonOrderPayments(financials);
     const unresolved = getUnresolvedAssociations(financials);
-    const represented = getImprestSettlementPayments(financials);
-    const showUncategorised =
-        hasUncategorisedOrders(financials) ||
-        hasUncategorisedPayments(financials);
-    const showImprests = hasApprovedImprests(financials);
+    const represented = getImprestRelatedPayments(financials);
+    const excludedInvoices = getExcludedInvoiceAmounts(financials);
+    const showUncategorised = hasUncategorisedOrders(financials) || hasUncategorisedPayments(financials) || hasUncategorisedInvoices(financials);
 
     return (
         <Card>
@@ -422,9 +468,9 @@ function BudgetBreakdownCard({
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
                 <div className="overflow-x-auto">
-                    <Table className="min-w-[720px]">
+                    <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow className="bg-muted">
                                 <TableHead>Type</TableHead>
                                 <TableHead className="text-right bg-green-400/20 dark:bg-green-400/10">
                                     Budget
@@ -476,8 +522,22 @@ function BudgetBreakdownCard({
                                             )}
                                         />
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        {line.invoiceKey ? (
+                                            <ProcurementCell
+                                                amounts={getInvoiceAmounts(
+                                                    financials,
+                                                    line.invoiceKey,
+                                                )}
+                                            />
+                                        ) : (
+                                            <span
+                                                className="text-sm text-muted-foreground"
+                                                title="GeM invoice amounts are not reported in this phase"
+                                            >
+                                                N/A
+                                            </span>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -505,27 +565,13 @@ function BudgetBreakdownCard({
                                             )}
                                         />
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                            {showImprests && (
-                                <TableRow>
-                                    <TableCell className="font-medium text-foreground">
-                                        Employee Imprests
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
-                                    </TableCell>
-                                    <TableCell className="text-right text-sm text-muted-foreground">
-                                        N/A
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-foreground">
-                                        {formatProjectAmount(imprests?.amount)}
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                                        {UNAVAILABLE_AMOUNT}
+                                    <TableCell className="text-right">
+                                        <ProcurementCell
+                                            amounts={getInvoiceAmounts(
+                                                financials,
+                                                "uncategorised",
+                                            )}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -547,8 +593,11 @@ function BudgetBreakdownCard({
                                 <TableCell className="text-right font-mono font-semibold tabular-nums text-foreground">
                                     {getPaymentTotalAmount(financials)}
                                 </TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums text-muted-foreground">
-                                    {UNAVAILABLE_AMOUNT}
+                                <TableCell className="text-right">
+                                    <ProcurementCell
+                                        amounts={getInvoiceTotals(financials)}
+                                        emphasis
+                                    />
                                 </TableCell>
                             </TableRow>
                         </TableFooter>
@@ -561,9 +610,14 @@ function BudgetBreakdownCard({
                     order category.
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    Includes completed PO/VWO payment requests before TDS,
-                    recorded completed GeM payments, and approved employee
-                    imprests.
+                    Invoice Received uses the recorded invoice pre-GST and GST
+                    amounts, allocated to the parent order category.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                    Payment Done includes completed PO/VWO payment requests
+                    before TDS and recorded completed GeM payments. Employee
+                    imprest expenses are reported separately under Expenses Done
+                    in Project Information.
                 </p>
                 <p className="text-xs text-muted-foreground">
                     Non-order payments outside these categories are excluded
@@ -571,15 +625,10 @@ function BudgetBreakdownCard({
                 </p>
                 {showUncategorised && (
                     <p className="text-xs text-muted-foreground">
-                        Uncategorised covers approved orders and completed
-                        payments whose order category is missing or not
-                        recognised.
-                    </p>
-                )}
-                {showImprests && (
-                    <p className="text-xs text-muted-foreground">
-                        Includes approved employee imprests; approval does not
-                        necessarily establish payment settlement.
+                        Uncategorised covers approved orders, completed payments
+                        and purchase invoices whose parent order category is
+                        missing or not recognised. Invalid invoice associations
+                        are disclosed separately and are not included here.
                     </p>
                 )}
                 {nonOrder && nonOrder.paymentRequestCount > 0 && (
@@ -606,13 +655,27 @@ function BudgetBreakdownCard({
                 )}
                 {represented && represented.paymentRequestCount > 0 && (
                     <p className="text-xs text-muted-foreground">
-                        Employee imprest payments not added again:{" "}
+                        Completed imprest-related payment requests excluded:{" "}
                         {formatPaymentAmount(represented)} (
                         {represented.paymentRequestCount}{" "}
                         {represented.paymentRequestCount === 1
                             ? "request"
                             : "requests"}
-                        ).
+                        ). Approved employee imprests are included separately;
+                        a direct settlement relationship is unavailable.
+                    </p>
+                )}
+                {excludedInvoices && excludedInvoices.invoiceCount > 0 && (
+                    <p className="text-xs text-destructive">
+                        Purchase invoices excluded due to unresolved order
+                        associations: {formatProjectAmount(excludedInvoices.preGst)}{" "}
+                        + GST {formatProjectAmount(excludedInvoices.gst)} (
+                        {excludedInvoices.invoiceCount}{" "}
+                        {excludedInvoices.invoiceCount === 1
+                            ? "invoice"
+                            : "invoices"}
+                        ). Excluded amounts are not included in Invoice Received
+                        Total.
                     </p>
                 )}
             </CardContent>
@@ -722,18 +785,21 @@ export function ProjectOverviewSection({
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <ProjectInformationCard
                     tender={tender}
                     woBasicDetail={woBasicDetail}
                     woDetail={woDetail}
                     infoSheet={infoSheet}
                     hasWoBasicDetails={hasWoBasicDetails}
-                />
-                <BudgetBreakdownCard
-                    woBasicDetail={woBasicDetail}
                     financials={financials}
                 />
+                <div className="md:col-span-2">
+                    <BudgetBreakdownCard
+                        woBasicDetail={woBasicDetail}
+                        financials={financials}
+                    />
+                </div>
             </div>
         </div>
     );

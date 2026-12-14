@@ -16,8 +16,9 @@ class ProjectDashboardApiService extends BaseApiService {
         super('/projects');
     }
 
-    async getOverview(id: number): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any; financials?: ProjectOverviewFinancials }> {
-        return this.get(`/${id}/overview`);
+    async getOverview(id: number, teamId?: number): Promise<{ project: any; tender: any; woBasicDetail: any; woDetail: any; tenderInfoSheet: any; financials?: ProjectOverviewFinancials }> {
+        const queryString = teamId ? `?teamId=${teamId}` : "";
+        return this.get(`/${id}/overview${queryString}`);
     }
 
     async getWorkOrders(id: number): Promise<{ woBasicDetail: any }> {

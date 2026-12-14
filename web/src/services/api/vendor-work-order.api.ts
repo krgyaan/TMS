@@ -5,6 +5,7 @@ import type {
     UpdateVendorWorkOrderDTO
 } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
 import { BaseApiService } from "./base.service";
+import type { VendorSendPayload } from "./vendor-dispatch.api";
 
 class VendorWorkOrderApiService extends BaseApiService {
     constructor() {
@@ -37,6 +38,7 @@ class VendorWorkOrderApiService extends BaseApiService {
             tlComment?: string;
             rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
             editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+            vendorSend?: VendorSendPayload;
         }
     ): Promise<any> {
         const res = await axiosInstance.patch(`/purchase-orders/wo/${id}/tl-approval`, data);

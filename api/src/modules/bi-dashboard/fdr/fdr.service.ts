@@ -6,6 +6,7 @@ import { FollowUpService } from "@/modules/follow-up/follow-up.service";
 import type { CreateFollowUpDto } from "@/modules/follow-up/dto";
 import { CHEQUE_STATUSES, FDR_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
 import { PaymentRequestsNotificationService } from "@/modules/tendering/payment-requests/services/payment-requests-notification.service";
+import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { DbInstance } from "@db";
@@ -27,6 +28,7 @@ export class FdrService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         private readonly followUpService: FollowUpService,
         private readonly notificationService: PaymentRequestsNotificationService,
+        private readonly operationNotification: OperationNotificationService,
     ) {
         this.logger = this.appLogger.withContext(FdrService.name);
     }
@@ -802,6 +804,39 @@ export class FdrService {
                         error,
                     ),
                 );
+        }
+
+        if (body.action === "accounts-form" && (body.fdr_req === "Accepted" || body.fdr_req === "Rejected")) {
+            const decisionStatus = body.fdr_req === "Accepted"
+                ? FDR_STATUSES.ACCOUNTS_FORM_ACCEPTED
+                : FDR_STATUSES.ACCOUNTS_FORM_REJECTED;
+
+            // Only notify when the decision actually changes the status, so
+            // re-saving the same accounts form does not resend the message.
+            if (instrument.status !== decisionStatus) {
+                if (body.fdr_req === "Accepted") {
+                    void this.operationNotification
+                        .notifyFdrAccountsApproved(instrumentId, {
+                            actorName: user?.name ?? null,
+                        })
+                        .catch((error) =>
+                            this.logger.error(
+                                `Failed to send FDR accepted WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                            ),
+                        );
+                } else {
+                    void this.operationNotification
+                        .notifyFdrAccountsRejected(instrumentId, {
+                            actorName: user?.name ?? null,
+                            remarks: body.reason_req || null,
+                        })
+                        .catch((error) =>
+                            this.logger.error(
+                                `Failed to send FDR rejected WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                            ),
+                        );
+                }
+            }
         }
 
         // Create the courier dispatch from the address captured at request time

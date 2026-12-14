@@ -81,6 +81,16 @@ export class UsersController {
         return this.usersService.findUsersOfOps(isNaN(teamId!) ? undefined : teamId);
     }
 
+    @Get("birthdays")
+    async getUpcomingBirthdays(@Query("days") days?: string) {
+        const parsedDays = days === undefined ? 3 : Number(days);
+        const withinDays = Number.isFinite(parsedDays)
+            ? Math.min(Math.max(Math.trunc(parsedDays), 0), 365)
+            : 3;
+
+        return this.usersService.getUpcomingBirthdays(withinDays);
+    }
+
     @Get(":id")
     @CanRead("master.users")
     async getById(@Param("id", ParseIntPipe) id: number) {

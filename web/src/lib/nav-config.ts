@@ -54,6 +54,7 @@ export const navMain: NavGroup[] = [
             { title: "Kick Off", url: paths.operations.woKickOffListPage, permission: "ops.kick-off" },
             { title: "Contract Agreement", url: paths.operations.contractAgreementListPage, permission: "ops.contract-agreement" },
             { title: "Project Dashboard", url: paths.operations.projectListPage, permission: "ops.dashboard" },
+            { title: "BI Requests", url: paths.operations.biRequests, permission: "ops.bi-requests" },
             { title: "Project RFQs", url: paths.operations.projectRfqs, permission: "ops.rfqs" },
             { title: "Purchase Orders", url: paths.operations.purchaseOrders, permission: "ops.purchase-orders" },
             { title: "Vendor Work Orders", url: paths.operations.vendorWorkOrders, permission: "ops.vendor-work-orders" },
@@ -151,7 +152,7 @@ export const navMain: NavGroup[] = [
         title: "HRMS",
         icon: Shield,
         items: [
-            // { title: "Recruitment", url: "", permission: "hrms.admin" },
+            { title: "Recruitment", url: paths.hrms.recruitment, permission: "hrms.admin" },
             { title: "Onboarding", url: paths.hrms.onboardingDashboard, permission: "hrms.admin" },
             { title: "Induction", url: paths.hrms.inductionDashboard, permission: "hrms.admin" },
             { title: "Assets", url: "/hrms/admin/assets", permission: "hrms.admin" },

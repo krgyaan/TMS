@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Post,
-  Req,
-  Headers,
-  HttpCode,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
+import { Controller, Post, Req, Headers, HttpCode, HttpStatus, Logger } from '@nestjs/common';
 import type { Request } from 'express';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
@@ -16,16 +8,26 @@ import { Public } from '@/modules/auth/decorators/public.decorator';
 interface OpenwaWebhookPayload {
   event: string;
   sessionId: string;
+  /**
+   * Event payloads are not uniform: `message.sent` carries `id`, `message.ack`
+   * carries both `id` and `messageId`, and neither includes every field a
+   * received message has. Everything but the fields an event actually uses is
+   * therefore optional.
+   */
   data: {
-    messageId: string;
-    chatId: string;
-    sender: string;
+    id?: string;
+    messageId?: string;
+    chatId?: string;
+    from?: string;
+    sender?: string;
     body?: string;
-    type: string;
-    timestamp: number;
-    fromMe: boolean;
-    hasMedia: boolean;
+    type?: string;
+    timestamp?: number;
+    fromMe?: boolean;
+    hasMedia?: boolean;
     mentions?: string[];
+    status?: string;
+    ack?: number;
     [key: string]: unknown;
   };
 }
@@ -52,13 +54,9 @@ export class WebhookController {
     const secret = this.config.getOrThrow<string>('OPENWA_WEBHOOK_SECRET');
     const rawBody = (req as any).rawBody;
     const bodyString = rawBody ? rawBody.toString() : JSON.stringify(req.body);
-    this.logger.debug(`HMAC body: ${bodyString}`);
     const expectedSignature = createHmac('sha256', secret)
       .update(bodyString)
       .digest('hex');
-
-    this.logger.debug(`Expected: ${expectedSignature}`);
-    this.logger.debug(`Provided: ${signature}`);
 
     const providedBuffer = Buffer.from(signature.replace('sha256=', ''), 'hex');
     const expectedBuffer = Buffer.from(expectedSignature, 'hex');
@@ -75,8 +73,6 @@ export class WebhookController {
     const payload = req.body as OpenwaWebhookPayload;
     this.logger.debug(`Received webhook: ${payload.event}`, {
       sessionId: payload.sessionId,
-      messageId: payload.data.messageId,
-      chatId: payload.data.chatId,
     });
 
     await this.routeEvent(payload);
@@ -90,10 +86,10 @@ export class WebhookController {
         await this.handleIncomingMessage(payload.data);
         break;
       case 'message.sent':
-        this.logger.log(`Message sent confirmed: ${payload.data.messageId}`);
+        this.logger.log(`Message sent confirmed: ${payload.data.id ?? payload.data.messageId ?? 'unknown'}`);
         break;
       case 'message.ack':
-        this.logger.debug(`Message ack: ${payload.data.messageId} - ${payload.data.ack}`);
+        this.logger.debug(`Message ack: ${payload.data.messageId ?? payload.data.id} - ${payload.data.ack}`);
         break;
       case 'session.status':
         this.logger.log(`Session status: ${payload.data.status}`);
@@ -111,7 +107,8 @@ export class WebhookController {
     // - Forward to internal ticketing system
     // - Store in database for audit
 
-    this.logger.log(`Incoming message from ${data.sender} in ${data.chatId}: ${data.body?.slice(0, 100)}`);
+    // Message bodies carry bank/UTR and personal data; log only that one arrived.
+    this.logger.log(`Incoming message from ${data.sender ?? 'unknown'} in ${data.chatId ?? 'unknown'} (${data.body?.length ?? 0} chars)`);
 
     // Example: echo back for testing
     // if (data.body?.startsWith('!echo ')) {

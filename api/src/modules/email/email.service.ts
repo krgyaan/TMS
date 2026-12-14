@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as Handlebars from 'handlebars';
 import * as fs from 'fs';
 import * as path from 'path';
-import { eq, and, lt, or, isNull, notLike, sql } from 'drizzle-orm';
+import { eq, and, lt, or, isNull, notInArray, notLike, sql } from 'drizzle-orm';
 import { DRIZZLE } from '@db/database.module';
 import { emailLogs, tenderInfos } from '@/db/schemas';
 import { GmailClient } from './gmail.client';
@@ -18,6 +18,14 @@ import type { DbInstance } from '@/db';
 import { normalize } from 'path';
 import { basename } from 'path';
 import { FileUploadService } from '@/modules/file-upload/file-upload.service';
+
+/**
+ * Vendor PO/VWO dispatch is resent from the document page, which re-resolves the
+ * PDF attachment. The generic retry cron replays only the stored HTML body (no
+ * attachments) and ignores the per-recipient send-once check, so it must never
+ * touch these events.
+ */
+const VENDOR_DISPATCH_EVENT_TYPES = ['po.copy_sent', 'po.payment_sent', 'vwo.copy_sent', 'vwo.payment_sent'];
 
 @Injectable()
 export class EmailService {
@@ -527,6 +535,11 @@ export class EmailService {
                     or(
                         isNull(emailLogs.errorMessage),
                         notLike(emailLogs.errorMessage, 'SANDBOX:%'),
+                    ),
+                    // Vendor dispatch retries go through the document page, not this cron.
+                    or(
+                        isNull(emailLogs.eventType),
+                        notInArray(emailLogs.eventType, VENDOR_DISPATCH_EVENT_TYPES),
                     ),
                 )
             );

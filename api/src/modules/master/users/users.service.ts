@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
 
 import { hash, verify } from "argon2";
-import { and, eq, isNull, inArray, asc, sql, or, aliasedTable } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, inArray, asc, sql, or, aliasedTable } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import { users, type NewUser, type User } from "@db/schemas/auth/users.schema";
@@ -33,6 +33,7 @@ export type UserProfileSummary = {
     googlePhoto : string | null;
     oldTeamId?: number | null;
     altEmail?: string | null;
+    aadharNumber?: string | null;
     emergencyContactName?: string | null;
     emergencyContactPhone?: string | null;
     image?: string | null;
@@ -60,6 +61,67 @@ export type UserWithRelations = Omit<SafeUser, "team"> & {
     subTeam: { id: number; name: string | null } | null;
     role: UserRoleInfo | null; // NEW
 };
+
+export type UpcomingBirthday = {
+    userId: number;
+    name: string;
+    photo: string | null;
+    teamName: string | null;
+    birthday: string; // MM-DD (year intentionally omitted)
+    daysUntil: number;
+    isToday: boolean;
+};
+
+const BIRTHDAY_TIME_ZONE = "Asia/Kolkata";
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function getCalendarDateInTimeZone(timeZone: string, date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(date);
+
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+function isLeapYear(year: number) {
+    return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function toUtcDay(year: number, month: number, day: number) {
+    return Date.UTC(year, month - 1, day);
+}
+
+function parseBirthdayMonthDay(value: string | Date | null): { month: number; day: number } | null {
+    if (!value) return null;
+
+    if (typeof value === "string") {
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+        if (!match) return null;
+        return { month: Number(match[2]), day: Number(match[3]) };
+    }
+
+    return { month: value.getUTCMonth() + 1, day: value.getUTCDate() };
+}
+
+function resolveUpcomingBirthday(month: number, day: number, today: { year: number; month: number; day: number }) {
+    const candidateForYear = (year: number) => {
+        // Treat Feb 29 birthdays as Feb 28 in non-leap years.
+        const safeDay = month === 2 && day === 29 && !isLeapYear(year) ? 28 : day;
+        return toUtcDay(year, month, safeDay);
+    };
+
+    const todayUtc = toUtcDay(today.year, today.month, today.day);
+    let candidate = candidateForYear(today.year);
+    if (candidate < todayUtc) {
+        candidate = candidateForYear(today.year + 1);
+    }
+
+    return Math.round((candidate - todayUtc) / MS_PER_DAY);
+}
 
 // NEW: Type for JWT payload enrichment
 export type UserAuthInfo = {
@@ -672,6 +734,51 @@ export class UsersService {
 
     private async hashPassword(plain: string) {
         return hash(plain);
+    }
+
+    async getUpcomingBirthdays(withinDays = 3): Promise<UpcomingBirthday[]> {
+        const rows = await this.db
+            .select({
+                userId: users.id,
+                name: users.name,
+                dateOfBirth: userProfiles.dateOfBirth,
+                photo: userProfiles.image,
+                teamName: teams.name,
+            })
+            .from(users)
+            .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+            .leftJoin(teams, eq(teams.id, sql<number>`COALESCE(${users.primaryTeamId}, ${users.team})`))
+            .where(
+                and(
+                    isNull(users.deletedAt),
+                    eq(users.isActive, true),
+                    isNotNull(userProfiles.dateOfBirth),
+                ),
+            );
+
+        const today = getCalendarDateInTimeZone(BIRTHDAY_TIME_ZONE);
+        const safeWindow = Math.min(Math.max(Math.trunc(withinDays), 0), 365);
+
+        return rows
+            .map((row) => {
+                const monthDay = parseBirthdayMonthDay(row.dateOfBirth);
+                if (!monthDay) return null;
+
+                const daysUntil = resolveUpcomingBirthday(monthDay.month, monthDay.day, today);
+                if (daysUntil < 0 || daysUntil > safeWindow) return null;
+
+                return {
+                    userId: row.userId,
+                    name: row.name,
+                    photo: row.photo ?? null,
+                    teamName: row.teamName ?? null,
+                    birthday: `${String(monthDay.month).padStart(2, "0")}-${String(monthDay.day).padStart(2, "0")}`,
+                    daysUntil,
+                    isToday: daysUntil === 0,
+                } satisfies UpcomingBirthday;
+            })
+            .filter((birthday): birthday is UpcomingBirthday => birthday !== null)
+            .sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name));
     }
 
     async getTeamMembers(teamId: number): Promise<User[]> {

@@ -118,6 +118,7 @@ import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-exp
 import { TdsGstChecklistsModule } from "./modules/accounts/tds-gst-checklists/tds-gst-checklists.module";
 import { EmployeeOnboardingModule } from "./modules/hrms/employee-onboarding/employee-onboarding.module";
 import { OnboardingModule } from "./modules/hrms/onboarding/onboarding.module";
+import { RecruitmentModule } from "./modules/hrms/recruitment/recruitment.module";
 import { TrainingModule } from "./modules/hrms/training/training.module";
 import { CircularsModule } from "./modules/master/circulars/circulars.module";
 import { PaymentCategoriesModule } from "./modules/master/payment-categories/payment-categories.module";
@@ -300,6 +301,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         SchedulerModule,
         OnboardingModule,
         EmployeeOnboardingModule,
+        RecruitmentModule,
         ProfileModule,
         ClientDirectoryModule,
         OtherContactsModule,

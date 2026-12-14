@@ -932,6 +932,13 @@
       "when": 1815000001000,
       "tag": "0206_ops_rfq_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1815000002000,
+      "tag": "0207_item_master_four_table_refactor",
+      "breakpoints": true
     }
   ]
 }

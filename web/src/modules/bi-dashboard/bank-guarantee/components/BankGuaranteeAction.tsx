@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { SelectField } from '@/components/form/SelectField';
@@ -169,6 +169,7 @@ export function BankGuaranteeAction({ instrumentId }: BankGuaranteeActionFormPro
         envelope?: string;
         authorization?: string;
     }>({});
+    const [authorizationNameOpen, setAuthorizationNameOpen] = useState(false);
 
     // Deep links from the BG emails: ?section=accounts-form-1 / accounts-form-2
     const requestedSection = searchParams.get('section');
@@ -198,6 +199,43 @@ export function BankGuaranteeAction({ instrumentId }: BankGuaranteeActionFormPro
     const fdrNoValue = useWatch({ control: form.control, name: 'fdr_no' });
     const bgReqValue = useWatch({ control: form.control, name: 'bg_req' });
     const authorizationPersonValue = useWatch({ control: form.control, name: 'authorization_person' });
+    const prevAuthorizationNameRef = useRef<string | undefined>(undefined);
+
+    // When the authorization person is picked from the employee suggestions,
+    // copy the Aadhaar number stored on their profile into the Aadhaar field.
+    // Manually typed names are left untouched; manual Aadhaar edits are kept.
+    useEffect(() => {
+        const name = String(authorizationPersonValue?.name ?? '').trim();
+        if (!name) return;
+
+        const previousName = prevAuthorizationNameRef.current;
+        const isNewSelection = previousName !== undefined && previousName !== name;
+        prevAuthorizationNameRef.current = name;
+
+        const currentAadhar = String(authorizationPersonValue?.aadhar_no ?? '').trim();
+        if (!isNewSelection) {
+            // On first load only fill an empty Aadhaar; never overwrite a saved or manual value.
+            if (previousName !== undefined || currentAadhar) return;
+        }
+
+        const employee = employees.find(
+            (item) => String(item.name ?? '').trim().toLowerCase() === name.toLowerCase(),
+        );
+        const profileAadhar = String(employee?.profile?.aadharNumber ?? '').trim();
+
+        if (isNewSelection) {
+            // A newly picked person always refreshes the Aadhaar field.
+            if (profileAadhar !== currentAadhar) {
+                form.setValue('authorization_person.aadhar_no', profileAadhar, { shouldDirty: true });
+            }
+            return;
+        }
+
+        // First load: only fill when the saved Aadhaar is empty.
+        if (profileAadhar && !currentAadhar) {
+            form.setValue('authorization_person.aadhar_no', profileAadhar, { shouldDirty: true });
+        }
+    }, [authorizationPersonValue, employees, form]);
 
     const bankMailIds = useFieldArray({ control: form.control, name: 'bank_mail_ids' });
     const bankMailIdsCc = useFieldArray({ control: form.control, name: 'bank_mail_ids_cc' });
@@ -653,17 +691,68 @@ export function BankGuaranteeAction({ instrumentId }: BankGuaranteeActionFormPro
                         <div className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
                                 <div className="md:col-span-4">
-                                    <SelectField
+                                    <FieldWrapper
                                         control={form.control}
                                         name="authorization_person.name"
                                         label="Name"
-                                        options={employees.map((employee) => ({
-                                            value: employee.name,
-                                            label: employee.name,
-                                        }))}
-                                        placeholder="Select user"
-                                        valueType="string"
-                                    />
+                                    >
+                                        {(field) => {
+                                            const nameValue = String(field.value ?? '');
+                                            const query = nameValue.trim().toLowerCase();
+                                            const matches = query
+                                                ? employees.filter((employee) =>
+                                                      String(employee.name ?? '').toLowerCase().includes(query),
+                                                  )
+                                                : employees;
+                                            return (
+                                                <div className="relative">
+                                                    <Input
+                                                        {...field}
+                                                        value={nameValue}
+                                                        placeholder="Select or type a name"
+                                                        autoComplete="off"
+                                                        onFocus={() => setAuthorizationNameOpen(true)}
+                                                        onBlur={() => setAuthorizationNameOpen(false)}
+                                                        onKeyDown={(event) => {
+                                                            if (event.key === 'Escape') setAuthorizationNameOpen(false);
+                                                        }}
+                                                        onChange={(event) => {
+                                                            field.onChange(event.target.value);
+                                                            setAuthorizationNameOpen(true);
+                                                        }}
+                                                    />
+                                                    {authorizationNameOpen && matches.length > 0 && (
+                                                        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md">
+                                                            {matches.map((employee) => (
+                                                                <button
+                                                                    key={employee.id}
+                                                                    type="button"
+                                                                    onMouseDown={(event) => {
+                                                                        event.preventDefault();
+                                                                        field.onChange(employee.name);
+                                                                        setAuthorizationNameOpen(false);
+                                                                    }}
+                                                                    className={cn(
+                                                                        'flex w-full flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground',
+                                                                        nameValue === employee.name && 'bg-accent',
+                                                                    )}
+                                                                >
+                                                                    <span className="w-full truncate">{employee.name}</span>
+                                                                    {(employee.team?.name || employee.email) && (
+                                                                        <span className="w-full truncate text-xs text-muted-foreground">
+                                                                            {[employee.team?.name, employee.email]
+                                                                                .filter(Boolean)
+                                                                                .join(' • ')}
+                                                                        </span>
+                                                                    )}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        }}
+                                    </FieldWrapper>
                                 </div>
                                 <div className="md:col-span-4">
                                     <FieldWrapper

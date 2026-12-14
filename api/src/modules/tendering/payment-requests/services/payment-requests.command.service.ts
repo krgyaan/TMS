@@ -352,6 +352,7 @@ export class PaymentRequestsCommandService {
                     const mode = instrument.instrumentType;
 
                     if (!isAutoCreatedCheque && mode === 'DD') {
+                        await this.operationNotification.notifyDdCreated(instrument.id);
                         continue;
                     }
 
@@ -362,6 +363,11 @@ export class PaymentRequestsCommandService {
                             continue;
                         }
                         processedSuretyBondIds.add(instrument.id);
+                        await this.operationNotification.notifySuretyBondCreated(instrument.id);
+                    }
+
+                    if (mode === 'FDR') {
+                        await this.operationNotification.notifyFdrCreated(instrument.id);
                     }
 
                     if (mode === 'BG') {
@@ -499,6 +505,18 @@ export class PaymentRequestsCommandService {
                     .where(eq(instrumentBgDetails.instrumentId, instrument.id));
 
                 await this.operationNotification.notifyBgUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                await this.operationNotification.notifySuretyBondUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'FDR') {
+                await this.operationNotification.notifyFdrUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'DD') {
+                await this.operationNotification.notifyDdUpdated(instrument.id, {
                     updatedByName: user?.name ?? null,
                 });
             }
