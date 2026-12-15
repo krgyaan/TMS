@@ -350,9 +350,9 @@ export default function CustomerPerformanceDashboard() {
                         </CardAction>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 w-full gap-4 items-end">
+                        <div className="flex w-full flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end">
                             {/* Organization Select */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Organization</label>
                                 <Combobox
                                     value={selectedOrganization ? selectedOrganization.toString() : ""}
@@ -363,7 +363,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* AC / DC / All */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Team</label>
                                 <Combobox
                                     value={selectedTeamCategory}
@@ -374,7 +374,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* Item Heading Select */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Item Heading</label>
                                 <Combobox
                                     value={selectedHeadingId ? selectedHeadingId.toString() : ""}
@@ -388,7 +388,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* From Date */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">From Date</label>
                                 <div className="relative">
                                     <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -397,7 +397,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* To Date */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">To Date</label>
                                 <div className="relative">
                                     <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -406,7 +406,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* Submit Button */}
-                            <Button onClick={handleSubmit} disabled={!params} className="justify-self-center">
+                            <Button onClick={handleSubmit} disabled={!params} className="w-full lg:w-auto">
                                 <Filter className="mr-2 h-4 w-4" /> Submit
                             </Button>
                         </div>
