@@ -19,8 +19,21 @@ import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
 import { formatSaleInvoiceNumber, SALE_INVOICE_NUMBER_PREFIX } from "./sale-invoice-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
-import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
+import {
+    OperationNotificationService,
+    type SubmitTlApprovalDto,
+} from "@/modules/operations/operation-notification.service";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
@@ -437,6 +450,7 @@ export class SaleInvoiceService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly pdfGenerator: PdfGeneratorService,
+        private readonly notifications?: OperationNotificationService,
     ) {}
 
     async getWoBillingData(projectId: number) {
@@ -741,6 +755,18 @@ export class SaleInvoiceService {
 
         this.logger.info(`Sale Invoice created: ${invoiceNumber}`);
 
+        this.notifications
+            ?.notifySiCreated({
+                saleInvoiceId: si.id,
+                invoiceNumber,
+                buyerName: body.billingCustomerName || null,
+                grandTotal: grandTotal.toFixed(2),
+                projectName: project.projectName ?? null,
+                teamId,
+                createdBy: userId,
+            })
+            .catch(err => this.logger.warn(`SI created notification failed: ${err}`));
+
         const created = await this.getById(si.id);
         try {
             const result = await this.generateSiPdf(created, created.items);
@@ -887,6 +913,11 @@ export class SaleInvoiceService {
             updatedAt: now.toISOString(),
         };
 
+        // Only rewrite recipients when the TL sent a choice; a re-approval without
+        // the picker keeps the saved recipients.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
+
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
@@ -894,18 +925,63 @@ export class SaleInvoiceService {
                 tlComment: comment,
                 tlFeedback,
                 status: nextStatus,
-                ...(tlStatus === 1 ? { changesRemark: null } : { changesRemark: comment }),
+                ...(tlStatus === 1
+                    ? {
+                          changesRemark: null,
+                          ...(vendorRecipients
+                              ? {
+                                    vendorSendEmails: {
+                                        ...readRecipientStore(si.vendorSendEmails),
+                                        tl: vendorRecipients.emails,
+                                    },
+                                    vendorSendNumbers: {
+                                        ...readRecipientStore(si.vendorSendNumbers),
+                                        tl: vendorRecipients.numbers,
+                                    },
+                                }
+                              : {}),
+                      }
+                    : {
+                          changesRemark: comment,
+                          vendorSendEmails: emptyRecipientStore(),
+                          vendorSendNumbers: emptyRecipientStore(),
+                      }),
                 updatedAt: now,
                 actionLogs: [...(si.actionLogs ?? []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
 
+        const [notifyProject] = si.projectId
+            ? await this.db.select({ projectName: projects.projectName }).from(projects).where(eq(projects.id, si.projectId)).limit(1)
+            : [];
+
+        this.notifications
+            ?.notifySiTlDecision({
+                saleInvoiceId: id,
+                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                buyerName: si.billingCustomerName ?? null,
+                grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                projectName: notifyProject?.projectName ?? null,
+                tlStatus: tlStatus as 1 | 2 | 3,
+                tlComment: comment,
+                ...(rejectionFields.length > 0 ? { rejectionFields } : {}),
+                ...(editFields.length > 0 ? { editFields } : {}),
+                actedBy: user.id,
+                createdBy: si.raisedBy ?? null,
+                teamId: creatorTeamId,
+            })
+            .catch(err => this.logger.warn(`SI TL decision notification failed: ${err}`));
+
         this.logger.info(`Sale Invoice #${id} TL decision ${tlStatus} by user #${user.id}`);
         return updated;
     }
 
-    async setAccountsApproval(id: number, body: { approve: boolean; remark?: string }, user?: ValidatedUser) {
+    async setAccountsApproval(
+        id: number,
+        body: { approve: boolean; remark?: string; vendorAdditions?: VendorRecipientAdditions },
+        user?: ValidatedUser,
+    ) {
         if (!user) {
             throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
         }
@@ -940,15 +1016,35 @@ export class SaleInvoiceService {
                     status: "rejected",
                     accountsApprovalRemark: remark,
                     changesRemark: remark,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(si.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(si.vendorSendNumbers)),
                     updatedAt: new Date(),
                     actionLogs: [...(si.actionLogs ?? []), actionEntry],
                 })
                 .where(eq(saleInvoices.id, id))
                 .returning();
 
+            this.notifications
+                ?.notifySiRejected({
+                    saleInvoiceId: id,
+                    invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                    buyerName: si.billingCustomerName ?? null,
+                    grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                    remark,
+                    rejectedBy: user.id,
+                })
+                .catch(err => this.logger.warn(`SI Accounts rejection notification failed: ${err}`));
+
             this.logger.info(`Sale Invoice #${id} rejected by Accounts user #${user.id}`);
             return updated;
         }
+
+        const additions = normalizeVendorAdditions(body?.vendorAdditions);
+        if ((additions.emails.length > 0 || additions.numbers.length > 0) && si.vendorCopySentAt != null) {
+            throw new BadRequestException("Recipients are locked once the Sale Invoice copy has been sent");
+        }
+        const emailStore = mergeAccountEmails(readRecipientStore(si.vendorSendEmails), additions.emails);
+        const numberStore = mergeAccountNumbers(readRecipientStore(si.vendorSendNumbers), additions.numbers);
 
         await this.assertInvoiceQuantitiesAvailable(id);
 
@@ -967,11 +1063,23 @@ export class SaleInvoiceService {
                 approvedBy: user.id,
                 approvedAt: now,
                 accountsApprovalRemark: remark || null,
+                vendorSendEmails: emailStore,
+                vendorSendNumbers: numberStore,
                 updatedAt: now,
                 actionLogs: [...(si.actionLogs ?? []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
+
+        this.notifications
+            ?.notifySiApproved({
+                saleInvoiceId: id,
+                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                buyerName: si.billingCustomerName ?? null,
+                grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                approvedBy: user.id,
+            })
+            .catch(err => this.logger.warn(`SI Accounts approval notification failed: ${err}`));
 
         this.logger.info(`Sale Invoice #${id} approved by Accounts user #${user.id}`);
         return updated;
@@ -1575,6 +1683,18 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id))
             .returning();
 
+        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+            this.notifications
+                ?.notifySiUpdated({
+                    saleInvoiceId: id,
+                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
+                    buyerName: existing.billingCustomerName ?? null,
+                    grandTotal: existing.grandTotal ?? null,
+                    updatedBy: userId,
+                })
+                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+        }
+
         this.logger.info(`Sale Invoice #${id} updated`);
         return updated;
     }
@@ -1630,6 +1750,18 @@ export class SaleInvoiceService {
             })
             .where(eq(saleInvoices.id, id))
             .returning();
+
+        if (resubmitting) {
+            this.notifications
+                ?.notifySiUpdated({
+                    saleInvoiceId: id,
+                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
+                    buyerName: body.billingCustomerName ?? null,
+                    grandTotal: existing.grandTotal ?? null,
+                    updatedBy: userId,
+                })
+                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+        }
 
         const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
         try {

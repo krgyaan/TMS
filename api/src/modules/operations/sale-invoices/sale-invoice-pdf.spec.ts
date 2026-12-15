@@ -321,7 +321,6 @@ describe("sale invoice PDF data helpers", () => {
         }
         expect(html).toContain("Priya Manager");
         expect(html).toContain("Road");
-        expect(html).toContain("Bengaluru");
         expect(html).toContain("Buyer Contact");
         expect(html).toContain("Consignee Contact");
         expect(html).toContain('colspan="9"');

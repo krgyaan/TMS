@@ -81,7 +81,7 @@ export class SaleInvoiceController {
     )
     decideAccountsApproval(
         @Param("id", ParseIntPipe) id: number,
-        @Body() body: { approve: boolean; remark?: string },
+        @Body() body: { approve: boolean; remark?: string; vendorAdditions?: { emails?: string[]; numbers?: string[] } },
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.setAccountsApproval(id, body, user);

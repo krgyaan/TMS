@@ -159,6 +159,26 @@ export class OperationNotificationService {
         return this.enqueue("notifyVwoUpdated", args);
     }
 
+    notifySiCreated(...args: Parameters<OperationNotificationSender["notifySiCreated"]>): Promise<void> {
+        return this.enqueue("notifySiCreated", args);
+    }
+
+    notifySiTlDecision(...args: Parameters<OperationNotificationSender["notifySiTlDecision"]>): Promise<void> {
+        return this.enqueue("notifySiTlDecision", args);
+    }
+
+    notifySiApproved(...args: Parameters<OperationNotificationSender["notifySiApproved"]>): Promise<void> {
+        return this.enqueue("notifySiApproved", args);
+    }
+
+    notifySiRejected(...args: Parameters<OperationNotificationSender["notifySiRejected"]>): Promise<void> {
+        return this.enqueue("notifySiRejected", args);
+    }
+
+    notifySiUpdated(...args: Parameters<OperationNotificationSender["notifySiUpdated"]>): Promise<void> {
+        return this.enqueue("notifySiUpdated", args);
+    }
+
     notifyWoBasicDetailsCreated(...args: Parameters<OperationNotificationSender["notifyWoBasicDetailsCreated"]>): Promise<void> {
         return this.enqueue("notifyWoBasicDetailsCreated", args);
     }

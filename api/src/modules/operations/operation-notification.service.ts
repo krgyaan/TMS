@@ -252,6 +252,60 @@ export interface VwoUpdatedNotificationData {
   updatedBy: number;
 }
 
+export interface SiCreatedNotificationData {
+  saleInvoiceId?: number;
+  invoiceNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  projectName: string | null;
+  tenderNo?: string | null;
+  tenderName?: string | null;
+  teamId?: number | null;
+  createdBy: number;
+}
+
+export interface SiTlDecisionNotificationData {
+  saleInvoiceId: number;
+  invoiceNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  projectName: string | null;
+  tlStatus: 1 | 2 | 3;
+  tlComment: string | null;
+  rejectionFields?: TlRejectFieldFeedback[];
+  editFields?: TlEditFieldFeedback[];
+  actedBy: number;
+  createdBy: number | null;
+  teamId: number | null;
+}
+
+export interface SiApprovalNotificationData {
+  saleInvoiceId?: number;
+  invoiceNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  approvedBy: number;
+}
+
+export interface SiRejectedNotificationData {
+  saleInvoiceId?: number;
+  invoiceNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  remark: string | null;
+  rejectedBy: number;
+}
+
+export interface SiUpdatedNotificationData {
+  saleInvoiceId?: number;
+  invoiceNumber: string;
+  buyerName: string | null;
+  projectName?: string | null;
+  grandTotal?: string | number | null;
+  teamId?: number | null;
+  updatedBy: number;
+}
+
 export interface WoBasicDetailsCreatedData {
   woBasicDetailId: number;
   organizationName: string | null;
@@ -1654,6 +1708,202 @@ export class OperationNotificationSender {
       await this.sendToTargets(text, { type: 'group', group: GROUPS.POVWO });
     } catch (err) {
       this.logger.warn(`Failed to send VWO approval notification: ${err}`);
+    }
+  }
+
+  private async buildDirectSiAppUrl(saleInvoiceId?: number | null): Promise<string | null> {
+    if (!saleInvoiceId) return null;
+    const relativePath = `/operations/si/${saleInvoiceId}/approval`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    if (typeof (this.publicLink as any)?.buildAppShortUrl === 'function') {
+      try {
+        const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'si-tl-approval');
+        if (shortUrl) return shortUrl;
+      } catch (err) {
+        this.logger.warn(`Failed to build short SI approval URL: ${err}`);
+      }
+    }
+    return fallbackUrl;
+  }
+
+  async notifySiCreated(data: SiCreatedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.createdBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const siUrl = await this.buildDirectSiAppUrl(data.saleInvoiceId);
+      const tenderOrProject = [data.tenderNo, data.tenderName].filter(Boolean).join(' - ') || data.projectName || 'N/A';
+      const lines: string[] = [
+        `*New Sale Invoice Raised — TL Approval Required*`,
+        '',
+        `Invoice No: ${data.invoiceNumber}`,
+        '',
+        `Tender / Project: ${tenderOrProject}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+        '',
+        `Grand Total: ₹${data.grandTotal}`,
+        '',
+        `Raised By: ${userName}`,
+      ];
+      if (siUrl) lines.push(`Review PDF & Approve: ${siUrl}`);
+      else lines.push('Kindly review and approve in TMS.');
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+    } catch (err) {
+      this.logger.warn(`Failed to send SI created notification: ${err}`);
+    }
+  }
+
+  async notifySiTlDecision(data: SiTlDecisionNotificationData): Promise<void> {
+    try {
+      const [actor] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.actedBy))
+        .limit(1);
+      const actorName = actor?.name ?? 'Team Leader';
+      const siUrl = await this.buildDirectSiAppUrl(data.saleInvoiceId);
+
+      if (data.tlStatus === 1) {
+        const { tag, jid } = await this.resolveAccountsApproverMention();
+        const lines: string[] = [
+          `*Sale Invoice Approved by ${actorName}*`,
+          '',
+          `${tag} Accounts approval requested.`,
+          '',
+          `Invoice No: ${data.invoiceNumber}`,
+          '',
+          `Amount: ₹${data.grandTotal}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+        ];
+        if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO }, [jid]);
+      } else if (data.tlStatus === 3) {
+        const lines: string[] = [
+          `*Sale Invoice Edit Requested by Team Leader*`,
+          `Invoice No: ${data.invoiceNumber}`,
+          `Project: ${data.projectName || 'N/A'}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+          `Grand Total: ₹${data.grandTotal}`,
+          `Requested By: ${actorName}`,
+        ];
+        if (data.editFields && data.editFields.length > 0) {
+          lines.push('Requested Changes:');
+          for (const ef of data.editFields) {
+            lines.push(`- ${ef.label || ef.field}: "${ef.oldValue || '—'}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ''}`);
+          }
+        } else if (data.tlComment) {
+          lines.push(`Details: ${data.tlComment}`);
+        }
+        if (siUrl) lines.push(`View in TMS: ${siUrl}`);
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      } else {
+        const lines: string[] = [
+          `*Sale Invoice Rejected by Team Leader*`,
+          '',
+          `Invoice No: ${data.invoiceNumber}`,
+          '',
+          `Project: ${data.projectName || 'N/A'}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+          '',
+          `Grand Total: ₹${data.grandTotal}`,
+          `Rejected By: ${actorName}`,
+          `Reason: ${data.tlComment || 'N/A'}`,
+        ];
+        if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
+          for (const rf of data.rejectionFields) {
+            lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
+          }
+        }
+        if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to send SI TL decision notification: ${err}`);
+    }
+  }
+
+  async notifySiApproved(data: SiApprovalNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.approvedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const siUrl = await this.buildDirectSiAppUrl(data.saleInvoiceId);
+      const lines: string[] = [
+        `*Sale Invoice Approved by ${userName} (Accounts)*`,
+        '',
+        `Invoice No: ${data.invoiceNumber}`,
+        '',
+        `Amount: ₹${data.grandTotal}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+      ];
+      if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+    } catch (err) {
+      this.logger.warn(`Failed to send SI approval notification: ${err}`);
+    }
+  }
+
+  async notifySiRejected(data: SiRejectedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.rejectedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const siUrl = await this.buildDirectSiAppUrl(data.saleInvoiceId);
+      const lines: string[] = [
+        `*Sale Invoice Rejected by ${userName}*`,
+        '',
+        `Invoice No: ${data.invoiceNumber}`,
+        '',
+        `Amount: ₹${data.grandTotal}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+        '',
+        `Reason: ${data.remark || 'N/A'}`,
+      ];
+      if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+    } catch (err) {
+      this.logger.warn(`Failed to send SI rejected notification: ${err}`);
+    }
+  }
+
+  async notifySiUpdated(data: SiUpdatedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.updatedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const siUrl = await this.buildDirectSiAppUrl(data.saleInvoiceId);
+      const lines: string[] = [
+        `*Sale Invoice Updated — TL Approval Required* @${userName}`,
+        '',
+        `Invoice No: ${data.invoiceNumber}`,
+        '',
+        `Customer: ${data.buyerName || 'N/A'}`,
+      ];
+      if (data.projectName) lines.push(`Project: ${data.projectName}`);
+      if (data.grandTotal != null) lines.push('', `Grand Total: ₹${data.grandTotal}`);
+      if (siUrl) lines.push('', `Review PDF & Approve: ${siUrl}`);
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+    } catch (err) {
+      this.logger.warn(`Failed to send SI updated notification: ${err}`);
     }
   }
 
