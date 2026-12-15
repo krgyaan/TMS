@@ -278,10 +278,9 @@ type PoProductPricingRow = {
 export const roundCurrency = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /**
- * Resolves invoice rows for BOQ-based billing. The invoice line (qty/rate/GST)
- * always follows the WO Billing BOQ; the BOQ line amount is allocated across
- * the mapped PO rows so inventory consumption stays per-PO while revenue
- * reconciles with the BOQ. Purchase rate/amount are snapshotted for P&L.
+ * Resolves invoice rows for BOQ-based billing. Rows are priced from the mapped
+ * quantity at the WO Billing BOQ rate/GST, so partial mapping bills only the
+ * mapped quantity. Purchase rate/amount are snapshotted for P&L.
  */
 export const resolveSaleInvoiceItems = (
     items: SaleInvoiceItemInput[],
@@ -337,29 +336,13 @@ export const resolveSaleInvoiceItems = (
             continue;
         }
 
-        const boqQty = Number(boq.quantity ?? 0);
         const boqRate = Number(boq.rate ?? 0);
         const boqGstRate = Number(boq.gstRate ?? 0);
         const discountPercent = Number(group[0]?.discountPercent ?? 0);
-        const lineGross = boqQty * boqRate;
-        const lineDiscount = (lineGross * discountPercent) / 100;
-        const totalMappedQty = group.reduce((sum, item) => sum + item.qty, 0);
 
-        let allocatedGross = 0;
-        let allocatedDiscount = 0;
-
-        group.forEach((item, index) => {
-            const isLast = index === group.length - 1;
-            const share = totalMappedQty > 0 ? item.qty / totalMappedQty : 1 / group.length;
-            const grossAmount = isLast
-                ? roundCurrency(lineGross - allocatedGross)
-                : roundCurrency(lineGross * share);
-            const discountAmount = isLast
-                ? roundCurrency(lineDiscount - allocatedDiscount)
-                : roundCurrency(lineDiscount * share);
-            allocatedGross += grossAmount;
-            allocatedDiscount += discountAmount;
-
+        group.forEach((item) => {
+            const grossAmount = roundCurrency(item.qty * boqRate);
+            const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
             const gstAmount = roundCurrency((taxableAmount * boqGstRate) / 100);
             const totalAmount = roundCurrency(taxableAmount + gstAmount);
@@ -633,9 +616,8 @@ export class SaleInvoiceService {
             };
         }
 
-        // The invoice line follows the WO Billing BOQ (qty, rate, GST, description).
-        // The BOQ line amount is allocated across the mapped PO rows so inventory
-        // consumption stays per-PO while revenue reconciles with the BOQ.
+        // BOQ rows are priced from the mapped quantity at the BOQ rate/GST, so a
+        // partially mapped line bills only that quantity.
         const resolvedItems = resolveSaleInvoiceItems(
             body.items.map((item) => ({
                 ...item,

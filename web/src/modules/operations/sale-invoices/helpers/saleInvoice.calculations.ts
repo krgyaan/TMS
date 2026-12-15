@@ -64,26 +64,16 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
             const boqRate = Number(boq.rate || 0);
             const boqGstRate = Number(boq.gstRate || 0);
             const discountPercent = Number(group[0]?.item.discountPercent || 0);
-            const lineGross = boqQty * boqRate;
-            const lineDiscount = (lineGross * discountPercent) / 100;
-            const totalQty = group.reduce((sum, row) => sum + Number(row.item.qty || 0), 0);
-
-            let allocatedGross = 0;
-            let allocatedDiscount = 0;
             const rows: SaleInvoiceRowCalc[] = [];
 
-            group.forEach(({ item, index }, rowIndex) => {
-                const isLast = rowIndex === group.length - 1;
-                const share = totalQty > 0 ? Number(item.qty || 0) / totalQty : 1 / group.length;
-                const gross = isLast ? round2(lineGross - allocatedGross) : round2(lineGross * share);
-                const discount = isLast ? round2(lineDiscount - allocatedDiscount) : round2(lineDiscount * share);
-                allocatedGross += gross;
-                allocatedDiscount += discount;
-
+            group.forEach(({ item, index }) => {
+                const qty = Number(item.qty || 0);
+                const gross = round2(qty * boqRate);
+                const discount = round2((gross * discountPercent) / 100);
                 const taxable = round2(gross - discount);
                 const gst = round2((taxable * boqGstRate) / 100);
                 const row = {
-                    qty: Number(item.qty || 0),
+                    qty,
                     gross,
                     discount,
                     taxable,
@@ -99,7 +89,7 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
                 rate: boqRate,
                 gstRate: boqGstRate,
                 discountPercent,
-                qty: totalQty,
+                qty: round2(rows.reduce((sum, row) => sum + row.qty, 0)),
                 gross: round2(rows.reduce((sum, row) => sum + row.gross, 0)),
                 discount: round2(rows.reduce((sum, row) => sum + row.discount, 0)),
                 taxable: round2(rows.reduce((sum, row) => sum + row.taxable, 0)),

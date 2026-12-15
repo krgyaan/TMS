@@ -216,7 +216,7 @@ describe("sale invoice PDF data helpers", () => {
         expect(row.amount).toBe(400);
     });
 
-    it("bills the BOQ line and allocates it across the mapped PO rows", () => {
+    it("prices BOQ rows from the mapped quantity", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poProductMap = new Map([
             [88, { rate: "50", unit: "EA", hsnSac: "1111" }],
@@ -242,6 +242,23 @@ describe("sale invoice PDF data helpers", () => {
         expect(rows[0].purchaseAmount).toBe(200);
         expect(rows[1].purchaseRate).toBe(60);
         expect(rows[1].purchaseAmount).toBe(360);
+    });
+
+    it("bills only the mapped quantity for a partially mapped BOQ line", () => {
+        const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
+        const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
+        const [row] = resolveSaleInvoiceItems(
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
+            boqBySrNo,
+            poProductMap,
+        );
+
+        expect(row.rate).toBe(100);
+        expect(row.grossAmount).toBe(400);
+        expect(row.discountAmount).toBe(40);
+        expect(row.taxableAmount).toBe(360);
+        expect(row.gstAmount).toBe(64.8);
+        expect(row.totalAmount).toBe(424.8);
     });
 
     it("keeps per-row pricing for projects without a BOQ", () => {
