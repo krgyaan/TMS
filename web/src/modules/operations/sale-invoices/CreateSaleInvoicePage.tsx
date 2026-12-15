@@ -897,6 +897,16 @@ export default function CreateSaleInvoicePage() {
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         <p className="text-sm">{linkedItem?.description ?? item.itemDescription}</p>
                                                                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                                                            {linkedItem?.itemCode && (
+                                                                                <Badge variant="outline" className="text-[10px] font-mono">
+                                                                                    {linkedItem.itemCode}
+                                                                                </Badge>
+                                                                            )}
+                                                                            {(linkedItem?.hsnSac || item.hsnSac) && (
+                                                                                <Badge variant="outline" className="text-[10px] font-mono">
+                                                                                    HSN: {linkedItem?.hsnSac || item.hsnSac}
+                                                                                </Badge>
+                                                                            )}
                                                                             {linkedItem && (
                                                                                 <Badge
                                                                                     variant="secondary"

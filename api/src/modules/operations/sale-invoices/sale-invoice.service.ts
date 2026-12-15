@@ -1,5 +1,5 @@
 import { Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddress
 import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-invoices.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -268,6 +269,7 @@ type PoProductPricingRow = {
     rate?: string | number | null;
     unit?: string | null;
     hsnSac?: string | null;
+    masterHsnSac?: string | null;
 };
 
 export const roundCurrency = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -325,7 +327,7 @@ export const resolveSaleInvoiceItems = (
                     purchaseAmount: roundCurrency(item.qty * purchaseRate),
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
-                    hsnSac: item.hsnSac || prod?.hsnSac || null,
+                    hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
                     srNo: item.srNo || item.lineItemSrNo || null,
                 });
             }
@@ -376,7 +378,7 @@ export const resolveSaleInvoiceItems = (
                 purchaseAmount: roundCurrency(item.qty * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
-                hsnSac: item.hsnSac || prod?.hsnSac || null,
+                hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
                 srNo: item.srNo || item.lineItemSrNo || null,
             });
         });
@@ -582,12 +584,20 @@ export class SaleInvoiceService {
                     poApproved: purchaseOrders.poApproved,
                     description: purchaseOrderProducts.description,
                     hsnSac: purchaseOrderProducts.hsnSac,
+                    masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
                     unit: purchaseOrderProducts.unit,
                     rate: purchaseOrderProducts.rate,
                     gstRate: purchaseOrderProducts.gstRate,
                 })
                 .from(purchaseOrderProducts)
                 .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+                .leftJoin(
+                    inventoryItems,
+                    or(
+                        eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                        and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                    )
+                )
                 .where(inArray(purchaseOrderProducts.id, linkedIds));
 
             poProducts.forEach((p) => poProductMap.set(p.id, p));
