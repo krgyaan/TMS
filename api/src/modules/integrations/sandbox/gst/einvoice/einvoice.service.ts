@@ -394,6 +394,11 @@ export class EInvoiceService {
             .filter(Boolean);
         const location = invoice.billingPlaceOfSupply?.trim() || invoice.billingStateName?.trim() || addressParts.at(-1) || "NA";
         const pinMatch = /\b([1-9][0-9]{5})\b/.exec(address);
+        const pin = invoice.billingPin?.trim() || pinMatch?.[1] || "";
+        const phoneDigits = (invoice.billingPhone ?? "").replace(/\D/g, "");
+        const phone = phoneDigits.length >= 6 && phoneDigits.length <= 12 ? phoneDigits : null;
+        const rawEmail = invoice.billingEmail?.trim() ?? "";
+        const email = /^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$/.test(rawEmail) ? rawEmail : null;
 
         return {
             saleInvoiceId,
@@ -406,10 +411,10 @@ export class EInvoiceService {
                 tradeName: null,
                 address: address || "NA",
                 location,
-                pin: pinMatch?.[1] ?? "999999",
+                pin,
                 stateCode: buyerState,
-                phone: invoice.billingPhone?.trim() || null,
-                email: invoice.billingEmail?.trim() || null,
+                phone,
+                email,
             },
             items: mappedItems,
             totals: {

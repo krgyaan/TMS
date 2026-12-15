@@ -16,6 +16,7 @@ import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import { formatSaleInvoiceNumber, SALE_INVOICE_NUMBER_PREFIX } from "./sale-invoice-number.util";
 
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
@@ -475,35 +476,32 @@ export class SaleInvoiceService {
         };
     }
 
-    async generateInvoiceNumber(projectName?: string): Promise<string> {
-        const sanitizedName = (projectName || "PROJ")
-            .replace(/\s+/g, "_")
-            .replace(/[^a-zA-Z0-9_]/g, "")
-            .toUpperCase();
-
+    async generateInvoiceNumber(_projectName?: string): Promise<string> {
         const now = new Date();
         const year = now.getFullYear();
         const fy = year % 100;
         const nextFy = (year + 1) % 100;
         const fyString = `${String(fy).padStart(2, "0")}${String(nextFy).padStart(2, "0")}`;
+        const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
 
         const [last] = await this.db
             .select({ num: saleInvoices.invoiceNumber })
             .from(saleInvoices)
-            .where(
-                sql`${saleInvoices.invoiceNumber} LIKE ${`VE/${sanitizedName}/${fyString}/%`}`
-            )
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
             .orderBy(desc(saleInvoices.id))
             .limit(1);
 
         let seq = 1;
         if (last?.num) {
-            const parts = last.num.split("/");
-            const lastSeq = Number.parseInt(parts.at(-1)?.replace("SI", "") || "0", 10);
-            seq = lastSeq + 1;
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
         }
 
-        return `SI/${sanitizedName}/${fyString}/SI${String(seq).padStart(4, "0")}`;
+        if (seq > 999999) {
+            throw new BadRequestException(`Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`);
+        }
+
+        return formatSaleInvoiceNumber(fyString, seq);
     }
 
     async create(body: CreateSaleInvoiceDto, userId: number) {
@@ -656,6 +654,7 @@ export class SaleInvoiceService {
                     billingCustomerName: body.billingCustomerName,
                     billingAddress: body.billingAddress,
                     billingGst: body.billingGst || null,
+                    billingPin: body.billingPin || null,
                     billingStateName: body.billingStateName || null,
                     billingPlaceOfSupply: body.billingPlaceOfSupply || null,
                     billingContactPerson: body.billingContactPerson || null,
@@ -668,6 +667,7 @@ export class SaleInvoiceService {
                     shippingCustomerName: body.shippingCustomerName,
                     shippingAddress: body.shippingAddress,
                     shippingGst: body.shippingGst || null,
+                    shippingPin: body.shippingPin || null,
                     shippingStateName: body.shippingStateName || null,
                     shippingPlaceOfSupply: body.shippingPlaceOfSupply || null,
                     shippingContactPerson: body.shippingContactPerson || null,
@@ -1086,7 +1086,7 @@ export class SaleInvoiceService {
             vehicle_number: si.dispatchVehicleNo || "",
             buyer_name: si.billingCustomerName || "",
             buyer_address: si.billingAddress || "",
-            buyer_pin: "",
+            buyer_pin: si.billingPin || "",
             buyer_gst: si.billingGst || "",
             buyer_pan: si.billingPanNo || "",
             buyer_state: si.billingStateName || buyerState,
@@ -1095,7 +1095,7 @@ export class SaleInvoiceService {
             buyer_phone: si.billingPhone || "",
             consignee_name: si.shippingCustomerName || "",
             consignee_address: si.shippingAddress || "",
-            consignee_pin: "",
+            consignee_pin: si.shippingPin || "",
             consignee_gst: si.shippingGst || "",
             consignee_pan: si.shippingPanNo || "",
             consignee_state: si.shippingStateName || GST_STATE_NAMES[getGstStateCode(si.shippingGst) || ""] || "",
@@ -1372,6 +1372,9 @@ export class SaleInvoiceService {
 
         if (body.status) updateData.status = body.status;
 
+        if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
+        if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
+
         if (body.invoiceTaxableAmount !== undefined) updateData.invoiceTaxableAmount = body.invoiceTaxableAmount.toString();
         if (body.invoiceIgst !== undefined) updateData.invoiceIgst = body.invoiceIgst.toString();
         if (body.invoiceCgst !== undefined) updateData.invoiceCgst = body.invoiceCgst.toString();
@@ -1459,7 +1462,7 @@ export class SaleInvoiceService {
 
     async updateBillingDetails(
         id: number,
-        body: { billingCustomerName: string; billingAddress: string; billingGst: string },
+        body: { billingCustomerName: string; billingAddress: string; billingGst: string; billingPin: string },
         userId: number,
     ) {
         const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
@@ -1480,6 +1483,7 @@ export class SaleInvoiceService {
                 billingCustomerName: body.billingCustomerName,
                 billingAddress: body.billingAddress,
                 billingGst: body.billingGst,
+                billingPin: body.billingPin || null,
                 updatedAt: new Date(),
                 actionLogs: [...(existing.actionLogs ?? []), actionEntry],
             })
@@ -1537,6 +1541,7 @@ export class SaleInvoiceService {
                 billingCustomerName: saleInvoices.billingCustomerName,
                 billingAddress: saleInvoices.billingAddress,
                 billingGst: saleInvoices.billingGst,
+                billingPin: saleInvoices.billingPin,
                 billingStateName: saleInvoices.billingStateName,
                 billingPlaceOfSupply: saleInvoices.billingPlaceOfSupply,
                 billingContactPerson: saleInvoices.billingContactPerson,
@@ -1549,6 +1554,7 @@ export class SaleInvoiceService {
                 shippingCustomerName: saleInvoices.shippingCustomerName,
                 shippingAddress: saleInvoices.shippingAddress,
                 shippingGst: saleInvoices.shippingGst,
+                shippingPin: saleInvoices.shippingPin,
                 shippingStateName: saleInvoices.shippingStateName,
                 shippingPlaceOfSupply: saleInvoices.shippingPlaceOfSupply,
                 shippingContactPerson: saleInvoices.shippingContactPerson,

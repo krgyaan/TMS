@@ -3,7 +3,7 @@ import type { EInvoiceInput } from "./einvoice.types";
 
 const input: EInvoiceInput = {
     saleInvoiceId: 1,
-    invoiceNumber: "SI/ACME/2526/SI0001",
+    invoiceNumber: "VE/T/2626/001",
     invoiceDate: "2026-04-01",
     seller: {
         gstin: "29AAACQ3770E1Z0",
@@ -62,7 +62,7 @@ describe("buildEInvoicePayload", () => {
 
         expect(payload.Version).toBe("1.1");
         expect(payload.TranDtls).toEqual({ TaxSch: "GST", SupTyp: "B2B", RegRev: "N", IgstOnIntra: "N" });
-        expect(payload.DocDtls).toEqual({ Typ: "INV", No: "SI/ACME/2526/SI0001", Dt: "01/04/2026" });
+        expect(payload.DocDtls).toEqual({ Typ: "INV", No: "VE/T/2626/001", Dt: "01/04/2026" });
         expect(payload.SellerDtls.Gstin).toBe("29AAACQ3770E1Z0");
         expect(payload.BuyerDtls.Pos).toBe("29");
         expect(payload.ItemList[0]).toMatchObject({ SlNo: "1", HsnCd: "1006", Unit: "KGS", IsServc: "N", AssAmt: 950 });

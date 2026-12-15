@@ -18,7 +18,7 @@ const config = parseSandboxEnv({
 
 const validInput: EInvoiceInput = {
     saleInvoiceId: 1,
-    invoiceNumber: "SI/ACME/2526/SI0001",
+    invoiceNumber: "VE/T/2626/001",
     invoiceDate: "2026-04-01",
     seller: config.einvoice.seller!,
     buyer: {
@@ -89,5 +89,25 @@ describe("assertEInvoiceReady", () => {
 
     it("rejects HSN codes shorter than four digits", () => {
         expect(() => assertEInvoiceReady({ ...validInput, items: [{ ...validInput.items[0], hsn: "10" }] }, config)).toThrow(/HSN/);
+    });
+
+    it("rejects HSN codes that are not 4, 6 or 8 digits", () => {
+        expect(() => assertEInvoiceReady({ ...validInput, items: [{ ...validInput.items[0], hsn: "12345" }] }, config)).toThrow(/HSN/);
+    });
+
+    it("rejects missing buyer PIN", () => {
+        expect(() => assertEInvoiceReady({ ...validInput, buyer: { ...validInput.buyer, pin: "" } }, config)).toThrow(/Buyer PIN/);
+    });
+
+    it("rejects legacy long invoice numbers", () => {
+        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "SI/ACME/2526/SI0001" }, config)).toThrow(/Invoice number must be/);
+    });
+
+    it("rejects an invoice number that starts with zero", () => {
+        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "0VE/T/2626/001" }, config)).toThrow(/Invoice number must be/);
+    });
+
+    it("rejects over-long item descriptions", () => {
+        expect(() => assertEInvoiceReady({ ...validInput, items: [{ ...validInput.items[0], description: "x".repeat(301) }] }, config)).toThrow(/description must be 3 to 300/);
     });
 });

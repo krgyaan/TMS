@@ -8,6 +8,7 @@ export interface CreateSaleInvoiceDTO {
     billingCustomerName: string;
     billingAddress: string;
     billingGst?: string;
+    billingPin?: string;
     billingStateName?: string;
     billingPlaceOfSupply?: string;
     billingContactPerson?: string;
@@ -20,6 +21,7 @@ export interface CreateSaleInvoiceDTO {
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
+    shippingPin?: string;
     shippingStateName?: string;
     shippingPlaceOfSupply?: string;
     shippingContactPerson?: string;

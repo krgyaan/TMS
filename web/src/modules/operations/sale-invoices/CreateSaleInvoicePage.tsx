@@ -51,6 +51,7 @@ const defaultFormValues: SaleInvoiceFormValues = {
     billingCustomerName: "",
     billingAddress: "",
     billingGst: "",
+    billingPin: "",
     billingStateName: "",
     billingPlaceOfSupply: "",
     billingContactPerson: "",
@@ -62,6 +63,7 @@ const defaultFormValues: SaleInvoiceFormValues = {
     shippingCustomerName: "",
     shippingAddress: "",
     shippingGst: "",
+    shippingPin: "",
     shippingStateName: "",
     shippingPlaceOfSupply: "",
     shippingContactPerson: "",
@@ -99,6 +101,7 @@ const STEP_TWO_ERROR_KEYS = new Set([
     "billingCustomerName",
     "billingAddress",
     "billingGst",
+    "billingPin",
     "billingStateName",
     "billingPlaceOfSupply",
     "billingContactPerson",
@@ -110,6 +113,7 @@ const STEP_TWO_ERROR_KEYS = new Set([
     "shippingCustomerName",
     "shippingAddress",
     "shippingGst",
+    "shippingPin",
     "shippingStateName",
     "shippingPlaceOfSupply",
     "shippingContactPerson",
@@ -128,6 +132,8 @@ const STEP_TWO_ERROR_KEYS = new Set([
     "dispatchToAddress",
     "dispatchToGst",
 ]);
+
+const extractPin = (address?: string | null): string => /\b([1-9][0-9]{5})\b/.exec(address || "")?.[1] ?? "";
 
 const STEP_THREE_ERROR_KEYS = new Set(["freight", "otherCharges", "roundOff", "remarks"]);
 
@@ -367,6 +373,7 @@ export default function CreateSaleInvoicePage() {
         lastAppliedBillingRef.current = key;
         form.setValue("billingCustomerName", addr.customerName || "");
         form.setValue("billingAddress", addr.address || "");
+        form.setValue("billingPin", extractPin(addr.address));
         form.setValue("billingGst", addr.gst || "");
         prefillGstState("billing", addr.gst || "", true);
     }, [selectedBillingAddressId, woBillingData, form, prefillGstState]);
@@ -385,6 +392,7 @@ export default function CreateSaleInvoicePage() {
         lastAppliedShippingRef.current = key;
         form.setValue("shippingCustomerName", addr.customerName || "");
         form.setValue("shippingAddress", addr.address || "");
+        form.setValue("shippingPin", extractPin(addr.address));
         form.setValue("shippingGst", addr.gst || "");
         prefillGstState("shipping", addr.gst || "", true);
     }, [selectedShippingAddressId, woBillingData, form, prefillGstState]);
@@ -1113,6 +1121,17 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="billingPin" label="PIN Code">
+                                                {(field) => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. 110044"
+                                                        inputMode="numeric"
+                                                        maxLength={6}
+                                                        onChange={(e) => field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
                                             <FieldWrapper control={form.control} name="billingStateName" label="State Name">
                                                 {(field) => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
@@ -1243,6 +1262,17 @@ export default function CreateSaleInvoicePage() {
                                                             field.onChange(gstin);
                                                             prefillGstState("shipping", gstin);
                                                         }}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="shippingPin" label="PIN Code">
+                                                {(field) => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. 110044"
+                                                        inputMode="numeric"
+                                                        maxLength={6}
+                                                        onChange={(e) => field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
                                                     />
                                                 )}
                                             </FieldWrapper>

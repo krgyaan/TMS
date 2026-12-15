@@ -953,6 +953,13 @@
       "when": 1816100000000,
       "tag": "0209_sandbox_webhook_events",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1816200000000,
+      "tag": "0210_sale_invoice_pins",
+      "breakpoints": true
     }
   ]
 }

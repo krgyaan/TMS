@@ -89,6 +89,7 @@ const ViewSaleInvoicePage = () => {
         billingCustomerName: "",
         billingAddress: "",
         billingGst: "",
+        billingPin: "",
     });
 
     useEffect(() => {
@@ -97,6 +98,7 @@ const ViewSaleInvoicePage = () => {
             billingCustomerName: si.billingCustomerName || "",
             billingAddress: si.billingAddress || "",
             billingGst: si.billingGst || "",
+            billingPin: si.billingPin || "",
         });
     }, [si]);
 
@@ -293,16 +295,20 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="text-sm">{si.billingGst || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingPin || '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Email</TableCell>
                                     <TableCell className="text-sm">{si.billingEmail || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing MSME</TableCell>
                                     <TableCell className="text-sm font-mono">{si.billingMsmeNo || '—'}</TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing CIN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingCinNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono" colSpan={3}>{si.billingCinNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
@@ -317,8 +323,8 @@ const ViewSaleInvoicePage = () => {
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping PAN</TableCell>
                                     <TableCell className="text-sm font-mono">{si.shippingPanNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground" />
-                                    <TableCell className="text-sm" />
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Shipping PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.shippingPin || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Address</TableCell>
@@ -455,6 +461,17 @@ const ViewSaleInvoicePage = () => {
                                         <label className="space-y-1 text-sm">
                                             <span>Billing GSTIN</span>
                                             <Input value={billingCorrection.billingGst} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingGst: event.target.value.toUpperCase() }))} />
+                                        </label>
+                                        <label className="space-y-1 text-sm">
+                                            <span>Billing PIN code</span>
+                                            <Input
+                                                value={billingCorrection.billingPin}
+                                                inputMode="numeric"
+                                                maxLength={6}
+                                                onChange={(event) =>
+                                                    setBillingCorrection((current) => ({ ...current, billingPin: event.target.value.replace(/\D/g, "").slice(0, 6) }))
+                                                }
+                                            />
                                         </label>
                                         <label className="space-y-1 text-sm md:col-span-2">
                                             <span>Billing address</span>

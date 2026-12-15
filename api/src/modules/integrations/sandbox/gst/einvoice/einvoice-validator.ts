@@ -4,10 +4,21 @@ import { round2 } from "./einvoice-payload.builder";
 import type { EInvoiceInput } from "./einvoice.types";
 
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const HSN_PATTERN = /^[0-9]{4,8}$/;
+const HSN_PATTERN = /^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/;
 const PIN_PATTERN = /^[1-9][0-9]{5}$/;
+const DOC_NO_PATTERN = /^[a-zA-Z1-9][a-zA-Z0-9/-]{0,15}$/;
+const PHONE_PATTERN = /^[0-9]{6,12}$/;
+const EMAIL_PATTERN = /^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$/;
 const MIN_INVOICE_DATE = "2025-04-01";
 const TOTAL_TOLERANCE = 1;
+
+const checkLength = (label: string, value: string, min: number, max: number, problems: string[]): void => {
+    const length = value.trim().length;
+
+    if (length < min || length > max) {
+        problems.push(`${label} must be ${min} to ${max} characters`);
+    }
+};
 
 export const isValidGstin = (gstin: string | null | undefined): boolean => GSTIN_PATTERN.test((gstin ?? "").trim().toUpperCase());
 
@@ -52,8 +63,29 @@ export function assertEInvoiceReady(input: EInvoiceInput, config: SandboxConfig)
 
     if (!input.invoiceNumber.trim()) {
         problems.push("Invoice number is required");
-    } else if (/^[0/-]/.test(input.invoiceNumber.trim())) {
-        problems.push("Invoice number cannot start with 0, / or -");
+    } else if (!DOC_NO_PATTERN.test(input.invoiceNumber.trim())) {
+        problems.push("Invoice number must be 1-16 characters and start with a letter or non-zero digit, using only letters, digits, / or -");
+    }
+
+    checkLength("Seller legal name", input.seller.legalName, 3, 100, problems);
+    checkLength("Seller trade name", input.seller.tradeName, 3, 100, problems);
+    checkLength("Seller address line 1", input.seller.address1, 1, 100, problems);
+
+    if (input.seller.address2) {
+        checkLength("Seller address line 2", input.seller.address2, 3, 100, problems);
+    }
+
+    checkLength("Seller location", input.seller.location, 3, 50, problems);
+    checkLength("Buyer legal name", input.buyer.legalName, 3, 100, problems);
+    checkLength("Buyer address", input.buyer.address, 1, 100, problems);
+    checkLength("Buyer location", input.buyer.location, 3, 100, problems);
+
+    if (input.buyer.phone !== null && !PHONE_PATTERN.test(input.buyer.phone)) {
+        problems.push("Buyer phone must be 6 to 12 digits");
+    }
+
+    if (input.buyer.email !== null && !EMAIL_PATTERN.test(input.buyer.email)) {
+        problems.push("Buyer email is not a valid email address");
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.invoiceDate) || Number.isNaN(new Date(`${input.invoiceDate}T00:00:00Z`).getTime())) {
@@ -71,10 +103,12 @@ export function assertEInvoiceReady(input: EInvoiceInput, config: SandboxConfig)
 
         if (!item.description.trim()) {
             problems.push(`${label}: description is required`);
+        } else {
+            checkLength(`${label}: description`, item.description, 3, 300, problems);
         }
 
         if (!HSN_PATTERN.test(item.hsn.trim())) {
-            problems.push(`${label}: HSN/SAC must be 4 to 8 digits`);
+            problems.push(`${label}: HSN/SAC must be 4, 6 or 8 digits`);
         }
 
         if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
