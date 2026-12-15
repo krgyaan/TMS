@@ -160,6 +160,30 @@ export const useCreateSaleInvoiceDraft = () => {
     });
 };
 
+export const useSubmitTlApproval = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, ...data }: { id: number; tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[] }) =>
+            saleInvoiceApi.submitTlApproval(id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+        },
+    });
+};
+
+export const useAccountsApproval = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, ...data }: { id: number; approve: boolean; remark?: string }) => saleInvoiceApi.decideAccountApproval(id, data),
+        onSuccess: data => {
+            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            invalidateSaleInvoiceInventory(queryClient, data);
+        },
+    });
+};
+
 export const useApproveSaleInvoice = () => {
     const queryClient = useQueryClient();
 

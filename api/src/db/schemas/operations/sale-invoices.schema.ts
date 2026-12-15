@@ -1,4 +1,4 @@
-import { bigint, bigserial, date, index, integer, jsonb, numeric, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, bigserial, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
@@ -96,6 +96,12 @@ export const saleInvoices = pgTable("sale_invoices", {
     holdReleasedAt: timestamp("hold_released_at", { withTimezone: true }),
 
     status: varchar("status", { length: 50 }).default("oe_request"),
+
+    // Stage 1 TL approval: 0 = Pending, 1 = Approved, 2 = Rejected, 3 = Edit Requested
+    tlStatus: smallint("tl_status").notNull().default(0),
+    tlComment: text("tl_comment"),
+    tlFeedback: jsonb("tl_feedback"),
+    accountsApprovalRemark: text("accounts_approval_remark"),
 
     raisedBy: bigint("raised_by", { mode: "number" }),
     team: bigint("team", { mode: "number" }),

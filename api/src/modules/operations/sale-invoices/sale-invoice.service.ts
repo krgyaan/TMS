@@ -1,4 +1,4 @@
-import { Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
 import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
@@ -18,6 +18,9 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
 import { formatSaleInvoiceNumber, SALE_INVOICE_NUMBER_PREFIX } from "./sale-invoice-number.util";
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
+import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
@@ -815,6 +818,10 @@ export class SaleInvoiceService {
             .set({
                 status: "draft",
                 changesRemark: null,
+                tlStatus: 0,
+                tlComment: null,
+                tlFeedback: null,
+                accountsApprovalRemark: null,
                 updatedAt: new Date(),
                 actionLogs: [...(si.actionLogs ?? []), actionEntry],
             })
@@ -825,35 +832,218 @@ export class SaleInvoiceService {
         return this.getById(id);
     }
 
-    async approve(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "draft") {
-            throw new BadRequestException(`Cannot approve invoice in "${si.status}" status. Only drafts can be approved.`);
+    async submitTlApproval(id: number, body: SubmitTlApprovalDto, user?: ValidatedUser) {
+        if (!user) {
+            throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
         }
 
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        const tlEditable = si.status === "draft" || si.status === "changes_requested" || (si.status === "rejected" && si.tlStatus === 2);
+        if (!tlEditable) {
+            throw new BadRequestException(`Cannot change TL approval for a sale invoice in "${si.status}" status.`);
+        }
+
+        let creatorTeamId: number | null = si.team != null ? Number(si.team) : null;
+        let raiserRoleId: number | null = null;
+        if (si.raisedBy) {
+            const [creator] = await this.db
+                .select({ primaryTeamId: users.primaryTeamId, team: users.team, roleId: users.roleId })
+                .from(users)
+                .where(eq(users.id, si.raisedBy))
+                .limit(1);
+
+            creatorTeamId = creator?.primaryTeamId != null ? Number(creator.primaryTeamId) : creator?.team != null ? Number(creator.team) : creatorTeamId;
+            raiserRoleId = creator?.roleId != null ? Number(creator.roleId) : null;
+        }
+
+        const decision = evaluateStage1Approval(
+            { id: user.id, roleId: user.roleId, roleName: user.role, teamId: user.teamId },
+            { raisedById: si.raisedBy, raiserRoleId, creatorTeamId }
+        );
+        if (!decision.allowed) throw new ForbiddenException(decision.message);
+
+        const tlStatus = Number(body?.tlStatus);
+        if (tlStatus !== 1 && tlStatus !== 2 && tlStatus !== 3) {
+            throw new BadRequestException("tlStatus must be 1 (Approved), 2 (Rejected), or 3 (Edit Requested)");
+        }
+
+        const rawComment = typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
+        const rejectionFields = Array.isArray(body?.rejectionFields)
+            ? body.rejectionFields
+                  .map(f => ({
+                      field: String(f?.field ?? "").trim(),
+                      label: String(f?.label ?? f?.field ?? "").trim(),
+                      remark: String(f?.remark ?? "").trim(),
+                  }))
+                  .filter(f => f.field && f.remark)
+            : [];
+        const editFields = Array.isArray(body?.editFields)
+            ? body.editFields
+                  .map(f => ({
+                      field: String(f?.field ?? "").trim(),
+                      label: String(f?.label ?? f?.field ?? "").trim(),
+                      oldValue: String(f?.oldValue ?? "").trim(),
+                      newValue: String(f?.newValue ?? "").trim(),
+                      ...(typeof f?.remark === "string" && f.remark.trim() ? { remark: f.remark.trim() } : {}),
+                  }))
+                  .filter(f => f.field && f.newValue)
+            : [];
+
+        if (tlStatus === 2 && !rawComment && rejectionFields.length === 0) {
+            throw new BadRequestException("A rejection reason is required when rejecting a Sale Invoice.");
+        }
+        if (tlStatus === 3 && !rawComment && editFields.length === 0) {
+            throw new BadRequestException("At least one requested field change or edit remark is required when requesting an edit.");
+        }
+
+        const comment =
+            tlStatus === 2 && rejectionFields.length > 0
+                ? [...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`), ...(rawComment ? [`Note: ${rawComment}`] : [])].join(" | ")
+                : tlStatus === 3 && editFields.length > 0
+                  ? [
+                        ...editFields.map(f => `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`),
+                        ...(rawComment ? [`Note: ${rawComment}`] : []),
+                    ].join(" | ")
+                  : rawComment;
+
+        const now = new Date();
+        const tlFeedback = {
+            action: tlStatus === 1 ? ("approve" as const) : tlStatus === 2 ? ("reject" as const) : ("edit" as const),
+            generalRemark: rawComment,
+            ...(tlStatus === 2 && rejectionFields.length > 0 ? { rejectionFields } : {}),
+            ...(tlStatus === 3 && editFields.length > 0 ? { editFields } : {}),
+            actedBy: user.id,
+            actedAt: now.toISOString(),
+        };
+
+        const nextStatus = tlStatus === 1 ? "draft" : tlStatus === 3 ? "changes_requested" : "rejected";
         const actionEntry = {
-            action: "status_changed_to_approved",
-            data: { approvedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
+            action: tlStatus === 1 ? "tl_approved" : tlStatus === 3 ? "tl_edit_requested" : "tl_rejected",
+            data: { tlStatus, tlComment: comment },
+            updatedBy: user.id,
+            updatedAt: now.toISOString(),
         };
 
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
-                status: "approved",
-                approvedBy: userId,
-                approvedAt: new Date(),
-                updatedAt: new Date(),
+                tlStatus,
+                tlComment: comment,
+                tlFeedback,
+                status: nextStatus,
+                ...(tlStatus === 1 ? { changesRemark: null } : { changesRemark: comment }),
+                updatedAt: now,
                 actionLogs: [...(si.actionLogs ?? []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
 
-        this.logger.info(`Sale Invoice #${id} approved by user ${userId}`);
-        return this.getById(id);
+        this.logger.info(`Sale Invoice #${id} TL decision ${tlStatus} by user #${user.id}`);
+        return updated;
+    }
+
+    async setAccountsApproval(id: number, body: { approve: boolean; remark?: string }, user?: ValidatedUser) {
+        if (!user) {
+            throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
+        }
+
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        if (si.tlStatus !== 1) {
+            throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve this sale invoice.");
+        }
+        if (si.status !== "draft") {
+            throw new BadRequestException(`Sale invoice must be in draft status for Accounts approval (current status: ${si.status}).`);
+        }
+
+        const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
+
+        if (body?.approve !== true) {
+            if (!remark) throw new BadRequestException("A rejection remark is required");
+
+            const actionEntry = {
+                action: "accounts_rejected",
+                data: { rejectedBy: user.id, remark },
+                updatedBy: user.id,
+                updatedAt: new Date().toISOString(),
+            };
+
+            const [updated] = await this.db
+                .update(saleInvoices)
+                .set({
+                    status: "rejected",
+                    accountsApprovalRemark: remark,
+                    changesRemark: remark,
+                    updatedAt: new Date(),
+                    actionLogs: [...(si.actionLogs ?? []), actionEntry],
+                })
+                .where(eq(saleInvoices.id, id))
+                .returning();
+
+            this.logger.info(`Sale Invoice #${id} rejected by Accounts user #${user.id}`);
+            return updated;
+        }
+
+        await this.assertInvoiceQuantitiesAvailable(id);
+
+        const now = new Date();
+        const actionEntry = {
+            action: "status_changed_to_invoiced",
+            data: { approvedBy: user.id, remark: remark || null },
+            updatedBy: user.id,
+            updatedAt: now.toISOString(),
+        };
+
+        const [updated] = await this.db
+            .update(saleInvoices)
+            .set({
+                status: "invoiced",
+                approvedBy: user.id,
+                approvedAt: now,
+                accountsApprovalRemark: remark || null,
+                updatedAt: now,
+                actionLogs: [...(si.actionLogs ?? []), actionEntry],
+            })
+            .where(eq(saleInvoices.id, id))
+            .returning();
+
+        this.logger.info(`Sale Invoice #${id} approved by Accounts user #${user.id}`);
+        return updated;
+    }
+
+    private async assertInvoiceQuantitiesAvailable(id: number): Promise<void> {
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+
+        const qtyByProduct = new Map<number, { qty: number; label: string }>();
+        for (const item of items) {
+            if (item.purchaseOrderProductId == null) continue;
+            const key = Number(item.purchaseOrderProductId);
+            const existing = qtyByProduct.get(key);
+            if (existing) {
+                existing.qty += Number(item.quantity);
+            } else {
+                qtyByProduct.set(key, { qty: Number(item.quantity), label: item.itemDescription || "" });
+            }
+        }
+
+        for (const [productId, { qty: requestedQty, label }] of qtyByProduct) {
+            const [prod] = await this.db
+                .select({ qty: purchaseOrderProducts.qty })
+                .from(purchaseOrderProducts)
+                .where(eq(purchaseOrderProducts.id, productId));
+            if (!prod) continue;
+
+            const invoicedQty = await this.getInvoicedQtyForProduct(productId, id);
+            const remaining = Number(prod.qty) - invoicedQty;
+            if (requestedQty > remaining) {
+                throw new BadRequestException(
+                    `Cannot approve invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`
+                );
+            }
+        }
     }
 
     async requestChanges(id: number, remark: string, userId: number) {
@@ -919,70 +1109,6 @@ export class SaleInvoiceService {
             .returning();
 
         this.logger.info(`Sale Invoice #${id} rejected by user ${userId}`);
-        return updated;
-    }
-
-    async finalize(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "approved") {
-            throw new BadRequestException(`Cannot finalize invoice in "${si.status}" status. Only approved drafts can be finalized.`);
-        }
-
-        const items = await this.db
-            .select()
-            .from(saleInvoiceItems)
-            .where(eq(saleInvoiceItems.saleInvoiceId, id));
-
-        // One PO item can be split across several BOQ line-item rows — validate the
-        // summed quantity per purchase order product, not per row.
-        const qtyByProduct = new Map<number, { qty: number; label: string }>();
-        for (const item of items) {
-            if (item.purchaseOrderProductId == null) continue;
-            const key = Number(item.purchaseOrderProductId);
-            const existing = qtyByProduct.get(key);
-            if (existing) {
-                existing.qty += Number(item.quantity);
-            } else {
-                qtyByProduct.set(key, { qty: Number(item.quantity), label: item.itemDescription || "" });
-            }
-        }
-
-        for (const [productId, { qty: requestedQty, label }] of qtyByProduct) {
-            const [prod] = await this.db
-                .select({ qty: purchaseOrderProducts.qty })
-                .from(purchaseOrderProducts)
-                .where(eq(purchaseOrderProducts.id, productId));
-            if (!prod) continue;
-
-            const invoicedQty = await this.getInvoicedQtyForProduct(productId, id);
-            const remaining = Number(prod.qty) - invoicedQty;
-            if (requestedQty > remaining) {
-                throw new BadRequestException(
-                    `Cannot finalize invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`
-                );
-            }
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_invoiced",
-            data: { finalizedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "invoiced",
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Sale Invoice #${id} finalized as invoiced by user ${userId}`);
         return updated;
     }
 
@@ -1295,7 +1421,7 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll() {
+    async getAll(actor?: ValidatedUser) {
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1307,6 +1433,13 @@ export class SaleInvoiceService {
                 totalGst: saleInvoices.totalGst,
                 grandTotal: saleInvoices.grandTotal,
                 status: saleInvoices.status,
+                tlStatus: saleInvoices.tlStatus,
+                tlComment: saleInvoices.tlComment,
+                accountsApprovalRemark: saleInvoices.accountsApprovalRemark,
+                approvedBy: saleInvoices.approvedBy,
+                approvedAt: saleInvoices.approvedAt,
+                raisedBy: saleInvoices.raisedBy,
+                team: saleInvoices.team,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
                 projectName: projects.projectName,
                 raisedByName: users.name,
@@ -1316,7 +1449,33 @@ export class SaleInvoiceService {
             .leftJoin(projects, eq(saleInvoices.projectId, projects.id))
             .leftJoin(users, eq(saleInvoices.raisedBy, users.id))
             .orderBy(desc(saleInvoices.createdAt));
-        return { saleInvoices: rows };
+
+        if (!actor) return { saleInvoices: rows };
+
+        const raiserIds = [...new Set(rows.map(row => row.raisedBy).filter((id): id is number => id != null))];
+        const raiserRows =
+            raiserIds.length > 0
+                ? await this.db
+                      .select({ id: users.id, roleId: users.roleId, primaryTeamId: users.primaryTeamId, team: users.team })
+                      .from(users)
+                      .where(inArray(users.id, raiserIds))
+                : [];
+        const raisersById = new Map(raiserRows.map(row => [row.id, row] as const));
+
+        return {
+            saleInvoices: rows.map(row => {
+                const raiser = row.raisedBy != null ? raisersById.get(row.raisedBy) : undefined;
+                const creatorTeamId = raiser?.primaryTeamId != null ? Number(raiser.primaryTeamId) : raiser?.team != null ? Number(raiser.team) : row.team;
+
+                return {
+                    ...row,
+                    canTlApprove: evaluateStage1Approval(
+                        { id: actor.id, roleId: actor.roleId, roleName: actor.role, teamId: actor.teamId },
+                        { raisedById: row.raisedBy, raiserRoleId: raiser?.roleId ?? null, creatorTeamId }
+                    ).allowed,
+                };
+            }),
+        };
     }
 
     async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
@@ -1544,7 +1703,7 @@ export class SaleInvoiceService {
         return { saleInvoices: rows };
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const [row] = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1623,6 +1782,10 @@ export class SaleInvoiceService {
                 holdReleasedAmount: saleInvoices.holdReleasedAmount,
                 holdReleasedAt: saleInvoices.holdReleasedAt,
                 status: saleInvoices.status,
+                tlStatus: saleInvoices.tlStatus,
+                tlComment: saleInvoices.tlComment,
+                tlFeedback: saleInvoices.tlFeedback,
+                accountsApprovalRemark: saleInvoices.accountsApprovalRemark,
                 raisedBy: saleInvoices.raisedBy,
                 raisedByName: users.name,
                 team: saleInvoices.team,
@@ -1642,6 +1805,13 @@ export class SaleInvoiceService {
 
         const [approvedByNameRow] = row.approvedBy
             ? await this.db.select({ name: users.name }).from(users).where(eq(users.id, row.approvedBy))
+            : [];
+        const [raiserRow] = row.raisedBy
+            ? await this.db
+                  .select({ roleId: users.roleId, primaryTeamId: users.primaryTeamId, team: users.team })
+                  .from(users)
+                  .where(eq(users.id, row.raisedBy))
+                  .limit(1)
             : [];
 
         const items = await this.db
@@ -1674,6 +1844,19 @@ export class SaleInvoiceService {
             .where(eq(saleInvoiceItems.saleInvoiceId, id))
             .orderBy(saleInvoiceItems.srNo);
 
-        return { ...row, approvedByName: approvedByNameRow?.name ?? null, items };
+        const creatorTeamId =
+            raiserRow?.primaryTeamId != null ? Number(raiserRow.primaryTeamId) : raiserRow?.team != null ? Number(raiserRow.team) : row.team;
+
+        return {
+            ...row,
+            approvedByName: approvedByNameRow?.name ?? null,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      { id: actor.id, roleId: actor.roleId, roleName: actor.role, teamId: actor.teamId },
+                      { raisedById: row.raisedBy, raiserRoleId: raiserRow?.roleId ?? null, creatorTeamId }
+                  ).allowed
+                : undefined,
+            items,
+        };
     }
 }
