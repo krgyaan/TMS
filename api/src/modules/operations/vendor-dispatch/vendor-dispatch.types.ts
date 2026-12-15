@@ -1,4 +1,4 @@
-export type VendorDocType = "po" | "vwo";
+export type VendorDocType = "po" | "vwo" | "si";
 
 /** Vendor copy choice sent by the TL on approval. */
 export interface VendorSendInput {

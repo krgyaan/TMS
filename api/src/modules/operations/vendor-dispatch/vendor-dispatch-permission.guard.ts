@@ -7,6 +7,7 @@ import { parseVendorDocType } from "./vendor-contacts.util";
 const DOC_MODULES = {
     po: ["accounts.purchase-orders", "ops.purchase-orders"],
     vwo: ["accounts.vendor-work-orders", "ops.vendor-work-orders"],
+    si: ["accounts.sale-invoices", "ops.sale-invoices"],
 } as const;
 
 /**

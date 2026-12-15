@@ -5,7 +5,7 @@ import { join } from "path";
 
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import { tenderInfos, users } from "@/db/schemas";
+import { projects, tenderInfos, users } from "@/db/schemas";
 import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
@@ -14,6 +14,7 @@ import { projectCashFlows } from "@/db/schemas/operations/project-cash-flows.sch
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { saleInvoiceItems, saleInvoices } from "@/db/schemas/operations/sale-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { NotificationDomain, RecipientSource } from "@/modules/notifications/dto/notification.dto";
@@ -41,7 +42,10 @@ const MAIL_CLAIM_WINDOW_MS = 15 * 60 * 1000;
 const DOC_CONFIG: Record<VendorDocType, { label: string; prefix: string; referenceType: string; domain: NotificationDomain }> = {
     po: { label: "Purchase Order", prefix: "po", referenceType: "purchase_order", domain: "purchase_order" },
     vwo: { label: "Work Order", prefix: "vwo", referenceType: "vendor_work_order", domain: "vendor_work_order" },
+    si: { label: "Sale Invoice", prefix: "si", referenceType: "sale_invoice", domain: "sale_invoice" },
 };
+
+const SI_APPROVED_STATUSES = new Set(["e_invoiced", "payment_received", "completed", "credit_note"]);
 
 export interface CopyRequest {
     emails?: unknown;
@@ -129,6 +133,13 @@ function pdfPathForHash(versions: unknown, contentHash: string): string | null {
     const entries = Object.entries((versions ?? {}) as Record<string, { path?: string; hash?: string }>);
     const match = entries.find(([, entry]) => entry?.path && entry.hash === contentHash);
     return match?.[1].path ?? null;
+}
+
+/** Sale invoices always regenerate their PDF on changes; the newest version is current. */
+function latestPdfPath(versions: unknown): string | null {
+    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string }>).filter(([, entry]) => entry?.path);
+    entries.sort(([a], [b]) => b.localeCompare(a));
+    return entries[0]?.[1].path ?? null;
 }
 
 @Injectable()
@@ -420,12 +431,16 @@ export class VendorDispatchService {
                 .from(whatsappLogs)
                 .where(and(eq(whatsappLogs.referenceType, referenceType), eq(whatsappLogs.referenceId, id), inArray(whatsappLogs.eventType, eventTypes)))
                 .orderBy(desc(whatsappLogs.createdAt)),
-            this.db
-                .select({ id: paymentRequests.id })
-                .from(paymentRequests)
-                .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
-                .limit(1),
-            this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
+            docType === "si"
+                ? Promise.resolve([])
+                : this.db
+                      .select({ id: paymentRequests.id })
+                      .from(paymentRequests)
+                      .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
+                      .limit(1),
+            docType === "si"
+                ? Promise.resolve([])
+                : this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
         ]);
 
         // A read reconciles a delivery that completed after the send response.
@@ -492,7 +507,7 @@ export class VendorDispatchService {
                 accounts: { emails: doc.recipientEmails.accounts, numbers: doc.recipientNumbers.accounts },
             },
             // Rejection stays available after approval until money moves or a vendor invoice arrives.
-            rejectBlockedReason: paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
+            rejectBlockedReason: docType === "si" ? null : paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
             pendingReason: this.pendingReason(doc, pdfAvailable),
             trail,
         };
@@ -588,6 +603,76 @@ export class VendorDispatchService {
                     gstAmount: charge.gstAmount,
                     totalAmount: charge.totalAmount,
                 })),
+            };
+        }
+
+        if (docType === "si") {
+            const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+            if (!si) throw new NotFoundException("Sale Invoice not found");
+
+            const items = await this.db
+                .select()
+                .from(saleInvoiceItems)
+                .where(eq(saleInvoiceItems.saleInvoiceId, id))
+                .orderBy(asc(saleInvoiceItems.id));
+            const [project] = si.projectId
+                ? await this.db
+                      .select({ projectName: projects.projectName })
+                      .from(projects)
+                      .where(eq(projects.id, si.projectId))
+                      .limit(1)
+                : [];
+            const emailStore = readRecipientStore(si.vendorSendEmails);
+            const numberStore = readRecipientStore(si.vendorSendNumbers);
+            const creator = si.raisedBy != null ? await this.loadUser(si.raisedBy) : null;
+            const tender = si.tenderId != null ? await this.loadTender(si.tenderId) : null;
+
+            return {
+                docType,
+                id,
+                number: si.invoiceNumber ?? `SI #${id}`,
+                docDate: si.invoiceDate,
+                projectName: project?.projectName ?? null,
+                sellerName: si.billingCustomerName,
+                vendorContactName: si.billingContactPerson ?? si.billingCustomerName,
+                oeName: si.projectManagerName,
+                oePhone: si.projectManagerPhone,
+                oeEmail: si.projectManagerEmail,
+                shipToName: si.shippingCustomerName,
+                shippingAddress: si.shippingAddress,
+                sellerAddress: si.billingAddress,
+                terms: [],
+                tenderNo: tender?.tenderNo ?? null,
+                tenderName: tender?.tenderName ?? null,
+                raisedBy: si.raisedBy,
+                requesterName: creator?.name ?? si.projectManagerName ?? si.billingContactPerson,
+                requesterEmail: creator?.email ?? si.projectManagerEmail ?? si.billingEmail,
+                requesterPhone: creator?.mobile ?? si.projectManagerPhone ?? si.billingPhone,
+                team: si.team,
+                approved: SI_APPROVED_STATUSES.has(si.status ?? ""),
+                savedEmails: recipientEmails(emailStore),
+                savedNumbers: recipientNumbers(numberStore),
+                recipientEmails: emailStore,
+                recipientNumbers: numberStore,
+                copySentAt: si.vendorCopySentAt,
+                pdfPath: latestPdfPath(si.generatedPdfVersions),
+                items: items.map(item => {
+                    const qty = Number(item.quantity ?? 0);
+                    const rate = Number(item.rate ?? 0);
+                    const taxableAmount = Number(item.amount ?? qty * rate);
+                    const gstAmount = Number(item.gstAmount ?? 0);
+                    return {
+                        description: item.itemDescription,
+                        unit: item.unit,
+                        qty: String(item.quantity ?? 0),
+                        rate: String(item.rate ?? 0),
+                        gstRate: String(item.gstRate ?? 0),
+                        taxableAmount: String(taxableAmount),
+                        gstAmount: String(gstAmount),
+                        totalAmount: String(item.totalAmount ?? taxableAmount + gstAmount),
+                    };
+                }),
+                charges: [],
             };
         }
 
@@ -781,6 +866,11 @@ export class VendorDispatchService {
                 .update(purchaseOrders)
                 .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
                 .where(eq(purchaseOrders.id, id));
+        } else if (docType === "si") {
+            await this.db
+                .update(saleInvoices)
+                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
+                .where(eq(saleInvoices.id, id));
         } else {
             await this.db
                 .update(vendorWorkOrders)
@@ -793,6 +883,8 @@ export class VendorDispatchService {
         const sentAt = new Date();
         if (docType === "po") {
             await this.db.update(purchaseOrders).set({ vendorCopySentAt: sentAt }).where(eq(purchaseOrders.id, id));
+        } else if (docType === "si") {
+            await this.db.update(saleInvoices).set({ vendorCopySentAt: sentAt }).where(eq(saleInvoices.id, id));
         } else {
             await this.db.update(vendorWorkOrders).set({ vendorCopySentAt: sentAt }).where(eq(vendorWorkOrders.id, id));
         }
@@ -889,7 +981,8 @@ export class VendorDispatchService {
 
         return {
             ...this.documentHeader(doc),
-            docShortLabel: doc.docType === "po" ? "PO" : "WO",
+            docShortLabel: doc.docType === "po" ? "PO" : doc.docType === "si" ? "SI" : "WO",
+            isSaleInvoice: doc.docType === "si",
             docDate: formatDate(doc.docDate),
             tenderRef: [doc.tenderNo, doc.tenderName].filter(Boolean).join(" – "),
             billingAddress: doc.sellerAddress?.trim() || "-",
