@@ -91,9 +91,22 @@ export class EInvoiceAuthService {
         const error = data?.ErrorDetails?.[0];
 
         if (!data || data.Status !== 1 || !data.access_token) {
-            throw new SandboxBusinessError(error?.ErrorMessage ?? "e-Invoice authentication failed", {
+            const providerCode = error?.ErrorCode ?? null;
+            const nicMessage = error?.ErrorMessage ?? "e-Invoice authentication failed";
+            const hint =
+                providerCode === "1017"
+                    ? "Check SANDBOX_EINVOICE_USERNAME (the e-Invoice portal API username) and that it belongs to the configured GSTIN/environment."
+                    : providerCode === "1019"
+                      ? "Check SANDBOX_EINVOICE_PASSWORD."
+                      : providerCode === "1015"
+                        ? "Check that SANDBOX_EINVOICE_GSTIN matches the e-Invoice API user."
+                        : null;
+            const message = `${nicMessage}${providerCode ? ` (NIC ${providerCode})` : ""}${hint ? ` — ${hint}` : ""}`;
+
+            throw new SandboxBusinessError(message, {
                 transactionId: response.transactionId,
-                providerCode: error?.ErrorCode ?? null,
+                providerCode,
+                details: { providerCode, operation: "einvoice.authenticate" },
             });
         }
 

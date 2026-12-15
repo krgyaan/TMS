@@ -22,7 +22,10 @@ export function toSandboxHttpException(error: unknown): HttpException {
     }
 
     if (error instanceof SandboxValidationError || error instanceof SandboxNotConfiguredError || error instanceof SandboxBusinessError) {
-        return new BadRequestException(error.message);
+        const providerCode = error instanceof SandboxBusinessError ? error.providerCode : null;
+        const message = providerCode && !error.message.includes(providerCode) ? `${error.message} (NIC ${providerCode})` : error.message;
+
+        return new BadRequestException(message);
     }
 
     if (error instanceof SandboxForbiddenError) {
