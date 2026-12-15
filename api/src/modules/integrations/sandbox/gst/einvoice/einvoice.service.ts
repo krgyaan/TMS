@@ -14,6 +14,7 @@ import { EInvoiceAuthService } from "./einvoice-auth.service";
 import { buildEInvoicePayload, round2, toNicDate } from "./einvoice-payload.builder";
 import type { EInvoiceInput, EInvoiceItemInput, EInvoicePayload } from "./einvoice.types";
 import { assertEInvoiceConfigured, assertEInvoiceReady, isValidGstin } from "./einvoice-validator";
+import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
 
 interface GenerateEInvoiceResponse {
     code?: number;
@@ -91,7 +92,8 @@ export class EInvoiceService {
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: SandboxLogger,
         @Inject(SANDBOX_CONFIG) private readonly config: SandboxConfig,
         private readonly client: SandboxClient,
-        private readonly auth: EInvoiceAuthService
+        private readonly auth: EInvoiceAuthService,
+        private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
     async getStatus(saleInvoiceId: number): Promise<EInvoiceStatusView> {
@@ -164,6 +166,9 @@ export class EInvoiceService {
                     transactionId: response.transactionId,
                 });
                 await this.markSaleInvoiceEInvoiced(saleInvoiceId);
+                this.vendorDispatch
+                    ?.sendCopy("si", saleInvoiceId, userId)
+                    .catch(err => this.logger.warn(`Sale Invoice customer copy dispatch failed for SI #${saleInvoiceId}: ${err}`));
 
                 this.logger.info("Sandbox e-Invoice generated", { saleInvoiceId, irn, transactionId: response.transactionId });
 
@@ -185,6 +190,9 @@ export class EInvoiceService {
                         transactionId: response.transactionId,
                     });
                     await this.markSaleInvoiceEInvoiced(saleInvoiceId);
+                    this.vendorDispatch
+                        ?.sendCopy("si", saleInvoiceId, userId)
+                        .catch(err => this.logger.warn(`Sale Invoice customer copy dispatch failed for SI #${saleInvoiceId}: ${err}`));
 
                     return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, updated) };
                 }

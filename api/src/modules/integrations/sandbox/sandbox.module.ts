@@ -15,6 +15,7 @@ import { SandboxWebhookController } from "./webhook/sandbox-webhook.controller";
 import { SandboxWebhookHandler } from "./webhook/sandbox-webhook.handler";
 import { SandboxWebhookStore } from "./webhook/sandbox-webhook.store";
 import { nodeSandboxRequester, type SandboxRequester } from "./transport/sandbox-http.transport";
+import { VendorDispatchModule } from "@/modules/operations/vendor-dispatch/vendor-dispatch.module";
 
 /**
  * Sandbox integration foundation plus GST e-Invoicing for sale invoices.
@@ -23,7 +24,7 @@ import { nodeSandboxRequester, type SandboxRequester } from "./transport/sandbox
  * no outbound request is ever made.
  */
 @Module({
-    imports: [ConfigModule],
+    imports: [ConfigModule, VendorDispatchModule],
     controllers: [SandboxStatusController, SandboxEInvoiceController, SandboxWebhookController],
     providers: [
         {
