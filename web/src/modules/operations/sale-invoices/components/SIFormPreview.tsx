@@ -79,11 +79,8 @@ export function SIFormPreview({
                         {formValues.billingPanNo && (
                             <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
-                        {formValues.billingMsmeNo && (
-                            <p className="text-sm font-mono">MSME: {formValues.billingMsmeNo}</p>
-                        )}
-                        {formValues.billingCinNo && (
-                            <p className="text-sm font-mono">CIN: {formValues.billingCinNo}</p>
+                        {formValues.billingPanNo && (
+                            <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
                     </div>
                     <div className="space-y-2">

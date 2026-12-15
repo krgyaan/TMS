@@ -47,6 +47,12 @@ export function getGstStateName(gstin: string): string {
     return GST_STATE_NAMES[gstin.trim().slice(0, 2)] || "";
 }
 
+export function getPanFromGstin(gstin: string): string {
+    const normalized = gstin.trim().toUpperCase();
+
+    return normalized.length === 15 ? normalized.slice(2, 12) : "";
+}
+
 export function formatDateForInput(date: Date | string): string {
     const d = typeof date === "string" ? new Date(date) : date;
     return d.toISOString().split("T")[0];
@@ -77,8 +83,6 @@ export function mapSaleInvoiceFormToCreateDTO(
         billingPhone: values.billingPhone || undefined,
         billingEmail: values.billingEmail || undefined,
         billingPanNo: values.billingPanNo || undefined,
-        billingMsmeNo: values.billingMsmeNo || undefined,
-        billingCinNo: values.billingCinNo || undefined,
         billingAddressId: values.selectedBillingAddressId ? Number(values.selectedBillingAddressId) : null,
         shippingCustomerName: values.shippingCustomerName,
         shippingAddress: values.shippingAddress,
@@ -97,9 +101,6 @@ export function mapSaleInvoiceFormToCreateDTO(
         dispatchFromGst: values.dispatchFromGst || undefined,
         dispatchVehicleNo: values.dispatchVehicleNo || undefined,
         dispatchLrNo: values.dispatchLrNo || undefined,
-        dispatchToName: values.dispatchToName || undefined,
-        dispatchToAddress: values.dispatchToAddress || undefined,
-        dispatchToGst: values.dispatchToGst || undefined,
         freight: Number(values.freight || 0),
         otherCharges: Number(values.otherCharges || 0),
         roundOff: Number(values.roundOff || 0),

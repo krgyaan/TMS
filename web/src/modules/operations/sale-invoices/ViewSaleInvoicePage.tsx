@@ -302,13 +302,7 @@ const ViewSaleInvoicePage = () => {
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing MSME</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingMsmeNo || '—'}</TableCell>
-                                </TableRow>
-                                <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing CIN</TableCell>
-                                    <TableCell className="text-sm font-mono" colSpan={3}>{si.billingCinNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-mono" colSpan={3}>{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
@@ -359,7 +353,7 @@ const ViewSaleInvoicePage = () => {
                     </CardContent>
                 </Card>
                 {/* Dispatch Details */}
-                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchToName || si.dispatchToAddress || si.dispatchVehicleNo || si.dispatchLrNo) && (
+                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchFromGst || si.dispatchVehicleNo || si.dispatchLrNo) && (
                     <Card>
                         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Truck className="h-5 w-5" />Dispatch Details</CardTitle></CardHeader>
                         <CardContent>
@@ -375,17 +369,6 @@ const ViewSaleInvoicePage = () => {
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
-                                    </TableRow>
-                                    <SectionHeader title="Dispatch To" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Name</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToName || '—'}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">GST</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToGst || '—'}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchToAddress || '—'}</TableCell>
                                     </TableRow>
                                     <SectionHeader title="Transport" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">

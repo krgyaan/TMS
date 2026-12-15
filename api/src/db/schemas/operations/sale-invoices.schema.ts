@@ -26,8 +26,6 @@ export const saleInvoices = pgTable("sale_invoices", {
     billingPhone: varchar("billing_phone", { length: 50 }),
     billingEmail: varchar("billing_email", { length: 255 }),
     billingPanNo: varchar("billing_pan_no", { length: 50 }),
-    billingMsmeNo: varchar("billing_msme_no", { length: 50 }),
-    billingCinNo: varchar("billing_cin_no", { length: 50 }),
     billingAddressId: bigint("billing_address_id", { mode: "number" })
         .references(() => woBillingAddresses.id, { onDelete: "set null" }),
 
@@ -53,9 +51,6 @@ export const saleInvoices = pgTable("sale_invoices", {
     dispatchFromGst: varchar("dispatch_from_gst", { length: 15 }),
     dispatchVehicleNo: varchar("dispatch_vehicle_no", { length: 50 }),
     dispatchLrNo: varchar("dispatch_lr_no", { length: 100 }),
-    dispatchToName: varchar("dispatch_to_name", { length: 255 }),
-    dispatchToAddress: text("dispatch_to_address"),
-    dispatchToGst: varchar("dispatch_to_gst", { length: 15 }),
 
     totalPreGst: numeric("total_pre_gst", { precision: 20, scale: 2 }),
     totalGst: numeric("total_gst", { precision: 20, scale: 2 }),

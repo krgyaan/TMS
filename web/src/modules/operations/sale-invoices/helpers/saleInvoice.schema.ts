@@ -36,8 +36,6 @@ export const saleInvoiceFormSchema = z
         billingPhone: z.string().default(""),
         billingEmail: z.string().default(""),
         billingPanNo: z.string().default(""),
-        billingMsmeNo: z.string().default(""),
-        billingCinNo: z.string().default(""),
 
         selectedShippingAddressId: z.string().default(""),
         shippingCustomerName: z.string().min(1, "Shipping customer name is required"),
@@ -58,9 +56,6 @@ export const saleInvoiceFormSchema = z
         dispatchFromGst: z.string().default(""),
         dispatchVehicleNo: z.string().default(""),
         dispatchLrNo: z.string().default(""),
-        dispatchToName: z.string().default(""),
-        dispatchToAddress: z.string().default(""),
-        dispatchToGst: z.string().default(""),
 
         freight: z.number().nullable().default(0),
         otherCharges: z.number().nullable().default(0),

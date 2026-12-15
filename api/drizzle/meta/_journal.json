@@ -960,6 +960,13 @@
       "when": 1816200000000,
       "tag": "0210_sale_invoice_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1816300000000,
+      "tag": "0211_drop_sale_invoice_unused_fields",
+      "breakpoints": true
     }
   ]
 }

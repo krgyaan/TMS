@@ -15,8 +15,6 @@ export interface CreateSaleInvoiceDTO {
     billingPhone?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     billingAddressId?: number | null;
     shippingCustomerName: string;
     shippingAddress: string;
@@ -35,9 +33,6 @@ export interface CreateSaleInvoiceDTO {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
     freight?: number;
     otherCharges?: number;
     roundOff?: number;
@@ -93,8 +88,6 @@ export interface SaleInvoiceRow {
     billingGst?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
@@ -117,9 +110,6 @@ export interface SaleInvoiceRow {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
 }
 
 export interface SaleInvoiceListRow {
