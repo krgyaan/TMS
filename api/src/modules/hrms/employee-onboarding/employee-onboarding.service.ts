@@ -501,7 +501,15 @@ export class EmployeeOnboardingService {
     const obReq = activeReqs[0];
     const obProfile = obProfileRow?.profile;
 
-    const profileStatus = obProfile?.status === 'submitted' || obProfile?.status === 'resubmitted' ? obProfile.status : 'pending';
+    // Treat an HR-approved profile as submitted even if the employee never
+    // submitted it, so the wizard unlocks the remaining stages instead of
+    // falling back to the welcome screen.
+    const profileStatus =
+      obProfile?.status === 'submitted' || obProfile?.status === 'resubmitted'
+        ? obProfile.status
+        : obProfile?.hrStatus === 'approved'
+          ? 'submitted'
+          : 'pending';
     const profileHrStatus = (obProfile?.hrStatus as any) || 'pending';
 
     const bankStatus = bankAccounts.length > 0 ? (bankAccounts.some(b => b.status === 'resubmitted') ? 'resubmitted' : 'submitted') : 'pending';
@@ -656,7 +664,7 @@ export class EmployeeOnboardingService {
     const onboardingId = activeReqs[0].id;
 
     // Determine if the DTO contains profile fields (vs bank-only submission)
-    const hasProfileFields = dto.firstName !== undefined || dto.lastName !== undefined || dto.dateOfBirth !== undefined || dto.gender !== undefined || dto.phone !== undefined || dto.personalEmail !== undefined || dto.aadharNumber !== undefined || dto.panNumber !== undefined || dto.pfNumber !== undefined;
+    const hasProfileFields = dto.firstName !== undefined || dto.lastName !== undefined || dto.dateOfBirth !== undefined || dto.gender !== undefined || dto.phone !== undefined || dto.personalEmail !== undefined || dto.aadharNumber !== undefined || dto.panNumber !== undefined || dto.pfNumber !== undefined || dto.bloodGroup !== undefined || dto.linkedinProfile !== undefined;
 
     if (hasProfileFields) {
       // Fetch the LATEST profile record for this onboarding
@@ -667,10 +675,10 @@ export class EmployeeOnboardingService {
         .orderBy(desc(onboardingProfiles.id))
         .limit(1);
 
-      // If current profile was approved, block editing
-      if (currentProfile?.hrStatus === 'approved') {
-        throw new ForbiddenException('Profile has been approved and can no longer be edited.');
-      }
+      // An approved profile can still be edited by the employee. In that case we
+      // keep it approved (no HR re-review) and mirror the changes to the
+      // permanent employee record.
+      const isApproved = currentProfile?.hrStatus === 'approved';
 
       const profileData = {
         onboardingId,
@@ -715,23 +723,55 @@ export class EmployeeOnboardingService {
       };
 
       if (currentProfile) {
-        await this.db.update(onboardingProfiles)
-          .set({ ...profileData, status: 'resubmitted', hrStatus: 'pending', hrRemark: null })
-          .where(eq(onboardingProfiles.id, currentProfile.id));
+        if (isApproved) {
+          // Post-approval edit: refresh the data but keep hrStatus='approved'
+          // (no re-review) and push the changes into user_profiles/employee_profiles.
+          await this.db.update(onboardingProfiles)
+            .set({ ...profileData })
+            .where(eq(onboardingProfiles.id, currentProfile.id));
 
-        await this.db.insert(onboardingActivityLogs).values({
-          onboardingId,
-          action: 'PROFILE_RESUBMITTED',
-          performedBy: userId,
-          metadata: {
-            data: {
-              firstName: dto.firstName,
-              lastName: dto.lastName,
-              email: dto.personalEmail,
+          const [updatedProfile] = await this.db
+            .select()
+            .from(onboardingProfiles)
+            .where(eq(onboardingProfiles.id, currentProfile.id))
+            .limit(1);
+
+          if (updatedProfile) {
+            await this.onboardingService.syncProfileToEmployee(this.db, userId, updatedProfile);
+          }
+
+          await this.db.insert(onboardingActivityLogs).values({
+            onboardingId,
+            action: 'PROFILE_UPDATED_AFTER_APPROVAL',
+            performedBy: userId,
+            metadata: {
+              data: {
+                firstName: dto.firstName,
+                lastName: dto.lastName,
+                email: dto.personalEmail,
+              },
+              action: 'updated_after_approval',
             },
-            action: 'resubmitted',
-          },
-        });
+          });
+        } else {
+          await this.db.update(onboardingProfiles)
+            .set({ ...profileData, status: 'resubmitted', hrStatus: 'pending', hrRemark: null })
+            .where(eq(onboardingProfiles.id, currentProfile.id));
+
+          await this.db.insert(onboardingActivityLogs).values({
+            onboardingId,
+            action: 'PROFILE_RESUBMITTED',
+            performedBy: userId,
+            metadata: {
+              data: {
+                firstName: dto.firstName,
+                lastName: dto.lastName,
+                email: dto.personalEmail,
+              },
+              action: 'resubmitted',
+            },
+          });
+        }
       } else {
         await this.db.insert(onboardingProfiles).values({
           ...profileData,
