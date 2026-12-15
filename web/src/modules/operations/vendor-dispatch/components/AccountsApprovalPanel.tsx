@@ -44,6 +44,10 @@ interface AccountsApprovalPanelProps {
     rejectBlockedReason?: "payment_done" | "invoice_received" | null;
     /** True only for the Admin role; Super Users are intentionally excluded. */
     canOverrideReject?: boolean;
+    /** Sale Invoice accounts approval has no TDS requirement. */
+    showTds?: boolean;
+    partyLabel?: string;
+    approveCopyHint?: string;
     isPending: boolean;
     onSubmit: (payload: AccountsApprovalPayload) => Promise<void>;
 }
@@ -73,6 +77,9 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     tlStatus,
     rejectBlockedReason,
     canOverrideReject = false,
+    showTds = true,
+    partyLabel = "vendor",
+    approveCopyHint,
     isPending,
     onSubmit,
 }) => {
@@ -94,7 +101,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
     const rejectBlocked = isReject && Boolean(rejectBlockedReason) && !(canOverrideReject && overrideConfirmed);
     const canSave = isReject
         ? remark.trim().length > 0 && !rejectBlocked
-        : tlApproved && Boolean(selectedRate);
+        : tlApproved && (!showTds || Boolean(selectedRate));
 
     useEffect(() => {
         setAction(tlApproved ? "approve" : "reject");
@@ -117,7 +124,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
         try {
             await onSubmit({
                 approve: !isReject,
-                tdsPercentage: isReject ? undefined : tdsPercentage,
+                tdsPercentage: isReject || !showTds ? undefined : tdsPercentage,
                 remark: remark.trim() || undefined,
                 vendorAdditions: { emails: additions.emails, numbers: additions.numbers },
                 ...(isReject && rejectBlockedReason && canOverrideReject ? { overrideReject: true } : {}),
@@ -138,8 +145,12 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     {!tlApproved
                         ? `TL approval is still pending for this ${docLabel}; Accounts can only reject it at this stage.`
                         : approved
-                          ? `This ${docLabel} is already approved. You can correct the TDS rate or reject it until a payment is done or an invoice is received. Admins can override this block with an explicit confirmation.`
-                          : `Review the ${docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.`}
+                          ? showTds
+                              ? `This ${docLabel} is already approved. You can correct the TDS rate or reject it until a payment is done or an invoice is received. Admins can override this block with an explicit confirmation.`
+                              : `This ${docLabel} is already approved.`
+                          : showTds
+                            ? `Review the ${docLabel} and choose a TDS section. Saving approves it and sends the vendor copy.`
+                            : approveCopyHint ?? `Review the ${docLabel} and approve or reject.`}
                 </CardDescription>
             </CardHeader>
 
@@ -148,7 +159,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     <RadioGroup value={action} onValueChange={v => setAction(v as "approve" | "reject")} className="flex gap-6">
                         <div className="flex items-center gap-2">
                             <RadioGroupItem value="approve" id="accounts-approve" />
-                            <Label htmlFor="accounts-approve">{approved ? "Correct TDS" : "Approve"}</Label>
+                            <Label htmlFor="accounts-approve">{approved && showTds ? "Correct TDS" : "Approve"}</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <RadioGroupItem value="reject" id="accounts-reject" />
@@ -192,7 +203,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     </div>
                 )}
 
-                {!isReject && (
+                {!isReject && showTds && (
                     <Form {...form}>
                         <SelectField
                             control={form.control}
@@ -204,7 +215,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                     </Form>
                 )}
 
-                {!isReject && selectedRate && (
+                {!isReject && showTds && selectedRate && (
                     <div className="space-y-2 rounded-md border border-border p-3 text-sm">
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">Items Total (Pre-GST)</span>
@@ -245,11 +256,13 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
 
                 {!isReject && (
                     <div className="space-y-1">
-                        <p className="text-xs font-medium">Vendor recipients</p>
+                        <p className="text-xs font-medium capitalize">{partyLabel} recipients</p>
                         <p className="text-xs text-muted-foreground">
                             {copyLocked
-                                ? `${number}: recipients are locked because the vendor copy has already been sent.`
-                                : `${number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers here; they are saved with the approval and the copy goes out on approval.`}
+                                ? `${number}: recipients are locked because the ${partyLabel} copy has already been sent.`
+                                : showTds
+                                  ? `${number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers here; they are saved with the approval and the copy goes out on approval.`
+                                  : `${number}: the Team Leader's choices cannot be removed. Add any extra emails or numbers; they are saved with the approval and the copy goes out after e-Invoiced.`}
                         </p>
                         <VendorSendPicker
                             value={additions}
@@ -257,6 +270,7 @@ export const AccountsApprovalPanel: React.FC<AccountsApprovalPanelProps> = ({
                             emailOptions={contactEmails}
                             numberOptions={contactNumbers}
                             docLabel={docLabel}
+                            partyLabel={partyLabel}
                             lockedEmails={status?.recipients.tl.emails ?? []}
                             lockedNumbers={status?.recipients.tl.numbers ?? []}
                             disabled={isPending || copyLocked}

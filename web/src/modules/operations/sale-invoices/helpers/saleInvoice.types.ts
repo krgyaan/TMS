@@ -79,6 +79,38 @@ export type SaleInvoiceStatus =
     | "completed"
     | "rejected";
 
+export interface SaleInvoiceApprovalView {
+    id: number;
+    projectId?: number | null;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
+    status?: string | null;
+    tlStatus?: number | null;
+    tlComment?: string | null;
+    tlFeedback?: unknown;
+    accountsApprovalRemark?: string | null;
+    canTlApprove?: boolean;
+    raisedByName?: string | null;
+    billingCustomerName?: string | null;
+    billingAddress?: string | null;
+    billingGst?: string | null;
+    billingEmail?: string | null;
+    billingPhone?: string | null;
+    shippingCustomerName?: string | null;
+    shippingAddress?: string | null;
+    remarks?: string | null;
+    totalPreGst?: string | number | null;
+    totalGst?: string | number | null;
+    grandTotal?: string | number | null;
+    generatedPdfVersions?: Record<string, { path: string; hash: string }> | null;
+    items?: Array<{
+        itemDescription?: string | null;
+        quantity?: string | number | null;
+        rate?: string | number | null;
+        gstRate?: string | number | null;
+    }>;
+}
+
 export interface SaleInvoiceRow {
     id: number;
     projectId: number;

@@ -153,8 +153,19 @@ export const useSubmitTlApproval = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: number; tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[] }) =>
-            saleInvoiceApi.submitTlApproval(id, data),
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: number;
+            data: {
+                tlStatus: number;
+                tlComment?: string;
+                editFields?: unknown[];
+                rejectionFields?: unknown[];
+                vendorSend?: unknown;
+            };
+        }) => saleInvoiceApi.submitTlApproval(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
         },
@@ -165,10 +176,20 @@ export const useAccountsApproval = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: number; approve: boolean; remark?: string }) => saleInvoiceApi.decideAccountApproval(id, data),
-        onSuccess: data => {
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: number;
+            data: {
+                approve: boolean;
+                remark?: string;
+                vendorAdditions?: { emails?: string[]; numbers?: string[] };
+            };
+        }) => saleInvoiceApi.decideAccountApproval(id, data),
+        onSuccess: response => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-            invalidateSaleInvoiceInventory(queryClient, data);
+            invalidateSaleInvoiceInventory(queryClient, response);
         },
     });
 };

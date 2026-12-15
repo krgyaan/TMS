@@ -53,11 +53,17 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.patch(`/${id}`, data);
     }
 
-    async submitTlApproval(id: number, data: { tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[] }): Promise<any> {
+    async submitTlApproval(
+        id: number,
+        data: { tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[]; vendorSend?: unknown },
+    ): Promise<any> {
         return this.patch(`/${id}/tl-approval`, data);
     }
 
-    async decideAccountApproval(id: number, data: { approve: boolean; remark?: string }): Promise<any> {
+    async decideAccountApproval(
+        id: number,
+        data: { approve: boolean; remark?: string; vendorAdditions?: { emails?: string[]; numbers?: string[] } },
+    ): Promise<any> {
         return this.put(`/${id}/approval`, data);
     }
 

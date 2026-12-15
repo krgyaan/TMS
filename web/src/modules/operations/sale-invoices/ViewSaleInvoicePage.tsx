@@ -7,26 +7,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-    useAccountsApproval,
     useDeleteSaleInvoicePdfVersion,
     useRetrySaleInvoicePdf,
     useSaleInvoice,
     useSaleInvoicePdfVersions,
-    useSubmitTlApproval,
     useUpdateSaleInvoiceBillingDetails,
 } from "@/hooks/api/useSaleInvoices";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { useAuth } from "@/contexts/AuthContext";
-import { paths } from "@/app/routes/paths";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Banknote, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
-import InvoiceApprovalDialog, { type InvoiceApprovalSubmission } from "./components/InvoiceApprovalDialog";
 import EInvoiceCard from "./components/EInvoiceCard";
+import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
     tl_pending: { label: "Pending TL", variant: "outline" },
@@ -67,23 +64,17 @@ function SectionHeader({ title }: Readonly<{ title: string }>) {
 const ViewSaleInvoicePage = () => {
     const { siId: siIdParam } = useParams<{ siId: string }>();
     const navigate = useNavigate();
-    const location = useLocation();
     const siId = Number(siIdParam);
     const { user, hasPermission } = useAuth();
     const canManagePdf =
         hasPermission("ops.sale-invoices", "update") || hasPermission("accounts.sale-invoices", "update");
-    const canAccountsApprove =
-        hasPermission("accounts.sale-invoices", "approve") || hasPermission("ops.sale-invoices", "approve");
     const canRetryPdf = user?.id === 13;
 
     const { data: si, isLoading, isError, error } = useSaleInvoice(siId);
     const { data: pdfVersions, isLoading: isPdfVersionsLoading } = useSaleInvoicePdfVersions(siId);
-    const tlApprovalMutation = useSubmitTlApproval();
-    const accountsApprovalMutation = useAccountsApproval();
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
     const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
-    const [approvalDialog, setApprovalDialog] = useState<"tl" | "accounts" | null>(null);
     const [billingCorrection, setBillingCorrection] = useState({
         billingCustomerName: "",
         billingAddress: "",
@@ -101,38 +92,8 @@ const ViewSaleInvoicePage = () => {
         });
     }, [si]);
 
-    const isAccountsSection = location.pathname.includes("/accounts/");
     const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
-
-    const handleApprovalSubmit = async (data: InvoiceApprovalSubmission) => {
-        try {
-            if (data.stage === "tl") {
-                await tlApprovalMutation.mutateAsync({
-                    id: siId,
-                    tlStatus: data.tlStatus,
-                    tlComment: data.tlComment,
-                });
-                toast.success(
-                    data.tlStatus === 1 ? "TL approval recorded" : data.tlStatus === 3 ? "Edit requested" : "Sale invoice rejected",
-                );
-            } else {
-                await accountsApprovalMutation.mutateAsync({
-                    id: siId,
-                    approve: data.approve,
-                    remark: data.remark,
-                });
-                toast.success(
-                    data.approve
-                        ? "Sale invoice approved by Accounts and moved to Draft"
-                        : "Sale invoice rejected",
-                );
-            }
-            setApprovalDialog(null);
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to submit approval");
-        }
-    };
 
     const handleDeletePdfVersion = async (version: string) => {
         if (version === latestPdfVersion) {
@@ -241,26 +202,22 @@ const ViewSaleInvoicePage = () => {
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => navigate(paths.operations.saleInvoiceApproval(siId))}
+                        onClick={() => navigate(`/operations/si/${siId}/approval`)}
                     >
                         <ShieldCheck className="mr-2 h-4 w-4" />
-                        Approval Page
+                        Go to Approval
                     </Button>
-                    {isAccountsSection && canAccountsApprove && si.status === "accounts_pending" && Number(si.tlStatus ?? 0) === 1 && (
-                        <Button size="sm" onClick={() => setApprovalDialog("accounts")} disabled={accountsApprovalMutation.isPending}>
-                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                            Accounts Approval
-                        </Button>
-                    )}
-                    {!isAccountsSection && si.status === "tl_pending" && Number(si.tlStatus ?? 0) === 0 && si.canTlApprove === true && (
-                        <Button size="sm" onClick={() => setApprovalDialog("tl")} disabled={tlApprovalMutation.isPending}>
-                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                            TL Approval
-                        </Button>
-                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
+                {["e_invoiced", "payment_received", "completed", "credit_note"].includes(si.status) && (
+                    <VendorCopyPanel
+                        docType="si"
+                        id={si.id}
+                        emailOptions={[si.billingEmail]}
+                        numberOptions={[si.billingPhone]}
+                    />
+                )}
                 {/* Invoice Details */}
                 <Card>
                     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Invoice Details</CardTitle></CardHeader>
@@ -749,16 +706,6 @@ const ViewSaleInvoicePage = () => {
                     </Card>
                 )}
             </CardContent>
-            <InvoiceApprovalDialog
-                open={approvalDialog !== null}
-                onOpenChange={(open) => {
-                    if (!open) setApprovalDialog(null);
-                }}
-                stage={approvalDialog ?? "tl"}
-                invoiceNumber={si?.invoiceNumber || `SI #${siId}`}
-                onSubmit={(data) => void handleApprovalSubmit(data)}
-                isLoading={tlApprovalMutation.isPending || accountsApprovalMutation.isPending}
-            />
         </Card>
     );
 };

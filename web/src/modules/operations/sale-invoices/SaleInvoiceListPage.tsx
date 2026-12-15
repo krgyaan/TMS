@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAccountsApproval, useAllSaleInvoices, useSubmitTlApproval } from "@/hooks/api/useSaleInvoices";
+import { useAllSaleInvoices } from "@/hooks/api/useSaleInvoices";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -17,16 +17,14 @@ import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Banknote, CheckCircle2, Eye, HandCoins, LampCeiling, Lock, Search, ShieldCheck } from "lucide-react";
+import { Banknote, Eye, HandCoins, LampCeiling, Lock, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useLocation, useNavigate } from "react-router-dom";
 import { paths } from "@/app/routes/paths";
 import CreditNoteDialog from "./components/CreditNoteDialog";
 import HoldAmountDialog from "./components/HoldAmountDialog";
 import HoldReleasedDialog from "./components/HoldReleasedDialog";
 import PaymentReceivedDialog from "./components/PaymentReceivedDialog";
-import InvoiceApprovalDialog, { type InvoiceApprovalSubmission } from "./components/InvoiceApprovalDialog";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
     tl_pending: { label: "Pending TL", variant: "outline" },
@@ -41,18 +39,27 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "def
 };
 
 const SUBTABS = [
-    { key: "tl_pending", label: "Pending TL" },
-    { key: "accounts_pending", label: "Account Pending" },
-    { key: "changes_requested", label: "Changes Requested" },
-    { key: "draft", label: "Draft" },
-    { key: "e_invoiced", label: "E-Invoiced" },
-    { key: "payment_received", label: "Payment Received" },
-    { key: "completed", label: "Completed" },
-    { key: "credit_note", label: "Credit Note" },
-    { key: "rejected", label: "Rejected" },
+    {
+        key: "pending",
+        label: "Pending",
+        statuses: ["tl_pending", "accounts_pending", "changes_requested"],
+    },
+    { key: "draft", label: "Draft", statuses: ["draft"] },
+    { key: "e_invoiced", label: "E-Invoiced", statuses: ["e_invoiced"] },
+    { key: "payment_received", label: "Payment Received", statuses: ["payment_received"] },
+    { key: "credit_note", label: "Credit Note", statuses: ["credit_note"] },
+    { key: "rejected", label: "Rejected", statuses: ["rejected"] },
 ] as const;
 
 type SubTabKey = (typeof SUBTABS)[number]["key"];
+
+const LEGACY_PENDING_TABS = new Set(["tl_pending", "accounts_pending", "changes_requested"]);
+
+function normalizeSubTab(key: string): SubTabKey {
+    if (SUBTABS.some((tab) => tab.key === key)) return key as SubTabKey;
+    if (LEGACY_PENDING_TABS.has(key)) return "pending";
+    return "pending";
+}
 
 const SaleInvoiceListPage: React.FC = () => {
     const navigate = useNavigate();
@@ -63,34 +70,35 @@ const SaleInvoiceListPage: React.FC = () => {
     const debouncedSearch = useDebouncedSearch(search, 300);
 
     const isAccountsSection = location.pathname.includes("/accounts/");
-    const { hasPermission } = useAuth();
-    const canAccountsApprove =
-        hasPermission("accounts.sale-invoices", "approve") || hasPermission("ops.sale-invoices", "approve");
+    const { canApprove } = useAuth();
+    const canViewApproval =
+        canApprove("ops.sale-invoices") || canApprove("accounts.sale-invoices");
 
     // Dialog states
     const [creditNoteRow, setCreditNoteRow] = useState<SaleInvoiceListRow | null>(null);
     const [paymentReceivedRow, setPaymentReceivedRow] = useState<SaleInvoiceListRow | null>(null);
     const [holdAmountRow, setHoldAmountRow] = useState<SaleInvoiceListRow | null>(null);
     const [holdReleasedRow, setHoldReleasedRow] = useState<SaleInvoiceListRow | null>(null);
-    const [approvalRow, setApprovalRow] = useState<SaleInvoiceListRow | null>(null);
-    const [approvalStage, setApprovalStage] = useState<"tl" | "accounts">("tl");
 
     const saleInvoices = useMemo(() => (data?.saleInvoices ?? []) as SaleInvoiceListRow[], [data]);
 
     const { activeTab: activeSubTab, setActiveTab: setActiveSubTab } = usePersistentTableState<SubTabKey>({
         storageKey: "sale-invoices-subtab",
-        defaultTab: "tl_pending",
+        defaultTab: "pending",
         tabParam: "subtab",
     });
+    const resolvedSubTab = normalizeSubTab(activeSubTab);
 
     const filteredInvoices = useMemo(() => {
-        return saleInvoices.filter((r) => r.status === activeSubTab);
-    }, [saleInvoices, activeSubTab]);
+        const tab = SUBTABS.find((entry) => entry.key === resolvedSubTab);
+        if (!tab) return [];
+        return saleInvoices.filter((r) => (tab.statuses as readonly string[]).includes(r.status));
+    }, [saleInvoices, resolvedSubTab]);
 
     const subtabCounts = useMemo(() => {
         const counts: Record<string, number> = {};
         for (const tab of SUBTABS) {
-            counts[tab.key] = saleInvoices.filter((r) => r.status === tab.key).length;
+            counts[tab.key] = saleInvoices.filter((r) => (tab.statuses as readonly string[]).includes(r.status)).length;
         }
         return counts;
     }, [saleInvoices]);
@@ -112,46 +120,11 @@ const SaleInvoiceListPage: React.FC = () => {
         setPaymentReceivedRow(null);
         setHoldAmountRow(null);
         setHoldReleasedRow(null);
-        setApprovalRow(null);
     }, []);
 
-    const tlApprovalMutation = useSubmitTlApproval();
-    const accountsApprovalMutation = useAccountsApproval();
-
-    const openApproval = useCallback((row: SaleInvoiceListRow, stage: "tl" | "accounts") => {
-        setApprovalStage(stage);
-        setApprovalRow(row);
-    }, []);
-
-    const handleApprovalSubmit = useCallback(
-        async (data: InvoiceApprovalSubmission) => {
-            if (!approvalRow) return;
-
-            try {
-                if (data.stage === "tl") {
-                    await tlApprovalMutation.mutateAsync({
-                        id: approvalRow.id,
-                        tlStatus: data.tlStatus,
-                        tlComment: data.tlComment,
-                    });
-                    toast.success(
-                        data.tlStatus === 1 ? `TL approved ${approvalRow.invoiceNumber}` : data.tlStatus === 3 ? `Edit requested for ${approvalRow.invoiceNumber}` : `Rejected ${approvalRow.invoiceNumber}`,
-                    );
-                } else {
-                    await accountsApprovalMutation.mutateAsync({
-                        id: approvalRow.id,
-                        approve: data.approve,
-                        remark: data.remark,
-                    });
-                    toast.success(data.approve ? `Accounts approved ${approvalRow.invoiceNumber}` : `Rejected ${approvalRow.invoiceNumber}`);
-                }
-                setApprovalRow(null);
-            } catch (error) {
-                toast.error(error instanceof Error ? error.message : "Failed to submit approval");
-            }
-        },
-        [approvalRow, tlApprovalMutation, accountsApprovalMutation],
-    );
+    const openApproval = useCallback((row: SaleInvoiceListRow) => {
+        navigate(`/operations/si/${row.id}/approval`);
+    }, [navigate]);
 
     const siActions: ActionItem<SaleInvoiceListRow>[] = useMemo(() => {
         const base: ActionItem<SaleInvoiceListRow>[] = [
@@ -160,21 +133,18 @@ const SaleInvoiceListPage: React.FC = () => {
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row) => handleView(row),
             },
-            {
-                label: "Approval Page",
-                icon: <ShieldCheck className="h-4 w-4" />,
-                onClick: (row) => navigate(paths.operations.saleInvoiceApproval(row.id)),
-            },
         ];
+
+        if (canViewApproval) {
+            base.unshift({
+                label: "Review & Approve",
+                icon: <ShieldCheck className="h-4 w-4" />,
+                onClick: (row) => openApproval(row),
+            });
+        }
 
         if (isAccountsSection) {
             return [
-                {
-                    label: "Accounts Approval",
-                    icon: <CheckCircle2 className="h-4 w-4" />,
-                    onClick: (row) => openApproval(row, "accounts"),
-                    visible: (row) => canAccountsApprove && row.status === "accounts_pending" && Number(row.tlStatus ?? 0) === 1,
-                },
                 {
                     label: "Credit Note",
                     icon: <LampCeiling className="h-4 w-4" />,
@@ -201,16 +171,8 @@ const SaleInvoiceListPage: React.FC = () => {
             ];
         }
 
-        return [
-            {
-                label: "TL Approval",
-                icon: <CheckCircle2 className="h-4 w-4" />,
-                onClick: (row) => openApproval(row, "tl"),
-                visible: (row) => row.canTlApprove === true && row.status === "tl_pending" && Number(row.tlStatus ?? 0) === 0,
-            },
-            ...base,
-        ];
-    }, [isAccountsSection, handleView, openApproval, canAccountsApprove]);
+        return [...base];
+    }, [isAccountsSection, handleView, openApproval, canViewApproval]);
 
     const statusBadge = (status: string) => {
         const cfg = STATUS_CONFIG[status] || { label: status, variant: "outline" as const };
@@ -305,7 +267,7 @@ const SaleInvoiceListPage: React.FC = () => {
                 <CardHeader className="pb-4">
                     <CardTitle className="text-base font-semibold">Sale Invoices</CardTitle>
                     <CardDescription>{filteredInvoices.length} invoice{filteredInvoices.length !== 1 ? "s" : ""} found</CardDescription>
-                    <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as SubTabKey)}>
+                    <Tabs value={resolvedSubTab} onValueChange={(v) => setActiveSubTab(v as SubTabKey)}>
                         <TabsList className="m-auto mb-0">
                             {SUBTABS.map((tab) => (
                                 <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
@@ -350,16 +312,6 @@ const SaleInvoiceListPage: React.FC = () => {
             <PaymentReceivedDialog row={paymentReceivedRow} open={paymentReceivedRow !== null} onClose={closeAll} />
             <HoldAmountDialog row={holdAmountRow} open={holdAmountRow !== null} onClose={closeAll} />
             <HoldReleasedDialog row={holdReleasedRow} open={holdReleasedRow !== null} onClose={closeAll} />
-            <InvoiceApprovalDialog
-                open={approvalRow !== null}
-                onOpenChange={(open) => {
-                    if (!open) setApprovalRow(null);
-                }}
-                stage={approvalStage}
-                invoiceNumber={approvalRow?.invoiceNumber || ""}
-                onSubmit={(data) => void handleApprovalSubmit(data)}
-                isLoading={tlApprovalMutation.isPending || accountsApprovalMutation.isPending}
-            />
         </>
     );
 };
