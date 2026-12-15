@@ -15,6 +15,7 @@ import { buildEInvoicePayload, round2, toNicDate } from "./einvoice-payload.buil
 import type { EInvoiceInput, EInvoiceItemInput, EInvoicePayload } from "./einvoice.types";
 import { assertEInvoiceConfigured, assertEInvoiceReady, isValidGstin } from "./einvoice-validator";
 import { VendorDispatchService } from "@/modules/operations/vendor-dispatch/vendor-dispatch.service";
+import { SaleInvoiceService } from "@/modules/operations/sale-invoices/sale-invoice.service";
 
 interface GenerateEInvoiceResponse {
     code?: number;
@@ -93,6 +94,7 @@ export class EInvoiceService {
         @Inject(SANDBOX_CONFIG) private readonly config: SandboxConfig,
         private readonly client: SandboxClient,
         private readonly auth: EInvoiceAuthService,
+        private readonly saleInvoices: SaleInvoiceService,
         private readonly vendorDispatch?: VendorDispatchService
     ) {}
 
@@ -123,21 +125,27 @@ export class EInvoiceService {
             throw new BadRequestException("This sale invoice already has a cancelled e-invoice and cannot be regenerated");
         }
 
-        const input = await this.buildInput(saleInvoiceId, invoice);
-        assertEInvoiceReady(input, this.config);
-
-        const payload = buildEInvoicePayload(input);
+        const preflightInput = await this.buildInput(saleInvoiceId, invoice);
+        assertEInvoiceReady(preflightInput, this.config);
+        const preflightPayload = buildEInvoicePayload(preflightInput);
 
         if (this.config.dryRun) {
             this.logger.info("Sandbox e-Invoice dry run", {
                 saleInvoiceId,
                 userId,
-                invoiceNumber: input.invoiceNumber,
-                total: payload.ValDtls.TotInvVal,
+                invoiceNumber: preflightInput.invoiceNumber,
+                total: preflightPayload.ValDtls.TotInvVal,
             });
 
-            return { status: "dry_run", dryRun: true, payload };
+            return { status: "dry_run", dryRun: true, payload: preflightPayload };
         }
+
+        // Assign the final VE/T number before the billable IRP call. If the call
+        // fails, the assigned number is retained so a retry uses the same document.
+        const finalInvoice = await this.saleInvoices.assignFinalInvoiceNumber(saleInvoiceId, userId);
+        const input = await this.buildInput(saleInvoiceId, finalInvoice);
+        assertEInvoiceReady(input, this.config);
+        const payload = buildEInvoicePayload(input);
 
         const documentConflict = await this.findByDocument(input);
 

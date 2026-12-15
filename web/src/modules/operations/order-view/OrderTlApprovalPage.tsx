@@ -23,6 +23,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
+import EInvoiceCard from "@/modules/operations/sale-invoices/components/EInvoiceCard";
 import type { SaleInvoiceApprovalView } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import type { PurchaseOrderView } from "@/modules/operations/purchase-orders/helpers/purchaseOrderView.types";
 import type { VendorWorkOrderView } from "@/modules/operations/vendor-work-orders/helpers/vwoView.types";
@@ -94,7 +95,7 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { canApprove, isAdmin } = useAuth();
+    const { canApprove, isAdmin, hasPermission } = useAuth();
 
     const rawTypeLower = rawType?.toLowerCase();
     const normalizedType: "po" | "vwo" | "si" = rawTypeLower === "po" ? "po" : rawTypeLower === "si" ? "si" : "vwo";
@@ -1143,6 +1144,18 @@ const OrderTlApprovalPage: React.FC = () => {
                             </CardContent>
                         </Card>
                     )}
+
+                    {normalizedType === "si" &&
+                        ["draft", "e_invoiced", "payment_received", "completed", "credit_note"].includes(orderSummary.status ?? "") && (
+                            <EInvoiceCard
+                                saleInvoiceId={orderSummary.id}
+                                invoiceStatus={orderSummary.status ?? ""}
+                                canManage={
+                                    hasPermission("ops.sale-invoices", "update") ||
+                                    hasPermission("accounts.sale-invoices", "update")
+                                }
+                            />
+                        )}
                 </div>
             </div>
         </div>

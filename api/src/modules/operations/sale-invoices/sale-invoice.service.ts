@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
 import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { DRIZZLE } from "@/db/database.module";
@@ -17,7 +17,12 @@ import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
-import { formatSaleInvoiceNumber, SALE_INVOICE_NUMBER_PREFIX } from "./sale-invoice-number.util";
+import {
+    formatPendingSaleInvoiceNumber,
+    formatSaleInvoiceNumber,
+    isFinalSaleInvoiceNumber,
+    SALE_INVOICE_NUMBER_PREFIX,
+} from "./sale-invoice-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 import {
     OperationNotificationService,
@@ -526,6 +531,85 @@ export class SaleInvoiceService {
         return formatSaleInvoiceNumber(fyString, seq);
     }
 
+    private async generatePendingInvoiceNumber(): Promise<string> {
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const candidate = formatPendingSaleInvoiceNumber(randomInt(10000, 100000));
+            const [existing] = await this.db
+                .select({ id: saleInvoices.id })
+                .from(saleInvoices)
+                .where(eq(saleInvoices.invoiceNumber, candidate))
+                .limit(1);
+            if (!existing) return candidate;
+        }
+        throw new InternalServerErrorException("Unable to allocate a pending sale invoice number. Please retry.");
+    }
+
+    /**
+     * Assigns the final VE/T/{FY}/{seq} number right before the GST e-invoice call.
+     * Idempotent: once a final number exists the same number is returned on retries.
+     */
+    async assignFinalInvoiceNumber(id: number, actorId?: number) {
+        const result = await this.db.transaction(async tx => {
+            const [si] = await tx
+                .select()
+                .from(saleInvoices)
+                .where(eq(saleInvoices.id, id))
+                .limit(1)
+                .for("update");
+            if (!si) throw new NotFoundException("Sale invoice not found");
+            if (isFinalSaleInvoiceNumber(si.invoiceNumber)) {
+                return { updated: si, assigned: false };
+            }
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const fyString = `${String(year % 100).padStart(2, "0")}${String((year + 1) % 100).padStart(2, "0")}`;
+            const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
+            await tx.execute(
+                sql`SELECT pg_advisory_xact_lock(hashtext(${`sale-invoice-number|${fyString}`})::bigint)`,
+            );
+
+            const [last] = await tx
+                .select({ num: saleInvoices.invoiceNumber })
+                .from(saleInvoices)
+                .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
+                .orderBy(desc(saleInvoices.id))
+                .limit(1);
+
+            let seq = 1;
+            if (last?.num) {
+                const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+                seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+            }
+            if (seq > 999999) {
+                throw new BadRequestException(
+                    `Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`,
+                );
+            }
+            const finalNumber = formatSaleInvoiceNumber(fyString, seq);
+            const actionEntry = {
+                action: "invoice_number_assigned",
+                data: { previousInvoiceNumber: si.invoiceNumber, invoiceNumber: finalNumber },
+                updatedBy: actorId ?? 0,
+                updatedAt: now.toISOString(),
+            };
+            const [updated] = await tx
+                .update(saleInvoices)
+                .set({
+                    invoiceNumber: finalNumber,
+                    updatedAt: now,
+                    actionLogs: [...(si.actionLogs ?? []), actionEntry],
+                })
+                .where(eq(saleInvoices.id, id))
+                .returning();
+            return { updated, assigned: true };
+        });
+
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        await this.generateSiPdf(result.updated, items);
+        return result.updated;
+    }
+
     async create(body: CreateSaleInvoiceDto, userId: number) {
         const projectId = body.projectId;
 
@@ -546,7 +630,7 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = await this.generateInvoiceNumber(project.projectName || undefined);
+        const invoiceNumber = await this.generatePendingInvoiceNumber();
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
         const boqBySrNo = new Map<number, { itemDescription: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();

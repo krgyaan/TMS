@@ -1,8 +1,11 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCancelEInvoice, useEInvoiceStatus, useGenerateEInvoice } from "@/hooks/api/useSandbox";
+import { useSaleInvoice } from "@/hooks/api/useSaleInvoices";
+import { formatINR } from "@/hooks/useINRFormatter";
 import type { EInvoiceState } from "@/services/api/sandbox.service";
 import { sandboxService } from "@/services/api/sandbox.service";
 import { Download, Loader2, ReceiptText, XCircle } from "lucide-react";
@@ -25,18 +28,28 @@ const STATUS_META: Record<EInvoiceState, { label: string; variant: "default" | "
 
 export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }: EInvoiceCardProps) {
     const { data, isLoading, error } = useEInvoiceStatus(saleInvoiceId);
+    const { data: invoice } = useSaleInvoice(saleInvoiceId);
     const generateMutation = useGenerateEInvoice(saleInvoiceId);
     const cancelMutation = useCancelEInvoice(saleInvoiceId);
     const [downloading, setDownloading] = useState(false);
+    const [reviewOpen, setReviewOpen] = useState(false);
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
     const isFinalized = invoiceStatus === "draft" || invoiceStatus === "e_invoiced";
+    const isDraft = invoiceStatus === "draft";
+    const invoiceNumber = (invoice as { invoiceNumber?: string | null } | undefined)?.invoiceNumber || "";
+    const isPendingNumber = invoiceNumber.startsWith("SI/PENDING/");
 
     const handleGenerate = async () => {
         try {
             const result = await generateMutation.mutateAsync();
-            toast.success(result.dryRun ? "Dry run built; no Sandbox call was made" : "e-Invoice generated");
+            if (result.dryRun) {
+                toast.info("Dry run built; no Sandbox call was made");
+            } else {
+                setReviewOpen(false);
+                toast.success("e-Invoice generated and final invoice number assigned");
+            }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to generate e-invoice");
         }
@@ -121,11 +134,11 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                     <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                             size="sm"
-                            onClick={handleGenerate}
-                            disabled={!isFinalized || generateMutation.isPending || status === "generated" || status === "cancelled"}
+                            onClick={() => setReviewOpen(true)}
+                            disabled={!isDraft || generateMutation.isPending || status === "generated" || status === "cancelled"}
                         >
                             {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            {status === "failed" ? "Retry e-invoice" : "Generate e-invoice"}
+                            {status === "failed" ? "Retry E-Invoice" : "Generate E-Invoice"}
                         </Button>
 
                         <Button
@@ -153,6 +166,83 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                     <p className="text-xs text-muted-foreground">You do not have permission to manage the e-invoice.</p>
                 )}
             </CardContent>
+
+            <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+                <DialogContent className="sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Review Sale Invoice before generating e-Invoice</DialogTitle>
+                        <DialogDescription>
+                            Confirm the invoice details below. The final VE/T invoice number is assigned and the Sandbox e-Invoice API is called only after you confirm.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-3 text-sm">
+                        <div className="rounded-md border bg-muted/40 p-3">
+                            <p className="text-xs text-muted-foreground">Invoice Number</p>
+                            <p className="font-mono text-sm font-semibold">{invoiceNumber || "—"}</p>
+                            {isPendingNumber && (
+                                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                                    The final VE/T/{`{FY}`}/xxxxx invoice number will be assigned on confirmation.
+                                </p>
+                            )}
+                        </div>
+
+                        <dl className="grid gap-2 sm:grid-cols-2">
+                            <div>
+                                <dt className="text-xs text-muted-foreground">Buyer</dt>
+                                <dd className="font-medium">{(invoice as any)?.billingCustomerName || "—"}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-muted-foreground">Buyer GSTIN</dt>
+                                <dd className="font-mono">{(invoice as any)?.billingGst || "—"}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-muted-foreground">Invoice Date</dt>
+                                <dd>{(invoice as any)?.invoiceDate || "—"}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-muted-foreground">Grand Total</dt>
+                                <dd className="font-semibold">{formatINR(Number((invoice as any)?.grandTotal || 0))}</dd>
+                            </div>
+                        </dl>
+
+                        {(invoice as any)?.items?.length > 0 && (
+                            <div className="max-h-48 overflow-y-auto rounded-md border">
+                                <table className="w-full text-xs">
+                                    <thead className="bg-muted/50">
+                                        <tr>
+                                            <th className="px-2 py-1 text-left">Item</th>
+                                            <th className="px-2 py-1 text-right">Qty</th>
+                                            <th className="px-2 py-1 text-right">Rate</th>
+                                            <th className="px-2 py-1 text-right">GST %</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(invoice as any).items.map((item: any, index: number) => (
+                                            <tr key={item.id ?? index} className="border-t">
+                                                <td className="px-2 py-1">{item.itemDescription || "—"}</td>
+                                                <td className="px-2 py-1 text-right">{item.quantity}</td>
+                                                <td className="px-2 py-1 text-right">{formatINR(Number(item.rate || 0))}</td>
+                                                <td className="px-2 py-1 text-right">{item.gstRate}%</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setReviewOpen(false)} disabled={generateMutation.isPending}>
+                            Cancel
+                        </Button>
+                        <Button type="button" onClick={handleGenerate} disabled={generateMutation.isPending}>
+                            {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Confirm &amp; Generate E-Invoice
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
 }
