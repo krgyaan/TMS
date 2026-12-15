@@ -418,8 +418,25 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                 {(field) => <Input {...field} placeholder="Customer name" />}
                             </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name={`${namePrefix}.${index}.gst`} label="GST Number">
-                                {(field) => <Input {...field} placeholder="27AABCU9603R1ZX" />}
+                            <FieldWrapper
+                                control={form.control}
+                                name={`${namePrefix}.${index}.gst`}
+                                label={
+                                    <>
+                                        GST Number <span className="text-destructive">*</span>
+                                    </>
+                                }
+                            >
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        value={field.value ?? ""}
+                                        placeholder="07AADCV9396C1ZZ"
+                                        className="font-mono"
+                                        maxLength={15}
+                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                    />
+                                )}
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name={`${namePrefix}.${index}.address`} label="Address">

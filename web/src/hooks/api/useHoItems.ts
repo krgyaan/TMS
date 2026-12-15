@@ -6,8 +6,9 @@ import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/maste
 import { projectsMasterKeys } from "@/hooks/api/useProjects";
 import type { PaginatedResult } from "@/types/api.types";
 import type {
-    CreateHoInPayload,
+    CreateHoInBatchPayload,
     CreateHoItemPayload,
+    CreateHoOutBatchPayload,
     HoItemListParams,
     HoItemRow,
     HoWarehouse,
@@ -102,11 +103,25 @@ export const useRecordHoIn = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (payload: CreateHoInPayload) => hoItemsService.recordIn(payload),
-        onSuccess: updated => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
-            toast.success("Stock IN recorded successfully");
+        mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useRecordHoOut = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
             toast.error(handleQueryError(error));

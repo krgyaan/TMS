@@ -40,10 +40,31 @@ export interface CreateHoItemPayload {
 export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;
 
 export interface CreateHoInPayload {
-    hoItemId: number;
+    hoItemId?: number;
+    inventoryItemId?: number;
     qty: number;
     amount: number;
     make?: string | null;
     model?: string | null;
     proof?: string | null;
+}
+
+export interface CreateHoInBatchPayload {
+    items: CreateHoInPayload[];
+}
+
+export interface CreateHoOutPayload {
+    hoItemId: number;
+    qty: number;
+    amount?: number;
+    remark?: string | null;
+}
+
+export interface CreateHoOutBatchPayload {
+    items: CreateHoOutPayload[];
+}
+
+export interface HoBatchMovementResult {
+    count: number;
+    hoItemIds: number[];
 }

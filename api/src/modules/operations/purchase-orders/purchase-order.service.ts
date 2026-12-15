@@ -108,7 +108,8 @@ export class PurchaseOrderService {
                 poId: purchaseOrders.id,
                 poNumber: purchaseOrders.poNumber,
                 description: purchaseOrderProducts.description,
-                hsnSac: purchaseOrderProducts.hsnSac,
+                itemCode: sql<string | null>`COALESCE(${inventoryItems.itemCode}, ${purchaseOrderProducts.itemCode})`,
+                hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${purchaseOrderProducts.hsnSac})`,
                 unit: purchaseOrderProducts.unit,
                 qty: purchaseOrderProducts.qty,
                 rate: purchaseOrderProducts.rate,
@@ -130,6 +131,13 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrderProducts)
             .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+            .leftJoin(
+                inventoryItems,
+                or(
+                    eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                    and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                )
+            )
             .where(and(eq(purchaseOrders.projectId, projectId), eq(purchaseOrders.poApproved, true)))
             .orderBy(desc(purchaseOrders.createdAt), purchaseOrderProducts.id);
 
@@ -516,6 +524,7 @@ export class PurchaseOrderService {
             const total = amount + gstAmount;
             return {
                 description: p.description || "",
+                item_code: (p.itemCode || "").trim(),
                 quantity: qty,
                 unit,
                 rate,

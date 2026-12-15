@@ -31,6 +31,7 @@ export function computePurchaseOrderContentHash(po: any, products: any[], extraC
         remarks: po.remarks,
         products: (products || []).map((p: any) => ({
             description: p.description,
+            itemCode: p.itemCode,
             qty: p.qty,
             unit: p.unit,
             rate: p.rate,

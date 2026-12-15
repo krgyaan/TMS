@@ -27,6 +27,7 @@ import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
 import RequestChangesDialog from "./components/RequestChangesDialog";
 import RejectDialog from "./components/RejectDialog";
+import EInvoiceCard from "./components/EInvoiceCard";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
     oe_request: { label: "OE Request", variant: "outline" },
@@ -88,6 +89,7 @@ const ViewSaleInvoicePage = () => {
         billingCustomerName: "",
         billingAddress: "",
         billingGst: "",
+        billingPin: "",
     });
 
     useEffect(() => {
@@ -96,6 +98,7 @@ const ViewSaleInvoicePage = () => {
             billingCustomerName: si.billingCustomerName || "",
             billingAddress: si.billingAddress || "",
             billingGst: si.billingGst || "",
+            billingPin: si.billingPin || "",
         });
     }, [si]);
 
@@ -292,16 +295,14 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="text-sm">{si.billingGst || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingPin || '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Email</TableCell>
                                     <TableCell className="text-sm">{si.billingEmail || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing MSME</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingMsmeNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing CIN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingCinNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
+                                    <TableCell className="text-sm font-mono" colSpan={3}>{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
@@ -316,8 +317,8 @@ const ViewSaleInvoicePage = () => {
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping PAN</TableCell>
                                     <TableCell className="text-sm font-mono">{si.shippingPanNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground" />
-                                    <TableCell className="text-sm" />
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Shipping PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.shippingPin || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Address</TableCell>
@@ -352,7 +353,7 @@ const ViewSaleInvoicePage = () => {
                     </CardContent>
                 </Card>
                 {/* Dispatch Details */}
-                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchToName || si.dispatchToAddress || si.dispatchVehicleNo || si.dispatchLrNo) && (
+                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchFromGst || si.dispatchVehicleNo || si.dispatchLrNo) && (
                     <Card>
                         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Truck className="h-5 w-5" />Dispatch Details</CardTitle></CardHeader>
                         <CardContent>
@@ -368,17 +369,6 @@ const ViewSaleInvoicePage = () => {
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
                                         <TableCell className="text-sm" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
-                                    </TableRow>
-                                    <SectionHeader title="Dispatch To" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Name</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToName || '—'}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">GST</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToGst || '—'}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchToAddress || '—'}</TableCell>
                                     </TableRow>
                                     <SectionHeader title="Transport" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
@@ -455,6 +445,17 @@ const ViewSaleInvoicePage = () => {
                                             <span>Billing GSTIN</span>
                                             <Input value={billingCorrection.billingGst} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingGst: event.target.value.toUpperCase() }))} />
                                         </label>
+                                        <label className="space-y-1 text-sm">
+                                            <span>Billing PIN code</span>
+                                            <Input
+                                                value={billingCorrection.billingPin}
+                                                inputMode="numeric"
+                                                maxLength={6}
+                                                onChange={(event) =>
+                                                    setBillingCorrection((current) => ({ ...current, billingPin: event.target.value.replace(/\D/g, "").slice(0, 6) }))
+                                                }
+                                            />
+                                        </label>
                                         <label className="space-y-1 text-sm md:col-span-2">
                                             <span>Billing address</span>
                                             <Textarea value={billingCorrection.billingAddress} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingAddress: event.target.value }))} />
@@ -467,6 +468,7 @@ const ViewSaleInvoicePage = () => {
                             )}
                         </CardContent>
                 </Card>
+                <EInvoiceCard saleInvoiceId={siId} invoiceStatus={si.status} canManage={canManagePdf} />
                 {/* Invoice-level GSTs (shown when invoiced+) */}
                 {Number(si.invoiceTaxableAmount) > 0 && (
                     <Card>

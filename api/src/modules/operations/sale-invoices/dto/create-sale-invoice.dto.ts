@@ -10,18 +10,28 @@ export const createSaleInvoiceSchema = z.object({
     billingCustomerName: z.string().min(1, "Billing customer name is required"),
     billingAddress: z.string().min(1, "Billing address is required"),
     billingGst: z.string().optional().default(""),
+    billingPin: z
+        .string()
+        .trim()
+        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
+        .optional()
+        .default(""),
     billingStateName: z.string().optional().default(""),
     billingPlaceOfSupply: z.string().optional().default(""),
     billingContactPerson: z.string().optional().default(""),
     billingPhone: z.string().optional().default(""),
     billingEmail: z.string().optional().default(""),
     billingPanNo: z.string().optional().default(""),
-    billingMsmeNo: z.string().optional().default(""),
-    billingCinNo: z.string().optional().default(""),
     billingAddressId: z.number().optional().nullable().default(null),
     shippingCustomerName: z.string().min(1, "Shipping customer name is required"),
     shippingAddress: z.string().min(1, "Shipping address is required"),
     shippingGst: z.string().optional().default(""),
+    shippingPin: z
+        .string()
+        .trim()
+        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
+        .optional()
+        .default(""),
     shippingStateName: z.string().optional().default(""),
     shippingPlaceOfSupply: z.string().optional().default(""),
     shippingContactPerson: z.string().optional().default(""),
@@ -35,9 +45,6 @@ export const createSaleInvoiceSchema = z.object({
     dispatchFromGst: z.string().optional().default(""),
     dispatchVehicleNo: z.string().optional().default(""),
     dispatchLrNo: z.string().optional().default(""),
-    dispatchToName: z.string().optional().default(""),
-    dispatchToAddress: z.string().optional().default(""),
-    dispatchToGst: z.string().optional().default(""),
     freight: z.number().optional().default(0),
     otherCharges: z.number().optional().default(0),
     roundOff: z.number().optional().default(0),
@@ -54,7 +61,7 @@ export const createSaleInvoiceSchema = z.object({
                 gstRate: z.number().default(18),
                 unit: z.string().optional(),
                 hsnSac: z.string().optional(),
-            }),
+            })
         )
         .min(1, "At least one item is required"),
     remarks: z.string().optional().default(""),

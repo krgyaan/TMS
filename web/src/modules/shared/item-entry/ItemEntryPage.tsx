@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +20,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
 import { ItemEntryModal } from "./components/ItemEntryModal";
 import { HoInModal } from "./components/HoInModal";
+import { HoOutModal } from "./components/HoOutModal";
 import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 const PERMISSION_MODULE = "shared.item-entry";
@@ -81,6 +81,10 @@ const ItemEntryPage = () => {
         item: null,
     });
     const [inModalOpen, setInModalOpen] = useState(false);
+    const [outModalState, setOutModalState] = useState<{ open: boolean; hoItemId: number | null }>({
+        open: false,
+        hoItemId: null,
+    });
 
     const [deleteState, setDeleteState] = useState<{ open: boolean; item: HoItemRow | null }>({
         open: false,
@@ -98,9 +102,8 @@ const ItemEntryPage = () => {
             {
                 label: "Out",
                 icon: <ArrowUpRight className="h-4 w-4" />,
-                onClick: () => {
-                    toast.info("Out module coming soon");
-                },
+                visible: () => canCreate(PERMISSION_MODULE),
+                onClick: row => setOutModalState({ open: true, hoItemId: row.id }),
             },
             {
                 label: "Delete",
@@ -110,7 +113,7 @@ const ItemEntryPage = () => {
                 onClick: row => setDeleteState({ open: true, item: row }),
             },
         ],
-        [canUpdate, canDelete],
+        [canCreate, canUpdate, canDelete],
     );
 
     const columnDefs = useMemo<ColDef<HoItemRow>[]>(
@@ -310,7 +313,7 @@ const ItemEntryPage = () => {
                                 </Button>
                                 <Button
                                     variant="outline"
-                                    onClick={() => toast.info("OUT module coming soon")}
+                                    onClick={() => setOutModalState({ open: true, hoItemId: null })}
                                 >
                                     <ArrowUpRight className="mr-2 h-4 w-4" />
                                     OUT
@@ -407,6 +410,12 @@ const ItemEntryPage = () => {
             <HoInModal
                 open={inModalOpen}
                 onOpenChange={setInModalOpen}
+            />
+
+            <HoOutModal
+                open={outModalState.open}
+                onOpenChange={open => setOutModalState(prev => ({ ...prev, open }))}
+                initialHoItemId={outModalState.hoItemId}
             />
 
             <ConfirmDeleteModal

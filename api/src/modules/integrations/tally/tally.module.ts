@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TallyDisabledError } from "./errors/tally.errors";
 import { TALLY_CONFIG, TALLY_RATE_LIMITER, TALLY_REQUESTER } from "./tally.constants";
-import { RateLimiter } from "./transport/rate-limiter";
+import { RateLimiter } from "../shared/rate-limiter";
 import { createNodeTallyRequester, type TallyRequester } from "./transport/tally-http.transport";
 import { TallyClient } from "./client/tally.client";
 import { TallyMastersService } from "./masters/tally-masters.service";

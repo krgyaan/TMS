@@ -41,7 +41,7 @@ src/modules/integrations/tally/
   masters/tally-masters.service.ts exists/get/list/ensure for group, ledger, cost centre
   masters/name.util.ts            single place for name normalisation/comparison
   transport/tally-http.transport.ts  POST-only HTTPS transport, no redirects, size cap
-  transport/rate-limiter.ts       token bucket + concurrency gate (shared instance)
+  ../shared/rate-limiter.ts       token bucket + concurrency gate (shared by Tally and Sandbox)
   xml/xml-builder.ts              escaping, envelopes, YYYYMMDD dates
   xml/master-xml.builder.ts       GROUP/LEDGER/COSTCENTRE create fragments
   xml/response-parser.ts          hardened parser + normalised results

@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import type { ProjectInventoryItem } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import { ChevronDown } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 interface Props {
     items: ProjectInventoryItem[];
@@ -21,7 +21,13 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
         if (!q) return items;
-        return items.filter((i) => i.description.toLowerCase().includes(q) || (i.poNumber || "").toLowerCase().includes(q));
+        return items.filter(
+            (i) =>
+                i.description.toLowerCase().includes(q) ||
+                (i.itemCode || "").toLowerCase().includes(q) ||
+                (i.hsnSac || "").toLowerCase().includes(q) ||
+                (i.poNumber || "").toLowerCase().includes(q),
+        );
     }, [items, query]);
 
     useEffect(() => {
@@ -44,7 +50,7 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
                     <Input
                         ref={inputRef}
                         autoFocus
-                        placeholder="Search by item or PO number..."
+                        placeholder="Search by item code, HSN, item or PO number..."
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         onKeyDown={(e) => e.stopPropagation()}
@@ -64,10 +70,20 @@ export function InventoryItemCombobox({ items, onSelect, disabled, placeholder =
                             }}
                         >
                             <div className="min-w-0 flex-1">
-                                <span className="block text-sm leading-snug break-words [overflow-wrap:anywhere]">
+                                <span className="block text-sm leading-snug break-words">
                                     {item.description}
                                 </span>
                                 <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                    {item.itemCode && (
+                                        <Badge variant="outline" className="font-mono text-[10px]">
+                                            {item.itemCode}
+                                        </Badge>
+                                    )}
+                                    {item.hsnSac && (
+                                        <Badge variant="outline" className="font-mono text-[10px]">
+                                            HSN: {item.hsnSac}
+                                        </Badge>
+                                    )}
                                     <Badge variant="outline" className="font-mono text-[10px]">
                                         {item.poNumber}
                                     </Badge>
