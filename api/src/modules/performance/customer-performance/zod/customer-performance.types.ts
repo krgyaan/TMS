@@ -24,6 +24,7 @@ export interface CustomerTenderRow {
     member: string | null;
     team: string | null;
     itemName: string;
+    itemHeadingName: string | null;
     status: number;
     statusName: string | null;
     rfqSentOn: Date | null;

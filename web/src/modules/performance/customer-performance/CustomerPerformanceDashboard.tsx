@@ -45,15 +45,15 @@ const AC_DC_OPTIONS: { id: string; name: string }[] = [
 ];
 
 const CUSTOMER_TABS = [
-    { key: "assigned", label: "Tenders Assigned", description: "All tenders assigned to this customer." },
-    { key: "approved", label: "Tenders Approved", description: "Tenders that reached a result stage." },
-    { key: "missed", label: "Tenders Missed", description: "Tenders that were missed for submission." },
+    { key: "assigned", label: "Assigned", description: "All tenders assigned to this customer." },
+    { key: "approved", label: "Approved", description: "Tenders that reached a result stage." },
+    { key: "missed", label: "Missed", description: "Tenders that were missed for submission." },
     { key: "did_not_bid", label: "Did Not Bid", description: "Tenders that were not bid for submission." },
-    { key: "bid", label: "Tenders Bid", description: "Tenders where a bid has been submitted." },
-    { key: "results_awaited", label: "Tender Results Awaited", description: "Tenders awaiting final results." },
-    { key: "disqualified", label: "Tenders Disqualified", description: "Tenders that were disqualified." },
-    { key: "won", label: "Tenders Won", description: "Tenders that were won." },
-    { key: "lost", label: "Tenders Lost", description: "Tenders that were lost." },
+    { key: "bid", label: "Bid", description: "Tenders where a bid has been submitted." },
+    { key: "results_awaited", label: "Results Awaited", description: "Tenders awaiting final results." },
+    { key: "disqualified", label: "Disqualified", description: "Tenders that were disqualified." },
+    { key: "won", label: "Won", description: "Tenders that were won." },
+    { key: "lost", label: "Lost", description: "Tenders that were lost." },
 ] as const;
 
 const DEFAULT_CUSTOMER_TAB = "assigned";

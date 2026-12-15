@@ -12,9 +12,7 @@ import { bidSubmissions } from "@/db/schemas/tendering/bid-submissions.schema";
 import { rfqs } from "@/db/schemas/tendering/rfqs.schema";
 import { tenderCostingSheets } from "@/db/schemas/tendering/tender-costing-sheets.schema";
 import { tenderCostingDetails } from "@/db/schemas/tendering/tender-costing-details.schema";
-import { organizations } from "@/db/schemas/master/organizations.schema";
-import { items } from "@/db/schemas/master/items.schema";
-import { itemHeadings } from "@/db/schemas/master/item-headings.schema";
+import { items } from "@/db/schemas/master/items.schema";import { itemHeadings } from "@/db/schemas/master/item-headings.schema";
 import { statuses } from "@/db/schemas/master/statuses.schema";
 import { teams } from "@/db/schemas/master/teams.schema";
 import { users } from "@/db/schemas/auth/users.schema";
@@ -29,7 +27,6 @@ import type {
     MetricEntry,
     SummaryItem,
     TenderListItem,
-    TenderRow,
 } from "./zod/customer-performance.types";
 
 // ─── Status buckets ───────────────────────────────────────────────────────────
@@ -77,12 +74,13 @@ export class CustomerPerformanceService {
         this.logger.info("Fetching customer performance", { query });
 
         try {
-            const [tenderRows, tenderListResult] = await Promise.all([this.getTenders(query), this.getTenderList(query)]);
-            const summary = this.calculateSummary(tenderRows);
-            const metrics = this.getMetrics(tenderRows);
+            const tenderListResult = await this.getTenderList(query);
+            const rows = tenderListResult.rows;
+            const summary = this.calculateSummary(rows);
+            const metrics = this.getMetrics(rows);
 
             this.logger.info("Customer performance computed", {
-                rowCount: tenderRows.length,
+                rowCount: rows.length,
                 tenderListCount: tenderListResult.tenderList.length,
             });
 
@@ -99,48 +97,9 @@ export class CustomerPerformanceService {
 
     // ─── Query ────────────────────────────────────────────────────────────────
 
-    private async getTenders(filters: CustomerPerformanceQuery): Promise<TenderRow[]> {
-        const conditions = [eq(tenderInfos.deleteStatus, 0)];
-
-        if (filters.org) {
-            conditions.push(eq(tenderInfos.organization, filters.org));
-        }
-        if (filters.teamCategory) {
-            conditions.push(eq(teams.name, filters.teamCategory));
-        }
-        if (filters.itemHeading) {
-            conditions.push(eq(itemHeadings.id, filters.itemHeading));
-        }
-        if (filters.fromDate && filters.toDate) {
-            const { from, to } = dateRange(filters.fromDate, filters.toDate);
-            conditions.push(between(tenderInfos.createdAt, from, to));
-        }
-
-        return this.db
-            .select({
-                id: bidSubmissions.id,
-                tenderId: bidSubmissions.tenderId,
-                team: tenderInfos.team,
-                item: tenderInfos.item,
-                tenderName: tenderInfos.tenderName,
-                gstValues: tenderInfos.gstValues,
-                bidStatus: bidSubmissions.status,
-                tenderStatus: tenderInfos.status,
-                orgId: organizations.id,
-                orgName: organizations.name,
-                itemHeadingName: itemHeadings.name,
-                avgGrossMargin: this.avgGrossMarginSubquery(),
-            })
-            .from(bidSubmissions)
-            .innerJoin(tenderInfos, eq(tenderInfos.id, bidSubmissions.tenderId))
-            .leftJoin(organizations, eq(organizations.id, tenderInfos.organization))
-            .innerJoin(items, eq(items.id, tenderInfos.item))
-            .leftJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .leftJoin(teams, eq(teams.id, tenderInfos.team))
-            .where(and(...conditions));
-    }
-
-    private async getTenderList(filters: CustomerPerformanceQuery): Promise<{ tenderList: TenderListItem[]; avgGrossMargin: number | null }> {
+    private async getTenderList(
+        filters: CustomerPerformanceQuery
+    ): Promise<{ rows: CustomerTenderRow[]; tenderList: TenderListItem[]; avgGrossMargin: number | null }> {
         const conditions = [eq(tenderInfos.deleteStatus, 0)];
 
         if (filters.org) {
@@ -170,6 +129,7 @@ export class CustomerPerformanceService {
                 member: users.name,
                 team: teams.name,
                 itemName: items.name,
+                itemHeadingName: itemHeadings.name,
                 status: tenderInfos.status,
                 statusName: statuses.name,
                 rfqSentOn: sql<Date | null>`MIN(${rfqs.createdAt})`,
@@ -183,14 +143,13 @@ export class CustomerPerformanceService {
             .from(tenderInfos)
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
             .leftJoin(teams, eq(teams.id, tenderInfos.team))
-            .leftJoin(organizations, eq(organizations.id, tenderInfos.organization))
             .leftJoin(items, eq(items.id, tenderInfos.item))
             .leftJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
             .leftJoin(rfqs, eq(rfqs.tenderId, tenderInfos.id))
             .leftJoin(bidSubmissions, eq(bidSubmissions.tenderId, tenderInfos.id))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .where(and(...conditions))
-            .groupBy(tenderInfos.id, users.name, teams.name, items.name, statuses.name, bidSubmissions.status)
+            .groupBy(tenderInfos.id, users.name, teams.name, items.name, itemHeadings.name, statuses.name, bidSubmissions.status)
             .orderBy(tenderInfos.dueDate)
             .execute();
 
@@ -237,16 +196,16 @@ export class CustomerPerformanceService {
             };
         });
 
-        return { tenderList, avgGrossMargin };
+        return { rows: rawRows, tenderList, avgGrossMargin };
     }
 
     // ─── Summary ──────────────────────────────────────────────────────────────
     //
-    // Mirrors Laravel's calculateSummary exactly:
-    //   - tenders_assigned = all rows (every bid_submission counts)
+    // Operates on the same tender_infos-scoped rows as the tab table:
+    //   - tenders_assigned = all rows
     //   - tenders_approved = status in [17, 24, 25, 26, 27, 28]
 
-    private calculateSummary(tenders: TenderRow[]): CustomerSummary {
+    private calculateSummary(tenders: CustomerTenderRow[]): CustomerSummary {
         const summary: CustomerSummary = {
             tenders_assigned: this.empty(),
             tenders_approved: this.empty(),
@@ -259,7 +218,7 @@ export class CustomerPerformanceService {
         };
 
         for (const tender of tenders) {
-            const s = Number(tender.tenderStatus);
+            const s = Number(tender.status);
 
             // Every row is assigned
             this.add(summary.tenders_assigned, tender);
@@ -283,7 +242,7 @@ export class CustomerPerformanceService {
     // by_region / by_state are omitted — locations table is not joined in this
     // module (Laravel had the same gap). Add a locations join if needed later.
 
-    private getMetrics(tenders: TenderRow[]): CustomerMetrics {
+    private getMetrics(tenders: CustomerTenderRow[]): CustomerMetrics {
         const by_item: Record<string, MetricEntry> = {};
         let total_count = 0;
         let total_value = 0;
@@ -365,7 +324,7 @@ export class CustomerPerformanceService {
         return { count: 0, value: 0, tender: [] };
     }
 
-    private add(item: SummaryItem, row: Pick<TenderRow, "tenderName" | "gstValues">): void {
+    private add(item: SummaryItem, row: Pick<CustomerTenderRow, "tenderName" | "gstValues">): void {
         item.count++;
         item.value += parseFloat(row.gstValues || "0");
         item.tender.push(row.tenderName);
