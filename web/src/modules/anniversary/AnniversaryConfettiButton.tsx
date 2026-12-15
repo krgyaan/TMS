@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CreateTypes as ConfettiInstance } from "canvas-confetti";
 import { PartyPopper } from "lucide-react";
 
@@ -11,19 +11,47 @@ import {
 import { cn } from "@/lib/utils";
 
 import { ANNIVERSARY_CONFIG } from "./config";
+import "./anniversary.css";
 
 const BURST_DURATION_MS = 3000;
 
-const GOLD_COLORS = ["#FFD700", "#FFC300", "#F4B400", "#FFE066", "#FFF3B0"];
-const FESTIVE_COLORS = [
-    "#F43F5E",
-    "#FB923C",
+// Deeper golds and saturated festive colours stay visible on light surfaces.
+const LIGHT_CONFETTI_COLORS = [
+    "#B45309",
+    "#D97706",
+    "#CA8A04",
+    "#EA580C",
+    "#E11D48",
+    "#2563EB",
+    "#059669",
+    "#7C3AED",
+];
+
+// Brighter golds and vivid festive colours pop on dark surfaces.
+const DARK_CONFETTI_COLORS = [
+    "#FFD700",
+    "#FFE066",
+    "#FBBF24",
+    "#FFC300",
+    "#FB7185",
     "#38BDF8",
     "#34D399",
     "#A78BFA",
+    "#FB923C",
     "#F472B6",
 ];
-const CONFETTI_COLORS = [...GOLD_COLORS, ...FESTIVE_COLORS];
+
+function getConfettiColors(): string[] {
+    const root = document.documentElement;
+    const hasThemeClass =
+        root.classList.contains("dark") || root.classList.contains("light");
+    const isDark =
+        root.classList.contains("dark") ||
+        (!hasThemeClass &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+    return isDark ? DARK_CONFETTI_COLORS : LIGHT_CONFETTI_COLORS;
+}
 
 type AnniversaryConfettiButtonProps = {
     className?: string;
@@ -31,7 +59,8 @@ type AnniversaryConfettiButtonProps = {
 
 /**
  * Floating celebration button. Lazily loads canvas-confetti on first click and
- * runs a finite ~3s two-sided burst sequence, then stops and clears the canvas.
+ * runs a finite ~3s two-sided burst sequence with a matching message overlay,
+ * then stops, clears the canvas and removes the message.
  */
 export function AnniversaryConfettiButton({
     className,
@@ -41,12 +70,16 @@ export function AnniversaryConfettiButton({
     const animationFrameRef = useRef<number | null>(null);
     const clickTokenRef = useRef(0);
 
+    const [isCelebrating, setIsCelebrating] = useState(false);
+    const [burstKey, setBurstKey] = useState(0);
+
     const stopAnimation = useCallback(() => {
         if (animationFrameRef.current !== null) {
             cancelAnimationFrame(animationFrameRef.current);
             animationFrameRef.current = null;
         }
         confettiRef.current?.reset();
+        setIsCelebrating(false);
     }, []);
 
     useEffect(() => {
@@ -78,6 +111,9 @@ export function AnniversaryConfettiButton({
             animationFrameRef.current = null;
         }
 
+        setBurstKey((key) => key + 1);
+        setIsCelebrating(true);
+
         let fire = confettiRef.current;
         if (!fire) {
             try {
@@ -91,12 +127,16 @@ export function AnniversaryConfettiButton({
                 });
                 confettiRef.current = fire;
             } catch {
+                if (clickToken === clickTokenRef.current) {
+                    setIsCelebrating(false);
+                }
                 return;
             }
         }
 
         fire.reset();
 
+        const colors = getConfettiColors();
         const startedAt = performance.now();
 
         const tick = (now: number) => {
@@ -107,6 +147,7 @@ export function AnniversaryConfettiButton({
             if (now - startedAt >= BURST_DURATION_MS || prefersReducedMotion) {
                 animationFrameRef.current = null;
                 fire.reset();
+                setIsCelebrating(false);
                 return;
             }
 
@@ -116,7 +157,7 @@ export function AnniversaryConfettiButton({
                 spread: 55,
                 startVelocity: 55,
                 origin: { x: 0, y: 0.72 },
-                colors: CONFETTI_COLORS,
+                colors,
                 scalar: 0.95,
                 ticks: 160,
                 disableForReducedMotion: true,
@@ -127,7 +168,7 @@ export function AnniversaryConfettiButton({
                 spread: 55,
                 startVelocity: 55,
                 origin: { x: 1, y: 0.72 },
-                colors: CONFETTI_COLORS,
+                colors,
                 scalar: 0.95,
                 ticks: 160,
                 disableForReducedMotion: true,
@@ -146,6 +187,23 @@ export function AnniversaryConfettiButton({
                 aria-hidden="true"
                 className="pointer-events-none fixed inset-0 z-40 size-full"
             />
+            {isCelebrating && (
+                <div
+                    key={burstKey}
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="anniversary-message pointer-events-none fixed inset-0 z-40 flex items-center justify-center px-4"
+                >
+                    <p className="anniversary-message-text text-center font-black">
+                        {ANNIVERSARY_CONFIG.messageLines.map((line, index) => (
+                            <span key={index} className="block">
+                                {line}
+                            </span>
+                        ))}
+                    </p>
+                </div>
+            )}
             <Tooltip>
                 <TooltipTrigger asChild>
                     <Button

@@ -4,6 +4,8 @@ export type AnniversaryConfig = {
     garland: boolean;
     confettiButton: boolean;
     tooltip: string;
+    /** Message shown while the confetti is firing, one entry per line. */
+    messageLines: readonly string[];
     timezone: string;
     /** ISO-8601 instant when the celebration starts. */
     start: string;
@@ -24,6 +26,7 @@ export const ANNIVERSARY_CONFIG: AnniversaryConfig = {
     garland: true,
     confettiButton: true,
     tooltip: "Celebrate our Anniversary!",
+    messageLines: ["Happy 15th Birthday,", "Volks Energie!"],
     timezone: "Asia/Kolkata",
     start: "2026-12-16T00:00:00+05:30",
     end: "2026-12-17T00:00:00+05:30",
