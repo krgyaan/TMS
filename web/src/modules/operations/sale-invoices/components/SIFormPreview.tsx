@@ -119,7 +119,12 @@ export function SIFormPreview({
                                 return (
                                     <TableRow key={idx}>
                                         <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
-                                        <TableCell>{item.itemDescription}</TableCell>
+                                        <TableCell>
+                                            {item.itemDescription}
+                                            {item.itemCode && (
+                                                <span className="block text-xs font-mono text-muted-foreground">({item.itemCode})</span>
+                                            )}
+                                        </TableCell>
                                         <TableCell className="text-right">{qty}</TableCell>
                                         <TableCell className="text-right">{rate.toFixed(2)}</TableCell>
                                         <TableCell className="text-right">{item.gstRate}%</TableCell>

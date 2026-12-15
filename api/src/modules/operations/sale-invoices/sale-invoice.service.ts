@@ -84,6 +84,7 @@ export interface SaleInvoicePdfSourceItem {
     lineItemSrNo?: number | null;
     purchaseOrderProductId?: number | null;
     itemDescription: string | null;
+    itemCode?: string | null;
     quantity: string | number | null;
     rate: string | number | null;
     gstRate: string | number | null;
@@ -121,6 +122,7 @@ export const buildSaleInvoicePdfItems = (
     return {
         sr_no: item.srNo ?? index + 1,
         description: item.itemDescription || "",
+        item_code: item.itemCode || "",
         hsn_sac: item.hsnSac || "",
         quantity,
         rate,
@@ -149,8 +151,9 @@ export const buildSaleInvoicePdfItems = (
  */
 export const aggregateSaleInvoiceItemsByBoq = (
     items: Array<SaleInvoicePdfSourceItem & { lineItemSrNo: number | null; purchaseOrderProductId: number | null }>,
-    boqBySrNo: Map<number, { itemDescription: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
+    boqBySrNo: Map<number, { itemDescription: string | null; itemCode?: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
     poDescriptionById: Map<number, string | null>,
+    poItemCodeById: Map<number, string | null> = new Map(),
 ): AggregatedSaleInvoicePdfItem[] => {
     const grouped = new Map<number, AggregatedSaleInvoicePdfItem>();
     const order: number[] = [];
@@ -160,12 +163,14 @@ export const aggregateSaleInvoiceItemsByBoq = (
         const srNo = item.lineItemSrNo ?? item.srNo ?? null;
         const boq = srNo != null ? boqBySrNo.get(srNo) : undefined;
         const poDescription = (item.purchaseOrderProductId != null ? poDescriptionById.get(item.purchaseOrderProductId) : null) || item.itemDescription || "";
+        const poItemCode = item.purchaseOrderProductId != null ? poItemCodeById.get(item.purchaseOrderProductId) ?? null : null;
 
         if (!boq || srNo == null) {
             const grossAmount = Number(item.amount ?? Number(item.quantity ?? 0) * Number(item.rate ?? 0));
             singleRows.push({
                 ...item,
                 purchaseOrderProductId: item.purchaseOrderProductId ?? null,
+                itemCode: poItemCode || item.itemCode || null,
                 boqItemName: "",
                 poDescriptions: poDescription ? [poDescription] : [],
                 amount: grossAmount,
@@ -197,6 +202,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 lineItemSrNo: srNo,
                 purchaseOrderProductId: null,
                 itemDescription: boq.itemDescription ?? item.itemDescription,
+                itemCode: boq.itemCode || poItemCode || item.itemCode || null,
                 quantity,
                 rate,
                 gstRate,
@@ -1011,6 +1017,7 @@ export class SaleInvoiceService {
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
+                    itemCode: woBillingBoq.itemCode,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -1024,13 +1031,14 @@ export class SaleInvoiceService {
             .filter((id): id is number => id != null);
         const poProducts = linkedProductIds.length > 0
             ? await this.db
-                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description })
+                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description, itemCode: purchaseOrderProducts.itemCode })
                 .from(purchaseOrderProducts)
                 .where(inArray(purchaseOrderProducts.id, linkedProductIds))
             : [];
         const poDescriptionById = new Map(poProducts.map((row) => [row.id, row.description]));
+        const poItemCodeById = new Map(poProducts.map((row) => [row.id, row.itemCode]));
         const isInterstate = buyerStateCode !== "07";
-        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
+        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById, poItemCodeById);
         const rows = buildSaleInvoicePdfItems(groupedItems, isInterstate).map((row, index) => ({
             ...row,
             boq_item_name: groupedItems[index]?.boqItemName || "",

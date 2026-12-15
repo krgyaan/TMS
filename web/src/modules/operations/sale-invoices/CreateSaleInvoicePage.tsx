@@ -443,6 +443,7 @@ export default function CreateSaleInvoicePage() {
         append({
             lineItemSrNo: srNo,
             itemDescription: boq?.itemDescription ?? item.description,
+            itemCode: boq?.itemCode ?? item.itemCode ?? undefined,
             qty: item.remainingQty,
             rate: boq ? Number(boq.rate || 0) : item.rate,
             gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
@@ -1176,9 +1177,6 @@ export default function CreateSaleInvoicePage() {
                                             <FieldWrapper control={form.control} name="billingStateName" label="State Name">
                                                 {(field) => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="billingPlaceOfSupply" label="Place of Supply">
-                                                {(field) => <Input {...field} placeholder="Place of supply" />}
-                                            </FieldWrapper>
                                             <div className="space-y-2">
                                                 <label className="text-sm font-medium">Contact Person</label>
                                                 <div className="flex gap-2">
@@ -1373,39 +1371,39 @@ export default function CreateSaleInvoicePage() {
                                     </div>
                                 </div>
 
-                                <div className="border rounded-lg border-dashed p-4 space-y-4">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-lg font-semibold flex items-center gap-2">
-                                            <Truck className="h-5 w-5" />
-                                            Transporter
-                                        </h3>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setIsTransporterDialogOpen(true)}>
-                                            <Plus className="mr-2 h-4 w-4" />
-                                            Add New
-                                        </Button>
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                                        <AsyncSelectField
-                                            control={form.control}
-                                            name="transporterId"
-                                            label="Select transporter"
-                                            options={transporterOptions}
-                                            placeholder="Choose a transporter..."
-                                            onSearch={setTransporterQuery}
-                                            isLoading={isTransporterLoading}
-                                            valueType="string"
-                                        />
-                                        <FieldWrapper control={form.control} name="transportVia" label="Transport Via">
-                                            {(field) => <Input {...field} placeholder="Road, rail, air, etc." />}
-                                        </FieldWrapper>
-                                        <p className="text-sm text-muted-foreground md:col-span-2">
-                                            Transporter details are stored with the invoice at creation time. Vehicle and LR numbers can
-                                            still be edited below.
-                                        </p>
-                                    </div>
-                                </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="border rounded-lg border-dashed p-4 space-y-4">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="text-lg font-semibold flex items-center gap-2">
+                                                <Truck className="h-5 w-5" />
+                                                Transporter
+                                            </h3>
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setIsTransporterDialogOpen(true)}>
+                                                <Plus className="mr-2 h-4 w-4" />
+                                                Add New
+                                            </Button>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                                            <AsyncSelectField
+                                                control={form.control}
+                                                name="transporterId"
+                                                label="Select transporter"
+                                                options={transporterOptions}
+                                                placeholder="Choose a transporter..."
+                                                onSearch={setTransporterQuery}
+                                                isLoading={isTransporterLoading}
+                                                valueType="string"
+                                            />
+                                            <FieldWrapper control={form.control} name="transportVia" label="Transport Via">
+                                                {(field) => <Input {...field} placeholder="Road, rail, air, etc." />}
+                                            </FieldWrapper>
+                                            <p className="text-sm text-muted-foreground md:col-span-2">
+                                                Transporter details are stored with the invoice at creation time. Vehicle and LR numbers can
+                                                still be edited below.
+                                            </p>
+                                        </div>
+                                    </div>
                                     <div className="border rounded-lg border-dashed p-4">
                                         <h3 className="text-lg font-semibold flex items-center gap-2 mb-1">
                                             <Truck className="h-5 w-5" />

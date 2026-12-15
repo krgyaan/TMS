@@ -108,6 +108,7 @@ export class PurchaseOrderService {
                 poId: purchaseOrders.id,
                 poNumber: purchaseOrders.poNumber,
                 description: purchaseOrderProducts.description,
+                itemCode: purchaseOrderProducts.itemCode,
                 hsnSac: purchaseOrderProducts.hsnSac,
                 unit: purchaseOrderProducts.unit,
                 qty: purchaseOrderProducts.qty,
@@ -516,6 +517,7 @@ export class PurchaseOrderService {
             const total = amount + gstAmount;
             return {
                 description: p.description || "",
+                item_code: (p.itemCode || "").trim(),
                 quantity: qty,
                 unit,
                 rate,

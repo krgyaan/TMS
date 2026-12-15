@@ -4,6 +4,7 @@ const saleInvoiceItemSchema = z.object({
     lineItemSrNo: z.number().int(),
     purchaseOrderProductId: z.number().int().positive(),
     itemDescription: z.string().min(1, "Description is required"),
+    itemCode: z.string().max(80).nullable().optional(),
     qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),
     rate: z.number().nullable().refine((v) => v !== null && v >= 0, "Rate is required"),
     gstRate: z.coerce.number().default(18),

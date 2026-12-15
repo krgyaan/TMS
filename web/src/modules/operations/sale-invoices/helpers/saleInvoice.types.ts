@@ -58,6 +58,7 @@ export interface ProjectInventoryItem {
     poId: number;
     poNumber: string;
     description: string;
+    itemCode: string | null;
     hsnSac: string | null;
     unit: string;
     qty: number;
@@ -151,6 +152,7 @@ export interface WoBoqItem {
     woDetailId: number;
     srNo: number;
     itemDescription: string;
+    itemCode?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;
@@ -161,6 +163,7 @@ export interface WoBoqItem {
 
 export interface WoBillingData {
     woDetailId: number;
+    woBasicDetailId?: number;
     billingBoq: WoBoqItem[];
     buybackBoq: WoBoqItem[];
     billingAddresses: WoBillingAddress[];
