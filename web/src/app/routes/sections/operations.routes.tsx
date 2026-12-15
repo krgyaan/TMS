@@ -74,7 +74,7 @@ export default function OperationsRoutes() {
             <Route path="item-master/:id" element={<RouteWrapper permission={{ module: "operations.item-master", action: "read" }}><Operations_ItemMaster_Detail team="operations" /></RouteWrapper>} />
             <Route path="item" element={<Navigate to="/operations/item-master" replace />} />
             <Route path="work-order/details/basic" element={<RouteWrapper><Basic_Details /></RouteWrapper>} />
-            <Route path="work-order/details/basic/create" element={<RouteWrapper adminOnly><Basic_Details_Create /></RouteWrapper>} />
+            <Route path="work-order/details/basic/create" element={<RouteWrapper><Basic_Details_Create /></RouteWrapper>} />
             <Route path="work-order/details/basic/:id/edit" element={<RouteWrapper><Basic_Details_Edit /></RouteWrapper>} />
             <Route path="work-order/details/basic/:id" element={<RouteWrapper><Basic_Details_Show /></RouteWrapper>} />
             <Route path="work-order/details/full/create/:woBasicDetailId" element={<RouteWrapper><Wo_Details_Create /></RouteWrapper>} />
