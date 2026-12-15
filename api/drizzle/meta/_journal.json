@@ -974,6 +974,13 @@
       "when": 1816400000000,
       "tag": "0212_sale_invoice_approval_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1816500000000,
+      "tag": "0213_sale_invoice_status_flow",
+      "breakpoints": true
     }
   ]
 }

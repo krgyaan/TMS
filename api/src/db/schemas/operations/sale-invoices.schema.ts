@@ -95,7 +95,9 @@ export const saleInvoices = pgTable("sale_invoices", {
     holdReleasedAmount: numeric("hold_released_amount", { precision: 20, scale: 2 }),
     holdReleasedAt: timestamp("hold_released_at", { withTimezone: true }),
 
-    status: varchar("status", { length: 50 }).default("oe_request"),
+    // Status flow: tl_pending -> accounts_pending -> draft -> e_invoiced
+    // (plus changes_requested, rejected, credit_note, payment_received, completed).
+    status: varchar("status", { length: 50 }).default("tl_pending"),
 
     // Stage 1 TL approval: 0 = Pending, 1 = Approved, 2 = Rejected, 3 = Edit Requested
     tlStatus: smallint("tl_status").notNull().default(0),

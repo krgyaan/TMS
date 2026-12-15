@@ -309,22 +309,22 @@ describe("sale invoice PDF data helpers", () => {
         expect(html).toContain("<b>Test BOQ item</b>");
         expect(html).toContain("Test PO description");
         expect(html).toContain(">Qty<");
-        expect(html).toContain(">Discount<");
+        expect(html).toContain(">Per<");
         expect(html).toContain(">GST<");
         expect(html).toContain("HSN/SAC");
         expect(html).toContain("1234");
         if (isInterstate) {
-            expect(html).toContain("IGST@18%");
+            expect(html).toContain("IGST<br>@18%");
         } else {
-            expect(html).toContain("CGST@9%");
-            expect(html).toContain("SGST@9%");
+            expect(html).toContain("CGST<br>@9%");
+            expect(html).toContain("SGST<br>@9%");
         }
         expect(html).toContain("Priya Manager");
         expect(html).toContain("Road");
         expect(html).toContain("Bengaluru");
         expect(html).toContain("Buyer Contact");
         expect(html).toContain("Consignee Contact");
-        expect(html).toContain('colspan="11"');
+        expect(html).toContain('colspan="9"');
         expect(html).toMatch(/<pre[^>]*>Buyer line one\nBuyer line two<\/pre>/);
         expect(html).toMatch(/<pre[^>]*>Consignee line one\nConsignee line two<\/pre>/);
         expect(html).toMatch(/<pre[^>]*>Dispatch line one\nDispatch line two<\/pre>/);
@@ -341,13 +341,17 @@ describe("sale invoice PDF data helpers", () => {
         const queryResults: unknown[][] = [
             [{ projectName: "Test Project", projectCode: "TP-1", poNo: "PO-123", poDate: "2026-10-20" }],
             [{ srNo: 7, itemDescription: "WO BOQ item", quantity: "10", rate: "100.00", gstRate: "18.00" }],
-            [{ id: 88, description: "Live PO product description" }],
+            [{ id: 88, description: "Live PO product description", itemCode: null, hsnSac: null, masterHsnSac: null }],
         ];
         const db = {
             select: () => ({
-                from: () => ({
-                    where: () => Promise.resolve(queryResults.shift() ?? []),
-                }),
+                from: () => {
+                    const run = () => Promise.resolve(queryResults.shift() ?? []);
+                    return {
+                        where: run,
+                        leftJoin: () => ({ where: run }),
+                    };
+                },
             }),
         };
         const generator = { grandTotalInWords: (value: number) => value.toString() };

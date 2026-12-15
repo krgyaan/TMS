@@ -63,12 +63,6 @@ export class SaleInvoiceController {
         return this.service.getAll(user);
     }
 
-    @Post(":id/create-draft")
-    @HttpCode(HttpStatus.OK)
-    createDraft(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.createDraft(id, user.id);
-    }
-
     @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
     submitTlApproval(
@@ -91,26 +85,6 @@ export class SaleInvoiceController {
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.setAccountsApproval(id, body, user);
-    }
-
-    @Post(":id/request-changes")
-    @HttpCode(HttpStatus.OK)
-    requestChanges(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
-        @CurrentUser() user: ValidatedUser,
-    ) {
-        return this.service.requestChanges(id, body.remark ?? "", user.id);
-    }
-
-    @Post(":id/reject")
-    @HttpCode(HttpStatus.OK)
-    reject(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
-        @CurrentUser() user: ValidatedUser,
-    ) {
-        return this.service.reject(id, body.remark ?? "", user.id);
     }
 
     @Patch(":id/status")

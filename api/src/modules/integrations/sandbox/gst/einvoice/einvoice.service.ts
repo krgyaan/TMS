@@ -105,8 +105,10 @@ export class EInvoiceService {
 
         const invoice = await this.loadInvoice(saleInvoiceId);
 
-        if (invoice.status !== "invoiced") {
-            throw new BadRequestException(`e-Invoice can only be generated after the sale invoice is finalized (current status: ${invoice.status})`);
+        if (invoice.status !== "draft" && invoice.status !== "e_invoiced") {
+            throw new BadRequestException(
+                `e-Invoice can only be generated after Accounts approval (current status: ${invoice.status})`
+            );
         }
 
         const existing = await this.findRecord(saleInvoiceId);
@@ -161,6 +163,7 @@ export class EInvoiceService {
                     signedQr: signedQr ?? null,
                     transactionId: response.transactionId,
                 });
+                await this.markSaleInvoiceEInvoiced(saleInvoiceId);
 
                 this.logger.info("Sandbox e-Invoice generated", { saleInvoiceId, irn, transactionId: response.transactionId });
 
@@ -181,6 +184,7 @@ export class EInvoiceService {
                         signedQr: recovered.signedQr,
                         transactionId: response.transactionId,
                     });
+                    await this.markSaleInvoiceEInvoiced(saleInvoiceId);
 
                     return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, updated) };
                 }
@@ -492,6 +496,13 @@ export class EInvoiceService {
             .returning();
 
         return updated;
+    }
+
+    private async markSaleInvoiceEInvoiced(saleInvoiceId: number): Promise<void> {
+        await this.db
+            .update(saleInvoices)
+            .set({ status: "e_invoiced", updatedAt: new Date() })
+            .where(and(eq(saleInvoices.id, saleInvoiceId), eq(saleInvoices.status, "draft")));
     }
 
     private async markFailed(id: number, error: unknown): Promise<void> {

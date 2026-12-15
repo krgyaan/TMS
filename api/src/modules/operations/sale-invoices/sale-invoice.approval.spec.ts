@@ -54,7 +54,7 @@ const baseInvoice = {
     invoiceNumber: "VE/T/2627/001",
     raisedBy: 88,
     team: 1,
-    status: "draft",
+    status: "tl_pending",
     tlStatus: 0,
     tlComment: null,
     tlFeedback: null,
@@ -71,12 +71,20 @@ describe("SaleInvoiceService.submitTlApproval", () => {
         await expect(service.submitTlApproval(50, { tlStatus: 1 }, makeUser({ id: 88 }))).rejects.toBeInstanceOf(ForbiddenException);
     });
 
-    it("approves and keeps the invoice in draft pending Accounts", async () => {
+    it("approves and moves the invoice to accounts_pending", async () => {
         const { service, updates } = buildService([[baseInvoice], [{ primaryTeamId: 1, team: 1, roleId: 4 }]], baseInvoice);
 
         await service.submitTlApproval(50, { tlStatus: 1, tlComment: "Verified" }, makeUser());
 
-        expect(updates[0].payload).toMatchObject({ tlStatus: 1, status: "draft", tlComment: "Verified" });
+        expect(updates[0].payload).toMatchObject({ tlStatus: 1, status: "accounts_pending", tlComment: "Verified" });
+    });
+
+    it("moves to rejected on reject", async () => {
+        const { service, updates } = buildService([[baseInvoice], [{ primaryTeamId: 1, team: 1, roleId: 4 }]], baseInvoice);
+
+        await service.submitTlApproval(50, { tlStatus: 2, tlComment: "Wrong rate" }, makeUser());
+
+        expect(updates[0].payload).toMatchObject({ tlStatus: 2, status: "rejected" });
     });
 
     it("requires a remark when rejecting", async () => {
@@ -103,17 +111,17 @@ describe("SaleInvoiceService.setAccountsApproval", () => {
         );
     });
 
-    it("approves a TL-approved draft and marks it invoiced", async () => {
-        const tlApproved = { ...baseInvoice, tlStatus: 1 };
+    it("approves an accounts_pending invoice and moves it to draft", async () => {
+        const tlApproved = { ...baseInvoice, status: "accounts_pending", tlStatus: 1 };
         const { service, updates } = buildService([[tlApproved], []], tlApproved);
 
         await service.setAccountsApproval(50, { approve: true, remark: "Approved" }, makeUser({ role: "Admin", roleId: 2 }));
 
-        expect(updates[0].payload).toMatchObject({ status: "invoiced", approvedBy: 10, accountsApprovalRemark: "Approved" });
+        expect(updates[0].payload).toMatchObject({ status: "draft", approvedBy: 10, accountsApprovalRemark: "Approved" });
     });
 
     it("requires a remark when Accounts rejects", async () => {
-        const tlApproved = { ...baseInvoice, tlStatus: 1 };
+        const tlApproved = { ...baseInvoice, status: "accounts_pending", tlStatus: 1 };
         const { service } = buildService([[tlApproved]], tlApproved);
 
         await expect(
@@ -122,11 +130,68 @@ describe("SaleInvoiceService.setAccountsApproval", () => {
     });
 
     it("marks the invoice rejected on Accounts rejection", async () => {
-        const tlApproved = { ...baseInvoice, tlStatus: 1 };
+        const tlApproved = { ...baseInvoice, status: "accounts_pending", tlStatus: 1 };
         const { service, updates } = buildService([[tlApproved]], tlApproved);
 
         await service.setAccountsApproval(50, { approve: false, remark: "Wrong GST" }, makeUser({ role: "Admin", roleId: 2 }));
 
         expect(updates[0].payload).toMatchObject({ status: "rejected", accountsApprovalRemark: "Wrong GST" });
+    });
+});
+
+describe("SaleInvoiceService edit-request resubmission", () => {
+    it("sends a changes_requested invoice back to tl_pending on any save", async () => {
+        const changesRequested = {
+            ...baseInvoice,
+            status: "changes_requested",
+            tlStatus: 3,
+            tlComment: "Fix billing address",
+            tlFeedback: { action: "edit", generalRemark: "Fix billing address" },
+            accountsApprovalRemark: null,
+            actionLogs: [],
+        };
+        const { service, updates } = buildService([[changesRequested]], changesRequested);
+
+        await service.update(50, { billingPin: "560001" }, 10);
+
+        expect(updates[0].payload).toMatchObject({
+            status: "tl_pending",
+            tlStatus: 0,
+            tlComment: null,
+            tlFeedback: null,
+            accountsApprovalRemark: null,
+        });
+        expect(updates[0].payload.actionLogs).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ action: "status_changed_to_tl_pending" }),
+            ])
+        );
+    });
+
+    it("returns a changes_requested invoice to tl_pending when billing details are corrected", async () => {
+        const changesRequested = {
+            ...baseInvoice,
+            status: "changes_requested",
+            tlStatus: 3,
+            tlComment: "Fix GST",
+            tlFeedback: { action: "edit", generalRemark: "Fix GST" },
+            actionLogs: [],
+        };
+        const { service, updates } = buildService([[changesRequested], []], changesRequested);
+        (service as any).generateSiPdf = jest.fn().mockResolvedValue({ generated: true, version: "v1" });
+
+        await service.updateBillingDetails(
+            50,
+            { billingCustomerName: "Buyer", billingAddress: "Addr", billingGst: "29ABCDE1234F1Z5", billingPin: "" },
+            10
+        );
+
+        expect(updates[0].payload).toMatchObject({
+            status: "tl_pending",
+            tlStatus: 0,
+            tlComment: null,
+            tlFeedback: null,
+            accountsApprovalRemark: null,
+        });
     });
 });

@@ -698,7 +698,7 @@ export class SaleInvoiceService {
                     freight: freight.toString(),
                     otherCharges: otherCharges.toString(),
                     roundOff: roundOff.toString(),
-                    status: "oe_request",
+                    status: "tl_pending",
                     raisedBy: userId,
                     team: teamId,
                     remarks: body.remarks || null,
@@ -793,40 +793,6 @@ export class SaleInvoiceService {
         return row;
     }
 
-    async createDraft(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "oe_request" && si.status !== "changes_requested") {
-            throw new BadRequestException(`Cannot create draft from "${si.status}" status`);
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_draft",
-            data: { draftCreatedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "draft",
-                changesRemark: null,
-                tlStatus: 0,
-                tlComment: null,
-                tlFeedback: null,
-                accountsApprovalRemark: null,
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Draft created for Sale Invoice #${id} by user ${userId}`);
-        return this.getById(id);
-    }
-
     async submitTlApproval(id: number, body: SubmitTlApprovalDto, user?: ValidatedUser) {
         if (!user) {
             throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
@@ -835,7 +801,7 @@ export class SaleInvoiceService {
         const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
         if (!si) throw new NotFoundException("Sale invoice not found");
 
-        const tlEditable = si.status === "draft" || si.status === "changes_requested" || (si.status === "rejected" && si.tlStatus === 2);
+        const tlEditable = si.status === "tl_pending" || si.status === "changes_requested" || (si.status === "rejected" && si.tlStatus === 2);
         if (!tlEditable) {
             throw new BadRequestException(`Cannot change TL approval for a sale invoice in "${si.status}" status.`);
         }
@@ -913,7 +879,7 @@ export class SaleInvoiceService {
             actedAt: now.toISOString(),
         };
 
-        const nextStatus = tlStatus === 1 ? "draft" : tlStatus === 3 ? "changes_requested" : "rejected";
+        const nextStatus = tlStatus === 1 ? "accounts_pending" : tlStatus === 3 ? "changes_requested" : "rejected";
         const actionEntry = {
             action: tlStatus === 1 ? "tl_approved" : tlStatus === 3 ? "tl_edit_requested" : "tl_rejected",
             data: { tlStatus, tlComment: comment },
@@ -950,8 +916,10 @@ export class SaleInvoiceService {
         if (si.tlStatus !== 1) {
             throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve this sale invoice.");
         }
-        if (si.status !== "draft") {
-            throw new BadRequestException(`Sale invoice must be in draft status for Accounts approval (current status: ${si.status}).`);
+        if (si.status !== "accounts_pending") {
+            throw new BadRequestException(
+                `Sale invoice must be pending Accounts approval (current status: ${si.status}).`
+            );
         }
 
         const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
@@ -986,7 +954,7 @@ export class SaleInvoiceService {
 
         const now = new Date();
         const actionEntry = {
-            action: "status_changed_to_invoiced",
+            action: "status_changed_to_draft",
             data: { approvedBy: user.id, remark: remark || null },
             updatedBy: user.id,
             updatedAt: now.toISOString(),
@@ -995,7 +963,7 @@ export class SaleInvoiceService {
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
-                status: "invoiced",
+                status: "draft",
                 approvedBy: user.id,
                 approvedAt: now,
                 accountsApprovalRemark: remark || null,
@@ -1041,79 +1009,13 @@ export class SaleInvoiceService {
         }
     }
 
-    async requestChanges(id: number, remark: string, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "draft") {
-            throw new BadRequestException(`Cannot request changes on invoice in "${si.status}" status. Only drafts can be sent back.`);
-        }
-        if (!remark || !remark.trim()) {
-            throw new BadRequestException("A change request remark is required");
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_changes_requested",
-            data: { requestedBy: userId, remark: remark.trim() },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "changes_requested",
-                changesRemark: remark.trim(),
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Changes requested for Sale Invoice #${id} by user ${userId}`);
-        return updated;
-    }
-
-    async reject(id: number, remark: string, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "oe_request") {
-            throw new BadRequestException(`Cannot reject invoice in "${si.status}" status. Only raised requests can be rejected.`);
-        }
-        if (!remark || !remark.trim()) {
-            throw new BadRequestException("A rejection remark is required");
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_rejected",
-            data: { rejectedBy: userId, remark: remark.trim() },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "rejected",
-                changesRemark: remark.trim(),
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Sale Invoice #${id} rejected by user ${userId}`);
-        return updated;
-    }
-
     private async getInvoicedQtyForProduct(productId: number, excludeInvoiceId?: number): Promise<number> {
         const [row] = await this.db
             .select({
                 qty: sql<string>`
                     COALESCE(SUM(
                         CASE
-                            WHEN ${saleInvoices.status} IN ('oe_request', 'draft', 'changes_requested', 'approved', 'invoiced', 'payment_received', 'completed') THEN ${saleInvoiceItems.quantity}::numeric
+                            WHEN ${saleInvoices.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed') THEN ${saleInvoiceItems.quantity}::numeric
                             WHEN ${saleInvoices.status} = 'credit_note' THEN -${saleInvoiceItems.quantity}::numeric
                             ELSE 0
                         END
@@ -1505,12 +1407,13 @@ export class SaleInvoiceService {
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
         const validTransitions: Record<string, string[]> = {
-            invoiced: ["credit_note", "payment_received"],
+            draft: ["e_invoiced"],
+            e_invoiced: ["credit_note", "payment_received"],
             credit_note: ["payment_received"],
             payment_received: ["completed"],
         };
 
-        const currentStatus = existing.status ?? "oe_request";
+        const currentStatus = existing.status ?? "tl_pending";
         if (body.status !== currentStatus) {
             if (!validTransitions[currentStatus]?.includes(body.status)) {
                 throw new BadRequestException(
@@ -1545,12 +1448,17 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
-        const currentStatus = existing.status ?? "oe_request";
+        const currentStatus = existing.status ?? "tl_pending";
         let newStatus = currentStatus;
+
+        if (currentStatus === "changes_requested" && (!body.status || body.status === "changes_requested")) {
+            // Any save on an edit-requested invoice sends it back to TL review.
+            newStatus = "tl_pending";
+        }
 
         if (body.status && body.status !== currentStatus) {
             const validTransitions: Record<string, string[]> = {
-                invoiced: ["credit_note", "payment_received"],
+                e_invoiced: ["credit_note", "payment_received"],
                 credit_note: ["payment_received"],
                 payment_received: ["completed"],
             };
@@ -1567,6 +1475,14 @@ export class SaleInvoiceService {
         };
 
         if (body.status) updateData.status = body.status;
+
+        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+            updateData.status = "tl_pending";
+            updateData.tlStatus = 0;
+            updateData.tlComment = null;
+            updateData.tlFeedback = null;
+            updateData.accountsApprovalRemark = null;
+        }
 
         if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
         if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
@@ -1640,7 +1556,14 @@ export class SaleInvoiceService {
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
             action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
-            data: body,
+            data:
+                newStatus === "tl_pending" && currentStatus === "changes_requested"
+                    ? {
+                          ...body,
+                          previousTlComment: existing.tlComment,
+                          previousTlFeedback: existing.tlFeedback,
+                      }
+                    : body,
             updatedBy: userId,
             updatedAt: new Date().toISOString(),
         };
@@ -1663,16 +1586,29 @@ export class SaleInvoiceService {
     ) {
         const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
-        if (!["oe_request", "draft", "changes_requested"].includes(existing.status ?? "oe_request")) {
+        if (!["tl_pending", "accounts_pending", "changes_requested"].includes(existing.status ?? "tl_pending")) {
             throw new BadRequestException("Billing details can only be corrected before invoice approval");
         }
 
+        const resubmitting = existing.status === "changes_requested";
         const actionEntry = {
             action: "billing_details_corrected",
             data: body,
             updatedBy: userId,
             updatedAt: new Date().toISOString(),
         };
+        const resubmitEntry = resubmitting
+            ? {
+                  action: "status_changed_to_tl_pending",
+                  data: {
+                      reason: "billing_details_corrected",
+                      previousTlComment: existing.tlComment,
+                      previousTlFeedback: existing.tlFeedback,
+                  },
+                  updatedBy: userId,
+                  updatedAt: new Date().toISOString(),
+              }
+            : null;
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
@@ -1680,8 +1616,17 @@ export class SaleInvoiceService {
                 billingAddress: body.billingAddress,
                 billingGst: body.billingGst,
                 billingPin: body.billingPin || null,
+                ...(resubmitting
+                    ? {
+                          status: "tl_pending",
+                          tlStatus: 0,
+                          tlComment: null,
+                          tlFeedback: null,
+                          accountsApprovalRemark: null,
+                      }
+                    : {}),
                 updatedAt: new Date(),
-                actionLogs: [...(existing.actionLogs ?? []), actionEntry],
+                actionLogs: [...(existing.actionLogs ?? []), ...(resubmitEntry ? [resubmitEntry] : []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
