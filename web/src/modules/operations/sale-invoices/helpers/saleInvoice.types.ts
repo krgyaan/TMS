@@ -102,6 +102,12 @@ export interface SaleInvoiceRow {
     transporterId?: number | null;
     transporterDetails?: { name?: string; phone?: string; gstNo?: string; address?: string } | null;
     status: string;
+    tlStatus?: number;
+    tlComment?: string | null;
+    accountsApprovalRemark?: string | null;
+    approvedBy?: number | null;
+    approvedAt?: string | null;
+    canTlApprove?: boolean;
     raisedBy: string;
     createdAt: string;
     remarks?: string;
@@ -123,6 +129,10 @@ export interface SaleInvoiceListRow {
     totalGst: string;
     grandTotal: string;
     status: string;
+    tlStatus?: number;
+    tlComment?: string | null;
+    accountsApprovalRemark?: string | null;
+    canTlApprove?: boolean;
     invoiceDocPaths?: string[];
     projectName: string;
     raisedByName: string;

@@ -48,6 +48,7 @@ const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations
 const Operations_ViewVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/pages/ViewVendorWorkOrderPage"));
 const Operations_OrderTlApprovalPage = lazy(() => import("@/modules/operations/order-view/OrderTlApprovalPage"));
 const Operations_OrderApprovalsFeedPage = lazy(() => import("@/modules/operations/order-view/OrderApprovalsFeedPage"));
+const Operations_SaleInvoiceApprovalPage = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceApprovalPage"));
 const Operations_EditVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/EditVendorWorkOrderPage"));
 const Operations_VendorWorkOrderTabs = lazy(() => import("@/modules/operations/vendor-work-orders/VendorWorkOrderTabsPage"));
 const Operations_VendorWoPdfVersions = lazy(() => import("@/modules/operations/vendor-work-orders/VendorWoPdfVersionsPage"));
@@ -115,6 +116,7 @@ export default function OperationsRoutes() {
             <Route path="vendor-work-orders/:woId" element={<RouteWrapper><Operations_ViewVendorWoPage /></RouteWrapper>} />
             <Route path="approvals" element={<RouteWrapper><Operations_OrderApprovalsFeedPage /></RouteWrapper>} />
             <Route path=":type/:id/approval" element={<RouteWrapper><Operations_OrderTlApprovalPage /></RouteWrapper>} />
+            <Route path="si/:id/approval" element={<RouteWrapper><Operations_SaleInvoiceApprovalPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/vendor-work-order/create" element={<RouteWrapper><Operations_RaiseVendorWoFormPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/vendor-work-order/:woId" element={<RouteWrapper><Operations_ViewVendorWoPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/vendor-work-order/:woId/edit" element={<RouteWrapper><Operations_EditVendorWoPage /></RouteWrapper>} />

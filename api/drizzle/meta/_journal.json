@@ -967,6 +967,13 @@
       "when": 1816300000000,
       "tag": "0211_drop_sale_invoice_unused_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1816400000000,
+      "tag": "0212_sale_invoice_approval_flow",
+      "breakpoints": true
     }
   ]
 }

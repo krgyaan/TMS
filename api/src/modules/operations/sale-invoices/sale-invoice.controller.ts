@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
@@ -11,6 +11,9 @@ import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { createSaleInvoiceSchema, type CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
 import { isValidGstin, SaleInvoiceService } from "./sale-invoice.service";
+import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
+
+const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
 
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
@@ -56,8 +59,8 @@ export class SaleInvoiceController {
     }
 
     @Get()
-    getAll() {
-        return this.service.getAll();
+    getAll(@CurrentUser() user: ValidatedUser) {
+        return this.service.getAll(user);
     }
 
     @Post(":id/create-draft")
@@ -66,10 +69,28 @@ export class SaleInvoiceController {
         return this.service.createDraft(id, user.id);
     }
 
-    @Post(":id/approve")
+    @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
-    approve(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.approve(id, user.id);
+    submitTlApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: SubmitTlApprovalDto,
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.service.submitTlApproval(id, body, user);
+    }
+
+    @Put(":id/approval")
+    @HttpCode(HttpStatus.OK)
+    @RequireAnyPermission(
+        { module: SALE_INVOICE_MODULES[0], action: "approve" },
+        { module: SALE_INVOICE_MODULES[1], action: "approve" },
+    )
+    decideAccountsApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: { approve: boolean; remark?: string },
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.service.setAccountsApproval(id, body, user);
     }
 
     @Post(":id/request-changes")
@@ -90,12 +111,6 @@ export class SaleInvoiceController {
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.reject(id, body.remark ?? "", user.id);
-    }
-
-    @Post(":id/finalize")
-    @HttpCode(HttpStatus.OK)
-    finalize(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.finalize(id, user.id);
     }
 
     @Patch(":id/status")
@@ -175,7 +190,7 @@ export class SaleInvoiceController {
     }
 
     @Get(":id")
-    getById(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getById(id);
+    getById(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getById(id, user);
     }
 }

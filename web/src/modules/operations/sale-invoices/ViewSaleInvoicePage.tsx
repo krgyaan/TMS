@@ -7,25 +7,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-    useApproveSaleInvoice,
+    useAccountsApproval,
     useCreateSaleInvoiceDraft,
     useDeleteSaleInvoicePdfVersion,
-    useFinalizeSaleInvoice,
     useRetrySaleInvoicePdf,
     useSaleInvoice,
     useSaleInvoicePdfVersions,
+    useSubmitTlApproval,
     useUpdateSaleInvoiceBillingDetails,
 } from "@/hooks/api/useSaleInvoices";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { useAuth } from "@/contexts/AuthContext";
+import { paths } from "@/app/routes/paths";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, PencilLine, RefreshCw, Trash2, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, PencilLine, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
-import RequestChangesDialog from "./components/RequestChangesDialog";
+import InvoiceApprovalDialog, { type InvoiceApprovalSubmission } from "./components/InvoiceApprovalDialog";
 import RejectDialog from "./components/RejectDialog";
 import EInvoiceCard from "./components/EInvoiceCard";
 
@@ -73,17 +74,19 @@ const ViewSaleInvoicePage = () => {
     const { user, hasPermission } = useAuth();
     const canManagePdf =
         hasPermission("ops.sale-invoices", "update") || hasPermission("accounts.sale-invoices", "update");
+    const canAccountsApprove =
+        hasPermission("accounts.sale-invoices", "approve") || hasPermission("ops.sale-invoices", "approve");
     const canRetryPdf = user?.id === 13;
 
     const { data: si, isLoading, isError, error } = useSaleInvoice(siId);
     const { data: pdfVersions, isLoading: isPdfVersionsLoading } = useSaleInvoicePdfVersions(siId);
-    const approveMutation = useApproveSaleInvoice();
-    const finalizeMutation = useFinalizeSaleInvoice();
+    const tlApprovalMutation = useSubmitTlApproval();
+    const accountsApprovalMutation = useAccountsApproval();
     const createDraftMutation = useCreateSaleInvoiceDraft();
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
     const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
-    const [isRequestChangesOpen, setIsRequestChangesOpen] = useState(false);
+    const [approvalDialog, setApprovalDialog] = useState<"tl" | "accounts" | null>(null);
     const [isRejectOpen, setIsRejectOpen] = useState(false);
     const [billingCorrection, setBillingCorrection] = useState({
         billingCustomerName: "",
@@ -115,23 +118,28 @@ const ViewSaleInvoicePage = () => {
         }
     };
 
-    const handleApprove = async () => {
-        if (!window.confirm(`Approve draft for invoice ${si?.invoiceNumber}?`)) return;
+    const handleApprovalSubmit = async (data: InvoiceApprovalSubmission) => {
         try {
-            await approveMutation.mutateAsync(siId);
-            toast.success("Draft approved");
+            if (data.stage === "tl") {
+                await tlApprovalMutation.mutateAsync({
+                    id: siId,
+                    tlStatus: data.tlStatus,
+                    tlComment: data.tlComment,
+                });
+                toast.success(
+                    data.tlStatus === 1 ? "TL approval recorded" : data.tlStatus === 3 ? "Edit requested" : "Sale invoice rejected",
+                );
+            } else {
+                await accountsApprovalMutation.mutateAsync({
+                    id: siId,
+                    approve: data.approve,
+                    remark: data.remark,
+                });
+                toast.success(data.approve ? "Sale invoice approved" : "Sale invoice rejected");
+            }
+            setApprovalDialog(null);
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to approve draft");
-        }
-    };
-
-    const handleFinalize = async () => {
-        if (!window.confirm(`Finalize invoice ${si?.invoiceNumber} and mark as Invoiced?`)) return;
-        try {
-            await finalizeMutation.mutateAsync(siId);
-            toast.success("Invoice finalized");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to finalize invoice");
+            toast.error(err instanceof Error ? err.message : "Failed to submit approval");
         }
     };
 
@@ -254,23 +262,25 @@ const ViewSaleInvoicePage = () => {
                             {createDraftMutation.isPending ? "Correcting..." : "Correct Draft"}
                         </Button>
                     )}
-                    {isAccountsSection && si.status === "approved" && (
-                        <Button size="sm" onClick={handleFinalize} disabled={finalizeMutation.isPending}>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => navigate(paths.operations.saleInvoiceApproval(siId))}
+                                >
+                                    <ShieldCheck className="mr-2 h-4 w-4" />
+                                    Approval Page
+                                </Button>
+                    {isAccountsSection && canAccountsApprove && si.status === "draft" && Number(si.tlStatus ?? 0) === 1 && (
+                        <Button size="sm" onClick={() => setApprovalDialog("accounts")} disabled={accountsApprovalMutation.isPending}>
                             <CheckCircle2 className="mr-2 h-4 w-4" />
-                            {finalizeMutation.isPending ? "Finalizing..." : "Finalize"}
+                            Accounts Approval
                         </Button>
                     )}
-                    {!isAccountsSection && si.status === "draft" && (
-                        <>
-                            <Button size="sm" onClick={handleApprove} disabled={approveMutation.isPending}>
-                                <CheckCircle2 className="mr-2 h-4 w-4" />
-                                {approveMutation.isPending ? "Approving..." : "Approve Draft"}
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => setIsRequestChangesOpen(true)}>
-                                <PencilLine className="mr-2 h-4 w-4" />
-                                Request Changes
-                            </Button>
-                        </>
+                    {!isAccountsSection && si.status === "draft" && Number(si.tlStatus ?? 0) === 0 && si.canTlApprove === true && (
+                        <Button size="sm" onClick={() => setApprovalDialog("tl")} disabled={tlApprovalMutation.isPending}>
+                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                            TL Approval
+                        </Button>
                     )}
                 </div>
             </CardHeader>
@@ -287,6 +297,28 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="text-sm w-1/4">{si.invoiceDate ? formatDate(si.invoiceDate) : '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground w-1/4">Status</TableCell>
                                     <TableCell className="w-1/4"><Badge variant={statusCfg.variant}>{statusCfg.label}</Badge></TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">TL Approval</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {Number(si.tlStatus ?? 0) === 1
+                                            ? "Approved"
+                                            : Number(si.tlStatus ?? 0) === 2
+                                              ? "Rejected"
+                                              : Number(si.tlStatus ?? 0) === 3
+                                                ? "Edit Requested"
+                                                : "Pending"}
+                                        {si.tlComment ? ` — ${si.tlComment}` : ""}
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Accounts Approval</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {si.approvedAt
+                                            ? `${si.approvedByName || "Approved"}${si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}`
+                                            : "Pending"}
+                                        {si.accountsApprovalRemark ? ` — ${si.accountsApprovalRemark}` : ""}
+                                    </TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Customer</TableCell>
@@ -741,10 +773,15 @@ const ViewSaleInvoicePage = () => {
                     </Card>
                 )}
             </CardContent>
-            <RequestChangesDialog
-                row={si ? { id: si.id, invoiceNumber: si.invoiceNumber, billingCustomerName: si.billingCustomerName } : null}
-                open={isRequestChangesOpen}
-                onClose={() => setIsRequestChangesOpen(false)}
+            <InvoiceApprovalDialog
+                open={approvalDialog !== null}
+                onOpenChange={(open) => {
+                    if (!open) setApprovalDialog(null);
+                }}
+                stage={approvalDialog ?? "tl"}
+                invoiceNumber={si?.invoiceNumber || `SI #${siId}`}
+                onSubmit={(data) => void handleApprovalSubmit(data)}
+                isLoading={tlApprovalMutation.isPending || accountsApprovalMutation.isPending}
             />
             <RejectDialog
                 row={si ? { id: si.id, invoiceNumber: si.invoiceNumber, billingCustomerName: si.billingCustomerName } : null}
