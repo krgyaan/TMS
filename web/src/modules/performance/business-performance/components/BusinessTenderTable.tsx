@@ -85,9 +85,9 @@ export default function BusinessTenderTable({ params, tab, title, description, d
                 headerName: "Status",
                 sortable: true,
                 filter: true,
-                width: 150,
+                width: 180,
                 cellRenderer: (p: CustomCellRendererProps<BusinessTenderListItem>) => (
-                    <Badge variant="secondary" className="h-5 px-2 font-normal">
+                    <Badge variant="secondary" className="h-5 px-2 font-normal" title={String(p.value ?? "")}>
                         {p.value}
                     </Badge>
                 ),
