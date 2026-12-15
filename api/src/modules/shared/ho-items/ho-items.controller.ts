@@ -4,7 +4,7 @@ import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { HoItemsService } from "./ho-items.service";
-import { CreateHoInMovementSchema, CreateHoItemSchema, HoItemListQuerySchema, UpdateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
+import { CreateHoInBatchSchema, CreateHoItemSchema, CreateHoOutBatchSchema, HoItemListQuerySchema, UpdateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
 
 export const HO_ITEMS_PERMISSION_MODULE = "shared.item-entry";
 
@@ -46,8 +46,16 @@ export class HoItemsController {
     @CanCreate(HO_ITEMS_PERMISSION_MODULE)
     @HttpCode(HttpStatus.CREATED)
     recordIn(@Body() body: unknown, @CurrentUser("id") userId?: number) {
-        const dto = parseHoSchema(CreateHoInMovementSchema, body);
-        return this.hoItemsService.recordInMovement(dto, userId ?? null);
+        const dto = parseHoSchema(CreateHoInBatchSchema, body);
+        return this.hoItemsService.recordInBatch(dto, userId ?? null);
+    }
+
+    @Post("out")
+    @CanCreate(HO_ITEMS_PERMISSION_MODULE)
+    @HttpCode(HttpStatus.CREATED)
+    recordOut(@Body() body: unknown, @CurrentUser("id") userId?: number) {
+        const dto = parseHoSchema(CreateHoOutBatchSchema, body);
+        return this.hoItemsService.recordOutBatch(dto, userId ?? null);
     }
 
     @Post()
