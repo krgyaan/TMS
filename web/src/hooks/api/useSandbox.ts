@@ -45,6 +45,7 @@ export const useCancelEInvoice = (saleInvoiceId: number) => {
             sandboxService.cancelEInvoice(saleInvoiceId, reasonCode, remark),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: sandboxKey.einvoice(saleInvoiceId) });
+            queryClient.invalidateQueries({ queryKey: ["sale-invoices"] });
         },
     });
 };

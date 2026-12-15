@@ -42,13 +42,15 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
     const isPendingNumber = invoiceNumber.startsWith("SI/PENDING/");
 
     const handleGenerate = async () => {
+        const wasGenerated = status === "generated";
+
         try {
             const result = await generateMutation.mutateAsync();
             if (result.dryRun) {
                 toast.info("Dry run built; no Sandbox call was made");
             } else {
                 setReviewOpen(false);
-                toast.success("e-Invoice generated and final invoice number assigned");
+                toast.success(wasGenerated ? "Sale invoice PDF refreshed with IRN, Ack and QR" : "e-Invoice generated and final invoice number assigned");
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to generate e-invoice");
@@ -140,6 +142,13 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                             {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                             {status === "failed" ? "Retry E-Invoice" : "Generate E-Invoice"}
                         </Button>
+
+                        {status === "generated" && (
+                            <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generateMutation.isPending}>
+                                {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                Reprint SI PDF with QR
+                            </Button>
+                        )}
 
                         <Button
                             size="sm"

@@ -345,10 +345,16 @@ describe("sale invoice PDF data helpers", () => {
         const db = {
             select: () => ({
                 from: () => {
-                    const run = () => Promise.resolve(queryResults.shift() ?? []);
+                    const where = () => {
+                        const run = () => Promise.resolve(queryResults.shift() ?? []);
+                        return {
+                            then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => run().then(resolve, reject),
+                            limit: run,
+                        };
+                    };
                     return {
-                        where: run,
-                        leftJoin: () => ({ where: run }),
+                        where,
+                        leftJoin: () => ({ where }),
                     };
                 },
             }),

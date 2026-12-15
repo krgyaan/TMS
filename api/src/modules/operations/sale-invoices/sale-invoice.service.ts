@@ -13,6 +13,8 @@ import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-inv
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
+import { sandboxEInvoices } from "@/db/schemas/integrations/sandbox.schema";
+import { generateEInvoiceQrBase64 } from "./einvoice-pdf.util";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -1311,13 +1313,43 @@ export class SaleInvoiceService {
         const grandTotal = Number(si.grandTotal ?? totalTaxableValue + totalTax + freight + otherCharges + roundOff);
         const transporter = (si.transporterDetails ?? {}) as { name?: string; gstNo?: string; phone?: string };
         const dispatchStateCode = getGstStateCode(si.dispatchFromGst);
+
+        const [einvoice] = await this.db
+            .select()
+            .from(sandboxEInvoices)
+            .where(and(eq(sandboxEInvoices.saleInvoiceId, si.id), eq(sandboxEInvoices.status, "generated")))
+            .limit(1);
+
+        let irn = "";
+        let ackNumber = "";
+        let ackDate = "";
+        let qrCodeBase64 = "";
+
+        if (einvoice?.irn) {
+            if (!einvoice.signedQr) {
+                throw new Error(`Generated e-invoice for sale invoice #${si.id} is missing its signed QR code`);
+            }
+
+            try {
+                qrCodeBase64 = await generateEInvoiceQrBase64(einvoice.signedQr);
+            } catch (error) {
+                throw new Error(
+                    `Failed to generate QR code for sale invoice #${si.id}: ${error instanceof Error ? error.message : String(error)}`,
+                );
+            }
+
+            irn = einvoice.irn;
+            ackNumber = einvoice.ackNo ?? "";
+            ackDate = einvoice.ackDate ?? "";
+        }
+
         const data = {
             invoice_number: si.invoiceNumber || "",
             invoice_date: si.invoiceDate || "",
-            irn: "",
-            ack_number: "",
-            ack_date: "",
-            qr_code_base64: "",
+            irn,
+            ack_number: ackNumber,
+            ack_date: ackDate,
+            qr_code_base64: qrCodeBase64,
             seller_name: "Volks Energie Pvt. Ltd.",
             seller_address_line1: "",
             seller_address_line2: "",
@@ -1856,6 +1888,15 @@ export class SaleInvoiceService {
             this.logger.error(`PDF generation failed after correcting SI ${id}: ${message}`);
             return { ...updated, pdfGeneration: { status: "failed", message } };
         }
+    }
+
+    async regeneratePdfWithEInvoice(id: number): Promise<{ generated: boolean; version?: string }> {
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+
+        return this.generateSiPdf(si, items);
     }
 
     async retryPdfGeneration(id: number) {

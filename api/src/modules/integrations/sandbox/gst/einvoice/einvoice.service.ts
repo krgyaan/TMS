@@ -118,6 +118,7 @@ export class EInvoiceService {
         const existing = await this.findRecord(saleInvoiceId);
 
         if (existing?.status === "generated") {
+            await this.regenerateSaleInvoicePdf(saleInvoiceId, "existing-generated");
             return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, existing) };
         }
 
@@ -174,6 +175,7 @@ export class EInvoiceService {
                     transactionId: response.transactionId,
                 });
                 await this.markSaleInvoiceEInvoiced(saleInvoiceId);
+                await this.regenerateSaleInvoicePdf(saleInvoiceId, "generate");
                 this.vendorDispatch
                     ?.sendCopy("si", saleInvoiceId, userId)
                     .catch(err => this.logger.warn(`Sale Invoice customer copy dispatch failed for SI #${saleInvoiceId}: ${err}`));
@@ -198,6 +200,7 @@ export class EInvoiceService {
                         transactionId: response.transactionId,
                     });
                     await this.markSaleInvoiceEInvoiced(saleInvoiceId);
+                    await this.regenerateSaleInvoicePdf(saleInvoiceId, "duplicate-recovery");
                     this.vendorDispatch
                         ?.sendCopy("si", saleInvoiceId, userId)
                         .catch(err => this.logger.warn(`Sale Invoice customer copy dispatch failed for SI #${saleInvoiceId}: ${err}`));
@@ -258,6 +261,8 @@ export class EInvoiceService {
             .set({ status: "cancelled", cancelledAt: new Date(), updatedAt: new Date(), providerTransactionId: response.transactionId })
             .where(eq(sandboxEInvoices.id, row.id))
             .returning();
+
+        await this.regenerateSaleInvoicePdf(saleInvoiceId, "cancel");
 
         return this.toView(saleInvoiceId, updated);
     }
@@ -519,6 +524,18 @@ export class EInvoiceService {
             .update(saleInvoices)
             .set({ status: "e_invoiced", updatedAt: new Date() })
             .where(and(eq(saleInvoices.id, saleInvoiceId), eq(saleInvoices.status, "draft")));
+    }
+
+    private async regenerateSaleInvoicePdf(saleInvoiceId: number, context: string): Promise<void> {
+        try {
+            await this.saleInvoices.regeneratePdfWithEInvoice(saleInvoiceId);
+        } catch (error) {
+            this.logger.warn("Failed to regenerate Sale Invoice PDF with e-invoice details", {
+                saleInvoiceId,
+                context,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
     }
 
     private async markFailed(id: number, error: unknown): Promise<void> {
