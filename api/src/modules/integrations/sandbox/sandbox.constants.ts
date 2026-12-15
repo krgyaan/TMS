@@ -1,0 +1,5 @@
+export const SANDBOX_CONFIG = Symbol("SANDBOX_CONFIG");
+export const SANDBOX_REQUESTER = Symbol("SANDBOX_REQUESTER");
+export const SANDBOX_RATE_LIMITER = Symbol("SANDBOX_RATE_LIMITER");
+
+export const SANDBOX_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;

@@ -8,18 +8,18 @@ export interface CreateSaleInvoiceDTO {
     billingCustomerName: string;
     billingAddress: string;
     billingGst?: string;
+    billingPin?: string;
     billingStateName?: string;
     billingPlaceOfSupply?: string;
     billingContactPerson?: string;
     billingPhone?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     billingAddressId?: number | null;
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
+    shippingPin?: string;
     shippingStateName?: string;
     shippingPlaceOfSupply?: string;
     shippingContactPerson?: string;
@@ -33,9 +33,6 @@ export interface CreateSaleInvoiceDTO {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
     freight?: number;
     otherCharges?: number;
     roundOff?: number;
@@ -61,6 +58,7 @@ export interface ProjectInventoryItem {
     poId: number;
     poNumber: string;
     description: string;
+    itemCode: string | null;
     hsnSac: string | null;
     unit: string;
     qty: number;
@@ -91,8 +89,6 @@ export interface SaleInvoiceRow {
     billingGst?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
@@ -115,9 +111,6 @@ export interface SaleInvoiceRow {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
 }
 
 export interface SaleInvoiceListRow {
@@ -159,6 +152,7 @@ export interface WoBoqItem {
     woDetailId: number;
     srNo: number;
     itemDescription: string;
+    itemCode?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;
@@ -169,6 +163,7 @@ export interface WoBoqItem {
 
 export interface WoBillingData {
     woDetailId: number;
+    woBasicDetailId?: number;
     billingBoq: WoBoqItem[];
     buybackBoq: WoBoqItem[];
     billingAddresses: WoBillingAddress[];

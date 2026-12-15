@@ -1,5 +1,5 @@
 import { Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,10 +12,12 @@ import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddress
 import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-invoices.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import { formatSaleInvoiceNumber, SALE_INVOICE_NUMBER_PREFIX } from "./sale-invoice-number.util";
 
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
@@ -83,6 +85,7 @@ export interface SaleInvoicePdfSourceItem {
     lineItemSrNo?: number | null;
     purchaseOrderProductId?: number | null;
     itemDescription: string | null;
+    itemCode?: string | null;
     quantity: string | number | null;
     rate: string | number | null;
     gstRate: string | number | null;
@@ -120,6 +123,7 @@ export const buildSaleInvoicePdfItems = (
     return {
         sr_no: item.srNo ?? index + 1,
         description: item.itemDescription || "",
+        item_code: item.itemCode || "",
         hsn_sac: item.hsnSac || "",
         quantity,
         rate,
@@ -148,8 +152,9 @@ export const buildSaleInvoicePdfItems = (
  */
 export const aggregateSaleInvoiceItemsByBoq = (
     items: Array<SaleInvoicePdfSourceItem & { lineItemSrNo: number | null; purchaseOrderProductId: number | null }>,
-    boqBySrNo: Map<number, { itemDescription: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
+    boqBySrNo: Map<number, { itemDescription: string | null; itemCode?: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
     poDescriptionById: Map<number, string | null>,
+    poItemCodeById: Map<number, string | null> = new Map(),
 ): AggregatedSaleInvoicePdfItem[] => {
     const grouped = new Map<number, AggregatedSaleInvoicePdfItem>();
     const order: number[] = [];
@@ -159,12 +164,14 @@ export const aggregateSaleInvoiceItemsByBoq = (
         const srNo = item.lineItemSrNo ?? item.srNo ?? null;
         const boq = srNo != null ? boqBySrNo.get(srNo) : undefined;
         const poDescription = (item.purchaseOrderProductId != null ? poDescriptionById.get(item.purchaseOrderProductId) : null) || item.itemDescription || "";
+        const poItemCode = item.purchaseOrderProductId != null ? poItemCodeById.get(item.purchaseOrderProductId) ?? null : null;
 
         if (!boq || srNo == null) {
             const grossAmount = Number(item.amount ?? Number(item.quantity ?? 0) * Number(item.rate ?? 0));
             singleRows.push({
                 ...item,
                 purchaseOrderProductId: item.purchaseOrderProductId ?? null,
+                itemCode: poItemCode || item.itemCode || null,
                 boqItemName: "",
                 poDescriptions: poDescription ? [poDescription] : [],
                 amount: grossAmount,
@@ -196,6 +203,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 lineItemSrNo: srNo,
                 purchaseOrderProductId: null,
                 itemDescription: boq.itemDescription ?? item.itemDescription,
+                itemCode: boq.itemCode || poItemCode || item.itemCode || null,
                 quantity,
                 rate,
                 gstRate,
@@ -261,6 +269,7 @@ type PoProductPricingRow = {
     rate?: string | number | null;
     unit?: string | null;
     hsnSac?: string | null;
+    masterHsnSac?: string | null;
 };
 
 export const roundCurrency = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -318,7 +327,7 @@ export const resolveSaleInvoiceItems = (
                     purchaseAmount: roundCurrency(item.qty * purchaseRate),
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
-                    hsnSac: item.hsnSac || prod?.hsnSac || null,
+                    hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
                     srNo: item.srNo || item.lineItemSrNo || null,
                 });
             }
@@ -369,7 +378,7 @@ export const resolveSaleInvoiceItems = (
                 purchaseAmount: roundCurrency(item.qty * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
-                hsnSac: item.hsnSac || prod?.hsnSac || null,
+                hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
                 srNo: item.srNo || item.lineItemSrNo || null,
             });
         });
@@ -467,6 +476,7 @@ export class SaleInvoiceService {
 
         return {
             woDetailId: woDetail.id,
+            woBasicDetailId: basicDetail.id,
             buybackBoqApplicable: woDetail.buybackBoqApplicable,
             billingBoq,
             buybackBoq,
@@ -475,35 +485,32 @@ export class SaleInvoiceService {
         };
     }
 
-    async generateInvoiceNumber(projectName?: string): Promise<string> {
-        const sanitizedName = (projectName || "PROJ")
-            .replace(/\s+/g, "_")
-            .replace(/[^a-zA-Z0-9_]/g, "")
-            .toUpperCase();
-
+    async generateInvoiceNumber(_projectName?: string): Promise<string> {
         const now = new Date();
         const year = now.getFullYear();
         const fy = year % 100;
         const nextFy = (year + 1) % 100;
         const fyString = `${String(fy).padStart(2, "0")}${String(nextFy).padStart(2, "0")}`;
+        const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
 
         const [last] = await this.db
             .select({ num: saleInvoices.invoiceNumber })
             .from(saleInvoices)
-            .where(
-                sql`${saleInvoices.invoiceNumber} LIKE ${`VE/${sanitizedName}/${fyString}/%`}`
-            )
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
             .orderBy(desc(saleInvoices.id))
             .limit(1);
 
         let seq = 1;
         if (last?.num) {
-            const parts = last.num.split("/");
-            const lastSeq = Number.parseInt(parts.at(-1)?.replace("SI", "") || "0", 10);
-            seq = lastSeq + 1;
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
         }
 
-        return `SI/${sanitizedName}/${fyString}/SI${String(seq).padStart(4, "0")}`;
+        if (seq > 999999) {
+            throw new BadRequestException(`Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`);
+        }
+
+        return formatSaleInvoiceNumber(fyString, seq);
     }
 
     async create(body: CreateSaleInvoiceDto, userId: number) {
@@ -577,12 +584,20 @@ export class SaleInvoiceService {
                     poApproved: purchaseOrders.poApproved,
                     description: purchaseOrderProducts.description,
                     hsnSac: purchaseOrderProducts.hsnSac,
+                    masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
                     unit: purchaseOrderProducts.unit,
                     rate: purchaseOrderProducts.rate,
                     gstRate: purchaseOrderProducts.gstRate,
                 })
                 .from(purchaseOrderProducts)
                 .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+                .leftJoin(
+                    inventoryItems,
+                    or(
+                        eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                        and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                    )
+                )
                 .where(inArray(purchaseOrderProducts.id, linkedIds));
 
             poProducts.forEach((p) => poProductMap.set(p.id, p));
@@ -656,18 +671,18 @@ export class SaleInvoiceService {
                     billingCustomerName: body.billingCustomerName,
                     billingAddress: body.billingAddress,
                     billingGst: body.billingGst || null,
+                    billingPin: body.billingPin || null,
                     billingStateName: body.billingStateName || null,
                     billingPlaceOfSupply: body.billingPlaceOfSupply || null,
                     billingContactPerson: body.billingContactPerson || null,
                     billingPhone: body.billingPhone || null,
                     billingEmail: body.billingEmail || null,
                     billingPanNo: body.billingPanNo || null,
-                    billingMsmeNo: body.billingMsmeNo || null,
-                    billingCinNo: body.billingCinNo || null,
                     billingAddressId: body.billingAddressId ?? null,
                     shippingCustomerName: body.shippingCustomerName,
                     shippingAddress: body.shippingAddress,
                     shippingGst: body.shippingGst || null,
+                    shippingPin: body.shippingPin || null,
                     shippingStateName: body.shippingStateName || null,
                     shippingPlaceOfSupply: body.shippingPlaceOfSupply || null,
                     shippingContactPerson: body.shippingContactPerson || null,
@@ -682,9 +697,6 @@ export class SaleInvoiceService {
                     dispatchFromGst: body.dispatchFromGst || null,
                     dispatchVehicleNo: body.dispatchVehicleNo || null,
                     dispatchLrNo: body.dispatchLrNo || null,
-                    dispatchToName: body.dispatchToName || null,
-                    dispatchToAddress: body.dispatchToAddress || null,
-                    dispatchToGst: body.dispatchToGst || null,
                     freight: freight.toString(),
                     otherCharges: otherCharges.toString(),
                     roundOff: roundOff.toString(),
@@ -1015,6 +1027,7 @@ export class SaleInvoiceService {
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
+                    itemCode: woBillingBoq.itemCode,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -1028,13 +1041,14 @@ export class SaleInvoiceService {
             .filter((id): id is number => id != null);
         const poProducts = linkedProductIds.length > 0
             ? await this.db
-                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description })
+                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description, itemCode: purchaseOrderProducts.itemCode })
                 .from(purchaseOrderProducts)
                 .where(inArray(purchaseOrderProducts.id, linkedProductIds))
             : [];
         const poDescriptionById = new Map(poProducts.map((row) => [row.id, row.description]));
+        const poItemCodeById = new Map(poProducts.map((row) => [row.id, row.itemCode]));
         const isInterstate = buyerStateCode !== "07";
-        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
+        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById, poItemCodeById);
         const rows = buildSaleInvoicePdfItems(groupedItems, isInterstate).map((row, index) => ({
             ...row,
             boq_item_name: groupedItems[index]?.boqItemName || "",
@@ -1086,7 +1100,7 @@ export class SaleInvoiceService {
             vehicle_number: si.dispatchVehicleNo || "",
             buyer_name: si.billingCustomerName || "",
             buyer_address: si.billingAddress || "",
-            buyer_pin: "",
+            buyer_pin: si.billingPin || "",
             buyer_gst: si.billingGst || "",
             buyer_pan: si.billingPanNo || "",
             buyer_state: si.billingStateName || buyerState,
@@ -1095,7 +1109,7 @@ export class SaleInvoiceService {
             buyer_phone: si.billingPhone || "",
             consignee_name: si.shippingCustomerName || "",
             consignee_address: si.shippingAddress || "",
-            consignee_pin: "",
+            consignee_pin: si.shippingPin || "",
             consignee_gst: si.shippingGst || "",
             consignee_pan: si.shippingPanNo || "",
             consignee_state: si.shippingStateName || GST_STATE_NAMES[getGstStateCode(si.shippingGst) || ""] || "",
@@ -1372,6 +1386,9 @@ export class SaleInvoiceService {
 
         if (body.status) updateData.status = body.status;
 
+        if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
+        if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
+
         if (body.invoiceTaxableAmount !== undefined) updateData.invoiceTaxableAmount = body.invoiceTaxableAmount.toString();
         if (body.invoiceIgst !== undefined) updateData.invoiceIgst = body.invoiceIgst.toString();
         if (body.invoiceCgst !== undefined) updateData.invoiceCgst = body.invoiceCgst.toString();
@@ -1459,7 +1476,7 @@ export class SaleInvoiceService {
 
     async updateBillingDetails(
         id: number,
-        body: { billingCustomerName: string; billingAddress: string; billingGst: string },
+        body: { billingCustomerName: string; billingAddress: string; billingGst: string; billingPin: string },
         userId: number,
     ) {
         const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
@@ -1480,6 +1497,7 @@ export class SaleInvoiceService {
                 billingCustomerName: body.billingCustomerName,
                 billingAddress: body.billingAddress,
                 billingGst: body.billingGst,
+                billingPin: body.billingPin || null,
                 updatedAt: new Date(),
                 actionLogs: [...(existing.actionLogs ?? []), actionEntry],
             })
@@ -1537,18 +1555,18 @@ export class SaleInvoiceService {
                 billingCustomerName: saleInvoices.billingCustomerName,
                 billingAddress: saleInvoices.billingAddress,
                 billingGst: saleInvoices.billingGst,
+                billingPin: saleInvoices.billingPin,
                 billingStateName: saleInvoices.billingStateName,
                 billingPlaceOfSupply: saleInvoices.billingPlaceOfSupply,
                 billingContactPerson: saleInvoices.billingContactPerson,
                 billingPhone: saleInvoices.billingPhone,
                 billingEmail: saleInvoices.billingEmail,
                 billingPanNo: saleInvoices.billingPanNo,
-                billingMsmeNo: saleInvoices.billingMsmeNo,
-                billingCinNo: saleInvoices.billingCinNo,
                 billingAddressId: saleInvoices.billingAddressId,
                 shippingCustomerName: saleInvoices.shippingCustomerName,
                 shippingAddress: saleInvoices.shippingAddress,
                 shippingGst: saleInvoices.shippingGst,
+                shippingPin: saleInvoices.shippingPin,
                 shippingStateName: saleInvoices.shippingStateName,
                 shippingPlaceOfSupply: saleInvoices.shippingPlaceOfSupply,
                 shippingContactPerson: saleInvoices.shippingContactPerson,
@@ -1563,9 +1581,6 @@ export class SaleInvoiceService {
                 dispatchFromGst: saleInvoices.dispatchFromGst,
                 dispatchVehicleNo: saleInvoices.dispatchVehicleNo,
                 dispatchLrNo: saleInvoices.dispatchLrNo,
-                dispatchToName: saleInvoices.dispatchToName,
-                dispatchToAddress: saleInvoices.dispatchToAddress,
-                dispatchToGst: saleInvoices.dispatchToGst,
                 totalPreGst: saleInvoices.totalPreGst,
                 totalGst: saleInvoices.totalGst,
                 freight: saleInvoices.freight,

@@ -10,9 +10,10 @@ const defaultSleep = (ms: number): Promise<void> => new Promise(resolve => setTi
 /**
  * Token-bucket rate limiter plus a concurrency gate.
  *
- * Every outgoing Tally call must go through a single shared instance so that
- * immediate calls and queued workers draw from the same budget. With the
- * default maxConcurrency=1 requests are serialised, matching TallyPrime.
+ * Every outgoing call to an integration must go through a single shared
+ * instance so that immediate calls and queued workers draw from the same
+ * budget. With the default maxConcurrency=1 requests are serialised, matching
+ * integrations that prefer serial delivery.
  */
 export class RateLimiter {
     private readonly rps: number;

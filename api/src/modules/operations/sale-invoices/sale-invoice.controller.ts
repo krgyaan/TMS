@@ -16,6 +16,12 @@ const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
     billingAddress: z.string().trim().min(1),
     billingGst: z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid billing GSTIN"),
+    billingPin: z
+        .string()
+        .trim()
+        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
+        .optional()
+        .default(""),
 });
 
 @Controller("sale-invoices")
