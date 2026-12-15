@@ -4,8 +4,8 @@ import type { EInvoiceInput } from "./einvoice.types";
 
 const config = parseSandboxEnv({
     SANDBOX_ENABLED: "true",
-    SANDBOX_API_KEY: "key",
-    SANDBOX_API_SECRET: "secret",
+    SANDBOX_TEST_API_KEY: "key_test_example",
+    SANDBOX_TEST_API_SECRET: "secret_test_example",
     SANDBOX_EINVOICE_ENABLED: "true",
     SANDBOX_EINVOICE_GSTIN: "29AAACQ3770E1Z0",
     SANDBOX_EINVOICE_USERNAME: "user",

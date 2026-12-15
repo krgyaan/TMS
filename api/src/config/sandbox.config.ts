@@ -28,8 +28,10 @@ export type SandboxEnvironment = keyof typeof SANDBOX_BASE_URLS;
 const sandboxEnvSchema = z.object({
     SANDBOX_ENABLED: boolFromEnv(),
     SANDBOX_ENVIRONMENT: z.enum(["test", "production"]).default("test"),
-    SANDBOX_API_KEY: z.string().trim().optional(),
-    SANDBOX_API_SECRET: z.string().trim().optional(),
+    SANDBOX_TEST_API_KEY: z.string().trim().optional(),
+    SANDBOX_TEST_API_SECRET: z.string().trim().optional(),
+    SANDBOX_LIVE_API_KEY: z.string().trim().optional(),
+    SANDBOX_LIVE_API_SECRET: z.string().trim().optional(),
     SANDBOX_API_VERSION: z.string().trim().default("1.0.0"),
     SANDBOX_CONNECT_TIMEOUT_MS: intFromEnv(5000),
     SANDBOX_HTTP_TIMEOUT_MS: intFromEnv(30000),
@@ -38,6 +40,9 @@ const sandboxEnvSchema = z.object({
     SANDBOX_MAX_RETRIES: intFromEnv(3, 0),
     SANDBOX_RETRY_BASE_DELAY_MS: intFromEnv(500, 0),
     SANDBOX_DRY_RUN: boolFromEnv(),
+    SANDBOX_WEBHOOK_ENABLED: boolFromEnv(),
+    SANDBOX_TEST_WEBHOOK_SECRET: z.string().trim().optional(),
+    SANDBOX_LIVE_WEBHOOK_SECRET: z.string().trim().optional(),
 
     SANDBOX_EINVOICE_ENABLED: boolFromEnv(),
     SANDBOX_EINVOICE_GSTIN: z.string().trim().optional(),
@@ -77,6 +82,11 @@ export interface SandboxEInvoiceConfig {
     seller: SandboxSellerConfig | null;
 }
 
+export interface SandboxWebhookConfig {
+    enabled: boolean;
+    secret: string | null;
+}
+
 export interface SandboxConfig {
     enabled: boolean;
     environment: SandboxEnvironment;
@@ -91,6 +101,7 @@ export interface SandboxConfig {
     maxRetries: number;
     retryBaseDelayMs: number;
     dryRun: boolean;
+    webhook: SandboxWebhookConfig;
     einvoice: SandboxEInvoiceConfig;
 }
 
@@ -104,9 +115,24 @@ const EINVOICE_REQUIRED = [
     "SANDBOX_EINVOICE_SELLER_PIN",
 ] as const;
 
-const REQUIRED_WHEN_ENABLED = ["SANDBOX_API_KEY", "SANDBOX_API_SECRET"] as const;
+const REQUIRED_WHEN_ENABLED: Record<SandboxEnvironment, readonly [string, string]> = {
+    test: ["SANDBOX_TEST_API_KEY", "SANDBOX_TEST_API_SECRET"],
+    production: ["SANDBOX_LIVE_API_KEY", "SANDBOX_LIVE_API_SECRET"],
+};
+
+const API_KEY_VARIABLES: Record<SandboxEnvironment, { key: string; secret: string; prefix: string }> = {
+    test: { key: "SANDBOX_TEST_API_KEY", secret: "SANDBOX_TEST_API_SECRET", prefix: "key_test" },
+    production: { key: "SANDBOX_LIVE_API_KEY", secret: "SANDBOX_LIVE_API_SECRET", prefix: "key_live" },
+};
+
+const WEBHOOK_SECRET_VARIABLES: Record<SandboxEnvironment, string> = {
+    test: "SANDBOX_TEST_WEBHOOK_SECRET",
+    production: "SANDBOX_LIVE_WEBHOOK_SECRET",
+};
 
 const isPresent = (value: unknown): boolean => typeof value === "string" && value.trim().length > 0;
+
+const readString = (env: Record<string, unknown>, key: string): string => (typeof env[key] === "string" ? env[key].trim() : "");
 
 const formatIssues = (error: z.ZodError): string => error.issues.map(issue => `${issue.path.length ? issue.path.join(".") : "env"}: ${issue.message}`).join("; ");
 
@@ -142,6 +168,10 @@ export function parseSandboxEnv(env: Record<string, unknown>): SandboxConfig {
         maxRetries: data.SANDBOX_MAX_RETRIES,
         retryBaseDelayMs: data.SANDBOX_RETRY_BASE_DELAY_MS,
         dryRun: data.SANDBOX_DRY_RUN,
+        webhook: {
+            enabled: false,
+            secret: null,
+        },
         einvoice: {
             enabled: data.SANDBOX_EINVOICE_ENABLED,
             autoGenerate: data.SANDBOX_EINVOICE_AUTO_GENERATE,
@@ -154,14 +184,33 @@ export function parseSandboxEnv(env: Record<string, unknown>): SandboxConfig {
         return base;
     }
 
-    const missing = REQUIRED_WHEN_ENABLED.filter(key => !isPresent(env[key]));
+    const missing = REQUIRED_WHEN_ENABLED[environment].filter(key => !isPresent(env[key]));
 
     if (missing.length > 0) {
-        throw new Error(`Sandbox is enabled but missing required environment variable(s): ${missing.join(", ")}`);
+        throw new Error(`Sandbox is enabled for ${environment} but missing required environment variable(s): ${missing.join(", ")}`);
     }
 
-    base.apiKey = data.SANDBOX_API_KEY!;
-    base.apiSecret = data.SANDBOX_API_SECRET!;
+    const keyVariables = API_KEY_VARIABLES[environment];
+    const apiKey = readString(env, keyVariables.key);
+    const apiSecret = readString(env, keyVariables.secret);
+
+    if (!apiKey.startsWith(keyVariables.prefix)) {
+        throw new Error(`${keyVariables.key} must start with "${keyVariables.prefix}" when SANDBOX_ENVIRONMENT=${environment}`);
+    }
+
+    base.apiKey = apiKey;
+    base.apiSecret = apiSecret;
+
+    if (data.SANDBOX_WEBHOOK_ENABLED) {
+        const webhookSecretVariable = WEBHOOK_SECRET_VARIABLES[environment];
+        const webhookSecret = readString(env, webhookSecretVariable);
+
+        if (!webhookSecret) {
+            throw new Error(`Sandbox webhooks are enabled but ${webhookSecretVariable} is missing`);
+        }
+
+        base.webhook = { enabled: true, secret: webhookSecret };
+    }
 
     if (!data.SANDBOX_EINVOICE_ENABLED) {
         return base;

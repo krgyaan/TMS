@@ -4,14 +4,22 @@ const baseEnv = {
     SANDBOX_ENABLED: "false",
 };
 
-const enabledEnv = {
+const testEnv = {
     SANDBOX_ENABLED: "true",
-    SANDBOX_API_KEY: "key_live_test",
-    SANDBOX_API_SECRET: "secret_live_test",
+    SANDBOX_ENVIRONMENT: "test",
+    SANDBOX_TEST_API_KEY: "key_test_example",
+    SANDBOX_TEST_API_SECRET: "secret_test_example",
+};
+
+const liveEnv = {
+    SANDBOX_ENABLED: "true",
+    SANDBOX_ENVIRONMENT: "production",
+    SANDBOX_LIVE_API_KEY: "key_live_example",
+    SANDBOX_LIVE_API_SECRET: "secret_live_example",
 };
 
 const einvoiceEnv = {
-    ...enabledEnv,
+    ...testEnv,
     SANDBOX_EINVOICE_ENABLED: "true",
     SANDBOX_EINVOICE_GSTIN: "29AAACQ3770E1Z0",
     SANDBOX_EINVOICE_USERNAME: "api-user",
@@ -30,17 +38,57 @@ describe("parseSandboxEnv", () => {
         expect(config.enabled).toBe(false);
         expect(config.baseUrl).toBe("https://test-api.sandbox.co.in");
         expect(config.apiKey).toBeNull();
+        expect(config.webhook).toEqual({ enabled: false, secret: null });
         expect(config.einvoice.enabled).toBe(false);
     });
 
-    it("selects the production base URL", () => {
-        const config = parseSandboxEnv({ ...enabledEnv, SANDBOX_ENABLED: "true", SANDBOX_ENVIRONMENT: "production" });
+    it("selects the test credentials and base URL", () => {
+        const config = parseSandboxEnv(testEnv);
 
-        expect(config.baseUrl).toBe("https://api.sandbox.co.in");
+        expect(config.environment).toBe("test");
+        expect(config.baseUrl).toBe("https://test-api.sandbox.co.in");
+        expect(config.apiKey).toBe("key_test_example");
+        expect(config.apiSecret).toBe("secret_test_example");
     });
 
-    it("requires the API key and secret when enabled", () => {
-        expect(() => parseSandboxEnv({ SANDBOX_ENABLED: "true" })).toThrow(/SANDBOX_API_KEY/);
+    it("selects the production credentials and base URL", () => {
+        const config = parseSandboxEnv(liveEnv);
+
+        expect(config.environment).toBe("production");
+        expect(config.baseUrl).toBe("https://api.sandbox.co.in");
+        expect(config.apiKey).toBe("key_live_example");
+        expect(config.apiSecret).toBe("secret_live_example");
+    });
+
+    it("requires the pair selected by SANDBOX_ENVIRONMENT", () => {
+        expect(() => parseSandboxEnv({ SANDBOX_ENABLED: "true" })).toThrow(/SANDBOX_TEST_API_KEY/);
+        expect(() => parseSandboxEnv({ SANDBOX_ENABLED: "true", SANDBOX_ENVIRONMENT: "production" })).toThrow(/SANDBOX_LIVE_API_KEY/);
+    });
+
+    it("rejects credentials from the other environment", () => {
+        expect(() =>
+            parseSandboxEnv({
+                SANDBOX_ENABLED: "true",
+                SANDBOX_ENVIRONMENT: "production",
+                SANDBOX_LIVE_API_KEY: "key_test_example",
+                SANDBOX_LIVE_API_SECRET: "secret",
+            })
+        ).toThrow(/must start with "key_live"/);
+    });
+
+    it("loads the webhook secret for the selected environment", () => {
+        const config = parseSandboxEnv({
+            ...testEnv,
+            SANDBOX_WEBHOOK_ENABLED: "true",
+            SANDBOX_TEST_WEBHOOK_SECRET: "test-webhook-secret",
+            SANDBOX_LIVE_WEBHOOK_SECRET: "live-webhook-secret",
+        });
+
+        expect(config.webhook).toEqual({ enabled: true, secret: "test-webhook-secret" });
+    });
+
+    it("requires a webhook secret when webhooks are enabled", () => {
+        expect(() => parseSandboxEnv({ ...testEnv, SANDBOX_WEBHOOK_ENABLED: "true" })).toThrow(/SANDBOX_TEST_WEBHOOK_SECRET/);
     });
 
     it("builds the e-invoice seller profile", () => {
@@ -65,7 +113,7 @@ describe("parseSandboxEnv", () => {
     });
 
     it("requires e-invoice credentials when e-invoicing is enabled", () => {
-        expect(() => parseSandboxEnv({ ...enabledEnv, SANDBOX_EINVOICE_ENABLED: "true" })).toThrow(/SANDBOX_EINVOICE_GSTIN/);
+        expect(() => parseSandboxEnv({ ...testEnv, SANDBOX_EINVOICE_ENABLED: "true" })).toThrow(/SANDBOX_EINVOICE_GSTIN/);
     });
 
     it("rejects a state code that does not match the GSTIN", () => {

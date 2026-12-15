@@ -11,6 +11,9 @@ import { EInvoiceService } from "./gst/einvoice/einvoice.service";
 import { RateLimiter } from "../shared/rate-limiter";
 import { SANDBOX_CONFIG, SANDBOX_RATE_LIMITER, SANDBOX_REQUESTER } from "./sandbox.constants";
 import { SandboxStatusService } from "./sandbox-status.service";
+import { SandboxWebhookController } from "./webhook/sandbox-webhook.controller";
+import { SandboxWebhookHandler } from "./webhook/sandbox-webhook.handler";
+import { SandboxWebhookStore } from "./webhook/sandbox-webhook.store";
 import { nodeSandboxRequester, type SandboxRequester } from "./transport/sandbox-http.transport";
 
 /**
@@ -21,7 +24,7 @@ import { nodeSandboxRequester, type SandboxRequester } from "./transport/sandbox
  */
 @Module({
     imports: [ConfigModule],
-    controllers: [SandboxStatusController, SandboxEInvoiceController],
+    controllers: [SandboxStatusController, SandboxEInvoiceController, SandboxWebhookController],
     providers: [
         {
             provide: SANDBOX_CONFIG,
@@ -51,6 +54,8 @@ import { nodeSandboxRequester, type SandboxRequester } from "./transport/sandbox
         EInvoiceAuthService,
         EInvoiceService,
         SandboxStatusService,
+        SandboxWebhookStore,
+        SandboxWebhookHandler,
     ],
     exports: [SandboxClient, SandboxAuthService, EInvoiceAuthService, EInvoiceService, SandboxStatusService],
 })
