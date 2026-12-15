@@ -113,6 +113,17 @@ export const saleInvoices = pgTable("sale_invoices", {
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     changesRemark: text("changes_remark"),
 
+    // Customer copy recipients: jsonb groups chosen by the TL and (Stage 2) Accounts.
+    vendorSendEmails: jsonb("vendor_send_emails")
+        .$type<{ tl: string[]; accounts: string[] }>()
+        .notNull()
+        .default({ tl: [], accounts: [] }),
+    vendorSendNumbers: jsonb("vendor_send_numbers")
+        .$type<{ tl: string[]; accounts: string[] }>()
+        .notNull()
+        .default({ tl: [], accounts: [] }),
+    vendorCopySentAt: timestamp("vendor_copy_sent_at", { withTimezone: true }),
+
     generatedPdfVersions: jsonb("generated_pdf_versions").notNull().default({}),
 
     actionLogs: jsonb("action_logs").$type<ActionLogEntry[]>().default([]),

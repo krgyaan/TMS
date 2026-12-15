@@ -981,6 +981,13 @@
       "when": 1816500000000,
       "tag": "0213_sale_invoice_status_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1816600000000,
+      "tag": "0214_sale_invoice_vendor_dispatch",
+      "breakpoints": true
     }
   ]
 }
