@@ -32,6 +32,7 @@ export const useGenerateEInvoice = (saleInvoiceId: number) => {
         mutationFn: () => sandboxService.generateEInvoice(saleInvoiceId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: sandboxKey.einvoice(saleInvoiceId) });
+            queryClient.invalidateQueries({ queryKey: ["sale-invoices"] });
         },
     });
 };

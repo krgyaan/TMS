@@ -17,7 +17,7 @@ import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Banknote, CheckCircle2, Eye, HandCoins, LampCeiling, Lock, Search, ShieldCheck, Upload, XCircle } from "lucide-react";
+import { Banknote, CheckCircle2, Eye, HandCoins, LampCeiling, Lock, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -26,16 +26,14 @@ import CreditNoteDialog from "./components/CreditNoteDialog";
 import HoldAmountDialog from "./components/HoldAmountDialog";
 import HoldReleasedDialog from "./components/HoldReleasedDialog";
 import PaymentReceivedDialog from "./components/PaymentReceivedDialog";
-import RejectDialog from "./components/RejectDialog";
 import InvoiceApprovalDialog, { type InvoiceApprovalSubmission } from "./components/InvoiceApprovalDialog";
-import UploadInvoiceDialog from "./components/UploadInvoiceDialog";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
-    oe_request: { label: "OE Request", variant: "outline" },
-    draft: { label: "Draft", variant: "secondary" },
+    tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
-    approved: { label: "Approved", variant: "success" },
-    invoiced: { label: "Invoiced", variant: "secondary" },
+    accounts_pending: { label: "Account Pending", variant: "secondary" },
+    draft: { label: "Draft", variant: "secondary" },
+    e_invoiced: { label: "E-Invoiced", variant: "success" },
     credit_note: { label: "Credit Note", variant: "default" },
     payment_received: { label: "Payment Received", variant: "success" },
     completed: { label: "Completed", variant: "success" },
@@ -43,11 +41,11 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "def
 };
 
 const SUBTABS = [
-    { key: "oe_request", label: "OE Request" },
-    { key: "draft", label: "Draft" },
+    { key: "tl_pending", label: "Pending TL" },
+    { key: "accounts_pending", label: "Account Pending" },
     { key: "changes_requested", label: "Changes Requested" },
-    { key: "approved", label: "Approved" },
-    { key: "invoiced", label: "Invoiced" },
+    { key: "draft", label: "Draft" },
+    { key: "e_invoiced", label: "E-Invoiced" },
     { key: "payment_received", label: "Payment Received" },
     { key: "completed", label: "Completed" },
     { key: "credit_note", label: "Credit Note" },
@@ -70,20 +68,18 @@ const SaleInvoiceListPage: React.FC = () => {
         hasPermission("accounts.sale-invoices", "approve") || hasPermission("ops.sale-invoices", "approve");
 
     // Dialog states
-    const [uploadRow, setUploadRow] = useState<SaleInvoiceListRow | null>(null);
     const [creditNoteRow, setCreditNoteRow] = useState<SaleInvoiceListRow | null>(null);
     const [paymentReceivedRow, setPaymentReceivedRow] = useState<SaleInvoiceListRow | null>(null);
     const [holdAmountRow, setHoldAmountRow] = useState<SaleInvoiceListRow | null>(null);
     const [holdReleasedRow, setHoldReleasedRow] = useState<SaleInvoiceListRow | null>(null);
     const [approvalRow, setApprovalRow] = useState<SaleInvoiceListRow | null>(null);
     const [approvalStage, setApprovalStage] = useState<"tl" | "accounts">("tl");
-    const [rejectRow, setRejectRow] = useState<SaleInvoiceListRow | null>(null);
 
     const saleInvoices = useMemo(() => (data?.saleInvoices ?? []) as SaleInvoiceListRow[], [data]);
 
     const { activeTab: activeSubTab, setActiveTab: setActiveSubTab } = usePersistentTableState<SubTabKey>({
         storageKey: "sale-invoices-subtab",
-        defaultTab: "oe_request",
+        defaultTab: "tl_pending",
         tabParam: "subtab",
     });
 
@@ -112,13 +108,11 @@ const SaleInvoiceListPage: React.FC = () => {
     }, [navigate]);
 
     const closeAll = useCallback(() => {
-        setUploadRow(null);
         setCreditNoteRow(null);
         setPaymentReceivedRow(null);
         setHoldAmountRow(null);
         setHoldReleasedRow(null);
         setApprovalRow(null);
-        setRejectRow(null);
     }, []);
 
     const tlApprovalMutation = useSubmitTlApproval();
@@ -176,40 +170,22 @@ const SaleInvoiceListPage: React.FC = () => {
         if (isAccountsSection) {
             return [
                 {
-                    label: "Create Draft",
-                    icon: <Upload className="h-4 w-4" />,
-                    onClick: (row) => setUploadRow(row),
-                    visible: (row) => row.status === "oe_request",
-                },
-                {
-                    label: "Reject Request",
-                    icon: <XCircle className="h-4 w-4" />,
-                    onClick: (row) => setRejectRow(row),
-                    visible: (row) => row.status === "oe_request",
-                },
-                {
-                    label: "Correct Draft",
-                    icon: <Upload className="h-4 w-4" />,
-                    onClick: (row) => setUploadRow(row),
-                    visible: (row) => row.status === "changes_requested",
-                },
-                {
                     label: "Accounts Approval",
                     icon: <CheckCircle2 className="h-4 w-4" />,
                     onClick: (row) => openApproval(row, "accounts"),
-                    visible: (row) => canAccountsApprove && row.status === "draft" && Number(row.tlStatus ?? 0) === 1,
+                    visible: (row) => canAccountsApprove && row.status === "accounts_pending" && Number(row.tlStatus ?? 0) === 1,
                 },
                 {
                     label: "Credit Note",
                     icon: <LampCeiling className="h-4 w-4" />,
                     onClick: (row) => setCreditNoteRow(row),
-                    visible: (row) => row.status === "invoiced",
+                    visible: (row) => row.status === "e_invoiced",
                 },
                 {
                     label: "Payment Received",
                     icon: <Banknote className="h-4 w-4" />,
                     onClick: (row) => setPaymentReceivedRow(row),
-                    visible: (row) => row.status === "invoiced" || row.status === "credit_note",
+                    visible: (row) => row.status === "e_invoiced" || row.status === "credit_note",
                 },
                 {
                     label: "Hold Amount",
@@ -230,7 +206,7 @@ const SaleInvoiceListPage: React.FC = () => {
                 label: "TL Approval",
                 icon: <CheckCircle2 className="h-4 w-4" />,
                 onClick: (row) => openApproval(row, "tl"),
-                visible: (row) => row.canTlApprove === true && row.status === "draft" && Number(row.tlStatus ?? 0) === 0,
+                visible: (row) => row.canTlApprove === true && row.status === "tl_pending" && Number(row.tlStatus ?? 0) === 0,
             },
             ...base,
         ];
@@ -370,7 +346,6 @@ const SaleInvoiceListPage: React.FC = () => {
                 </CardContent>
             </Card>
 
-            <UploadInvoiceDialog row={uploadRow} open={uploadRow !== null} onClose={closeAll} />
             <CreditNoteDialog row={creditNoteRow} open={creditNoteRow !== null} onClose={closeAll} />
             <PaymentReceivedDialog row={paymentReceivedRow} open={paymentReceivedRow !== null} onClose={closeAll} />
             <HoldAmountDialog row={holdAmountRow} open={holdAmountRow !== null} onClose={closeAll} />
@@ -385,7 +360,6 @@ const SaleInvoiceListPage: React.FC = () => {
                 onSubmit={(data) => void handleApprovalSubmit(data)}
                 isLoading={tlApprovalMutation.isPending || accountsApprovalMutation.isPending}
             />
-            <RejectDialog row={rejectRow} open={rejectRow !== null} onClose={closeAll} />
         </>
     );
 };

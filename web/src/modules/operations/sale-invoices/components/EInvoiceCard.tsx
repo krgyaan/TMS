@@ -31,7 +31,7 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
-    const isFinalized = invoiceStatus === "invoiced";
+    const isFinalized = invoiceStatus === "draft" || invoiceStatus === "e_invoiced";
 
     const handleGenerate = async () => {
         try {
@@ -114,7 +114,7 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                 )}
 
                 {!isFinalized ? (
-                    <p className="text-sm text-muted-foreground">Finalize the sale invoice before generating its e-invoice.</p>
+                    <p className="text-sm text-muted-foreground">The sale invoice must be approved by Accounts before generating its e-invoice.</p>
                 ) : null}
 
                 {canManage ? (

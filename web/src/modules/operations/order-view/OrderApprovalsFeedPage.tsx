@@ -24,10 +24,10 @@ import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/help
 
 type OrderTab = "po" | "wo" | "si";
 
-const FINALIZED_SALE_INVOICE_STATUSES = new Set(["invoiced", "payment_received", "completed", "credit_note"]);
+const FINALIZED_SALE_INVOICE_STATUSES = new Set(["e_invoiced", "payment_received", "completed", "credit_note"]);
 type StatusFilter = "all" | "pending_tl" | "edit_requested" | "pending_accounts" | "approved" | "rejected";
 
-function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
+function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null, invoiceStatus?: string) {
     if (finalApproved === true) {
         return <Badge variant="default" className="gap-1"><CheckCircle2 className="h-3 w-3" /> Approved</Badge>;
     }
@@ -39,7 +39,7 @@ function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
             </Badge>
         );
     }
-    if (tlStatus === 3) {
+    if (invoiceStatus === "changes_requested" || tlStatus === 3) {
         return (
             <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
                 <Edit3 className="h-3 w-3" />
@@ -47,7 +47,15 @@ function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
             </Badge>
         );
     }
-    if (tlStatus === 1) {
+    if (invoiceStatus === "draft") {
+        return (
+            <Badge variant="secondary" className="gap-1">
+                <Clock className="h-3 w-3" />
+                Pending E-Invoice
+            </Badge>
+        );
+    }
+    if (invoiceStatus === "accounts_pending" || tlStatus === 1) {
         return (
             <Badge variant="secondary" className="gap-1">
                 <Clock className="h-3 w-3" />
@@ -92,6 +100,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                       tlStatus: Number(po.tlStatus ?? 0),
                       tlComment: po.tlComment ?? null,
                       approved: po.poApproved,
+                      invoiceStatus: undefined as string | undefined,
                   }))
                 : activeTab === "wo"
                   ? vwoRows.map((wo: any) => ({
@@ -106,6 +115,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                         tlStatus: Number(wo.tlStatus ?? 0),
                         tlComment: wo.tlComment ?? null,
                         approved: wo.woApproved,
+                        invoiceStatus: undefined as string | undefined,
                     }))
                   : siRows.map((si: SaleInvoiceListRow) => ({
                         id: si.id,
@@ -119,12 +129,13 @@ const OrderApprovalsFeedPage: React.FC = () => {
                         tlStatus: Number(si.tlStatus ?? 0),
                         tlComment: si.tlComment ?? null,
                         approved: FINALIZED_SALE_INVOICE_STATUSES.has(si.status) ? true : si.status === "rejected" ? false : null,
+                        invoiceStatus: si.status as string,
                     }));
 
         return raw.filter(item => {
             if (statusFilter === "pending_tl" && !(item.approved == null && item.tlStatus === 0)) return false;
             if (statusFilter === "edit_requested" && item.tlStatus !== 3) return false;
-            if (statusFilter === "pending_accounts" && !(item.approved == null && item.tlStatus === 1)) return false;
+            if (statusFilter === "pending_accounts" && !(item.approved == null && item.invoiceStatus !== "draft" && item.tlStatus === 1)) return false;
             if (statusFilter === "approved" && item.approved !== true) return false;
             if (statusFilter === "rejected" && item.approved !== false && item.tlStatus !== 2) return false;
 
@@ -256,7 +267,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                                         <span className="font-mono text-sm font-semibold text-foreground sm:text-base">
                                             {item.number}
                                         </span>
-                                        {getTlBadge(item.tlStatus, item.approved)}
+                                        {getTlBadge(item.tlStatus, item.approved, item.invoiceStatus)}
                                     </div>
                                     <p className="text-xs text-muted-foreground sm:text-sm">
                                         {item.type === "si" ? "Customer" : "Vendor"}: <strong className="text-foreground">{item.sellerName}</strong>

@@ -69,11 +69,11 @@ export interface ProjectInventoryItem {
 }
 
 export type SaleInvoiceStatus =
-    | "oe_request"
-    | "draft"
+    | "tl_pending"
     | "changes_requested"
-    | "approved"
-    | "invoiced"
+    | "accounts_pending"
+    | "draft"
+    | "e_invoiced"
     | "credit_note"
     | "payment_received"
     | "completed"

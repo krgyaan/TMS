@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
     useAccountsApproval,
-    useCreateSaleInvoiceDraft,
     useDeleteSaleInvoicePdfVersion,
     useRetrySaleInvoicePdf,
     useSaleInvoice,
@@ -21,21 +20,20 @@ import { useAuth } from "@/contexts/AuthContext";
 import { paths } from "@/app/routes/paths";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, PencilLine, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
 import InvoiceApprovalDialog, { type InvoiceApprovalSubmission } from "./components/InvoiceApprovalDialog";
-import RejectDialog from "./components/RejectDialog";
 import EInvoiceCard from "./components/EInvoiceCard";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
-    oe_request: { label: "OE Request", variant: "outline" },
-    draft: { label: "Draft", variant: "secondary" },
+    tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
-    approved: { label: "Approved", variant: "success" },
-    invoiced: { label: "Invoiced", variant: "secondary" },
+    accounts_pending: { label: "Account Pending", variant: "secondary" },
+    draft: { label: "Draft", variant: "secondary" },
+    e_invoiced: { label: "E-Invoiced", variant: "success" },
     credit_note: { label: "Credit Note", variant: "default" },
     payment_received: { label: "Payment Received", variant: "success" },
     completed: { label: "Completed", variant: "success" },
@@ -82,12 +80,10 @@ const ViewSaleInvoicePage = () => {
     const { data: pdfVersions, isLoading: isPdfVersionsLoading } = useSaleInvoicePdfVersions(siId);
     const tlApprovalMutation = useSubmitTlApproval();
     const accountsApprovalMutation = useAccountsApproval();
-    const createDraftMutation = useCreateSaleInvoiceDraft();
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
     const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
     const [approvalDialog, setApprovalDialog] = useState<"tl" | "accounts" | null>(null);
-    const [isRejectOpen, setIsRejectOpen] = useState(false);
     const [billingCorrection, setBillingCorrection] = useState({
         billingCustomerName: "",
         billingAddress: "",
@@ -109,15 +105,6 @@ const ViewSaleInvoicePage = () => {
     const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
 
-    const handleCreateDraft = async () => {
-        try {
-            await createDraftMutation.mutateAsync(siId);
-            toast.success("Draft created. Review the latest invoice PDF.");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to create draft");
-        }
-    };
-
     const handleApprovalSubmit = async (data: InvoiceApprovalSubmission) => {
         try {
             if (data.stage === "tl") {
@@ -135,7 +122,11 @@ const ViewSaleInvoicePage = () => {
                     approve: data.approve,
                     remark: data.remark,
                 });
-                toast.success(data.approve ? "Sale invoice approved" : "Sale invoice rejected");
+                toast.success(
+                    data.approve
+                        ? "Sale invoice approved by Accounts and moved to Draft"
+                        : "Sale invoice rejected",
+                );
             }
             setApprovalDialog(null);
         } catch (err) {
@@ -167,10 +158,13 @@ const ViewSaleInvoicePage = () => {
     };
 
     const handleSaveBillingCorrection = async () => {
+        const resubmitting = si?.status === "changes_requested";
         try {
             const result = await updateBillingDetailsMutation.mutateAsync({ id: siId, ...billingCorrection });
             if (result.pdfGeneration?.status === "failed") {
                 toast.error(result.pdfGeneration.message || "Billing details saved, but PDF generation failed.");
+            } else if (resubmitting) {
+                toast.success("Billing details saved and invoice sent back to TL review.");
             } else if (result.pdfGeneration?.status === "unchanged") {
                 toast.success("Billing details saved. The latest PDF already matches.");
             } else {
@@ -244,39 +238,21 @@ const ViewSaleInvoicePage = () => {
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
-                    {isAccountsSection && si.status === "oe_request" && (
-                        <>
-                            <Button size="sm" onClick={handleCreateDraft} disabled={createDraftMutation.isPending}>
-                                <FileText className="mr-2 h-4 w-4" />
-                                {createDraftMutation.isPending ? "Creating..." : "Create Draft"}
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => setIsRejectOpen(true)}>
-                                <AlertCircle className="mr-2 h-4 w-4" />
-                                Reject Request
-                            </Button>
-                        </>
-                    )}
-                    {isAccountsSection && si.status === "changes_requested" && (
-                        <Button size="sm" onClick={handleCreateDraft} disabled={createDraftMutation.isPending}>
-                            <PencilLine className="mr-2 h-4 w-4" />
-                            {createDraftMutation.isPending ? "Correcting..." : "Correct Draft"}
-                        </Button>
-                    )}
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => navigate(paths.operations.saleInvoiceApproval(siId))}
-                                >
-                                    <ShieldCheck className="mr-2 h-4 w-4" />
-                                    Approval Page
-                                </Button>
-                    {isAccountsSection && canAccountsApprove && si.status === "draft" && Number(si.tlStatus ?? 0) === 1 && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(paths.operations.saleInvoiceApproval(siId))}
+                    >
+                        <ShieldCheck className="mr-2 h-4 w-4" />
+                        Approval Page
+                    </Button>
+                    {isAccountsSection && canAccountsApprove && si.status === "accounts_pending" && Number(si.tlStatus ?? 0) === 1 && (
                         <Button size="sm" onClick={() => setApprovalDialog("accounts")} disabled={accountsApprovalMutation.isPending}>
                             <CheckCircle2 className="mr-2 h-4 w-4" />
                             Accounts Approval
                         </Button>
                     )}
-                    {!isAccountsSection && si.status === "draft" && Number(si.tlStatus ?? 0) === 0 && si.canTlApprove === true && (
+                    {!isAccountsSection && si.status === "tl_pending" && Number(si.tlStatus ?? 0) === 0 && si.canTlApprove === true && (
                         <Button size="sm" onClick={() => setApprovalDialog("tl")} disabled={tlApprovalMutation.isPending}>
                             <CheckCircle2 className="mr-2 h-4 w-4" />
                             TL Approval
@@ -465,7 +441,7 @@ const ViewSaleInvoicePage = () => {
                             ) : (
                                 <p className="text-sm text-muted-foreground">No PDF version is available. Verify the billing GSTIN, then retry generation.</p>
                             )}
-                            {canManagePdf && ["oe_request", "draft", "changes_requested"].includes(si.status) && (
+                            {canManagePdf && ["tl_pending", "accounts_pending", "changes_requested"].includes(si.status) && (
                                 <div className="mt-5 border-t pt-4">
                                     <p className="mb-3 text-sm font-medium">Correct bill-to details</p>
                                     <div className="grid gap-3 md:grid-cols-2">
@@ -782,11 +758,6 @@ const ViewSaleInvoicePage = () => {
                 invoiceNumber={si?.invoiceNumber || `SI #${siId}`}
                 onSubmit={(data) => void handleApprovalSubmit(data)}
                 isLoading={tlApprovalMutation.isPending || accountsApprovalMutation.isPending}
-            />
-            <RejectDialog
-                row={si ? { id: si.id, invoiceNumber: si.invoiceNumber, billingCustomerName: si.billingCustomerName } : null}
-                open={isRejectOpen}
-                onClose={() => setIsRejectOpen(false)}
             />
         </Card>
     );

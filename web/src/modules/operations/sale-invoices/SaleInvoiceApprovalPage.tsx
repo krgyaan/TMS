@@ -110,9 +110,9 @@ const SaleInvoiceApprovalPage: React.FC = () => {
     const canAccountsApprove =
         canApprove("accounts.sale-invoices") || canApprove("ops.sale-invoices");
     const canTlApprove = si?.canTlApprove === true;
-    const tlStageAvailable = canTlApprove && si?.status === "draft" && Number(si?.tlStatus ?? 0) === 0;
+    const tlStageAvailable = canTlApprove && si?.status === "tl_pending" && Number(si?.tlStatus ?? 0) === 0;
     const accountsStageAvailable =
-        canAccountsApprove && si?.status === "draft" && Number(si?.tlStatus ?? 0) === 1;
+        canAccountsApprove && si?.status === "accounts_pending" && Number(si?.tlStatus ?? 0) === 1;
 
     const [stage, setStage] = useState<"tl" | "accounts">("tl");
     const [activeMode, setActiveMode] = useState<ApprovalActionMode>("approve");
@@ -326,7 +326,8 @@ const SaleInvoiceApprovalPage: React.FC = () => {
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h1 className="text-lg font-semibold sm:text-xl">{si.invoiceNumber || `SI #${si.id}`}</h1>
                                     {renderTlStatusBadge(si.tlStatus)}
-                                    {si.status === "invoiced" && <Badge variant="default">Accounts Approved</Badge>}
+                                    {si.status === "draft" && <Badge variant="default">Accounts Approved</Badge>}
+                                    {si.status === "e_invoiced" && <Badge variant="success">E-Invoiced</Badge>}
                                     {si.status === "rejected" && <Badge variant="destructive">Rejected</Badge>}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
@@ -697,15 +698,17 @@ const SaleInvoiceApprovalPage: React.FC = () => {
                                 <CardTitle className="text-sm">Approval</CardTitle>
                             </CardHeader>
                             <CardContent className="text-sm text-muted-foreground">
-                                {si.status === "draft" && Number(si.tlStatus ?? 0) === 0
+                                {si.status === "tl_pending" && Number(si.tlStatus ?? 0) === 0
                                     ? "This Sale Invoice is pending TL approval. You do not have permission to act on this stage."
-                                    : si.status === "draft" && Number(si.tlStatus ?? 0) === 1
+                                    : si.status === "accounts_pending"
                                       ? "This Sale Invoice is pending Accounts approval."
-                                      : si.status === "invoiced" || si.status === "payment_received" || si.status === "completed" || si.status === "credit_note"
-                                        ? "This Sale Invoice has completed the approval flow."
-                                        : si.status === "rejected"
-                                          ? "This Sale Invoice was rejected."
-                                          : "No approval action is available for the current status."}
+                                      : si.status === "draft"
+                                        ? "This Sale Invoice was approved by Accounts and is pending e-invoicing."
+                                        : si.status === "e_invoiced" || si.status === "payment_received" || si.status === "completed" || si.status === "credit_note"
+                                          ? "This Sale Invoice has completed the approval flow."
+                                          : si.status === "rejected"
+                                            ? "This Sale Invoice was rejected."
+                                            : "No approval action is available for the current status."}
                             </CardContent>
                         </Card>
                     )}
