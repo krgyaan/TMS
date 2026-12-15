@@ -15,9 +15,10 @@ import { tenderCostingDetails } from "@/db/schemas/tendering/tender-costing-deta
 import { organizations } from "@/db/schemas/master/organizations.schema";
 import { items } from "@/db/schemas/master/items.schema";
 import { itemHeadings } from "@/db/schemas/master/item-headings.schema";
+import { statuses } from "@/db/schemas/master/statuses.schema";
 import { teams } from "@/db/schemas/master/teams.schema";
 import { users } from "@/db/schemas/auth/users.schema";
-import { paymentInstruments, paymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
+import { instrumentChequeDetails, paymentInstruments, paymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
 
 import type { CustomerPerformanceQuery } from "./zod/customer-performance.dto";
 import type {
@@ -43,6 +44,11 @@ const STATUS = {
 } as const;
 
 const DATE_FORMAT = "dd-MM-yyyy hh:mm a";
+
+const dateRange = (fromDate: string, toDate: string): { from: Date; to: Date } => ({
+    from: new Date(`${fromDate}T00:00:00+05:30`),
+    to: new Date(`${toDate}T23:59:59.999+05:30`),
+});
 
 const STATUS_LABEL = (s: number): string =>
     (STATUS.WON as readonly number[]).includes(s)
@@ -106,10 +112,8 @@ export class CustomerPerformanceService {
             conditions.push(eq(itemHeadings.id, filters.itemHeading));
         }
         if (filters.fromDate && filters.toDate) {
-            const from = new Date(filters.fromDate);
-            const to = new Date(filters.toDate);
-            to.setHours(23, 59, 59, 999);
-            conditions.push(between(bidSubmissions.submissionDatetime, from, to));
+            const { from, to } = dateRange(filters.fromDate, filters.toDate);
+            conditions.push(between(tenderInfos.createdAt, from, to));
         }
 
         return this.db
@@ -149,53 +153,12 @@ export class CustomerPerformanceService {
             conditions.push(eq(itemHeadings.id, filters.itemHeading));
         }
         if (filters.fromDate && filters.toDate) {
-            const from = new Date(filters.fromDate);
-            const to = new Date(filters.toDate);
-            to.setHours(23, 59, 59, 999);
-            conditions.push(between(tenderInfos.dueDate, from, to));
+            const { from, to } = dateRange(filters.fromDate, filters.toDate);
+            conditions.push(between(tenderInfos.createdAt, from, to));
         }
 
-        const emdPaidFilter = and(
-            eq(paymentRequests.tenderId, tenderInfos.id),
-            eq(paymentRequests.purpose, "EMD"),
-            sql`CAST(${paymentRequests.amountRequired} AS DECIMAL) > 0`,
-            eq(paymentInstruments.isActive, true),
-            or(
-                and(eq(paymentInstruments.action, 1), eq(paymentInstruments.status, "ACCOUNTS_FORM_ACCEPTED")),
-                and(
-                    eq(paymentInstruments.action, 2),
-                    eq(paymentInstruments.status, "FOLLOWUP_INITIATED"),
-                    inArray(paymentInstruments.instrumentType, ["DD", "FDR", "Cheque", "Bank Transfer", "Portal Payment"])
-                ),
-                and(eq(paymentInstruments.action, 4), eq(paymentInstruments.status, "FOLLOWUP_INITIATED"), eq(paymentInstruments.instrumentType, "BG"))
-            )
-        );
-
-        const emdReturnedFilter = and(
-            eq(paymentRequests.tenderId, tenderInfos.id),
-            eq(paymentRequests.purpose, "EMD"),
-            eq(paymentInstruments.isActive, true),
-            or(
-                and(inArray(paymentInstruments.instrumentType, ["Bank Transfer", "Portal Payment", "DD", "FDR"]), inArray(paymentInstruments.action, [3, 4])),
-                and(eq(paymentInstruments.instrumentType, "BG"), eq(paymentInstruments.action, 6))
-            )
-        );
-
-        const hasEmdPaid = exists(
-            this.db
-                .select({ one: sql`1` })
-                .from(paymentRequests)
-                .innerJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
-                .where(emdPaidFilter)
-        );
-
-        const hasEmdReturned = exists(
-            this.db
-                .select({ one: sql`1` })
-                .from(paymentRequests)
-                .innerJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
-                .where(emdReturnedFilter)
-        );
+        const hasEmdPaid = this.emdPaidSubquery();
+        const hasEmdReturned = this.emdReturnedSubquery();
 
         const rows = await this.db
             .select({
@@ -208,6 +171,7 @@ export class CustomerPerformanceService {
                 team: teams.name,
                 itemName: items.name,
                 status: tenderInfos.status,
+                statusName: statuses.name,
                 rfqSentOn: sql<Date | null>`MIN(${rfqs.createdAt})`,
                 bidStatus: bidSubmissions.status,
                 emd: tenderInfos.emd,
@@ -224,14 +188,15 @@ export class CustomerPerformanceService {
             .leftJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
             .leftJoin(rfqs, eq(rfqs.tenderId, tenderInfos.id))
             .leftJoin(bidSubmissions, eq(bidSubmissions.tenderId, tenderInfos.id))
+            .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .where(and(...conditions))
-            .groupBy(tenderInfos.id, users.name, teams.name, items.name, bidSubmissions.status)
+            .groupBy(tenderInfos.id, users.name, teams.name, items.name, statuses.name, bidSubmissions.status)
             .orderBy(tenderInfos.dueDate)
             .execute();
 
         const rawRows = rows as unknown as CustomerTenderRow[];
 
-        const margins = rawRows.map(row => Number(row.avgGrossMargin)).filter(v => Number.isFinite(v));
+        const margins = rawRows.map(row => (row.avgGrossMargin === null || row.avgGrossMargin === undefined ? null : Number(row.avgGrossMargin))).filter((v): v is number => v !== null && Number.isFinite(v));
         const avgGrossMargin = margins.length > 0 ? margins.reduce((acc, v) => acc + v, 0) / margins.length : null;
 
         const tenderList = rawRows.map(row => {
@@ -264,7 +229,7 @@ export class CustomerPerformanceService {
                 team: row.team ?? "—",
                 item: row.itemName ?? "—",
                 createdAt: row.rfqSentOn ? format(new Date(row.rfqSentOn), DATE_FORMAT) : "—",
-                status: STATUS_LABEL(s),
+                status: row.statusName ?? STATUS_LABEL(s),
                 bidStatus: row.bidStatus ?? "—",
                 category: categories,
                 emd: row.emd,
@@ -341,7 +306,51 @@ export class CustomerPerformanceService {
 
     // ─── Utilities ────────────────────────────────────────────────────────────
 
-    
+    private emdPaidSubquery() {
+        return exists(
+            this.db
+                .select({ one: sql`1` })
+                .from(paymentRequests)
+                .innerJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .where(
+                    and(
+                        eq(paymentRequests.tenderId, tenderInfos.id),
+                        eq(paymentRequests.purpose, "EMD"),
+                        sql`${paymentInstruments.status} NOT ILIKE '%rejected%'`,
+                        sql`${paymentInstruments.status} NOT ILIKE '%pending%'`,
+                        sql`NOT (${paymentInstruments.instrumentType} = 'Cheque' AND (${instrumentChequeDetails.linkedDdId} IS NOT NULL OR ${instrumentChequeDetails.linkedFdrId} IS NOT NULL))`
+                    )
+                )
+        );
+    }
+
+    private emdReturnCondition() {
+        return or(
+            and(inArray(paymentInstruments.instrumentType, ["DD", "FDR"]), inArray(paymentInstruments.action, [3, 4, 7])),
+            and(inArray(paymentInstruments.instrumentType, ["Bank Transfer", "Portal Payment"]), inArray(paymentInstruments.action, [3, 4])),
+            and(eq(paymentInstruments.instrumentType, "BG"), inArray(paymentInstruments.action, [6, 8, 9]))
+        );
+    }
+
+    private emdReturnedSubquery() {
+        return exists(
+            this.db
+                .select({ one: sql`1` })
+                .from(paymentRequests)
+                .innerJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
+                .where(
+                    and(
+                        eq(paymentRequests.tenderId, tenderInfos.id),
+                        eq(paymentRequests.purpose, "EMD"),
+                        sql`${paymentInstruments.status} NOT ILIKE '%rejected%'`,
+                        sql`${paymentInstruments.status} NOT ILIKE '%pending%'`,
+                        this.emdReturnCondition()
+                    )
+                )
+        );
+    }
+
     private avgGrossMarginSubquery() {
         return sql<number | null>`
             (SELECT AVG(${tenderCostingDetails.grossMargin})::float8

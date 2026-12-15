@@ -125,7 +125,7 @@ export class BusinessPerformanceService {
 
             const tenderList = this.buildTenderList(tenderListRows);
 
-            const margins = tenderListRows.map(row => Number(row.avgGrossMargin)).filter(v => Number.isFinite(v));
+            const margins = tenderListRows.map(row => (row.avgGrossMargin === null || row.avgGrossMargin === undefined ? null : Number(row.avgGrossMargin))).filter((v): v is number => v !== null && Number.isFinite(v));
             const avgGrossMargin = margins.length > 0 ? margins.reduce((acc, v) => acc + v, 0) / margins.length : null;
 
             this.logger.info("Business performance computed", { heading });
