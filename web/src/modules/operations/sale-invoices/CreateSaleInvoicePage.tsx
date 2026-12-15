@@ -1202,7 +1202,6 @@ export default function CreateSaleInvoicePage() {
                                                             {contactOptions.map((contact) => (
                                                                 <SelectItem key={contact.id} value={contact.id}>
                                                                     {contact.name}
-                                                                    {contact.description ? ` — ${contact.description}` : ""}
                                                                 </SelectItem>
                                                             ))}
                                                         </SelectContent>
@@ -1346,7 +1345,6 @@ export default function CreateSaleInvoicePage() {
                                                             {contactOptions.map((contact) => (
                                                                 <SelectItem key={contact.id} value={contact.id}>
                                                                     {contact.name}
-                                                                    {contact.description ? ` — ${contact.description}` : ""}
                                                                 </SelectItem>
                                                             ))}
                                                         </SelectContent>
