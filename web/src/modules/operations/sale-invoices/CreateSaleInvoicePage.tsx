@@ -687,29 +687,27 @@ export default function CreateSaleInvoicePage() {
                                                 <TableHeader>
                                                     <TableRow>
                                                         <TableHead className="w-[5%]"></TableHead>
-                                                        <TableHead className="w-[6%]">SR</TableHead>
-                                                        <TableHead className="w-[30%]">Description</TableHead>
-                                                        <TableHead className="w-[9%] text-right">Qty</TableHead>
+                                                        <TableHead className="w-[5%]">SR</TableHead>
+                                                        <TableHead className="w-[26%]">Description</TableHead>
+                                                        <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
-                                                        <TableHead className="w-[11%] text-right">Basic Amount</TableHead>
-                                                        <TableHead className="w-[8%] text-right">GST %</TableHead>
-                                                        <TableHead className="w-[10%] text-right">GST Amount</TableHead>
-                                                        <TableHead className="w-[11%] text-right">Total Amount</TableHead>
+                                                        <TableHead className="w-[9%] text-right">Mapped Qty</TableHead>
+                                                        <TableHead className="w-[11%] text-right">Mapped Amount</TableHead>
+                                                        <TableHead className="w-[7%] text-right">GST %</TableHead>
+                                                        <TableHead className="w-[9%] text-right">GST Amount</TableHead>
+                                                        <TableHead className="w-[10%] text-right">Total Amount</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
                                                     {boqRows.map((b) => {
                                                         const checked = selectedLineSrNos.includes(b.srNo);
-                                                        const qty = Number(b.quantity || 0);
                                                         const rate = Number(b.rate || 0);
-                                                        const basicAmount = b.amount ? Number(b.amount) : qty * rate;
                                                         const gstRate = Number(b.gstRate || 0);
-                                                        const gstAmount = b.gstAmount
-                                                            ? Number(b.gstAmount)
-                                                            : (basicAmount * gstRate) / 100;
-                                                        const totalAmount = b.totalAmount
-                                                            ? Number(b.totalAmount)
-                                                            : basicAmount + gstAmount;
+                                                        const lineCalc = calculations.lines.get(b.srNo);
+                                                        const mapped = (lineCalc?.qty ?? 0) > 0;
+                                                        const mappedAmount = lineCalc?.gross ?? 0;
+                                                        const gstAmount = lineCalc?.gst ?? 0;
+                                                        const totalAmount = lineCalc?.total ?? 0;
                                                         return (
                                                             <TableRow
                                                                 key={b.id}
@@ -728,21 +726,24 @@ export default function CreateSaleInvoicePage() {
                                                                     {formatCurrency(rate)}
                                                                 </TableCell>
                                                                 <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(basicAmount)}
+                                                                    {mapped ? lineCalc?.qty ?? 0 : "–"}
+                                                                </TableCell>
+                                                                <TableCell className="text-right tabular-nums">
+                                                                    {mapped ? formatCurrency(mappedAmount) : "–"}
                                                                 </TableCell>
                                                                 <TableCell className="text-right tabular-nums">{gstRate}%</TableCell>
                                                                 <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(gstAmount)}
+                                                                    {mapped ? formatCurrency(gstAmount) : "–"}
                                                                 </TableCell>
                                                                 <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(totalAmount)}
+                                                                    {mapped ? formatCurrency(totalAmount) : "–"}
                                                                 </TableCell>
                                                             </TableRow>
                                                         );
                                                     })}
                                                     {boqRows.length === 0 && (
                                                         <TableRow>
-                                                            <TableCell colSpan={9} className="text-center py-6 text-muted-foreground">
+                                                            <TableCell colSpan={10} className="text-center py-6 text-muted-foreground">
                                                                 No billing BOQ lines found.
                                                             </TableCell>
                                                         </TableRow>
@@ -776,6 +777,8 @@ export default function CreateSaleInvoicePage() {
                                         const boqRate = lineCalc?.rate ?? Number(g.boq?.rate || 0);
                                         const groupDiscount = lineCalc?.discountPercent ?? Number(items[g.indexes[0]]?.discountPercent || 0);
                                         const groupDiscountAmount = lineCalc?.discount ?? 0;
+                                        const mappedLineGross =
+                                            (lineCalc?.qty ?? 0) > 0 ? lineCalc!.gross : null;
                                         return (
                                         <div key={g.srNo} className="rounded-lg border p-4 space-y-3">
                                             <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -786,9 +789,9 @@ export default function CreateSaleInvoicePage() {
                                                     </h5>
                                                     {g.boq && (
                                                         <p className="text-xs text-muted-foreground">
-                                                            BOQ Qty {g.boq.quantity} × Rate{" "}
-                                                            {formatCurrency(boqRate)}
-                                                            {g.boq.amount ? ` = ${formatCurrency(Number(g.boq.amount))}` : ""}
+                                                            BOQ Qty {g.boq.quantity} · Rate{" "}
+                                                            {formatCurrency(boqRate)} · Billed {lineCalc?.qty ?? groupQty}
+                                                            {mappedLineGross != null && ` = ${formatCurrency(mappedLineGross)}`}
                                                         </p>
                                                     )}
                                                 </div>
@@ -1510,7 +1513,7 @@ export default function CreateSaleInvoicePage() {
                                                     <TableRow>
                                                         <TableHead className="w-[6%]">SR</TableHead>
                                                         <TableHead className={hasBoq ? "w-[32%]" : "w-[55%]"}>Description</TableHead>
-                                                        {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
+                                                        {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>}
                                                         <TableHead className="w-[9%] text-right">{hasBoq ? "Mapped Qty" : "Qty"}</TableHead>
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
                                                         <TableHead className="w-[7%] text-right">GST</TableHead>

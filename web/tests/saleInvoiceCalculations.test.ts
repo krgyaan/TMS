@@ -57,3 +57,19 @@ test("sums multiple mapped rows of one BOQ line", () => {
     assert.equal(totals.totalGst, 126);
     assert.equal(totals.total, 826);
 });
+
+test("line-level figures used by the BOQ tables follow the mapped quantity", () => {
+    const { lines } = calculateSaleInvoice(
+        [{ lineItemSrNo: 7, qty: 4, rate: 100, gstRate: 18, discountPercent: 0 }],
+        boqRows,
+    );
+
+    const line = lines.get(7);
+    assert.equal(line?.quantity, 10);
+    assert.equal(line?.qty, 4);
+    assert.equal(line?.rate, 100);
+    assert.equal(line?.gross, 400);
+    assert.equal(line?.gst, 72);
+    assert.equal(line?.total, 472);
+    assert.notEqual(line?.total, 1180);
+});
