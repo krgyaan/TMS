@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Handlebars from "handlebars";
 import { getPdfMargins, isLandscape } from "@/modules/pdf/config/pdf-config";
-import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
+import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
 
 const pdfItem = (
     overrides: Partial<{
@@ -42,13 +42,14 @@ const pdfItem = (
 describe("sale invoice PDF data helpers", () => {
     const templateSource = readFileSync(join(__dirname, "../../pdf/templates/si-portrait.hbs"), "utf8");
 
-    const render = (isInterstate: boolean, boqItemName = "Test BOQ item") => {
+    const render = (isInterstate: boolean, boqItemName = "Test BOQ item", hasDiscount = false) => {
         const handlebars = Handlebars.create();
         handlebars.registerHelper("inc", (value: number) => value + 1);
         handlebars.registerHelper("formatDate", (value: string) => value || "");
         handlebars.registerHelper("formatCurrency", (value: number | string) => Number(value || 0).toFixed(2));
         return handlebars.compile(templateSource)({
             is_interstate: isInterstate,
+            has_discount: hasDiscount,
             invoice_number: "SI/TEST/0001",
             invoice_date: "2026-10-23",
             project_manager: "Priya Manager",
@@ -185,6 +186,25 @@ describe("sale invoice PDF data helpers", () => {
         expect(summary.map(row => row.hsn_sac)).toEqual(["1234", "—"]);
     });
 
+    it("prefers the item master HSN, then the snapshot, then the PO HSN", () => {
+        expect(pickHsnSac("  85076000 ", "1111", "2222")).toBe("85076000");
+        expect(pickHsnSac(null, " 1111 ", "2222")).toBe("1111");
+        expect(pickHsnSac("", null, "2222")).toBe("2222");
+        expect(pickHsnSac(null, undefined, "   ")).toBeNull();
+    });
+
+    it("prints the HSN/SAC of each line and hides the discount columns when no line carries a discount", () => {
+        const html = render(false);
+
+        expect(html).toContain("1234");
+        expect(html).not.toContain("Discount");
+        expect(html).not.toContain("discount_percent");
+    });
+
+    it("renders the discount columns when a line carries a discount", () => {
+        expect(render(false, "Test BOQ item", true)).toContain("Discount");
+    });
+
     it("applies a pre-GST discount when computing the taxable value", () => {
         const [item] = buildSaleInvoicePdfItems(
             [pdfItem({ amount: "200", discountPercent: "10", discountAmount: null, gstAmount: null, totalAmount: null })],
@@ -202,8 +222,8 @@ describe("sale invoice PDF data helpers", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poDescriptionById = new Map<number, string | null>([[88, "PO A"], [99, "PO B"]]);
         const items = [
-            pdfItem({ purchaseOrderProductId: 88, quantity: "1" }),
-            pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2 }),
+            pdfItem({ purchaseOrderProductId: 88, quantity: "1", hsnSac: null }),
+            pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2, hsnSac: "9999" }),
         ];
 
         const [row] = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
@@ -214,6 +234,7 @@ describe("sale invoice PDF data helpers", () => {
         expect(row.boqQuantity).toBe("10");
         expect(row.rate).toBe(100);
         expect(row.amount).toBe(400);
+        expect(row.hsnSac).toBe("9999");
     });
 
     it("prices BOQ rows from the mapped quantity", () => {

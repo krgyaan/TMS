@@ -199,6 +199,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
             existing.amount = Number(existing.amount) + grossAmount;
             existing.discountAmount = Number(existing.discountAmount) + discountAmount;
             existing.gstAmount = Number(existing.gstAmount) + gstAmount;
+            existing.hsnSac = pickHsnSac(existing.hsnSac, item.hsnSac);
             if (poDescription) existing.poDescriptions.push(poDescription);
         } else {
             grouped.set(srNo, {
@@ -278,6 +279,18 @@ type PoProductPricingRow = {
 export const roundCurrency = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /**
+ * Picks the first non-blank HSN/SAC from the supplied candidates. Callers pass
+ * them in priority order (item master, stored snapshot, PO line, ...).
+ */
+export const pickHsnSac = (...values: Array<string | null | undefined>): string | null => {
+    for (const value of values) {
+        const trimmed = typeof value === "string" ? value.trim() : "";
+        if (trimmed) return trimmed;
+    }
+    return null;
+};
+
+/**
  * Resolves invoice rows for BOQ-based billing. Rows are priced from the mapped
  * quantity at the WO Billing BOQ rate/GST, so partial mapping bills only the
  * mapped quantity. Purchase rate/amount are snapshotted for P&L.
@@ -329,7 +342,7 @@ export const resolveSaleInvoiceItems = (
                     purchaseAmount: roundCurrency(item.qty * purchaseRate),
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
-                    hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
+                    hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
                     srNo: item.srNo || item.lineItemSrNo || null,
                 });
             }
@@ -364,7 +377,7 @@ export const resolveSaleInvoiceItems = (
                 purchaseAmount: roundCurrency(item.qty * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
-                hsnSac: prod?.masterHsnSac || item.hsnSac || prod?.hsnSac || null,
+                hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
                 srNo: item.srNo || item.lineItemSrNo || null,
             });
         });
@@ -1153,20 +1166,43 @@ export class SaleInvoiceService {
             .filter((id): id is number => id != null);
         const poProducts = linkedProductIds.length > 0
             ? await this.db
-                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description, itemCode: purchaseOrderProducts.itemCode })
+                .select({
+                    id: purchaseOrderProducts.id,
+                    description: purchaseOrderProducts.description,
+                    itemCode: purchaseOrderProducts.itemCode,
+                    hsnSac: purchaseOrderProducts.hsnSac,
+                    masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
+                })
                 .from(purchaseOrderProducts)
+                .leftJoin(
+                    inventoryItems,
+                    or(
+                        eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                        and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                    )
+                )
                 .where(inArray(purchaseOrderProducts.id, linkedProductIds))
             : [];
         const poDescriptionById = new Map(poProducts.map((row) => [row.id, row.description]));
         const poItemCodeById = new Map(poProducts.map((row) => [row.id, row.itemCode]));
+        const poHsnById = new Map(
+            poProducts.map((row) => [row.id, pickHsnSac(row.masterHsnSac, row.hsnSac)]),
+        );
         const isInterstate = buyerStateCode !== "07";
-        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById, poItemCodeById);
+        // Rows captured before HSN was snapshotted (or with an empty snapshot)
+        // fall back to the item master / PO HSN so the PDF still prints it.
+        const pdfSourceItems = items.map((item) => ({
+            ...item,
+            hsnSac: pickHsnSac(item.hsnSac, item.purchaseOrderProductId != null ? poHsnById.get(item.purchaseOrderProductId) : null),
+        }));
+        const groupedItems = aggregateSaleInvoiceItemsByBoq(pdfSourceItems, boqBySrNo, poDescriptionById, poItemCodeById);
         const rows = buildSaleInvoicePdfItems(groupedItems, isInterstate).map((row, index) => ({
             ...row,
             boq_item_name: groupedItems[index]?.boqItemName || "",
             po_item_description: groupedItems[index]?.poDescriptions[0] || "",
             po_item_descriptions: groupedItems[index]?.poDescriptions ?? [],
         }));
+        const hasDiscount = rows.some((row) => Number(row.discount_percent) > 0 || Number(row.discount_amount) > 0);
 
         const totalQuantity = rows.reduce((sum, item) => sum + item.quantity, 0);
         const lineItemSubtotal = rows.reduce((sum, item) => sum + item.total, 0);
@@ -1237,6 +1273,7 @@ export class SaleInvoiceService {
             dispatch_contact_person: "",
             dispatch_phone: "",
             is_interstate: isInterstate,
+            has_discount: hasDiscount,
             items: rows,
             hsn_summary: buildSaleInvoiceHsnSummary(rows),
             quantity: totalQuantity,
