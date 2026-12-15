@@ -37,7 +37,7 @@ export class SaleInvoiceController {
     @HttpCode(HttpStatus.CREATED)
     addWoAddress(
         @Param("type") type: string,
-        @Body() body: { woDetailId: number; customerName: string; address: string; gst?: string },
+        @Body() body: { woDetailId: number; customerName: string; address: string; gst: string },
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.addWoAddress(type, body, user.id);

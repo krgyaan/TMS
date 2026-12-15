@@ -340,6 +340,15 @@ export const AddressSchema = z.object({
   gst: z
     .string()
     .trim()
+    .transform((value) => value.toUpperCase())
+    .refine((value) => /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value), 'Enter a valid 15-character GSTIN'),
+});
+
+export const AddressDraftSchema = AddressSchema.extend({
+  gst: z
+    .string()
+    .trim()
+    .transform((value) => value.toUpperCase())
     .nullable()
     .optional()
     .or(z.literal('')),
@@ -350,8 +359,8 @@ export const SavePage4Schema = z.object({
   billingBoq: z.array(BOQItemSchema).optional(),
   buybackBoq: z.array(BOQItemSchema).optional(),
   buybackBoqApplicable: z.boolean().optional(),
-  billingAddresses: z.array(AddressSchema).optional(),
-  shippingAddresses: z.array(AddressSchema).optional(),
+  billingAddresses: z.array(AddressDraftSchema).optional(),
+  shippingAddresses: z.array(AddressDraftSchema).optional(),
 });
 
 export const SubmitPage4Schema = z.object({

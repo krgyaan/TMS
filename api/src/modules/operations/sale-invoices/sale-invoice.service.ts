@@ -756,7 +756,7 @@ export class SaleInvoiceService {
 
     async addWoAddress(
         type: string,
-        body: { woDetailId: number; customerName: string; address: string; gst?: string },
+        body: { woDetailId: number; customerName: string; address: string; gst: string },
         userId: number,
     ) {
         if (type !== "billing" && type !== "shipping") {
@@ -765,9 +765,13 @@ export class SaleInvoiceService {
         const woDetailId = Number(body.woDetailId);
         const customerName = (body.customerName || "").trim();
         const address = (body.address || "").trim();
+        const gst = (body.gst || "").trim().toUpperCase();
         if (!woDetailId) throw new BadRequestException("woDetailId is required");
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
+        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) {
+            throw new BadRequestException("Enter a valid 15-character GSTIN");
+        }
 
         const [woDetail] = await this.db
             .select({ id: woDetails.id })
@@ -783,7 +787,7 @@ export class SaleInvoiceService {
                 srNos: [],
                 customerName,
                 address,
-                gst: (body.gst || "").trim() || null,
+                gst,
             })
             .returning();
 
