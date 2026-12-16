@@ -264,7 +264,10 @@ export default function CreateSaleInvoicePage() {
     const boqRows = woBillingData?.billingBoq ?? [];
 
     const inventoryItems = useMemo(
-        () => (inventoryData?.items ?? []).filter((i: ProjectInventoryItem) => i.remainingQty > 0),
+        () =>
+            (inventoryData?.items ?? []).filter(
+                (i: ProjectInventoryItem) => i.remainingQty > 0 && Boolean(i.itemCode?.trim()),
+            ),
         [inventoryData],
     );
 
@@ -414,7 +417,7 @@ export default function CreateSaleInvoicePage() {
     const rowErrorMessages = (index: number): string[] => {
         const row = formErrors?.items?.[index];
         if (!row) return [];
-        return [row.lineItemSrNo?.message, row.purchaseOrderProductId?.message].filter(Boolean) as string[];
+        return [row.lineItemSrNo?.message, row.purchaseOrderProductId?.message, row.itemCode?.message].filter(Boolean) as string[];
     };
 
     const toggleLine = (srNo: number, checked: boolean) => {
@@ -437,20 +440,26 @@ export default function CreateSaleInvoicePage() {
     const appendToLine = (srNo: number, item: ProjectInventoryItem) => {
         if (usedProductIds.has(item.id)) return;
         const boq = hasBoq ? boqRows.find((b) => b.srNo === srNo) : undefined;
+        const itemCode = (boq?.itemCode || item.itemCode || "").trim();
+        if (!itemCode) {
+            toast.error("Select a PO item with an item code before adding it to the invoice.");
+            return;
+        }
+        const hsnSac = (item.hsnSac || boq?.hsnSac || "").trim();
         const existingDiscount = (form.getValues("items") as any[]).find(
             (it) => Number(it?.lineItemSrNo) === srNo,
         )?.discountPercent;
         append({
             lineItemSrNo: srNo,
             itemDescription: boq?.itemDescription ?? item.description,
-            itemCode: boq?.itemCode ?? item.itemCode ?? undefined,
+            itemCode,
             qty: item.remainingQty,
             rate: boq ? Number(boq.rate || 0) : item.rate,
             gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
             discountPercent: Number(existingDiscount) || 0,
             purchaseOrderProductId: item.id,
             unit: item.unit || "NOS",
-            hsnSac: item.hsnSac || undefined,
+            hsnSac: hsnSac || undefined,
         } as any);
         void form.trigger([...stepOneFields]);
     };
@@ -819,7 +828,8 @@ export default function CreateSaleInvoicePage() {
                                                     <TableHeader>
                                                         <TableRow>
                                                             <TableHead className="w-[4%]">#</TableHead>
-                                                            <TableHead className={hasBoq ? "w-[34%]" : "w-[56%]"}>Description</TableHead>
+                                                            <TableHead className={hasBoq ? "w-[26%]" : "w-[44%]"}>Description</TableHead>
+                                                            <TableHead className="w-[10%]">HSN/SAC</TableHead>
                                                             {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
                                                             <TableHead className="w-[8%] text-right">{hasBoq ? "Mapped Qty *" : "Qty *"}</TableHead>
                                                             <TableHead className="w-[9%] text-right">Rate (₹)</TableHead>
@@ -840,6 +850,7 @@ export default function CreateSaleInvoicePage() {
                                                                         <Badge variant="secondary" className="text-[10px]">BOQ</Badge>
                                                                     </span>
                                                                 </TableCell>
+                                                                <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">
@@ -871,7 +882,7 @@ export default function CreateSaleInvoicePage() {
                                                         {g.indexes.length === 0 && (
                                                             <TableRow>
                                                                 <TableCell
-                                                                    colSpan={hasBoq ? 10 : 7}
+                                                                    colSpan={hasBoq ? 11 : 8}
                                                                     className="text-center py-6 text-sm text-muted-foreground"
                                                                 >
                                                                     No PO items mapped to this line yet.
@@ -905,11 +916,6 @@ export default function CreateSaleInvoicePage() {
                                                                                     {linkedItem.itemCode}
                                                                                 </Badge>
                                                                             )}
-                                                                            {(linkedItem?.hsnSac || item.hsnSac) && (
-                                                                                <Badge variant="outline" className="text-[10px] font-mono">
-                                                                                    HSN: {linkedItem?.hsnSac || item.hsnSac}
-                                                                                </Badge>
-                                                                            )}
                                                                             {linkedItem && (
                                                                                 <Badge
                                                                                     variant="secondary"
@@ -930,6 +936,9 @@ export default function CreateSaleInvoicePage() {
                                                                                 {msg}
                                                                             </p>
                                                                         ))}
+                                                                    </TableCell>
+                                                                    <TableCell className="p-1 align-top pt-4 font-mono text-xs text-muted-foreground">
+                                                                        {item.hsnSac || linkedItem?.hsnSac || g.boq?.hsnSac || "—"}
                                                                     </TableCell>
                                                                     {hasBoq && <TableCell />}
                                                                     <TableCell className="p-1 align-top pt-2">
@@ -1512,7 +1521,8 @@ export default function CreateSaleInvoicePage() {
                                                 <TableHeader>
                                                     <TableRow>
                                                         <TableHead className="w-[6%]">SR</TableHead>
-                                                        <TableHead className={hasBoq ? "w-[32%]" : "w-[55%]"}>Description</TableHead>
+                                                        <TableHead className={hasBoq ? "w-[24%]" : "w-[44%]"}>Description</TableHead>
+                                                        <TableHead className="w-[11%]">HSN/SAC</TableHead>
                                                         {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>}
                                                         <TableHead className="w-[9%] text-right">{hasBoq ? "Mapped Qty" : "Qty"}</TableHead>
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
@@ -1525,7 +1535,7 @@ export default function CreateSaleInvoicePage() {
                                                 <TableBody>
                                                     {g.indexes.length === 0 && (
                                                         <TableRow>
-                                                            <TableCell colSpan={hasBoq ? 9 : 6} className="text-center py-4 text-muted-foreground text-sm">
+                                                            <TableCell colSpan={hasBoq ? 10 : 7} className="text-center py-4 text-muted-foreground text-sm">
                                                                 No items mapped to this line.
                                                             </TableCell>
                                                         </TableRow>
@@ -1539,6 +1549,7 @@ export default function CreateSaleInvoicePage() {
                                                                     <Badge variant="secondary" className="text-[10px]">BOQ</Badge>
                                                                 </span>
                                                             </TableCell>
+                                                            <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
                                                             <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
                                                             <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
                                                             <TableCell className="text-right tabular-nums">
@@ -1580,6 +1591,9 @@ export default function CreateSaleInvoicePage() {
                                                                             PO: {linkedItem.poNumber}
                                                                         </Badge>
                                                                     )}
+                                                                </TableCell>
+                                                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                                                    {item.hsnSac || linkedItem?.hsnSac || g.boq?.hsnSac || "—"}
                                                                 </TableCell>
                                                                 {hasBoq && <TableCell />}
                                                                 <TableCell className="text-right tabular-nums">

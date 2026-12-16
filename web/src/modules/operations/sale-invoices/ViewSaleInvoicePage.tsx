@@ -606,6 +606,7 @@ const ViewSaleInvoicePage = () => {
                                         <TableRow className="bg-muted/50">
                                             <TableHead className="text-xs uppercase font-semibold">Sr No</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">Description</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">HSN/SAC</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">PO Ref</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Qty</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Rate</TableHead>
@@ -625,6 +626,7 @@ const ViewSaleInvoicePage = () => {
                                                     {item.itemDescription}
                                                     {item.unit && <span className="ml-1 text-xs text-muted-foreground">({item.unit})</span>}
                                                 </TableCell>
+                                                <TableCell className="text-sm font-mono text-muted-foreground">{item.hsnSac || "—"}</TableCell>
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.poNumber ? (
                                                         <Badge variant="outline" className="font-mono text-xs">{item.poNumber}</Badge>

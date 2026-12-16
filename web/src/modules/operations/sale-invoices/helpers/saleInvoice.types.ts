@@ -196,6 +196,7 @@ export interface WoBoqItem {
     srNo: number;
     itemDescription: string;
     itemCode?: string | null;
+    hsnSac?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;

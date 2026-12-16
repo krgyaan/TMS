@@ -635,12 +635,13 @@ export class SaleInvoiceService {
         const invoiceNumber = await this.generatePendingInvoiceNumber();
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
+                    itemCode: woBillingBoq.itemCode,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -682,6 +683,8 @@ export class SaleInvoiceService {
                     projectId: purchaseOrders.projectId,
                     poApproved: purchaseOrders.poApproved,
                     description: purchaseOrderProducts.description,
+                    poItemCode: purchaseOrderProducts.itemCode,
+                    masterItemCode: inventoryItems.itemCode,
                     hsnSac: purchaseOrderProducts.hsnSac,
                     masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
                     unit: purchaseOrderProducts.unit,
@@ -706,6 +709,17 @@ export class SaleInvoiceService {
                 if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
                     throw new BadRequestException(
                         `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
+                    );
+                }
+                const boqItemCode = boqBySrNo.get(item.lineItemSrNo)?.itemCode;
+                const hasItemCode = Boolean(
+                    prod.poItemCode?.trim() ||
+                    prod.masterItemCode?.trim() ||
+                    boqItemCode?.trim(),
+                );
+                if (!hasItemCode) {
+                    throw new BadRequestException(
+                        `Item "${item.itemDescription || "unknown"}" does not have an item code selected`,
                     );
                 }
             }
