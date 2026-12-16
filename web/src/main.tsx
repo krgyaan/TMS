@@ -66,6 +66,11 @@ import { AuthProvider } from "./app/providers/AuthProvider";
 import { Toaster } from "sonner";
 import "./index.css";
 import App from "./App";
+import { setupPwaAutoUpdate } from "./lib/pwa";
+
+if (import.meta.env.PROD) {
+    setupPwaAutoUpdate();
+}
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>

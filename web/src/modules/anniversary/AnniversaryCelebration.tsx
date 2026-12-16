@@ -16,7 +16,11 @@ export function AnniversaryCelebration() {
 
     return (
         <>
-            {ANNIVERSARY_CONFIG.garland && <AnniversaryGarland />}
+            {ANNIVERSARY_CONFIG.garland && (
+                <div className="pointer-events-none sticky top-16 z-40 h-0 w-full">
+                    <AnniversaryGarland />
+                </div>
+            )}
             {ANNIVERSARY_CONFIG.confettiButton && !prefersReducedMotion && (
                 <AnniversaryConfettiButton />
             )}
