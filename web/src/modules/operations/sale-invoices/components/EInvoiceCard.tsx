@@ -101,21 +101,21 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                         <dl className="grid gap-2 text-sm sm:grid-cols-2">
                             <div className="flex justify-between gap-3">
                                 <dt className="text-muted-foreground">IRN</dt>
-                                <dd className="truncate font-mono text-xs" title={data?.irn ?? undefined}>
+                                <dd className="truncate font-mono text-xs whitespace-normal [overflow-wrap:anywhere]" title={data?.irn ?? undefined}>
                                     {data?.irn ?? "—"}
                                 </dd>
                             </div>
                             <div className="flex justify-between gap-3">
                                 <dt className="text-muted-foreground">Ack no.</dt>
-                                <dd>{data?.ackNo ?? "—"}</dd>
+                                <dd className="whitespace-normal [overflow-wrap:anywhere]">{data?.ackNo ?? "—"}</dd>
                             </div>
                             <div className="flex justify-between gap-3">
                                 <dt className="text-muted-foreground">Ack date</dt>
-                                <dd>{data?.ackDate ?? "—"}</dd>
+                                <dd className="whitespace-normal [overflow-wrap:anywhere]">{data?.ackDate ?? "—"}</dd>
                             </div>
                             <div className="flex justify-between gap-3">
                                 <dt className="text-muted-foreground">Generated</dt>
-                                <dd>{data?.generatedAt ? new Date(data.generatedAt).toLocaleString() : "—"}</dd>
+                                <dd className="whitespace-normal [overflow-wrap:anywhere]">{data?.generatedAt ? new Date(data.generatedAt).toLocaleString() : "—"}</dd>
                             </div>
                         </dl>
 

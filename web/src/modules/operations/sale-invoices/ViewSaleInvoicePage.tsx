@@ -271,7 +271,7 @@ const ViewSaleInvoicePage = () => {
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.billingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.billingAddress || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Customer</TableCell>
@@ -287,28 +287,28 @@ const ViewSaleInvoicePage = () => {
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.shippingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.shippingAddress || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Raised By</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.raisedByName || si.raisedBy || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.raisedByName || si.raisedBy || '—'}</TableCell>
                                 </TableRow>
                                 {si.remarks && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Remarks</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.remarks}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.remarks}</TableCell>
                                     </TableRow>
                                 )}
                                 {si.changesRemark && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">{si.status === "rejected" ? "Rejection Reason" : "Changes Remark"}</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.changesRemark}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.changesRemark}</TableCell>
                                     </TableRow>
                                 )}
                                 {si.approvedBy && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Approved By</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>
                                             {si.approvedByName || si.approvedBy}{si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}
                                         </TableCell>
                                     </TableRow>
@@ -333,7 +333,7 @@ const ViewSaleInvoicePage = () => {
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
                                     </TableRow>
                                     <SectionHeader title="Transport" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
