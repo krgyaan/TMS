@@ -95,6 +95,16 @@ export interface EInvoiceStatusView {
     cancelledHistory: EInvoiceHistoryItem[];
 }
 
+export interface EInvoicePdfResult {
+    generated: boolean;
+    version?: string;
+    error?: string;
+}
+
+export interface EInvoiceCancelView extends EInvoiceStatusView {
+    pdfGeneration: EInvoicePdfResult;
+}
+
 const DUPLICATE_IRN_CODES = new Set(["2150", "2278"]);
 
 @Injectable()
@@ -231,7 +241,7 @@ export class EInvoiceService {
         }
     }
 
-    async cancel(saleInvoiceId: number, reasonCode: string, remark: string): Promise<EInvoiceStatusView> {
+    async cancel(saleInvoiceId: number, reasonCode: string, remark: string): Promise<EInvoiceCancelView> {
         assertEInvoiceConfigured(this.config);
 
         const row = await this.findActiveRecord(saleInvoiceId);
@@ -246,7 +256,8 @@ export class EInvoiceService {
 
             if (cancelled) {
                 await this.markSaleInvoiceCancelled(saleInvoiceId);
-                return this.getStatus(saleInvoiceId);
+                const pdfGeneration = await this.regenerateSaleInvoicePdf(saleInvoiceId, "already-cancelled");
+                return { ...(await this.getStatus(saleInvoiceId)), pdfGeneration };
             }
 
             throw new NotFoundException("No e-invoice exists for this sale invoice");
@@ -291,9 +302,9 @@ export class EInvoiceService {
             .where(eq(sandboxEInvoices.id, row.id));
 
         await this.markSaleInvoiceCancelled(saleInvoiceId);
-        await this.regenerateSaleInvoicePdf(saleInvoiceId, "cancel");
+        const pdfGeneration = await this.regenerateSaleInvoicePdf(saleInvoiceId, "cancel");
 
-        return this.getStatus(saleInvoiceId);
+        return { ...(await this.getStatus(saleInvoiceId)), pdfGeneration };
     }
 
     async getPdfUrl(saleInvoiceId: number): Promise<{ url: string; irn: string }> {
@@ -569,15 +580,18 @@ export class EInvoiceService {
         await this.db.update(saleInvoices).set({ status: "cancelled", updatedAt: new Date() }).where(eq(saleInvoices.id, saleInvoiceId));
     }
 
-    private async regenerateSaleInvoicePdf(saleInvoiceId: number, context: string): Promise<void> {
+    private async regenerateSaleInvoicePdf(saleInvoiceId: number, context: string): Promise<EInvoicePdfResult> {
         try {
-            await this.saleInvoices.regeneratePdfWithEInvoice(saleInvoiceId);
+            const result = await this.saleInvoices.regeneratePdfWithEInvoice(saleInvoiceId);
+            return { generated: result.generated, version: result.version };
         } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
             this.logger.warn("Failed to regenerate Sale Invoice PDF with e-invoice details", {
                 saleInvoiceId,
                 context,
-                error: error instanceof Error ? error.message : String(error),
+                error: message,
             });
+            return { generated: false, error: message };
         }
     }
 

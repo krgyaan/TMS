@@ -8,6 +8,7 @@ import { useSaleInvoice } from "@/hooks/api/useSaleInvoices";
 import { formatINR } from "@/hooks/useINRFormatter";
 import type { EInvoiceState } from "@/services/api/sandbox.service";
 import { sandboxService } from "@/services/api/sandbox.service";
+import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { Download, Loader2, ReceiptText, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -33,6 +34,10 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
     const cancelMutation = useCancelEInvoice(saleInvoiceId);
     const [downloading, setDownloading] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [cancelProcessing, setCancelProcessing] = useState(false);
+    const [cancelError, setCancelError] = useState<string | null>(null);
+    const [cancelResult, setCancelResult] = useState<{ pdfUrl: string | null; pdfError: string | null } | null>(null);
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
@@ -63,15 +68,65 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
         }
     };
 
-    const handleCancel = async () => {
-        if (!window.confirm("Cancel this e-invoice? This is only allowed within 24 hours of generation.")) return;
+    const openCancelDialog = () => {
+        setCancelError(null);
+        setCancelResult(null);
+        setCancelOpen(true);
+    };
+
+    const closeCancelDialog = (open: boolean) => {
+        if (!open && cancelProcessing) return;
+        if (!open) {
+            setCancelError(null);
+            setCancelResult(null);
+        }
+        setCancelOpen(open);
+    };
+
+    const handleConfirmCancel = async () => {
+        setCancelError(null);
+        setCancelResult(null);
+        setCancelProcessing(true);
 
         try {
-            await cancelMutation.mutateAsync({ reasonCode: "4", remark: "Cancelled from TMS" });
-            toast.success("e-Invoice cancelled");
+            const result = await cancelMutation.mutateAsync({ reasonCode: "4", remark: "Cancelled from TMS" });
+            let pdfUrl: string | null = null;
+            let pdfError: string | null = result.pdfGeneration?.error ?? null;
+
+            if (!pdfError) {
+                if (result.pdfGeneration?.version) {
+                    pdfUrl = saleInvoiceApi.getSaleInvoicePdfUrl(saleInvoiceId, result.pdfGeneration.version);
+                } else {
+                    try {
+                        const versions = await saleInvoiceApi.getPdfVersions(saleInvoiceId);
+                        const latest = Object.keys(versions).sort().at(-1);
+                        if (latest) {
+                            pdfUrl = saleInvoiceApi.getSaleInvoicePdfUrl(saleInvoiceId, latest);
+                        } else {
+                            pdfError = "No sale-invoice PDF version is available.";
+                        }
+                    } catch (err) {
+                        pdfError = err instanceof Error ? err.message : "Failed to load sale-invoice PDF versions";
+                    }
+                }
+            }
+
+            setCancelResult({ pdfUrl, pdfError });
+            toast.success("e-Invoice cancelled and sale invoice PDF re-printed");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to cancel e-invoice");
+            setCancelError(err instanceof Error ? err.message : "Failed to cancel e-invoice");
+        } finally {
+            setCancelProcessing(false);
         }
+    };
+
+    const handleOpenCancelledPdf = () => {
+        if (!cancelResult?.pdfUrl) {
+            toast.error(cancelResult?.pdfError ?? "Cancelled PDF is not available");
+            return;
+        }
+
+        window.open(cancelResult.pdfUrl, "_blank", "noopener,noreferrer");
     };
 
     const handleDownload = async () => {
@@ -193,10 +248,10 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                             size="sm"
                             variant="outline"
                             className="text-destructive hover:text-destructive"
-                            onClick={handleCancel}
-                            disabled={cancelMutation.isPending || status !== "generated"}
+                            onClick={openCancelDialog}
+                            disabled={cancelProcessing || status !== "generated"}
                         >
-                            {cancelMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                            {cancelProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
                             Cancel e-invoice
                         </Button>
                     </div>
@@ -281,6 +336,86 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                             {isCancelled ? "Confirm & Generate New E-Invoice" : "Confirm & Generate E-Invoice"}
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={cancelOpen} onOpenChange={closeCancelDialog}>
+                <DialogContent
+                    className="sm:max-w-md text-center"
+                    onInteractOutside={(event) => {
+                        if (cancelProcessing) event.preventDefault();
+                    }}
+                    onEscapeKeyDown={(event) => {
+                        if (cancelProcessing) event.preventDefault();
+                    }}
+                >
+                    {cancelProcessing ? (
+                        <>
+                            <DialogHeader className="items-center text-center">
+                                <DialogTitle>Cancelling e-Invoice</DialogTitle>
+                            </DialogHeader>
+                            <div className="flex flex-col items-center gap-3 py-4 text-sm text-muted-foreground">
+                                <Loader2 className="h-8 w-8 animate-spin text-destructive" />
+                                <p>Cancelling on GST Portal, updating status and re-printing the PDF with the CANCELLED watermark…</p>
+                            </div>
+                        </>
+                    ) : cancelResult ? (
+                        <>
+                            <DialogHeader className="items-center text-center">
+                                <DialogTitle>e-Invoice Cancelled</DialogTitle>
+                                <DialogDescription>
+                                    The sale invoice status is now Cancelled and the PDF has been re-printed with the CANCELLED watermark.
+                                </DialogDescription>
+                            </DialogHeader>
+                            {cancelResult.pdfError ? (
+                                <p className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+                                    PDF re-print issue: {cancelResult.pdfError}
+                                </p>
+                            ) : null}
+                            <DialogFooter className="sm:justify-center">
+                                <Button type="button" variant="outline" onClick={() => closeCancelDialog(false)}>
+                                    Close
+                                </Button>
+                                <Button type="button" onClick={handleOpenCancelledPdf} disabled={!cancelResult.pdfUrl}>
+                                    Open Cancelled PDF
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    ) : cancelError ? (
+                        <>
+                            <DialogHeader className="items-center text-center">
+                                <DialogTitle>Unable to Cancel e-Invoice</DialogTitle>
+                            </DialogHeader>
+                            <p className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{cancelError}</p>
+                            <DialogFooter className="sm:justify-center">
+                                <Button type="button" variant="outline" onClick={() => closeCancelDialog(false)}>
+                                    Close
+                                </Button>
+                                <Button type="button" onClick={handleConfirmCancel}>
+                                    Retry
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    ) : (
+                        <>
+                            <DialogHeader className="items-center text-center">
+                                <DialogTitle>Cancel GST e-Invoice?</DialogTitle>
+                                <DialogDescription>
+                                    This will cancel the e-invoice on the GST Portal, update the sale invoice status to Cancelled, and re-print the
+                                    PDF with a CANCELLED watermark.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <p className="text-xs text-muted-foreground">GST cancellation is only allowed within 24 hours of generation.</p>
+                            <DialogFooter className="sm:justify-center">
+                                <Button type="button" variant="outline" onClick={() => closeCancelDialog(false)}>
+                                    Keep Invoice
+                                </Button>
+                                <Button type="button" variant="destructive" onClick={handleConfirmCancel}>
+                                    Cancel E-Invoice
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
         </Card>

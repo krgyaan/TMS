@@ -51,6 +51,16 @@ export interface EInvoiceStatus {
     cancelledHistory: EInvoiceHistoryItem[]
 }
 
+export interface EInvoicePdfGeneration {
+    generated: boolean
+    version?: string
+    error?: string
+}
+
+export interface EInvoiceCancelResult extends EInvoiceStatus {
+    pdfGeneration: EInvoicePdfGeneration
+}
+
 export interface EInvoiceGenerateResult {
     status: string
     dryRun: boolean
@@ -74,8 +84,8 @@ class SandboxService extends BaseApiService {
         return this.post<EInvoiceGenerateResult>(`sale-invoices/${saleInvoiceId}/einvoice`)
     }
 
-    async cancelEInvoice(saleInvoiceId: number, reasonCode: '1' | '2' | '3' | '4', remark: string): Promise<EInvoiceStatus> {
-        return this.post<EInvoiceStatus>(`sale-invoices/${saleInvoiceId}/einvoice/cancel`, { reasonCode, remark })
+    async cancelEInvoice(saleInvoiceId: number, reasonCode: '1' | '2' | '3' | '4', remark: string): Promise<EInvoiceCancelResult> {
+        return this.post<EInvoiceCancelResult>(`sale-invoices/${saleInvoiceId}/einvoice/cancel`, { reasonCode, remark })
     }
 
     async getEInvoicePdf(saleInvoiceId: number): Promise<{ url: string; irn: string }> {
