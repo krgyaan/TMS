@@ -134,7 +134,6 @@ const SaleInvoiceListPage: React.FC = () => {
                 onClick: (row) => handleView(row),
             },
         ];
-
         if (canViewApproval) {
             base.unshift({
                 label: "Review & Approve",
@@ -142,6 +141,7 @@ const SaleInvoiceListPage: React.FC = () => {
                 onClick: (row) => openApproval(row),
             });
         }
+
 
         if (isAccountsSection) {
             return [
