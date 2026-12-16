@@ -620,11 +620,11 @@ const ViewSaleInvoicePage = () => {
                                         {items.map((item: any, idx: number) => (
                                             <TableRow key={idx} className="hover:bg-muted/30">
                                                 <TableCell className="text-sm">{item.srNo ?? idx + 1}</TableCell>
-                                                <TableCell className="text-sm">
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.itemDescription}
                                                     {item.unit && <span className="ml-1 text-xs text-muted-foreground">({item.unit})</span>}
                                                 </TableCell>
-                                                <TableCell className="text-sm">
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.poNumber ? (
                                                         <Badge variant="outline" className="font-mono text-xs">{item.poNumber}</Badge>
                                                     ) : (
