@@ -4,7 +4,6 @@ import { join } from "path";
 import { BadRequestException } from "@nestjs/common";
 
 import { VendorDispatchService } from "./vendor-dispatch.service";
-import { computePurchaseOrderContentHash } from "./vendor-document-hash.util";
 
 // Keep the Gmail client (and its ESM-only `uuid` dependency) out of this unit test.
 jest.mock("@/modules/notifications/notifications.dispatcher.service", () => ({
@@ -77,7 +76,7 @@ const basePo = {
     vendorSendNumbers: [],
     vendorCopySentAt: null,
     generatedPdfVersions: {
-        "v-2026-12-01_10-00-00": { path: TEST_PDF, hash: "" },
+        "v-2026-12-01_10-00-00": { path: TEST_PDF },
     },
 };
 const paymentRow = {
@@ -96,10 +95,7 @@ function build(selectQueue: any[][], poOverrides: Record<string, unknown> = {}) 
     const po = { ...basePo, ...poOverrides };
     if (!poOverrides.generatedPdfVersions) {
         po.generatedPdfVersions = {
-            "v-2026-12-01_10-00-00": {
-                path: TEST_PDF,
-                hash: computePurchaseOrderContentHash(po, [], []),
-            },
+            "v-2026-12-01_10-00-00": { path: TEST_PDF },
         };
     }
     const creator = po.poRaisedBy != null ? [[{ name: "Creator Name", email: "creator@x.com", mobile: "9000000009" }]] : [];
@@ -226,7 +222,7 @@ describe("VendorDispatchService.sendCopy", () => {
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
-    it("attaches the PDF matching the current document content, not merely the newest label", async () => {
+    it("attaches the latest generated PDF from the document, regardless of stored hash", async () => {
         const { service, notifications } = build(
             [
                 [], // already-sent emails
@@ -235,8 +231,8 @@ describe("VendorDispatchService.sendCopy", () => {
             ],
             {
                 generatedPdfVersions: {
-                    "v-2026-12-05_10-00-00": { path: "operations/po/newer-but-stale.pdf", hash: "stale" },
-                    "v-2026-11-01_10-00-00": { path: TEST_PDF, hash: computePurchaseOrderContentHash(basePo, [], []) },
+                    "v-2026-12-05_10-00-00": { path: TEST_PDF, hash: "stale" },
+                    "v-2026-11-01_10-00-00": { path: "operations/po/older.pdf", hash: "current" },
                 },
             },
         );
@@ -249,7 +245,7 @@ describe("VendorDispatchService.sendCopy", () => {
     it("refuses to send when the latest PDF file is missing", async () => {
         const { service, notifications, openwa } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
             generatedPdfVersions: {
-                "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: computePurchaseOrderContentHash(basePo, [], []) },
+                "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf" },
             },
             vendorSendEmails: ["v@x.com"],
             vendorSendNumbers: ["919876543210"],

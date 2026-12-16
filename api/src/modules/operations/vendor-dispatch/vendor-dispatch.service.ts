@@ -23,7 +23,6 @@ import { NotificationsDispatcher } from "@/modules/notifications/notifications.d
 import { OpenwaService, type WhatsappSendContext } from "@/openwa/openwa.service";
 
 import { normalizeVendorEmails, normalizeVendorNumbers } from "./vendor-contacts.util";
-import { computePurchaseOrderContentHash, computeVendorWorkOrderContentHash } from "./vendor-document-hash.util";
 import type { VendorDocType, VendorRecipientStore, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
 import {
     mergeAccountEmails,
@@ -128,14 +127,7 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/** Selects the PDF whose content hash matches the current document, not merely the newest label. */
-function pdfPathForHash(versions: unknown, contentHash: string): string | null {
-    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string; hash?: string }>);
-    const match = entries.find(([, entry]) => entry?.path && entry.hash === contentHash);
-    return match?.[1].path ?? null;
-}
-
-/** Sale invoices always regenerate their PDF on changes; the newest version is current. */
+/** The newest version key is the current PDF for every document type. */
 function latestPdfPath(versions: unknown): string | null {
     const entries = Object.entries((versions ?? {}) as Record<string, { path?: string }>).filter(([, entry]) => entry?.path);
     entries.sort(([a], [b]) => b.localeCompare(a));
@@ -556,7 +548,6 @@ export class VendorDispatchService {
             const numberStore = readRecipientStore(po.vendorSendNumbers);
             const creator = po.poRaisedBy != null ? await this.loadUser(po.poRaisedBy) : null;
             const tender = po.tenderId != null ? await this.loadTender(po.tenderId) : null;
-            const contentHash = computePurchaseOrderContentHash(po, products, charges);
 
             return {
                 docType,
@@ -586,7 +577,7 @@ export class VendorDispatchService {
                 recipientEmails: emailStore,
                 recipientNumbers: numberStore,
                 copySentAt: po.vendorCopySentAt,
-                pdfPath: pdfPathForHash(po.generatedPdfVersions, contentHash),
+                pdfPath: latestPdfPath(po.generatedPdfVersions),
                 items: products.map(product => ({
                     description: product.description,
                     unit: product.unit,
@@ -694,7 +685,6 @@ export class VendorDispatchService {
         const numberStore = readRecipientStore(wo.vendorSendNumbers);
         const creator = wo.woRaisedBy != null ? await this.loadUser(wo.woRaisedBy) : null;
         const tender = wo.tenderId != null ? await this.loadTender(wo.tenderId) : null;
-        const contentHash = computeVendorWorkOrderContentHash(wo, items, charges);
 
         return {
             docType,
@@ -724,7 +714,7 @@ export class VendorDispatchService {
             recipientEmails: emailStore,
             recipientNumbers: numberStore,
             copySentAt: wo.vendorCopySentAt,
-            pdfPath: pdfPathForHash(wo.generatedPdfVersions, contentHash),
+            pdfPath: latestPdfPath(wo.generatedPdfVersions),
             items: items.map(item => ({
                 description: item.description,
                 unit: null,
