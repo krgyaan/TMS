@@ -74,6 +74,7 @@ export type SaleInvoiceStatus =
     | "accounts_pending"
     | "draft"
     | "e_invoiced"
+    | "cancelled"
     | "credit_note"
     | "payment_received"
     | "completed"

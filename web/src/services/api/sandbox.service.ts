@@ -28,6 +28,16 @@ export interface SandboxStatus {
 
 export type EInvoiceState = 'not_generated' | 'pending' | 'generated' | 'cancelled' | 'failed'
 
+export interface EInvoiceHistoryItem {
+    id: number
+    status: EInvoiceState
+    irn: string | null
+    ackNo: string | null
+    ackDate: string | null
+    generatedAt: string | null
+    cancelledAt: string | null
+}
+
 export interface EInvoiceStatus {
     status: EInvoiceState
     saleInvoiceId: number
@@ -38,6 +48,7 @@ export interface EInvoiceStatus {
     cancelledAt: string | null
     errorCode: string | null
     errorMessage: string | null
+    cancelledHistory: EInvoiceHistoryItem[]
 }
 
 export interface EInvoiceGenerateResult {

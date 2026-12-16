@@ -36,8 +36,8 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
-    const isFinalized = invoiceStatus === "draft" || invoiceStatus === "e_invoiced";
-    const isDraft = invoiceStatus === "draft";
+    const canGenerateInvoice = invoiceStatus === "draft" || invoiceStatus === "e_invoiced" || invoiceStatus === "cancelled";
+    const isCancelled = status === "cancelled";
     const invoiceNumber = (invoice as { invoiceNumber?: string | null } | undefined)?.invoiceNumber || "";
     const isPendingNumber = invoiceNumber.startsWith("SI/PENDING/");
 
@@ -50,7 +50,13 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                 toast.info("Dry run built; no Sandbox call was made");
             } else {
                 setReviewOpen(false);
-                toast.success(wasGenerated ? "Sale invoice PDF refreshed with IRN, Ack and QR" : "e-Invoice generated and final invoice number assigned");
+                toast.success(
+                    wasGenerated
+                        ? "Sale invoice PDF refreshed with IRN, Ack and QR"
+                        : isCancelled
+                          ? "New e-Invoice generated and sale invoice PDF updated"
+                          : "e-Invoice generated and final invoice number assigned"
+                );
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to generate e-invoice");
@@ -117,6 +123,12 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                                 <dt className="text-muted-foreground">Generated</dt>
                                 <dd className="whitespace-normal [overflow-wrap:anywhere]">{data?.generatedAt ? new Date(data.generatedAt).toLocaleString() : "—"}</dd>
                             </div>
+                            {data?.cancelledAt ? (
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-muted-foreground">Cancelled</dt>
+                                    <dd className="whitespace-normal [overflow-wrap:anywhere]">{new Date(data.cancelledAt).toLocaleString()}</dd>
+                                </div>
+                            ) : null}
                         </dl>
 
                         {data?.errorMessage ? (
@@ -125,10 +137,27 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                                 {data.errorMessage}
                             </p>
                         ) : null}
+
+                        {data?.cancelledHistory?.length ? (
+                            <div className="rounded-md border bg-muted/30 p-2 text-xs">
+                                <p className="mb-1 font-medium text-muted-foreground">Cancelled IRN history</p>
+                                <ul className="space-y-2">
+                                    {data.cancelledHistory.map((item) => (
+                                        <li key={item.id} className="space-y-0.5">
+                                            <p className="font-mono [overflow-wrap:anywhere]">{item.irn ?? "—"}</p>
+                                            <p className="text-muted-foreground">
+                                                Ack {item.ackNo ?? "—"}
+                                                {item.cancelledAt ? ` · Cancelled ${new Date(item.cancelledAt).toLocaleString()}` : ""}
+                                            </p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : null}
                     </>
                 )}
 
-                {!isFinalized ? (
+                {!canGenerateInvoice ? (
                     <p className="text-sm text-muted-foreground">The sale invoice must be approved by Accounts before generating its e-invoice.</p>
                 ) : null}
 
@@ -137,10 +166,10 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                         <Button
                             size="sm"
                             onClick={() => setReviewOpen(true)}
-                            disabled={!isDraft || generateMutation.isPending || status === "generated" || status === "cancelled"}
+                            disabled={!canGenerateInvoice || generateMutation.isPending || status === "generated" || status === "pending"}
                         >
                             {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            {status === "failed" ? "Retry E-Invoice" : "Generate E-Invoice"}
+                            {status === "failed" ? "Retry E-Invoice" : isCancelled ? "Generate New E-Invoice" : "Generate E-Invoice"}
                         </Button>
 
                         {status === "generated" && (
@@ -181,7 +210,9 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                     <DialogHeader>
                         <DialogTitle>Review Sale Invoice before generating e-Invoice</DialogTitle>
                         <DialogDescription>
-                            Confirm the invoice details below. The final VE/T invoice number is assigned and the Sandbox e-Invoice API is called only after you confirm.
+                            {isCancelled
+                                ? "Generate a new e-Invoice using the same invoice number and date. The cancelled IRN stays stored in history."
+                                : "Confirm the invoice details below. The final VE/T invoice number is assigned and the Sandbox e-Invoice API is called only after you confirm."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -247,7 +278,7 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                         </Button>
                         <Button type="button" onClick={handleGenerate} disabled={generateMutation.isPending}>
                             {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            Confirm &amp; Generate E-Invoice
+                            {isCancelled ? "Confirm & Generate New E-Invoice" : "Confirm & Generate E-Invoice"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
