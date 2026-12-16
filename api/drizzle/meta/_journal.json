@@ -988,6 +988,13 @@
       "when": 1816600000000,
       "tag": "0214_sale_invoice_vendor_dispatch",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1816700000000,
+      "tag": "0215_sandbox_e_invoice_cancel_history",
+      "breakpoints": true
     }
   ]
 }

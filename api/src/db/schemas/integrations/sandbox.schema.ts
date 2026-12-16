@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { bigint, bigserial, date, index, integer, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { saleInvoices } from "../operations/sale-invoices.schema";
 
@@ -28,9 +29,9 @@ export const sandboxApiLogs = pgTable(
 );
 
 /**
- * One row per sale invoice. The unique indexes make IRN generation idempotent:
- * a sale invoice can only have one e-invoice, and an (environment, seller,
- * document type, number, date) tuple can only be registered once.
+ * One active row per sale invoice, plus any number of cancelled history rows.
+ * Cancelled IRNs stay stored so a cancelled e-invoice can be re-generated with
+ * the same document details while the previous IRN remains auditable.
  */
 export const sandboxEInvoices = pgTable(
     "sandbox_e_invoices",
@@ -61,8 +62,13 @@ export const sandboxEInvoices = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
     table => [
-        uniqueIndex("uq_sandbox_e_invoices_sale_invoice").on(table.saleInvoiceId),
-        uniqueIndex("uq_sandbox_e_invoices_document").on(table.environment, table.sellerGstin, table.docType, table.docNumber, table.docDate),
+        uniqueIndex("uq_sandbox_e_invoices_active_sale_invoice")
+            .on(table.saleInvoiceId)
+            .where(sql`${table.status} <> 'cancelled'`),
+        uniqueIndex("uq_sandbox_e_invoices_active_document")
+            .on(table.environment, table.sellerGstin, table.docType, table.docNumber, table.docDate)
+            .where(sql`${table.status} <> 'cancelled'`),
+        index("idx_sandbox_e_invoices_sale_invoice").on(table.saleInvoiceId),
         index("idx_sandbox_e_invoices_status").on(table.status, table.createdAt),
         index("idx_sandbox_e_invoices_irn").on(table.irn),
     ]
