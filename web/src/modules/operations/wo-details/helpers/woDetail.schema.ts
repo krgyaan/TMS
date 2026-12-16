@@ -64,6 +64,14 @@ export const BOQItemSchema = z.object({
   gstAmount: z.number().optional(),
   totalAmount: z.number().optional(),
   sortOrder: z.number().optional(),
+}).superRefine((item, ctx) => {
+  if (!item.inventoryItemId || !item.itemCode?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["itemCode"],
+      message: "Select an item code",
+    });
+  }
 });
 
 export const AddressSchema = z.object({

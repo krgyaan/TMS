@@ -366,9 +366,28 @@ export const SavePage4Schema = z.object({
 export const SubmitPage4Schema = z.object({
   orderNature: z.enum(["supply", "service", "sitc"]).optional(),
   billingBoq: z
-    .array(BOQItemSchema)
+    .array(BOQItemSchema.superRefine((item, ctx) => {
+      if (!item.inventoryItemId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["itemCode"],
+          message: "Select an item code",
+        });
+      }
+    }))
     .min(1, 'At least one billing BOQ item is required'),
-  buybackBoq: z.array(BOQItemSchema).optional().default([]),
+  buybackBoq: z
+    .array(BOQItemSchema.superRefine((item, ctx) => {
+      if (!item.inventoryItemId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["itemCode"],
+          message: "Select an item code",
+        });
+      }
+    }))
+    .optional()
+    .default([]),
   buybackBoqApplicable: z.boolean().optional(),
   billingAddresses: z
     .array(AddressSchema)

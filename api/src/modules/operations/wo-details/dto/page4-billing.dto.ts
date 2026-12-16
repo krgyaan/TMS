@@ -22,6 +22,16 @@ export const BOQItemSchema = z.object({
 
 export type BOQItemDto = z.infer<typeof BOQItemSchema>;
 
+const SubmittedBOQItemSchema = BOQItemSchema.superRefine((item, ctx) => {
+  if (!item.inventoryItemId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["itemCode"],
+      message: "Select an item code",
+    });
+  }
+});
+
 /**
  * SR Nos type (array of numbers or 'all')
  */
@@ -83,9 +93,9 @@ export type SavePage4Dto = z.infer<typeof SavePage4Schema>;
 export const SubmitPage4Schema = z.object({
   orderNature: z.enum(["supply", "service", "sitc"]).optional(),
   billingBoq: z
-    .array(BOQItemSchema)
+    .array(SubmittedBOQItemSchema)
     .min(1, "At least one billing BOQ item is required"),
-  buybackBoq: z.array(BOQItemSchema).optional().default([]),
+  buybackBoq: z.array(SubmittedBOQItemSchema).optional().default([]),
   buybackBoqApplicable: z.boolean().optional(),
   billingAddresses: z
     .array(AddressSchema)
