@@ -7,7 +7,7 @@
  * user's own permissions) and the route guard allows only these URL
  * prefixes.
  */
-import { BookUser, Mail, PhoneCall, Wallet, type LucideIcon } from "lucide-react";
+import { BookUser, Mail, PhoneCall, Wallet, Warehouse, type LucideIcon } from "lucide-react";
 import { paths } from "@/app/routes/paths";
 
 /** URL prefixes reachable in field mode (besides "/" and "/profile").
@@ -24,6 +24,7 @@ export const FIELD_PATH_PREFIXES = [
     "/operations/vwo", // VWO PDF TL approval alias (/operations/vwo/:id/approval)
     "/operations/purchase-orders", // PO full detail view linked from approval page
     "/operations/vendor-work-orders", // WO full detail view linked from approval page
+    "/shared/item-entry", // HO Warehouse item entries
 ] as const;
 
 /** Always-allowed standalone routes: the main dashboard and the profile page. */
@@ -93,6 +94,14 @@ export const FIELD_DASHBOARD_TILES: FieldDashboardTile[] = [
         bgColor: "bg-green-50 dark:bg-green-950/30",
         url: paths.operations.purchaseOrders,
         permission: "operations.purchase_orders",
-    }
-    
+    },
+    {
+        title: "HO Warehouse",
+        subtitle: "Manage HO and project warehouse stock",
+        icon: Warehouse,
+        color: "text-amber-600",
+        bgColor: "bg-amber-50 dark:bg-amber-950/30",
+        url: paths.shared.itemEntry,
+        permission: "shared.item-entry",
+    },
 ];
