@@ -3603,7 +3603,7 @@ export class PaymentRequestsNotificationService {
                 tenderId: instrument.tenderId || undefined,
                 eventType: 'BT_RETURN',
                 fromUserId: await this.getResponsibleUserIdByMode('BANK_TRANSFER') ?? 33,
-                subject: `Payment Returned - ${instrument.projectName}`,
+                subject: `EMD Returned - ${instrument.projectName}`,
                 template: 'returned-action',
                 data: {
                     tenderExecutive: requestedUser.name,
@@ -3686,7 +3686,7 @@ export class PaymentRequestsNotificationService {
                 tenderId: instrument.tenderId || undefined,
                 eventType: 'POP_RETURN',
                 fromUserId: await this.getResponsibleUserIdByMode('PORTAL_PAYMENT') ?? 33,
-                subject: `Payment Returned - ${instrument.projectName}`,
+                subject: `EMD Returned - ${instrument.projectName}`,
                 template: 'returned-action',
                 data: {
                     tenderExecutive: requestedUser.name,

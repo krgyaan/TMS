@@ -1628,9 +1628,7 @@ export class TenderInfoSheetsService {
             link: `${this.configService.get<string>('app.publicAppUrl')}/tendering/tender-approvals/${tenderId}/approval`,
             assignee: assignee.name,
         };
-
-        console.log("emailData", emailData);
-
+        
         await this.sendEmail(
             'info-sheet.filled',
             tenderId,
