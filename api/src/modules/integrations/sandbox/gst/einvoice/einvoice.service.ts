@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { SandboxConfig } from "@/config/sandbox.config";
 import { DRIZZLE } from "@/db/database.module";
 import { sandboxEInvoices, type SandboxEInvoice } from "@/db/schemas/integrations/sandbox.schema";
@@ -72,6 +72,16 @@ interface GeneratePdfResponse {
     transaction_id?: string;
 }
 
+export interface EInvoiceHistoryItem {
+    id: number;
+    status: EInvoiceStatusView["status"];
+    irn: string | null;
+    ackNo: string | null;
+    ackDate: string | null;
+    generatedAt: string | null;
+    cancelledAt: string | null;
+}
+
 export interface EInvoiceStatusView {
     status: "not_generated" | "pending" | "generated" | "cancelled" | "failed";
     saleInvoiceId: number;
@@ -82,6 +92,7 @@ export interface EInvoiceStatusView {
     cancelledAt: string | null;
     errorCode: string | null;
     errorMessage: string | null;
+    cancelledHistory: EInvoiceHistoryItem[];
 }
 
 const DUPLICATE_IRN_CODES = new Set(["2150", "2278"]);
@@ -99,9 +110,14 @@ export class EInvoiceService {
     ) {}
 
     async getStatus(saleInvoiceId: number): Promise<EInvoiceStatusView> {
-        const [row] = await this.db.select().from(sandboxEInvoices).where(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId)).limit(1);
+        const rows = await this.db.select().from(sandboxEInvoices).where(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId)).orderBy(desc(sandboxEInvoices.id));
+        const active = rows.find(row => row.status !== "cancelled") ?? rows[0] ?? null;
 
-        return this.toView(saleInvoiceId, row ?? null);
+        return this.toView(
+            saleInvoiceId,
+            active,
+            rows.filter(row => row.status === "cancelled")
+        );
     }
 
     async generate(saleInvoiceId: number, userId: number): Promise<{ status: string; dryRun: boolean; payload?: EInvoicePayload; record?: EInvoiceStatusView }> {
@@ -109,21 +125,17 @@ export class EInvoiceService {
 
         const invoice = await this.loadInvoice(saleInvoiceId);
 
-        if (invoice.status !== "draft" && invoice.status !== "e_invoiced") {
+        if (invoice.status !== "draft" && invoice.status !== "e_invoiced" && invoice.status !== "cancelled") {
             throw new BadRequestException(
                 `e-Invoice can only be generated after Accounts approval (current status: ${invoice.status})`
             );
         }
 
-        const existing = await this.findRecord(saleInvoiceId);
+        const existing = await this.findActiveRecord(saleInvoiceId);
 
         if (existing?.status === "generated") {
             await this.regenerateSaleInvoicePdf(saleInvoiceId, "existing-generated");
-            return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, existing) };
-        }
-
-        if (existing?.status === "cancelled") {
-            throw new BadRequestException("This sale invoice already has a cancelled e-invoice and cannot be regenerated");
+            return { status: "generated", dryRun: false, record: await this.viewFor(saleInvoiceId, existing) };
         }
 
         const preflightInput = await this.buildInput(saleInvoiceId, invoice);
@@ -182,7 +194,7 @@ export class EInvoiceService {
 
                 this.logger.info("Sandbox e-Invoice generated", { saleInvoiceId, irn, transactionId: response.transactionId });
 
-                return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, updated) };
+                return { status: "generated", dryRun: false, record: await this.viewFor(saleInvoiceId, updated) };
             }
 
             const error = data?.ErrorDetails?.[0];
@@ -205,7 +217,7 @@ export class EInvoiceService {
                         ?.sendCopy("si", saleInvoiceId, userId)
                         .catch(err => this.logger.warn(`Sale Invoice customer copy dispatch failed for SI #${saleInvoiceId}: ${err}`));
 
-                    return { status: "generated", dryRun: false, record: this.toView(saleInvoiceId, updated) };
+                    return { status: "generated", dryRun: false, record: await this.viewFor(saleInvoiceId, updated) };
                 }
             }
 
@@ -222,14 +234,22 @@ export class EInvoiceService {
     async cancel(saleInvoiceId: number, reasonCode: string, remark: string): Promise<EInvoiceStatusView> {
         assertEInvoiceConfigured(this.config);
 
-        const [row] = await this.db.select().from(sandboxEInvoices).where(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId)).limit(1);
+        const row = await this.findActiveRecord(saleInvoiceId);
 
         if (!row) {
-            throw new NotFoundException("No e-invoice exists for this sale invoice");
-        }
+            const [cancelled] = await this.db
+                .select()
+                .from(sandboxEInvoices)
+                .where(and(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId), eq(sandboxEInvoices.status, "cancelled")))
+                .orderBy(desc(sandboxEInvoices.id))
+                .limit(1);
 
-        if (row.status === "cancelled") {
-            return this.toView(saleInvoiceId, row);
+            if (cancelled) {
+                await this.markSaleInvoiceCancelled(saleInvoiceId);
+                return this.getStatus(saleInvoiceId);
+            }
+
+            throw new NotFoundException("No e-invoice exists for this sale invoice");
         }
 
         if (row.status !== "generated" || !row.irn) {
@@ -256,23 +276,28 @@ export class EInvoiceService {
             });
         }
 
-        const [updated] = await this.db
+        await this.db
             .update(sandboxEInvoices)
             .set({ status: "cancelled", cancelledAt: new Date(), updatedAt: new Date(), providerTransactionId: response.transactionId })
-            .where(eq(sandboxEInvoices.id, row.id))
-            .returning();
+            .where(eq(sandboxEInvoices.id, row.id));
 
+        await this.markSaleInvoiceCancelled(saleInvoiceId);
         await this.regenerateSaleInvoicePdf(saleInvoiceId, "cancel");
 
-        return this.toView(saleInvoiceId, updated);
+        return this.getStatus(saleInvoiceId);
     }
 
     async getPdfUrl(saleInvoiceId: number): Promise<{ url: string; irn: string }> {
         assertEInvoiceConfigured(this.config);
 
-        const [row] = await this.db.select().from(sandboxEInvoices).where(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId)).limit(1);
+        const [row] = await this.db
+            .select()
+            .from(sandboxEInvoices)
+            .where(and(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId), eq(sandboxEInvoices.status, "generated")))
+            .orderBy(desc(sandboxEInvoices.id))
+            .limit(1);
 
-        if (!row || row.status !== "generated" || !row.irn || !row.signedInvoice || !row.signedQr) {
+        if (!row || !row.irn || !row.signedInvoice || !row.signedQr) {
             throw new BadRequestException("Generate the e-invoice before downloading its PDF");
         }
 
@@ -334,8 +359,12 @@ export class EInvoiceService {
         return invoice;
     }
 
-    private async findRecord(saleInvoiceId: number): Promise<SandboxEInvoice | null> {
-        const [row] = await this.db.select().from(sandboxEInvoices).where(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId)).limit(1);
+    private async findActiveRecord(saleInvoiceId: number): Promise<SandboxEInvoice | null> {
+        const [row] = await this.db
+            .select()
+            .from(sandboxEInvoices)
+            .where(and(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId), ne(sandboxEInvoices.status, "cancelled")))
+            .limit(1);
 
         return row ?? null;
     }
@@ -350,7 +379,8 @@ export class EInvoiceService {
                     eq(sandboxEInvoices.sellerGstin, input.seller.gstin),
                     eq(sandboxEInvoices.docType, "INV"),
                     eq(sandboxEInvoices.docNumber, input.invoiceNumber),
-                    eq(sandboxEInvoices.docDate, input.invoiceDate)
+                    eq(sandboxEInvoices.docDate, input.invoiceDate),
+                    ne(sandboxEInvoices.status, "cancelled")
                 )
             )
             .limit(1);
@@ -523,7 +553,11 @@ export class EInvoiceService {
         await this.db
             .update(saleInvoices)
             .set({ status: "e_invoiced", updatedAt: new Date() })
-            .where(and(eq(saleInvoices.id, saleInvoiceId), eq(saleInvoices.status, "draft")));
+            .where(and(eq(saleInvoices.id, saleInvoiceId), inArray(saleInvoices.status, ["draft", "cancelled"])));
+    }
+
+    private async markSaleInvoiceCancelled(saleInvoiceId: number): Promise<void> {
+        await this.db.update(saleInvoices).set({ status: "cancelled", updatedAt: new Date() }).where(eq(saleInvoices.id, saleInvoiceId));
     }
 
     private async regenerateSaleInvoicePdf(saleInvoiceId: number, context: string): Promise<void> {
@@ -591,7 +625,17 @@ export class EInvoiceService {
         }
     }
 
-    private toView(saleInvoiceId: number, row: SandboxEInvoice | null): EInvoiceStatusView {
+    private async viewFor(saleInvoiceId: number, active: SandboxEInvoice | null): Promise<EInvoiceStatusView> {
+        const cancelled = await this.db
+            .select()
+            .from(sandboxEInvoices)
+            .where(and(eq(sandboxEInvoices.saleInvoiceId, saleInvoiceId), eq(sandboxEInvoices.status, "cancelled")))
+            .orderBy(desc(sandboxEInvoices.id));
+
+        return this.toView(saleInvoiceId, active ?? cancelled[0] ?? null, cancelled);
+    }
+
+    private toView(saleInvoiceId: number, row: SandboxEInvoice | null, cancelledRows: SandboxEInvoice[] = []): EInvoiceStatusView {
         return {
             status: (row?.status as EInvoiceStatusView["status"]) ?? "not_generated",
             saleInvoiceId,
@@ -602,6 +646,17 @@ export class EInvoiceService {
             cancelledAt: row?.cancelledAt ? row.cancelledAt.toISOString() : null,
             errorCode: row?.errorCode ?? null,
             errorMessage: row?.errorMessage ?? null,
+            cancelledHistory: cancelledRows
+                .filter(cancelled => !(row?.status === "cancelled" && cancelled.id === row.id))
+                .map(cancelled => ({
+                    id: cancelled.id,
+                    status: "cancelled",
+                    irn: cancelled.irn ?? null,
+                    ackNo: cancelled.ackNo ?? null,
+                    ackDate: cancelled.ackDate ?? null,
+                    generatedAt: cancelled.generatedAt ? cancelled.generatedAt.toISOString() : null,
+                    cancelledAt: cancelled.cancelledAt ? cancelled.cancelledAt.toISOString() : null,
+                })),
         };
     }
 }

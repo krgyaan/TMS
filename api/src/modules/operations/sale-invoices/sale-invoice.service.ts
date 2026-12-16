@@ -1209,7 +1209,7 @@ export class SaleInvoiceService {
                 qty: sql<string>`
                     COALESCE(SUM(
                         CASE
-                            WHEN ${saleInvoices.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed') THEN ${saleInvoiceItems.quantity}::numeric
+                            WHEN ${saleInvoices.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled') THEN ${saleInvoiceItems.quantity}::numeric
                             WHEN ${saleInvoices.status} = 'credit_note' THEN -${saleInvoiceItems.quantity}::numeric
                             ELSE 0
                         END
@@ -1632,8 +1632,9 @@ export class SaleInvoiceService {
 
         const validTransitions: Record<string, string[]> = {
             draft: ["e_invoiced"],
-            e_invoiced: ["credit_note", "payment_received"],
+            e_invoiced: ["credit_note", "payment_received", "cancelled"],
             credit_note: ["payment_received"],
+            cancelled: ["e_invoiced"],
             payment_received: ["completed"],
         };
 
@@ -1682,8 +1683,9 @@ export class SaleInvoiceService {
 
         if (body.status && body.status !== currentStatus) {
             const validTransitions: Record<string, string[]> = {
-                e_invoiced: ["credit_note", "payment_received"],
+                e_invoiced: ["credit_note", "payment_received", "cancelled"],
                 credit_note: ["payment_received"],
+                cancelled: ["e_invoiced"],
                 payment_received: ["completed"],
             };
             if (!validTransitions[currentStatus]?.includes(body.status)) {
