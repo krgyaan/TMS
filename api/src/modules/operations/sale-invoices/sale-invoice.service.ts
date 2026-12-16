@@ -1360,6 +1360,7 @@ export class SaleInvoiceService {
         const data = {
             invoice_number: si.invoiceNumber || "",
             invoice_date: si.invoiceDate || "",
+            is_cancelled: si.status === "cancelled",
             irn,
             ack_number: ackNumber,
             ack_date: ackDate,

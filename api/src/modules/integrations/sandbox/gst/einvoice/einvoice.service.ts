@@ -268,11 +268,20 @@ export class EInvoiceService {
 
         const data = response.data.data;
         const error = data?.ErrorDetails?.[0];
+        const alreadyInactive = data?.Status !== 1 && Boolean(error?.ErrorMessage && /invoice is not active/i.test(error.ErrorMessage));
 
-        if (data?.Status !== 1) {
+        if (data?.Status !== 1 && !alreadyInactive) {
             throw new SandboxBusinessError(error?.ErrorMessage ?? "Sandbox rejected the e-invoice cancellation", {
                 transactionId: response.transactionId,
                 providerCode: error?.ErrorCode ?? null,
+            });
+        }
+
+        if (alreadyInactive) {
+            this.logger.warn("Sandbox e-Invoice cancellation reported IRN already inactive; marking local state cancelled", {
+                saleInvoiceId,
+                providerCode: error?.ErrorCode ?? null,
+                transactionId: response.transactionId,
             });
         }
 

@@ -39,6 +39,21 @@
             pointer-events: none;
         }
 
+        .cancelled-wm {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            font-size: 86px;
+            font-weight: 900;
+            letter-spacing: 10px;
+            color: #d00000;
+            opacity: 0.18;
+            z-index: 1000;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
         .page {
             width: 194mm;
             margin: 0 auto;
@@ -106,6 +121,9 @@
 
 <body>
     <img class="wm" alt="" src="data:image/png;base64,{{img_watermark_base64}}">
+    {{#if is_cancelled}}
+    <div class="cancelled-wm" aria-hidden="true">CANCELLED</div>
+    {{/if}}
     <div class="page">
 
         <div style="position:relative;min-height:30mm;">
