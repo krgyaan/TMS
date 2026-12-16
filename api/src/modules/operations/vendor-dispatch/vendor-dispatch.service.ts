@@ -526,8 +526,6 @@ export class VendorDispatchService {
         }
     }
 
-    // ---- Loading ----
-
     private async loadDocument(docType: VendorDocType, id: number): Promise<VendorDocument> {
         if (docType === "po") {
             const [po] = await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).limit(1);
@@ -845,8 +843,6 @@ export class VendorDispatchService {
         };
     }
 
-    // ---- Writes ----
-
     private async saveRecipients(docType: VendorDocType, id: number, recipients: VendorRecipients, doc: VendorDocument) {
         // Manual recipients join the Accounts group; TL choices are never overwritten.
         const emails = mergeAccountEmails(doc.recipientEmails, recipients.emails);
@@ -887,8 +883,6 @@ export class VendorDispatchService {
             .set({ status: "superseded" })
             .where(and(eq(emailLogs.referenceType, referenceType), eq(emailLogs.referenceId, id), eq(emailLogs.eventType, eventType), eq(emailLogs.status, "failed")));
     }
-
-    // ---- Transport ----
 
     private async sendWhatsappDocument(
         number: string,
@@ -948,8 +942,6 @@ export class VendorDispatchService {
         }
         return cc;
     }
-
-    // ---- Vendor-facing content (TDS and internal remarks are never included) ----
 
     private documentHeader(doc: VendorDocument) {
         return {
@@ -1034,11 +1026,11 @@ export class VendorDispatchService {
     }
 
     private copySubject(doc: VendorDocument) {
-        return `${DOC_CONFIG[doc.docType].label} ${doc.number} – ${doc.projectName ?? "Project"} – ${COMPANY_NAME}`;
+        return `${DOC_CONFIG[doc.docType].label} ${doc.projectName ?? ""} - ${COMPANY_NAME}`;
     }
 
     private paymentSubject(doc: VendorDocument, payment: PaymentRow) {
-        return `Payment Details – ${DOC_CONFIG[doc.docType].label} ${doc.number} – UTR ${payment.utrNumber ?? "N/A"}`;
+        return `Payment Details - ${DOC_CONFIG[doc.docType].label} ${doc.number} ?? "N/A"}`;
     }
 
     private copyCaption(doc: VendorDocument) {
@@ -1046,7 +1038,7 @@ export class VendorDispatchService {
         return [
             `Dear ${data.greetingName}, please find attached ${data.docLabel} ${data.docNo} dated ${data.docDate} for ${data.projectName}.`,
             `Grand Total: ₹${data.grandTotal} (incl. GST). Kindly acknowledge receipt.`,
-            `– ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
+            `- ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
         ].join("\n");
     }
 
@@ -1059,15 +1051,13 @@ export class VendorDispatchService {
             `Net paid: ₹${data.netPaid}`,
             `UTR: ${data.utr}`,
             `Kindly confirm receipt.`,
-            `– ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
+            `- ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
         ].join("\n");
     }
 
     private pdfFilename(doc: VendorDocument) {
         return `${DOC_CONFIG[doc.docType].label.replace(/\s+/g, "_")}_${doc.number.replace(/[/\\]/g, "_")}.pdf`;
     }
-
-    // ---- Helpers ----
 
     private result(status: VendorSendStatus): VendorSendResult {
         return { status, emailSent: 0, emailQueued: 0, whatsappSent: 0, failures: [] };
