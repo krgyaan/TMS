@@ -92,7 +92,7 @@ export function ProductsField({ control }: ProductsFieldProps) {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-[3%]">#</TableHead>
-                            <TableHead className="w-[15%]">Item Code</TableHead>
+                            <TableHead className="w-[15%]">Item Code *</TableHead>
                             <TableHead className="w-[17%]">Description *</TableHead>
                             <TableHead className="w-[8%]">HSN/SAC</TableHead>
                             <TableHead className="w-[7%]">Qty *</TableHead>
@@ -121,27 +121,27 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                         {index + 1}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
-                                        <ItemCodeCombobox
-                                            value={product?.itemCode ?? ""}
-                                            placeholder="Select item"
-                                            onSelect={(item) => {
-                                                if (!item) {
-                                                    setValue(`products.${index}.inventoryItemId`, null, { shouldDirty: true });
-                                                    setValue(`products.${index}.itemCode`, "", { shouldDirty: true });
-                                                    setValue(`products.${index}.hsnSac`, "", { shouldDirty: true });
-                                                    return;
-                                                }
-                                                setValue(`products.${index}.inventoryItemId`, item.id, { shouldDirty: true });
-                                                setValue(`products.${index}.itemCode`, item.itemCode, { shouldDirty: true });
-                                                setValue(`products.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
-                                                if (!getValues(`products.${index}.description`)?.trim()) {
-                                                    setValue(`products.${index}.description`, item.itemName, { shouldDirty: true });
-                                                }
-                                                if (!getValues(`products.${index}.unit`)?.trim()) {
-                                                    setValue(`products.${index}.unit`, toPoUnit(item.unit), { shouldDirty: true });
-                                                }
-                                            }}
-                                        />
+                                        <FieldWrapper control={control} name={`products.${index}.itemCode`} label="">
+                                            {() => (
+                                                <ItemCodeCombobox
+                                                    value={product?.itemCode ?? ""}
+                                                    placeholder="Select item"
+                                                    allowClear={false}
+                                                    onSelect={(item) => {
+                                                        if (!item) return;
+                                                        setValue(`products.${index}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                        setValue(`products.${index}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
+                                                        setValue(`products.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                        if (!getValues(`products.${index}.description`)?.trim()) {
+                                                            setValue(`products.${index}.description`, item.itemName, { shouldDirty: true });
+                                                        }
+                                                        if (!getValues(`products.${index}.unit`)?.trim()) {
+                                                            setValue(`products.${index}.unit`, toPoUnit(item.unit), { shouldDirty: true });
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                        </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.description`} label="">
@@ -156,6 +156,7 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                                 <Input
                                                     value={fieldProps.value ?? ""}
                                                     onChange={(e) => fieldProps.onChange(e.target.value)}
+                                                    readOnly={Boolean(product?.inventoryItemId)}
                                                     maxLength={100}
                                                     placeholder="HSN/SAC"
                                                     className="h-9 font-mono text-xs"

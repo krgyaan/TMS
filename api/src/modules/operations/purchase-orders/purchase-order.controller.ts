@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query, Res, Patch, UseGuards } from "@nestjs/common";
 import { ZodValidationPipe } from "nestjs-zod";
+import { upsertPurchaseOrderSchema } from "./dto/purchase-order.dto";
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
@@ -75,7 +76,7 @@ export class PurchaseOrderController {
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
-    createPurchaseOrder(@Body() body: any, @CurrentUser() user: ValidatedUser) {
+    createPurchaseOrder(@Body(new ZodValidationPipe(upsertPurchaseOrderSchema)) body: any, @CurrentUser() user: ValidatedUser) {
         return this.service.createPurchaseOrder(body, user.id);
     }
 
@@ -312,7 +313,7 @@ export class PurchaseOrderController {
 
     @Put(":id")
     @HttpCode(HttpStatus.OK)
-    updatePurchaseOrder(@Param("id", ParseIntPipe) id: number, @Body() body: any, @CurrentUser() user: ValidatedUser) {
+    updatePurchaseOrder(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(upsertPurchaseOrderSchema)) body: any, @CurrentUser() user: ValidatedUser) {
         return this.service.updatePurchaseOrder(id, body, user.id);
     }
 }

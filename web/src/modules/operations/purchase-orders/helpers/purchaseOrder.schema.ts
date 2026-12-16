@@ -1,21 +1,31 @@
 import { z } from "zod";
 
-export const productItemSchema = z.object({
-    inventoryItemId: z.number().int().positive().nullable().optional(),
-    itemCode: z.string().max(80).nullable().optional(),
-    hsnSac: z.string().max(100).nullable().optional(),
-    description: z.string().min(1, "Description is required"),
-    qty: z
-        .number()
-        .nullable()
-        .refine(v => v !== null && v > 0, "Qty must be greater than 0"),
-    unit: z.string(),
-    rate: z
-        .number()
-        .nullable()
-        .refine(v => v !== null && v >= 0, "Rate is required"),
-    gstRate: z.number(),
-});
+export const productItemSchema = z
+    .object({
+        inventoryItemId: z.number().int().positive().nullable().optional(),
+        itemCode: z.string().max(80).nullable().optional(),
+        hsnSac: z.string().max(100).nullable().optional(),
+        description: z.string().min(1, "Description is required"),
+        qty: z
+            .number()
+            .nullable()
+            .refine(v => v !== null && v > 0, "Qty must be greater than 0"),
+        unit: z.string(),
+        rate: z
+            .number()
+            .nullable()
+            .refine(v => v !== null && v >= 0, "Rate is required"),
+        gstRate: z.number(),
+    })
+    .superRefine((data, ctx) => {
+        if (!data.inventoryItemId || !data.itemCode?.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["itemCode"],
+                message: "Select an item code",
+            });
+        }
+    });
 
 const termRowSchema = z.object({
     field: z.string().min(1, "Field is required"),
