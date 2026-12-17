@@ -2,6 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFieldMode } from "@/hooks/useFieldMode";
 import { FIELD_DASHBOARD_TILES } from "@/lib/field-mode";
 import { useNavigate } from "react-router-dom";
+import { BirthdaysWidget } from "./components/BirthdaysWidget";
 import { CircularsWidget } from "./components/CircularsWidget";
 import DashboardCalendar from "./components/DashboardCalendar";
 import { QuickActionCard } from "./components/QuickActionCard";
@@ -39,13 +40,14 @@ const Dashboard = () => {
         <div className="space-y-6 p-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {/* Quick Actions */}
-                <div className="col-span-1 md:col-span-2">
+                <div className="col-span-1 md:col-span-2 flex flex-col gap-2">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
                         {quickActions
                             .filter(
                                 action =>
                                     (action.title !== "New Tender" || isTenderingTeam) &&
-                                    (action.title !== "New Work Order" || isAdmin || isSuperUser),
+                                    (action.title !== "New Work Order" || isAdmin || isSuperUser) &&
+                                    (!action.permission || canRead(action.permission)),
                             )
                             .map((action) => (
                             <QuickActionCard
@@ -55,6 +57,8 @@ const Dashboard = () => {
                             />
                         ))}
                     </div>
+                    {/* Upcoming Birthdays - fills the gap below the cards */}
+                    <BirthdaysWidget />
                 </div>
                 {/* Notice Board & Circulars Section */}
                 <div className="col-span-1 md:col-span-1">

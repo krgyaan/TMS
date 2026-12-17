@@ -1,17 +1,30 @@
-import { pgTable, bigserial, bigint, varchar, text, timestamp, integer, numeric, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, text, timestamp, integer, numeric, jsonb, index, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
+import { users } from "@db/schemas/auth/users.schema";
+import { projects } from "@db/schemas/master/projects.schema";
 
 // RFQs
+// Scope: a row belongs to exactly one of a tender (Tendering) or a project
+// (Operations). `tender_id` is nullable so Operations RFQs never leak into
+// tender-scoped queries, reports, timers or status history.
 export const rfqs = pgTable("rfqs", {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    tenderId: bigint("tender_id", { mode: "number" }).notNull(),
+    tenderId: bigint("tender_id", { mode: "number" }),
+    projectId: bigint("project_id", { mode: "number" })
+        .references(() => projects.id, { onDelete: "cascade" }),
+    createdBy: bigint("created_by", { mode: "number" })
+        .references(() => users.id, { onDelete: "set null" }),
     dueDate: timestamp("due_date", { withTimezone: true }),
     docList: text("doc_list"),
     requestedOrganization: varchar("requested_organization", { length: 255 }),
     requestedVendor: varchar("requested_vendor", { length: 255 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+}, table => ({
+    projectIdx: index("idx_rfqs_project_id").on(table.projectId),
+    scopeCheck: check("rfqs_scope_check", sql`(${table.tenderId} IS NULL) <> (${table.projectId} IS NULL)`),
+}));
 
 // RFQ Items
 export const rfqItems = pgTable("rfq_items", {

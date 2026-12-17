@@ -1,23 +1,30 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { OrderProgressCell } from "@/components/OrderProgressCell";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useProjectVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
+import { useProjectVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 import type { VendorWorkOrderRow } from "@/modules/operations/vendor-work-orders/helpers/vwoForm.types";
-import { OrderProgressCell } from "@/components/OrderProgressCell";
-import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Edit, Eye, FileUp, History, Plus } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import { Edit, Eye, FileText, FileUp, Plus } from "lucide-react";
+import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 interface VendorWorkOrdersSectionProps {
@@ -30,8 +37,7 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
     insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
-    const [vwoGridApi, setVwoGridApi] = useState<GridApi | null>(null);
-    const { data, isLoading } = useProjectVendorWorkOrders(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectVendorWorkOrders(projectId!);
     const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
     const vendorWorkOrders = data ?? [];
@@ -59,11 +65,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
             icon: <Edit className="h-4 w-4" />,
             visible: (row) => row.woApproved !== true,
             onClick: (row) => navigate(paths.operations.editVendorWoPage(row.id, projectId!)),
-        },
-        {
-            label: "PDF Versions",
-            icon: <History className="h-4 w-4" />,
-            onClick: (row) => navigate(paths.operations.vendorWoPdfVersions(row.id, projectId!)),
         },
     ], [navigate, projectId]);
 
@@ -108,30 +109,17 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                         </TooltipTrigger>
                         <TooltipContent side="top" align="start" className="max-w-xs">
                             <div className="space-y-1 text-xs">
-                                <p><strong>Email:</strong> {p.data?.sellerEmail || "—"}</p>
-                                <p><strong>Address:</strong> {p.data?.sellerAddress || "—"}</p>
-                                <p><strong>GST:</strong> {p.data?.sellerGstNo || "—"}</p>
-                                <p><strong>PAN:</strong> {p.data?.sellerPanNo || "—"}</p>
-                                <p><strong>MSME:</strong> {p.data?.sellerMsmeNo || "—"}</p>
-                                <p><strong>CIN:</strong> {p.data?.sellerCinNo || "—"}</p>
+                                <p><strong>GSTIN:</strong> {p.data?.sellerGstNo || "—"}</p>
+                                <div className="border-t my-1.5" />
+                                <p><strong>Contact Person:</strong> {p.data?.vendorContactPersonName || "—"}</p>
+                                <p><strong>Phone:</strong> {p.data?.vendorContactPersonPhone || "—"}</p>
+                                <p><strong>Email:</strong> {p.data?.vendorContactPersonEmail || "—"}</p>
                             </div>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
             ),
         },
-        {
-            field: "projectName",
-            headerName: "Project Name",
-            sortable: true,
-            filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
-        },
-        
         {
             field: "grandTotal",
             headerName: "Amount",
@@ -192,7 +180,7 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                     <OrderProgressCell
                         paid={Number(p.data.totalPaymentDone || 0)}
                         invoiced={Number(p.data.totalVwiAmount || 0)}
-                        paymentBase={Number(p.data.amountAfterTds || 0)}
+                        paymentBase={Number(p.data.grandTotal || 0)}
                     />
                 ) : null
             ),
@@ -279,6 +267,25 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
             },
         },
         {
+            headerName: "PDF",
+            filter: false,
+            sortable: false,
+            width: 90,
+            cellRenderer: (p: CustomCellRendererProps<VendorWorkOrderRow>) => {
+                if (!p.data) return null;
+                return (
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        onClick={() => navigate(paths.operations.vendorWoPdfVersions(p.data!.id, projectId!))}
+                    >
+                        <FileText className="h-4 w-4" />
+                        PDF
+                    </button>
+                );
+            },
+        },
+        {
             headerName: "Actions",
             filter: false,
             sortable: false,
@@ -286,60 +293,70 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [vwoActions]);
 
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Vendor Work Orders"
+                description="Vendor work orders raised for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            Vendor Work Orders
-                        </CardTitle>
-                        <CardAction>
-                            <Button
-                                size="sm"
-                                variant="default"
-                                disabled={!hasWC}
-                                onClick={() => navigate(paths.operations.raiseVendorWoForm(projectId))}
-                            >
-                                <Plus className="mr-1.5 h-4 w-4" />
-                                Raise Work Order
-                            </Button>
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {vendorWorkOrders.length} order{vendorWorkOrders.length !== 1 ? 's' : ''} found
-                    </CardDescription>
-                </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-                <DataTable
-                    data={vendorWorkOrders}
-                    columnDefs={vwoColumns}
-                    onGridReady={(params) => setVwoGridApi(params.api)}
-                    gridOptions={{
-                        pagination: true,
-                        paginationPageSize: 10,
-                        domLayout: 'autoHeight',
-                    }}
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="Vendor Work Orders"
+                    description={`${vendorWorkOrders.length} order${vendorWorkOrders.length !== 1 ? "s" : ""} found`}
+                    actions={
+                        <Button
+                            size="sm"
+                            variant="default"
+                            disabled={!hasWC}
+                            onClick={() =>
+                                navigate(
+                                    paths.operations.raiseVendorWoForm(projectId),
+                                )
+                            }
+                        >
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Raise Work Order
+                        </Button>
+                    }
                 />
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert
+                        onRetry={() => void refetch()}
+                    />
+                )}
+                {vendorWorkOrders.length > 0 ? (
+                    <DataTable
+                        data={vendorWorkOrders}
+                        columnDefs={vwoColumns}
+                        gridOptions={{
+                            pagination: true,
+                            paginationPageSize: 10,
+                            domLayout: "autoHeight",
+                        }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No vendor work orders"
+                        description="No vendor work orders have been raised for this project."
+                    />
+                )}
             </CardContent>
         </Card>
     );

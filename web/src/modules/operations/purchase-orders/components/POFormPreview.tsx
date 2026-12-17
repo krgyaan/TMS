@@ -3,63 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { ArrowLeft, FileText, Loader2, Receipt } from "lucide-react";
-import { calculateTotals, formatINR } from "../helpers/purchaseOrder.mapper";
+import { calculateTotals } from "../helpers/purchaseOrder.mapper";
 import type { ProductFormItem, PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
-
-function numberToWords(num: number): string {
-    if (num === 0) return "Zero Only";
-
-    const ones = [
-        "",
-        "One",
-        "Two",
-        "Three",
-        "Four",
-        "Five",
-        "Six",
-        "Seven",
-        "Eight",
-        "Nine",
-        "Ten",
-        "Eleven",
-        "Twelve",
-        "Thirteen",
-        "Fourteen",
-        "Fifteen",
-        "Sixteen",
-        "Seventeen",
-        "Eighteen",
-        "Nineteen",
-    ];
-    const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-
-    const convertBelow1000 = (n: number): string => {
-        if (n === 0) return "";
-        if (n < 20) return ones[n];
-        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
-        return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + convertBelow1000(n % 100) : "");
-    };
-
-    const wholePart = Math.floor(num);
-    const decimalPart = Math.round((num - wholePart) * 100);
-
-    const crore = Math.floor(wholePart / 10000000);
-    const lakh = Math.floor((wholePart % 10000000) / 100000);
-    const thousand = Math.floor((wholePart % 100000) / 1000);
-    const remainder = wholePart % 1000;
-
-    let result = "";
-    if (crore) result += convertBelow1000(crore) + " Crore ";
-    if (lakh) result += convertBelow1000(lakh) + " Lakh ";
-    if (thousand) result += convertBelow1000(thousand) + " Thousand ";
-    if (remainder) result += convertBelow1000(remainder);
-
-    if (decimalPart > 0) {
-        result += " and " + convertBelow1000(decimalPart) + " Paise";
-    }
-
-    return result.trim() + " Only";
-}
+import { formatINR, numberToWords } from "@/hooks/useINRFormatter";
 
 function ProductRow({ index, product }: { index: number; product: ProductFormItem }) {
     const qty = product.qty ?? 0;
@@ -72,8 +18,15 @@ function ProductRow({ index, product }: { index: number; product: ProductFormIte
     return (
         <tr className="border-b border-dashed last:border-0">
             <td className="py-2 px-2 text-sm text-center">{index + 1}</td>
-            <td className="py-2 px-2 text-xs font-mono text-muted-foreground">{product.itemCode || "—"}</td>
-            <td className="py-2 px-2 text-sm">{product.description}</td>
+            <td className="py-2 px-2 text-sm">
+                {product.description}
+                {product.itemCode && (
+                    <>
+                        <br />
+                        <span className="text-xs font-mono text-muted-foreground">({product.itemCode})</span>
+                    </>
+                )}
+            </td>
             <td className="py-2 px-2 text-sm text-muted-foreground">{product.hsnSac || "—"}</td>
             <td className="py-2 px-2 text-sm text-right">
                 {qty} {unit}
@@ -220,7 +173,6 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                 <thead>
                                     <tr className="border-b bg-muted/10">
                                         <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Sr. No</th>
-                                        <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Item Code</th>
                                         <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">Item Description</th>
                                         <th className="py-2 px-2 text-left text-xs font-medium text-muted-foreground">HSN/SAC</th>
                                         <th className="py-2 px-2 text-right text-xs font-medium text-muted-foreground">Quantity</th>
@@ -238,7 +190,7 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                 </tbody>
                                 <tfoot>
                                     <tr className="border-t bg-muted/5 font-medium">
-                                        <td colSpan={7} className="py-2 px-2 text-right text-sm">
+                                        <td colSpan={5} className="py-2 px-2 text-right text-sm">
                                             Total Amount
                                         </td>
                                         <td className="py-2 px-2 text-right text-sm">{formatINR(subtotal)}</td>
@@ -247,7 +199,7 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                         <td className="py-2 px-2 text-right text-sm font-bold">{formatINR(grandTotal)}</td>
                                     </tr>
                                 </tfoot>
-                            </table>
+                        </table>
                         </div>
                     </div>
 

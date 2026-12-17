@@ -20,11 +20,16 @@ import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '@/modules/auth/guards/permission.guard';
 import { CanRead, CanUpdate, CanDelete } from '@/modules/auth/decorators/permissions.decorator';
+import { LeadFollowupWhatsappNotifier } from './lead-followup-whatsapp.notifier';
+import type { LeadFollowup } from '@db/schemas/crm/lead-followups.schema';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('leads/followups')
 export class FollowupsController {
-    constructor(private readonly followupsService: LeadFollowupsService) {}
+    constructor(
+        private readonly followupsService: LeadFollowupsService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
+    ) {}
 
     @Get(':leadId')
     @CanRead('crm.happy_calling')
@@ -51,7 +56,17 @@ export class FollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.create('lead', leadId, body, user.sub);
+        const saved = await this.followupsService.create('lead', leadId, body, user.sub);
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'lead',
+            sourceId: leadId,
+            userId: user.sub,
+            action: 'created',
+        });
+
+        return saved;
     }
 
     // ✅ ADD THIS ROUTE
@@ -64,7 +79,17 @@ export class FollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.update(id, body, user.sub);
+        const saved = (await this.followupsService.update(id, body, user.sub)) as LeadFollowup;
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'lead',
+            sourceId: leadId,
+            userId: user.sub,
+            action: 'updated',
+        });
+
+        return saved;
     }
 
     @Patch(':leadId/:id/stop')
@@ -92,7 +117,10 @@ export class FollowupsController {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('enquiry/followups')
 export class EnquiryFollowupsController {
-    constructor(private readonly followupsService: LeadFollowupsService) {}
+    constructor(
+        private readonly followupsService: LeadFollowupsService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
+    ) {}
 
     @Get(':enquiryId')
     @CanRead('crm.enquiries')
@@ -119,7 +147,17 @@ export class EnquiryFollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.create('enquiry', enquiryId, body, user.sub);
+        const saved = await this.followupsService.create('enquiry', enquiryId, body, user.sub);
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'enquiry',
+            sourceId: enquiryId,
+            userId: user.sub,
+            action: 'created',
+        });
+
+        return saved;
     }
 
     @Patch(':enquiryId/:id')

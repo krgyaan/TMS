@@ -35,6 +35,7 @@ function transformModeForBackend(mode: string): string {
     const mapping: Record<string, string> = {
         BT: 'BANK_TRANSFER',
         POP: 'PORTAL',
+        SB: 'SURETY_BOND',
     };
     return mapping[mode] || mode;
 }

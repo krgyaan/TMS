@@ -1,0 +1,160 @@
+import { BadRequestException } from "@nestjs/common";
+import { z } from "zod";
+
+export const HO_WAREHOUSE_VALUES = ["HO", "Project"] as const;
+export type HoWarehouse = (typeof HO_WAREHOUSE_VALUES)[number];
+
+export const HO_MOVEMENT_TYPES = ["IN", "OUT"] as const;
+export type HoMovementType = (typeof HO_MOVEMENT_TYPES)[number];
+
+export const CreateHoItemSchema = z
+    .object({
+        itemCode: z
+            .number({ required_error: "Item code is required", invalid_type_error: "Item code must be a valid item ID" })
+            .int("Item code must be an integer")
+            .positive("Item code must be positive"),
+        itemDescription: z
+            .string({ required_error: "Item description is required" })
+            .trim()
+            .min(1, "Item description is required")
+            .max(500, "Item description must be at most 500 characters"),
+        warehouse: z.enum(HO_WAREHOUSE_VALUES, {
+            required_error: "Warehouse is required",
+            invalid_type_error: "Warehouse must be HO or Project",
+        }),
+        projectId: z
+            .number({ invalid_type_error: "Project ID must be a number" })
+            .int("Project ID must be an integer")
+            .positive("Project ID must be positive")
+            .nullable()
+            .optional(),
+        qty: z
+            .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
+            .finite("Quantity must be a valid number")
+            .positive("Quantity must be greater than 0"),
+        price: z
+            .number({ required_error: "Price is required", invalid_type_error: "Price must be a number" })
+            .finite("Price must be a valid number")
+            .min(0, "Price cannot be negative"),
+    })
+    .superRefine((values, ctx) => {
+        if (values.warehouse === "Project" && !values.projectId) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["projectId"],
+                message: "Project is required when warehouse is Project",
+            });
+        }
+    });
+
+export type CreateHoItemDto = z.infer<typeof CreateHoItemSchema>;
+
+export const UpdateHoItemSchema = z
+    .object({
+        itemCode: z.number({ invalid_type_error: "Item code must be a valid item ID" }).int("Item code must be an integer").positive("Item code must be positive").optional(),
+        itemDescription: z.string().trim().min(1, "Item description is required").max(500, "Item description must be at most 500 characters").optional(),
+        warehouse: z
+            .enum(HO_WAREHOUSE_VALUES, {
+                invalid_type_error: "Warehouse must be HO or Project",
+            })
+            .optional(),
+        projectId: z
+            .number({ invalid_type_error: "Project ID must be a number" })
+            .int("Project ID must be an integer")
+            .positive("Project ID must be positive")
+            .nullable()
+            .optional(),
+        price: z.number({ invalid_type_error: "Price must be a number" }).finite("Price must be a valid number").min(0, "Price cannot be negative").optional(),
+    })
+    .superRefine((values, ctx) => {
+        if (values.warehouse === "Project" && values.projectId === null) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["projectId"],
+                message: "Project is required when warehouse is Project",
+            });
+        }
+    });
+
+export type UpdateHoItemDto = z.infer<typeof UpdateHoItemSchema>;
+
+export const CreateHoInMovementSchema = z
+    .object({
+        hoItemId: z.number({ invalid_type_error: "Item must be a valid ID" }).int("Item must be an integer").positive("Item must be positive").optional(),
+        inventoryItemId: z
+            .number({ invalid_type_error: "Item Master ID must be a valid ID" })
+            .int("Item Master ID must be an integer")
+            .positive("Item Master ID must be positive")
+            .optional(),
+        qty: z
+            .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
+            .finite("Quantity must be a valid number")
+            .positive("Quantity must be greater than 0"),
+        amount: z
+            .number({ required_error: "Amount is required", invalid_type_error: "Amount must be a number" })
+            .finite("Amount must be a valid number")
+            .min(0, "Amount cannot be negative"),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
+        proof: z.string().trim().max(1000, "Proof path must be at most 1000 characters").nullable().optional(),
+    })
+    .superRefine((values, ctx) => {
+        if (!values.hoItemId && !values.inventoryItemId) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["inventoryItemId"],
+                message: "Item is required",
+            });
+        }
+    });
+
+export type CreateHoInMovementDto = z.infer<typeof CreateHoInMovementSchema>;
+
+export const CreateHoInBatchSchema = z.object({
+    items: z.array(CreateHoInMovementSchema).min(1, "At least one item is required").max(100, "Maximum 100 items per submission"),
+});
+
+export type CreateHoInBatchDto = z.infer<typeof CreateHoInBatchSchema>;
+
+export const CreateHoOutMovementSchema = z.object({
+    hoItemId: z.number({ required_error: "Item is required", invalid_type_error: "Item must be a valid ID" }).int("Item must be an integer").positive("Item must be positive"),
+    qty: z
+        .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
+        .finite("Quantity must be a valid number")
+        .positive("Quantity must be greater than 0"),
+    amount: z.number({ invalid_type_error: "Amount must be a number" }).finite("Amount must be a valid number").min(0, "Amount cannot be negative").optional().default(0),
+    remark: z.string().trim().max(500, "Remark must be at most 500 characters").nullable().optional(),
+});
+
+export type CreateHoOutMovementDto = z.infer<typeof CreateHoOutMovementSchema>;
+
+export const CreateHoOutBatchSchema = z.object({
+    items: z.array(CreateHoOutMovementSchema).min(1, "At least one item is required").max(100, "Maximum 100 items per submission"),
+});
+
+export type CreateHoOutBatchDto = z.infer<typeof CreateHoOutBatchSchema>;
+
+export const HoItemSortFields = ["id", "itemCode", "itemDescription", "warehouse", "projectName", "qty", "price", "createdAt", "updatedAt"] as const;
+
+export type HoItemSortField = (typeof HoItemSortFields)[number];
+
+export const HoItemListQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    search: z.string().trim().optional(),
+    warehouse: z.enum(HO_WAREHOUSE_VALUES).optional(),
+    projectId: z.coerce.number().int().positive().optional(),
+    sortBy: z.enum(HoItemSortFields).default("createdAt"),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export type HoItemListQueryDto = z.infer<typeof HoItemListQuerySchema>;
+
+export function parseHoSchema<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, input: unknown): TOutput {
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) {
+        const message = parsed.error.issues.map(issue => `${issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""}${issue.message}`).join("; ");
+        throw new BadRequestException(message || "Invalid request payload");
+    }
+    return parsed.data;
+}

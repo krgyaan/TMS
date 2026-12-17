@@ -1,8 +1,8 @@
 import { z } from "zod";
 // @ts-expect-error Node's test loader needs the explicit TypeScript extension.
-import { findCatalogItem, fieldIsVisible, getAllowedUnits, UNIT_OPTIONS } from "./inventoryItem.catalog.ts";
+import { ITEM_CATALOG, findCatalogItem, fieldIsVisible, getAllowedUnits, UNIT_OPTIONS, type CatalogCategory } from "./inventoryItem.catalog.ts";
 
-export const buildInventoryItemFormSchema = () => z.object({
+export const buildInventoryItemFormSchema = (catalog: CatalogCategory[] = ITEM_CATALOG) => z.object({
     category: z.string().min(1, "Category is required"),
     legacyCodeEdit: z.boolean().default(false),
     itemName: z.string().min(1, "Item name is required"),
@@ -17,7 +17,7 @@ export const buildInventoryItemFormSchema = () => z.object({
     hsnCode: z.string().max(8),
     isActive: z.boolean(),
 }).superRefine((values, context) => {
-    const item = findCatalogItem(values.category, values.itemName);
+    const item = findCatalogItem(values.category, values.itemName, catalog);
     if (!item) {
         context.addIssue({ code: "custom", path: ["itemName"], message: "Choose an item from this category." });
     } else {
@@ -39,13 +39,19 @@ export const buildInventoryItemFormSchema = () => z.object({
                 if (field.required && !values.legacyCodeEdit) context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} is required.` });
                 continue;
             }
-            if (field.options && !field.options.some(option => option.value === value)) {
+            if (field.options && !field.options.some(option => option.value === value) && !values.legacyCodeEdit) {
                 context.addIssue({ code: "custom", path: ["specifications", field.key], message: `Choose a valid ${field.label.toLowerCase()}.` });
             }
             if (field.kind === "number") {
                 const number = Number(value);
                 if (!Number.isFinite(number) || (field.minExclusive ? number <= (field.min ?? 0) : field.min !== undefined && number < field.min)) {
-                    context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} must be greater than ${field.min ?? 0}.` });
+                    context.addIssue({
+                        code: "custom",
+                        path: ["specifications", field.key],
+                        message: field.minExclusive
+                            ? `${field.label} must be greater than ${field.min ?? 0}.`
+                            : `${field.label} must be at least ${field.min ?? 0}.`,
+                    });
                 } else if (field.max !== undefined && number > field.max) {
                     context.addIssue({ code: "custom", path: ["specifications", field.key], message: `${field.label} must be at most ${field.max}.` });
                 } else if (field.integer && !Number.isInteger(number)) {
@@ -56,7 +62,7 @@ export const buildInventoryItemFormSchema = () => z.object({
         if (!item.hsnNotApplicable && !/^\d{4,8}$/.test(values.hsnCode.trim())) {
             context.addIssue({ code: "custom", path: ["hsnCode"], message: "HSN code must contain 4 to 8 digits." });
         }
-        if (!getAllowedUnits(values.category, values.itemName, values.specifications).includes(values.unit) && values.unit !== values.storedUnit) {
+        if (!getAllowedUnits(values.category, values.itemName, values.specifications, catalog).includes(values.unit) && values.unit !== values.storedUnit) {
             context.addIssue({ code: "custom", path: ["unit"], message: `Choose a valid unit for ${values.itemName}.` });
         }
         if (values.itemName === "Torque Wrench" && !/^\d+(?:-\d+)?$/.test(values.specifications.torqueRange?.trim() || "")) {

@@ -1,11 +1,21 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, HttpCode, HttpStatus, UseGuards, BadRequestException } from "@nestjs/common";
 import { z } from "zod";
-import { CanCreate, CanUpdate, CanDelete, RequireAnyPermission } from "@/modules/auth/decorators";
+import { RequireAnyPermission } from "@/modules/auth/decorators";
 import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { MergeVendorsGuard } from "@/modules/master/vendor-master/merge-vendors.guard";
 import { VendorMasterService } from "@/modules/master/vendor-master/vendor-master.service";
 import { isRealMsmeNumber } from "@/modules/master/vendor-master/msme";
+
+// Vendor Master is reachable from two sidebar areas that share this API:
+// Settings > Vendors (`master.vendors`) and Accounts > Vendor Master
+// (`accounts.vendor-master`). Writes accept either module; the shared read-only
+// directory (`document-dashboard.vendors`) stays read/upload-only.
+const CanManageVendor = (action: "create" | "update" | "delete") =>
+    RequireAnyPermission(
+        { module: "master.vendors", action },
+        { module: "accounts.vendor-master", action }
+    );
 
 const VendorOrganizationFields = z.object({
     name: z.string().min(1).max(255),
@@ -91,13 +101,18 @@ const MergeVendorsSchema = z
 
 @Controller()
 @UseGuards(JwtAuthGuard, PermissionGuard)
-// Read access is satisfied by either the admin-side `master.vendors` module or
-// the shared read-only directory module `document-dashboard.vendors` (granted to
-// all roles; powers Document Dashboard > Vendors and the RFQ form's vendor
-// dropdown). This is the class-wide floor so every read route is covered without
-// repeating itself; the mutating handlers below override it, because
-// PermissionGuard resolves handler metadata before class metadata.
-@RequireAnyPermission({ module: "master.vendors", action: "read" }, { module: "document-dashboard.vendors", action: "read" })
+// Read access is satisfied by the admin-side `master.vendors` module, the
+// Accounts-side `accounts.vendor-master` module, or the shared read-only
+// directory module `document-dashboard.vendors` (granted to all roles; powers
+// Document Dashboard > Vendors and the RFQ form's vendor dropdown). This is the
+// class-wide floor so every read route is covered without repeating itself; the
+// mutating handlers below override it, because PermissionGuard resolves handler
+// metadata before class metadata.
+@RequireAnyPermission(
+    { module: "master.vendors", action: "read" },
+    { module: "accounts.vendor-master", action: "read" },
+    { module: "document-dashboard.vendors", action: "read" }
+)
 export class VendorMasterController {
     constructor(private readonly vendorMasterService: VendorMasterService) {}
 
@@ -173,7 +188,7 @@ export class VendorMasterController {
 
     @Post("vendor-organizations")
     @HttpCode(HttpStatus.CREATED)
-    @CanCreate("master.vendors")
+    @CanManageVendor("create")
     async createOrganization(@Body() body: unknown) {
         const parsed = CreateVendorOrganizationSchema.parse(body);
         return this.vendorMasterService.createOrganization(parsed);
@@ -181,20 +196,20 @@ export class VendorMasterController {
 
     @Post("vendor-organizations/with-relations")
     @HttpCode(HttpStatus.CREATED)
-    @CanCreate("master.vendors")
+    @CanManageVendor("create")
     async createOrganizationWithRelations(@Body() body: unknown) {
         return this.vendorMasterService.createOrganizationWithRelations(body as any);
     }
 
     @Patch("vendor-organizations/:id")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateOrganization(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateVendorOrganizationSchema.parse(body);
         return this.vendorMasterService.updateOrganization(id, parsed);
     }
 
     @Patch("vendor-organizations/:id/with-relations")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateOrganizationWithRelations(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         return this.vendorMasterService.updateOrganizationWithRelations(id, body as any);
     }
@@ -222,14 +237,14 @@ export class VendorMasterController {
 
     @Post("vendors")
     @HttpCode(HttpStatus.CREATED)
-    @CanCreate("master.vendors")
+    @CanManageVendor("create")
     async createVendor(@Body() body: unknown) {
         const parsed = CreateVendorSchema.parse(body);
         return this.vendorMasterService.createVendor(parsed);
     }
 
     @Patch("vendors/:id")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateVendor(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateVendorSchema.parse(body);
         return this.vendorMasterService.updateVendor(id, parsed);
@@ -237,7 +252,7 @@ export class VendorMasterController {
 
     @Delete("vendors/:id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    @CanDelete("master.vendors")
+    @CanManageVendor("delete")
     async deleteVendor(@Param("id", ParseIntPipe) id: number) {
         await this.vendorMasterService.deleteVendor(id);
     }
@@ -259,14 +274,14 @@ export class VendorMasterController {
 
     @Post("vendor-gsts")
     @HttpCode(HttpStatus.CREATED)
-    @CanCreate("master.vendors")
+    @CanManageVendor("create")
     async createGst(@Body() body: unknown) {
         const parsed = CreateVendorGstSchema.parse(body);
         return this.vendorMasterService.createGst(parsed);
     }
 
     @Patch("vendor-gsts/:id")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateGst(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateVendorGstSchema.parse(body);
         return this.vendorMasterService.updateGst(id, parsed);
@@ -274,7 +289,7 @@ export class VendorMasterController {
 
     @Delete("vendor-gsts/:id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    @CanDelete("master.vendors")
+    @CanManageVendor("delete")
     async deleteGst(@Param("id", ParseIntPipe) id: number) {
         await this.vendorMasterService.deleteGst(id);
     }
@@ -296,14 +311,14 @@ export class VendorMasterController {
 
     @Post("vendor-accounts")
     @HttpCode(HttpStatus.CREATED)
-    @CanCreate("master.vendors")
+    @CanManageVendor("create")
     async createAccount(@Body() body: unknown) {
         const parsed = CreateVendorAccountSchema.parse(body);
         return this.vendorMasterService.createAccount(parsed);
     }
 
     @Patch("vendor-accounts/:id")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateAccount(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateVendorAccountSchema.parse(body);
         return this.vendorMasterService.updateAccount(id, parsed);
@@ -311,7 +326,7 @@ export class VendorMasterController {
 
     @Delete("vendor-accounts/:id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    @CanDelete("master.vendors")
+    @CanManageVendor("delete")
     async deleteAccount(@Param("id", ParseIntPipe) id: number) {
         await this.vendorMasterService.deleteAccount(id);
     }
@@ -334,15 +349,19 @@ export class VendorMasterController {
     @Post("vendor-files")
     @HttpCode(HttpStatus.CREATED)
     // Upload-only from the shared Document Dashboard directory is enough;
-    // edit/delete stay gated on master.vendors below.
-    @RequireAnyPermission({ module: "master.vendors", action: "create" }, { module: "document-dashboard.vendors", action: "create" })
+    // edit/delete stay gated on the vendor-manage permissions below.
+    @RequireAnyPermission(
+        { module: "master.vendors", action: "create" },
+        { module: "accounts.vendor-master", action: "create" },
+        { module: "document-dashboard.vendors", action: "create" }
+    )
     async createVendorFile(@Body() body: unknown) {
         const parsed = CreateVendorFileSchema.parse(body);
         return this.vendorMasterService.createVendorFile(parsed);
     }
 
     @Patch("vendor-files/:id")
-    @CanUpdate("master.vendors")
+    @CanManageVendor("update")
     async updateVendorFile(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateVendorFileSchema.parse(body);
         return this.vendorMasterService.updateVendorFile(id, parsed);
@@ -350,7 +369,7 @@ export class VendorMasterController {
 
     @Delete("vendor-files/:id")
     @HttpCode(HttpStatus.NO_CONTENT)
-    @CanDelete("master.vendors")
+    @CanManageVendor("delete")
     async deleteVendorFile(@Param("id", ParseIntPipe) id: number) {
         await this.vendorMasterService.deleteVendorFile(id);
     }

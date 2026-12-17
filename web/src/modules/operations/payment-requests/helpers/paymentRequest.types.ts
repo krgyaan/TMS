@@ -87,6 +87,7 @@ export interface CreatePaymentRequestDTO {
 }
 
 export interface UpdatePaymentRequestDTO {
+    beneficiaryId?: number | null;
     partyName?: string;
     accountNumber?: string;
     bankName?: string;

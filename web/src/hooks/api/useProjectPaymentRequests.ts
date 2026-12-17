@@ -1,5 +1,18 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { paymentRequestApi } from "@/services/api/payment-request.api";
+
+/**
+ * Payment requests are embedded in several other read models (PO/VWO detail,
+ * project dashboard, TDS return register). Invalidate all of them so a saved
+ * change is visible immediately instead of only after the 5 minute staleTime.
+ */
+export function invalidatePaymentRequestViews(queryClient: QueryClient) {
+    queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["projects-dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["tdsReturns"] });
+}
 
 export function useAllPaymentRequests(teamId?: number) {
     return useQuery({
@@ -37,7 +50,7 @@ export function useCreatePaymentRequest() {
     return useMutation({
         mutationFn: (data: any) => paymentRequestApi.create(data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -77,7 +90,7 @@ export function useUpdatePaymentRequestStatus() {
         mutationFn: ({ id, data }: { id: number; data: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string } }) =>
             paymentRequestApi.updateStatus(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -88,7 +101,7 @@ export function useRevertPaymentRequestStatus() {
         mutationFn: ({ id, data }: { id: number; data: { status: string; remark: string } }) =>
             paymentRequestApi.revertStatus(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -99,7 +112,7 @@ export function useUploadPaymentInvoiceAfterPayment() {
         mutationFn: ({ id, files }: { id: number; files: string[] }) =>
             paymentRequestApi.uploadInvoiceAfterPayment(id, files),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -110,7 +123,7 @@ export function useUpdatePaymentRequest() {
         mutationFn: ({ id, data }: { id: number; data: any }) =>
             paymentRequestApi.update(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }

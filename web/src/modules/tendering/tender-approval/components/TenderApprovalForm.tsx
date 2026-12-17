@@ -255,7 +255,10 @@ export function TenderApprovalForm({ tenderId, relationships, isLoading: isParen
     );
 
     const emdModeOptions = useMemo(() => {
-        const options = infoSheet?.emdMode?.map(mode => ({ value: mode, label: mode })) ?? [];
+        const options = infoSheet?.emdMode?.map(mode => ({
+            value: mode,
+            label: mode === 'SB' ? 'Surety Bond' : mode,
+        })) ?? [];
         const hasExempt = options.some(o => o.value === 'exempt');
         if (!hasExempt) {
             options.push({ value: 'exempt', label: 'Exempt' });

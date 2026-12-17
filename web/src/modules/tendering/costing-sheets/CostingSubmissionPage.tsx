@@ -49,6 +49,7 @@ export default function CostingSheetSubmitPage() {
     const emdNA = infoSheet?.emdRequired === 'NO' || infoSheet?.emdRequired === 'EXEMPT';
     const emdIsSB = infoSheet?.emdMode?.includes('SB');
     const physicalNA = infoSheet?.physicalDocsRequired === 'NO' || infoSheet?.physicalDocType === 'ONLY_EMD';
+    const isEnquiry = tenderDetails.enquiryId != null;
 
     const checkpoints: Checkpoint[] = [
         {
@@ -69,12 +70,13 @@ export default function CostingSheetSubmitPage() {
             status: physicalNA ? 'na' : (physicalDocs ? 'fulfilled' : 'pending'),
             description: physicalNA ? 'Physical documents not required' : 'Prepare and send physical documents'
         },
-        {
+        // Enquiry tenders are exempt from the document-checklist stage.
+        ...(isEnquiry ? [] : [{
             id: 'checklist',
             label: 'Doc Checklist',
             status: checklist ? 'fulfilled' : 'pending',
             description: 'Submit mandatory document checklist'
-        }
+        } as Checkpoint])
     ];
 
     const isChecklistFulfilled = checkpoints.every(cp => cp.status === 'fulfilled' || cp.status === 'na');

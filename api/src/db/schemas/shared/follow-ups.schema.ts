@@ -24,9 +24,7 @@ export interface FollowUpHistoryEntry {
 export const followUps = pgTable(
     "follow_ups",
     {
-        id: bigint("id", { mode: "number" })
-            .primaryKey()
-            .default(sql`nextval('follow_ups_id_seq')`),
+        id: bigserial("id", { mode: "number" }).primaryKey(),
 
         emdId: bigint("emd_id", { mode: "number" }),
 

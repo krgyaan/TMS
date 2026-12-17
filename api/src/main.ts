@@ -1,6 +1,7 @@
 import "dotenv/config";
 import "./instrument";
 import { AppModule } from "@/app.module";
+import { ObserveInstrument } from "./observe";
 import { DRIZZLE } from "@/db/database.module";
 import { AllExceptionsFilter } from "@/logger/all-exception.filter";
 import { OpenwaService } from "@/openwa/openwa.service";
@@ -19,7 +20,10 @@ import { HttpLoggerMiddleware } from "./logger/http-logger.middleware";
 let app: NestExpressApplication;
 
 async function bootstrap() {
-    app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+    app = await NestFactory.create<NestExpressApplication>(AppModule, {
+        rawBody: true,
+        instrument: ObserveInstrument,
+    });
     app.use(requestIdMiddleware);
     app.useGlobalFilters(app.get(AllExceptionsFilter));
 

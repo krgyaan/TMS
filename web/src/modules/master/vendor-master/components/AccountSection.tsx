@@ -9,9 +9,7 @@ import type { VendorFormValues, AccountFormValues } from "../helpers/vendorForm.
 import type { VendorSectionProps } from "../helpers/vendorForm.types";
 import { AccountFormDialog } from "./AccountFormDialog";
 
-const PERMISSION_MODULE = "master.vendors";
-
-export const AccountSection = ({ orgId }: VendorSectionProps) => {
+export const AccountSection = ({ orgId, permissionModule }: VendorSectionProps) => {
     const { control, getValues } = useFormContext<VendorFormValues>();
     const { canCreate, canUpdate, canDelete } = useAuth();
 
@@ -60,7 +58,7 @@ export const AccountSection = ({ orgId }: VendorSectionProps) => {
                 <div className="flex items-center justify-between">
                     <CardTitle>Bank Accounts</CardTitle>
 
-                    {canCreate(PERMISSION_MODULE) && (
+                    {canCreate(permissionModule) && (
                         <Button type="button" variant="outline" size="sm" onClick={openAdd}>
                             <Plus className="h-4 w-4 mr-2" />
                             Add Account
@@ -86,13 +84,13 @@ export const AccountSection = ({ orgId }: VendorSectionProps) => {
                             </div>
 
                             <div className="flex gap-2">
-                                {canUpdate(PERMISSION_MODULE) && (
+                                {canUpdate(permissionModule) && (
                                     <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(index)}>
                                         <Edit className="h-4 w-4" />
                                     </Button>
                                 )}
 
-                                {canDelete(PERMISSION_MODULE) && (
+                                {canDelete(permissionModule) && (
                                     <Button type="button" variant="ghost" size="icon" onClick={() => handleDelete(index)}>
                                         <Trash2 className="h-4 w-4 text-destructive" />
                                     </Button>

@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query, Res, Patch, UseGuards } from "@nestjs/common";
+import { ZodValidationPipe } from "nestjs-zod";
+import { upsertPurchaseOrderSchema } from "./dto/purchase-order.dto";
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
@@ -14,6 +16,7 @@ import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notific
 import { PurchaseOrderService } from "./purchase-order.service";
 import { PoApprovalService } from "./po-approval.service";
 import { WoApprovalService } from "./wo-approval.service";
+import { SetDocumentApprovalSchema, type SetDocumentApprovalDto } from "./dto/set-document-approval.dto";
 
 // This controller serves both the /accounts and the /operations section (the
 // `section` query param picks which rows come back), so a permission has to
@@ -73,7 +76,7 @@ export class PurchaseOrderController {
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
-    createPurchaseOrder(@Body() body: any, @CurrentUser() user: ValidatedUser) {
+    createPurchaseOrder(@Body(new ZodValidationPipe(upsertPurchaseOrderSchema)) body: any, @CurrentUser() user: ValidatedUser) {
         return this.service.createPurchaseOrder(body, user.id);
     }
 
@@ -184,8 +187,8 @@ export class PurchaseOrderController {
     }
 
     @Get(":id")
-    getPurchaseOrder(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getPurchaseOrder(id);
+    getPurchaseOrder(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getPurchaseOrder(id, user);
     }
 
     @Get(":id/closure-status")
@@ -245,22 +248,30 @@ export class PurchaseOrderController {
     @Put(":id/tds")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...PURCHASE_ORDER_MODULES, "approve"))
-    setTdsPercentage(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
-        return this.poApprovalService.setTdsPercentage(id, body, user?.id);
+    setTdsPercentage(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
+        return this.poApprovalService.setTdsPercentage(id, body, user);
     }
 
     @Put("wo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
-        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+    setWoApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+        return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
     @Put("vwo/:id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setVwoApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
-        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
+        return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
     @Patch(":id/tl-approval")
@@ -302,7 +313,7 @@ export class PurchaseOrderController {
 
     @Put(":id")
     @HttpCode(HttpStatus.OK)
-    updatePurchaseOrder(@Param("id", ParseIntPipe) id: number, @Body() body: any, @CurrentUser() user: ValidatedUser) {
+    updatePurchaseOrder(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(upsertPurchaseOrderSchema)) body: any, @CurrentUser() user: ValidatedUser) {
         return this.service.updatePurchaseOrder(id, body, user.id);
     }
 }

@@ -1,4 +1,5 @@
 import { BaseApiService } from './base.service';
+import type { VendorSendPayload } from './vendor-dispatch.api';
 import type {
     CreatePurchaseOrderDTO,
     UpdatePurchaseOrderDTO,
@@ -162,6 +163,7 @@ class PurchaseOrderApiService extends BaseApiService {
             tlComment?: string;
             rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
             editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+            vendorSend?: VendorSendPayload;
         }
     ): Promise<any> {
         return this.patch(`/${id}/tl-approval`, data);

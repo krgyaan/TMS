@@ -126,7 +126,7 @@ export function useEnquiryTenderSteps({
     pushTenderStep("tender-details");
     pushTenderStep("physical-docs");
     pushTenderStep("rfq");
-    pushTenderStep("checklist");
+    // Enquiry tenders are exempt from the document-checklist stage.
     pushTenderStep("costing");
     pushTenderStep("bid");
 

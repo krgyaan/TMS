@@ -8,3 +8,13 @@ import { paths } from "@/app/routes/paths";
 export function vendorAreaBase(pathname: string): string {
     return pathname.startsWith(paths.accounts.vendorMaster) ? paths.accounts.vendorMaster : paths.master.vendors;
 }
+
+/**
+ * The two mount points have separate permission modules so Accounts users can
+ * manage Vendors without also unlocking Settings > Vendors.
+ */
+export function vendorPermissionModule(pathname: string): string {
+    return pathname.startsWith(paths.accounts.vendorMaster)
+        ? "accounts.vendor-master"
+        : "master.vendors";
+}

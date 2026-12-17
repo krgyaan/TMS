@@ -9,8 +9,8 @@ import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.sch
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
-import { buildDateRange } from "./tds-checklist.service";
-import type { ChecklistListFilters } from "./tds-checklist.service";
+import { buildDateRange } from "@/modules/operations/helpers/checklist-shared";
+import type { ChecklistListFilters } from "@/modules/operations/helpers/checklist-shared";
 
 export interface GstChecklistRow {
     id: number;

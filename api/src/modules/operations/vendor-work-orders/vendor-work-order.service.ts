@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { and, eq, like, desc, asc, sql, inArray, isNull, isNotNull, ne, or, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { rename, readFile } from "node:fs/promises";
 
@@ -14,7 +14,9 @@ import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.servi
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
@@ -30,6 +32,9 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
+
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 
 @Injectable()
 export class VendorWorkOrderService {
@@ -71,6 +76,41 @@ export class VendorWorkOrderService {
         return `${prefix}/WO${next.toString().padStart(4, "0")}`;
     }
 
+    private normalizeInventoryItemId(value: unknown): number | null {
+        const id = Number(value);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    }
+
+    /**
+     * Item code and HSN are snapshotted from Item Master for linked items, mirroring the PO flow.
+     */
+    private async resolveInventoryMeta(
+        products: any[],
+    ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        const ids = [...new Set(
+            products
+                .map(product => this.normalizeInventoryItemId(product?.inventoryItemId))
+                .filter((id): id is number => id !== null),
+        )];
+        if (ids.length === 0) return new Map();
+
+        const rows = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                hsnCode: inventoryItems.hsnCode,
+            })
+            .from(inventoryItems)
+            .where(inArray(inventoryItems.id, ids));
+
+        const meta = new Map(rows.map(row => [row.id, { itemCode: row.itemCode, hsnCode: row.hsnCode }]));
+        const missingIds = ids.filter(id => !meta.has(id));
+        if (missingIds.length > 0) {
+            throw new BadRequestException(`Invalid inventory item id(s): ${missingIds.join(", ")}`);
+        }
+        return meta;
+    }
+
     async create(body: any, userId: number) {
         if (body.projectId) {
             const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
@@ -86,13 +126,18 @@ export class VendorWorkOrderService {
 
         const woNumber = await this.generateWONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
 
         const wo = (
             await this.db
                 .insert(vendorWorkOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     woNumber,
                     woDate: body.woDate,
                     projectName: body.projectName,
@@ -141,6 +186,7 @@ export class VendorWorkOrderService {
         await this.syncParty(body);
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -148,10 +194,17 @@ export class VendorWorkOrderService {
                 const taxableAmount = Number((qty * rate).toFixed(2));
                 const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
                 const totalAmount = Number((taxableAmount + gstAmount).toFixed(2));
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(vendorWorkOrderItems).values({
                     vendorWorkOrderId: wo.id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: qty.toFixed(2),
                     rate: rate.toFixed(2),
                     taxableAmount: taxableAmount.toFixed(2),
@@ -268,6 +321,7 @@ export class VendorWorkOrderService {
                     }),
                     ...(wasRejected && {
                         woApproved: null,
+                        tdsSection: null,
                         tdsPercentage: null,
                         tdsAmount: null,
                         amountAfterTds: null,
@@ -284,6 +338,7 @@ export class VendorWorkOrderService {
         await this.db.delete(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, id));
 
         if (body.products && body.products.length > 0) {
+            const inventoryMeta = await this.resolveInventoryMeta(body.products);
             for (const product of body.products) {
                 const qty = Number(product.qty);
                 const rate = Number(product.rate);
@@ -291,10 +346,17 @@ export class VendorWorkOrderService {
                 const taxableAmount = Number((qty * rate).toFixed(2));
                 const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
                 const totalAmount = Number((taxableAmount + gstAmount).toFixed(2));
+                const inventoryItemId = this.normalizeInventoryItemId(product.inventoryItemId);
+                const meta = inventoryItemId ? inventoryMeta.get(inventoryItemId) : undefined;
+                const itemCodeInput = typeof product.itemCode === "string" ? product.itemCode.trim() : "";
+                const hsnSacInput = typeof product.hsnSac === "string" ? product.hsnSac.trim() : "";
 
                 await this.db.insert(vendorWorkOrderItems).values({
                     vendorWorkOrderId: id,
+                    inventoryItemId,
+                    itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
+                    hsnSac: hsnSacInput || meta?.hsnCode || null,
                     qty: qty.toFixed(2),
                     rate: rate.toFixed(2),
                     taxableAmount: taxableAmount.toFixed(2),
@@ -335,7 +397,7 @@ export class VendorWorkOrderService {
         return this.getById(id);
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const wo = await this.db
             .select()
             .from(vendorWorkOrders)
@@ -376,6 +438,11 @@ export class VendorWorkOrderService {
             total: rawTotal.totalAmount + extraChargesTotals.total,
             totalGst: rawTotal.totalGstAmt + extraChargesTotals.totalGst,
             totalWithGst: rawTotal.grandTotal + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = items.map(product => {
@@ -392,12 +459,14 @@ export class VendorWorkOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy));
@@ -408,6 +477,10 @@ export class VendorWorkOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -444,6 +517,21 @@ export class VendorWorkOrderService {
         return {
             ...wo,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: wo.woRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,
@@ -490,14 +578,13 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -507,6 +594,7 @@ export class VendorWorkOrderService {
                 creatorTeamId: sql<number | null>`COALESCE(${users.primaryTeamId}, ${users.team}, ${vendorWorkOrders.team})`,
                 createdAt: vendorWorkOrders.createdAt,
                 tdsPercentage: vendorWorkOrders.tdsPercentage,
+                tdsSection: vendorWorkOrders.tdsSection,
                 tdsAmount: vendorWorkOrders.tdsAmount,
                 amountAfterTds: vendorWorkOrders.amountAfterTds,
                 tlStatus: vendorWorkOrders.tlStatus,
@@ -529,6 +617,7 @@ export class VendorWorkOrderService {
             })
             .from(vendorWorkOrders)
             .leftJoin(users, eq(vendorWorkOrders.woRaisedBy, users.id))
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(vendorWorkOrders.id));
 
@@ -570,15 +659,14 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 woDate: vendorWorkOrders.woDate,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -586,6 +674,7 @@ export class VendorWorkOrderService {
                 woRaisedBy: vendorWorkOrders.woRaisedBy,
                 team: vendorWorkOrders.team,
                 tdsPercentage: vendorWorkOrders.tdsPercentage,
+                tdsSection: vendorWorkOrders.tdsSection,
                 tdsAmount: vendorWorkOrders.tdsAmount,
                 amountAfterTds: vendorWorkOrders.amountAfterTds,
                 tlStatus: vendorWorkOrders.tlStatus,
@@ -597,6 +686,7 @@ export class VendorWorkOrderService {
                 generatedPdfVersions: vendorWorkOrders.generatedPdfVersions,
             })
             .from(vendorWorkOrders)
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(eq(vendorWorkOrders.projectId, projectId))
             .orderBy(desc(vendorWorkOrders.id));
 
@@ -896,6 +986,7 @@ export class VendorWorkOrderService {
             amountAfterTds: wo.amountAfterTds,
             tdsAmount: wo.tdsAmount,
             tdsPercentage: wo.tdsPercentage,
+            tdsSection: wo.tdsSection,
             grandTotal: round2(grandTotal + extraChargesGrandTotal),
             totalGst: round2(totalGst + extraChargesGst),
             extraCharges,
@@ -962,41 +1053,92 @@ export class VendorWorkOrderService {
         if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
         const created: any[] = [];
-        for (const item of items) {
-            const invoiceNo = (item.invoiceNo ?? "").toString().trim();
-            if (!invoiceNo) {
-                throw new BadRequestException("Invoice number is required for every purchase invoice");
-            }
+        await this.db.transaction(async tx => {
+            for (const item of items) {
+                const invoiceNo = (item.invoiceNo ?? "").toString().trim();
+                if (!invoiceNo) {
+                    throw new BadRequestException("Invoice number is required for every purchase invoice");
+                }
+                const invoiceDate = (item.invoiceDate ?? "").toString().trim();
+                if (!invoiceDate) {
+                    throw new BadRequestException("Invoice date is required for every purchase invoice");
+                }
 
-            const duplicate = await this.db
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
-                .limit(1)
-                .then(rows => rows[0]);
-            if (duplicate) {
-                throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-            }
+                const duplicate = await tx
+                    .select({ id: purchaseInvoices.id })
+                    .from(purchaseInvoices)
+                    .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+                    .limit(1)
+                    .then(rows => rows[0]);
+                if (duplicate) {
+                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
+                }
 
-            const pi = (
-                await this.db
-                    .insert(purchaseInvoices)
-                    .values({
-                        projectId: wo.projectId,
-                        vendorWorkOrderId: id,
-                        invoiceNo,
-                        category: item.category ?? wo.category ?? null,
-                        partyName: item.partyName ?? wo.sellerName ?? null,
-                        valuePreGst: item.valuePreGst?.toString(),
-                        gstAmount: item.gstAmount?.toString(),
-                        invoiceDate: item.invoiceDate,
-                        invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
-                        uploadedBy: userId,
-                    })
-                    .returning()
-            )[0];
-            created.push(pi);
-        }
+                const pi = (
+                    await tx
+                        .insert(purchaseInvoices)
+                        .values({
+                            projectId: wo.projectId,
+                            vendorWorkOrderId: id,
+                            invoiceNo,
+                            category: item.category ?? wo.category ?? null,
+                            partyName: item.partyName ?? wo.sellerName ?? null,
+                            valuePreGst: item.valuePreGst?.toString(),
+                            gstAmount: item.gstAmount?.toString(),
+                            invoiceDate,
+                            invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
+                            uploadedBy: userId,
+                        })
+                        .returning()
+                )[0];
+
+                const valuePreGst = Number(pi.valuePreGst ?? 0);
+                const gstAmount = Number(pi.gstAmount ?? 0);
+                const totalAmount = valuePreGst + gstAmount;
+
+                if (gstAmount > 0) {
+                    await tx.insert(gst2bReco).values({
+                        projectId: pi.projectId,
+                        poId: null,
+                        vwoId: id,
+                        invoiceId: pi.id,
+                        invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+
+                await this.cashFlowService.createInTransaction(tx, {
+                    projectId: pi.projectId,
+                    eventType: "invoice_uploaded",
+                    amount: totalAmount.toFixed(2),
+                    direction: "outflow",
+                    referenceType: "purchase_invoice",
+                    referenceId: pi.id,
+                    referenceNo: invoiceNo,
+                    gstAmount: gstAmount.toFixed(2),
+                    remark: `Purchase invoice uploaded: ${invoiceNo}`,
+                    createdBy: userId,
+                });
+
+                if (gstAmount > 0) {
+                    await this.cashFlowService.createInTransaction(tx, {
+                        projectId: pi.projectId,
+                        eventType: "gst_booked",
+                        amount: gstAmount.toFixed(2),
+                        direction: "adjustment",
+                        referenceType: "purchase_invoice",
+                        referenceId: pi.id,
+                        referenceNo: invoiceNo,
+                        gstAmount: gstAmount.toFixed(2),
+                        remark: `GST @ 18% booked on invoice ${invoiceNo}`,
+                        createdBy: userId,
+                    });
+                }
+
+                created.push(pi);
+            }
+        });
 
         this.logger.info(`Bulk created ${created.length} purchase invoices for VWO #${id}`);
         return created;
@@ -1081,6 +1223,54 @@ export class VendorWorkOrderService {
             })
             .where(eq(purchaseInvoices.id, piId))
             .returning();
+        // Update associated GST 2B reconciliation record
+        const gstAmount = Number(pi.gstAmount ?? 0);
+        let existingGst2b: any = null;
+        if (gstAmount > 0) {
+            existingGst2b = await this.db
+                .select()
+                .from(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .limit(1)
+                .then(rows => rows[0]);
+        }
+
+
+        const recoInvoiceDate = data.invoiceDate ?? pi.invoiceDate;
+
+        if (gstAmount > 0) {
+            if (existingGst2b) {
+                await this.db
+                    .update(gst2bReco)
+                    .set({
+                        vwoId,
+                        gstAmount: gstAmount.toFixed(2),
+                        invoiceDate: recoInvoiceDate ?? existingGst2b.invoiceDate,
+                        invoiceUploadedAt: existingGst2b?.invoiceUploadedAt,
+                    })
+                    .where(eq(gst2bReco.id, existingGst2b?.id))
+                    .catch(err => this.logger.warn(`GST 2B reconciliation update failed for invoice #${piId}: ${err}`));
+            } else if (recoInvoiceDate) {
+                await this.db
+                    .insert(gst2bReco)
+                    .values({
+                        projectId: pi.projectId,
+                        poId: null,
+                        vwoId,
+                        invoiceId: piId,
+                        invoiceDate: recoInvoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    })
+                    .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${piId}: ${err}`));
+            }
+        } else if (existingGst2b) {
+            await this.db
+                .delete(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${piId}: ${err}`));
+        }
+
         this.logger.info(`Purchase invoice updated: ${piId} for VWO #${vwoId}`);
         return updated;
     }
@@ -1093,7 +1283,15 @@ export class VendorWorkOrderService {
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
 
-        await this.db.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
+        await this.db.transaction(async tx => {
+            await tx.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
+
+            // Delete associated GST 2B reconciliation record
+            await tx
+                .delete(gst2bReco)
+                .where(eq(gst2bReco.invoiceId, piId))
+                .catch(err => this.logger.warn(`GST 2B reconciliation deletion failed for invoice #${piId}: ${err}`));
+        });
         this.logger.info(`Purchase invoice deleted: ${piId} for VWO #${vwoId}`);
         return { success: true };
     }
@@ -1632,46 +1830,7 @@ export class VendorWorkOrderService {
     }
 
     private computeWOHash(wo: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            woDate: wo.woDate,
-            woNumber: wo.woNumber,
-            projectName: wo.projectName,
-            sellerName: wo.sellerName,
-            sellerAddress: wo.sellerAddress,
-            sellerGstNo: wo.sellerGstNo,
-            sellerPanNo: wo.sellerPanNo,
-            sellerMsmeNo: wo.sellerMsmeNo,
-            sellerCinNo: wo.sellerCinNo,
-            shipToName: wo.shipToName,
-            shippingAddress: wo.shippingAddress,
-            shipToGst: wo.shipToGst,
-            shipToPan: wo.shipToPan,
-            contactPersonName: wo.contactPersonName,
-            contactPersonPhone: wo.contactPersonPhone,
-            contactPersonEmail: wo.contactPersonEmail,
-            vendorContactPersonName: wo.vendorContactPersonName,
-            vendorContactPersonPhone: wo.vendorContactPersonPhone,
-            vendorContactPersonEmail: wo.vendorContactPersonEmail,
-            termsAndConditions: wo.termsAndConditions,
-            team: wo.team,
-            certRecipient: wo.certRecipient,
-            certRecipients: wo.certRecipients,
-            remarks: wo.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computeVendorWorkOrderContentHash(wo, products, extraCharges);
     }
 
     private async generatePdfForWO(wo: any, products: any[]): Promise<{ generated: boolean; version?: string }> {

@@ -45,7 +45,7 @@ src/modules/integrations/tally/
   masters/tally-masters.service.ts exists/get/list/ensure for group, ledger, cost centre
   masters/name.util.ts            single place for name normalisation/comparison
   transport/tally-http.transport.ts  POST-only HTTPS transport, no redirects, size cap
-  transport/rate-limiter.ts       token bucket + concurrency gate (shared instance)
+  ../shared/rate-limiter.ts       token bucket + concurrency gate (shared by Tally and Sandbox)
   xml/xml-builder.ts              escaping, envelopes, YYYYMMDD dates
   xml/master-xml.builder.ts       GROUP/LEDGER/COSTCENTRE create fragments
   xml/response-parser.ts          hardened parser + normalised results
@@ -241,7 +241,7 @@ there; TMS records them as `posted_optional` and also locks the ledger mapping.
 Set `TALLY_VOUCHER_OPTIONAL=false` for final/regular vouchers.
 
 The accounts UI uses the same flow: after accounts approval it opens
-`GET /imprest/voucher/:id/journal-preview` (aggregated Dr./Cr. entries, the
+`GET /imprest/voucher/:id/journal-preview` (one Dr. entry per imprest line, the
 exact journal the XML builder will send) and the reviewer confirms with
 `POST /imprest/voucher/:id/post-tally` (permission `accounts.imprests`).
 
@@ -344,7 +344,7 @@ enum conflicts so it cannot run non-interactively.
 - [x] Outcome-unknown flow: query before any resend
 - [x] Synchronous idempotent posting CLI backed by `tally_sync_ledger`
 - [x] Unknown-outcome reconciler CLI
-- [x] Combine same-ledger expense lines into one Dr. entry (per-cost-centre allocations kept)
+- [x] Post one Dr. entry per imprest line (no same-ledger merging; per-cost-centre allocations kept)
 - [x] Create optional vouchers by default (`TALLY_VOUCHER_OPTIONAL=true`)
 - [x] Confirm journal XML shape against the real TallyPrime (ve/26/v571 created with EXCEPTIONS=0)
 

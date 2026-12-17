@@ -4,9 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { SaleInvoiceFormValues } from "../helpers/saleInvoice.schema";
-
-const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface SIFormPreviewProps {
     formValues: SaleInvoiceFormValues;
@@ -81,11 +79,8 @@ export function SIFormPreview({
                         {formValues.billingPanNo && (
                             <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
-                        {formValues.billingMsmeNo && (
-                            <p className="text-sm font-mono">MSME: {formValues.billingMsmeNo}</p>
-                        )}
-                        {formValues.billingCinNo && (
-                            <p className="text-sm font-mono">CIN: {formValues.billingCinNo}</p>
+                        {formValues.billingPanNo && (
+                            <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
                     </div>
                     <div className="space-y-2">
@@ -124,11 +119,16 @@ export function SIFormPreview({
                                 return (
                                     <TableRow key={idx}>
                                         <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
-                                        <TableCell>{item.itemDescription}</TableCell>
+                                        <TableCell>
+                                            {item.itemDescription}
+                                            {item.itemCode && (
+                                                <span className="block text-xs font-mono text-muted-foreground">({item.itemCode})</span>
+                                            )}
+                                        </TableCell>
                                         <TableCell className="text-right">{qty}</TableCell>
                                         <TableCell className="text-right">{rate.toFixed(2)}</TableCell>
                                         <TableCell className="text-right">{item.gstRate}%</TableCell>
-                                        <TableCell className="text-right font-medium">{formatCurrency(amount)}</TableCell>
+                                        <TableCell className="text-right font-medium">{formatINR(amount)}</TableCell>
                                     </TableRow>
                                 );
                             })}
@@ -137,17 +137,17 @@ export function SIFormPreview({
                             <TableRow>
                                 <TableCell colSpan={4} />
                                 <TableCell className="text-right font-medium">Subtotal</TableCell>
-                                <TableCell className="text-right font-medium">{formatCurrency(subtotal)}</TableCell>
+                                <TableCell className="text-right font-medium">{formatINR(subtotal)}</TableCell>
                             </TableRow>
                             <TableRow>
                                 <TableCell colSpan={4} />
                                 <TableCell className="text-right font-medium text-blue-600">GST</TableCell>
-                                <TableCell className="text-right font-medium text-blue-600">{formatCurrency(totalGst)}</TableCell>
+                                <TableCell className="text-right font-medium text-blue-600">{formatINR(totalGst)}</TableCell>
                             </TableRow>
                             <TableRow>
                                 <TableCell colSpan={4} />
                                 <TableCell className="text-right font-bold">Grand Total</TableCell>
-                                <TableCell className="text-right font-bold">{formatCurrency(grandTotal)}</TableCell>
+                                <TableCell className="text-right font-bold">{formatINR(grandTotal)}</TableCell>
                             </TableRow>
                         </TableFooter>
                     </Table>

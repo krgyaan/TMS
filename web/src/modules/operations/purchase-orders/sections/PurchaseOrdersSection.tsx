@@ -1,24 +1,31 @@
-import React, { useMemo, useState } from "react";
-import { Edit, Eye, FileText, History, Plus } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import DataTable from "@/components/ui/data-table";
-import { Badge } from "@/components/ui/badge";
-import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
-import type { ActionItem } from "@/components/ui/ActionMenu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
-import type { CustomCellRendererProps } from "ag-grid-react";
-import { useNavigate } from "react-router-dom";
 import { paths } from "@/app/routes/paths";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
+import { OrderProgressCell } from "@/components/OrderProgressCell";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import DataTable from "@/components/ui/data-table";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
+import { useProjectPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
-import { useProjectPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
-import { Button } from "@/components/ui/button";
+import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
+import {
+    WorkspaceSectionEmpty,
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
+import type { ColDef, ValueFormatterParams } from "ag-grid-community";
+import type { CustomCellRendererProps } from "ag-grid-react";
+import { Edit, Eye, FileText, Plus } from "lucide-react";
+import React, { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import type { PurchaseOrderRow } from "../helpers/purchaseOrder.types";
-import { OrderProgressCell } from "@/components/OrderProgressCell";
 
 interface PurchaseOrdersSectionProps {
     projectId: number | null;
@@ -30,8 +37,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
     insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
-    const [poGridApi, setPoGridApi] = useState<GridApi | null>(null);
-    const { data, isLoading } = useProjectPurchaseOrders(projectId!);
+    const { data, isLoading, isError, error, refetch } = useProjectPurchaseOrders(projectId!);
     const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
     const purchaseOrders = data?.purchaseOrders ?? [];
@@ -60,11 +66,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             visible: (row) => row.poApproved !== true,
             onClick: (row) => navigate(paths.operations.editPoPage(row.id, projectId!)),
         },
-        {
-            label: "PDF Versions",
-            icon: <History className="h-4 w-4" />,
-            onClick: (row) => navigate(paths.operations.poPdfVersions(row.id, projectId!)),
-        },
     ], [navigate, projectId]);
 
     const poColumns = useMemo<ColDef<PurchaseOrderRow>[]>(() => [
@@ -74,7 +75,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             sortable: true,
             filter: true,
             width: 250,
-            flex: 1,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -98,8 +98,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             headerName: "Party Name",
             sortable: true,
             filter: true,
-            flex: 1,
-            minWidth: 150,
+            width: 200,
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => (
                 <TooltipProvider>
                     <Tooltip>
@@ -108,30 +107,17 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                         </TooltipTrigger>
                         <TooltipContent side="top" align="start" className="max-w-xs">
                             <div className="space-y-1 text-xs">
-                                <p><strong>Email:</strong> {p.data?.sellerEmail || "—"}</p>
-                                <p><strong>Address:</strong> {p.data?.sellerAddress || "—"}</p>
-                                <p><strong>GST:</strong> {p.data?.sellerGstNo || "—"}</p>
-                                <p><strong>PAN:</strong> {p.data?.sellerPanNo || "—"}</p>
-                                <p><strong>MSME:</strong> {p.data?.sellerMsmeNo || "—"}</p>
-                                <p><strong>CIN:</strong> {p.data?.sellerCinNo || "—"}</p>
+                                <p><strong>GSTIN:</strong> {p.data?.sellerGstNo || "—"}</p>
+                                <div className="border-t my-1.5" />
+                                <p><strong>Contact Person:</strong> {p.data?.vendorContactPersonName || "—"}</p>
+                                <p><strong>Phone:</strong> {p.data?.vendorContactPersonPhone || "—"}</p>
+                                <p><strong>Email:</strong> {p.data?.vendorContactPersonEmail || "—"}</p>
                             </div>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
             ),
-        },
-        {
-            field: "projectName",
-            headerName: "Project Name",
-            sortable: true,
-            filter: true,
-            minWidth: 150,
-            flex: 1,
-            cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
-                return <span className="capitalize">{p.value || "-"}</span>;
-            },
-        },
-        
+        },        
         {
             field: "grandTotal",
             headerName: "PO Amount",
@@ -161,8 +147,9 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             valueFormatter: (p: ValueFormatterParams<PurchaseOrderRow>) => formatINR(p.value || 0),
             cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
                 const d = p.data;
-                const amountAfterTds = d?.amountAfterTds ? Number(d.amountAfterTds) : Number(d?.grandTotal || 0);
-                const remaining = amountAfterTds - Number(d?.totalPaymentRequested || 0);
+                const payable = Number(d?.grandTotal || 0);
+                const paymentDone = Number(d?.totalPaymentDone || 0);
+                const remaining = payable - paymentDone;
 
                 return (
                     <TooltipProvider>
@@ -172,10 +159,8 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                             </TooltipTrigger>
                             <TooltipContent side="top" align="start" className="max-w-xs dark:bg-accent">
                                 <div className="space-y-1 text-xs">
-                                    <p><strong>Amount After TDS:</strong> {formatINR(amountAfterTds)}</p>
-                                    <p><strong>Payment Requested:</strong> {formatINR(d?.totalPaymentRequested || 0)}</p>
-                                    <p><strong>Maker Done:</strong> {formatINR(d?.totalMakerDone || 0)}</p>
-                                    <p><strong>Payment Done:</strong> {formatINR(d?.totalPaymentDone || 0)}</p>
+                                    <p><strong>Payable Amount:</strong> {formatINR(payable)}</p>
+                                    <p><strong>Payment Done:</strong> {formatINR(paymentDone)}</p>
                                     <p><strong>Remaining:</strong> {formatINR(remaining)}</p>
                                 </div>
                             </TooltipContent>
@@ -230,7 +215,7 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                     <OrderProgressCell
                         paid={Number(p.data.totalPaymentDone || 0)}
                         invoiced={Number(p.data.totalPiAmount || 0)}
-                        paymentBase={Number(p.data.amountAfterTds || 0)}
+                        paymentBase={Number(p.data.grandTotal || 0)}
                     />
                 ) : null
             ),
@@ -317,6 +302,25 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             },
         },
         {
+            headerName: "PDF",
+            filter: false,
+            sortable: false,
+            width: 50,
+            cellRenderer: (p: CustomCellRendererProps<PurchaseOrderRow>) => {
+                if (!p.data) return null;
+                return (
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        onClick={() => navigate(paths.operations.poPdfVersions(p.data!.id, projectId!))}
+                    >
+                        <FileText className="h-4 w-4" />
+                        PDF
+                    </button>
+                );
+            },
+        },
+        {
             headerName: "Actions",
             filter: false,
             sortable: false,
@@ -324,60 +328,70 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
             width: 80,
             pinned: "right" as "right" | "left",
         },
-    ], [navigate]);
+    ], [poActions]);
 
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={4} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Purchase Orders"
+                description="Purchase orders raised for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                <div className="w-full">
-                    <div className="flex justify-between items-center gap-2">
-                        <CardTitle className="text-base font-semibold">
-                            Purchase Orders
-                        </CardTitle>
-                        <CardAction>
-                            <Button
-                                size="sm"
-                                variant="default"
-                                disabled={!hasWC}
-                                onClick={() => navigate(paths.operations.raisePoForm(projectId))}
-                            >
-                                <Plus className="mr-1.5 h-4 w-4" />
-                                Raise Purchase Order
-                            </Button>
-                        </CardAction>
-                    </div>
-                    <CardDescription>
-                        {purchaseOrders.length} order{purchaseOrders.length !== 1 ? 's' : ''} found
-                    </CardDescription>
-                </div>
-            </CardHeader>
-            <CardContent className="pt-0">
-                <DataTable
-                    data={purchaseOrders}
-                    columnDefs={poColumns}
-                    onGridReady={(params) => setPoGridApi(params.api)}
-                    gridOptions={{
-                        pagination: true,
-                        paginationPageSize: 10,
-                        domLayout: 'autoHeight',
-                    }}
+            <CardHeader className="pb-4">
+                <WorkspaceSectionHeader
+                    title="Purchase Orders"
+                    description={`${purchaseOrders.length} order${purchaseOrders.length !== 1 ? "s" : ""} found`}
+                    actions={
+                        <Button
+                            size="sm"
+                            variant="default"
+                            disabled={!hasWC}
+                            onClick={() =>
+                                navigate(
+                                    paths.operations.raisePoForm(projectId),
+                                )
+                            }
+                        >
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Raise Purchase Order
+                        </Button>
+                    }
                 />
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert
+                        onRetry={() => void refetch()}
+                    />
+                )}
+                {purchaseOrders.length > 0 ? (
+                    <DataTable
+                        data={purchaseOrders}
+                        columnDefs={poColumns}
+                        gridOptions={{
+                            pagination: true,
+                            paginationPageSize: 10,
+                            domLayout: "autoHeight",
+                        }}
+                    />
+                ) : (
+                    <WorkspaceSectionEmpty
+                        title="No purchase orders"
+                        description="No purchase orders have been raised for this project."
+                    />
+                )}
             </CardContent>
         </Card>
     );

@@ -24,6 +24,7 @@ import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.servi
 import { insurancePayloadSchema, insurancePolicySchema, type InsurancePayload } from "@/modules/insurance/zod/insurance-policy.schema";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { computeTdsDeducted } from "./helpers/tds-calculator";
+import { getIstDateKey } from "@/utils/ist-date";
 import { syncLinkedInstruments } from "./helpers/payment-instrument-sync.helper";
 
 export { computeTdsDeducted };
@@ -302,11 +303,18 @@ export class PaymentRequestService {
             .then(rows => rows[0]);
         if (!existing) throw new NotFoundException("Payment Request not found");
 
+        const editableStatuses = ["pending", "po_approval_pending", "rejected"];
+        if (!editableStatuses.includes(existing.status)) {
+            throw new BadRequestException(`This payment request is "${existing.status}". Revert it to Pending before editing it.`);
+        }
+
         const updated = (
             await this.db
                 .update(paymentRequests)
                 .set({
-                    beneficiaryId: body.beneficiaryId || null,
+                    // Only touch the beneficiary link when the client actually sent it,
+                    // so an incomplete form cannot silently unlink the beneficiary.
+                    ...(body.beneficiaryId !== undefined ? { beneficiaryId: body.beneficiaryId || null } : {}),
                     partyName: body.partyName,
                     accountNumber: body.accountNumber,
                     bankName: body.bankName,
@@ -350,6 +358,8 @@ export class PaymentRequestService {
             po_approval_pending: ["pending", "rejected"],
             maker_done: ["payment_done", "rejected"],
             payment_done: ["payment_done"],
+            // A rejected request can be reopened so it can re-enter the workflow.
+            rejected: ["pending"],
         };
 
         if (!validTransitions[existing.status]?.includes(body.status)) {
@@ -376,8 +386,10 @@ export class PaymentRequestService {
                     .from(paymentRequests)
                     .where(and(usedFilter, eq(paymentRequests.status, "payment_done"), ne(paymentRequests.id, existing.id)));
 
-                const actualTds = computeTdsDeducted(Number(existing.amount ?? 0), Number(tdsPercentage ?? 0), Number(tdsAmount), Number(used));
-
+                // Use the amount confirmed in this request when one was supplied;
+                // `existing.amount` would be the pre-update value.
+                const effectiveAmount = hasAmount ? (parsedAmount as number) : Number(existing.amount ?? 0);
+                const actualTds = computeTdsDeducted(effectiveAmount, Number(tdsPercentage ?? 0), Number(tdsAmount), Number(used));
                 // Always persist the capped value (including 0) whenever the
                 // document has a TDS budget, so the UI can distinguish "cap
                 // exhausted / no TDS due" from "never computed".
@@ -455,10 +467,22 @@ export class PaymentRequestService {
             await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy, hasAmount ? (parsedAmount as number).toFixed(2) : undefined);
 
             if (tdsReturn) {
+                const tdsReturnDate = getIstDateKey();
+                // Upsert on pr_id: a reverted request can still have its old TDS row,
+                // and re-completing payment must refresh it with the current amount.
                 await tx
                     .insert(tdsReturns)
-                    .values({ ...tdsReturn, tdsReturnDate: new Date().toISOString().slice(0, 10) })
-                    .onConflictDoNothing();
+                    .values({ ...tdsReturn, tdsReturnDate })
+                    .onConflictDoUpdate({
+                        target: tdsReturns.prId,
+                        set: {
+                            projectId: tdsReturn.projectId,
+                            poId: tdsReturn.poId,
+                            vwoId: tdsReturn.vwoId,
+                            tdsAmount: tdsReturn.tdsAmount,
+                            tdsReturnDate,
+                        },
+                    });
             }
 
             if (existing.paymentAgainst != null && body.status === "payment_done" && ["imprest", "others"].includes(existing.paymentAgainst)) {
@@ -601,6 +625,17 @@ export class PaymentRequestService {
         return ben.userId;
     }
 
+    /**
+     * A revert can only move a request *backwards* to a status it has already
+     * passed through. Anything else is either a no-op (same status) or a silent
+     * forward jump that bypasses Maker Done / Payment Done.
+     */
+    private readonly revertTargets: Record<string, string[]> = {
+        payment_done: ["maker_done", "pending"],
+        maker_done: ["pending"],
+        rejected: ["pending"],
+    };
+
     async revertStatus(id: number, body: { status: string; remark: string }, updatedBy?: number) {
         const existing = await this.db
             .select()
@@ -609,14 +644,12 @@ export class PaymentRequestService {
             .then(rows => rows[0]);
         if (!existing) throw new NotFoundException("Payment Request not found");
 
-        const allowedSourceStatuses = ["rejected", "payment_done", "maker_done"];
-        if (!allowedSourceStatuses.includes(existing.status)) {
+        const allowedTargets = this.revertTargets[existing.status];
+        if (!allowedTargets) {
             throw new BadRequestException(`Cannot revert from "${existing.status}". Only rejected, payment_done, or maker_done can be reverted.`);
         }
-
-        const allStatuses = ["pending", "po_approval_pending", "maker_done", "payment_done", "rejected"];
-        if (!allStatuses.includes(body.status)) {
-            throw new BadRequestException(`Invalid target status "${body.status}"`);
+        if (!allowedTargets.includes(body.status)) {
+            throw new BadRequestException(`Cannot revert from "${existing.status}" to "${body.status}". Allowed: ${allowedTargets.join(", ")}.`);
         }
 
         return await this.db.transaction(async tx => {
@@ -636,6 +669,12 @@ export class PaymentRequestService {
             )[0];
 
             this.logger.info(`Payment Request #${id} reverted from "${existing.status}" to "${body.status}"`);
+
+            if (existing.status === "payment_done") {
+                // The payment is being undone, so its TDS entry must not survive.
+                // It is re-created (upserted) when the request is marked paid again.
+                await tx.delete(tdsReturns).where(eq(tdsReturns.prId, id));
+            }
 
             await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy);
 

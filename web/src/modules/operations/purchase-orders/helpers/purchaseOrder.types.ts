@@ -4,7 +4,7 @@ export interface TermRow {
 }
 
 export interface CreatePurchaseOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     poType?: string;
@@ -105,18 +105,17 @@ export interface PurchaseOrderRow {
     id: number;
     projectId: number;
     projectName?: string;
+    projectCode?: string | null;
     poNumber: string;
     sellerOrganizationId?: number;
     sellerGstId?: number;
     vendorPersonId?: number;
     shipToPartyId?: number;
     sellerName: string;
-    sellerEmail?: string;
-    sellerAddress?: string;
     sellerGstNo?: string;
-    sellerPanNo?: string;
-    sellerMsmeNo?: string;
-    sellerCinNo?: string;
+    vendorContactPersonName?: string;
+    vendorContactPersonPhone?: string;
+    vendorContactPersonEmail?: string;
     shipToName: string;
     shippingAddress: string;
     shipToGst?: string;
@@ -131,6 +130,7 @@ export interface PurchaseOrderRow {
     extraChargesGst?: number;
     extraChargesTotal?: number;
     tdsPercentage?: number | string;
+    tdsSection?: string;
     tdsAmount?: number | string;
     amountAfterTds?: number | string;
     poApproved?: boolean;
@@ -158,7 +158,11 @@ export interface SubmitTlApprovalDTO {
 export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
+    vendorAdditions?: { emails: string[]; numbers: string[] };
+    /** Admin-only: force rejection even when a payment is done or an invoice exists. */
+    overrideReject?: boolean;
 }
 
 export interface UpdatePurchaseOrderDTO {

@@ -26,7 +26,7 @@ import { FileUploadService } from '@/modules/file-upload/file-upload.service';
 import { buildFileServeUrl, resolveTenderDocumentPaths } from '@/utils/tender-documents.util';
 import * as fs from 'fs';
 import * as path from 'path';
-import { and, asc, desc, eq, ilike, inArray, isNull, notInArray, or, sql, SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, not, notInArray, or, sql, SQL } from 'drizzle-orm';
 
 export type TenderListFilters = {
     statusIds?: number[];
@@ -77,6 +77,18 @@ export class TenderInfosService {
 
     static getActiveCondition() {
         return eq(tenderInfos.deleteStatus, 0);
+    }
+
+    /**
+     * A tender is unallocated when it has no team member yet (default/unread
+     * status). These tenders have their own dashboard tab and must be kept out
+     * of the preparation list, otherwise they appear in both tabs.
+     */
+    static getUnallocatedCondition() {
+        return or(
+            and(isNull(tenderInfos.teamMember), eq(tenderInfos.status, 1)),
+            eq(tenderInfos.status, 0)
+        )! as SQL;
     }
 
     static getApprovedCondition() {
@@ -405,12 +417,7 @@ export class TenderInfosService {
         const conditions = [eq(tenderInfos.deleteStatus, 0)];
 
         if (filters?.unallocated) {
-            conditions.push(
-                or(
-                    and(isNull(tenderInfos.teamMember), eq(tenderInfos.status, 1)),
-                    eq(tenderInfos.status, 0)
-                )! as SQL
-            );
+            conditions.push(TenderInfosService.getUnallocatedCondition());
         } else {
             let statusIdsToUse: number[] = [];
             if (filters?.category) {
@@ -421,6 +428,12 @@ export class TenderInfosService {
 
             if (statusIdsToUse.length > 0) {
                 conditions.push(inArray(tenderInfos.status, statusIdsToUse));
+            }
+
+            // Unallocated tenders live in their own tab; don't also show them
+            // under preparation (status 0 is categorised as 'prep').
+            if (filters?.category === 'prep') {
+                conditions.push(not(TenderInfosService.getUnallocatedCondition()));
             }
         }
 
@@ -1485,17 +1498,18 @@ export class TenderInfosService {
         const tenderLostStatusIds = StatusCache.getIds('lost');
 
         // Single aggregated query using FILTER (WHERE ...) for each tab
+        const unallocatedCondition = TenderInfosService.getUnallocatedCondition();
         const [counts] = await this.db
             .select({
-                underPreparation: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${inArray(tenderInfos.status, underPreparationStatusIds)})`,
+                underPreparation: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${and(
+                    inArray(tenderInfos.status, underPreparationStatusIds),
+                    not(unallocatedCondition)
+                )})`,
                 didNotBid: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${inArray(tenderInfos.status, didNotBidStatusIds)})`,
                 tendersBid: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${inArray(tenderInfos.status, tendersBidStatusIds)})`,
                 tenderWon: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${inArray(tenderInfos.status, tenderWonStatusIds)})`,
                 tenderLost: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${inArray(tenderInfos.status, tenderLostStatusIds)})`,
-                unallocated: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${or(
-                    and(isNull(tenderInfos.teamMember), eq(tenderInfos.status, 1)),
-                    eq(tenderInfos.status, 0)
-                )})`,
+                unallocated: sql<number>`count(distinct ${tenderInfos.id}) filter (where ${unallocatedCondition})`,
             })
             .from(tenderInfos)
             .where(baseConditions);

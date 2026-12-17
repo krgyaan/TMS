@@ -1,8 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
     useAddProjectClosureDocument,
     useDeleteProjectClosureDocument,
@@ -21,6 +20,13 @@ import {
     type ProjectClosureDocumentRow,
 } from "../helpers/projectClosure.types";
 import { ProjectClosureUploadDialog } from "./ProjectClosureUploadDialog";
+import { isBlockingOverviewError } from "../helpers/overviewDisplay";
+import {
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "../workspace/WorkspaceSectionState";
 
 interface ProjectClosureSectionProps {
     projectId: number | null;
@@ -46,7 +52,7 @@ const DOCUMENT_CATEGORY: Record<string, string> = Object.entries(CLOSURE_DOCUMEN
 );
 
 export const ProjectClosureSection: React.FC<ProjectClosureSectionProps> = ({ projectId }) => {
-    const { data, isLoading } = useProjectClosureDocuments(projectId);
+    const { data, isLoading, isError, error, refetch } = useProjectClosureDocuments(projectId);
     const addMutation = useAddProjectClosureDocument(projectId);
     const deleteMutation = useDeleteProjectClosureDocument(projectId);
 
@@ -166,43 +172,53 @@ export const ProjectClosureSection: React.FC<ProjectClosureSectionProps> = ({ pr
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={5} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Project Closure Documents"
+                description="Required closure documents for this project"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
             <CardHeader className="pb-4">
-                <div className="flex items-center justify-between gap-2">
-                    <div>
-                        <CardTitle className="text-base font-semibold">Project Closure Documents</CardTitle>
-                        <CardDescription>
-                            {uploadedCount} of {TOTAL_CLOSURE_DOCUMENTS} required documents uploaded
-                        </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Badge variant={uploadedCount === TOTAL_CLOSURE_DOCUMENTS ? "success" : "secondary"}>
-                            {uploadedCount}/{TOTAL_CLOSURE_DOCUMENTS}
-                        </Badge>
-                        <CardAction>
-                            <Button size="sm" variant="default" onClick={() => openUploadDialog()}>
+                <WorkspaceSectionHeader
+                    title="Project Closure Documents"
+                    description={`${uploadedCount} of ${TOTAL_CLOSURE_DOCUMENTS} required documents uploaded`}
+                    actions={
+                        <>
+                            <Badge
+                                variant={
+                                    uploadedCount === TOTAL_CLOSURE_DOCUMENTS
+                                        ? "success"
+                                        : "secondary"
+                                }
+                            >
+                                {uploadedCount}/{TOTAL_CLOSURE_DOCUMENTS}
+                            </Badge>
+                            <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => openUploadDialog()}
+                            >
                                 <Plus className="mr-1.5 h-4 w-4" />
                                 Upload Documents
                             </Button>
-                        </CardAction>
-                    </div>
-                </div>
+                        </>
+                    }
+                />
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
                 <DataTable
                     data={checklistRows}
                     columnDefs={columns}

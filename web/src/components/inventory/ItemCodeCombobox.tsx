@@ -12,13 +12,15 @@ interface ItemCodeComboboxProps {
     onSelect: (item: InventoryItemLookup | null) => void;
     disabled?: boolean;
     placeholder?: string;
+    /** Set to false where an item code must be selected. */
+    allowClear?: boolean;
 }
 
 /**
  * Shared Item Master picker for line items (WO BOQ, RFQ, PO).
  * Backed by the read-only /inventory-items/lookup feed.
  */
-export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Select item code" }: ItemCodeComboboxProps) {
+export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Select item code", allowClear = true }: ItemCodeComboboxProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [search, setSearch] = useState("");
@@ -72,7 +74,7 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                     />
                 </div>
                 <div className="max-h-64 overflow-y-auto py-1">
-                    {value && (
+                    {value && allowClear && (
                         <DropdownMenuItem
                             className="text-xs text-muted-foreground"
                             onClick={() => {

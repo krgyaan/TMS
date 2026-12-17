@@ -568,8 +568,11 @@ export class TenderApprovalService {
             if (infoSheet.physicalDocsRequired === "YES" && infoSheet.physicalDocType !== "ONLY_EMD") {
                 stagesToStart.push({ stage: "physical_docs" });
             }
-            // Always start these timers
-            stagesToStart.push({ stage: "document_checklist" });
+            // Always start these timers (except checklist for enquiry tenders,
+            // which are exempt from the document-checklist stage)
+            if (!tender.enquiryId) {
+                stagesToStart.push({ stage: "document_checklist" });
+            }
             stagesToStart.push({ stage: "costing_sheets" });
 
             // 4. Configure negative countdown timers if due date exists

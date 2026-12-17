@@ -1,75 +1,114 @@
-import { paths } from "@/app/routes/paths";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Eye } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { useParams } from "react-router-dom";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { isBlockingOverviewError } from "./helpers/overviewDisplay";
 
-import { EmployeeImprestsSection } from "./sections/EmployeeImprestsSection";
-import { InsuranceSection } from "./sections/InsuranceSection";
-import { InventorySection } from "@/modules/operations/inventory/components/InventorySection";
-import { PaymentRequestsSection } from "./sections/PaymentRequestsSection";
-import { BiRequestsSection } from "./sections/BiRequestsSection";
-import { ProjectClosureSection } from "./sections/ProjectClosureSection";
 import { ProjectOverviewSection } from "./sections/ProjectOverviewSection";
 import { ProjectSummarySheetSection } from "./sections/ProjectSummarySheetSection";
-import { PurchaseInvoicesSection } from "./sections/PurchaseInvoicesSection";
-import { PurchaseOrdersSection } from "@/modules/operations/purchase-orders/sections/PurchaseOrdersSection";
-import { SaleInvoicesSection } from "./sections/SaleInvoicesSection";
-import { VendorWorkOrdersSection } from "./sections/VendorWorkOrdersSection";
+import { ProjectWorkspaceHeader } from "./workspace/ProjectWorkspaceHeader";
+import { ProjectWorkspaceTabs } from "./workspace/ProjectWorkspaceTabs";
+import { WorkspaceSectionLoading } from "./workspace/WorkspaceSectionState";
+import { useProjectWorkspaceNavigation } from "./workspace/useProjectWorkspaceNavigation";
+
+const ProcurementTab = lazy(() =>
+    import("./workspace/ProcurementTab").then(module => ({
+        default: module.ProcurementTab,
+    })),
+);
+const FinanceTab = lazy(() =>
+    import("./workspace/FinanceTab").then(module => ({
+        default: module.FinanceTab,
+    })),
+);
+const InventorySection = lazy(() =>
+    import("@/modules/operations/inventory/components/InventorySection").then(
+        module => ({ default: module.InventorySection }),
+    ),
+);
+const InsuranceSection = lazy(() =>
+    import("./sections/InsuranceSection").then(module => ({
+        default: module.InsuranceSection,
+    })),
+);
+const ProjectClosureSection = lazy(() =>
+    import("./sections/ProjectClosureSection").then(module => ({
+        default: module.ProjectClosureSection,
+    })),
+);
 
 export default function ProjectDashboardPage() {
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
-    const navigate = useNavigate();
-    const projectId = projectIdParam ? Number(projectIdParam) : null;
+    const parsedProjectId = projectIdParam ? Number(projectIdParam) : NaN;
+    const projectId =
+        Number.isFinite(parsedProjectId) && parsedProjectId > 0
+            ? parsedProjectId
+            : null;
 
-    const { data: overview } = useProjectOverview(projectId!);
-    const insuranceRequired = overview?.project?.insuranceRequired ?? true;
+    const {
+        data: overview,
+        isError: isOverviewError,
+        error: overviewError,
+    } = useProjectOverview(projectId ?? 0);
+    const overviewBlocking =
+        isOverviewError &&
+        (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking
+        ? true
+        : overview?.project?.insuranceRequired ?? true;
+
+    const { tab, section, canReadRfq, selectTab, selectSection } =
+        useProjectWorkspaceNavigation();
 
     return (
-        <div className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <CardTitle>Project Dashboard</CardTitle>
-                            <CardDescription>
-                                Manage and monitor your project details
-                            </CardDescription>
-                        </div>
-                        {projectId && (
-                            <Button
-                                onClick={() => navigate(paths.operations.projectShowPage(projectId))}
-                                className="gap-2"
-                            >
-                                <Eye className="h-4 w-4" />
-                                View Full Details
-                            </Button>
-                        )}
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    {!projectId && (
-                        <p className="text-sm text-muted-foreground">
-                            No project selected. Please select a project from the projects list page.
-                        </p>
+        <ProjectWorkspaceTabs
+            tab={tab}
+            section={section}
+            canReadRfq={canReadRfq}
+            onSelectTab={selectTab}
+            onSelectSection={selectSection}
+            header={<ProjectWorkspaceHeader projectId={projectId} />}
+        >
+            {/*
+             * Remount section-local state (table filters, open dialogs) when the
+             * project changes so no previous-project state can bleed through.
+             */}
+            <div key={projectId ?? 0} className="space-y-6">
+                <Suspense
+                    fallback={<WorkspaceSectionLoading rows={4} />}
+                >
+                    {tab === "overview" && (
+                        <>
+                            <ProjectOverviewSection projectId={projectId} />
+                            <ProjectSummarySheetSection projectId={projectId} />
+                        </>
                     )}
-                </CardContent>
-            </Card>
 
-            {/* Sections — each fetches its own data in parallel */}
-            <ProjectOverviewSection projectId={projectId} />
-            <ProjectSummarySheetSection projectId={projectId} />
-            <PurchaseOrdersSection projectId={projectId} insuranceRequired={insuranceRequired} />
-            <VendorWorkOrdersSection projectId={projectId} insuranceRequired={insuranceRequired} />
-            <SaleInvoicesSection projectId={projectId} />
-            <InventorySection projectId={projectId} />
-            <PurchaseInvoicesSection projectId={projectId} />
-            <PaymentRequestsSection projectId={projectId} />
-            <BiRequestsSection projectId={projectId} />
-            <InsuranceSection projectId={projectId} />
-            <EmployeeImprestsSection projectId={projectId} />
-            <ProjectClosureSection projectId={projectId} />
-        </div>
+                    {tab === "procurement" && (
+                        <ProcurementTab
+                            projectId={projectId}
+                            section={section}
+                            insuranceRequired={insuranceRequired}
+                            canReadRfq={canReadRfq}
+                        />
+                    )}
+
+                    {tab === "inventory" && (
+                        <InventorySection projectId={projectId} />
+                    )}
+
+                    {tab === "finance" && (
+                        <FinanceTab projectId={projectId} section={section} />
+                    )}
+
+                    {tab === "insurance" && (
+                        <InsuranceSection projectId={projectId} />
+                    )}
+
+                    {tab === "closure" && (
+                        <ProjectClosureSection projectId={projectId} />
+                    )}
+                </Suspense>
+            </div>
+        </ProjectWorkspaceTabs>
     );
 }

@@ -1,4 +1,4 @@
-import { bidSubmissions } from "@/db/schemas";
+import { bidSubmissions, leadEnquiries } from "@/db/schemas";
 import { AppLogger } from "@/logger/app-logger.service";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import type { RecipientSource } from "@/modules/email/dto/send-email.dto";
@@ -59,6 +59,17 @@ export class DocumentChecklistsService {
     }
 
     /**
+     * Enquiry tenders are exempt from the document-checklist stage, so they
+     * must not appear in the checklist queue or its counts.
+     */
+    private notEnquiryTenderCondition() {
+        return sql`not exists (
+            select 1 from ${leadEnquiries}
+            where ${leadEnquiries.tenderId} = ${tenderInfos.id}
+        )`;
+    }
+
+    /**
      * Get dashboard data by tab
      */
     async getDashboardData(
@@ -110,7 +121,7 @@ export class DocumentChecklistsService {
             roleFilterConditions.push(sql`1 = 0`); // Always false condition
         }
 
-        const conditions = [...baseConditions, ...roleFilterConditions];
+        const conditions = [...baseConditions, ...roleFilterConditions, this.notEnquiryTenderCondition()];
 
         if (activeTab === "pending") {
             // conditions.push(TenderInfosService.getExcludeStatusCondition(["dnb"]));
@@ -270,6 +281,7 @@ export class DocumentChecklistsService {
             TenderInfosService.getActiveCondition(),
             TenderInfosService.getApprovedCondition(),
             TenderInfosService.getExcludeStatusCondition(["lost"]),
+            this.notEnquiryTenderCondition(),
             ...roleFilterConditions,
         );
 

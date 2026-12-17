@@ -20,11 +20,16 @@ import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '@/modules/auth/guards/permission.guard';
 import { CanRead, CanUpdate, CanDelete } from '@/modules/auth/decorators/permissions.decorator';
+import { LeadFollowupWhatsappNotifier } from './lead-followup-whatsapp.notifier';
+import type { LeadFollowup } from '@db/schemas/crm/lead-followups.schema';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('happy-calling/followups')
 export class HappyCallingFollowupsController {
-    constructor(private readonly followupsService: LeadFollowupsService) {}
+    constructor(
+        private readonly followupsService: LeadFollowupsService,
+        private readonly notifier: LeadFollowupWhatsappNotifier,
+    ) {}
 
     @Get(':happyCallingId')
     @CanRead('crm.happy_calling')
@@ -51,7 +56,17 @@ export class HappyCallingFollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.create('happy_calling', happyCallingId, body, user.sub);
+        const saved = await this.followupsService.create('happy_calling', happyCallingId, body, user.sub);
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'happy_calling',
+            sourceId: happyCallingId,
+            userId: user.sub,
+            action: 'created',
+        });
+
+        return saved;
     }
 
     @Patch(':happyCallingId/:id')
@@ -63,7 +78,17 @@ export class HappyCallingFollowupsController {
         @ValidatedBody(CreateFollowupSchema) body: CreateFollowupDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.followupsService.update(id, body, user.sub);
+        const saved = (await this.followupsService.update(id, body, user.sub)) as LeadFollowup;
+
+        await this.notifier.notifyFollowupSaved({
+            followup: saved,
+            source: 'happy_calling',
+            sourceId: happyCallingId,
+            userId: user.sub,
+            action: 'updated',
+        });
+
+        return saved;
     }
 
     @Patch(':happyCallingId/:id/stop')

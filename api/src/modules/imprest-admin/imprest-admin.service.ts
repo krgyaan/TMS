@@ -1,8 +1,3 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { mkdir, rename } from "node:fs/promises";
-import { join } from "node:path";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { toIstDateParts } from "@/modules/integrations/tally/dates/ist-date";
@@ -15,6 +10,11 @@ import { TallyValidationError } from "@/modules/integrations/tally/errors/tally.
 import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
 import { buildJournalEntries, buildVoucherNarration } from "@/modules/integrations/tally/xml/voucher-xml.builder";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { mkdir, rename } from "node:fs/promises";
+import { join } from "node:path";
 import type {
     DbOrTx,
     TallyLedgerInfo,
@@ -38,18 +38,18 @@ import type {
  * visible and correctly counted. From 2026-08-01 onwards new vouchers are
  * created with an ISO week Monday boundary via isoWeekBounds().
  */
-import { employeeImprestVouchers } from "@/db/schemas/accounts/employee-imprest-voucher";
+import { imprestCategories, projects, tallyLedgers, tallySyncLedger, teams, userProfiles } from "@/db/schemas";
 import { employeeImprestVoucherItems } from "@/db/schemas/accounts/employee-imprest-voucher-item.schema";
+import { employeeImprestVouchers } from "@/db/schemas/accounts/employee-imprest-voucher.schema";
 import { users } from "@/db/schemas/auth/users.schema";
 import { employeeImprestTransactions } from "@/db/schemas/shared/employee-imprest-transaction.schema";
 import { employeeImprests } from "@/db/schemas/shared/employee-imprest.schema";
-import type { CreateEmployeeImprestCreditDto } from "./dto/create-employee-imprest-credit.schema";
-import type { EmployeeImprestSummaryDto } from "./dto/imprest-admin.dto";
-import { imprestCategories, projects, tallyLedgers, tallySyncLedger, teams, userProfiles } from "@/db/schemas";
 import { deriveCategoryContext, isBusinessDevelopmentTeam, resolveEntryLedger } from "@/modules/integrations/tally/ledgers/category-ledger-resolver";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
+import type { CreateEmployeeImprestCreditDto } from "./dto/create-employee-imprest-credit.schema";
+import type { EmployeeImprestSummaryDto } from "./dto/imprest-admin.dto";
 
 @Injectable()
 export class ImprestAdminService {
@@ -1016,8 +1016,8 @@ export class ImprestAdminService {
     }
 
     /**
-     * Builds the journal exactly as it will be posted (aggregated Dr./Cr.
-     * entries) for the accounts preview page.
+     * Builds the journal exactly as it will be posted (one Dr. entry per
+     * imprest line) for the accounts preview page.
      */
     async getVoucherJournalPreview(voucherId: number): Promise<VoucherJournalPreview> {
         const snapshot = await this.voucherSource.getSnapshot(voucherId);

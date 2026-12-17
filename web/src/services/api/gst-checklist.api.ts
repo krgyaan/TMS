@@ -1,6 +1,7 @@
 import type { PaginatedResponse } from '@/types/api.types';
 import { BaseApiService } from './base.service';
-import type { ChecklistListParams } from './tds-checklist.api';
+import type { ChecklistListParams } from './tds-return.api';
+
 
 export interface GstChecklistRow {
     id: number;

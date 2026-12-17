@@ -26,15 +26,14 @@ import {
     personApiToForm,
 } from "./helpers/vendorForm.mappers";
 import type { AccountFormValues, FileFormValues, GstFormValues, PersonFormValues } from "./helpers/vendorForm.schema";
-import { vendorAreaBase } from "./vendorAreaPath";
+import { vendorAreaBase, vendorPermissionModule } from "./vendorAreaPath";
 import { VendorRelationTables, type VendorRelationTab } from "@/modules/shared/vendor-directory/VendorRelationTables";
-
-const PERMISSION_MODULE = "master.vendors";
 
 const VendorViewPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const basePath = vendorAreaBase(location.pathname);
+    const permissionModule = vendorPermissionModule(location.pathname);
     const { id } = useParams<{ id: string }>();
     const orgId = id ? parseInt(id) : null;
 
@@ -65,7 +64,7 @@ const VendorViewPage = () => {
         queryClient.invalidateQueries({ queryKey: vendorOrganizationsKey.detail(orgId) });
     };
 
-    if (!canRead(PERMISSION_MODULE)) {
+    if (!canRead(permissionModule)) {
         return (
             <Card>
                 <CardContent className="py-16 flex flex-col items-center text-center gap-3">
@@ -133,7 +132,7 @@ const VendorViewPage = () => {
                                 Back
                             </Button>
 
-                            {canUpdate(PERMISSION_MODULE) && (
+                            {canUpdate(permissionModule) && (
                                 <>
                                     <Button
                                         variant="outline"
@@ -222,7 +221,7 @@ const VendorViewPage = () => {
                         activeTab={activeTab}
                         onTabChange={setActiveTab}
                         gstHeaderAction={
-                            canCreate(PERMISSION_MODULE) ? (
+                            canCreate(permissionModule) ? (
                                 <Button type="button" variant="outline" size="sm" onClick={() => setGstDialog({ open: true, initial: null })}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add GST
@@ -230,14 +229,14 @@ const VendorViewPage = () => {
                             ) : undefined
                         }
                         gstRowActions={gst =>
-                            canUpdate(PERMISSION_MODULE) || canDelete(PERMISSION_MODULE) ? (
+                            canUpdate(permissionModule) || canDelete(permissionModule) ? (
                                 <div className="flex justify-end gap-1">
-                                    {canUpdate(PERMISSION_MODULE) && (
+                                    {canUpdate(permissionModule) && (
                                         <Button type="button" variant="ghost" size="icon" onClick={() => setGstDialog({ open: true, initial: gstApiToForm(gst) })}>
                                             <Edit className="h-4 w-4" />
                                         </Button>
                                     )}
-                                    {canDelete(PERMISSION_MODULE) && (
+                                    {canDelete(permissionModule) && (
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -251,7 +250,7 @@ const VendorViewPage = () => {
                             ) : null
                         }
                         accountHeaderAction={
-                            canCreate(PERMISSION_MODULE) ? (
+                            canCreate(permissionModule) ? (
                                 <Button type="button" variant="outline" size="sm" onClick={() => setAccountDialog({ open: true, initial: null })}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Account
@@ -259,14 +258,14 @@ const VendorViewPage = () => {
                             ) : undefined
                         }
                         accountRowActions={account =>
-                            canUpdate(PERMISSION_MODULE) || canDelete(PERMISSION_MODULE) ? (
+                            canUpdate(permissionModule) || canDelete(permissionModule) ? (
                                 <div className="flex justify-end gap-1">
-                                    {canUpdate(PERMISSION_MODULE) && (
+                                    {canUpdate(permissionModule) && (
                                         <Button type="button" variant="ghost" size="icon" onClick={() => setAccountDialog({ open: true, initial: accountApiToForm(account) })}>
                                             <Edit className="h-4 w-4" />
                                         </Button>
                                     )}
-                                    {canDelete(PERMISSION_MODULE) && (
+                                    {canDelete(permissionModule) && (
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -280,7 +279,7 @@ const VendorViewPage = () => {
                             ) : null
                         }
                         personHeaderAction={
-                            canCreate(PERMISSION_MODULE) ? (
+                            canCreate(permissionModule) ? (
                                 <Button type="button" variant="outline" size="sm" onClick={() => setPersonDialog({ open: true, initial: null })}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Person
@@ -288,14 +287,14 @@ const VendorViewPage = () => {
                             ) : undefined
                         }
                         personRowActions={person =>
-                            canUpdate(PERMISSION_MODULE) || canDelete(PERMISSION_MODULE) ? (
+                            canUpdate(permissionModule) || canDelete(permissionModule) ? (
                                 <div className="flex justify-end gap-1">
-                                    {canUpdate(PERMISSION_MODULE) && (
+                                    {canUpdate(permissionModule) && (
                                         <Button type="button" variant="ghost" size="icon" onClick={() => setPersonDialog({ open: true, initial: personApiToForm(person) })}>
                                             <Edit className="h-4 w-4" />
                                         </Button>
                                     )}
-                                    {canDelete(PERMISSION_MODULE) && (
+                                    {canDelete(permissionModule) && (
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -309,7 +308,7 @@ const VendorViewPage = () => {
                             ) : null
                         }
                         filesHeaderAction={
-                            canCreate(PERMISSION_MODULE) ? (
+                            canCreate(permissionModule) ? (
                                 <Button type="button" variant="outline" size="sm" onClick={() => setFileDialog({ open: true, initial: null })}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add File
@@ -317,14 +316,14 @@ const VendorViewPage = () => {
                             ) : undefined
                         }
                         fileRowActions={file =>
-                            canUpdate(PERMISSION_MODULE) || canDelete(PERMISSION_MODULE) ? (
+                            canUpdate(permissionModule) || canDelete(permissionModule) ? (
                                 <div className="flex justify-end gap-1">
-                                    {canUpdate(PERMISSION_MODULE) && (
+                                    {canUpdate(permissionModule) && (
                                         <Button type="button" variant="ghost" size="icon" onClick={() => setFileDialog({ open: true, initial: fileApiToForm(file) })}>
                                             <Edit className="h-4 w-4" />
                                         </Button>
                                     )}
-                                    {canDelete(PERMISSION_MODULE) && (
+                                    {canDelete(permissionModule) && (
                                         <Button
                                             type="button"
                                             variant="ghost"

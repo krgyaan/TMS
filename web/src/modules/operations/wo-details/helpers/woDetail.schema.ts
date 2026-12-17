@@ -64,6 +64,14 @@ export const BOQItemSchema = z.object({
   gstAmount: z.number().optional(),
   totalAmount: z.number().optional(),
   sortOrder: z.number().optional(),
+}).superRefine((item, ctx) => {
+  if (!item.inventoryItemId || !item.itemCode?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["itemCode"],
+      message: "Select an item code",
+    });
+  }
 });
 
 export const AddressSchema = z.object({
@@ -76,8 +84,9 @@ export const AddressSchema = z.object({
   address: z.string().optional(),
   gst: z
     .string()
-    .optional()
-    .or(z.literal("")),
+    .trim()
+    .transform((value) => value.toUpperCase())
+    .refine((value) => /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value), "Enter a valid 15-character GSTIN"),
 });
 
 export const Page4FormSchema = z.object({

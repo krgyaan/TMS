@@ -62,7 +62,7 @@ const defaultFormValues: VendorWorkOrderFormValues = {
     shippingAddress: "",
     shipToGst: "",
     shipToPan: "",
-    products: [{ description: "", qty: null, rate: null, gstRate: 18 }],
+    products: [{ inventoryItemId: null, itemCode: "", hsnSac: "", description: "", qty: null, rate: null, gstRate: 18 }],
     termsAndConditions: DEFAULT_VWO_TERMS_ROWS,
     scopeOfWork: [],
     accessoriesPackagingListAttachments: [],
@@ -136,12 +136,15 @@ function mapVwoDataToFormValues(data: any): VendorWorkOrderFormValues {
             products:
                 data.products?.length > 0
                     ? data.products.map((p: any) => ({
+                          inventoryItemId: p.inventoryItemId ?? null,
+                          itemCode: p.itemCode || "",
+                          hsnSac: p.hsnSac || "",
                           description: p.description || "",
                           qty: Number(p.qty) || null,
-                          rate: Number(p.rate) || null,
-                          gstRate: Number(p.gstRate) || 18,
+                          rate: p.rate != null ? Number(p.rate) : null,
+                          gstRate: p.gstRate != null ? Number(p.gstRate) : 18,
                       }))
-                    : [{ description: "", qty: null, rate: null, gstRate: 18 }],
+                    : [{ inventoryItemId: null, itemCode: "", hsnSac: "", description: "", qty: null, rate: null, gstRate: 18 }],
             termsAndConditions: data.termsAndConditions?.length > 0 ? data.termsAndConditions : DEFAULT_VWO_TERMS_ROWS,
             scopeOfWork: parseAttachments(data.scopeOfWork),
             accessoriesPackagingListAttachments: parseAttachments(data.accessoriesPackagingListAttachments),

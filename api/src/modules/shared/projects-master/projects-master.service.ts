@@ -1,10 +1,11 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, gte, ilike, like, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, like, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 
 import { projects } from "@/db/schemas/master/projects.schema";
+import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
 import { organizations } from "@/db/schemas/master/organizations.schema";
 import { items } from "@/db/schemas/master/items.schema";
 import { locations } from "@/db/schemas/master/locations.schema";
@@ -13,11 +14,7 @@ import { tenderInformation } from "@/db/schemas/tendering/tender-info-sheet.sche
 import { users } from "@/db/schemas/auth/users.schema";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 
-import type {
-    CreateProjectDto,
-    ListProjectsFilters,
-    UpdateProjectDto,
-} from "./dto/projects-master.dto";
+import type { CreateProjectDto, ListProjectsFilters, UpdateProjectDto } from "./dto/projects-master.dto";
 
 type ProjectRow = typeof projects.$inferSelect;
 
@@ -34,8 +31,8 @@ type ProjectListRow = ProjectRow & {
 export class ProjectsMasterService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly cashFlowService: CashFlowService,
-    ) { }
+        private readonly cashFlowService: CashFlowService
+    ) {}
 
     private async generateProjectCodeAndName(input: {
         teamName: string;
@@ -43,22 +40,9 @@ export class ProjectsMasterService {
         itemId: number;
         locationId?: number | null;
     }): Promise<{ projectCode: string; projectName: string }> {
-        const [org] = input.organisationId
-            ? await this.db
-                .select()
-                .from(organizations)
-                .where(eq(organizations.id, input.organisationId))
-            : [undefined];
-        const [itemRow] = await this.db
-            .select()
-            .from(items)
-            .where(eq(items.id, input.itemId));
-        const [location] = input.locationId
-            ? await this.db
-                .select()
-                .from(locations)
-                .where(eq(locations.id, input.locationId))
-            : [undefined];
+        const [org] = input.organisationId ? await this.db.select().from(organizations).where(eq(organizations.id, input.organisationId)) : [undefined];
+        const [itemRow] = await this.db.select().from(items).where(eq(items.id, input.itemId));
+        const [location] = input.locationId ? await this.db.select().from(locations).where(eq(locations.id, input.locationId)) : [undefined];
 
         const teamCode = input.teamName.toUpperCase();
         const orgCode = (org as any)?.acronym?.toUpperCase?.() ?? "ORG";
@@ -105,33 +89,48 @@ export class ProjectsMasterService {
 
         if (Array.isArray(value)) {
             paths = value;
-        } else if (typeof value === 'string') {
+        } else if (typeof value === "string") {
             paths = [value];
         }
 
         // Normalize each path
         const normalized = paths
-            .filter(p => p && typeof p === 'string' && p.trim() !== '')
-            .map(p =>
-                p.trim()
-                    .replace(/\\/g, '/')      // Replace backslashes
-                    .replace(/\/+/g, '/')     // Remove duplicate slashes
+            .filter(p => p && typeof p === "string" && p.trim() !== "")
+            .map(
+                p =>
+                    p
+                        .trim()
+                        .replace(/\\/g, "/") // Replace backslashes
+                        .replace(/\/+/g, "/") // Remove duplicate slashes
             );
 
         return normalized.length > 0 ? normalized : null;
     }
 
-    private mapSortField(field: string): string {
-        const mapping: Record<string, string> = {
-            poDate: "po_date",
-            sapPoDate: "sap_po_date",
-            performanceDate: "performance_date",
-            completionDate: "completion_date",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            id: "id",
+    private getSortColumn(field?: string): SQLWrapper | undefined {
+        const mapping: Record<string, SQLWrapper> = {
+            id: projects.id,
+            teamName: projects.teamName,
+            projectName: projects.projectName,
+            projectCode: projects.projectCode,
+            poNo: projects.poNo,
+            poDate: projects.poDate,
+            orderNature: projects.orderNature,
+            poReceivedStatus: projects.poReceivedStatus,
+            sapPoDate: projects.sapPoDate,
+            sapPoNo: projects.sapPoNo,
+            performanceDate: projects.performanceDate,
+            completionDate: projects.completionDate,
+            createdAt: projects.createdAt,
+            updatedAt: projects.updatedAt,
+            organizationName: organizations.name,
+            itemName: items.name,
+            locationName: locations.name,
+            tenderName: tenderInfos.tenderName,
+            tenderNo: tenderInfos.tenderNo,
+            teamMemberName: users.name,
         };
-        return mapping[field] ?? field;
+        return field ? mapping[field] : undefined;
     }
 
     async findAll(filters: ListProjectsFilters) {
@@ -143,14 +142,7 @@ export class ProjectsMasterService {
 
         if (filters.search) {
             const pattern = `%${filters.search}%`;
-            whereConditions.push(
-                or(
-                    ilike(projects.projectName, pattern),
-                    ilike(projects.projectCode, pattern),
-                    ilike(projects.teamName, pattern),
-                    ilike(projects.poNo, pattern),
-                ),
-            );
+            whereConditions.push(or(ilike(projects.projectName, pattern), ilike(projects.projectCode, pattern), ilike(projects.teamName, pattern), ilike(projects.poNo, pattern)));
         }
 
         if (filters.teamName) {
@@ -167,26 +159,16 @@ export class ProjectsMasterService {
         }
 
         if (filters.fromDate) {
-            whereConditions.push(
-                gte(
-                    projects.poDate,
-                    sql`${filters.fromDate}::date`,
-                ),
-            );
+            whereConditions.push(gte(projects.poDate, sql`${filters.fromDate}::date`));
         }
         if (filters.toDate) {
-            whereConditions.push(
-                lte(
-                    projects.poDate,
-                    sql`${filters.toDate}::date`,
-                ),
-            );
+            whereConditions.push(lte(projects.poDate, sql`${filters.toDate}::date`));
         }
 
-        const where =
-            whereConditions.length > 0
-                ? and(...whereConditions)
-                : undefined;
+        const where = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+
+        const sortColumn = this.getSortColumn(filters.sortBy);
+        const orderByClause = sortColumn ? (filters.sortOrder === "desc" ? desc(sortColumn) : asc(sortColumn)) : desc(projects.createdAt);
 
         const [rows, [{ total }]] = await Promise.all([
             this.db
@@ -231,19 +213,10 @@ export class ProjectsMasterService {
                 .leftJoin(tenderInfos, eq(tenderInfos.id, projects.tenderId as any))
                 .leftJoin(users, eq(users.id, tenderInfos.teamMember as any))
                 .where(where as any)
-                .orderBy(
-                    filters.sortBy
-                        ? filters.sortOrder === "desc"
-                            ? desc(sql`${sql.identifier(this.mapSortField(filters.sortBy))}`)
-                            : sql`${sql.identifier(this.mapSortField(filters.sortBy))}`
-                        : desc(projects.createdAt)
-                )
+                .orderBy(orderByClause)
                 .limit(limit)
                 .offset(offset),
-            this.db
-                .select({ total: count() })
-                .from(projects)
-                .where(where),
+            this.db.select({ total: count() }).from(projects).where(where),
         ]);
 
         const data: ProjectListRow[] = rows.map(row => ({
@@ -292,11 +265,7 @@ export class ProjectsMasterService {
     }
 
     async findById(id: number): Promise<ProjectRow> {
-        const result = await this.db
-            .select()
-            .from(projects)
-            .where(eq(projects.id, id))
-            .limit(1);
+        const result = await this.db.select().from(projects).where(eq(projects.id, id)).limit(1);
 
         if (!result[0]) {
             throw new NotFoundException("Project not found");
@@ -354,20 +323,29 @@ export class ProjectsMasterService {
                         .where(eq(tenderInformation.tenderId, input.tenderId))
                         .limit(1);
 
-                    const isExempt = ti?.emdRequired === 'EXEMPT';
+                    const isExempt = ti?.emdRequired === "EXEMPT";
                     if (!isExempt && tender.teamMember) {
-                        await this.cashFlowService.createEmdCashFlow(
-                            rows[0].id,
-                            input.tenderId,
-                            Number(tender.emd),
-                            tender.teamMember,
-                            tender.tenderNo
-                        );
+                        await this.cashFlowService.createEmdCashFlow(rows[0].id, input.tenderId, Number(tender.emd), tender.teamMember, tender.tenderNo);
                     }
                 }
             } catch (error) {
                 // Log error but don't fail project creation
                 console.warn(`Failed to create EMD cash flow for project ${rows[0].id}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+
+        // Propagate insurance values from linked wo_basic_details order_nature
+        if (rows[0].woBasicDetailId) {
+            const [woBasic] = await this.db.select({ orderNature: woBasicDetails.orderNature }).from(woBasicDetails).where(eq(woBasicDetails.id, rows[0].woBasicDetailId)).limit(1);
+
+            if (woBasic?.orderNature === "supply") {
+                await this.db
+                    .update(projects)
+                    .set({
+                        insuranceRequired: false,
+                        insuranceRequiredRemark: "Supply only selected in Basic Details",
+                    })
+                    .where(eq(projects.id, rows[0].id));
             }
         }
 
@@ -379,6 +357,25 @@ export class ProjectsMasterService {
 
         const oldTenderId = existing.tenderId;
         const newTenderId = input.tenderId !== undefined ? input.tenderId : existing.tenderId;
+
+        // Check if order_nature changed (via woBasicDetailId) and propagate insurance
+        if (existing.woBasicDetailId) {
+            const [newWoBasic] = await this.db
+                .select({ orderNature: woBasicDetails.orderNature })
+                .from(woBasicDetails)
+                .where(eq(woBasicDetails.id, existing.woBasicDetailId))
+                .limit(1);
+
+            if (newWoBasic?.orderNature === "supply") {
+                await this.db
+                    .update(projects)
+                    .set({
+                        insuranceRequired: false,
+                        insuranceRequiredRemark: "Supply only selected in Basic Details",
+                    })
+                    .where(eq(projects.id, id));
+            }
+        }
 
         const rows = await this.db
             .update(projects)
@@ -439,15 +436,9 @@ export class ProjectsMasterService {
                             .where(eq(tenderInformation.tenderId, newTenderId))
                             .limit(1);
 
-                        const isExempt = ti?.emdRequired === 'EXEMPT';
+                        const isExempt = ti?.emdRequired === "EXEMPT";
                         if (!isExempt && tender.teamMember) {
-                            await this.cashFlowService.createEmdCashFlow(
-                                id,
-                                newTenderId,
-                                Number(tender.emd),
-                                tender.teamMember,
-                                tender.tenderNo
-                            );
+                            await this.cashFlowService.createEmdCashFlow(id, newTenderId, Number(tender.emd), tender.teamMember, tender.tenderNo);
                         }
                     }
                 }
@@ -461,10 +452,7 @@ export class ProjectsMasterService {
     }
 
     async delete(id: number): Promise<void> {
-        const result = await this.db
-            .delete(projects)
-            .where(eq(projects.id, id))
-            .returning();
+        const result = await this.db.delete(projects).where(eq(projects.id, id)).returning();
 
         if (!result[0]) {
             throw new NotFoundException("Project not found");

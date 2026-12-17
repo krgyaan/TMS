@@ -4,7 +4,7 @@ import { createDb, createPool } from "../src/db";
 import { TallyClient, type TallyLogger } from "../src/modules/integrations/tally/client/tally.client";
 import { TallyLedgersService } from "../src/modules/integrations/tally/ledgers/tally-ledgers.service";
 import { createNodeTallyRequester } from "../src/modules/integrations/tally/transport/tally-http.transport";
-import { RateLimiter } from "../src/modules/integrations/tally/transport/rate-limiter";
+import { RateLimiter } from "../src/modules/integrations/shared/rate-limiter";
 
 const consoleLogger: TallyLogger = {
     info: (message, meta) => console.log(`[info] ${message}`, meta ?? ""),

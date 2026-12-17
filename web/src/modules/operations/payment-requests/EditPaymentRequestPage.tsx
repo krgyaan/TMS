@@ -12,10 +12,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useBeneficiaries, useCreateBeneficiary, usePaymentRequestDetails, useUpdatePaymentRequest } from "@/hooks/api/useProjectPaymentRequests";
+import { handleQueryError } from "@/lib/react-query";
 import { PaymentAgainstField } from "./components/PaymentAgainstField";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Building2, Landmark, Loader2, Plus, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ export default function EditPaymentRequestPage() {
 
     const [isAddBeneficiaryOpen, setIsAddBeneficiaryOpen] = useState(false);
     const [newBeneficiary, setNewBeneficiary] = useState({ name: "", accountNumber: "", ifsc: "", bankName: "" });
+    const syncedBeneficiaryIdRef = useRef("");
 
     const form = useForm<PaymentRequestFormValues>({
         resolver: zodResolver(paymentRequestFormSchema) as any,
@@ -58,8 +60,11 @@ export default function EditPaymentRequestPage() {
 
     useEffect(() => {
         if (paymentRequest) {
+            // Remember which beneficiary the form was loaded with so simply opening
+            // the page does not overwrite the saved bank details with master data.
+            syncedBeneficiaryIdRef.current = paymentRequest.beneficiaryId ? String(paymentRequest.beneficiaryId) : "";
             form.reset({
-                selectedBeneficiaryId: "",
+                selectedBeneficiaryId: paymentRequest.beneficiaryId ? String(paymentRequest.beneficiaryId) : "",
                 paymentMode: (paymentRequest.paymentMode as "BANK_TRANSFER" | "PORTAL") || "BANK_TRANSFER",
                 portalLink: paymentRequest.portalLink || "",
                 selectedPoId: paymentRequest.purchaseOrderId ? String(paymentRequest.purchaseOrderId) : "",
@@ -81,8 +86,11 @@ export default function EditPaymentRequestPage() {
 
     useEffect(() => {
         if (!selectedBeneficiaryId || !beneficiaries) return;
+        // Only mirror the master when the user actually picks a beneficiary.
+        if (selectedBeneficiaryId === syncedBeneficiaryIdRef.current) return;
         const ben = beneficiaries.find((b: any) => String(b.id) === selectedBeneficiaryId);
         if (!ben) return;
+        syncedBeneficiaryIdRef.current = selectedBeneficiaryId;
         form.setValue("partyName", ben.name || "");
         form.setValue("accountNumber", ben.accountNumber || "");
         form.setValue("bankName", ben.bankName || "");
@@ -91,7 +99,7 @@ export default function EditPaymentRequestPage() {
 
     const beneficiaryOptions = (beneficiaries || []).map((b: any) => ({
         id: String(b.id),
-        name: `${b.name} (${b.account_number})`,
+        name: `${b.name} (${b.accountNumber})`,
     }));
 
     const handleAddBeneficiary = async () => {
@@ -112,8 +120,8 @@ export default function EditPaymentRequestPage() {
             await updateMutation.mutateAsync({ id: prId, data });
             toast.success("Payment Request updated successfully.");
             navigate(paths.operations.projectDashboard(projectId));
-        } catch {
-            toast.error("Failed to update payment request.");
+        } catch (err) {
+            toast.error(handleQueryError(err));
         }
     };
 
@@ -296,7 +304,15 @@ export default function EditPaymentRequestPage() {
 
                         <div className="border rounded-lg border-dashed p-4 space-y-4">
                             <h3 className="text-lg font-semibold">Payment Details</h3>
-                            <PaymentAgainstField control={form.control} projectId={projectId} />
+                            <PaymentAgainstField
+                                control={form.control}
+                                projectId={projectId}
+                                currentPaymentAgainst={paymentRequest?.paymentAgainst}
+                                existingRequestPoId={paymentRequest?.purchaseOrderId}
+                                existingRequestVwoId={paymentRequest?.vendorWorkOrderId}
+                                existingRequestAmount={Number(paymentRequest?.amount) || 0}
+                                existingRequestStatus={paymentRequest?.status}
+                            />
                         </div>
 
                         <div className="flex items-end justify-end">

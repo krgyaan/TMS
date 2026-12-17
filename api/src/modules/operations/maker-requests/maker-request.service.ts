@@ -137,6 +137,8 @@ export class MakerRequestService {
         const validTransitions: Record<string, string[]> = {
             pending: ["maker_done", "rejected"],
             maker_done: ["payment_done", "rejected"],
+            // A rejected maker request can be reopened so it can re-enter the workflow.
+            rejected: ["pending"],
         };
 
         if (!validTransitions[existing.status]?.includes(body.status)) {

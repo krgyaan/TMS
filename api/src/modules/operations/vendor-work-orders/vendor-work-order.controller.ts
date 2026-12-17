@@ -5,6 +5,8 @@ import type { Response } from "express";
 
 import { VendorWorkOrderService } from "./vendor-work-order.service";
 import { WoApprovalService } from "@/modules/operations/purchase-orders/wo-approval.service";
+import { SetDocumentApprovalSchema, type SetDocumentApprovalDto } from "@/modules/operations/purchase-orders/dto/set-document-approval.dto";
+import { ZodValidationPipe } from "nestjs-zod";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { RequireAnyPermission } from "@/modules/auth/decorators";
 import type { PermissionRequirement } from "@/modules/auth/guards/permission.guard";
@@ -93,13 +95,23 @@ export class VendorWorkOrderController {
     @Put(":id/approval")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
-    setApproval(@Param("id", ParseIntPipe) id: number, @Body() body: { approve: boolean; tdsPercentage?: number; remark?: string }, @CurrentUser() user: ValidatedUser) {
-        return this.woApprovalService.setVwoApproval(id, body, user?.id);
+    setApproval(@Param("id", ParseIntPipe) id: number, @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto, @CurrentUser() user: ValidatedUser) {
+        return this.woApprovalService.setVwoApproval(id, body, user);
+    }
+    @Put("vwo/:id/approval")
+    @HttpCode(HttpStatus.OK)
+    @RequireAnyPermission(...eitherModule(...WORK_ORDER_MODULES, "approve"))
+    setVwoApproval(
+        @Param("id", ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(SetDocumentApprovalSchema)) body: SetDocumentApprovalDto,
+        @CurrentUser() user: ValidatedUser
+    ) {
+        return this.woApprovalService.setVwoApproval(id, body, user);
     }
 
     @Get(":id")
-    getById(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getById(id);
+    getById(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getById(id, user);
     }
 
     @Get(":id/closure-status")

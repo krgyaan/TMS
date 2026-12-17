@@ -13,7 +13,7 @@ const config: ImprestTallyConfig = {
     categoryLedgers: {
         5: { ledger: "  Site   Expenses ", group: "Indirect Expenses" },
     },
-    blockedCategoryIds: [22, 8],
+    blockedCategoryIds: [8],
     employeeLedgers: {
         7: "Ravi Kumar Imprest",
     },
@@ -42,15 +42,18 @@ describe("category mapping", () => {
         expect(resolveCategoryLedger(config, null)).toBeNull();
     });
 
-    it("flags the blocked transfer and insurance categories", () => {
-        expect(isBlockedCategory(config, 22)).toBe(true);
+    it("flags the insurance category as blocked", () => {
         expect(isBlockedCategory(config, 8)).toBe(true);
         expect(isBlockedCategory(config, 5)).toBe(false);
         expect(isBlockedCategory(config, null)).toBe(false);
     });
 
-    it("ships with the transfer and insurance categories blocked", () => {
-        expect(IMPREST_TALLY_CONFIG.blockedCategoryIds).toEqual(expect.arrayContaining([22, 8]));
+    it("transfer category 22 is not blocked by config", () => {
+        expect(isBlockedCategory(config, 22)).toBe(false);
+    });
+
+    it("ships with insurance category blocked, transfer category 22 exempt", () => {
+        expect(IMPREST_TALLY_CONFIG.blockedCategoryIds).toEqual(expect.arrayContaining([8]));
     });
 });
 

@@ -35,6 +35,7 @@ export function mapPaymentRequestFormToUpdateDTO(
     values: PaymentRequestFormValues,
 ): UpdatePaymentRequestDTO {
     const dto: UpdatePaymentRequestDTO = {
+        beneficiaryId: values.selectedBeneficiaryId ? Number(values.selectedBeneficiaryId) : undefined,
         paymentMode: values.paymentMode,
         amount: values.amount!,
         paymentAgainst: values.paymentAgainst,

@@ -83,7 +83,7 @@ describe("buildVoucherMessage", () => {
         expect(xml).not.toContain("<Expense>");
     });
 
-    it("combines multiple lines for the same ledger into one debit entry", () => {
+    it("emits one debit entry per imprest line (same ledger, separate entries)", () => {
         const xml = buildVoucherMessage(
             snapshot({
                 lines: [
@@ -95,30 +95,18 @@ describe("buildVoucherMessage", () => {
             })
         );
 
-        expect(xml.match(/<LEDGERNAME>Fuel Expenses<\/LEDGERNAME>/gi)).toHaveLength(1);
-        expect(xml.match(/<ALLLEDGERENTRIES\.LIST>/g)).toHaveLength(2);
-        expect(xml).toContain("<AMOUNT>-350.00</AMOUNT>");
-        expect(xml.match(/<COSTCENTREALLOCATIONS\.LIST>/g)).toHaveLength(1);
-    });
-
-    it("keeps separate cost-centre allocations under one combined ledger entry", () => {
-        const xml = buildVoucherMessage(
-            snapshot({
-                lines: [
-                    { imprestId: 1, ledger: "Fuel Expenses", ledgerGroup: "X", costCentre: "AAI", amountPaise: 10000 },
-                    { imprestId: 2, ledger: "Fuel Expenses", ledgerGroup: "X", costCentre: "HO", amountPaise: 25000 },
-                ],
-                totalPaise: 35000,
-                storedAmountPaise: 35000,
-            })
-        );
-
-        expect(xml.match(/<LEDGERNAME>Fuel Expenses<\/LEDGERNAME>/g)).toHaveLength(1);
+        // Each imprest line gets its own ALLLEDGERENTRIES.LIST — two ledger lines → two debit entries.
+        expect(xml.match(/<LEDGERNAME>Fuel Expenses<\/LEDGERNAME>/gi)).toHaveLength(2);
+        expect(xml.match(/<ALLLEDGERENTRIES\.LIST>/g)).toHaveLength(3); // 2 Dr + 1 Cr
+        // Each line has its own amount.
+        expect(xml).toContain("<AMOUNT>-100.00</AMOUNT>");
+        expect(xml).toContain("<AMOUNT>-250.00</AMOUNT>");
+        // Cost centre allocations: AAI appears once per line; total is aggregated.
         expect(xml.match(/<COSTCENTREALLOCATIONS\.LIST>/g)).toHaveLength(2);
-        expect(xml).toContain("<NAME>AAI</NAME><AMOUNT>-100.00</AMOUNT>");
-        expect(xml).toContain("<NAME>HO</NAME><AMOUNT>-250.00</AMOUNT>");
-        expect(xml).toContain("<AMOUNT>-350.00</AMOUNT>");
     });
+
+    // The "keeps separate cost-centre allocations under one combined ledger entry" test is
+    // superseded by the per-line test above; each line carries its own allocation block.
 
     it("decodes one Tally entity layer before escaping", () => {
         const encoded = snapshot({
@@ -206,30 +194,40 @@ describe("buildVoucherMessage", () => {
 });
 
 describe("buildJournalEntries", () => {
-    it("returns the same aggregated Dr./Cr. shape used by the XML", () => {
+    it("returns one debit entry per imprest line (same ledger, separate entries)", () => {
         const entries = buildJournalEntries(
             snapshot({
                 lines: [
                     { imprestId: 1, ledger: "Fuel Expenses", ledgerGroup: "X", costCentre: "AAI", amountPaise: 10000 },
-                    { imprestId: 2, ledger: "fuel expenses", ledgerGroup: "X", costCentre: "HO", amountPaise: 25000 },
+                    { imprestId: 2, ledger: "fuel expenses", ledgerGroup: "X", costCentre: "AAI", amountPaise: 25000 },
                 ],
                 totalPaise: 35000,
                 storedAmountPaise: 35000,
             })
         );
 
-        expect(entries).toEqual([
-            {
-                ledger: "Fuel Expenses",
-                side: "debit",
-                amountPaise: 35000,
-                costCentres: [
-                    { name: "AAI", amountPaise: 10000 },
-                    { name: "HO", amountPaise: 25000 },
-                ],
-            },
-            { ledger: "Sarfaraz Imprest", side: "credit", amountPaise: 35000, costCentres: [] },
-        ]);
+        expect(entries).toHaveLength(3); // 2 debit + 1 credit
+        // First debit: first line's ledger/amount/cost-centre
+        expect(entries[0]).toEqual({
+            ledger: "Fuel Expenses",
+            side: "debit",
+            amountPaise: 10000,
+            costCentres: [{ name: "AAI", amountPaise: 10000 }],
+        });
+        // Second debit: second line's ledger/amount/cost-centre
+        expect(entries[1]).toEqual({
+            ledger: "fuel expenses",
+            side: "debit",
+            amountPaise: 25000,
+            costCentres: [{ name: "AAI", amountPaise: 25000 }],
+        });
+        // Credit entry
+        expect(entries[2]).toEqual({
+            ledger: "Sarfaraz Imprest",
+            side: "credit",
+            amountPaise: 35000,
+            costCentres: [],
+        });
     });
 });
 
