@@ -1,4 +1,4 @@
-import { pgTable, bigint, bigserial, varchar, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { bigserial, jsonb, numeric, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
 
 export const employeeImprestVouchers = pgTable("employee_imprest_vouchers", {
     id: bigserial("id", { mode: "number" }).primaryKey(),

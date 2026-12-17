@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { eq, ilike, like } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
-import { emdResponsibility, type EmdResponsibility, type NewEmdResponsibility } from "@db/schemas/master/emd-responsibilities";
+import { emdResponsibility, type EmdResponsibility, type NewEmdResponsibility } from "@db/schemas/master/emd-responsibilities.schema";
 import { users } from "@db/schemas/auth/users.schema";
 
 export type EmdResponsibilityWithUser = {

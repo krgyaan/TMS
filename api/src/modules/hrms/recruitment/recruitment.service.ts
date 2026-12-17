@@ -1,6 +1,6 @@
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import { onboardingRequests } from "@/db/schemas/hrms/onboarding";
+import { onboardingRequests } from "@/db/schemas/hrms/onboarding.schema";
 import {
     recruitmentCandidates,
     recruitmentReference,

@@ -1,4 +1,4 @@
-import { pgTable, bigint, bigserial, varchar, text, integer, timestamp } from "drizzle-orm/pg-core";
+import { bigserial, integer, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 export const accountChecklist = pgTable("account_checklist", {
     id: bigserial("id", { mode: "number" }).primaryKey(),
