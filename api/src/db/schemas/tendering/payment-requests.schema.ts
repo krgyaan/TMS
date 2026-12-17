@@ -392,8 +392,19 @@ export const instrumentChequeDetails = pgTable('instrument_cheque_details', {
     // Delivery method (Courier/Handover)
     deliveryMethod: varchar('delivery_method', { length: 50 }),
 
+    // PO/VWO payment links (BI-only payment cheques)
+    paymentAgainst: varchar('payment_against', { length: 50 }),
+    purchaseOrderId: bigint('purchase_order_id', { mode: 'number' }),
+    vendorWorkOrderId: bigint('vendor_work_order_id', { mode: 'number' }),
+
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),
+}, (table) => {
+    return [
+        { paymentAgainstIdx: index('instrument_cheque_details_payment_against_idx').on(table.paymentAgainst) },
+        { purchaseOrderIdx: index('instrument_cheque_details_purchase_order_id_idx').on(table.purchaseOrderId) },
+        { vendorWorkOrderIdx: index('instrument_cheque_details_vendor_work_order_id_idx').on(table.vendorWorkOrderId) },
+    ];
 });
 
 // ============================================
