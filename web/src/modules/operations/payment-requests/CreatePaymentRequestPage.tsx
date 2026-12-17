@@ -20,10 +20,15 @@ import { useForm } from "react-hook-form";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { PaymentAgainstField } from "./components/PaymentAgainstField";
+import { ChequeForm } from "@/modules/tendering/emds-tenderfees/components/ChequeForm";
 import { BeneficiaryFormDialog } from "@/modules/master/vendor-master/components/BeneficiaryFormDialog";
 import type { BeneficiaryFormValues } from "@/modules/master/vendor-master/components/vendor-master.types";
 import { mapPaymentRequestFormToCreateDTO } from "./helpers/paymentRequest.mapper";
-import { paymentRequestFormSchema, type PaymentRequestFormValues } from "./helpers/paymentRequest.schema";
+import {
+    defaultChequeValues,
+    paymentRequestFormSchema,
+    type PaymentRequestFormValues,
+} from "./helpers/paymentRequest.schema";
 
 const defaultFormValues: PaymentRequestFormValues = {
     selectedBeneficiaryId: "",
@@ -39,6 +44,7 @@ const defaultFormValues: PaymentRequestFormValues = {
     paymentAgainst: "",
     poFile: [],
     remark: "",
+    cheque: { ...defaultChequeValues },
 };
 
 export default function CreatePaymentRequestPage() {
@@ -224,7 +230,7 @@ export default function CreatePaymentRequestPage() {
                         </div>
                         <RadioGroup
                             value={paymentMode}
-                            onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
+                            onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL" | "CHEQUE")}
                             className="flex gap-6"
                         >
                             <div className="flex items-center gap-2">
@@ -234,6 +240,10 @@ export default function CreatePaymentRequestPage() {
                             <div className="flex items-center gap-2">
                                 <RadioGroupItem value="PORTAL" id="pay-on-portal" />
                                 <Label htmlFor="pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <RadioGroupItem value="CHEQUE" id="payment-cheque" />
+                                <Label htmlFor="payment-cheque" className="cursor-pointer">Payment Cheque</Label>
                             </div>
                         </RadioGroup>
                         <div className="border rounded-lg border-dashed p-4 grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
@@ -288,7 +298,13 @@ export default function CreatePaymentRequestPage() {
                                 </FieldWrapper>
                             )}
 
-                            <FieldWrapper control={form.control} name="amount" label={<>Amount <span className="text-destructive">*</span></>}>
+                            {paymentMode === "CHEQUE" && (
+                                <div className="col-span-4">
+                                    <ChequeForm prefix="cheque" showAmount={false} />
+                                </div>
+                            )}
+
+                            <FieldWrapper control={form.control} name="amount" label={<>{paymentMode === "CHEQUE" ? "Cheque Amount" : "Amount"} <span className="text-destructive">*</span></>}>
                                 {(field) => (
                                     <Input
                                         type="number"

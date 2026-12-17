@@ -76,6 +76,18 @@ export const DD_STATUS_LABELS: Record<string, string> = {
     CANCELLED: "DD Cancelled at Branch",
 };
 
+export const CHEQUE_STATUS_LABELS: Record<string, string> = {
+    PENDING: "Pending",
+    ACCOUNTS_FORM_ACCEPTED: "Cheque Created",
+    ACCOUNTS_FORM_REJECTED: "Cheque Rejected",
+    FOLLOWUP_INITIATED: "Followup Initiated",
+    STOP_REQUESTED: "Cheque Stopped via Bank",
+    DEPOSITED_IN_BANK: "Deposited in Bank",
+    PAID_VIA_BANK_TRANSFER: "Paid via Bank Transfer",
+    CANCELLED_TORN: "Returned/Cancelled/Torn by Party",
+    CANCELLED: "Cancelled",
+};
+
 export const titleCaseStatus = (status: string) =>
     status
         .toLowerCase()
@@ -103,6 +115,9 @@ export const formatInstrumentStatus = (instrument?: BiInstrumentRow | null) => {
     }
     if (instrument.instrumentType === "DD") {
         return DD_STATUS_LABELS[instrument.status] ?? titleCaseStatus(instrument.status);
+    }
+    if (instrument.instrumentType === "Cheque") {
+        return CHEQUE_STATUS_LABELS[instrument.status] ?? titleCaseStatus(instrument.status);
     }
     return formatStatusLabel(instrument.status, instrument.instrumentType);
 };

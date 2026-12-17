@@ -23,7 +23,7 @@ import {
     type BiRequestInstrumentRow,
 } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
 
-const BI_INSTRUMENT_TYPES = ["BG", "FDR", "DD"] as const;
+const BI_INSTRUMENT_TYPES = ["BG", "FDR", "DD", "Cheque"] as const;
 type InstrumentTab = "all" | (typeof BI_INSTRUMENT_TYPES)[number];
 
 type StatusGroup = "new" | "created" | "rejected";
@@ -119,11 +119,13 @@ const BiRequestListPage: React.FC = () => {
             BG: 0,
             FDR: 0,
             DD: 0,
+            Cheque: 0,
         };
         rowsForStatus.forEach((row) => {
             if (row.instrumentType === "BG") counts.BG += 1;
             else if (row.instrumentType === "FDR") counts.FDR += 1;
             else if (row.instrumentType === "DD") counts.DD += 1;
+            else if (row.instrumentType === "Cheque") counts.Cheque += 1;
         });
         return counts;
     }, [rowsForStatus]);

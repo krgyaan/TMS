@@ -1,5 +1,24 @@
-import type { CreatePaymentRequestDTO, UpdatePaymentRequestDTO } from "./paymentRequest.types";
+import type { ChequeDetails, CreatePaymentRequestDTO, UpdatePaymentRequestDTO } from "./paymentRequest.types";
 import type { PaymentRequestFormValues } from "./paymentRequest.schema";
+
+function toChequeDetails(values: PaymentRequestFormValues): ChequeDetails {
+    return {
+        chequePurpose: values.cheque.chequePurpose,
+        chequeFavouring: values.cheque.chequeFavouring,
+        chequeDate: values.cheque.chequeDate || null,
+        chequeNeededIn: values.cheque.chequeNeededIn,
+        chequeDeliveryMethod: values.cheque.chequeDeliveryMethod,
+        chequeAccount: values.cheque.chequeAccount,
+        chequeHandoverTo: values.cheque.chequeHandoverTo || undefined,
+        chequeCourierName: values.cheque.chequeCourierName || undefined,
+        chequeCourierPhone: values.cheque.chequeCourierPhone || undefined,
+        chequeCourierAddressLine1: values.cheque.chequeCourierAddressLine1 || undefined,
+        chequeCourierAddressLine2: values.cheque.chequeCourierAddressLine2 || undefined,
+        chequeCourierCity: values.cheque.chequeCourierCity || undefined,
+        chequeCourierState: values.cheque.chequeCourierState || undefined,
+        chequeCourierPincode: values.cheque.chequeCourierPincode || undefined,
+    };
+}
 
 export function mapPaymentRequestFormToCreateDTO(
     values: PaymentRequestFormValues,
@@ -24,8 +43,13 @@ export function mapPaymentRequestFormToCreateDTO(
         dto.accountNumber = values.accountNumber;
         dto.bankName = values.bankName || undefined;
         dto.ifsc = values.ifsc;
-    } else {
+    } else if (values.paymentMode === "PORTAL") {
         dto.portalLink = values.portalLink || undefined;
+    } else if (values.paymentMode === "CHEQUE") {
+        // Mirror the cheque favouring into partyName so lists/notifications
+        // show a payee without a beneficiary record.
+        dto.partyName = values.cheque.chequeFavouring;
+        dto.chequeDetails = toChequeDetails(values);
     }
 
     return dto;
@@ -50,8 +74,11 @@ export function mapPaymentRequestFormToUpdateDTO(
         dto.accountNumber = values.accountNumber;
         dto.bankName = values.bankName || undefined;
         dto.ifsc = values.ifsc;
-    } else {
+    } else if (values.paymentMode === "PORTAL") {
         dto.portalLink = values.portalLink || undefined;
+    } else if (values.paymentMode === "CHEQUE") {
+        dto.partyName = values.cheque.chequeFavouring;
+        dto.chequeDetails = toChequeDetails(values);
     }
 
     return dto;
