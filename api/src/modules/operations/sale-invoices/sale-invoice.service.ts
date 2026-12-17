@@ -1,6 +1,6 @@
-import { Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, ne, sql } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
+import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { DRIZZLE } from "@/db/database.module";
@@ -12,10 +12,35 @@ import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddress
 import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-invoices.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
+import { sandboxEInvoices } from "@/db/schemas/integrations/sandbox.schema";
+import { generateEInvoiceQrBase64 } from "./einvoice-pdf.util";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import {
+    formatPendingSaleInvoiceNumber,
+    formatSaleInvoiceNumber,
+    isFinalSaleInvoiceNumber,
+    SALE_INVOICE_NUMBER_PREFIX,
+} from "./sale-invoice-number.util";
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
+import {
+    OperationNotificationService,
+    type SubmitTlApprovalDto,
+} from "@/modules/operations/operation-notification.service";
+import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
+import type { VendorRecipientAdditions } from "@/modules/operations/vendor-dispatch/vendor-dispatch.types";
+import {
+    clearAccountAdditions,
+    emptyRecipientStore,
+    mergeAccountEmails,
+    mergeAccountNumbers,
+    normalizeVendorAdditions,
+    readRecipientStore,
+} from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
+import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
@@ -83,6 +108,7 @@ export interface SaleInvoicePdfSourceItem {
     lineItemSrNo?: number | null;
     purchaseOrderProductId?: number | null;
     itemDescription: string | null;
+    itemCode?: string | null;
     quantity: string | number | null;
     rate: string | number | null;
     gstRate: string | number | null;
@@ -120,6 +146,7 @@ export const buildSaleInvoicePdfItems = (
     return {
         sr_no: item.srNo ?? index + 1,
         description: item.itemDescription || "",
+        item_code: item.itemCode || "",
         hsn_sac: item.hsnSac || "",
         quantity,
         rate,
@@ -148,8 +175,9 @@ export const buildSaleInvoicePdfItems = (
  */
 export const aggregateSaleInvoiceItemsByBoq = (
     items: Array<SaleInvoicePdfSourceItem & { lineItemSrNo: number | null; purchaseOrderProductId: number | null }>,
-    boqBySrNo: Map<number, { itemDescription: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
+    boqBySrNo: Map<number, { itemDescription: string | null; itemCode?: string | null; quantity: string | number | null; rate: string | number | null; gstRate: string | number | null }>,
     poDescriptionById: Map<number, string | null>,
+    poItemCodeById: Map<number, string | null> = new Map(),
 ): AggregatedSaleInvoicePdfItem[] => {
     const grouped = new Map<number, AggregatedSaleInvoicePdfItem>();
     const order: number[] = [];
@@ -159,12 +187,14 @@ export const aggregateSaleInvoiceItemsByBoq = (
         const srNo = item.lineItemSrNo ?? item.srNo ?? null;
         const boq = srNo != null ? boqBySrNo.get(srNo) : undefined;
         const poDescription = (item.purchaseOrderProductId != null ? poDescriptionById.get(item.purchaseOrderProductId) : null) || item.itemDescription || "";
+        const poItemCode = item.purchaseOrderProductId != null ? poItemCodeById.get(item.purchaseOrderProductId) ?? null : null;
 
         if (!boq || srNo == null) {
             const grossAmount = Number(item.amount ?? Number(item.quantity ?? 0) * Number(item.rate ?? 0));
             singleRows.push({
                 ...item,
                 purchaseOrderProductId: item.purchaseOrderProductId ?? null,
+                itemCode: poItemCode || item.itemCode || null,
                 boqItemName: "",
                 poDescriptions: poDescription ? [poDescription] : [],
                 amount: grossAmount,
@@ -189,6 +219,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
             existing.amount = Number(existing.amount) + grossAmount;
             existing.discountAmount = Number(existing.discountAmount) + discountAmount;
             existing.gstAmount = Number(existing.gstAmount) + gstAmount;
+            existing.hsnSac = pickHsnSac(existing.hsnSac, item.hsnSac);
             if (poDescription) existing.poDescriptions.push(poDescription);
         } else {
             grouped.set(srNo, {
@@ -196,6 +227,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 lineItemSrNo: srNo,
                 purchaseOrderProductId: null,
                 itemDescription: boq.itemDescription ?? item.itemDescription,
+                itemCode: boq.itemCode || poItemCode || item.itemCode || null,
                 quantity,
                 rate,
                 gstRate,
@@ -261,15 +293,27 @@ type PoProductPricingRow = {
     rate?: string | number | null;
     unit?: string | null;
     hsnSac?: string | null;
+    masterHsnSac?: string | null;
 };
 
 export const roundCurrency = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /**
- * Resolves invoice rows for BOQ-based billing. The invoice line (qty/rate/GST)
- * always follows the WO Billing BOQ; the BOQ line amount is allocated across
- * the mapped PO rows so inventory consumption stays per-PO while revenue
- * reconciles with the BOQ. Purchase rate/amount are snapshotted for P&L.
+ * Picks the first non-blank HSN/SAC from the supplied candidates. Callers pass
+ * them in priority order (item master, stored snapshot, PO line, ...).
+ */
+export const pickHsnSac = (...values: Array<string | null | undefined>): string | null => {
+    for (const value of values) {
+        const trimmed = typeof value === "string" ? value.trim() : "";
+        if (trimmed) return trimmed;
+    }
+    return null;
+};
+
+/**
+ * Resolves invoice rows for BOQ-based billing. Rows are priced from the mapped
+ * quantity at the WO Billing BOQ rate/GST, so partial mapping bills only the
+ * mapped quantity. Purchase rate/amount are snapshotted for P&L.
  */
 export const resolveSaleInvoiceItems = (
     items: SaleInvoiceItemInput[],
@@ -318,36 +362,20 @@ export const resolveSaleInvoiceItems = (
                     purchaseAmount: roundCurrency(item.qty * purchaseRate),
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
-                    hsnSac: item.hsnSac || prod?.hsnSac || null,
+                    hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
                     srNo: item.srNo || item.lineItemSrNo || null,
                 });
             }
             continue;
         }
 
-        const boqQty = Number(boq.quantity ?? 0);
         const boqRate = Number(boq.rate ?? 0);
         const boqGstRate = Number(boq.gstRate ?? 0);
         const discountPercent = Number(group[0]?.discountPercent ?? 0);
-        const lineGross = boqQty * boqRate;
-        const lineDiscount = (lineGross * discountPercent) / 100;
-        const totalMappedQty = group.reduce((sum, item) => sum + item.qty, 0);
 
-        let allocatedGross = 0;
-        let allocatedDiscount = 0;
-
-        group.forEach((item, index) => {
-            const isLast = index === group.length - 1;
-            const share = totalMappedQty > 0 ? item.qty / totalMappedQty : 1 / group.length;
-            const grossAmount = isLast
-                ? roundCurrency(lineGross - allocatedGross)
-                : roundCurrency(lineGross * share);
-            const discountAmount = isLast
-                ? roundCurrency(lineDiscount - allocatedDiscount)
-                : roundCurrency(lineDiscount * share);
-            allocatedGross += grossAmount;
-            allocatedDiscount += discountAmount;
-
+        group.forEach((item) => {
+            const grossAmount = roundCurrency(item.qty * boqRate);
+            const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
             const gstAmount = roundCurrency((taxableAmount * boqGstRate) / 100);
             const totalAmount = roundCurrency(taxableAmount + gstAmount);
@@ -369,7 +397,7 @@ export const resolveSaleInvoiceItems = (
                 purchaseAmount: roundCurrency(item.qty * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
-                hsnSac: item.hsnSac || prod?.hsnSac || null,
+                hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
                 srNo: item.srNo || item.lineItemSrNo || null,
             });
         });
@@ -429,6 +457,7 @@ export class SaleInvoiceService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly pdfGenerator: PdfGeneratorService,
+        private readonly notifications?: OperationNotificationService,
     ) {}
 
     async getWoBillingData(projectId: number) {
@@ -467,6 +496,7 @@ export class SaleInvoiceService {
 
         return {
             woDetailId: woDetail.id,
+            woBasicDetailId: basicDetail.id,
             buybackBoqApplicable: woDetail.buybackBoqApplicable,
             billingBoq,
             buybackBoq,
@@ -475,35 +505,111 @@ export class SaleInvoiceService {
         };
     }
 
-    async generateInvoiceNumber(projectName?: string): Promise<string> {
-        const sanitizedName = (projectName || "PROJ")
-            .replace(/\s+/g, "_")
-            .replace(/[^a-zA-Z0-9_]/g, "")
-            .toUpperCase();
-
+    async generateInvoiceNumber(_projectName?: string): Promise<string> {
         const now = new Date();
         const year = now.getFullYear();
         const fy = year % 100;
         const nextFy = (year + 1) % 100;
         const fyString = `${String(fy).padStart(2, "0")}${String(nextFy).padStart(2, "0")}`;
+        const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
 
         const [last] = await this.db
             .select({ num: saleInvoices.invoiceNumber })
             .from(saleInvoices)
-            .where(
-                sql`${saleInvoices.invoiceNumber} LIKE ${`VE/${sanitizedName}/${fyString}/%`}`
-            )
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
             .orderBy(desc(saleInvoices.id))
             .limit(1);
 
         let seq = 1;
         if (last?.num) {
-            const parts = last.num.split("/");
-            const lastSeq = Number.parseInt(parts.at(-1)?.replace("SI", "") || "0", 10);
-            seq = lastSeq + 1;
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
         }
 
-        return `SI/${sanitizedName}/${fyString}/SI${String(seq).padStart(4, "0")}`;
+        if (seq > 999999) {
+            throw new BadRequestException(`Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`);
+        }
+
+        return formatSaleInvoiceNumber(fyString, seq);
+    }
+
+    private async generatePendingInvoiceNumber(): Promise<string> {
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const candidate = formatPendingSaleInvoiceNumber(randomInt(10000, 100000));
+            const [existing] = await this.db
+                .select({ id: saleInvoices.id })
+                .from(saleInvoices)
+                .where(eq(saleInvoices.invoiceNumber, candidate))
+                .limit(1);
+            if (!existing) return candidate;
+        }
+        throw new InternalServerErrorException("Unable to allocate a pending sale invoice number. Please retry.");
+    }
+
+    /**
+     * Assigns the final VE/T/{FY}/{seq} number right before the GST e-invoice call.
+     * Idempotent: once a final number exists the same number is returned on retries.
+     */
+    async assignFinalInvoiceNumber(id: number, actorId?: number) {
+        const result = await this.db.transaction(async tx => {
+            const [si] = await tx
+                .select()
+                .from(saleInvoices)
+                .where(eq(saleInvoices.id, id))
+                .limit(1)
+                .for("update");
+            if (!si) throw new NotFoundException("Sale invoice not found");
+            if (isFinalSaleInvoiceNumber(si.invoiceNumber)) {
+                return { updated: si, assigned: false };
+            }
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const fyString = `${String(year % 100).padStart(2, "0")}${String((year + 1) % 100).padStart(2, "0")}`;
+            const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
+            await tx.execute(
+                sql`SELECT pg_advisory_xact_lock(hashtext(${`sale-invoice-number|${fyString}`})::bigint)`,
+            );
+
+            const [last] = await tx
+                .select({ num: saleInvoices.invoiceNumber })
+                .from(saleInvoices)
+                .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
+                .orderBy(desc(saleInvoices.id))
+                .limit(1);
+
+            let seq = 1;
+            if (last?.num) {
+                const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+                seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+            }
+            if (seq > 999999) {
+                throw new BadRequestException(
+                    `Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`,
+                );
+            }
+            const finalNumber = formatSaleInvoiceNumber(fyString, seq);
+            const actionEntry = {
+                action: "invoice_number_assigned",
+                data: { previousInvoiceNumber: si.invoiceNumber, invoiceNumber: finalNumber },
+                updatedBy: actorId ?? 0,
+                updatedAt: now.toISOString(),
+            };
+            const [updated] = await tx
+                .update(saleInvoices)
+                .set({
+                    invoiceNumber: finalNumber,
+                    updatedAt: now,
+                    actionLogs: [...(si.actionLogs ?? []), actionEntry],
+                })
+                .where(eq(saleInvoices.id, id))
+                .returning();
+            return { updated, assigned: true };
+        });
+
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        await this.generateSiPdf(result.updated, items);
+        return result.updated;
     }
 
     async create(body: CreateSaleInvoiceDto, userId: number) {
@@ -526,15 +632,16 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = await this.generateInvoiceNumber(project.projectName || undefined);
+        const invoiceNumber = await this.generatePendingInvoiceNumber();
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
+                    itemCode: woBillingBoq.itemCode,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -576,13 +683,23 @@ export class SaleInvoiceService {
                     projectId: purchaseOrders.projectId,
                     poApproved: purchaseOrders.poApproved,
                     description: purchaseOrderProducts.description,
+                    poItemCode: purchaseOrderProducts.itemCode,
+                    masterItemCode: inventoryItems.itemCode,
                     hsnSac: purchaseOrderProducts.hsnSac,
+                    masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
                     unit: purchaseOrderProducts.unit,
                     rate: purchaseOrderProducts.rate,
                     gstRate: purchaseOrderProducts.gstRate,
                 })
                 .from(purchaseOrderProducts)
                 .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+                .leftJoin(
+                    inventoryItems,
+                    or(
+                        eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                        and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                    )
+                )
                 .where(inArray(purchaseOrderProducts.id, linkedIds));
 
             poProducts.forEach((p) => poProductMap.set(p.id, p));
@@ -592,6 +709,17 @@ export class SaleInvoiceService {
                 if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
                     throw new BadRequestException(
                         `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
+                    );
+                }
+                const boqItemCode = boqBySrNo.get(item.lineItemSrNo)?.itemCode;
+                const hasItemCode = Boolean(
+                    prod.poItemCode?.trim() ||
+                    prod.masterItemCode?.trim() ||
+                    boqItemCode?.trim(),
+                );
+                if (!hasItemCode) {
+                    throw new BadRequestException(
+                        `Item "${item.itemDescription || "unknown"}" does not have an item code selected`,
                     );
                 }
             }
@@ -615,9 +743,8 @@ export class SaleInvoiceService {
             };
         }
 
-        // The invoice line follows the WO Billing BOQ (qty, rate, GST, description).
-        // The BOQ line amount is allocated across the mapped PO rows so inventory
-        // consumption stays per-PO while revenue reconciles with the BOQ.
+        // BOQ rows are priced from the mapped quantity at the BOQ rate/GST, so a
+        // partially mapped line bills only that quantity.
         const resolvedItems = resolveSaleInvoiceItems(
             body.items.map((item) => ({
                 ...item,
@@ -656,18 +783,18 @@ export class SaleInvoiceService {
                     billingCustomerName: body.billingCustomerName,
                     billingAddress: body.billingAddress,
                     billingGst: body.billingGst || null,
+                    billingPin: body.billingPin || null,
                     billingStateName: body.billingStateName || null,
                     billingPlaceOfSupply: body.billingPlaceOfSupply || null,
                     billingContactPerson: body.billingContactPerson || null,
                     billingPhone: body.billingPhone || null,
                     billingEmail: body.billingEmail || null,
                     billingPanNo: body.billingPanNo || null,
-                    billingMsmeNo: body.billingMsmeNo || null,
-                    billingCinNo: body.billingCinNo || null,
                     billingAddressId: body.billingAddressId ?? null,
                     shippingCustomerName: body.shippingCustomerName,
                     shippingAddress: body.shippingAddress,
                     shippingGst: body.shippingGst || null,
+                    shippingPin: body.shippingPin || null,
                     shippingStateName: body.shippingStateName || null,
                     shippingPlaceOfSupply: body.shippingPlaceOfSupply || null,
                     shippingContactPerson: body.shippingContactPerson || null,
@@ -682,13 +809,10 @@ export class SaleInvoiceService {
                     dispatchFromGst: body.dispatchFromGst || null,
                     dispatchVehicleNo: body.dispatchVehicleNo || null,
                     dispatchLrNo: body.dispatchLrNo || null,
-                    dispatchToName: body.dispatchToName || null,
-                    dispatchToAddress: body.dispatchToAddress || null,
-                    dispatchToGst: body.dispatchToGst || null,
                     freight: freight.toString(),
                     otherCharges: otherCharges.toString(),
                     roundOff: roundOff.toString(),
-                    status: "oe_request",
+                    status: "tl_pending",
                     raisedBy: userId,
                     team: teamId,
                     remarks: body.remarks || null,
@@ -731,6 +855,18 @@ export class SaleInvoiceService {
 
         this.logger.info(`Sale Invoice created: ${invoiceNumber}`);
 
+        this.notifications
+            ?.notifySiCreated({
+                saleInvoiceId: si.id,
+                invoiceNumber,
+                buyerName: body.billingCustomerName || null,
+                grandTotal: grandTotal.toFixed(2),
+                projectName: project.projectName ?? null,
+                teamId,
+                createdBy: userId,
+            })
+            .catch(err => this.logger.warn(`SI created notification failed: ${err}`));
+
         const created = await this.getById(si.id);
         try {
             const result = await this.generateSiPdf(created, created.items);
@@ -744,7 +880,7 @@ export class SaleInvoiceService {
 
     async addWoAddress(
         type: string,
-        body: { woDetailId: number; customerName: string; address: string; gst?: string },
+        body: { woDetailId: number; customerName: string; address: string; gst: string },
         userId: number,
     ) {
         if (type !== "billing" && type !== "shipping") {
@@ -753,9 +889,13 @@ export class SaleInvoiceService {
         const woDetailId = Number(body.woDetailId);
         const customerName = (body.customerName || "").trim();
         const address = (body.address || "").trim();
+        const gst = (body.gst || "").trim().toUpperCase();
         if (!woDetailId) throw new BadRequestException("woDetailId is required");
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
+        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) {
+            throw new BadRequestException("Enter a valid 15-character GSTIN");
+        }
 
         const [woDetail] = await this.db
             .select({ id: woDetails.id })
@@ -771,7 +911,7 @@ export class SaleInvoiceService {
                 srNos: [],
                 customerName,
                 address,
-                gst: (body.gst || "").trim() || null,
+                gst,
             })
             .returning();
 
@@ -779,148 +919,275 @@ export class SaleInvoiceService {
         return row;
     }
 
-    async createDraft(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "oe_request" && si.status !== "changes_requested") {
-            throw new BadRequestException(`Cannot create draft from "${si.status}" status`);
+    async submitTlApproval(id: number, body: SubmitTlApprovalDto, user?: ValidatedUser) {
+        if (!user) {
+            throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
         }
 
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        const tlEditable = si.status === "tl_pending" || si.status === "changes_requested" || (si.status === "rejected" && si.tlStatus === 2);
+        if (!tlEditable) {
+            throw new BadRequestException(`Cannot change TL approval for a sale invoice in "${si.status}" status.`);
+        }
+
+        let creatorTeamId: number | null = si.team != null ? Number(si.team) : null;
+        let raiserRoleId: number | null = null;
+        if (si.raisedBy) {
+            const [creator] = await this.db
+                .select({ primaryTeamId: users.primaryTeamId, team: users.team, roleId: users.roleId })
+                .from(users)
+                .where(eq(users.id, si.raisedBy))
+                .limit(1);
+
+            creatorTeamId = creator?.primaryTeamId != null ? Number(creator.primaryTeamId) : creator?.team != null ? Number(creator.team) : creatorTeamId;
+            raiserRoleId = creator?.roleId != null ? Number(creator.roleId) : null;
+        }
+
+        const decision = evaluateStage1Approval(
+            { id: user.id, roleId: user.roleId, roleName: user.role, teamId: user.teamId },
+            { raisedById: si.raisedBy, raiserRoleId, creatorTeamId }
+        );
+        if (!decision.allowed) throw new ForbiddenException(decision.message);
+
+        const tlStatus = Number(body?.tlStatus);
+        if (tlStatus !== 1 && tlStatus !== 2 && tlStatus !== 3) {
+            throw new BadRequestException("tlStatus must be 1 (Approved), 2 (Rejected), or 3 (Edit Requested)");
+        }
+
+        const rawComment = typeof body?.tlComment === "string" ? body.tlComment.trim() || null : null;
+        const rejectionFields = Array.isArray(body?.rejectionFields)
+            ? body.rejectionFields
+                  .map(f => ({
+                      field: String(f?.field ?? "").trim(),
+                      label: String(f?.label ?? f?.field ?? "").trim(),
+                      remark: String(f?.remark ?? "").trim(),
+                  }))
+                  .filter(f => f.field && f.remark)
+            : [];
+        const editFields = Array.isArray(body?.editFields)
+            ? body.editFields
+                  .map(f => ({
+                      field: String(f?.field ?? "").trim(),
+                      label: String(f?.label ?? f?.field ?? "").trim(),
+                      oldValue: String(f?.oldValue ?? "").trim(),
+                      newValue: String(f?.newValue ?? "").trim(),
+                      ...(typeof f?.remark === "string" && f.remark.trim() ? { remark: f.remark.trim() } : {}),
+                  }))
+                  .filter(f => f.field && f.newValue)
+            : [];
+
+        if (tlStatus === 2 && !rawComment && rejectionFields.length === 0) {
+            throw new BadRequestException("A rejection reason is required when rejecting a Sale Invoice.");
+        }
+        if (tlStatus === 3 && !rawComment && editFields.length === 0) {
+            throw new BadRequestException("At least one requested field change or edit remark is required when requesting an edit.");
+        }
+
+        const comment =
+            tlStatus === 2 && rejectionFields.length > 0
+                ? [...rejectionFields.map(f => `${f.label || f.field}: ${f.remark}`), ...(rawComment ? [`Note: ${rawComment}`] : [])].join(" | ")
+                : tlStatus === 3 && editFields.length > 0
+                  ? [
+                        ...editFields.map(f => `${f.label || f.field}: "${f.oldValue || "—"}" → "${f.newValue}"${f.remark ? ` (${f.remark})` : ""}`),
+                        ...(rawComment ? [`Note: ${rawComment}`] : []),
+                    ].join(" | ")
+                  : rawComment;
+
+        const now = new Date();
+        const tlFeedback = {
+            action: tlStatus === 1 ? ("approve" as const) : tlStatus === 2 ? ("reject" as const) : ("edit" as const),
+            generalRemark: rawComment,
+            ...(tlStatus === 2 && rejectionFields.length > 0 ? { rejectionFields } : {}),
+            ...(tlStatus === 3 && editFields.length > 0 ? { editFields } : {}),
+            actedBy: user.id,
+            actedAt: now.toISOString(),
+        };
+
+        const nextStatus = tlStatus === 1 ? "accounts_pending" : tlStatus === 3 ? "changes_requested" : "rejected";
+        const actionEntry = {
+            action: tlStatus === 1 ? "tl_approved" : tlStatus === 3 ? "tl_edit_requested" : "tl_rejected",
+            data: { tlStatus, tlComment: comment },
+            updatedBy: user.id,
+            updatedAt: now.toISOString(),
+        };
+
+        // Only rewrite recipients when the TL sent a choice; a re-approval without
+        // the picker keeps the saved recipients.
+        const vendorRecipients =
+            tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
+
+        const [updated] = await this.db
+            .update(saleInvoices)
+            .set({
+                tlStatus,
+                tlComment: comment,
+                tlFeedback,
+                status: nextStatus,
+                ...(tlStatus === 1
+                    ? {
+                          changesRemark: null,
+                          ...(vendorRecipients
+                              ? {
+                                    vendorSendEmails: {
+                                        ...readRecipientStore(si.vendorSendEmails),
+                                        tl: vendorRecipients.emails,
+                                    },
+                                    vendorSendNumbers: {
+                                        ...readRecipientStore(si.vendorSendNumbers),
+                                        tl: vendorRecipients.numbers,
+                                    },
+                                }
+                              : {}),
+                      }
+                    : {
+                          changesRemark: comment,
+                          vendorSendEmails: emptyRecipientStore(),
+                          vendorSendNumbers: emptyRecipientStore(),
+                      }),
+                updatedAt: now,
+                actionLogs: [...(si.actionLogs ?? []), actionEntry],
+            })
+            .where(eq(saleInvoices.id, id))
+            .returning();
+
+        const [notifyProject] = si.projectId
+            ? await this.db.select({ projectName: projects.projectName }).from(projects).where(eq(projects.id, si.projectId)).limit(1)
+            : [];
+
+        this.notifications
+            ?.notifySiTlDecision({
+                saleInvoiceId: id,
+                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                buyerName: si.billingCustomerName ?? null,
+                grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                projectName: notifyProject?.projectName ?? null,
+                tlStatus: tlStatus as 1 | 2 | 3,
+                tlComment: comment,
+                ...(rejectionFields.length > 0 ? { rejectionFields } : {}),
+                ...(editFields.length > 0 ? { editFields } : {}),
+                actedBy: user.id,
+                createdBy: si.raisedBy ?? null,
+                teamId: creatorTeamId,
+            })
+            .catch(err => this.logger.warn(`SI TL decision notification failed: ${err}`));
+
+        this.logger.info(`Sale Invoice #${id} TL decision ${tlStatus} by user #${user.id}`);
+        return updated;
+    }
+
+    async setAccountsApproval(
+        id: number,
+        body: { approve: boolean; remark?: string; vendorAdditions?: VendorRecipientAdditions },
+        user?: ValidatedUser,
+    ) {
+        if (!user) {
+            throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
+        }
+
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        if (si.tlStatus !== 1) {
+            throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve this sale invoice.");
+        }
+        if (si.status !== "accounts_pending") {
+            throw new BadRequestException(
+                `Sale invoice must be pending Accounts approval (current status: ${si.status}).`
+            );
+        }
+
+        const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
+
+        if (body?.approve !== true) {
+            if (!remark) throw new BadRequestException("A rejection remark is required");
+
+            const actionEntry = {
+                action: "accounts_rejected",
+                data: { rejectedBy: user.id, remark },
+                updatedBy: user.id,
+                updatedAt: new Date().toISOString(),
+            };
+
+            const [updated] = await this.db
+                .update(saleInvoices)
+                .set({
+                    status: "rejected",
+                    accountsApprovalRemark: remark,
+                    changesRemark: remark,
+                    vendorSendEmails: clearAccountAdditions(readRecipientStore(si.vendorSendEmails)),
+                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(si.vendorSendNumbers)),
+                    updatedAt: new Date(),
+                    actionLogs: [...(si.actionLogs ?? []), actionEntry],
+                })
+                .where(eq(saleInvoices.id, id))
+                .returning();
+
+            this.notifications
+                ?.notifySiRejected({
+                    saleInvoiceId: id,
+                    invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                    buyerName: si.billingCustomerName ?? null,
+                    grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                    remark,
+                    rejectedBy: user.id,
+                })
+                .catch(err => this.logger.warn(`SI Accounts rejection notification failed: ${err}`));
+
+            this.logger.info(`Sale Invoice #${id} rejected by Accounts user #${user.id}`);
+            return updated;
+        }
+
+        const additions = normalizeVendorAdditions(body?.vendorAdditions);
+        if ((additions.emails.length > 0 || additions.numbers.length > 0) && si.vendorCopySentAt != null) {
+            throw new BadRequestException("Recipients are locked once the Sale Invoice copy has been sent");
+        }
+        const emailStore = mergeAccountEmails(readRecipientStore(si.vendorSendEmails), additions.emails);
+        const numberStore = mergeAccountNumbers(readRecipientStore(si.vendorSendNumbers), additions.numbers);
+
+        await this.assertInvoiceQuantitiesAvailable(id);
+
+        const now = new Date();
         const actionEntry = {
             action: "status_changed_to_draft",
-            data: { draftCreatedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
+            data: { approvedBy: user.id, remark: remark || null },
+            updatedBy: user.id,
+            updatedAt: now.toISOString(),
         };
 
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
                 status: "draft",
-                changesRemark: null,
-                updatedAt: new Date(),
+                approvedBy: user.id,
+                approvedAt: now,
+                accountsApprovalRemark: remark || null,
+                vendorSendEmails: emailStore,
+                vendorSendNumbers: numberStore,
+                updatedAt: now,
                 actionLogs: [...(si.actionLogs ?? []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
 
-        this.logger.info(`Draft created for Sale Invoice #${id} by user ${userId}`);
-        return this.getById(id);
-    }
-
-    async approve(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "draft") {
-            throw new BadRequestException(`Cannot approve invoice in "${si.status}" status. Only drafts can be approved.`);
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_approved",
-            data: { approvedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "approved",
-                approvedBy: userId,
-                approvedAt: new Date(),
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
+        this.notifications
+            ?.notifySiApproved({
+                saleInvoiceId: id,
+                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+                buyerName: si.billingCustomerName ?? null,
+                grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+                approvedBy: user.id,
             })
-            .where(eq(saleInvoices.id, id))
-            .returning();
+            .catch(err => this.logger.warn(`SI Accounts approval notification failed: ${err}`));
 
-        this.logger.info(`Sale Invoice #${id} approved by user ${userId}`);
-        return this.getById(id);
-    }
-
-    async requestChanges(id: number, remark: string, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "draft") {
-            throw new BadRequestException(`Cannot request changes on invoice in "${si.status}" status. Only drafts can be sent back.`);
-        }
-        if (!remark || !remark.trim()) {
-            throw new BadRequestException("A change request remark is required");
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_changes_requested",
-            data: { requestedBy: userId, remark: remark.trim() },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "changes_requested",
-                changesRemark: remark.trim(),
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Changes requested for Sale Invoice #${id} by user ${userId}`);
+        this.logger.info(`Sale Invoice #${id} approved by Accounts user #${user.id}`);
         return updated;
     }
 
-    async reject(id: number, remark: string, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
+    private async assertInvoiceQuantitiesAvailable(id: number): Promise<void> {
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
 
-        if (si.status !== "oe_request") {
-            throw new BadRequestException(`Cannot reject invoice in "${si.status}" status. Only raised requests can be rejected.`);
-        }
-        if (!remark || !remark.trim()) {
-            throw new BadRequestException("A rejection remark is required");
-        }
-
-        const actionEntry = {
-            action: "status_changed_to_rejected",
-            data: { rejectedBy: userId, remark: remark.trim() },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "rejected",
-                changesRemark: remark.trim(),
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Sale Invoice #${id} rejected by user ${userId}`);
-        return updated;
-    }
-
-    async finalize(id: number, userId: number) {
-        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
-
-        if (si.status !== "approved") {
-            throw new BadRequestException(`Cannot finalize invoice in "${si.status}" status. Only approved drafts can be finalized.`);
-        }
-
-        const items = await this.db
-            .select()
-            .from(saleInvoiceItems)
-            .where(eq(saleInvoiceItems.saleInvoiceId, id));
-
-        // One PO item can be split across several BOQ line-item rows — validate the
-        // summed quantity per purchase order product, not per row.
         const qtyByProduct = new Map<number, { qty: number; label: string }>();
         for (const item of items) {
             if (item.purchaseOrderProductId == null) continue;
@@ -944,30 +1211,10 @@ export class SaleInvoiceService {
             const remaining = Number(prod.qty) - invoicedQty;
             if (requestedQty > remaining) {
                 throw new BadRequestException(
-                    `Cannot finalize invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`
+                    `Cannot approve invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`
                 );
             }
         }
-
-        const actionEntry = {
-            action: "status_changed_to_invoiced",
-            data: { finalizedBy: userId },
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                status: "invoiced",
-                updatedAt: new Date(),
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        this.logger.info(`Sale Invoice #${id} finalized as invoiced by user ${userId}`);
-        return updated;
     }
 
     private async getInvoicedQtyForProduct(productId: number, excludeInvoiceId?: number): Promise<number> {
@@ -976,7 +1223,7 @@ export class SaleInvoiceService {
                 qty: sql<string>`
                     COALESCE(SUM(
                         CASE
-                            WHEN ${saleInvoices.status} IN ('oe_request', 'draft', 'changes_requested', 'approved', 'invoiced', 'payment_received', 'completed') THEN ${saleInvoiceItems.quantity}::numeric
+                            WHEN ${saleInvoices.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled') THEN ${saleInvoiceItems.quantity}::numeric
                             WHEN ${saleInvoices.status} = 'credit_note' THEN -${saleInvoiceItems.quantity}::numeric
                             ELSE 0
                         END
@@ -1015,6 +1262,7 @@ export class SaleInvoiceService {
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
+                    itemCode: woBillingBoq.itemCode,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -1028,19 +1276,43 @@ export class SaleInvoiceService {
             .filter((id): id is number => id != null);
         const poProducts = linkedProductIds.length > 0
             ? await this.db
-                .select({ id: purchaseOrderProducts.id, description: purchaseOrderProducts.description })
+                .select({
+                    id: purchaseOrderProducts.id,
+                    description: purchaseOrderProducts.description,
+                    itemCode: purchaseOrderProducts.itemCode,
+                    hsnSac: purchaseOrderProducts.hsnSac,
+                    masterHsnSac: sql<string | null>`NULLIF(${inventoryItems.hsnCode}, '')`,
+                })
                 .from(purchaseOrderProducts)
+                .leftJoin(
+                    inventoryItems,
+                    or(
+                        eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                        and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                    )
+                )
                 .where(inArray(purchaseOrderProducts.id, linkedProductIds))
             : [];
         const poDescriptionById = new Map(poProducts.map((row) => [row.id, row.description]));
+        const poItemCodeById = new Map(poProducts.map((row) => [row.id, row.itemCode]));
+        const poHsnById = new Map(
+            poProducts.map((row) => [row.id, pickHsnSac(row.masterHsnSac, row.hsnSac)]),
+        );
         const isInterstate = buyerStateCode !== "07";
-        const groupedItems = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
+        // Rows captured before HSN was snapshotted (or with an empty snapshot)
+        // fall back to the item master / PO HSN so the PDF still prints it.
+        const pdfSourceItems = items.map((item) => ({
+            ...item,
+            hsnSac: pickHsnSac(item.hsnSac, item.purchaseOrderProductId != null ? poHsnById.get(item.purchaseOrderProductId) : null),
+        }));
+        const groupedItems = aggregateSaleInvoiceItemsByBoq(pdfSourceItems, boqBySrNo, poDescriptionById, poItemCodeById);
         const rows = buildSaleInvoicePdfItems(groupedItems, isInterstate).map((row, index) => ({
             ...row,
             boq_item_name: groupedItems[index]?.boqItemName || "",
             po_item_description: groupedItems[index]?.poDescriptions[0] || "",
             po_item_descriptions: groupedItems[index]?.poDescriptions ?? [],
         }));
+        const hasDiscount = rows.some((row) => Number(row.discount_percent) > 0 || Number(row.discount_amount) > 0);
 
         const totalQuantity = rows.reduce((sum, item) => sum + item.quantity, 0);
         const lineItemSubtotal = rows.reduce((sum, item) => sum + item.total, 0);
@@ -1055,13 +1327,44 @@ export class SaleInvoiceService {
         const grandTotal = Number(si.grandTotal ?? totalTaxableValue + totalTax + freight + otherCharges + roundOff);
         const transporter = (si.transporterDetails ?? {}) as { name?: string; gstNo?: string; phone?: string };
         const dispatchStateCode = getGstStateCode(si.dispatchFromGst);
+
+        const [einvoice] = await this.db
+            .select()
+            .from(sandboxEInvoices)
+            .where(and(eq(sandboxEInvoices.saleInvoiceId, si.id), eq(sandboxEInvoices.status, "generated")))
+            .limit(1);
+
+        let irn = "";
+        let ackNumber = "";
+        let ackDate = "";
+        let qrCodeBase64 = "";
+
+        if (einvoice?.irn) {
+            if (!einvoice.signedQr) {
+                throw new Error(`Generated e-invoice for sale invoice #${si.id} is missing its signed QR code`);
+            }
+
+            try {
+                qrCodeBase64 = await generateEInvoiceQrBase64(einvoice.signedQr);
+            } catch (error) {
+                throw new Error(
+                    `Failed to generate QR code for sale invoice #${si.id}: ${error instanceof Error ? error.message : String(error)}`,
+                );
+            }
+
+            irn = einvoice.irn;
+            ackNumber = einvoice.ackNo ?? "";
+            ackDate = einvoice.ackDate ?? "";
+        }
+
         const data = {
             invoice_number: si.invoiceNumber || "",
             invoice_date: si.invoiceDate || "",
-            irn: "",
-            ack_number: "",
-            ack_date: "",
-            qr_code_base64: "",
+            is_cancelled: si.status === "cancelled",
+            irn,
+            ack_number: ackNumber,
+            ack_date: ackDate,
+            qr_code_base64: qrCodeBase64,
             seller_name: "Volks Energie Pvt. Ltd.",
             seller_address_line1: "",
             seller_address_line2: "",
@@ -1086,7 +1389,7 @@ export class SaleInvoiceService {
             vehicle_number: si.dispatchVehicleNo || "",
             buyer_name: si.billingCustomerName || "",
             buyer_address: si.billingAddress || "",
-            buyer_pin: "",
+            buyer_pin: si.billingPin || "",
             buyer_gst: si.billingGst || "",
             buyer_pan: si.billingPanNo || "",
             buyer_state: si.billingStateName || buyerState,
@@ -1095,7 +1398,7 @@ export class SaleInvoiceService {
             buyer_phone: si.billingPhone || "",
             consignee_name: si.shippingCustomerName || "",
             consignee_address: si.shippingAddress || "",
-            consignee_pin: "",
+            consignee_pin: si.shippingPin || "",
             consignee_gst: si.shippingGst || "",
             consignee_pan: si.shippingPanNo || "",
             consignee_state: si.shippingStateName || GST_STATE_NAMES[getGstStateCode(si.shippingGst) || ""] || "",
@@ -1111,6 +1414,7 @@ export class SaleInvoiceService {
             dispatch_contact_person: "",
             dispatch_phone: "",
             is_interstate: isInterstate,
+            has_discount: hasDiscount,
             items: rows,
             hsn_summary: buildSaleInvoiceHsnSummary(rows),
             quantity: totalQuantity,
@@ -1277,7 +1581,7 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll() {
+    async getAll(actor?: ValidatedUser) {
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1289,6 +1593,13 @@ export class SaleInvoiceService {
                 totalGst: saleInvoices.totalGst,
                 grandTotal: saleInvoices.grandTotal,
                 status: saleInvoices.status,
+                tlStatus: saleInvoices.tlStatus,
+                tlComment: saleInvoices.tlComment,
+                accountsApprovalRemark: saleInvoices.accountsApprovalRemark,
+                approvedBy: saleInvoices.approvedBy,
+                approvedAt: saleInvoices.approvedAt,
+                raisedBy: saleInvoices.raisedBy,
+                team: saleInvoices.team,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
                 projectName: projects.projectName,
                 raisedByName: users.name,
@@ -1298,7 +1609,33 @@ export class SaleInvoiceService {
             .leftJoin(projects, eq(saleInvoices.projectId, projects.id))
             .leftJoin(users, eq(saleInvoices.raisedBy, users.id))
             .orderBy(desc(saleInvoices.createdAt));
-        return { saleInvoices: rows };
+
+        if (!actor) return { saleInvoices: rows };
+
+        const raiserIds = [...new Set(rows.map(row => row.raisedBy).filter((id): id is number => id != null))];
+        const raiserRows =
+            raiserIds.length > 0
+                ? await this.db
+                      .select({ id: users.id, roleId: users.roleId, primaryTeamId: users.primaryTeamId, team: users.team })
+                      .from(users)
+                      .where(inArray(users.id, raiserIds))
+                : [];
+        const raisersById = new Map(raiserRows.map(row => [row.id, row] as const));
+
+        return {
+            saleInvoices: rows.map(row => {
+                const raiser = row.raisedBy != null ? raisersById.get(row.raisedBy) : undefined;
+                const creatorTeamId = raiser?.primaryTeamId != null ? Number(raiser.primaryTeamId) : raiser?.team != null ? Number(raiser.team) : row.team;
+
+                return {
+                    ...row,
+                    canTlApprove: evaluateStage1Approval(
+                        { id: actor.id, roleId: actor.roleId, roleName: actor.role, teamId: actor.teamId },
+                        { raisedById: row.raisedBy, raiserRoleId: raiser?.roleId ?? null, creatorTeamId }
+                    ).allowed,
+                };
+            }),
+        };
     }
 
     async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
@@ -1309,12 +1646,14 @@ export class SaleInvoiceService {
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
         const validTransitions: Record<string, string[]> = {
-            invoiced: ["credit_note", "payment_received"],
+            draft: ["e_invoiced"],
+            e_invoiced: ["credit_note", "payment_received", "cancelled"],
             credit_note: ["payment_received"],
+            cancelled: ["e_invoiced"],
             payment_received: ["completed"],
         };
 
-        const currentStatus = existing.status ?? "oe_request";
+        const currentStatus = existing.status ?? "tl_pending";
         if (body.status !== currentStatus) {
             if (!validTransitions[currentStatus]?.includes(body.status)) {
                 throw new BadRequestException(
@@ -1349,13 +1688,19 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
-        const currentStatus = existing.status ?? "oe_request";
+        const currentStatus = existing.status ?? "tl_pending";
         let newStatus = currentStatus;
+
+        if (currentStatus === "changes_requested" && (!body.status || body.status === "changes_requested")) {
+            // Any save on an edit-requested invoice sends it back to TL review.
+            newStatus = "tl_pending";
+        }
 
         if (body.status && body.status !== currentStatus) {
             const validTransitions: Record<string, string[]> = {
-                invoiced: ["credit_note", "payment_received"],
+                e_invoiced: ["credit_note", "payment_received", "cancelled"],
                 credit_note: ["payment_received"],
+                cancelled: ["e_invoiced"],
                 payment_received: ["completed"],
             };
             if (!validTransitions[currentStatus]?.includes(body.status)) {
@@ -1371,6 +1716,17 @@ export class SaleInvoiceService {
         };
 
         if (body.status) updateData.status = body.status;
+
+        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+            updateData.status = "tl_pending";
+            updateData.tlStatus = 0;
+            updateData.tlComment = null;
+            updateData.tlFeedback = null;
+            updateData.accountsApprovalRemark = null;
+        }
+
+        if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
+        if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
 
         if (body.invoiceTaxableAmount !== undefined) updateData.invoiceTaxableAmount = body.invoiceTaxableAmount.toString();
         if (body.invoiceIgst !== undefined) updateData.invoiceIgst = body.invoiceIgst.toString();
@@ -1441,7 +1797,14 @@ export class SaleInvoiceService {
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
             action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
-            data: body,
+            data:
+                newStatus === "tl_pending" && currentStatus === "changes_requested"
+                    ? {
+                          ...body,
+                          previousTlComment: existing.tlComment,
+                          previousTlFeedback: existing.tlFeedback,
+                      }
+                    : body,
             updatedBy: userId,
             updatedAt: new Date().toISOString(),
         };
@@ -1453,38 +1816,85 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id))
             .returning();
 
+        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+            this.notifications
+                ?.notifySiUpdated({
+                    saleInvoiceId: id,
+                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
+                    buyerName: existing.billingCustomerName ?? null,
+                    grandTotal: existing.grandTotal ?? null,
+                    updatedBy: userId,
+                })
+                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+        }
+
         this.logger.info(`Sale Invoice #${id} updated`);
         return updated;
     }
 
     async updateBillingDetails(
         id: number,
-        body: { billingCustomerName: string; billingAddress: string; billingGst: string },
+        body: { billingCustomerName: string; billingAddress: string; billingGst: string; billingPin: string },
         userId: number,
     ) {
         const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!existing) throw new NotFoundException("Sale invoice not found");
-        if (!["oe_request", "draft", "changes_requested"].includes(existing.status ?? "oe_request")) {
+        if (!["tl_pending", "accounts_pending", "changes_requested"].includes(existing.status ?? "tl_pending")) {
             throw new BadRequestException("Billing details can only be corrected before invoice approval");
         }
 
+        const resubmitting = existing.status === "changes_requested";
         const actionEntry = {
             action: "billing_details_corrected",
             data: body,
             updatedBy: userId,
             updatedAt: new Date().toISOString(),
         };
+        const resubmitEntry = resubmitting
+            ? {
+                  action: "status_changed_to_tl_pending",
+                  data: {
+                      reason: "billing_details_corrected",
+                      previousTlComment: existing.tlComment,
+                      previousTlFeedback: existing.tlFeedback,
+                  },
+                  updatedBy: userId,
+                  updatedAt: new Date().toISOString(),
+              }
+            : null;
         const [updated] = await this.db
             .update(saleInvoices)
             .set({
                 billingCustomerName: body.billingCustomerName,
                 billingAddress: body.billingAddress,
                 billingGst: body.billingGst,
+                billingPin: body.billingPin || null,
+                ...(resubmitting
+                    ? {
+                          status: "tl_pending",
+                          tlStatus: 0,
+                          tlComment: null,
+                          tlFeedback: null,
+                          accountsApprovalRemark: null,
+                      }
+                    : {}),
                 updatedAt: new Date(),
-                actionLogs: [...(existing.actionLogs ?? []), actionEntry],
+                actionLogs: [...(existing.actionLogs ?? []), ...(resubmitEntry ? [resubmitEntry] : []), actionEntry],
             })
             .where(eq(saleInvoices.id, id))
             .returning();
+
+        if (resubmitting) {
+            this.notifications
+                ?.notifySiUpdated({
+                    saleInvoiceId: id,
+                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
+                    buyerName: body.billingCustomerName ?? null,
+                    grandTotal: existing.grandTotal ?? null,
+                    updatedBy: userId,
+                })
+                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+        }
 
         const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
         try {
@@ -1495,6 +1905,15 @@ export class SaleInvoiceService {
             this.logger.error(`PDF generation failed after correcting SI ${id}: ${message}`);
             return { ...updated, pdfGeneration: { status: "failed", message } };
         }
+    }
+
+    async regeneratePdfWithEInvoice(id: number): Promise<{ generated: boolean; version?: string }> {
+        const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!si) throw new NotFoundException("Sale invoice not found");
+
+        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+
+        return this.generateSiPdf(si, items);
     }
 
     async retryPdfGeneration(id: number) {
@@ -1522,7 +1941,7 @@ export class SaleInvoiceService {
         return { saleInvoices: rows };
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const [row] = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1537,18 +1956,18 @@ export class SaleInvoiceService {
                 billingCustomerName: saleInvoices.billingCustomerName,
                 billingAddress: saleInvoices.billingAddress,
                 billingGst: saleInvoices.billingGst,
+                billingPin: saleInvoices.billingPin,
                 billingStateName: saleInvoices.billingStateName,
                 billingPlaceOfSupply: saleInvoices.billingPlaceOfSupply,
                 billingContactPerson: saleInvoices.billingContactPerson,
                 billingPhone: saleInvoices.billingPhone,
                 billingEmail: saleInvoices.billingEmail,
                 billingPanNo: saleInvoices.billingPanNo,
-                billingMsmeNo: saleInvoices.billingMsmeNo,
-                billingCinNo: saleInvoices.billingCinNo,
                 billingAddressId: saleInvoices.billingAddressId,
                 shippingCustomerName: saleInvoices.shippingCustomerName,
                 shippingAddress: saleInvoices.shippingAddress,
                 shippingGst: saleInvoices.shippingGst,
+                shippingPin: saleInvoices.shippingPin,
                 shippingStateName: saleInvoices.shippingStateName,
                 shippingPlaceOfSupply: saleInvoices.shippingPlaceOfSupply,
                 shippingContactPerson: saleInvoices.shippingContactPerson,
@@ -1563,9 +1982,6 @@ export class SaleInvoiceService {
                 dispatchFromGst: saleInvoices.dispatchFromGst,
                 dispatchVehicleNo: saleInvoices.dispatchVehicleNo,
                 dispatchLrNo: saleInvoices.dispatchLrNo,
-                dispatchToName: saleInvoices.dispatchToName,
-                dispatchToAddress: saleInvoices.dispatchToAddress,
-                dispatchToGst: saleInvoices.dispatchToGst,
                 totalPreGst: saleInvoices.totalPreGst,
                 totalGst: saleInvoices.totalGst,
                 freight: saleInvoices.freight,
@@ -1604,6 +2020,10 @@ export class SaleInvoiceService {
                 holdReleasedAmount: saleInvoices.holdReleasedAmount,
                 holdReleasedAt: saleInvoices.holdReleasedAt,
                 status: saleInvoices.status,
+                tlStatus: saleInvoices.tlStatus,
+                tlComment: saleInvoices.tlComment,
+                tlFeedback: saleInvoices.tlFeedback,
+                accountsApprovalRemark: saleInvoices.accountsApprovalRemark,
                 raisedBy: saleInvoices.raisedBy,
                 raisedByName: users.name,
                 team: saleInvoices.team,
@@ -1623,6 +2043,13 @@ export class SaleInvoiceService {
 
         const [approvedByNameRow] = row.approvedBy
             ? await this.db.select({ name: users.name }).from(users).where(eq(users.id, row.approvedBy))
+            : [];
+        const [raiserRow] = row.raisedBy
+            ? await this.db
+                  .select({ roleId: users.roleId, primaryTeamId: users.primaryTeamId, team: users.team })
+                  .from(users)
+                  .where(eq(users.id, row.raisedBy))
+                  .limit(1)
             : [];
 
         const items = await this.db
@@ -1655,6 +2082,19 @@ export class SaleInvoiceService {
             .where(eq(saleInvoiceItems.saleInvoiceId, id))
             .orderBy(saleInvoiceItems.srNo);
 
-        return { ...row, approvedByName: approvedByNameRow?.name ?? null, items };
+        const creatorTeamId =
+            raiserRow?.primaryTeamId != null ? Number(raiserRow.primaryTeamId) : raiserRow?.team != null ? Number(raiserRow.team) : row.team;
+
+        return {
+            ...row,
+            approvedByName: approvedByNameRow?.name ?? null,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      { id: actor.id, roleId: actor.roleId, roleName: actor.role, teamId: actor.teamId },
+                      { raisedById: row.raisedBy, raiserRoleId: raiserRow?.roleId ?? null, creatorTeamId }
+                  ).allowed
+                : undefined,
+            items,
+        };
     }
 }

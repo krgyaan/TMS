@@ -46,20 +46,26 @@ export function RouteWrapper({
     children,
     permission,
     requireMasterWrite = false,
+    adminOnly = false,
     redirectTo = "/",
 }: {
     children: React.ReactNode;
     permission?: { module: string; action: string };
     requireMasterWrite?: boolean;
+    adminOnly?: boolean;
     redirectTo?: string;
 }) {
-    const { hasPermission, canWriteMasterData } = useAuth();
+    const { hasPermission, canWriteMasterData, isAdmin, isSuperUser } = useAuth();
 
     if (permission && !hasPermission(permission.module, permission.action)) {
         return <Navigate to={redirectTo} replace />;
     }
 
     if (requireMasterWrite && !canWriteMasterData) {
+        return <Navigate to={redirectTo} replace />;
+    }
+
+    if (adminOnly && !(isAdmin || isSuperUser)) {
         return <Navigate to={redirectTo} replace />;
     }
 

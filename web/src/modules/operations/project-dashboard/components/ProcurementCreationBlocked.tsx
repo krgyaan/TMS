@@ -1,4 +1,4 @@
-import { AlertCircle, Lock, RefreshCw, Unlink } from "lucide-react";
+import { AlertCircle, Lock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProcurementCreationBlock } from "../helpers/procurementCreationGuard";
 
@@ -24,15 +24,11 @@ const CONTENT: Record<BlockedReason, { title: string; description: string }> = {
         title: "Project information unavailable",
         description: "The project details required to create an order could not be loaded.",
     },
-    missingTender: {
-        title: "No tender linked",
-        description: "This project has no linked tender, so an order cannot be created from this screen yet.",
-    },
 };
 
 export function ProcurementCreationBlocked({ reason, entityLabel, onBack, onRetry }: ProcurementCreationBlockedProps) {
     const { title, description } = CONTENT[reason];
-    const Icon = reason === "unauthorized" ? Lock : reason === "missingTender" ? Unlink : AlertCircle;
+    const Icon = reason === "unauthorized" ? Lock : AlertCircle;
 
     return (
         <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5">

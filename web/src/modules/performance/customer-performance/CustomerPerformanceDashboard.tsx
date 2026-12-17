@@ -2,16 +2,18 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /* UI Components */
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Combobox } from "@/components/form/SelectField";
-import CustomerCategoryTable from "./components/CustomerCategoryTable";
+import CustomerTenderTable from "./components/CustomerTenderTable";
 import CustomerBarChart from "./components/CustomerBarChart";
 import CustomerDonutChart from "./components/CustomerDonutChart";
 
 /* Icons */
-import { Filter, Download } from "lucide-react";
+import { Filter, Download, Calendar as CalendarIcon } from "lucide-react";
 
 /* Custom Hooks */
 import { useItemHeadings } from "@/hooks/api/useItemHeadings";
@@ -42,7 +44,23 @@ const AC_DC_OPTIONS: { id: string; name: string }[] = [
     { id: "DC", name: "DC" },
 ];
 
+const CUSTOMER_TABS = [
+    { key: "assigned", label: "Assigned", description: "All tenders assigned to this customer." },
+    { key: "approved", label: "Approved", description: "Tenders that reached a result stage." },
+    { key: "missed", label: "Missed", description: "Tenders that were missed for submission." },
+    { key: "did_not_bid", label: "Did Not Bid", description: "Tenders that were not bid for submission." },
+    { key: "bid", label: "Bid", description: "Tenders where a bid has been submitted." },
+    { key: "results_awaited", label: "Results Awaited", description: "Tenders awaiting final results." },
+    { key: "disqualified", label: "Disqualified", description: "Tenders that were disqualified." },
+    { key: "won", label: "Won", description: "Tenders that were won." },
+    { key: "lost", label: "Lost", description: "Tenders that were lost." },
+] as const;
+
+const DEFAULT_CUSTOMER_TAB = "assigned";
+
 const CUSTOMER_PERFORMANCE_FILTERS_KEY = "customer-performance-filters";
+
+const VALID_TAB_KEYS: ReadonlySet<string> = new Set<string>(CUSTOMER_TABS.map(t => t.key));
 
 interface CustomerPerformanceFilters {
     item: number | null;
@@ -50,13 +68,14 @@ interface CustomerPerformanceFilters {
     team: string;
     fromDate: string;
     toDate: string;
+    tab: string;
 }
 
 const isValidDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 function readCustomerPerformanceFilters(search: string): CustomerPerformanceFilters {
     const searchParams = new URLSearchParams(search);
-    const hasUrlFilters = ["item", "orgId", "team", "fromDate", "toDate", "year"].some(key => searchParams.has(key));
+    const hasUrlFilters = ["item", "orgId", "team", "fromDate", "toDate", "year", "tab"].some(key => searchParams.has(key));
     const source = hasUrlFilters ? searchParams : new URLSearchParams(localStorage.getItem(CUSTOMER_PERFORMANCE_FILTERS_KEY) ?? "");
 
     const rawItem = source.get("item");
@@ -64,6 +83,7 @@ function readCustomerPerformanceFilters(search: string): CustomerPerformanceFilt
     const parsedItem = rawItem !== null ? Number(rawItem) : NaN;
     const parsedOrgId = rawOrgId !== null ? Number(rawOrgId) : NaN;
     const team = source.get("team");
+    const rawTab = source.get("tab");
     const legacyYear = source.get("year");
     let fromDate = source.get("fromDate") ?? "";
     let toDate = source.get("toDate") ?? "";
@@ -84,6 +104,7 @@ function readCustomerPerformanceFilters(search: string): CustomerPerformanceFilt
         team: team === "AC" || team === "DC" ? team : "combined",
         fromDate: validRange ? fromDate : "",
         toDate: validRange ? toDate : "",
+        tab: rawTab && VALID_TAB_KEYS.has(rawTab) ? rawTab : DEFAULT_CUSTOMER_TAB,
     };
 }
 
@@ -95,6 +116,7 @@ function writeCustomerPerformanceFilters(filters: CustomerPerformanceFilters): v
         if (filters.team === "AC" || filters.team === "DC") params.set("team", filters.team);
         if (filters.fromDate) params.set("fromDate", filters.fromDate);
         if (filters.toDate) params.set("toDate", filters.toDate);
+        params.set("tab", filters.tab);
         localStorage.setItem(CUSTOMER_PERFORMANCE_FILTERS_KEY, params.toString());
     } catch {
         return;
@@ -165,6 +187,7 @@ export default function CustomerPerformanceDashboard() {
             itemHeading: initialFilters.item ?? undefined,
             fromDate: initialFilters.fromDate,
             toDate: initialFilters.toDate,
+            tab: initialFilters.tab,
         };
     });
 
@@ -176,6 +199,7 @@ export default function CustomerPerformanceDashboard() {
         if (appliedParams.itemHeading !== undefined) search.set("item", String(appliedParams.itemHeading));
         search.set("fromDate", appliedParams.fromDate ?? "");
         search.set("toDate", appliedParams.toDate ?? "");
+        search.set("tab", appliedParams.tab ?? DEFAULT_CUSTOMER_TAB);
         navigate({ search: `?${search.toString()}` }, { replace: true });
     }, [appliedParams, location.search, navigate]);
 
@@ -195,7 +219,7 @@ export default function CustomerPerformanceDashboard() {
     );
 
     // Fetch customer performance data
-    const { data, isLoading: dataLoading } = useCustomerPerformance(appliedParams);
+    const { data, isLoading: dataLoading, isError } = useCustomerPerformance(appliedParams);
 
     const dateError = fromDate && toDate && fromDate > toDate ? "From Date must be on or before To Date" : null;
 
@@ -208,8 +232,45 @@ export default function CustomerPerformanceDashboard() {
             itemHeading: selectedHeadingId ?? undefined,
             fromDate,
             toDate,
+            tab: appliedParams?.tab ?? DEFAULT_CUSTOMER_TAB,
         };
-    }, [dateError, fromDate, selectedHeadingId, selectedOrganization, selectedTeamCategory, toDate]);
+    }, [dateError, fromDate, selectedHeadingId, selectedOrganization, selectedTeamCategory, toDate, appliedParams?.tab]);
+
+    const tabCounts = useMemo(() => {
+        if (!data?.tenderList) return {} as Record<string, number>;
+        const counts: Record<string, number> = {};
+        CUSTOMER_TABS.forEach(tab => {
+            counts[tab.key] = data.tenderList.filter(t => t.category.includes(tab.key)).length;
+        });
+        return counts;
+    }, [data]);
+
+    const activeTab = useMemo(
+        () => CUSTOMER_TABS.find(t => t.key === (appliedParams?.tab ?? DEFAULT_CUSTOMER_TAB)) ?? CUSTOMER_TABS[0],
+        [appliedParams?.tab]
+    );
+
+    const handleTabChange = (value: string) => {
+        if (!appliedParams) return;
+        const next = { ...appliedParams, tab: value };
+        setAppliedParams(next);
+        const search = new URLSearchParams();
+        if (next.org !== undefined) search.set("orgId", String(next.org));
+        if (next.teamCategory !== undefined) search.set("team", next.teamCategory);
+        if (next.itemHeading !== undefined) search.set("item", String(next.itemHeading));
+        search.set("fromDate", next.fromDate ?? "");
+        search.set("toDate", next.toDate ?? "");
+        search.set("tab", value);
+        writeCustomerPerformanceFilters({
+            item: next.itemHeading ?? null,
+            orgId: next.org ?? null,
+            team: next.teamCategory ?? "combined",
+            fromDate: next.fromDate ?? "",
+            toDate: next.toDate ?? "",
+            tab: value,
+        });
+        navigate({ search: `?${search.toString()}` }, { replace: true });
+    };
 
     // Handle form submission
     const handleSubmit = () => {
@@ -221,12 +282,14 @@ export default function CustomerPerformanceDashboard() {
         if (params.itemHeading !== undefined) search.set("item", String(params.itemHeading));
         search.set("fromDate", params.fromDate ?? "");
         search.set("toDate", params.toDate ?? "");
+        search.set("tab", params.tab ?? DEFAULT_CUSTOMER_TAB);
         writeCustomerPerformanceFilters({
             item: selectedHeadingId,
             orgId: selectedOrganization,
             team: selectedTeamCategory,
             fromDate: params.fromDate ?? "",
             toDate: params.toDate ?? "",
+            tab: params.tab ?? DEFAULT_CUSTOMER_TAB,
         });
         navigate({ search: `?${search.toString()}` }, { replace: true });
     };
@@ -273,26 +336,23 @@ export default function CustomerPerformanceDashboard() {
 
     return (
         <div className="min-h-screen bg-muted/10 pb-12">
-            <div className="mx-auto max-w-7xl p-6 space-y-8">
-                {/* ===== HEADER ===== */}
-                <div className="flex flex-col md:flex-row gap-6 justify-between items-start md:items-center">
-                    <div>
-                        <h1 className="text-3xl font-bold tracking-tight">Customer Dashboard</h1>
-                        <p className="text-muted-foreground mt-1">Analyze customer tenders by organization, team, item heading and date range.</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" onClick={handleExportReport} disabled={!appliedParams || !data}>
-                            <Download className="mr-2 h-4 w-4" /> Export Report
-                        </Button>
-                    </div>
-                </div>
-
-                {/* ===== FILTER CARD ===== */}
+            <div className="mx-auto max-w-7xl p-6 space-y-6">
                 <Card className="shadow-sm">
-                    <CardContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 w-full gap-4 items-end">
+                    <CardHeader className="border-b">
+                        <div>
+                            <CardTitle>Customer Dashboard</CardTitle>
+                            <CardDescription>Analyze customer tenders by organization, team, item heading and date range.</CardDescription>
+                        </div>
+                        <CardAction>
+                            <Button variant="outline" onClick={handleExportReport} disabled={!appliedParams || !data}>
+                                <Download className="mr-2 h-4 w-4" /> Export Report
+                            </Button>
+                        </CardAction>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="flex w-full flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end">
                             {/* Organization Select */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Organization</label>
                                 <Combobox
                                     value={selectedOrganization ? selectedOrganization.toString() : ""}
@@ -303,7 +363,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* AC / DC / All */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Team</label>
                                 <Combobox
                                     value={selectedTeamCategory}
@@ -314,7 +374,7 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* Item Heading Select */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">Select Item Heading</label>
                                 <Combobox
                                     value={selectedHeadingId ? selectedHeadingId.toString() : ""}
@@ -328,79 +388,85 @@ export default function CustomerPerformanceDashboard() {
                             </div>
 
                             {/* From Date */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">From Date</label>
-                                <Input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} />
+                                <div className="relative">
+                                    <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input type="date" className="pl-9" value={fromDate} onChange={e => setFromDate(e.target.value)} />
+                                </div>
                             </div>
 
                             {/* To Date */}
-                            <div className="space-y-2">
+                            <div className="space-y-2 lg:min-w-[150px] lg:flex-1">
                                 <label className="text-sm font-medium">To Date</label>
-                                <Input type="date" value={toDate} onChange={e => setToDate(e.target.value)} />
+                                <div className="relative">
+                                    <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input type="date" className="pl-9" value={toDate} onChange={e => setToDate(e.target.value)} />
+                                </div>
                             </div>
 
                             {/* Submit Button */}
-                            <Button onClick={handleSubmit} disabled={!params} className="justify-self-center">
+                            <Button onClick={handleSubmit} disabled={!params} className="w-full lg:w-auto">
                                 <Filter className="mr-2 h-4 w-4" /> Submit
                             </Button>
                         </div>
-                        {dateError && <p className="mt-2 text-sm text-destructive">{dateError}</p>}
+                        {dateError && <p className="text-sm text-destructive">{dateError}</p>}
+
+                        {appliedParams ? (
+                            <>
+                                <Tabs value={appliedParams.tab ?? DEFAULT_CUSTOMER_TAB} onValueChange={handleTabChange}>
+                                    <TabsList className="mx-auto mb-4 h-auto max-w-full flex-wrap justify-center">
+                                        {CUSTOMER_TABS.map(tab => (
+                                            <TabsTrigger
+                                                key={tab.key}
+                                                value={tab.key}
+                                                className="data-[state=active]:shadow-md flex flex-none items-center gap-1 px-1"
+                                            >
+                                                <span className="font-semibold text-[11px] whitespace-nowrap">{tab.label}</span>
+                                                <Badge variant="secondary" className="h-5 px-1 text-[10px]">
+                                                    {tabCounts[tab.key] ?? 0}
+                                                </Badge>
+                                            </TabsTrigger>
+                                        ))}
+                                    </TabsList>
+                                </Tabs>
+
+                                {isError ? (
+                                    <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-center">
+                                        <span className="text-sm text-destructive">Failed to load customer performance data. Please try again.</span>
+                                    </div>
+                                ) : (
+                                    <CustomerTenderTable
+                                        params={appliedParams}
+                                        tab={appliedParams.tab ?? DEFAULT_CUSTOMER_TAB}
+                                        title={activeTab.label}
+                                        description={activeTab.description}
+                                        data={data}
+                                        isLoading={dataLoading}
+                                    />
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-6 rounded-lg border px-4 py-3">
+                                    <p className="text-sm text-muted-foreground">Average GP</p>
+                                    <p className={`text-2xl font-bold ${getGpColor(data?.avgGrossMargin)}`}>
+                                        {data?.avgGrossMargin !== null && data?.avgGrossMargin !== undefined ? `${data.avgGrossMargin.toFixed(2)}%` : "—"}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">Average approved gross margin across tenders.</p>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="bg-muted rounded-lg p-6 text-center">
+                                <span className="text-muted-foreground">Please select a From Date and To Date to view the report.</span>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 
-                {/* ===== CONDITIONAL CONTENT ===== */}
-                {!appliedParams ? (
-                    <div className="bg-muted rounded-lg p-6 text-center">
-                        <span className="text-muted-foreground">Please select a From Date and To Date to view the report.</span>
+                {appliedParams && !isError && (
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <CustomerBarChart params={appliedParams} />
+                        <CustomerDonutChart params={appliedParams} />
                     </div>
-                ) : dataLoading ? (
-                    <div className="bg-muted rounded-lg p-6 text-center">
-                        <span className="text-muted-foreground">Loading...</span>
-                    </div>
-                ) : (
-                    <>
-                        {/* ===== CATEGORY TABLES ===== */}
-                        <CustomerCategoryTable params={appliedParams} categoryKey="assigned" title="Tenders Assigned" description="All tenders assigned to this customer." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="approved" title="Tenders Approved" description="Tenders that reached a result stage." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="missed" title="Tenders Missed" description="Tenders that were missed for submission." />
-                        <CustomerCategoryTable
-                            params={appliedParams}
-                            categoryKey="did_not_bid"
-                            title="Tender Did Not Bid"
-                            description="Tenders that were not bid for submission."
-                        />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="bid" title="Tenders Bid" description="Tenders where a bid has been submitted." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="results_awaited" title="Tender Results Awaited" description="Tenders awaiting final results." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="disqualified" title="Tenders Disqualified" description="Tenders that were disqualified." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="won" title="Tenders Won" description="Tenders that were won." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="lost" title="Tenders Lost" description="Tenders that were lost." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="emd_paid" title="EMD Paid" description="Tenders where the EMD has been paid." />
-                        <CustomerCategoryTable params={appliedParams} categoryKey="emd_returned" title="EMD Returned" description="Tenders where the EMD has been returned." />
-
-                        {/* ===== AVERAGE GP + CHARTS ===== */}
-                        <div className="space-y-4">
-                            {/* Average GP Card - Full Width Row */}
-                            <div className="grid grid-cols-1">
-                                <Card className="shadow-sm">
-                                    <CardContent className="p-5">
-                                        <div className="flex flex-wrap items-center gap-6">
-                                            <p className="text-sm text-muted-foreground">Average GP</p>
-                                            <p className={`text-3xl font-bold ${getGpColor(data?.avgGrossMargin)}`}>
-                                                {data?.avgGrossMargin !== null && data?.avgGrossMargin !== undefined ? `${data.avgGrossMargin.toFixed(2)}%` : "—"}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">Average approved gross margin across tenders.</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </div>
-
-                            {/* Bar Chart + Donut Chart - Side by Side */}
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                <CustomerBarChart params={appliedParams} />
-                                <CustomerDonutChart params={appliedParams} />
-                            </div>
-                        </div>
-                    </>
                 )}
             </div>
         </div>

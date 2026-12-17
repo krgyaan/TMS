@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
@@ -11,11 +11,20 @@ import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { createSaleInvoiceSchema, type CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
 import { isValidGstin, SaleInvoiceService } from "./sale-invoice.service";
+import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
+
+const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
 
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
     billingAddress: z.string().trim().min(1),
     billingGst: z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid billing GSTIN"),
+    billingPin: z
+        .string()
+        .trim()
+        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
+        .optional()
+        .default(""),
 });
 
 @Controller("sale-invoices")
@@ -31,7 +40,7 @@ export class SaleInvoiceController {
     @HttpCode(HttpStatus.CREATED)
     addWoAddress(
         @Param("type") type: string,
-        @Body() body: { woDetailId: number; customerName: string; address: string; gst?: string },
+        @Body() body: { woDetailId: number; customerName: string; address: string; gst: string },
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.addWoAddress(type, body, user.id);
@@ -50,46 +59,32 @@ export class SaleInvoiceController {
     }
 
     @Get()
-    getAll() {
-        return this.service.getAll();
+    getAll(@CurrentUser() user: ValidatedUser) {
+        return this.service.getAll(user);
     }
 
-    @Post(":id/create-draft")
+    @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
-    createDraft(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.createDraft(id, user.id);
-    }
-
-    @Post(":id/approve")
-    @HttpCode(HttpStatus.OK)
-    approve(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.approve(id, user.id);
-    }
-
-    @Post(":id/request-changes")
-    @HttpCode(HttpStatus.OK)
-    requestChanges(
+    submitTlApproval(
         @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
+        @Body() body: SubmitTlApprovalDto,
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.service.requestChanges(id, body.remark ?? "", user.id);
+        return this.service.submitTlApproval(id, body, user);
     }
 
-    @Post(":id/reject")
+    @Put(":id/approval")
     @HttpCode(HttpStatus.OK)
-    reject(
+    @RequireAnyPermission(
+        { module: SALE_INVOICE_MODULES[0], action: "approve" },
+        { module: SALE_INVOICE_MODULES[1], action: "approve" },
+    )
+    decideAccountsApproval(
         @Param("id", ParseIntPipe) id: number,
-        @Body() body: { remark?: string },
+        @Body() body: { approve: boolean; remark?: string; vendorAdditions?: { emails?: string[]; numbers?: string[] } },
         @CurrentUser() user: ValidatedUser,
     ) {
-        return this.service.reject(id, body.remark ?? "", user.id);
-    }
-
-    @Post(":id/finalize")
-    @HttpCode(HttpStatus.OK)
-    finalize(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
-        return this.service.finalize(id, user.id);
+        return this.service.setAccountsApproval(id, body, user);
     }
 
     @Patch(":id/status")
@@ -169,7 +164,7 @@ export class SaleInvoiceController {
     }
 
     @Get(":id")
-    getById(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getById(id);
+    getById(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getById(id, user);
     }
 }

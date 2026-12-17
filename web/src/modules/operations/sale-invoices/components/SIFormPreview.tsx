@@ -79,11 +79,8 @@ export function SIFormPreview({
                         {formValues.billingPanNo && (
                             <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
-                        {formValues.billingMsmeNo && (
-                            <p className="text-sm font-mono">MSME: {formValues.billingMsmeNo}</p>
-                        )}
-                        {formValues.billingCinNo && (
-                            <p className="text-sm font-mono">CIN: {formValues.billingCinNo}</p>
+                        {formValues.billingPanNo && (
+                            <p className="text-sm font-mono">PAN: {formValues.billingPanNo}</p>
                         )}
                     </div>
                     <div className="space-y-2">
@@ -122,7 +119,12 @@ export function SIFormPreview({
                                 return (
                                     <TableRow key={idx}>
                                         <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
-                                        <TableCell>{item.itemDescription}</TableCell>
+                                        <TableCell>
+                                            {item.itemDescription}
+                                            {item.itemCode && (
+                                                <span className="block text-xs font-mono text-muted-foreground">({item.itemCode})</span>
+                                            )}
+                                        </TableCell>
                                         <TableCell className="text-right">{qty}</TableCell>
                                         <TableCell className="text-right">{rate.toFixed(2)}</TableCell>
                                         <TableCell className="text-right">{item.gstRate}%</TableCell>

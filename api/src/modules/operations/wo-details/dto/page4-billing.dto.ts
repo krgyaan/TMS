@@ -22,6 +22,16 @@ export const BOQItemSchema = z.object({
 
 export type BOQItemDto = z.infer<typeof BOQItemSchema>;
 
+const SubmittedBOQItemSchema = BOQItemSchema.superRefine((item, ctx) => {
+  if (!item.inventoryItemId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["itemCode"],
+      message: "Select an item code",
+    });
+  }
+});
+
 /**
  * SR Nos type (array of numbers or 'all')
  */
@@ -35,16 +45,30 @@ export type SrNosDto = z.infer<typeof SrNosSchema>;
 /**
  * GST Number Schema
  */
-export const GSTSchema = z.string().trim().max(15, "GST must be at most 15 characters")
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+export const GSTSchema = z
+  .string()
+  .trim()
+  .max(15, "GST must be at most 15 characters")
+  .transform((value) => value.toUpperCase());
+export const RequiredGSTSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .refine((value) => GSTIN_PATTERN.test(value), "Enter a valid 15-character GSTIN");
 /**
  * Address Schema
  */
-export const AddressSchema = z.object({
+export const AddressDraftSchema = z.object({
   id: PositiveIntSchema.optional(),
   srNos: SrNosSchema,
   customerName: z.string().min(1, "Customer name is required").max(255),
   address: z.string().min(1, "Address is required"),
   gst: GSTSchema.nullable().optional().or(z.literal("")),
+});
+
+export const AddressSchema = AddressDraftSchema.extend({
+  gst: RequiredGSTSchema,
 });
 
 export type AddressDto = z.infer<typeof AddressSchema>;
@@ -57,8 +81,8 @@ export const SavePage4Schema = z.object({
   billingBoq: z.array(BOQItemSchema).optional(),
   buybackBoq: z.array(BOQItemSchema).optional(),
   buybackBoqApplicable: z.boolean().optional(),
-  billingAddresses: z.array(AddressSchema).optional(),
-  shippingAddresses: z.array(AddressSchema).optional(),
+  billingAddresses: z.array(AddressDraftSchema).optional(),
+  shippingAddresses: z.array(AddressDraftSchema).optional(),
 });
 
 export type SavePage4Dto = z.infer<typeof SavePage4Schema>;
@@ -69,9 +93,9 @@ export type SavePage4Dto = z.infer<typeof SavePage4Schema>;
 export const SubmitPage4Schema = z.object({
   orderNature: z.enum(["supply", "service", "sitc"]).optional(),
   billingBoq: z
-    .array(BOQItemSchema)
+    .array(SubmittedBOQItemSchema)
     .min(1, "At least one billing BOQ item is required"),
-  buybackBoq: z.array(BOQItemSchema).optional().default([]),
+  buybackBoq: z.array(SubmittedBOQItemSchema).optional().default([]),
   buybackBoqApplicable: z.boolean().optional(),
   billingAddresses: z
     .array(AddressSchema)
@@ -104,14 +128,14 @@ export const Page4ResponseSchema = z.object({
     })
   ),
   billingAddresses: z.array(
-    AddressSchema.extend({
+    AddressDraftSchema.extend({
       id: z.number(),
       createdAt: z.string(),
       updatedAt: z.string(),
     })
   ),
   shippingAddresses: z.array(
-    AddressSchema.extend({
+    AddressDraftSchema.extend({
       id: z.number(),
       createdAt: z.string(),
       updatedAt: z.string(),

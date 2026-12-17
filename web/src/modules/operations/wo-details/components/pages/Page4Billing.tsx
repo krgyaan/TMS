@@ -184,6 +184,8 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
     }, [basicDetail?.orderNature, form]);
 
     const handleSaveAndContinue = useCallback(async () => {
+        const valid = await form.trigger(["billingBoq", "buybackBoq"]);
+        if (!valid) return;
         const errors = await onSaveDraft(form.getValues());
         if (errors?.length) {
             for (const err of errors) {
@@ -221,7 +223,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     <thead className="bg-muted">
                         <tr>
                             <th className="p-3 text-left w-16">Sr. No.</th>
-                            <th className="p-3 text-left min-w-[180px]">Item Code</th>
+                            <th className="p-3 text-left min-w-[180px]">Item Code *</th>
                             <th className="p-3 text-left min-w-[200px]">Item Description</th>
                             <th className="p-3 text-left w-32">HSN/SAC</th>
                             <th className="p-3 text-left w-24">Qty</th>
@@ -249,25 +251,24 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
-                                        <ItemCodeCombobox
-                                            value={watchedItems?.[index]?.itemCode}
-                                            onSelect={(item) => {
-                                                const prefix = `${namePrefix}.${index}` as const;
-                                                if (!item) {
-                                                    form.setValue(`${prefix}.inventoryItemId`, null, { shouldDirty: true });
-                                                    form.setValue(`${prefix}.itemCode`, "", { shouldDirty: true });
-                                                    form.setValue(`${prefix}.hsnSac`, "", { shouldDirty: true });
-                                                    return;
-                                                }
-
-                                                form.setValue(`${prefix}.inventoryItemId`, item.id, { shouldDirty: true });
-                                                form.setValue(`${prefix}.itemCode`, item.itemCode, { shouldDirty: true });
-                                                form.setValue(`${prefix}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
-                                                if (!watchedItems?.[index]?.itemDescription?.trim()) {
-                                                    form.setValue(`${prefix}.itemDescription`, item.itemName, { shouldDirty: true });
-                                                }
-                                            }}
-                                        />
+                                        <FieldWrapper control={form.control} name={`${namePrefix}.${index}.itemCode`} label="">
+                                            {() => (
+                                                <ItemCodeCombobox
+                                                    value={watchedItems?.[index]?.itemCode}
+                                                    allowClear={false}
+                                                    onSelect={(item) => {
+                                                        if (!item) return;
+                                                        const prefix = `${namePrefix}.${index}` as const;
+                                                        form.setValue(`${prefix}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                        form.setValue(`${prefix}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
+                                                        form.setValue(`${prefix}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                        if (!watchedItems?.[index]?.itemDescription?.trim()) {
+                                                            form.setValue(`${prefix}.itemDescription`, item.itemName, { shouldDirty: true });
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                        </FieldWrapper>
                                     </td>
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.itemDescription`} label="">
@@ -276,7 +277,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                     </td>
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.hsnSac`} label="">
-                                            {(field) => <Input {...field} value={field.value ?? ""} placeholder="HSN/SAC" className="h-8 text-xs" />}
+                                            {(field) => <Input {...field} value={field.value ?? ""} readOnly={Boolean(watchedItems?.[index]?.inventoryItemId)} placeholder="HSN/SAC" className="h-8 text-xs font-mono" />}
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
@@ -418,8 +419,25 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                 {(field) => <Input {...field} placeholder="Customer name" />}
                             </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name={`${namePrefix}.${index}.gst`} label="GST Number">
-                                {(field) => <Input {...field} placeholder="27AABCU9603R1ZX" />}
+                            <FieldWrapper
+                                control={form.control}
+                                name={`${namePrefix}.${index}.gst`}
+                                label={
+                                    <>
+                                        GST Number <span className="text-destructive">*</span>
+                                    </>
+                                }
+                            >
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        value={field.value ?? ""}
+                                        placeholder="07AADCV9396C1ZZ"
+                                        className="font-mono"
+                                        maxLength={15}
+                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                    />
+                                )}
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name={`${namePrefix}.${index}.address`} label="Address">

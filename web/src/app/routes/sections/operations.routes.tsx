@@ -102,7 +102,7 @@ export default function OperationsRoutes() {
             <Route path="project-rfqs/:rfqId/edit" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}><Operations_ProjectRfqEdit /></RouteWrapper>} />
 
             <Route path="project-dashboard" element={<RouteWrapper><Operations_ProjectListPage /></RouteWrapper>} />
-            <Route path="bi-requests" element={<RouteWrapper permission={{ module: "ops.dashboard", action: "read" }}><Operations_BiRequestList /></RouteWrapper>} />
+            <Route path="bi-requests" element={<RouteWrapper permission={{ module: "ops.bi-requests", action: "read" }}><Operations_BiRequestList /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId" element={<RouteWrapper><Operations_ProjectDashboard /></RouteWrapper>} />
             <Route path="project-dashboard/show/:id" element={<RouteWrapper><Operations_ProjectShowPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/purchase-order/create" element={<RouteWrapper><Operations_RaisePoFormPage /></RouteWrapper>} />

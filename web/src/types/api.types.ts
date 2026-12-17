@@ -101,6 +101,16 @@ export interface Circular {
     updatedAt?: string;
 }
 
+export interface UpcomingBirthday {
+    userId: number;
+    name: string;
+    photo: string | null;
+    teamName: string | null;
+    birthday: string; // MM-DD
+    daysUntil: number;
+    isToday: boolean;
+}
+
 
 export interface ItemHeading {
     id: number;

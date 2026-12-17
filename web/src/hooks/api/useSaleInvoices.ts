@@ -46,7 +46,7 @@ export const useCreateSaleInvoice = () => {
         mutationFn: (data: any) => saleInvoiceApi.createSaleInvoice(data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-            // A new invoice starts in "oe_request", which already counts toward
+            // A new invoice starts in "tl_pending", which already counts toward
             // the approved-PO invoiced quantity shown on the Summary Sheet.
             invalidateSaleInvoiceInventory(queryClient, data);
         },
@@ -149,13 +149,47 @@ export const useUpdateSaleInvoiceBillingDetails = () => {
     });
 };
 
-export const useCreateSaleInvoiceDraft = () => {
+export const useSubmitTlApproval = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (id: number) => saleInvoiceApi.createDraft(id),
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: number;
+            data: {
+                tlStatus: number;
+                tlComment?: string;
+                editFields?: unknown[];
+                rejectionFields?: unknown[];
+                vendorSend?: unknown;
+            };
+        }) => saleInvoiceApi.submitTlApproval(id, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+        },
+    });
+};
+
+export const useAccountsApproval = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: number;
+            data: {
+                approve: boolean;
+                remark?: string;
+                vendorAdditions?: { emails?: string[]; numbers?: string[] };
+            };
+        }) => saleInvoiceApi.decideAccountApproval(id, data),
+        onSuccess: response => {
+            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            invalidateSaleInvoiceInventory(queryClient, response);
         },
     });
 };
@@ -167,30 +201,6 @@ export const useApproveSaleInvoice = () => {
         mutationFn: (id: number) => saleInvoiceApi.approve(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-        },
-    });
-};
-
-export const useRequestSaleInvoiceChanges = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: ({ id, remark }: { id: number; remark: string }) => saleInvoiceApi.requestChanges(id, remark),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-        },
-    });
-};
-
-export const useRejectSaleInvoice = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: ({ id, remark }: { id: number; remark: string }) => saleInvoiceApi.reject(id, remark),
-        onSuccess: data => {
-            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-            // "rejected" invoices drop out of the invoiced-quantity aggregation.
-            invalidateSaleInvoiceInventory(queryClient, data);
         },
     });
 };

@@ -6,7 +6,9 @@ import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/maste
 import { projectsMasterKeys } from "@/hooks/api/useProjects";
 import type { PaginatedResult } from "@/types/api.types";
 import type {
+    CreateHoInBatchPayload,
     CreateHoItemPayload,
+    CreateHoOutBatchPayload,
     HoItemListParams,
     HoItemRow,
     HoWarehouse,
@@ -94,6 +96,48 @@ export const useDeleteHoItem = () => {
         onError: error => {
             toast.error(handleQueryError(error));
         },
+    });
+};
+
+export const useRecordHoIn = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useRecordHoOut = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useHoItemDropdownOptions = (enabled: boolean) => {
+    return useQuery<HoItemRow[]>({
+        queryKey: [...hoItemsKeys.all, "dropdown-options"],
+        queryFn: async () => {
+            const res = await hoItemsService.getAll({ page: 1, limit: 200 });
+            return res.data;
+        },
+        enabled,
+        staleTime: 60_000,
     });
 };
 

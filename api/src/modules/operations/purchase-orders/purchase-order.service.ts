@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DbInstance } from "@/db";
@@ -30,6 +30,9 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
+
+import { evaluateStage1Approval } from "./stage1-approval.policy";
 
 @Injectable()
 export class PurchaseOrderService {
@@ -52,14 +55,13 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
-                sellerEmail: purchaseOrders.sellerEmail,
-                sellerAddress: purchaseOrders.sellerAddress,
                 sellerGstNo: purchaseOrders.sellerGstNo,
-                sellerPanNo: purchaseOrders.sellerPanNo,
-                sellerMsmeNo: purchaseOrders.sellerMsmeNo,
-                sellerCinNo: purchaseOrders.sellerCinNo,
+                vendorContactPersonName: purchaseOrders.vendorContactPersonName,
+                vendorContactPersonPhone: purchaseOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: purchaseOrders.vendorContactPersonEmail,
                 shipToName: purchaseOrders.shipToName,
                 shippingAddress: purchaseOrders.shippingAddress,
                 shipToGst: purchaseOrders.shipToGst,
@@ -93,6 +95,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(eq(purchaseOrders.projectId, projectId));
 
         return { purchaseOrders: purchaseOrdersData };
@@ -105,7 +108,8 @@ export class PurchaseOrderService {
                 poId: purchaseOrders.id,
                 poNumber: purchaseOrders.poNumber,
                 description: purchaseOrderProducts.description,
-                hsnSac: purchaseOrderProducts.hsnSac,
+                itemCode: sql<string | null>`COALESCE(${inventoryItems.itemCode}, ${purchaseOrderProducts.itemCode})`,
+                hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${purchaseOrderProducts.hsnSac})`,
                 unit: purchaseOrderProducts.unit,
                 qty: purchaseOrderProducts.qty,
                 rate: purchaseOrderProducts.rate,
@@ -115,7 +119,7 @@ export class PurchaseOrderService {
                         SELECT SUM(sii.quantity::numeric) FROM sale_invoice_items sii
                         JOIN sale_invoices si ON si.id = sii.sale_invoice_id
                         WHERE sii.purchase_order_product_id = ${purchaseOrderProducts.id}
-                          AND si.status IN ('oe_request', 'draft', 'changes_requested', 'approved', 'invoiced', 'payment_received', 'completed')
+                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
                     ), 0)
                     -
                     COALESCE((
@@ -127,6 +131,13 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrderProducts)
             .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+            .leftJoin(
+                inventoryItems,
+                or(
+                    eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                    and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                )
+            )
             .where(and(eq(purchaseOrders.projectId, projectId), eq(purchaseOrders.poApproved, true)))
             .orderBy(desc(purchaseOrders.createdAt), purchaseOrderProducts.id);
 
@@ -182,14 +193,13 @@ export class PurchaseOrderService {
                 id: purchaseOrders.id,
                 projectId: purchaseOrders.projectId,
                 projectName: purchaseOrders.projectName,
+                projectCode: projects.projectCode,
                 poNumber: purchaseOrders.poNumber,
                 sellerName: purchaseOrders.sellerName,
-                sellerEmail: purchaseOrders.sellerEmail,
-                sellerAddress: purchaseOrders.sellerAddress,
                 sellerGstNo: purchaseOrders.sellerGstNo,
-                sellerPanNo: purchaseOrders.sellerPanNo,
-                sellerMsmeNo: purchaseOrders.sellerMsmeNo,
-                sellerCinNo: purchaseOrders.sellerCinNo,
+                vendorContactPersonName: purchaseOrders.vendorContactPersonName,
+                vendorContactPersonPhone: purchaseOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: purchaseOrders.vendorContactPersonEmail,
                 shipToName: purchaseOrders.shipToName,
                 shippingAddress: purchaseOrders.shippingAddress,
                 shipToGst: purchaseOrders.shipToGst,
@@ -223,6 +233,7 @@ export class PurchaseOrderService {
             })
             .from(purchaseOrders)
             .leftJoin(users, eq(users.id, purchaseOrders.poRaisedBy))
+            .leftJoin(projects, eq(projects.id, purchaseOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(purchaseOrders.createdAt));
 
@@ -345,15 +356,20 @@ export class PurchaseOrderService {
 
         const poNumber = await this.generatePONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
         this.logger.debug(`Work Order Basic Details: ${JSON.stringify(woBasic)}`);
-        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
+        this.logger.info(`Creating Purchase Order: ${poNumber} for project: ${body.projectName}, tenderId: ${tenderId}, team: ${woBasic?.team}`);
 
         const po = (
             await this.db
                 .insert(purchaseOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     poNumber,
                     poDate: body.poDate,
                     projectName: body.projectName,
@@ -424,7 +440,7 @@ export class PurchaseOrderService {
                     inventoryItemId,
                     itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
-                    hsnSac: hsnSacInput || meta?.hsnCode || null,
+                    hsnSac: meta?.hsnCode || hsnSacInput || null,
                     qty: product.qty,
                     unit: (product.unit || "").trim().toUpperCase() || "NOS",
                     rate: product.rate.toString(),
@@ -484,49 +500,7 @@ export class PurchaseOrderService {
     }
 
     private computePOHash(po: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            poDate: po.poDate,
-            poNumber: po.poNumber,
-            projectName: po.projectName,
-            sellerName: po.sellerName,
-            sellerAddress: po.sellerAddress,
-            sellerGstNo: po.sellerGstNo,
-            sellerPanNo: po.sellerPanNo,
-            sellerMsmeNo: po.sellerMsmeNo,
-            sellerCinNo: po.sellerCinNo,
-            shipToName: po.shipToName,
-            shippingAddress: po.shippingAddress,
-            shipToGst: po.shipToGst,
-            shipToPan: po.shipToPan,
-            contactPersonName: po.contactPersonName,
-            contactPersonPhone: po.contactPersonPhone,
-            contactPersonEmail: po.contactPersonEmail,
-            vendorContactPersonName: po.vendorContactPersonName,
-            vendorContactPersonPhone: po.vendorContactPersonPhone,
-            vendorContactPersonEmail: po.vendorContactPersonEmail,
-            quotationNo: po.quotationNo,
-            quotationDate: po.quotationDate,
-            termsAndConditions: po.termsAndConditions,
-            team: po.team,
-            certRecipient: po.certRecipient,
-            certRecipients: po.certRecipients,
-            remarks: po.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                unit: p.unit,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computePurchaseOrderContentHash(po, products, extraCharges);
     }
 
     private async generatePdfForPO(po: any, products: any[]): Promise<{ generated: boolean; version?: string }> {
@@ -550,6 +524,7 @@ export class PurchaseOrderService {
             const total = amount + gstAmount;
             return {
                 description: p.description || "",
+                item_code: (p.itemCode || "").trim(),
                 quantity: qty,
                 unit,
                 rate,
@@ -714,7 +689,7 @@ export class PurchaseOrderService {
         return updated ?? po;
     }
 
-    async getPurchaseOrder(id: number) {
+    async getPurchaseOrder(id: number, actor?: ValidatedUser) {
         this.logger.debug("PO details called");
         const po = (await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)))[0];
         if (!po) throw new NotFoundException("Purchase Order not found");
@@ -737,6 +712,11 @@ export class PurchaseOrderService {
             total: itemTotals.total + extraChargesTotals.total,
             totalGst: itemTotals.totalGst + extraChargesTotals.totalGst,
             totalWithGst: itemTotals.totalWithGst + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = poProducts.map(product => {
@@ -754,12 +734,14 @@ export class PurchaseOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = po.team != null ? Number(po.team) : null;
+        let raiserRoleId: number | null = null;
         if (po.poRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, po.poRaisedBy));
@@ -770,6 +752,10 @@ export class PurchaseOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -806,6 +792,21 @@ export class PurchaseOrderService {
         return {
             ...po,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: po.poRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,
@@ -1033,7 +1034,9 @@ export class PurchaseOrderService {
 
         const wasRejected = existingPO.poApproved === false;
         const isUnapproved = existingPO.poApproved !== true;
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1);
+        const [woBasic] = existingPO.tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, existingPO.tenderId)).limit(1)
+            : [];
         this.logger.info(`Updating Purchase Order: ${body.poNumber} for project: ${body.projectName}, tenderId: ${body.tenderId}, team: ${woBasic?.team}`);
 
         const updatedPO = (
@@ -1128,7 +1131,7 @@ export class PurchaseOrderService {
                     inventoryItemId,
                     itemCode: meta?.itemCode ?? (itemCodeInput || null),
                     description: product.description,
-                    hsnSac: hsnSacInput || meta?.hsnCode || null,
+                    hsnSac: meta?.hsnCode || hsnSacInput || null,
                     qty: product.qty,
                     rate: product.rate.toString(),
                     taxableAmount: taxableAmount.toString(),

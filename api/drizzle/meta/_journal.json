@@ -939,6 +939,62 @@
       "when": 1815000002000,
       "tag": "0207_item_master_four_table_refactor",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1816000000000,
+      "tag": "0208_sandbox_integration",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1816100000000,
+      "tag": "0209_sandbox_webhook_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1816200000000,
+      "tag": "0210_sale_invoice_pins",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1816300000000,
+      "tag": "0211_drop_sale_invoice_unused_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1816400000000,
+      "tag": "0212_sale_invoice_approval_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1816500000000,
+      "tag": "0213_sale_invoice_status_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1816600000000,
+      "tag": "0214_sale_invoice_vendor_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1816700000000,
+      "tag": "0215_sandbox_e_invoice_cancel_history",
+      "breakpoints": true
     }
   ]
 }

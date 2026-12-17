@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, XCircle, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { AnniversaryCelebration } from "@/modules/anniversary/AnniversaryCelebration";
 
 export default function DashboardLayout() {
     const { data } = useProfileContext();
@@ -120,7 +121,8 @@ export default function DashboardLayout() {
                     </header>
 
                 {/* MAIN CONTENT AREA — MUST BE flex-1 + min-h-0 */}
-                <div className="flex-1 min-h-0 h-full flex flex-col">
+                <div className="relative flex-1 min-h-0 h-full flex flex-col">
+                    <AnniversaryCelebration />
                     {/* OUTLET WRAPPER — ALSO FLEX-1 + min-h-0 */}
                     <div className="flex-1 h-full min-h-0 overflow-auto p-4">
                         <Outlet />

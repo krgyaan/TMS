@@ -17,8 +17,8 @@ import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { ProcurementCreationBlocked } from "@/modules/operations/project-dashboard/components/ProcurementCreationBlocked";
 import {
+    getOptionalTenderId,
     getProcurementCreationBlock,
-    resolveVerifiedTenderId,
 } from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
 import { useCreatePoParty } from "@/hooks/api/usePurchaseOrders";
 import { useSellerSelectOptions, useShipToSelectOptions } from "@/hooks/useSelectOptions";
@@ -112,8 +112,8 @@ export default function CreateVendorWorkOrderPage() {
         isLoading: isProjectLoading,
         error: overviewError,
         hasOverview: Boolean(overview?.project?.id),
-        tenderId: overview?.tender?.id,
     });
+    const linkedTenderId = getOptionalTenderId(overview?.tender?.id);
     const { hasWC, isLoading: isWCLoading } = useHasWCInsurance(projectId, overview?.project?.insuranceRequired ?? true);
     const createPartyMutation = useCreatePoParty();
 
@@ -241,15 +241,9 @@ export default function CreateVendorWorkOrderPage() {
     };
 
     const handleSubmit = async (values: VendorWorkOrderFormValues) => {
-        const verifiedTenderId = resolveVerifiedTenderId(overview?.tender?.id);
-        if (verifiedTenderId === null) {
-            // Fail closed: never fabricate a tender association.
-            toast.error("Cannot create a vendor work order: the project's tender information is unavailable.");
-            return;
-        }
-
         try {
-            const vwoData = mapVwoFormToCreateDTO(values, verifiedTenderId, projectId, overview?.project?.projectName);
+            // Tenderless orders are supported; null is sent as-is (never a placeholder).
+            const vwoData = mapVwoFormToCreateDTO(values, linkedTenderId, projectId, overview?.project?.projectName);
             const result = await createVWOMutation.mutateAsync(vwoData);
             toast.success(`WO #${result.woNumber} has been created successfully.`);
             navigate(paths.operations.projectDashboard(projectId));

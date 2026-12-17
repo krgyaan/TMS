@@ -1,4 +1,5 @@
 import { projectDashboardApi } from "@/services/api/project-dashboard.api";
+import { useTeamFilter } from "@/hooks/useTeamFilter";
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectMasterListRow } from "@/modules/shared/master-project/helpers/projectMaster.types";
 import type { PaginatedResult } from "@/types/api.types";
@@ -9,9 +10,11 @@ import { projectsDashboardKeys } from "./projectDashboard.keys";
 export { projectsDashboardKeys };
 
 export const useProjectOverview = (id: number) => {
+    const { teamId } = useTeamFilter();
+
     return useQuery({
-        queryKey: projectsDashboardKeys.overview(id),
-        queryFn: () => projectDashboardApi.getOverview(id),
+        queryKey: projectsDashboardKeys.overview(id, teamId),
+        queryFn: () => projectDashboardApi.getOverview(id, teamId ?? undefined),
         enabled: !!id,
     });
 };

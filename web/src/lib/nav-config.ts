@@ -54,7 +54,7 @@ export const navMain: NavGroup[] = [
             { title: "Kick Off", url: paths.operations.woKickOffListPage, permission: "ops.kick-off" },
             { title: "Contract Agreement", url: paths.operations.contractAgreementListPage, permission: "ops.contract-agreement" },
             { title: "Project Dashboard", url: paths.operations.projectListPage, permission: "ops.dashboard" },
-            { title: "BI Requests", url: paths.operations.biRequests, permission: "ops.dashboard" },
+            { title: "BI Requests", url: paths.operations.biRequests, permission: "ops.bi-requests" },
             { title: "Project RFQs", url: paths.operations.projectRfqs, permission: "ops.rfqs" },
             { title: "Purchase Orders", url: paths.operations.purchaseOrders, permission: "ops.purchase-orders" },
             { title: "Vendor Work Orders", url: paths.operations.vendorWorkOrders, permission: "ops.vendor-work-orders" },

@@ -1,11 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
-import type { CreateHoItemDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
+import type { CreateHoInBatchDto, CreateHoItemDto, CreateHoOutBatchDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
 
 export interface HoItemRow {
     id: number;
@@ -361,6 +361,169 @@ export class HoItemsService {
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
+    }
+
+    async recordInBatch(dto: CreateHoInBatchDto, userId: number | null = null): Promise<{ count: number; hoItemIds: number[] }> {
+        const directHoIds = [...new Set(dto.items.map(item => item.hoItemId).filter((id): id is number => Boolean(id)))];
+        const invIds = [...new Set(dto.items.map(item => item.inventoryItemId).filter((id): id is number => Boolean(id)))];
+
+        const touchedHoIds: number[] = [];
+
+        await this.db.transaction(async tx => {
+            const existingHoSet = new Set<number>();
+            if (directHoIds.length > 0) {
+                const existingRows = await tx.select({ id: hoItem.id }).from(hoItem).where(inArray(hoItem.id, directHoIds));
+                for (const row of existingRows) {
+                    existingHoSet.add(Number(row.id));
+                }
+                const missingId = directHoIds.find(id => !existingHoSet.has(id));
+                if (missingId !== undefined) {
+                    throw new NotFoundException(`Item entry with ID ${missingId} not found`);
+                }
+            }
+
+            const hoByInventoryId = new Map<number, number>();
+            if (invIds.length > 0) {
+                const invRows = await tx
+                    .select({ id: inventoryItems.id, itemName: inventoryItems.itemName })
+                    .from(inventoryItems)
+                    .where(and(inArray(inventoryItems.id, invIds), isNull(inventoryItems.deletedAt)));
+
+                const invMap = new Map(invRows.map(row => [Number(row.id), row]));
+                const missingInv = invIds.find(id => !invMap.has(id));
+                if (missingInv !== undefined) {
+                    throw new BadRequestException(`Item Master entry with ID ${missingInv} does not exist`);
+                }
+
+                const existingHoForInv = await tx
+                    .select({ id: hoItem.id, itemCode: hoItem.itemCode })
+                    .from(hoItem)
+                    .where(and(inArray(hoItem.itemCode, invIds), eq(hoItem.warehouse, "HO")));
+
+                for (const row of existingHoForInv) {
+                    hoByInventoryId.set(Number(row.itemCode), Number(row.id));
+                }
+
+                const missingHoInvIds = invIds.filter(id => !hoByInventoryId.has(id));
+                if (missingHoInvIds.length > 0) {
+                    const amountByInvId = new Map<number, number>();
+                    for (const item of dto.items) {
+                        if (item.inventoryItemId && !amountByInvId.has(item.inventoryItemId)) {
+                            amountByInvId.set(item.inventoryItemId, item.amount);
+                        }
+                    }
+
+                    const insertedHoRows = await tx
+                        .insert(hoItem)
+                        .values(
+                            missingHoInvIds.map(invId => ({
+                                itemCode: invId,
+                                itemDescription: invMap.get(invId)!.itemName,
+                                warehouse: "HO" as const,
+                                projectId: null,
+                                price: (amountByInvId.get(invId) ?? 0).toFixed(2),
+                                createdBy: userId,
+                                updatedBy: userId,
+                            }))
+                        )
+                        .returning({ id: hoItem.id, itemCode: hoItem.itemCode });
+
+                    for (const row of insertedHoRows) {
+                        hoByInventoryId.set(Number(row.itemCode), Number(row.id));
+                    }
+                }
+            }
+
+            const ledgerValues = dto.items.map(item => {
+                const resolvedHoItemId = item.hoItemId ?? hoByInventoryId.get(item.inventoryItemId!)!;
+                touchedHoIds.push(resolvedHoItemId);
+                return {
+                    hoItemId: resolvedHoItemId,
+                    movementType: "IN" as const,
+                    qty: item.qty.toFixed(2),
+                    price: item.amount.toFixed(2),
+                    make: item.make?.trim() || null,
+                    model: item.model?.trim() || null,
+                    proof: item.proof?.trim() || null,
+                    createdBy: userId,
+                };
+            });
+
+            await tx.insert(hoInOut).values(ledgerValues);
+
+            const uniqueTouched = [...new Set(touchedHoIds)];
+            if (uniqueTouched.length > 0) {
+                await tx
+                    .update(hoItem)
+                    .set({
+                        updatedBy: userId,
+                        updatedAt: new Date(),
+                    })
+                    .where(inArray(hoItem.id, uniqueTouched));
+            }
+        });
+
+        return { count: dto.items.length, hoItemIds: [...new Set(touchedHoIds)] };
+    }
+
+    async recordOutBatch(dto: CreateHoOutBatchDto, userId: number | null = null): Promise<{ count: number; hoItemIds: number[] }> {
+        const uniqueIds = [...new Set(dto.items.map(item => item.hoItemId))];
+
+        await this.db.transaction(async tx => {
+            const existingRows = await tx
+                .select({
+                    id: hoItem.id,
+                    itemDescription: hoItem.itemDescription,
+                    price: hoItem.price,
+                    qty: this.qtySubquery,
+                })
+                .from(hoItem)
+                .where(inArray(hoItem.id, uniqueIds));
+
+            const rowMap = new Map(existingRows.map(row => [Number(row.id), row]));
+            const missingId = uniqueIds.find(id => !rowMap.has(id));
+            if (missingId !== undefined) {
+                throw new NotFoundException(`Item entry with ID ${missingId} not found`);
+            }
+
+            const requestedTotals = new Map<number, number>();
+            for (const item of dto.items) {
+                requestedTotals.set(item.hoItemId, (requestedTotals.get(item.hoItemId) ?? 0) + item.qty);
+            }
+
+            for (const [hoItemId, totalOut] of requestedTotals.entries()) {
+                const row = rowMap.get(hoItemId)!;
+                const available = Number(row.qty);
+                if (totalOut > available) {
+                    throw new BadRequestException(`Insufficient stock for "${row.itemDescription}" (available: ${available}, requested: ${totalOut})`);
+                }
+            }
+
+            await tx.insert(hoInOut).values(
+                dto.items.map(item => {
+                    const row = rowMap.get(item.hoItemId)!;
+                    const price = item.amount !== undefined ? item.amount : Number(row.price);
+                    return {
+                        hoItemId: item.hoItemId,
+                        movementType: "OUT" as const,
+                        qty: item.qty.toFixed(2),
+                        price: price.toFixed(2),
+                        remark: item.remark?.trim() || null,
+                        createdBy: userId,
+                    };
+                })
+            );
+
+            await tx
+                .update(hoItem)
+                .set({
+                    updatedBy: userId,
+                    updatedAt: new Date(),
+                })
+                .where(inArray(hoItem.id, uniqueIds));
+        });
+
+        return { count: dto.items.length, hoItemIds: uniqueIds };
     }
 
     async remove(id: number): Promise<void> {

@@ -45,12 +45,20 @@ describe("ProjectDashboardController authenticated user propagation", () => {
         expect(service.getImprests).toHaveBeenCalledWith(1, user);
     });
 
-    it("keeps the overview call signature unchanged", async () => {
+    it("forwards the overview team context", async () => {
+        const { controller, service } = createController();
+
+        await controller.getOverview(1, user, "5");
+
+        expect(service.getOverview).toHaveBeenCalledWith(1, user, 5);
+    });
+
+    it("omits the overview team context when it is not supplied", async () => {
         const { controller, service } = createController();
 
         await controller.getOverview(1, user);
 
-        expect(service.getOverview).toHaveBeenCalledWith(1, user);
+        expect(service.getOverview).toHaveBeenCalledWith(1, user, undefined);
     });
 
     it("passes optional list filters through unchanged", async () => {

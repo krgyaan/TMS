@@ -35,6 +35,7 @@ export const KNOWN_CONTEXTS = [
     // shared
     'pqr-po', 'pqr-sap-gem-po', 'pqr-completion', 'pqr-performance-certificate',
     'finance-document',
+    'ho-in-out-proof',
     // accounts
     'bankLoanSchedule', 'sanctionLetter', 'tdsDocument', 'bankNoc',
     'follow-ups', 'delegation-attachment', 'delegation-proof',

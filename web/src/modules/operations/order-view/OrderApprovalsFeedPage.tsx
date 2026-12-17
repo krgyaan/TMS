@@ -17,13 +17,17 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAllPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
 import { useAllVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
+import { useAllSaleInvoices } from "@/hooks/api/useSaleInvoices";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
+import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 
-type OrderTab = "po" | "wo";
+type OrderTab = "po" | "wo" | "si";
+
+const FINALIZED_SALE_INVOICE_STATUSES = new Set(["e_invoiced", "payment_received", "completed", "credit_note"]);
 type StatusFilter = "all" | "pending_tl" | "edit_requested" | "pending_accounts" | "approved" | "rejected";
 
-function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
+function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null, invoiceStatus?: string) {
     if (finalApproved === true) {
         return <Badge variant="default" className="gap-1"><CheckCircle2 className="h-3 w-3" /> Approved</Badge>;
     }
@@ -35,7 +39,7 @@ function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
             </Badge>
         );
     }
-    if (tlStatus === 3) {
+    if (invoiceStatus === "changes_requested" || tlStatus === 3) {
         return (
             <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
                 <Edit3 className="h-3 w-3" />
@@ -43,7 +47,15 @@ function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null) {
             </Badge>
         );
     }
-    if (tlStatus === 1) {
+    if (invoiceStatus === "draft") {
+        return (
+            <Badge variant="secondary" className="gap-1">
+                <Clock className="h-3 w-3" />
+                Pending E-Invoice
+            </Badge>
+        );
+    }
+    if (invoiceStatus === "accounts_pending" || tlStatus === 1) {
         return (
             <Badge variant="secondary" className="gap-1">
                 <Clock className="h-3 w-3" />
@@ -67,9 +79,11 @@ const OrderApprovalsFeedPage: React.FC = () => {
 
     const poQuery = useAllPurchaseOrders(undefined, "operations");
     const vwoQuery = useAllVendorWorkOrders(undefined, "operations");
+    const siQuery = useAllSaleInvoices();
 
     const poRows = useMemo(() => poQuery.data?.purchaseOrders ?? [], [poQuery.data]);
     const vwoRows = useMemo(() => (Array.isArray(vwoQuery.data) ? vwoQuery.data : []), [vwoQuery.data]);
+    const siRows = useMemo(() => siQuery.data?.saleInvoices ?? [], [siQuery.data]);
 
     const normalizedItems = useMemo(() => {
         const raw =
@@ -86,25 +100,42 @@ const OrderApprovalsFeedPage: React.FC = () => {
                       tlStatus: Number(po.tlStatus ?? 0),
                       tlComment: po.tlComment ?? null,
                       approved: po.poApproved,
+                      invoiceStatus: undefined as string | undefined,
                   }))
-                : vwoRows.map((wo: any) => ({
-                      id: wo.id,
-                      type: "wo" as const,
-                      number: wo.woNumber || `WO #${wo.id}`,
-                      projectName: wo.projectName || "—",
-                      sellerName: wo.sellerName || "—",
-                      grandTotal: Number(wo.grandTotal || 0),
-                      date: wo.woDate,
-                      raisedBy: wo.woRaisedBy || "—",
-                      tlStatus: Number(wo.tlStatus ?? 0),
-                      tlComment: wo.tlComment ?? null,
-                      approved: wo.woApproved,
-                  }));
+                : activeTab === "wo"
+                  ? vwoRows.map((wo: any) => ({
+                        id: wo.id,
+                        type: "wo" as const,
+                        number: wo.woNumber || `WO #${wo.id}`,
+                        projectName: wo.projectName || "—",
+                        sellerName: wo.sellerName || "—",
+                        grandTotal: Number(wo.grandTotal || 0),
+                        date: wo.woDate,
+                        raisedBy: wo.woRaisedBy || "—",
+                        tlStatus: Number(wo.tlStatus ?? 0),
+                        tlComment: wo.tlComment ?? null,
+                        approved: wo.woApproved,
+                        invoiceStatus: undefined as string | undefined,
+                    }))
+                  : siRows.map((si: SaleInvoiceListRow) => ({
+                        id: si.id,
+                        type: "si" as const,
+                        number: si.invoiceNumber || `SI #${si.id}`,
+                        projectName: si.projectName || "—",
+                        sellerName: si.billingCustomerName || "—",
+                        grandTotal: Number(si.grandTotal || 0),
+                        date: si.invoiceDate,
+                        raisedBy: si.raisedByName || "—",
+                        tlStatus: Number(si.tlStatus ?? 0),
+                        tlComment: si.tlComment ?? null,
+                        approved: FINALIZED_SALE_INVOICE_STATUSES.has(si.status) ? true : si.status === "rejected" ? false : null,
+                        invoiceStatus: si.status as string,
+                    }));
 
         return raw.filter(item => {
             if (statusFilter === "pending_tl" && !(item.approved == null && item.tlStatus === 0)) return false;
             if (statusFilter === "edit_requested" && item.tlStatus !== 3) return false;
-            if (statusFilter === "pending_accounts" && !(item.approved == null && item.tlStatus === 1)) return false;
+            if (statusFilter === "pending_accounts" && !(item.approved == null && item.invoiceStatus !== "draft" && item.tlStatus === 1)) return false;
             if (statusFilter === "approved" && item.approved !== true) return false;
             if (statusFilter === "rejected" && item.approved !== false && item.tlStatus !== 2) return false;
 
@@ -115,9 +146,9 @@ const OrderApprovalsFeedPage: React.FC = () => {
             }
             return true;
         });
-    }, [activeTab, poRows, vwoRows, statusFilter, searchQuery]);
+    }, [activeTab, poRows, vwoRows, siRows, statusFilter, searchQuery]);
 
-    const isLoading = activeTab === "po" ? poQuery.isLoading : vwoQuery.isLoading;
+    const isLoading = activeTab === "po" ? poQuery.isLoading : activeTab === "wo" ? vwoQuery.isLoading : siQuery.isLoading;
 
     return (
         <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
@@ -127,15 +158,15 @@ const OrderApprovalsFeedPage: React.FC = () => {
                         <div>
                             <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                                 <ShieldCheck className="h-5 w-5 text-primary" />
-                                PO & WO PDF Approvals
+                                PO, WO & Sale Invoice Approvals
                             </CardTitle>
                             <CardDescription className="text-xs sm:text-sm">
-                                Tap any Purchase Order or Work Order to open its PDF preview and submit Approve, Reject, or Edit comments.
+                                Tap any Purchase Order, Work Order or Sale Invoice to open its PDF preview and submit Approve, Reject, or Edit comments.
                             </CardDescription>
                         </div>
 
-                        {/* PO vs WO Switcher */}
-                        <div className="grid grid-cols-2 gap-2 sm:w-72">
+                        {/* PO vs WO vs SI Switcher */}
+                        <div className="grid grid-cols-3 gap-2 sm:w-[440px]">
                             <Button
                                 type="button"
                                 size="sm"
@@ -144,7 +175,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                                 className="gap-1.5"
                             >
                                 <FileText className="h-4 w-4" />
-                                Purchase Orders ({poRows.length})
+                                POs ({poRows.length})
                             </Button>
                             <Button
                                 type="button"
@@ -154,7 +185,17 @@ const OrderApprovalsFeedPage: React.FC = () => {
                                 className="gap-1.5"
                             >
                                 <Briefcase className="h-4 w-4" />
-                                Work Orders ({vwoRows.length})
+                                WOs ({vwoRows.length})
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={activeTab === "si" ? "default" : "outline"}
+                                onClick={() => setActiveTab("si")}
+                                className="gap-1.5"
+                            >
+                                <FileText className="h-4 w-4" />
+                                SIs ({siRows.length})
                             </Button>
                         </div>
                     </div>
@@ -166,7 +207,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
                         <div className="relative flex-1">
                             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder={`Search ${activeTab === "po" ? "PO" : "WO"} number, vendor, project, or creator...`}
+                                placeholder={`Search ${activeTab === "po" ? "PO" : activeTab === "wo" ? "WO" : "SI"} number, vendor/customer, project, or creator...`}
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 className="pl-9 text-sm"
@@ -209,7 +250,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
             ) : normalizedItems.length === 0 ? (
                 <Card>
                     <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                        No {activeTab === "po" ? "Purchase Orders" : "Work Orders"} match the current filter.
+                        No {activeTab === "po" ? "Purchase Orders" : activeTab === "wo" ? "Work Orders" : "Sale Invoices"} match the current filter.
                     </CardContent>
                 </Card>
             ) : (
@@ -226,10 +267,10 @@ const OrderApprovalsFeedPage: React.FC = () => {
                                         <span className="font-mono text-sm font-semibold text-foreground sm:text-base">
                                             {item.number}
                                         </span>
-                                        {getTlBadge(item.tlStatus, item.approved)}
+                                        {getTlBadge(item.tlStatus, item.approved, item.invoiceStatus)}
                                     </div>
                                     <p className="text-xs text-muted-foreground sm:text-sm">
-                                        Vendor: <strong className="text-foreground">{item.sellerName}</strong>
+                                        {item.type === "si" ? "Customer" : "Vendor"}: <strong className="text-foreground">{item.sellerName}</strong>
                                         {" · "}
                                         Project: <strong className="text-foreground">{item.projectName}</strong>
                                     </p>
