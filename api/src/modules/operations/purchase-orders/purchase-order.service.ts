@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,6 +14,7 @@ import { users } from "@/db/schemas";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { paymentRequests, purchaseInvoices } from "@/db/schemas/operations";
+import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
 import { vendorOrganizations } from "@/db/schemas/vendors/vendor-organizations.schema";
 import { vendors } from "@/db/schemas/vendors/vendors.schema";
@@ -84,9 +85,9 @@ export class PurchaseOrderService {
                 extraChargesTaxable: sql<number>`COALESCE((SELECT SUM(taxable_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 extraChargesGst: sql<number>`COALESCE((SELECT SUM(gst_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 extraChargesTotal: sql<number>`COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
-                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0)`,
+                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 totalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
-                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0)`,
+                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 totalPiAmount: sql<number>`COALESCE((SELECT SUM(value_pre_gst::numeric + gst_amount::numeric) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 totalPiCount: sql<number>`COALESCE((SELECT COUNT(*) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 poApproved: purchaseOrders.poApproved,
@@ -167,7 +168,7 @@ export class PurchaseOrderService {
         }
 
         const effectiveAmount = sql`COALESCE(${purchaseOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0))`;
-        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done')`;
+        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id})`;
 
         if (status === "pending") {
@@ -225,9 +226,9 @@ export class PurchaseOrderService {
                 extraChargesTaxable: sql<number>`COALESCE((SELECT SUM(taxable_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 extraChargesGst: sql<number>`COALESCE((SELECT SUM(gst_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 extraChargesTotal: sql<number>`COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
-                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0)`,
+                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 totalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
-                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0)`,
+                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 totalPiAmount: sql<number>`COALESCE((SELECT SUM(value_pre_gst::numeric + gst_amount::numeric) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
                 totalPiCount: sql<number>`COALESCE((SELECT COUNT(*) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id}), 0)`,
             })
@@ -252,7 +253,7 @@ export class PurchaseOrderService {
         };
 
         const effectiveAmount = sql`COALESCE(${purchaseOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0))`;
-        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done')`;
+        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id})`;
 
         const [pending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
@@ -1314,6 +1315,36 @@ export class PurchaseOrderService {
             .where(and(eq(paymentRequests.purchaseOrderId, id), ne(paymentRequests.status, "payment_done")))
             .orderBy(desc(paymentRequests.createdAt));
 
+        const pendingCheques = await this.db
+            .select({
+                id: paymentInstruments.id,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.purchaseOrderId, id),
+                    eq(paymentInstruments.status, "PENDING"),
+                ),
+            )
+            .orderBy(desc(paymentInstruments.createdAt));
+
+        const remainingPayments = [
+            ...paymentRequestsData,
+            ...pendingCheques.map(cheque => ({
+                id: cheque.id,
+                requestNo: `CHQ-${cheque.id}`,
+                amount: cheque.amount,
+                status: cheque.status,
+                paymentAgainst: cheque.paymentAgainst,
+            })),
+        ];
+
         const purchaseInvoicesData = await this.db
             .select({
                 id: purchaseInvoices.id,
@@ -1356,6 +1387,21 @@ export class PurchaseOrderService {
             .from(paymentRequests)
             .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "payment_done")));
 
+        const [chequePaymentTotals] = await this.db
+            .select({
+                gross: sql<string>`COALESCE(SUM(${paymentInstruments.amount}::numeric), 0)`,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.purchaseOrderId, id),
+                    notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                ),
+            );
+
         const [invoiceTotals] = await this.db
             .select({
                 invoiced: sql<string>`COALESCE(SUM(${purchaseInvoices.valuePreGst}::numeric + ${purchaseInvoices.gstAmount}::numeric), 0)`,
@@ -1368,7 +1414,7 @@ export class PurchaseOrderService {
         const grandTotal = round2(
             Number(productTotals.total) > 0 ? Number(productTotals.total) + Number(chargesTotals.total) : Number(po.amountAfterTds ?? 0) + Number(po.tdsAmount ?? 0)
         );
-        const totalPaymentDone = round2(paymentTotals.gross);
+        const totalPaymentDone = round2(Number(paymentTotals.gross) + Number(chequePaymentTotals.gross));
         const totalTdsDeducted = round2(paymentTotals.tds);
         const totalPaidAfterTds = round2(totalPaymentDone - totalTdsDeducted);
         const totalPiAmount = round2(invoiceTotals.invoiced);
@@ -1378,7 +1424,7 @@ export class PurchaseOrderService {
 
         // Symmetric settlement: invoices must cover the PO value AND payments must
         // match the invoices, each within CLOSURE_TOLERANCE (over- and under-side).
-        const canClose = paymentRequestsData.length === 0 && Math.abs(remainingToPay) < CLOSURE_TOLERANCE && Math.abs(remainingInvoice) < CLOSURE_TOLERANCE;
+        const canClose = remainingPayments.length === 0 && Math.abs(remainingToPay) < CLOSURE_TOLERANCE && Math.abs(remainingInvoice) < CLOSURE_TOLERANCE;
 
         return {
             canClose,
@@ -1390,7 +1436,7 @@ export class PurchaseOrderService {
             totalPiAmount,
             remainingToPay,
             remainingInvoice,
-            remainingPayments: paymentRequestsData,
+            remainingPayments,
             remainingInvoices: purchaseInvoicesData,
             advancePaid,
         };
@@ -1443,7 +1489,32 @@ export class PurchaseOrderService {
             .where(eq(purchaseInvoices.purchaseOrderId, id))
             .orderBy(desc(purchaseInvoices.createdAt));
 
-        const totalPaymentDone = round2(paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.amount || 0), 0));
+        const paidCheques = await this.db
+            .select({
+                id: paymentInstruments.id,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                partyName: paymentInstruments.favouring,
+                utrNumber: paymentInstruments.utr,
+                createdAt: paymentInstruments.createdAt,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.purchaseOrderId, id),
+                    notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                ),
+            )
+            .orderBy(desc(paymentInstruments.createdAt));
+
+        const totalPaymentDone = round2(
+            paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.amount || 0), 0) +
+            paidCheques.reduce((sum, cheque) => sum + Number(cheque.amount || 0), 0)
+        );
 
         const totalTdsDeducted = round2(paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.actualTdsDeducted || 0), 0));
 
@@ -1476,7 +1547,21 @@ export class PurchaseOrderService {
             closedBy: po.closedBy,
             closedByName,
             closureNote: po.closureNote,
-            paymentRequests: paymentRequestsData,
+            paymentRequests: [
+                ...paymentRequestsData,
+                ...paidCheques.map(cheque => ({
+                    id: cheque.id,
+                    requestNo: `CHQ-${cheque.id}`,
+                    partyName: cheque.partyName,
+                    amount: cheque.amount,
+                    status: "payment_done",
+                    paymentMode: "CHEQUE",
+                    paymentAgainst: cheque.paymentAgainst,
+                    utrNumber: cheque.utrNumber,
+                    actualTdsDeducted: "0",
+                    createdAt: cheque.createdAt,
+                })),
+            ],
             purchaseInvoices: purchaseInvoicesData,
         };
     }
