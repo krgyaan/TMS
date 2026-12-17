@@ -29,12 +29,16 @@ const acExamples: [string, Record<string, string>, string][] = [
     ["AC Stand", { type: "Powder Coated", mounting: "Ceiling suspended", size: "36" }, "ACStand/PC/CS/36"],
     ["AC Stand", { type: "Mild Steel", mounting: "Long Wall", size: "36" }, "ACStand/MS/LW/36"],
     ["Rubber Pad", { thickness: "3", size: "4" }, "RubberPad/3/4"],
+    ["Refrigerant Gas", { type: "R410" }, "RGas/R410"],
+    ["Refrigerant Gas", { type: "R22" }, "RGas/R22"],
+    ["Refrigerant Gas Cylinder", { size: "Small" }, "RGasCylinder/Small"],
+    ["Refrigerant Gas Cylinder", { size: "Big" }, "RGasCylinder/Big"],
 ];
 
 describe("AC item catalog", () => {
-    it("contains the 18 specified configurations and keeps DC definitions separate", () => {
+    it("contains the 20 specified configurations and keeps DC definitions separate", () => {
         const acItems = AC_ITEM_CATALOG[0].items.filter(item => !item.pending && item.name !== "Stand Insulator");
-        expect(acItems.length + 1).toBe(18); // Copper Pipe and Copper fittings are separate configurations.
+        expect(acItems.length + 1).toBe(20); // Copper Pipe and Copper fittings are separate configurations.
         expect(DC_ITEM_CATALOG.flatMap(group => group.items).some(item => item.name === "Ni-Cd Battery")).toBe(true);
     });
 
@@ -132,5 +136,19 @@ describe("AC item catalog", () => {
         expect(getAllowedUnits(category, "Canvas")).toEqual(["RMtr."]);
         expect(getAllowedConversionPairs(category, "Canvas")).toEqual([]);
         expect(getAllowedUnits(category, "AC Stand")).toEqual(["Nos.", "Kgs."]);
+
+        expect(validateCatalogItemValues(category, "Copper", "Reducer", { type: "Reducer", diameter: "12", thickness: "1" })).toMatch(/invalid option/);
+        expect(validateCatalogItemValues(category, "PVC Pipe", "Reducer", { type: "Reducer", diameter: "20", thickness: "40", strength: "Hard" })).toMatch(/invalid option/);
+
+        expect(getDefaultHsn(category, "Refrigerant Gas")).toBe("38276300");
+        expect(getAllowedUnits(category, "Refrigerant Gas")).toEqual(["Kgs."]);
+        expect(getAllowedConversionPairs(category, "Refrigerant Gas")).toEqual([]);
+        expect(getDefaultHsn(category, "Refrigerant Gas Cylinder")).toBe("73110020");
+        expect(getAllowedUnits(category, "Refrigerant Gas Cylinder")).toEqual(["Nos."]);
+        expect(getAllowedConversionPairs(category, "Refrigerant Gas Cylinder")).toEqual([]);
+
+        expect(generateTemplatedItemCode("Hardware & Fasteners", "Washer", { type: "Plain", material: "SS", mRating: "M6" })).toBe("Washer/P/SS/M6");
+        expect(generateTemplatedItemCode("Hardware & Fasteners", "Bolt", { material: "GI", mRating: "M8", length: "50" })).toBe("Bolt/GI/M8/50");
+        expect(generateTemplatedItemCode("Hardware & Fasteners", "Nut", { material: "SS", mRating: "M12" })).toBe("Nut/SS/M12");
     });
 });
