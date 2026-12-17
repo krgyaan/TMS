@@ -1,15 +1,15 @@
 import { z } from "zod";
 // @ts-expect-error Node's test loader needs the explicit TypeScript extension.
-import { ITEM_CATALOG, findCatalogItem, fieldIsVisible, getAllowedUnits, UNIT_OPTIONS, type CatalogCategory } from "./inventoryItem.catalog.ts";
+import { findCatalogItem, fieldIsVisible, getAllowedUnits, type CatalogCategory } from "./inventoryItem.catalog.ts";
 
-export const buildInventoryItemFormSchema = (catalog: CatalogCategory[] = ITEM_CATALOG) => z.object({
+export const buildInventoryItemFormSchema = (catalog: CatalogCategory[] = []) => z.object({
     category: z.string().min(1, "Category is required"),
     legacyCodeEdit: z.boolean().default(false),
     itemName: z.string().min(1, "Item name is required"),
     itemType: z.string().max(80).optional(),
     specifications: z.record(z.string(), z.string().max(200)),
     description: z.string().max(500).optional(),
-    unit: z.enum(UNIT_OPTIONS, { message: "Unit is required" }),
+    unit: z.string().min(1, "Unit is required"),
     storedUnit: z.string(),
     conversionEnabled: z.boolean().default(false),
     conversionUnit: z.string(),

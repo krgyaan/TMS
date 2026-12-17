@@ -11,7 +11,7 @@ import { useCreateInventoryItem, useItemCatalog, useItemCodePreview, useItemConv
 import { handleQueryError } from "@/lib/react-query";
 import { paths } from "@/app/routes/paths";
 import type { InventoryItem, InventoryItemPayload } from "@/types/inventory-item.types";
-import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getConfiguredHsnCodes, getDefaultHsn, getDefaultUnit, getItemMainCategory } from "../helpers/inventoryItem.catalog";
+import { fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getConfiguredHsnCodes, getDefaultHsn, getDefaultUnit, getItemMainCategory } from "../helpers/inventoryItem.catalog";
 import { type Unit } from "../helpers/inventoryItem.config";
 import { buildInventoryItemFormSchema, type InventoryItemFormValues } from "../helpers/inventoryItem.schema";
 
@@ -30,7 +30,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const itemId = item?.id ?? 0;
     const navigate = useNavigate();
     const catalogQuery = useItemCatalog("master");
-    const catalog = catalogQuery.data?.categories ?? ITEM_CATALOG;
+    const catalog = catalogQuery.data?.categories ?? [];
     const formSchema = useMemo(() => buildInventoryItemFormSchema(catalog), [catalog]);
     const formSchemaRef = useRef(formSchema);
     formSchemaRef.current = formSchema;
