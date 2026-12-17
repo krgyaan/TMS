@@ -1,10 +1,7 @@
-import { sql } from "drizzle-orm";
-import { pgTable, bigint, varchar, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, bigint, bigserial, varchar, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
 
 export const employeeImprestVouchers = pgTable("employee_imprest_vouchers", {
-    id: bigint("id", { mode: "number" })
-        .primaryKey()
-        .default(sql`nextval('employee_imprest_vouchers_id_seq')`),
+    id: bigserial("id", { mode: "number" }).primaryKey(),
 
     voucherCode: varchar("voucher_code", { length: 200 }).notNull(),
     beneficiaryName: varchar("beneficiary_name", { length: 255 }).notNull(),

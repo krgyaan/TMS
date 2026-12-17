@@ -1,10 +1,7 @@
-import { pgTable, bigint, varchar, text, timestamp } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { pgTable, bigint, bigserial, varchar, text, timestamp } from "drizzle-orm/pg-core";
 
 export const vendorGsts = pgTable("vendor_gsts", {
-    id: bigint("id", { mode: "number" })
-        .primaryKey()
-        .default(sql`nextval('vendor_gsts_id_seq')`),
+    id: bigserial("id", { mode: "number" }).primaryKey(),
     orgId: bigint("org_id", { mode: "number" }).notNull(),
     gstState: varchar("gst_state", { length: 255 }),
     gstNo: varchar("gst_no", { length: 255 }),

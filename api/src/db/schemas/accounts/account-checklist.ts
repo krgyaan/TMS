@@ -1,10 +1,7 @@
-import { sql } from "drizzle-orm";
-import { pgTable, bigint, varchar, text, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, bigint, bigserial, varchar, text, integer, timestamp } from "drizzle-orm/pg-core";
 
 export const accountChecklist = pgTable("account_checklist", {
-    id: bigint("id", { mode: "number" })
-        .primaryKey()
-        .default(sql`nextval('account_checklist_id_seq')`),
+    id: bigserial("id", { mode: "number" }).primaryKey(),
 
     taskName: varchar("task_name", { length: 255 }).notNull(),
 
