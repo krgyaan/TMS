@@ -62,9 +62,9 @@ export const DC_ITEM_CATALOG: CatalogCategory[] = [
         { name: "Impact Socket Wrench", codeTemplate: "ImpactSocketWrench/{size}", defaultHsn: "82041100", defaultUnit: "Nos.", unitOptions: ["Nos."], conversionPairs: [], fields: [field("size", "Size of Socket (mm)", "number", { required: true, min: 0, max: 30 })] },
     ] },
     { name: "Hardware & Fasteners", items: [
-        { name: "Washer", codeTemplate: "Washer/{type}/{material}/{mRating}", defaultHsn: "73182200", fields: [field("type", "Type", "select", { required: true, listColumn: "type", options: [{ value: "Plain", codeToken: "P" }, { value: "Spring", codeToken: "S" }, { value: "Belleville", codeToken: "B" }] }), select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M10", "M20"])] },
-        { name: "Bolt", codeTemplate: "Bolt/{material}/{mRating}/{length}", defaultHsn: "73181500", fields: [select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M10", "M20"]), field("length", "Length (mm)", "number", { required: true, min: 0, minExclusive: true })] },
-        { name: "Nut", codeTemplate: "Nut/{material}/{mRating}", defaultHsn: "73181600", fields: [select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M10", "M20"])] },
+        { name: "Washer", codeTemplate: "Washer/{type}/{material}/{mRating}", defaultHsn: "73182200", fields: [field("type", "Type", "select", { required: true, listColumn: "type", options: [{ value: "Plain", codeToken: "P" }, { value: "Spring", codeToken: "S" }, { value: "Belleville", codeToken: "B" }] }), select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M6", "M8", "M10", "M12", "M20"])] },
+        { name: "Bolt", codeTemplate: "Bolt/{material}/{mRating}/{length}", defaultHsn: "73181500", fields: [select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M6", "M8", "M10", "M12", "M20"]), field("length", "Length (mm)", "number", { required: true, min: 0, minExclusive: true })] },
+        { name: "Nut", codeTemplate: "Nut/{material}/{mRating}", defaultHsn: "73181600", fields: [select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M6", "M8", "M10", "M12", "M20"])] },
     ] },
     { name: "Battery Chargers", items: [{ name: "Battery Charger", codeTemplate: "{chargerType}/{technology}/{regulationType}/{voltage}V/{current}A/{pulse}/{moduleType}", defaultHsn: "85044030", fields: [select("chargerType", "Charger Type", ["FCBC", "FC", "BC", "GC"], { listColumn: "type" }), select("technology", "Technology", ["SCR", "IGBT", "SMPS"]), select("regulationType", "Regulation Type", ["CC", "CV"]), select("voltage", "Voltage (V)", ["24", "30", "48", "96", "110", "220", "440"]), field("current", "Current (A)", "number", { required: true, min: 0, minExclusive: true }), field("pulse", "Pulse", "select", { required: true, showWhen: { field: "technology", value: "IGBT" }, options: options("6", "12") }), field("moduleType", "Module Type", "select", { required: true, showWhen: { field: "technology", value: "SMPS" }, options: [{ value: "Non-Modular", codeToken: "NM" }, { value: "Modular", codeToken: "M" }, { value: "Hot-Swappable", codeToken: "HS" }] })] }] },
     { name: "UPS", items: [{ name: "UPS", pending: true, defaultHsn: "85044090", fields: [field("topology", "Topology / Type", "select", { options: [
@@ -88,12 +88,13 @@ const fittingTypes: CatalogOption[] = [
     { value: "Pipe", codeToken: "Pipe" }, { value: "Elbow", codeToken: "Elbow" }, { value: "Socket", codeToken: "Socket" },
     { value: "Reducer", codeToken: "Reducer" }, { value: "U-Bend", codeToken: "U-Bend" }, { value: "Tee", codeToken: "Tee" },
 ];
+const fittingTypesWithoutReducer: CatalogOption[] = fittingTypes.filter(option => option.value !== "Reducer");
 const strengthOptions: CatalogOption[] = [{ value: "Hard", codeToken: "H" }, { value: "Soft", codeToken: "S" }];
-const acPipe = (name: string, prefix: string, thicknessLabel: string, unitOptionsByType: Record<string, readonly string[]>, defaultUnitByType: Record<string, string>, conversionPairsByType: Record<string, { from: string; to: string }[]>, hsnConfig: Pick<CatalogItem, "defaultHsn" | "defaultHsnByField"> = {}, strengthOnlyForPipe = false): CatalogItem => ({
+const acPipe = (name: string, prefix: string, thicknessLabel: string, unitOptionsByType: Record<string, readonly string[]>, defaultUnitByType: Record<string, string>, conversionPairsByType: Record<string, { from: string; to: string }[]>, hsnConfig: Pick<CatalogItem, "defaultHsn" | "defaultHsnByField"> = {}, strengthOnlyForPipe = false, typeOptions: CatalogOption[] = fittingTypes): CatalogItem => ({
     name, codeTemplate: `${prefix}/{type}/{strength}/{thickness}/{diameter}`,
     ...hsnConfig,
     fields: [
-        field("type", "Type", "select", { required: true, listColumn: "type", options: fittingTypes }),
+        field("type", "Type", "select", { required: true, listColumn: "type", options: typeOptions }),
         field("diameter", "Diameter (mm)", "number", { required: true, min: 0, minExclusive: true }),
         field("thickness", thicknessLabel, "number", { required: true, min: 0, minExclusive: true }),
         field("strength", "Strength", "select", { required: true, options: strengthOptions, ...(strengthOnlyForPipe ? { showWhen: { field: "type", value: "Pipe" } } : {}) }),
@@ -104,16 +105,19 @@ const acPipe = (name: string, prefix: string, thicknessLabel: string, unitOption
 
 export const AC_ITEM_CATALOG: CatalogCategory[] = [{ name: "AC Accessories", items: [
     acPipe("Copper", "CU", "Thickness (Gauge)",
-        { Pipe: ["Kgs.", "Kg", "Mtr", "Ft"], Elbow: ["Nos."], Socket: ["Nos."], Reducer: ["Nos."], "U-Bend": ["Nos."], Tee: ["Nos."] },
-        { Pipe: "Kgs.", Elbow: "Nos.", Socket: "Nos.", Reducer: "Nos.", "U-Bend": "Nos.", Tee: "Nos." },
-        { Pipe: [{ from: "Kgs.", to: "Mtr" }, { from: "Kgs.", to: "Ft" }, { from: "Kg", to: "Mtr" }, { from: "Kg", to: "Ft" }], Elbow: [], Socket: [], Reducer: [], "U-Bend": [], Tee: [] },
-        { defaultHsnByField: { type: { Pipe: "74111000", Elbow: "74121000", Socket: "74121000", Reducer: "74121000", "U-Bend": "74121000", Tee: "74121000" } } },
-        true),
+        { Pipe: ["Kgs.", "Kg", "Mtr", "Ft"], Elbow: ["Nos."], Socket: ["Nos."], "U-Bend": ["Nos."], Tee: ["Nos."] },
+        { Pipe: "Kgs.", Elbow: "Nos.", Socket: "Nos.", "U-Bend": "Nos.", Tee: "Nos." },
+        { Pipe: [{ from: "Kgs.", to: "Mtr" }, { from: "Kgs.", to: "Ft" }, { from: "Kg", to: "Mtr" }, { from: "Kg", to: "Ft" }], Elbow: [], Socket: [], "U-Bend": [], Tee: [] },
+        { defaultHsnByField: { type: { Pipe: "74111000", Elbow: "74121000", Socket: "74121000", "U-Bend": "74121000", Tee: "74121000" } } },
+        true,
+        fittingTypesWithoutReducer),
     acPipe("PVC Pipe", "PVC", "Thickness (kg/psi)",
-        { Pipe: ["Mtr", "Ft", "Length (3M)", "Length (6M)"], Elbow: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], Socket: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], Reducer: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], "U-Bend": ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], Tee: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"] },
-        { Pipe: "Mtr", Elbow: "Nos.", Socket: "Nos.", Reducer: "Nos.", "U-Bend": "Nos.", Tee: "Nos." },
-        Object.fromEntries(["Pipe", "Elbow", "Socket", "Reducer", "U-Bend", "Tee"].map(type => [type, [{ from: "Mtr", to: "Ft" }, { from: "Length (3M)", to: "Mtr" }, { from: "Length (6M)", to: "Mtr" }]])),
-        { defaultHsn: "39174000" }),
+        { Pipe: ["Mtr", "Ft", "Length (3M)", "Length (6M)"], Elbow: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], Socket: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], "U-Bend": ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"], Tee: ["Nos.", "Mtr", "Ft", "Length (3M)", "Length (6M)"] },
+        { Pipe: "Mtr", Elbow: "Nos.", Socket: "Nos.", "U-Bend": "Nos.", Tee: "Nos." },
+        Object.fromEntries(["Pipe", "Elbow", "Socket", "U-Bend", "Tee"].map(type => [type, [{ from: "Mtr", to: "Ft" }, { from: "Length (3M)", to: "Mtr" }, { from: "Length (6M)", to: "Mtr" }]])),
+        { defaultHsn: "39174000" },
+        false,
+        fittingTypesWithoutReducer),
     acPipe("UPVC Pipe", "UPVC", "Thickness (kg/psi)",
         { Pipe: ["Mtr", "Ft", "Length (3M)", "Length (6M)"], Elbow: ["Mtr", "Ft", "Nos.", "Length (3M)", "Length (6M)"], Socket: ["Mtr", "Ft", "Nos.", "Length (3M)", "Length (6M)"], Reducer: ["Mtr", "Ft", "Nos.", "Length (3M)", "Length (6M)"], "U-Bend": ["Mtr", "Ft", "Nos.", "Length (3M)", "Length (6M)"], Tee: ["Mtr", "Ft", "Nos.", "Length (3M)", "Length (6M)"] },
         { Pipe: "Mtr", Elbow: "Nos.", Socket: "Nos.", Reducer: "Nos.", "U-Bend": "Nos.", Tee: "Nos." },
@@ -141,6 +145,8 @@ export const AC_ITEM_CATALOG: CatalogCategory[] = [{ name: "AC Accessories", ite
     { name: "Tissue Paper", codeTemplate: "Tissue/{thickness}", defaultHsn: "48182000", unitOptions: ["Sq. Mtr."], fields: [field("thickness", "Thickness (Mil)", "number", { required: true, min: 0, minExclusive: true })], conversionPairs: [] },
     { name: "AC Stand", codeTemplate: "ACStand/{type}/{mounting}/{size}", defaultHsn: "73269099", unitOptions: ["Nos.", "Kgs."], defaultUnit: "Nos.", fields: [field("type", "Type", "select", { required: true, options: [{ value: "Powder Coated", codeToken: "PC" }, { value: "Mild Steel", codeToken: "MS" }] }), field("mounting", "Mounting", "select", { required: true, options: [{ value: "Wall", codeToken: "W" }, { value: "Floor", codeToken: "F" }, { value: "Ceiling suspended", codeToken: "CS" }, { value: "Long Wall", codeToken: "LW" }] }), select("size", "Size (in Inch)", ["18", "24", "36"])], conversionPairs: [] },
     { name: "Rubber Pad", codeTemplate: "RubberPad/{thickness}/{size}", defaultHsn: "40169990", unitOptions: ["Nos."], fields: [field("thickness", "Thickness (mm)", "number", { required: true, min: 0, minExclusive: true }), field("size", "Size (inches)", "number", { required: true, min: 0, minExclusive: true })], conversionPairs: [] },
+    { name: "Refrigerant Gas", codeTemplate: "RGas/{type}", defaultHsn: "38276300", defaultUnit: "Kgs.", unitOptions: ["Kgs."], conversionPairs: [], fields: [select("type", "Type", ["R410", "R22", "R32", "R134", "R34"], { listColumn: "type" })] },
+    { name: "Refrigerant Gas Cylinder", codeTemplate: "RGasCylinder/{size}", defaultHsn: "73110020", defaultUnit: "Nos.", unitOptions: ["Nos."], conversionPairs: [], fields: [field("size", "Size", "select", { required: true, options: [{ value: "Small", codeToken: "Small" }, { value: "Big", codeToken: "Big" }] })] },
     noCode("Stand Insulator", { pending: true, fields: [field("specification", "Specification", "text")] }),
 ]}, {
     name: "HVAC", items: [
