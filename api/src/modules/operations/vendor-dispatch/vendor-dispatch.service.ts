@@ -93,6 +93,7 @@ interface VendorDocument {
     tenderNo: string | null;
     tenderName: string | null;
     raisedBy: number | null;
+    requesterTeamId: number | null;
     requesterName: string | null;
     requesterEmail: string | null;
     requesterPhone: string | null;
@@ -222,6 +223,7 @@ export class VendorDispatchService {
                     referenceId: id,
                     eventType,
                     fromUserId,
+                    fallbackTeamId: doc.requesterTeamId ?? undefined,
                     to: [{ type: "emails", emails }],
                     cc,
                     subject: this.copySubject(doc),
@@ -345,6 +347,7 @@ export class VendorDispatchService {
                         referenceId: id,
                         eventType,
                         fromUserId,
+                        fallbackTeamId: doc.requesterTeamId ?? undefined,
                         to: [{ type: "emails", emails }],
                         cc: await this.buildCc(doc.raisedBy, doc.team),
                         subject: this.paymentSubject(doc, payment),
@@ -565,6 +568,7 @@ export class VendorDispatchService {
                 tenderNo: tender?.tenderNo ?? null,
                 tenderName: tender?.tenderName ?? null,
                 raisedBy: po.poRaisedBy,
+                requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? po.team,
                 requesterName: creator?.name ?? po.contactPersonName,
                 requesterEmail: creator?.email ?? po.contactPersonEmail,
                 requesterPhone: creator?.mobile ?? po.contactPersonPhone,
@@ -634,6 +638,7 @@ export class VendorDispatchService {
                 tenderNo: tender?.tenderNo ?? null,
                 tenderName: tender?.tenderName ?? null,
                 raisedBy: si.raisedBy,
+                requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? si.team,
                 requesterName: creator?.name ?? si.projectManagerName ?? si.billingContactPerson,
                 requesterEmail: creator?.email ?? si.projectManagerEmail ?? si.billingEmail,
                 requesterPhone: creator?.mobile ?? si.projectManagerPhone ?? si.billingPhone,
@@ -702,6 +707,7 @@ export class VendorDispatchService {
             tenderNo: tender?.tenderNo ?? null,
             tenderName: tender?.tenderName ?? null,
             raisedBy: wo.woRaisedBy,
+            requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? wo.team,
             requesterName: creator?.name ?? wo.contactPersonName,
             requesterEmail: creator?.email ?? wo.contactPersonEmail,
             requesterPhone: creator?.mobile ?? wo.contactPersonPhone,
@@ -734,7 +740,13 @@ export class VendorDispatchService {
 
     private async loadUser(userId: number) {
         const [user] = await this.db
-            .select({ name: users.name, email: users.email, mobile: users.mobile })
+            .select({
+                name: users.name,
+                email: users.email,
+                mobile: users.mobile,
+                team: users.team,
+                primaryTeamId: users.primaryTeamId,
+            })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);
