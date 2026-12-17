@@ -397,6 +397,9 @@ export const instrumentChequeDetails = pgTable('instrument_cheque_details', {
     purchaseOrderId: bigint('purchase_order_id', { mode: 'number' }),
     vendorWorkOrderId: bigint('vendor_work_order_id', { mode: 'number' }),
 
+    // Person name for handover delivery (handover column stores the accounts-form document path)
+    handoverTo: varchar('handover_to', { length: 200 }),
+
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),
 }, (table) => {

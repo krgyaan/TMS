@@ -75,6 +75,23 @@ export class PaymentRequestsCommandService {
             };
         }
 
+        // BI payment cheque created from Operations > Raise Payment: run the
+        // shared WC insurance + PO/VWO approval/limit guards before creating anything.
+        if (isNonTmsRequest && payload.EMD?.mode === 'CHEQUE') {
+            const chequeDetails = payload.EMD.details;
+            const chequeAmount = extractAmountFromDetails('CHEQUE', chequeDetails);
+            await this.paymentRequestService.validatePaymentRequestConstraints(
+                {
+                    projectId: payload.projectId,
+                    paymentAgainst: chequeDetails.paymentAgainst,
+                    purchaseOrderId: chequeDetails.purchaseOrderId,
+                    vendorWorkOrderId: chequeDetails.vendorWorkOrderId,
+                    amount: chequeAmount,
+                },
+                { requireApprovedOrder: true },
+            );
+        }
+
         const createdRequests: any[] = [];
         const results: any[] = [];
         let emdRequested = false;
@@ -86,9 +103,10 @@ export class PaymentRequestsCommandService {
                 const emdAmount = isNonTmsRequest
                     ? extractAmountFromDetails(payload.EMD.mode, payload.EMD.details)
                     : Number(tender?.emd) || 0;
-                const emdRemarks = payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
-                    ? String(payload.EMD.details.ddRemarks)
-                    : `${payload.EMD.mode} Details`;
+                const emdRemarks = payload.remarks
+                    || (payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
+                        ? String(payload.EMD.details.ddRemarks)
+                        : `${payload.EMD.mode} Details`);
 
                 const isBlankNonTmsCheque = isNonTmsRequest && payload.EMD.mode === 'CHEQUE';
 
@@ -781,8 +799,11 @@ export class PaymentRequestsCommandService {
                     bankName: details.chequeAccount || null,
                     chequeReason: details.chequePurpose || null,
                     chequeNeeds: details.chequeNeededIn || null,
-                    handover: details.chequeHandoverTo || null,
+                    handoverTo: details.chequeHandoverTo || null,
                     deliveryMethod: details.chequeDeliveryMethod || null,
+                    paymentAgainst: details.paymentAgainst || null,
+                    purchaseOrderId: details.purchaseOrderId ?? null,
+                    vendorWorkOrderId: details.vendorWorkOrderId ?? null,
                 }).execute();
                 break;
 

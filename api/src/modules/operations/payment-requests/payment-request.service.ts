@@ -14,9 +14,11 @@ import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-pr
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
+import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
+import { CHEQUE_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, gt, like, ne, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, like, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
@@ -28,6 +30,31 @@ import { getIstDateKey } from "@/utils/ist-date";
 import { syncLinkedInstruments } from "./helpers/payment-instrument-sync.helper";
 
 export { computeTdsDeducted };
+
+export interface PaymentRequestConstraintInput {
+    projectId?: number | null;
+    paymentAgainst?: string | null;
+    purchaseOrderId?: number | null;
+    vendorWorkOrderId?: number | null;
+    amount: number;
+}
+
+export interface PaymentRequestConstraintOptions {
+    /** When true, the linked PO/VWO must already be approved. Used for BI cheque creation. */
+    requireApprovedOrder?: boolean;
+}
+
+export interface PaymentRequestConstraintResult {
+    orderApproved: boolean | null;
+    tdsPercentage: number | null;
+}
+
+const WC_GATE_EXEMPT_PAYMENT_AGAINST = ["insurance", "imprest", "gem_charges"];
+const CHEQUE_EXCLUDED_STATUSES = [
+    CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED,
+    CHEQUE_STATUSES.CANCELLED_TORN,
+    CHEQUE_STATUSES.CANCELLED,
+];
 
 export type DocumentTdsReturn = {
     projectId: number;
@@ -47,20 +74,187 @@ export class PaymentRequestService {
         private readonly cashFlowService: CashFlowService
     ) {}
 
-    private async extraChargeTotalForPo(poId: number): Promise<number> {
+    /** Sum of active BI cheque instruments (maker_request_id IS NULL) linked to a PO/VWO. */
+    private async sumActiveBiChequesForOrder(
+        linkage: { purchaseOrderId?: number; vendorWorkOrderId?: number },
+    ): Promise<number> {
+        const conditions = [
+            eq(paymentInstruments.instrumentType, "Cheque"),
+            isNull(paymentInstruments.makerRequestId),
+            notInArray(paymentInstruments.status, CHEQUE_EXCLUDED_STATUSES),
+        ];
+
+        if (linkage.purchaseOrderId != null) {
+            conditions.push(eq(instrumentChequeDetails.purchaseOrderId, linkage.purchaseOrderId));
+        } else if (linkage.vendorWorkOrderId != null) {
+            conditions.push(eq(instrumentChequeDetails.vendorWorkOrderId, linkage.vendorWorkOrderId));
+        } else {
+            return 0;
+        }
+
         const [row] = await this.db
-            .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
-            .from(orderExtraCharges)
-            .where(eq(orderExtraCharges.purchaseOrderId, poId));
+            .select({ total: sql<number>`COALESCE(SUM(${paymentInstruments.amount}::numeric), 0)` })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(and(...conditions));
+
         return Number(row?.total ?? 0);
     }
 
-    private async extraChargeTotalForWo(woId: number): Promise<number> {
-        const [row] = await this.db
-            .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
-            .from(orderExtraCharges)
-            .where(eq(orderExtraCharges.vendorWorkOrderId, woId));
-        return Number(row?.total ?? 0);
+    /**
+     * Shared guards for creating payment requests:
+     * - WC insurance gate (ops create + BI cheque create)
+     * - PO/VWO approval gate (only when requireApprovedOrder is set, e.g. BI cheque)
+     * - PO/VWO remaining limit, counting both ops payment requests and active BI cheques
+     */
+    async validatePaymentRequestConstraints(
+        input: PaymentRequestConstraintInput,
+        options: PaymentRequestConstraintOptions = {},
+    ): Promise<PaymentRequestConstraintResult> {
+        const { projectId, paymentAgainst, purchaseOrderId, vendorWorkOrderId, amount } = input;
+        const requireApprovedOrder = options.requireApprovedOrder === true;
+
+        // WC insurance gate
+        if (projectId && paymentAgainst && !WC_GATE_EXEMPT_PAYMENT_AGAINST.includes(paymentAgainst)) {
+            const [project] = await this.db
+                .select({ insuranceRequired: projects.insuranceRequired })
+                .from(projects)
+                .where(eq(projects.id, projectId))
+                .limit(1);
+            if (project?.insuranceRequired) {
+                const hasWC = await this.insurancePolicyService.hasActiveWCInsurance(projectId);
+                if (!hasWC) {
+                    throw new BadRequestException(
+                        "Cannot create Payment Request: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first.",
+                    );
+                }
+            }
+        }
+
+        if (purchaseOrderId != null && vendorWorkOrderId != null) {
+            throw new BadRequestException("Payment request cannot reference both a Purchase Order and a Vendor Work Order");
+        }
+
+        if (requireApprovedOrder) {
+            if (paymentAgainst === "po" && purchaseOrderId == null) {
+                throw new BadRequestException("Purchase Order is required for a PO payment request");
+            }
+            if (paymentAgainst === "vwo" && vendorWorkOrderId == null) {
+                throw new BadRequestException("Vendor Work Order is required for a Work Order payment request");
+            }
+        }
+
+        // Validate against PO grand total
+        if (purchaseOrderId != null) {
+            const [po] = await this.db
+                .select({
+                    id: purchaseOrders.id,
+                    poApproved: purchaseOrders.poApproved,
+                    tdsPercentage: purchaseOrders.tdsPercentage,
+                })
+                .from(purchaseOrders)
+                .where(eq(purchaseOrders.id, purchaseOrderId))
+                .limit(1);
+
+            if (!po) {
+                throw new NotFoundException("Purchase Order not found");
+            }
+
+            if (requireApprovedOrder && po.poApproved !== true) {
+                throw new BadRequestException("Purchase Order must be approved before creating a cheque payment request.");
+            }
+
+            const [productRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
+                .from(purchaseOrderProducts)
+                .where(eq(purchaseOrderProducts.purchaseOrderId, purchaseOrderId));
+            const [extraRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
+                .from(orderExtraCharges)
+                .where(eq(orderExtraCharges.purchaseOrderId, purchaseOrderId));
+            const poGrandTotal = Number(productRow?.total ?? 0) + Number(extraRow?.total ?? 0);
+
+            const [opsSumRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
+                .from(paymentRequests)
+                .where(
+                    and(
+                        eq(paymentRequests.purchaseOrderId, purchaseOrderId),
+                        ne(paymentRequests.status, "rejected"),
+                    ),
+                );
+            const existingSum = Number(opsSumRow?.total ?? 0) + (await this.sumActiveBiChequesForOrder({ purchaseOrderId }));
+            const requestedAmount = Number(amount ?? 0);
+
+            if (existingSum + requestedAmount > poGrandTotal) {
+                throw new BadRequestException(
+                    `Payment request amount (${requestedAmount}) exceeds remaining PO limit. ` +
+                    `Available: ${poGrandTotal - existingSum}, Already used: ${existingSum}`,
+                );
+            }
+
+            return {
+                orderApproved: po.poApproved === true,
+                tdsPercentage: po.tdsPercentage ? Number(po.tdsPercentage) : null,
+            };
+        }
+
+        // Validate against VWO grand total
+        if (vendorWorkOrderId != null) {
+            const [wo] = await this.db
+                .select({
+                    id: vendorWorkOrders.id,
+                    woApproved: vendorWorkOrders.woApproved,
+                    tdsPercentage: vendorWorkOrders.tdsPercentage,
+                })
+                .from(vendorWorkOrders)
+                .where(eq(vendorWorkOrders.id, vendorWorkOrderId))
+                .limit(1);
+
+            if (!wo) {
+                throw new NotFoundException("Vendor Work Order not found");
+            }
+
+            if (requireApprovedOrder && wo.woApproved !== true) {
+                throw new BadRequestException("Vendor Work Order must be approved before creating a cheque payment request.");
+            }
+
+            const [itemRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
+                .from(vendorWorkOrderItems)
+                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, vendorWorkOrderId));
+            const [extraRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
+                .from(orderExtraCharges)
+                .where(eq(orderExtraCharges.vendorWorkOrderId, vendorWorkOrderId));
+            const woGrandTotal = Number(itemRow?.total ?? 0) + Number(extraRow?.total ?? 0);
+
+            const [opsSumRow] = await this.db
+                .select({ total: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
+                .from(paymentRequests)
+                .where(
+                    and(
+                        eq(paymentRequests.vendorWorkOrderId, vendorWorkOrderId),
+                        ne(paymentRequests.status, "rejected"),
+                    ),
+                );
+            const existingSum = Number(opsSumRow?.total ?? 0) + (await this.sumActiveBiChequesForOrder({ vendorWorkOrderId }));
+            const requestedAmount = Number(amount ?? 0);
+
+            if (existingSum + requestedAmount > woGrandTotal) {
+                throw new BadRequestException(
+                    `Payment request amount (${requestedAmount}) exceeds remaining WO limit. ` +
+                    `Available: ${woGrandTotal - existingSum}, Already used: ${existingSum}`,
+                );
+            }
+
+            return {
+                orderApproved: wo.woApproved === true,
+                tdsPercentage: wo.tdsPercentage ? Number(wo.tdsPercentage) : null,
+            };
+        }
+
+        return { orderApproved: null, tdsPercentage: null };
     }
 
     async generateNumber(projectName?: string) {
@@ -90,113 +284,23 @@ export class PaymentRequestService {
     }
 
     async create(body: any, userId: number) {
+        if (body.paymentMode === "CHEQUE") {
+            throw new BadRequestException(
+                "Payment Cheque requests must be created through the BI Payment Request endpoint, not Operations payment requests."
+            );
+        }
         const requestNo = body.requestNo || (await this.generateNumber(body.projectName));
 
-        // WC insurance gate: block PO/VWO/Others payment requests if no active WC policy
-        if (body.projectId && body.paymentAgainst && !["insurance", "imprest", "gem_charges"].includes(body.paymentAgainst)) {
-            const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
-            if (project?.insuranceRequired) {
-                const hasWC = await this.insurancePolicyService.hasActiveWCInsurance(body.projectId);
-                if (!hasWC) {
-                    throw new BadRequestException(
-                        "Cannot create Payment Request: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first."
-                    );
-                }
-            }
-        }
-
-        // Validate against PO grand total
-        if (body.purchaseOrderId) {
-            const po = await this.db
-                .select()
-                .from(purchaseOrders)
-                .where(eq(purchaseOrders.id, body.purchaseOrderId))
-                .then(rows => rows[0]);
-
-            if (!po) {
-                throw new NotFoundException("Purchase Order not found");
-            }
-
-            const poGrandTotalResult = await this.db
-                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
-                .from(purchaseOrderProducts)
-                .where(eq(purchaseOrderProducts.purchaseOrderId, body.purchaseOrderId));
-            const poGrandTotal = Number(poGrandTotalResult[0]?.total ?? 0) + Number(await this.extraChargeTotalForPo(body.purchaseOrderId));
-
-            const existingSumResult = await this.db
-                .select({
-                    total: sql<number>`COALESCE(SUM(amount::numeric), 0)`,
-                })
-                .from(paymentRequests)
-                .where(and(eq(paymentRequests.purchaseOrderId, body.purchaseOrderId), ne(paymentRequests.status, "rejected")));
-            const existingSum = Number(existingSumResult[0]?.total ?? 0);
-            const requestedAmount = Number(body.amount ?? 0);
-
-            if (existingSum + requestedAmount > poGrandTotal) {
-                throw new BadRequestException(
-                    `Payment request amount (${requestedAmount}) exceeds remaining PO limit. ` + `Available: ${poGrandTotal - existingSum}, Already used: ${existingSum}`
-                );
-            }
-        }
-
-        // Validate against VWO grand total
-        if (body.vendorWorkOrderId) {
-            const wo = await this.db
-                .select()
-                .from(vendorWorkOrders)
-                .where(eq(vendorWorkOrders.id, body.vendorWorkOrderId))
-                .then(rows => rows[0]);
-
-            if (!wo) {
-                throw new NotFoundException("Vendor Work Order not found");
-            }
-
-            const woGrandTotalResult = await this.db
-                .select({ total: sql<number>`COALESCE(SUM(total_amount::numeric), 0)` })
-                .from(vendorWorkOrderItems)
-                .where(eq(vendorWorkOrderItems.vendorWorkOrderId, body.vendorWorkOrderId));
-            const woGrandTotal = Number(woGrandTotalResult[0]?.total ?? 0) + Number(await this.extraChargeTotalForWo(body.vendorWorkOrderId));
-
-            const existingSumResult = await this.db
-                .select({
-                    total: sql<number>`COALESCE(SUM(amount::numeric), 0)`,
-                })
-                .from(paymentRequests)
-                .where(and(eq(paymentRequests.vendorWorkOrderId, body.vendorWorkOrderId), ne(paymentRequests.status, "rejected")));
-            const existingSum = Number(existingSumResult[0]?.total ?? 0);
-            const requestedAmount = Number(body.amount ?? 0);
-
-            if (existingSum + requestedAmount > woGrandTotal) {
-                throw new BadRequestException(
-                    `Payment request amount (${requestedAmount}) exceeds remaining WO limit. ` + `Available: ${woGrandTotal - existingSum}, Already used: ${existingSum}`
-                );
-            }
-        }
+        const { orderApproved, tdsPercentage } = await this.validatePaymentRequestConstraints({
+            projectId: body.projectId,
+            paymentAgainst: body.paymentAgainst,
+            purchaseOrderId: body.purchaseOrderId,
+            vendorWorkOrderId: body.vendorWorkOrderId,
+            amount: Number(body.amount ?? 0),
+        });
 
         // Determine initial status based on PO/VWO approval
-        let initialStatus = "pending";
-        let tdsPercentage: number | null = null;
-        if (body.purchaseOrderId) {
-            const po = await this.db
-                .select({ poApproved: purchaseOrders.poApproved, tdsPercentage: purchaseOrders.tdsPercentage })
-                .from(purchaseOrders)
-                .where(eq(purchaseOrders.id, body.purchaseOrderId))
-                .then(rows => rows[0]);
-            if (po && po.poApproved !== true) {
-                initialStatus = "po_approval_pending";
-            }
-            if (po?.tdsPercentage) tdsPercentage = Number(po.tdsPercentage);
-        } else if (body.vendorWorkOrderId) {
-            const wo = await this.db
-                .select({ woApproved: vendorWorkOrders.woApproved, tdsPercentage: vendorWorkOrders.tdsPercentage })
-                .from(vendorWorkOrders)
-                .where(eq(vendorWorkOrders.id, body.vendorWorkOrderId))
-                .then(rows => rows[0]);
-            if (wo && wo.woApproved !== true) {
-                initialStatus = "po_approval_pending";
-            }
-            if (wo?.tdsPercentage) tdsPercentage = Number(wo.tdsPercentage);
-        }
+        const initialStatus = orderApproved === false ? "po_approval_pending" : "pending";
 
         const insurance = this.parseInsurancePayload(body.insurance);
 

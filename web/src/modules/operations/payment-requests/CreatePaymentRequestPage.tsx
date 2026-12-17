@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBeneficiaries, useCreateBeneficiary, useCreatePaymentRequest, useNextPRNumber } from "@/hooks/api/useProjectPaymentRequests";
+import { useCreatePaymentRequest as useCreateBiPaymentRequest } from "@/hooks/api/usePaymentRequests";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -112,6 +113,7 @@ export default function CreatePaymentRequestPage() {
     };
 
     const createPRMutation = useCreatePaymentRequest();
+    const createBiPRMutation = useCreateBiPaymentRequest();
 
     const handleSubmit = async (values: PaymentRequestFormValues) => {
         try {
@@ -121,6 +123,45 @@ export default function CreatePaymentRequestPage() {
             }
             if (values.paymentAgainst === "vwo" && values.amount != null && remainingAmount > 0 && values.amount > remainingAmount) {
                 form.setError("amount", { message: `Amount exceeds remaining Work Order balance (${formatINR(remainingAmount)})` });
+                return;
+            }
+
+            if (values.paymentMode === "CHEQUE") {
+                // Payment Cheque is BI-only: create through the BI payment request endpoint
+                // so no project_payment_requests / cash flow / TDS rows are created.
+                const cheque = values.cheque;
+                const biPayload = {
+                    type: "Other Than Tender",
+                    projectId,
+                    tenderNo: overview?.tender?.tenderNumber ?? "",
+                    tenderName: projectName ?? "",
+                    remarks: values.remark || undefined,
+                    EMD: {
+                        mode: "CHEQUE",
+                        details: {
+                            chequePurpose: cheque.chequePurpose,
+                            chequeFavouring: cheque.chequeFavouring,
+                            chequeDate: cheque.chequeDate || null,
+                            chequeNeededIn: cheque.chequeNeededIn,
+                            chequeDeliveryMethod: cheque.chequeDeliveryMethod,
+                            chequeAccount: cheque.chequeAccount,
+                            chequeHandoverTo: cheque.chequeHandoverTo || undefined,
+                            chequeCourierName: cheque.chequeCourierName || undefined,
+                            chequeCourierPhone: cheque.chequeCourierPhone || undefined,
+                            chequeCourierAddressLine1: cheque.chequeCourierAddressLine1 || undefined,
+                            chequeCourierAddressLine2: cheque.chequeCourierAddressLine2 || undefined,
+                            chequeCourierCity: cheque.chequeCourierCity || undefined,
+                            chequeCourierState: cheque.chequeCourierState || undefined,
+                            chequeCourierPincode: cheque.chequeCourierPincode || undefined,
+                            chequeAmount: values.amount!,
+                            paymentAgainst: values.paymentAgainst,
+                            purchaseOrderId: values.selectedPoId ? Number(values.selectedPoId) : undefined,
+                            vendorWorkOrderId: values.selectedVwoId ? Number(values.selectedVwoId) : undefined,
+                        },
+                    },
+                };
+                await createBiPRMutation.mutateAsync({ tenderId: 0, data: biPayload });
+                navigate(paths.operations.projectDashboard(projectId));
                 return;
             }
 
@@ -333,8 +374,8 @@ export default function CreatePaymentRequestPage() {
                                 <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                                     Cancel
                                 </Button>
-                                <Button type="submit" className="min-w-40" disabled={createPRMutation.isPending || (remainingAmount <= 0 && (!!poIdParam || !!vwoIdParam))}>
-                                    {createPRMutation.isPending ? (
+                                <Button type="submit" className="min-w-40" disabled={createPRMutation.isPending || createBiPRMutation.isPending || (remainingAmount <= 0 && (!!poIdParam || !!vwoIdParam))}>
+                                    {createPRMutation.isPending || createBiPRMutation.isPending ? (
                                         <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</>
                                     ) : (
                                         "Create Request"
