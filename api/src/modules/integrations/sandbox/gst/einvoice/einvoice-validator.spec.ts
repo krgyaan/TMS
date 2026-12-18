@@ -18,7 +18,7 @@ const config = parseSandboxEnv({
 
 const validInput: EInvoiceInput = {
     saleInvoiceId: 1,
-    invoiceNumber: "VE/T/2626/001",
+    invoiceNumber: "VE/T/26-27/0001",
     invoiceDate: "2026-04-01",
     seller: config.einvoice.seller!,
     buyer: {
@@ -100,11 +100,11 @@ describe("assertEInvoiceReady", () => {
     });
 
     it("rejects legacy long invoice numbers", () => {
-        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "SI/ACME/2526/SI0001" }, config)).toThrow(/Invoice number must be/);
+        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "SI/ACME/2526/SI0001" }, config)).toThrow(/Invoice number must/);
     });
 
     it("rejects an invoice number that starts with zero", () => {
-        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "0VE/T/2626/001" }, config)).toThrow(/Invoice number must be/);
+        expect(() => assertEInvoiceReady({ ...validInput, invoiceNumber: "0VE/T/2626/001" }, config)).toThrow(/Invoice number must/);
     });
 
     it("rejects over-long item descriptions", () => {

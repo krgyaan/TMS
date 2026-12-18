@@ -17,6 +17,7 @@ import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
+import { getShortId } from "@/lib/id-utils";
 import { AlertCircle, ArrowLeft, Banknote, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -608,6 +609,7 @@ const ViewSaleInvoicePage = () => {
                                             <TableHead className="text-xs uppercase font-semibold">Description</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">HSN/SAC</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">PO Ref</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Referenced Invoice</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Qty</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Rate</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Amount</TableHead>
@@ -629,7 +631,43 @@ const ViewSaleInvoicePage = () => {
                                                 <TableCell className="text-sm font-mono text-muted-foreground">{item.hsnSac || "—"}</TableCell>
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.poNumber ? (
-                                                        <Badge variant="outline" className="font-mono text-xs">{item.poNumber}</Badge>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono text-xs"
+                                                            title={item.poNumber}
+                                                        >
+                                                            {getShortId(item.poNumber)}
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">—</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    {Array.isArray(item.purchaseInvoices) && item.purchaseInvoices.length > 0 ? (
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            {item.purchaseInvoices.map((purchaseInvoice: any) => {
+                                                                const label = purchaseInvoice.invoiceNo || `PI #${purchaseInvoice.id}`;
+                                                                return purchaseInvoice.invoiceFile ? (
+                                                                    <a
+                                                                        key={purchaseInvoice.id}
+                                                                        href={fileUploadService.getFileUrl(purchaseInvoice.invoiceFile)}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="font-mono text-xs text-primary hover:underline whitespace-normal [overflow-wrap:anywhere]"
+                                                                        title={label}
+                                                                    >
+                                                                        {label}
+                                                                    </a>
+                                                                ) : (
+                                                                    <span
+                                                                        key={purchaseInvoice.id}
+                                                                        className="font-mono text-xs whitespace-normal [overflow-wrap:anywhere]"
+                                                                    >
+                                                                        {label}
+                                                                    </span>
+                                                                );
+                                                            })}
+                                                        </div>
                                                     ) : (
                                                         <span className="text-muted-foreground">—</span>
                                                     )}

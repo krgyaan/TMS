@@ -130,7 +130,11 @@ export class EInvoiceService {
         );
     }
 
-    async generate(saleInvoiceId: number, userId: number): Promise<{ status: string; dryRun: boolean; payload?: EInvoicePayload; record?: EInvoiceStatusView }> {
+    async generate(
+        saleInvoiceId: number,
+        userId: number,
+        document?: { invoiceNumber?: string; invoiceDate?: string },
+    ): Promise<{ status: string; dryRun: boolean; payload?: EInvoicePayload; record?: EInvoiceStatusView }> {
         assertEInvoiceConfigured(this.config);
 
         const invoice = await this.loadInvoice(saleInvoiceId);
@@ -148,27 +152,28 @@ export class EInvoiceService {
             return { status: "generated", dryRun: false, record: await this.viewFor(saleInvoiceId, existing) };
         }
 
-        const preflightInput = await this.buildInput(saleInvoiceId, invoice);
-        assertEInvoiceReady(preflightInput, this.config);
-        const preflightPayload = buildEInvoicePayload(preflightInput);
+        if (!document?.invoiceNumber || !document?.invoiceDate) {
+            throw new BadRequestException("Invoice number and invoice date are required");
+        }
+        const invoiceWithDocument = await this.saleInvoices.updateEInvoiceDocument(
+            saleInvoiceId,
+            { invoiceNumber: document.invoiceNumber, invoiceDate: document.invoiceDate },
+            userId,
+        );
+        const input = await this.buildInput(saleInvoiceId, invoiceWithDocument);
+        assertEInvoiceReady(input, this.config);
+        const payload = buildEInvoicePayload(input);
 
         if (this.config.dryRun) {
             this.logger.info("Sandbox e-Invoice dry run", {
                 saleInvoiceId,
                 userId,
-                invoiceNumber: preflightInput.invoiceNumber,
-                total: preflightPayload.ValDtls.TotInvVal,
+                invoiceNumber: input.invoiceNumber,
+                total: payload.ValDtls.TotInvVal,
             });
 
-            return { status: "dry_run", dryRun: true, payload: preflightPayload };
+            return { status: "dry_run", dryRun: true, payload };
         }
-
-        // Assign the final VE/T number before the billable IRP call. If the call
-        // fails, the assigned number is retained so a retry uses the same document.
-        const finalInvoice = await this.saleInvoices.assignFinalInvoiceNumber(saleInvoiceId, userId);
-        const input = await this.buildInput(saleInvoiceId, finalInvoice);
-        assertEInvoiceReady(input, this.config);
-        const payload = buildEInvoicePayload(input);
 
         const documentConflict = await this.findByDocument(input);
 

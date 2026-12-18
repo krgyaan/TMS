@@ -80,8 +80,11 @@ class SandboxService extends BaseApiService {
         return this.get<EInvoiceStatus>(`sale-invoices/${saleInvoiceId}/einvoice`)
     }
 
-    async generateEInvoice(saleInvoiceId: number): Promise<EInvoiceGenerateResult> {
-        return this.post<EInvoiceGenerateResult>(`sale-invoices/${saleInvoiceId}/einvoice`)
+    async generateEInvoice(
+        saleInvoiceId: number,
+        data?: { invoiceNumber?: string; invoiceDate?: string },
+    ): Promise<EInvoiceGenerateResult> {
+        return this.post<EInvoiceGenerateResult>(`sale-invoices/${saleInvoiceId}/einvoice`, data ?? {})
     }
 
     async cancelEInvoice(saleInvoiceId: number, reasonCode: '1' | '2' | '3' | '4', remark: string): Promise<EInvoiceCancelResult> {

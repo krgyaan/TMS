@@ -51,7 +51,7 @@ function makeUser(overrides: Partial<ValidatedUser> = {}): ValidatedUser {
 
 const baseInvoice = {
     id: 50,
-    invoiceNumber: "VE/T/2627/001",
+    invoiceNumber: "VE/T/26-27/0001",
     raisedBy: 88,
     team: 1,
     status: "tl_pending",

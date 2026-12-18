@@ -15,6 +15,13 @@
       "when": 1816800000000,
       "tag": "0216_add_threading_rod_paint_brush_pcb",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1816900000000,
+      "tag": "0217_sale_invoice_number_format",
+      "breakpoints": true
     }
   ]
 }
