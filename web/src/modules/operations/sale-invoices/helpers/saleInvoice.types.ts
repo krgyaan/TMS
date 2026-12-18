@@ -214,6 +214,39 @@ export interface WoBillingData {
     shippingAddresses: WoShippingAddress[];
 }
 
+export interface ItemCodeReadinessBoqItem {
+    id: number;
+    srNo: number;
+    itemDescription: string;
+    itemCode: string | null;
+    hsnSac: string | null;
+    quantity: string;
+    rate: string;
+    inventoryItemId: number | null;
+}
+
+export interface ItemCodeReadinessPoItem {
+    id: number;
+    poId: number;
+    poNumber: string;
+    description: string | null;
+    itemCode: string | null;
+    hsnSac: string | null;
+    inventoryItemId: number | null;
+    unit: string | null;
+    qty: number;
+    invoicedQty: number;
+    remainingQty: number;
+}
+
+export interface ItemCodeReadiness {
+    ready: boolean;
+    boqItems: ItemCodeReadinessBoqItem[];
+    poItems: ItemCodeReadinessPoItem[];
+    missingBoqItems: ItemCodeReadinessBoqItem[];
+    missingPoItems: ItemCodeReadinessPoItem[];
+}
+
 export interface Transporter {
     id: number;
     name: string;

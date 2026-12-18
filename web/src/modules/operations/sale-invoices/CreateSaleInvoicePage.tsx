@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
-import { useAddWoAddress, useCreateSaleInvoice, useWoBillingData } from "@/hooks/api/useSaleInvoices";
+import { useAddWoAddress, useCreateSaleInvoice, useItemCodeReadiness, useWoBillingData } from "@/hooks/api/useSaleInvoices";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useCreateTransporter, useTransporterOptions } from "@/hooks/api/useTransporters";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
@@ -222,6 +222,7 @@ export default function CreateSaleInvoicePage() {
 
     const { data: overview, isLoading: isProjectLoading } = useProjectOverview(projectId);
     const { data: woBillingData, isLoading: isWoDataLoading } = useWoBillingData(projectId);
+    const { data: itemCodeReadiness, isLoading: isItemCodeReadinessLoading } = useItemCodeReadiness(projectId);
     const woBasicDetailId = woBillingData?.woBasicDetailId ?? 0;
     const { data: woContacts = [] } = useWoContactsByBasicDetail(woBasicDetailId);
     const createWoContactMutation = useCreateWoContact();
@@ -409,6 +410,13 @@ export default function CreateSaleInvoicePage() {
     useEffect(() => {
         window.scrollTo({ top: 0 });
     }, [step]);
+
+    useEffect(() => {
+        if (isItemCodeReadinessLoading || !itemCodeReadiness) return;
+        if (!itemCodeReadiness.ready) {
+            navigate(`/operations/project-dashboard/${projectId}/sale-invoice/item-codes`, { replace: true });
+        }
+    }, [isItemCodeReadinessLoading, itemCodeReadiness, navigate, projectId]);
 
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
@@ -632,7 +640,7 @@ export default function CreateSaleInvoicePage() {
         return calculations.lines.get(srNo)?.taxable ?? 0;
     };
 
-    const isLoading = isProjectLoading || isWoDataLoading;
+    const isLoading = isProjectLoading || isWoDataLoading || isItemCodeReadinessLoading || Boolean(itemCodeReadiness && !itemCodeReadiness.ready);
 
     if (isLoading) {
         return (
