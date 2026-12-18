@@ -25,10 +25,9 @@ export class OperationNotificationService {
     private async enqueue(method: OperationNotificationMethod, args: unknown[]): Promise<void> {
         const data: OperationNotificationJobData = { method, args };
         try {
-            const job = await this.queue.add(method, data);
-            this.logger.log(`Queued operation notification: method=${method} jobId=${job?.id}`);
+            await this.queue.add(method, data);
         } catch (err) {
-            this.logger.error(`Failed to enqueue ${method} notification: ${err instanceof Error ? err.message : String(err)}`);
+            this.logger.warn(`Failed to enqueue ${method} notification: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
 

@@ -872,15 +872,12 @@ export class ChequeService {
                 .limit(1);
 
             if (!row) {
-                this.logger.warn(`[Cheque WhatsApp test] Instrument ${instrumentId} not found`);
                 return;
             }
             if (!row.projectId) {
-                this.logger.log(`[Cheque WhatsApp test] Skipping instrument ${instrumentId}: not a project cheque`);
                 return;
             }
             if (row.linkedDdId || row.linkedFdrId) {
-                this.logger.log(`[Cheque WhatsApp test] Skipping auto-created DD/FDR cheque ${instrumentId}`);
                 return;
             }
 
@@ -890,25 +887,15 @@ export class ChequeService {
             const reason = isAccepted ? undefined : (body.reason_req || '');
             const detailsUrl = buildChequeDetailsAppUrl(row.requestId);
             const text = buildChequeActionMessage(kind, row, actorName, detailsUrl, reason);
-            const label = isAccepted ? 'Cheque Created' : 'Cheque Rejected';
 
-            this.logger.log(
-                `[Cheque WhatsApp test] Sending ${label} for instrument ${instrumentId} to ${GROUPS.PAYMENTS}:\n${text}`
-            );
-
-            const result = await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+            await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
                 eventType: isAccepted ? 'cheque_created' : 'cheque_rejected',
                 referenceType: 'payment_instrument',
                 referenceId: instrumentId,
                 sentBy: user?.id ?? user?.sub ?? null,
             });
-            this.logger.log(
-                `[Cheque WhatsApp test] Sent ${label} for instrument ${instrumentId}: messageId=${result?.messageId ?? 'n/a'} simulated=${result?.simulated ?? false}`
-            );
-        } catch (error) {
-            this.logger.error(
-                `[Cheque WhatsApp test] Failed to send cheque action WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`
-            );
+        } catch {
+            // WhatsApp failures must not fail the cheque action.
         }
     }
 

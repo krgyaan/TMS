@@ -377,7 +377,6 @@ export class PaymentRequestsCommandService {
                     const mode = instrument.instrumentType;
 
                     if (!isAutoCreatedCheque && mode === 'Cheque') {
-                        this.logger.log(`Sending new cheque WhatsApp notification for instrument ${instrument.id}`);
                         await this.sendNewChequeWhatsAppDirect(instrument.id);
                     }
 
@@ -491,31 +490,21 @@ export class PaymentRequestsCommandService {
                 .limit(1);
 
             if (!row) {
-                this.logger.warn(`[Cheque WhatsApp test] Instrument ${instrumentId} not found`);
                 return;
             }
             if (!row.projectId) {
-                this.logger.log(`[Cheque WhatsApp test] Skipping instrument ${instrumentId}: not a project cheque`);
                 return;
             }
 
             const text = buildChequeRequestMessage(row, buildChequeActionAppUrl(instrumentId));
-            this.logger.log(
-                `[Cheque WhatsApp test] Sending New Cheque Requested for instrument ${instrumentId} to ${GROUPS.PAYMENTS}:\n${text}`
-            );
 
-            const result = await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+            await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
                 eventType: 'cheque_requested',
                 referenceType: 'payment_instrument',
                 referenceId: instrumentId,
             });
-            this.logger.log(
-                `[Cheque WhatsApp test] Sent New Cheque Requested for instrument ${instrumentId}: messageId=${result?.messageId ?? 'n/a'} simulated=${result?.simulated ?? false}`
-            );
-        } catch (error) {
-            this.logger.error(
-                `[Cheque WhatsApp test] Failed to send New Cheque Requested for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`
-            );
+        } catch {
+            // WhatsApp failures must not fail payment request creation.
         }
     }
 
