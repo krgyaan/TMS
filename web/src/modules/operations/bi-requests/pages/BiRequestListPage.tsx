@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     formatInstrumentStatus,
+    shortDocNumber,
     type BiInstrumentRow,
     type BiRequestInstrumentRow,
 } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
@@ -169,14 +170,20 @@ const BiRequestListPage: React.FC = () => {
     const columns = useMemo<ColDef<BiRequestInstrumentRow>[]>(
         () => [
             {
-                field: "tenderNo",
+                colId: "tenderNo",
                 headerName: "Reference No.",
                 sortable: true,
                 filter: true,
                 flex: 1,
                 minWidth: 160,
-                valueFormatter: (p: ValueFormatterParams<BiRequestInstrumentRow>) =>
-                    p.value || "-",
+                valueGetter: (p) => {
+                    const row = p.data;
+                    if (!row) return "-";
+                    if (row.instrumentType === "Cheque") {
+                        return shortDocNumber(row.poNumber || row.woNumber) || row.tenderNo || "-";
+                    }
+                    return row.tenderNo || "-";
+                },
             },
             {
                 field: "projectName",

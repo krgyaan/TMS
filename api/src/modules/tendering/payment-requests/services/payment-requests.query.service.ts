@@ -12,6 +12,8 @@ import { bidSubmissions } from '@db/schemas/tendering/bid-submissions.schema';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
 import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
 import { Inject, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, or, sql } from 'drizzle-orm';
 import { createReadStream, existsSync } from 'fs';
@@ -699,8 +701,14 @@ export class PaymentRequestsQueryService {
                 status: paymentInstruments.status,
                 isActive: paymentInstruments.isActive,
                 reqNo: paymentInstruments.reqNo,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                poNumber: purchaseOrders.poNumber,
+                woNumber: vendorWorkOrders.woNumber,
             })
             .from(paymentInstruments)
+            .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+            .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
             .where(and(
                 inArray(paymentInstruments.requestId, requests.map(r => r.id)),
                 eq(paymentInstruments.isActive, true)
@@ -783,8 +791,14 @@ export class PaymentRequestsQueryService {
                 status: paymentInstruments.status,
                 isActive: paymentInstruments.isActive,
                 reqNo: paymentInstruments.reqNo,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                poNumber: purchaseOrders.poNumber,
+                woNumber: vendorWorkOrders.woNumber,
             })
             .from(paymentInstruments)
+            .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+            .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
             .where(and(
                 inArray(paymentInstruments.requestId, requests.map(r => r.id)),
                 eq(paymentInstruments.isActive, true)
@@ -824,6 +838,9 @@ export class PaymentRequestsQueryService {
                             instrumentPurpose: req.purpose || base.purpose,
                             instrumentAmount: base.amount,
                             instrumentStatus: base.status,
+                            paymentAgainst: base.paymentAgainst,
+                            poNumber: base.poNumber,
+                            woNumber: base.woNumber,
                             fdrNo: i.instrumentType === 'FDR'
                                 ? (fdrNoByInstrument.get(i.id) ?? null)
                                 : null,
@@ -1638,6 +1655,9 @@ export class PaymentRequestsQueryService {
             status: instrument.status,
             isActive: instrument.isActive,
             reqNo: instrument.reqNo,
+            paymentAgainst: instrument.paymentAgainst ?? null,
+            poNumber: instrument.poNumber ?? null,
+            woNumber: instrument.woNumber ?? null,
             details: null, // to be filled in mapInstrumentResponse
         };
     }

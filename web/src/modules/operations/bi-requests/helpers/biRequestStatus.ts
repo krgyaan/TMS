@@ -5,6 +5,9 @@ export interface BiInstrumentRow {
     amount: string;
     status: string;
     fdrNo?: string | null;
+    paymentAgainst?: string | null;
+    poNumber?: string | null;
+    woNumber?: string | null;
 }
 
 export interface BiRequestRow {
@@ -34,6 +37,9 @@ export interface BiRequestInstrumentRow {
     instrumentAmount: string;
     instrumentStatus: string;
     fdrNo?: string | null;
+    paymentAgainst?: string | null;
+    poNumber?: string | null;
+    woNumber?: string | null;
 }
 
 export const BG_STATUS_LABELS: Record<string, string> = {
@@ -126,3 +132,10 @@ export const pickInstrument = (row?: BiRequestRow | null): BiInstrumentRow | nul
     row?.instruments?.find((instrument) => instrument.instrumentType !== "Cheque")
     ?? row?.instruments?.[0]
     ?? null;
+
+/** e.g. "VE/VDEC_NEW_DELHI_TAC/2627/PO0459" -> "PO0459" */
+export const shortDocNumber = (value?: string | null) => {
+    if (!value) return "";
+    const segments = value.split("/").map((s) => s.trim()).filter(Boolean);
+    return segments.length > 0 ? segments[segments.length - 1] : "";
+};

@@ -25,6 +25,7 @@ import {
     formatInstrumentStatus,
     formatStatusLabel,
     pickInstrument,
+    shortDocNumber,
     type BiRequestRow,
 } from "@/modules/operations/bi-requests/helpers/biRequestStatus";
 
@@ -64,13 +65,21 @@ export const BiRequestsSection: React.FC<BiRequestsSectionProps> = ({ projectId 
 
     const columns = useMemo<ColDef<BiRequestRow>[]>(() => [
         {
-            field: "tenderNo",
+            colId: "tenderNo",
             headerName: "Reference No.",
             sortable: true,
             filter: true,
             flex: 1,
             minWidth: 160,
-            valueFormatter: (p: ValueFormatterParams<BiRequestRow>) => p.value || "-",
+            valueGetter: (p) => {
+                const row = p.data;
+                if (!row) return "-";
+                const instrument = pickInstrument(row);
+                if (instrument?.instrumentType === "Cheque") {
+                    return shortDocNumber(instrument.poNumber || instrument.woNumber) || row.tenderNo || "-";
+                }
+                return row.tenderNo || "-";
+            },
         },
         {
             field: "projectName",
