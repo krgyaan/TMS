@@ -5,8 +5,10 @@ import type { DbInstance } from '../../db';
 import { users } from '../../db/schemas/';
 import { projects } from '../../db/schemas/master/projects.schema';
 import { teams } from '../../db/schemas/master/teams.schema';
-import { instrumentBgDetails, instrumentDdDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
+import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from '../../db/schemas/tendering/payment-requests.schema';
 import { instrumentSuretyBondDetails } from '../../db/schemas/tendering/instrument-surety-bond-details.schema';
+import { purchaseOrders } from '../../db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '../../db/schemas/operations/vendor-work-orders.schema';
 import { tenderInfos } from '../../db/schemas/tendering/tenders.schema';
 import { OpenwaService } from '../../openwa/openwa.service';
 import { GROUPS, resolveTeamPoGroup } from '../../config/groups';
@@ -321,6 +323,115 @@ export interface WoBasicDetailsUpdatedData extends WoBasicDetailsCreatedData {}
 export interface WoBasicDetailsRevisedData extends WoBasicDetailsCreatedData {
   revisionNumber: number;
   revisionNotes?: string | null;
+}
+
+export interface ChequeWhatsAppRow {
+  amount: string | number | null;
+  requestId: number | null;
+  projectId: number | null;
+  projectName: string | null;
+  requestProjectName: string | null;
+  requestedByName: string | null;
+  chequeNeededIn: string | null;
+  chequeNo?: string | null;
+  paymentAgainst: string | null;
+  poNumber: string | null;
+  woNumber: string | null;
+}
+
+function getChequeAppBaseUrl(): string {
+  return (
+    process.env.PUBLIC_APP_URL ||
+    process.env.FRONTEND_URL ||
+    'http://localhost:5173'
+  ).replace(/\/+$/, '');
+}
+
+export function buildChequeActionAppUrl(instrumentId?: number | null): string | null {
+  if (!instrumentId) return null;
+  return `${getChequeAppBaseUrl()}/bi-dashboard/cheque/action/${instrumentId}`;
+}
+
+export function buildChequeDetailsAppUrl(requestId?: number | null): string | null {
+  if (!requestId) return null;
+  return `${getChequeAppBaseUrl()}/bi-dashboard/cheque/details/${requestId}`;
+}
+
+export function formatChequeRequiredTime(value?: string | null): string {
+  const raw = value?.trim();
+  if (!raw) return 'N/A';
+  return /^\d+$/.test(raw) ? `${raw} Hours` : raw;
+}
+
+export function buildChequeRequestLines(row: ChequeWhatsAppRow): string[] {
+  const amount = row.amount ? Number(row.amount).toLocaleString('en-IN') : 'N/A';
+  const lines: string[] = [
+    `Project: ${row.projectName || row.requestProjectName || 'N/A'}`,
+  ];
+
+  if (row.paymentAgainst === 'vwo' || (!row.poNumber && row.woNumber)) {
+    lines.push(`VWO No.: ${row.woNumber || 'N/A'}`);
+  } else {
+    lines.push(`PO No.: ${row.poNumber || row.woNumber || 'N/A'}`);
+  }
+
+  lines.push(`Amount: ₹${amount}`);
+  lines.push(`Required Time: ${formatChequeRequiredTime(row.chequeNeededIn)}`);
+  return lines;
+}
+
+export type ChequeActionKind = 'accepted' | 'rejected';
+
+export function buildChequeActionLines(
+  kind: ChequeActionKind,
+  row: ChequeWhatsAppRow,
+  actorName?: string | null,
+  reason?: string | null,
+): string[] {
+  const actor = actorName?.trim();
+  const heading = kind === 'accepted' ? '*Cheque Created*' : '*Cheque Rejected*';
+  const lines: string[] = [
+    actor ? `${heading} @${actor}` : heading,
+    ...buildChequeRequestLines(row).filter((line) => !line.startsWith('Required Time:')),
+  ];
+
+  if (kind === 'rejected' && row.chequeNo?.trim()) {
+    lines.push(`Cheque No.: ${row.chequeNo.trim()}`);
+  }
+  if (kind === 'rejected') {
+    lines.push(`Reason: ${reason?.trim() || 'N/A'}`);
+  }
+  if (actor) {
+    lines.push(`Action By: ${actor}`);
+  }
+
+  return lines;
+}
+
+export function buildChequeRequestMessage(row: ChequeWhatsAppRow, reviewUrl?: string | null): string {
+  const lines = [
+    `*New Cheque Requested*`,
+    ...buildChequeRequestLines(row),
+    `Created By: ${row.requestedByName || 'Unknown'}`,
+  ];
+  if (reviewUrl) {
+    lines.push(`Review: ${reviewUrl}`);
+  }
+  return lines.join('\n');
+}
+
+export function buildChequeActionMessage(
+  kind: ChequeActionKind,
+  row: ChequeWhatsAppRow,
+  actorName: string | null | undefined,
+  detailsUrl?: string | null,
+  reason?: string | null,
+): string {
+  const lines = buildChequeActionLines(kind, row, actorName, reason);
+  if (detailsUrl) {
+    lines.push(`Review: ${detailsUrl}`);
+  }
+  return lines.join('\n');
 }
 
 /**
@@ -1277,6 +1388,178 @@ export class OperationNotificationSender {
     if (teamId === 1) return GROUPS.ACDD;
     if (teamId === 2) return GROUPS.DCDD;
     return null;
+  }
+
+  private async buildDirectChequeActionAppUrl(instrumentId?: number | null): Promise<string | null> {
+    if (!instrumentId) return null;
+    const relativePath = `/bi-dashboard/cheque/action/${instrumentId}`;
+    const fallbackUrl = buildChequeActionAppUrl(instrumentId);
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'chq-action');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Cheque action URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async buildDirectChequeDetailsAppUrl(requestId?: number | null): Promise<string | null> {
+    if (!requestId) return null;
+    const relativePath = `/bi-dashboard/cheque/details/${requestId}`;
+    const fallbackUrl = buildChequeDetailsAppUrl(requestId);
+
+    try {
+      const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'chq-details');
+      if (shortUrl) return shortUrl;
+    } catch (err) {
+      this.logger.warn(`Failed to build short Cheque details URL: ${err}`);
+    }
+    return fallbackUrl;
+  }
+
+  private async loadChequeWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        requestId: paymentRequests.id,
+        projectId: paymentRequests.projectId,
+        projectName: projects.projectName,
+        requestProjectName: paymentRequests.projectName,
+        requestedByName: users.name,
+        chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+        chequeNo: instrumentChequeDetails.chequeNo,
+        paymentAgainst: instrumentChequeDetails.paymentAgainst,
+        poNumber: purchaseOrders.poNumber,
+        woNumber: vendorWorkOrders.woNumber,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+      .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+      .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'Cheque'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`Cheque instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    // Only payment cheques raised from Operations > Raise Payment (BI project cheques).
+    if (!row.projectId) {
+      return null;
+    }
+
+    const url = await this.buildDirectChequeActionAppUrl(instrumentId);
+    return { row, url };
+  }
+
+  async notifyChequeCreated(instrumentId: number): Promise<void> {
+    try {
+      const ctx = await this.loadChequeWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const text = buildChequeRequestMessage(ctx.row, ctx.url);
+      await this.sendGroupWhatsApp(
+        `Cheque request WhatsApp for instrument ${instrumentId}`,
+        GROUPS.PAYMENTS,
+        text.split('\n'),
+      );
+    } catch (err) {
+      this.logger.warn(`Failed to send Cheque WhatsApp notification: ${err}`);
+    }
+  }
+
+  private async loadChequeActionWhatsAppContext(instrumentId: number) {
+    const [row] = await this.db
+      .select({
+        amount: paymentInstruments.amount,
+        requestId: paymentRequests.id,
+        projectId: paymentRequests.projectId,
+        projectName: projects.projectName,
+        requestProjectName: paymentRequests.projectName,
+        requestedByName: users.name,
+        chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+        chequeNo: instrumentChequeDetails.chequeNo,
+        paymentAgainst: instrumentChequeDetails.paymentAgainst,
+        poNumber: purchaseOrders.poNumber,
+        woNumber: vendorWorkOrders.woNumber,
+      })
+      .from(paymentInstruments)
+      .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+      .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+      .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+      .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+      .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+      .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+      .where(and(
+        eq(paymentInstruments.id, instrumentId),
+        eq(paymentInstruments.instrumentType, 'Cheque'),
+      ))
+      .limit(1);
+
+    if (!row) {
+      this.logger.warn(`Cheque instrument ${instrumentId} not found for WhatsApp notification`);
+      return null;
+    }
+
+    // Only payment cheques raised from Operations > Raise Payment (BI project cheques).
+    if (!row.projectId) {
+      return null;
+    }
+
+    const url = await this.buildDirectChequeDetailsAppUrl(row.requestId);
+    return { row, url };
+  }
+
+  async notifyChequeAccepted(
+    instrumentId: number,
+    data?: { actorName?: string | null },
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadChequeActionWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const text = buildChequeActionMessage('accepted', ctx.row, data?.actorName, ctx.url);
+      await this.sendGroupWhatsApp(
+        `Cheque created WhatsApp for instrument ${instrumentId}`,
+        GROUPS.PAYMENTS,
+        text.split('\n'),
+      );
+    } catch (err) {
+      this.logger.warn(`Failed to send Cheque Created WhatsApp notification: ${err}`);
+    }
+  }
+
+  async notifyChequeRejected(
+    instrumentId: number,
+    data?: { actorName?: string | null; reason?: string | null },
+  ): Promise<void> {
+    try {
+      const ctx = await this.loadChequeActionWhatsAppContext(instrumentId);
+      if (!ctx) return;
+
+      const text = buildChequeActionMessage(
+        'rejected',
+        ctx.row,
+        data?.actorName,
+        ctx.url,
+        data?.reason,
+      );
+      await this.sendGroupWhatsApp(
+        `Cheque rejected WhatsApp for instrument ${instrumentId}`,
+        GROUPS.PAYMENTS,
+        text.split('\n'),
+      );
+    } catch (err) {
+      this.logger.warn(`Failed to send Cheque Rejected WhatsApp notification: ${err}`);
+    }
   }
 
   private async buildDirectDdActionAppUrl(instrumentId?: number | null): Promise<string | null> {

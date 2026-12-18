@@ -13,6 +13,7 @@ import { round2 } from "@/utils/money";
 import { AlertCircle, ArrowLeft, Calculator, ExternalLink, Eye, FileText, ShieldCheck } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { paths } from "@/app/routes/paths";
 import type { OrderType, OrderViewData } from "./orderView.types";
 
 function getFileLabel(path: string): string {
@@ -569,7 +570,14 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                             const cfg = STATUS_CONFIG[pr.status] || { label: pr.status, variant: "outline" as const };
                                             return (
                                                 <TableRow key={pr.id} className="hover:bg-muted/30">
-                                                    <TableCell className="text-sm font-mono">{pr.requestNo}</TableCell>
+                                                    <TableCell className="text-sm font-mono">
+                                                        <span className="inline-flex items-center gap-2">
+                                                            {pr.requestNo}
+                                                            {pr.paymentMode === "CHEQUE" && (
+                                                                <Badge variant="outline">Cheque</Badge>
+                                                            )}
+                                                        </span>
+                                                    </TableCell>
                                                     <TableCell className="text-sm">{formatDate(pr.createdAt)}</TableCell>
                                                     <TableCell className="text-sm">{pr.partyName}</TableCell>
                                                     <TableCell className="text-sm text-right font-medium">{formatINR(Number(pr.amount))}</TableCell>
@@ -579,7 +587,18 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                                     </TableCell>
                                                     <TableCell className="text-sm">{pr.requestedByName}</TableCell>
                                                     <TableCell>
-                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setViewingPrId(pr.id)}>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-7 w-7 p-0"
+                                                            onClick={() => {
+                                                                if (pr.paymentMode === "CHEQUE" && pr.requestId) {
+                                                                    navigate(paths.bi.chequeView(pr.requestId));
+                                                                    return;
+                                                                }
+                                                                setViewingPrId(pr.id);
+                                                            }}
+                                                        >
                                                             <Eye className="h-4 w-4" />
                                                         </Button>
                                                     </TableCell>

@@ -8,7 +8,15 @@ import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
 import type { PaymentRequestRow } from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 import { computeTdsDisplay } from "@/modules/operations/payment-requests/helpers/tds-calculator";
-import { PAYMENT_AGAINST_LABELS, STATUS_CONFIG } from "../constants";
+import { PAYMENT_AGAINST_LABELS, PAYMENT_MODE_LABELS, STATUS_CONFIG } from "../constants";
+import {
+    CHEQUE_DELIVERY_METHODS,
+    CHEQUE_DELIVERY_OPTIONS,
+    CHEQUE_PURPOSE,
+} from "@/modules/tendering/emds-tenderfees/constants";
+
+const optionLabel = (options: Array<{ value: string; label: string }>, value?: string | null) =>
+    options.find((option) => option.value === value)?.label ?? value ?? "—";
 
 interface PaymentRequestDetailFieldsProps {
     detail: PaymentRequestRow;
@@ -94,30 +102,102 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 </div>
             </div>
         )}
-        <div>
-            <Label className="text-muted-foreground text-xs">Account Number</Label>
-            <p className="font-mono">{detail.accountNumber}</p>
-        </div>
-        <div>
-            <Label className="text-muted-foreground text-xs">Bank Name</Label>
-            <p>{detail.bankName || "—"}</p>
-        </div>
-        <div>
-            <Label className="text-muted-foreground text-xs">IFSC</Label>
-            <p className="font-mono">{detail.ifsc}</p>
-        </div>
+        {detail.paymentMode !== "CHEQUE" && (
+            <>
+                <div>
+                    <Label className="text-muted-foreground text-xs">Account Number</Label>
+                    <p className="font-mono">{detail.accountNumber}</p>
+                </div>
+                <div>
+                    <Label className="text-muted-foreground text-xs">Bank Name</Label>
+                    <p>{detail.bankName || "—"}</p>
+                </div>
+                <div>
+                    <Label className="text-muted-foreground text-xs">IFSC</Label>
+                    <p className="font-mono">{detail.ifsc}</p>
+                </div>
+            </>
+        )}
         <div>
             <Label className="text-muted-foreground text-xs">Payment Against</Label>
             <p>{PAYMENT_AGAINST_LABELS[detail.paymentAgainst] || detail.paymentAgainst}</p>
         </div>
         <div>
             <Label className="text-muted-foreground text-xs">Payment Mode</Label>
-            <p className="capitalize">{detail.paymentMode?.replaceAll('_', ' ').toLowerCase() || "—"}</p>
+            <p>{PAYMENT_MODE_LABELS[detail.paymentMode] || detail.paymentMode?.replaceAll('_', ' ').toLowerCase() || "—"}</p>
         </div>
         {detail.portalLink && (
             <div className="col-span-2">
                 <Label className="text-muted-foreground text-xs">Portal Link</Label>
                 <p className="text-blue-600 underline break-all">{detail.portalLink}</p>
+            </div>
+        )}
+        {detail.paymentMode === "CHEQUE" && detail.chequeDetails && (
+            <div className="col-span-2 space-y-2">
+                <Label className="text-muted-foreground text-xs">Cheque Details</Label>
+                <div className="bg-muted/50 rounded-lg p-3 space-y-1.5 text-sm">
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Purpose:</span>
+                        <span className="font-medium">{optionLabel(CHEQUE_PURPOSE, detail.chequeDetails.chequePurpose)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Cheque in Favour of:</span>
+                        <span className="font-medium">{detail.chequeDetails.chequeFavouring || "—"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Cheque Date:</span>
+                        <span className="font-medium">
+                            {detail.chequeDetails.chequeDate
+                                ? new Date(detail.chequeDetails.chequeDate).toLocaleDateString()
+                                : "Blank cheque"}
+                        </span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Cheque Needed In:</span>
+                        <span className="font-medium">{optionLabel(CHEQUE_DELIVERY_OPTIONS, detail.chequeDetails.chequeNeededIn)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Delivery Method:</span>
+                        <span className="font-medium">{optionLabel(CHEQUE_DELIVERY_METHODS, detail.chequeDetails.chequeDeliveryMethod)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Account to be Debited:</span>
+                        <span className="font-medium">{detail.chequeDetails.chequeAccount || "—"}</span>
+                    </div>
+                    {detail.chequeDetails.chequeDeliveryMethod === "HANDOVER" && (
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Cheque Handover to:</span>
+                            <span className="font-medium">{detail.chequeDetails.chequeHandoverTo || "—"}</span>
+                        </div>
+                    )}
+                    {detail.chequeDetails.chequeDeliveryMethod === "COURIER" && (
+                        <>
+                            <div className="border-t my-1.5" />
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Courier Name:</span>
+                                <span className="font-medium">{detail.chequeDetails.chequeCourierName || "—"}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Courier Phone:</span>
+                                <span className="font-medium">{detail.chequeDetails.chequeCourierPhone || "—"}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Courier Address:</span>
+                                <span className="font-medium text-right">
+                                    {[
+                                        detail.chequeDetails.chequeCourierAddressLine1,
+                                        detail.chequeDetails.chequeCourierAddressLine2,
+                                        detail.chequeDetails.chequeCourierCity,
+                                        detail.chequeDetails.chequeCourierState,
+                                        detail.chequeDetails.chequeCourierPincode,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(", ") || "—"}
+                                </span>
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
         )}
         {detail.purchaseOrderId && (

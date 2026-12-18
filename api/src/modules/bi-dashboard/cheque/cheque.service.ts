@@ -10,7 +10,16 @@ import { wrapPaginatedResponse } from '@/utils/responseWrapper';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { users } from '@db/schemas/auth/users.schema';
+import { projects } from '@db/schemas/master/projects.schema';
 import { statuses } from '@db/schemas/master/statuses.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
+import { GROUPS } from '@/config/groups';
+import { OpenwaService } from '@/openwa/openwa.service';
+import {
+    buildChequeActionMessage,
+    buildChequeDetailsAppUrl,
+} from '@/modules/operations/operation-notification.service';
 import {
     instrumentChequeDetails,
     instrumentDdDetails,
@@ -34,6 +43,7 @@ export class ChequeService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(forwardRef(() => PaymentRequestsNotificationService)) private readonly notificationService: PaymentRequestsNotificationService,
         private readonly followUpService: FollowUpService,
+        private readonly openwa: OpenwaService,
     ) {
         this.logger = this.appLogger.withContext(ChequeService.name);
     }
@@ -177,6 +187,8 @@ export class ChequeService {
             conditions.push(or(
                 ilike(tenderInfos.tenderName, searchStr),
                 ilike(tenderInfos.tenderNo, searchStr),
+                ilike(projects.projectName, searchStr),
+                ilike(projects.projectCode, searchStr),
                 ilike(instrumentChequeDetails.chequeNo, searchStr),
                 ilike(instrumentChequeDetails.chequeReason, searchStr),
                 ilike(paymentInstruments.favouring, searchStr),
@@ -216,8 +228,8 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 purpose: paymentRequests.purpose,
                 requestType: paymentRequests.type,
-                tenderNo: tenderInfos.tenderNo,
-                tenderName: tenderInfos.tenderName,
+                tenderNo: sql<string | null>`COALESCE(${tenderInfos.tenderNo}, ${projects.projectCode})`,
+                tenderName: sql<string | null>`COALESCE(${tenderInfos.tenderName}, ${projects.projectName})`,
                 tenderStatus: statuses.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 payeeName: paymentInstruments.favouring,
@@ -233,6 +245,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
@@ -250,6 +263,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id));
         if (teamId) {
             countQueryBuilder = countQueryBuilder
@@ -303,8 +317,8 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 purpose: paymentRequests.purpose,
                 requestType: paymentRequests.type,
-                projectName: paymentRequests.projectName,
-                projectNo: paymentRequests.tenderNo,
+                projectName: sql<string | null>`COALESCE(${tenderInfos.tenderName}, ${projects.projectName})`,
+                projectNo: sql<string | null>`COALESCE(${tenderInfos.tenderNo}, ${projects.projectCode})`,
                 tenderStatus: statuses.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 payeeName: paymentInstruments.favouring,
@@ -325,6 +339,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(this.requestedByUser, eq(this.requestedByUser.id, paymentRequests.requestedBy))
@@ -761,6 +776,8 @@ export class ChequeService {
             } catch (error) {
                 this.logger.error(`Failed to send mail after cheque action for cheque ${instrumentId}:`, error);
             }
+
+            await this.sendChequeActionWhatsAppDirect(instrumentId, body, user);
         }
 
         if (body.action === 'initiate-followup' && body.emailBody) {
@@ -811,6 +828,77 @@ export class ChequeService {
         };
     }
 
+    /**
+     * Temporary testing path: send Cheque Created / Cheque Rejected WhatsApp
+     * directly from the API process using the shared message builders.
+     */
+    private async sendChequeActionWhatsAppDirect(
+        instrumentId: number,
+        body: any,
+        user: any,
+    ): Promise<void> {
+        try {
+            if (body.cheque_req !== 'Accepted' && body.cheque_req !== 'Rejected') {
+                return;
+            }
+
+            const [row] = await this.db
+                .select({
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    projectName: projects.projectName,
+                    requestProjectName: paymentRequests.projectName,
+                    requestedByName: users.name,
+                    chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+                    chequeNo: instrumentChequeDetails.chequeNo,
+                    paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                    poNumber: purchaseOrders.poNumber,
+                    woNumber: vendorWorkOrders.woNumber,
+                    linkedDdId: instrumentChequeDetails.linkedDdId,
+                    linkedFdrId: instrumentChequeDetails.linkedFdrId,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+                .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+                .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .where(and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Cheque'),
+                ))
+                .limit(1);
+
+            if (!row) {
+                return;
+            }
+            if (!row.projectId) {
+                return;
+            }
+            if (row.linkedDdId || row.linkedFdrId) {
+                return;
+            }
+
+            const isAccepted = body.cheque_req === 'Accepted';
+            const kind = isAccepted ? 'accepted' : 'rejected';
+            const actorName = user?.name || user?.sub || 'Unknown';
+            const reason = isAccepted ? undefined : (body.reason_req || '');
+            const detailsUrl = buildChequeDetailsAppUrl(row.requestId);
+            const text = buildChequeActionMessage(kind, row, actorName, detailsUrl, reason);
+
+            await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+                eventType: isAccepted ? 'cheque_created' : 'cheque_rejected',
+                referenceType: 'payment_instrument',
+                referenceId: instrumentId,
+                sentBy: user?.id ?? user?.sub ?? null,
+            });
+        } catch {
+            // WhatsApp failures must not fail the cheque action.
+        }
+    }
+
     async getById(id: number) {
         const [result] = await this.db
             .select({
@@ -844,6 +932,9 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 tenderId: paymentRequests.tenderId,
                 requestType: paymentRequests.type,
+                projectId: paymentRequests.projectId,
+                projectCode: projects.projectCode,
+                projectMasterName: projects.projectName,
                 tenderNo: paymentRequests.tenderNo,
                 projectName: paymentRequests.projectName,
                 requestDueDate: paymentRequests.dueDate,
@@ -876,6 +967,15 @@ export class ChequeService {
                 reference: instrumentChequeDetails.reference,
                 stopReasonText: instrumentChequeDetails.stopReasonText,
                 chequeAmount: instrumentChequeDetails.amount,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                purchaseOrderId: instrumentChequeDetails.purchaseOrderId,
+                vendorWorkOrderId: instrumentChequeDetails.vendorWorkOrderId,
+                poNumber: purchaseOrders.poNumber,
+                woNumber: vendorWorkOrders.woNumber,
+                handoverTo: instrumentChequeDetails.handoverTo,
+                deliveryMethod: instrumentChequeDetails.deliveryMethod,
+                chequeRemarks: instrumentChequeDetails.remarks,
+                rejectionReason: paymentInstruments.rejectionReason,
                 chequeDetailsCreatedAt: instrumentChequeDetails.createdAt,
                 chequeDetailsUpdatedAt: instrumentChequeDetails.updatedAt,
 
@@ -898,6 +998,9 @@ export class ChequeService {
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+            .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+            .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .where(and(
@@ -1012,6 +1115,7 @@ export class ChequeService {
                 requestedByName: users.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 chequeDate: instrumentChequeDetails.chequeDate,
+                dueDate: instrumentChequeDetails.dueDate,
                 bankName: instrumentChequeDetails.bankName,
                 chequeNeeds: instrumentChequeDetails.chequeNeeds,
                 chequeReason: instrumentChequeDetails.chequeReason,
@@ -1070,6 +1174,7 @@ export class ChequeService {
             requestCreatedAt: result.requestCreatedAt ? result.requestCreatedAt.toISOString() : null,
             chequeNo: result.chequeNo,
             chequeDate: result.chequeDate ? new Date(result.chequeDate) : null,
+            dueDate: result.dueDate ? new Date(result.dueDate) : null,
             bankName: result.bankName,
             chequeNeeds: result.chequeNeeds,
             chequeReason: result.chequeReason,
